@@ -239,6 +239,8 @@ PIPELINE_PERSIST_TOOLS = [
     batch_update_story_metadata,
 ]
 PIPELINE_PERSIST_TOOL_NAMES = frozenset(tool.name for tool in PIPELINE_PERSIST_TOOLS)
+# 搜索替换同样会修改作品，但不能替代专家流水线的指定交付工具。
+CONTENT_WRITE_TOOL_NAMES = PIPELINE_PERSIST_TOOL_NAMES | {replace_from_search.name}
 ALL_TOOLS = (
     MUSE_TOOLS
     + LOREBOOK_TOOLS

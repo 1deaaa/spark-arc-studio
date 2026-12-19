@@ -695,7 +695,7 @@ def _configure_tool_event_sink_chat_stream(monkeypatch, execute_tool):
 
     monkeypatch.setattr(agent, "_set_context_checkpoint_candidate", lambda _checkpoint: None)
     monkeypatch.setattr(agent, "_build_tool_system_prompt", lambda *_args, **_kwargs: "系统提示")
-    monkeypatch.setattr(agent, "_build_runtime_tail", lambda: "")
+    monkeypatch.setattr(agent, "_build_runtime_tail", lambda *, tools_override=None: "")
     monkeypatch.setattr(
         agent,
         "_extract_tool_call_specs_from_message",

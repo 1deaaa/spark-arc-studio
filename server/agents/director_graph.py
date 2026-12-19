@@ -59,6 +59,7 @@ class DirectorState(TypedDict):
     
     pending_delegate: Optional[Dict[str, Any]]
     sub_agent_result: Optional[str]
+    sub_agent_failure_reason: Optional[str]
     baton_holder: Optional[str]
     force_return_to_director: Optional[bool]
     handoff_tracker_reconciled: Optional[bool]
@@ -558,6 +559,7 @@ def director_node(state: DirectorState) -> Dict[str, Any]:
         ),
         "stream_events": stream_events,
         "sub_agent_result": None,
+        "sub_agent_failure_reason": None,
         "baton_holder": baton_holder,
         "force_return_to_director": False,
         "handoff_tracker_reconciled": False,
@@ -1157,6 +1159,7 @@ def sub_agent_node(state: DirectorState) -> Dict[str, Any]:
     
     updates = {
         "sub_agent_result": sub_agent_result,
+        "sub_agent_failure_reason": "artifact_not_saved" if suppress_scriptwriter_draft and not scriptwriter_saved else None,
         "stream_events": [{
             "event": "sub_agent_result",
             "source_agent": target_agent,
@@ -1244,11 +1247,7 @@ def route_after_sub_agent(state: DirectorState) -> str:
         if (delegate.get("delivery_mode") or HANDOFF_DELIVERY_DIRECT_TO_USER) == HANDOFF_DELIVERY_RETURN_TO_DIRECTOR
         else HANDOFF_COMPLETION_REPORT_TO_USER
     )
-    sub_agent_result = str(state.get("sub_agent_result") or "")
-    if (
-        delegate.get("target_agent") == "agent_scriptwriter"
-        and "未完成落盘" in sub_agent_result
-    ):
+    if state.get("sub_agent_failure_reason") == "artifact_not_saved":
         return "director"
     if state.get("force_return_to_director"):
         return "director"

@@ -56,6 +56,7 @@ import time
 import json
 from sqlalchemy import func
 
+from agents.stream_semantics import coerce_stream_error_text
 from core.auth import get_current_user
 from core.models import UserInfoSession, ChatMessage
 from core.request_context import (
@@ -190,26 +191,6 @@ def _serialize_stream_event(delta) -> str:
     return json.dumps(event, ensure_ascii=False) + "\n"
 
 
-def _coerce_stream_error_text(value: Any) -> str:
-    if value is None:
-        return ''
-    if isinstance(value, str):
-        return value.strip()
-    if isinstance(value, dict):
-        for key in ('message', 'error', 'data', 'text'):
-            text = _coerce_stream_error_text(value.get(key))
-            if text:
-                return text
-        try:
-            return json.dumps(value, ensure_ascii=False)
-        except Exception:
-            return str(value).strip()
-    if isinstance(value, (list, tuple)):
-        parts = [_coerce_stream_error_text(item) for item in value]
-        return ''.join(part for part in parts if part).strip()
-    return str(value).strip()
-
-
 def _mark_chat_task_error(
     cm: ChatManager,
     entry: ChatTaskEntry,
@@ -218,7 +199,7 @@ def _mark_chat_task_error(
     *,
     retry_count: int = 0,
 ) -> str:
-    error_message = _coerce_stream_error_text(error_payload) or '聊天生成失败'
+    error_message = coerce_stream_error_text(error_payload) or '聊天生成失败'
     if entry.is_terminalized():
         return entry.error_message
     entry.error_message = error_message
@@ -353,7 +334,7 @@ def _run_chat_stream_with_retry(
                 #   这是状态唯一性的关键 —— 中间错误若被 append 进 event_log，
                 #   observer 重连回放时会让前端误以为任务已终结。
                 if isinstance(delta, dict) and delta.get('event') == 'error':
-                    last_error_summary = _coerce_stream_error_text(delta) or '聊天生成失败'
+                    last_error_summary = coerce_stream_error_text(delta) or '聊天生成失败'
                     encountered_error = True
                     if delta.get('retryable') is False:
                         entry.append_event(delta)
@@ -953,7 +934,7 @@ def _finalize_chat_task(
     logger = logging.getLogger(__name__)
     reply = ''
     metadata: Dict[str, Any] = {}
-    terminal_error_message = _coerce_stream_error_text(final_error_message)
+    terminal_error_message = coerce_stream_error_text(final_error_message)
     if final_status == 'error' and not terminal_error_message:
         terminal_error_message = '聊天生成失败'
     elif final_status != 'error':

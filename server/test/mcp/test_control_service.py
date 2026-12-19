@@ -378,6 +378,64 @@ def test_director_task_manager_is_non_blocking_entry(monkeypatch):
     assert calls and calls[0]["daemon"] is True
 
 
+@pytest.mark.parametrize("outcome", [
+    "error", "exception", "empty", "completed", "cancelled", "running_cancel", "background",
+    "read_only", "write",
+])
+def test_director_terminal_state_survives_reload(monkeypatch, outcome):
+    from mcp_server.spark_control import director_tasks as tasks
+
+    class Director:
+        def chat_stream(self, **kwargs):
+            yield {"event": "agent_turn_started"}
+            if outcome in {"read_only", "write"}:
+                from agents.tools.stream_events import build_tool_stream_event
+
+                name = "read_chapter_outline_raw" if outcome == "read_only" else "patch_outline"
+                yield build_tool_stream_event("tool_exec_finished", name)
+            if outcome == "running_cancel":
+                tasks.cancel_director_task(task_id, user_id="u1")
+                yield {"event": "assistant_delta", "text": "迟到的输出"}
+            if outcome == "background":
+                yield {"event": "director_auto_write_started"}
+            if outcome == "exception":
+                raise RuntimeError("生成失败")
+            if outcome == "error":
+                yield {"event": "error", "data": {"message": "生成失败"}, "retryable": False}
+            if outcome == "completed":
+                yield {"event": "assistant_delta", "text": "已给出方案"}
+
+    monkeypatch.setattr(tasks, "ensure_query_context", lambda *_: None)
+    monkeypatch.setattr("agents.agent_factory.create_agent_instance", lambda *_: Director())
+    monkeypatch.setattr(tasks.threading.Thread, "start", lambda self: None)
+    task_id = tasks.submit_director_task(
+        user_id="u1", project_name="demo", instruction="规划", intent="plan", return_style="brief"
+    )["task_id"]
+    entry = tasks._tasks[task_id]
+    if outcome == "cancelled":
+        tasks.cancel_director_task(task_id, user_id="u1")
+    tasks._run_task(entry)
+    tasks._tasks.clear()
+    tasks._loaded_users.clear()
+    result = tasks.read_director_task_result(task_id, user_id="u1")
+    expected = {
+        "completed": "completed", "background": "completed",
+        "write": "completed",
+        "cancelled": "cancelled", "running_cancel": "cancelled",
+    }.get(outcome, "error")
+    assert result["status"] == expected
+    assert bool(result["changed_artifacts"]) == (outcome == "write")
+    if outcome in {"exception", "error"}:
+        assert result["error"] == "生成失败"
+    events = tasks.read_director_task_events(task_id, user_id="u1")["events"]
+    assert [e["status"] for e in events if e.get("status") in tasks.TERMINAL_STATUSES] == [expected]
+    assert events[-1]["status"] == expected
+    if outcome == "background":
+        assert events[-1]["phase"] == "background_auto_write_started"
+    if expected == "cancelled":
+        assert not result["user_summary"]
+
+
 def test_director_task_events_and_cancel_contract(monkeypatch):
     """导演工单必须支持事件回放与取消状态查询。"""
     from mcp_server.spark_control import director_tasks

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from agents.routes.chat_persistence import ChatStreamAccumulator
+from agents.stream_semantics import coerce_stream_error_text
 from core.json_state import load_json_file, save_json_file_atomic
 from core.utils import USERDATA_ROOT, validate_project_name
 from mcp_server.shared.tool_adapter import ensure_query_context
@@ -55,7 +56,7 @@ class DirectorTaskEntry:
             task_id=self.task_id,
         )
 
-    def append_event(self, event: Any) -> dict[str, Any]:
+    def append_event(self, event: Any, *, terminal: str = "") -> dict[str, Any] | None:
         if isinstance(event, dict):
             payload = dict(event)
         elif isinstance(event, str):
@@ -64,6 +65,25 @@ class DirectorTaskEntry:
             payload = {"event": "assistant_delta", "text": str(event)}
 
         with self.lock:
+            # 状态和对应事件在同一把锁内提交，取消与后台收尾只有一个能获胜。
+            if self.status in TERMINAL_STATUSES:
+                return None
+            if terminal:
+                payload["status"] = terminal
+                self.status = terminal
+                self.phase = str(payload.get("phase") or terminal)
+                self.finished_at = time.time()
+                if terminal == "cancelled":
+                    self.stop_event.set()
+                    self.summary = "导演任务已取消。"
+                elif terminal == "error":
+                    self.error_message = coerce_stream_error_text(payload.get("data")) or coerce_stream_error_text(payload)
+                else:
+                    self.summary = str(payload.get("message") or "导演任务已完成。")
+            elif payload.get("event") == "task_started":
+                self.status = "running"
+                self.phase = "director_starting"
+                self.summary = "导演正在接收远程工单。"
             self.next_seq += 1
             payload["seq"] = self.next_seq
             payload["task_id"] = self.task_id
@@ -149,6 +169,8 @@ class DirectorTaskEntry:
 
 _tasks: dict[str, DirectorTaskEntry] = {}
 _lock = threading.RLock()
+# 同一用户的快照从取值到替换文件必须串行，避免较慢的旧快照覆盖终态。
+_snapshot_locks = tuple(threading.Lock() for _ in range(32))
 _loaded_users: set[str] = set()
 
 
@@ -250,84 +272,59 @@ def cancel_director_task(task_id: str, *, user_id: str) -> dict[str, Any]:
     entry = _get_owned_task_or_none(task_id, user_id)
     if not entry:
         return {"error": f"未找到导演任务：{task_id}", "cancelled": False}
-    with entry.lock:
-        if entry.status in TERMINAL_STATUSES:
-            return {
-                "task_id": entry.task_id,
-                "status": entry.status,
-                "cancelled": False,
-                "message": "任务已经结束，无法取消。",
-            }
-        entry.stop_event.set()
-        entry.status = "cancelled"
-        entry.phase = "cancel_requested"
-        entry.summary = "已请求取消导演任务。"
-        entry.finished_at = time.time()
-    entry.append_event({"event": "task_cancel_requested", "status": "cancelled"})
+    accepted = entry.append_event({"event": "task_cancel_requested"}, terminal="cancelled")
     return {
         "task_id": entry.task_id,
         "status": entry.status,
-        "cancelled": True,
-        "message": "已请求取消导演任务。",
+        "cancelled": accepted is not None,
+        "message": "已请求取消导演任务。" if accepted else "任务已经结束，无法取消。",
     }
 
 
 def _run_task(entry: DirectorTaskEntry) -> None:
-    from agents.agent_factory import create_agent_instance
-
-    ensure_query_context(entry.user_id, entry.project_name)
-    with entry.lock:
-        entry.status = "running"
-        entry.phase = "director_starting"
-        entry.summary = "导演正在接收远程工单。"
-        entry.updated_at = time.time()
-    entry.append_event({
-        "event": "task_started",
-        "status": "running",
-        "intent": entry.intent,
-        "return_style": entry.return_style,
-    })
-
     try:
+        from agents.agent_factory import create_agent_instance
+
+        if not entry.append_event({
+            "event": "task_started",
+            "status": "running",
+            "intent": entry.intent,
+            "return_style": entry.return_style,
+        }):
+            return
+        ensure_query_context(entry.user_id, entry.project_name)
         director = create_agent_instance("agent_director", entry.user_id, entry.project_name)
-        user_message = _build_director_instruction(entry)
+        background_started = False
         for event in director.chat_stream(
-            user_message=user_message,
+            user_message=_build_director_instruction(entry),
             history=None,
             active_context="",
             skip_tool_confirmation=entry.intent == "execute",
             stop_event=entry.stop_event,
         ):
-            if entry.stop_event.is_set():
-                break
-            entry.append_event(event)
+            if isinstance(event, dict):
+                if event.get("event") == "error":
+                    entry.append_event(event, terminal="error")
+                    return
+                if event.get("event") == "director_auto_write_started":
+                    background_started = True
+            if entry.append_event(event) is None:
+                return
 
         if entry.stop_event.is_set():
-            with entry.lock:
-                entry.status = "cancelled"
-                entry.phase = "cancelled"
-                entry.summary = "导演任务已取消。"
-                entry.finished_at = time.time()
-                entry.updated_at = entry.finished_at
-            entry.append_event({"event": "task_cancelled", "status": "cancelled"})
-            return
-
-        with entry.lock:
-            entry.status = "completed"
-            entry.phase = "completed"
-            entry.summary = "导演任务已完成。"
-            entry.finished_at = time.time()
-            entry.updated_at = entry.finished_at
-        entry.append_event({"event": "task_done", "status": "completed"})
+            entry.append_event({"event": "task_cancelled"}, terminal="cancelled")
+        elif background_started:
+            entry.append_event({
+                "event": "task_done",
+                "phase": "background_auto_write_started",
+                "message": "已启动后台自动写作，请单独查看写作进度。",
+            }, terminal="completed")
+        elif entry.accumulator.content.strip() or _collect_changed_artifacts(entry.event_log):
+            entry.append_event({"event": "task_done"}, terminal="completed")
+        else:
+            entry.append_event({"event": "error", "data": "导演未返回有效结果。"}, terminal="error")
     except Exception as exc:
-        with entry.lock:
-            entry.status = "error"
-            entry.phase = "error"
-            entry.error_message = str(exc)
-            entry.summary = "导演任务执行失败。"
-            entry.finished_at = time.time()
-            entry.updated_at = entry.finished_at
-        entry.append_event({"event": "error", "data": str(exc), "status": "error"})
+        entry.append_event({"event": "error", "data": str(exc)}, terminal="error")
 
 
 def _build_director_instruction(entry: DirectorTaskEntry) -> str:
@@ -402,6 +399,11 @@ def _entry_state_payload(entry: DirectorTaskEntry) -> dict[str, Any]:
 
 def _persist_user_tasks(user_id: str) -> None:
     normalized_user_id = str(user_id)
+    with _snapshot_locks[hash(normalized_user_id) % len(_snapshot_locks)]:
+        _save_user_snapshot(normalized_user_id)
+
+
+def _save_user_snapshot(normalized_user_id: str) -> None:
     with _lock:
         entries = [entry for entry in _tasks.values() if entry.user_id == normalized_user_id]
     try:
@@ -479,26 +481,23 @@ def _ensure_user_tasks_loaded(user_id: str) -> None:
         _loaded_users.add(normalized_user_id)
 
     for entry in interrupted:
-        with entry.lock:
-            entry.status = "error"
-            entry.phase = "interrupted"
-            entry.summary = "服务重启，导演任务已中断。"
-            entry.error_message = "服务重启导致运行中的导演任务中断。"
-            entry.finished_at = time.time()
         entry.append_event({
             "event": "error",
-            "status": "error",
             "phase": "interrupted",
-            "message": entry.summary,
-            "data": entry.error_message,
-        })
+            "message": "服务重启，导演任务已中断。",
+            "data": "服务重启导致运行中的导演任务中断。",
+        }, terminal="error")
 
 
 def _collect_changed_artifacts(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    from agents.tools.registry import CONTENT_WRITE_TOOL_NAMES
+
     artifacts: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
     for event in events:
         if str(event.get("event") or "") != "tool_exec_finished":
+            continue
+        if event.get("tool_name") not in CONTENT_WRITE_TOOL_NAMES:
             continue
         scope = str(event.get("ui_scope") or "").strip()
         target = str(event.get("ui_target") or "").strip()

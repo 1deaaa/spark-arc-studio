@@ -24,11 +24,14 @@ def test_director_returns_to_self_when_scriptwriter_did_not_persist() -> None:
             "delivery_mode": "direct_to_user",
             "completion_mode": "report_to_user",
         },
-        "sub_agent_result": "[agent_scriptwriter] Execution failed:\nScriptwriter 未完成落盘：本轮只生成了正文草稿，但没有调用 create_or_rewrite_script。",
+        "sub_agent_result": "当前仅生成草稿",
+        "sub_agent_failure_reason": "artifact_not_saved",
         "stop_event": threading.Event(),
     }
 
     assert route_after_sub_agent(state) == "director"
+    state.update(sub_agent_failure_reason=None, sub_agent_result="已修复未完成落盘的问题")
+    assert route_after_sub_agent(state) != "director"
 
 
 def test_begin_auto_write_run_persists_from_director(monkeypatch, tmp_path) -> None:
@@ -83,6 +86,7 @@ def test_sub_agent_node_hides_scriptwriter_draft_without_persist(monkeypatch) ->
     result = sub_agent_node(state)
 
     assert "未完成落盘" in result["sub_agent_result"]
+    assert result["sub_agent_failure_reason"] == "artifact_not_saved"
     assert result["baton_holder"] == "agent_director"
 
 

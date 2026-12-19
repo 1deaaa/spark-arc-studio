@@ -6,6 +6,26 @@ import json
 from typing import Any, Dict
 
 
+def coerce_stream_error_text(value: Any) -> str:
+    if value is None:
+        return ''
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, dict):
+        for key in ('message', 'error', 'data', 'text'):
+            text = coerce_stream_error_text(value.get(key))
+            if text:
+                return text
+        try:
+            return json.dumps(value, ensure_ascii=False)
+        except Exception:
+            return str(value).strip()
+    if isinstance(value, (list, tuple)):
+        parts = [coerce_stream_error_text(item) for item in value]
+        return ''.join(part for part in parts if part).strip()
+    return str(value).strip()
+
+
 def semantic_payload(status: str | None = None, **extra: Any) -> Dict[str, Any]:
     payload: Dict[str, Any] = {}
     if status is not None:
