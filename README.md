@@ -875,6 +875,7 @@ graph TB
 
 | 文档 | 内容 |
 | :--- | :--- |
+| [产品与工程迭代总纲](docs/project/sparkarc-roadmap.zh-CN.md) | 按优先级规划叙事调试、小说与游戏改编、CLI 命令层、Agent 接入、开源协作与验收。规划项不代表已上线 |
 | [架构深度文档](docs/project/architecture.md) | 导演调度 vs 信标协作对比、Agent 三模态完整协议、Critic 审核机制、风格克隆集群、信标总线核心机制、ARC 解析策略、工具注册表、流式基础设施层、稳定前缀契约、前端恢复契约、MCP 挂载顺序 |
 | [聊天上下文管理](docs/project/context-management.zh-CN.md) | 自适应预算、自动压缩、原始历史持久化、checkpoint 事务、按需原文检索与 StoryMemory 边界 |
 | [长上下文处理](docs/project/long-context.zh-CN.md) | 附件与超长世界观的滑窗底座：切分落盘、全局地图、双检索定位、按需读窗、线索账本、前缀缓存布局 |
