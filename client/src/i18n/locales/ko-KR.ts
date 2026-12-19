@@ -1,4 +1,19 @@
 const koKR = {
+  manuscript: {
+    open: '원고 가져오기',
+    encoding: '인코딩',
+    auto: '자동 감지',
+    starts: '시작 줄 (1부터 시작, 줄 번호를 추가하거나 제거해 장 분할 및 병합)',
+    order: '장 순서 (시작 줄을 쉼표로 구분)',
+    count: '총 {count}장',
+    close: '닫기',
+    preview: '목차 미리보기',
+    import: '가져오기 확인',
+    done: '각 장과 원본 사본을 저장했습니다.',
+    duplicate: '이미 가져온 원고입니다. 기존 폴더를 확인하세요.',
+    refresh: '가져왔습니다. 목록을 새로 고치세요.',
+    failed: '파일(TXT 또는 Markdown, 최대 16 MiB), 인코딩, 줄 번호, 연결을 확인하고 다시 미리 보세요.',
+  },
   storyConflict: {
     title: '파일이 변경되었습니다',
     base: '원본',

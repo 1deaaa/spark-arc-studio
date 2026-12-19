@@ -1,0 +1,46 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { expect, it, vi } from 'vitest';
+import { h, type Slots } from 'vue';
+import ManuscriptImport from '../ManuscriptImport.vue';
+
+const mocks = vi.hoisted(() => ({ request: vi.fn(), refresh: vi.fn() }));
+vi.mock('@/services/manuscript', () => ({ manuscriptRequest: mocks.request }));
+vi.mock('@/components/stores/fileStore', () => ({ useFileStore: () => ({ loadFileTree: mocks.refresh }) }));
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock('naive-ui', () => ({
+  NModal: (props: { show?: boolean }, { slots }: { slots: Slots }) => props.show ? slots.default?.() : null,
+  NCard: (_: unknown, { slots }: { slots: Slots }) => h('div', [slots.default?.(), slots.footer?.()]),
+  NSpace: 'div',
+  NButton: 'button',
+}));
+
+it('重新排列需要重新预览，重复稿件无法确认，切换项目后清空文件', async () => {
+  const view = mount(ManuscriptImport, { props: { project: 'demo' } });
+  const result = { approval: 'a', encoding: 'utf-8', chapters: [{ start: 1 }, { start: 5 }] };
+  mocks.request.mockResolvedValueOnce(result).mockResolvedValueOnce({ ...result, approval: 'b', chapters: [...result.chapters].reverse() })
+    .mockResolvedValueOnce({ ...result, committed: true }).mockResolvedValueOnce({ ...result, duplicate: true });
+  const buttons = () => view.findAll('button');
+  await buttons()[0].trigger('click');
+  const input = view.get('input[type=file]');
+  const file = new File(['序言'], '文稿.md');
+  Object.defineProperty(input.element, 'files', { value: [file] });
+  await input.trigger('change');
+  await buttons()[2].trigger('click');
+  await flushPromises();
+  expect(buttons()[3].attributes('disabled')).toBeUndefined();
+  await view.findAll('input')[2].setValue('5,1');
+  expect(buttons()[3].attributes('disabled')).toBeDefined();
+  await buttons()[2].trigger('click');
+  await flushPromises();
+  expect(mocks.request.mock.calls[1][2].order).toEqual([5, 1]);
+  await buttons()[3].trigger('click');
+  await flushPromises();
+  expect(mocks.request).toHaveBeenLastCalledWith('demo', file, { encoding: 'auto', starts: [1, 5], order: [5, 1] }, 'b');
+  expect(mocks.refresh).toHaveBeenCalledWith('demo', 'novel');
+  await buttons()[2].trigger('click');
+  await flushPromises();
+  expect(buttons()[3].attributes('disabled')).toBeDefined();
+  await view.setProps({ project: 'other' });
+  await buttons()[0].trigger('click');
+  expect(buttons()[2].attributes('disabled')).toBeDefined();
+});

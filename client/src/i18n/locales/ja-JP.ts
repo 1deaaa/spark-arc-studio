@@ -1,4 +1,19 @@
 const jaJP = {
+  manuscript: {
+    open: '原稿を取り込む',
+    encoding: '文字コード',
+    auto: '自動判別',
+    starts: '開始行（1 から開始、行番号を追加・削除して章を分割・結合）',
+    order: '章の順序（開始行をカンマで区切る）',
+    count: '全 {count} 章',
+    close: '閉じる',
+    preview: '目次を確認',
+    import: '取り込みを確定',
+    done: '各章と原稿のコピーを保存しました。',
+    duplicate: '同じ原稿がすでにあります。既存のフォルダを確認してください。',
+    refresh: '取り込み済みです。目次を更新してください。',
+    failed: 'ファイル（TXT または Markdown、最大 16 MiB）、文字コード、行番号、接続を確認し、再度プレビューしてください。',
+  },
   storyConflict: {
     title: 'ファイルが変更されました',
     base: '元の原稿',

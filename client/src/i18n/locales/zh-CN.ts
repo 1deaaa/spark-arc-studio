@@ -1,4 +1,19 @@
 const zhCN = {
+  manuscript: {
+    open: '导入原稿',
+    encoding: '文件编码',
+    auto: '自动识别',
+    starts: '起始行（从 1 开始，增删行号可拆分或合并章节）',
+    order: '章节顺序（用逗号分隔起始行）',
+    count: '共 {count} 章',
+    close: '关闭',
+    preview: '预览目录',
+    import: '确认导入',
+    done: '已导入章节并保留原稿副本。',
+    duplicate: '相同原稿已导入，请查看已有目录。',
+    refresh: '导入已完成，请刷新目录。',
+    failed: '请检查文件（TXT 或 Markdown，最大 16 MiB）、编码、行号和连接后重新预览。',
+  },
   storyConflict: {
     title: '文件已变更',
     base: '原稿',

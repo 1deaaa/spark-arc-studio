@@ -1,4 +1,19 @@
 const enUS = {
+  manuscript: {
+    open: 'Import manuscript',
+    encoding: 'Encoding',
+    auto: 'Automatic',
+    starts: 'Start lines (begin with 1, add or remove to split or merge)',
+    order: 'Chapter order (comma-separated start lines)',
+    count: 'Chapters: {count}',
+    close: 'Close',
+    preview: 'Preview chapters',
+    import: 'Confirm import',
+    done: 'Imported chapters and saved the original file.',
+    duplicate: 'Already imported. Check the existing folder.',
+    refresh: 'Imported. Refresh the file list.',
+    failed: 'Check the file (TXT or Markdown, up to 16 MiB), encoding, lines and connection. Preview again.',
+  },
   storyConflict: {
     title: 'File changed',
     base: 'Original',

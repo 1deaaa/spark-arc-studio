@@ -25,6 +25,7 @@
                 <div class="sidebar-section file-section">
                   <div class="file-section-header">
                     <span class="file-section-title">{{ t('views.scriptWriter.desktop.workspaceManager') }}</span>
+                    <ManuscriptImport v-if="isNovelWorkspace" :project="projectStore.currentProject || ''" />
                     <n-dropdown
                       v-if="isNovelWorkspace"
                       trigger="click"
@@ -363,6 +364,7 @@ import HeaderToolbar from '../../components/layouts/desktop/HeaderToolbar.vue';
 import FileTree from '../../components/file-explorer/FileTree.vue';
 import BlueprintView from '../Blueprint/BlueprintIndex.vue';
 import DialogueTree from '../../components/dlg-editor/DialogueTree.vue';
+import ManuscriptImport from '../../components/dlg-editor/ManuscriptImport.vue';
 import NovelReader from '../../components/dlg-editor/NovelReader.vue';
 import NodeEditor from '../../components/dlg-editor/NodeEditor.vue';
 import AiPanel from '../../components/dlg-editor/AiPanel.vue';
