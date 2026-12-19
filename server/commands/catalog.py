@@ -1,0 +1,46 @@
+"""只列出已经审定的命令。模型授权仍由工具注册表负责。"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Arguments(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ReadChapterSceneInput(Arguments):
+    chapter_index: int = Field(ge=0, description="逻辑大纲故事分组索引（从 0 开始），不是物理文件夹名、chapter 字段或文件名排序")
+    scene_index: int | None = Field(default=None, ge=0, description="逻辑大纲故事单元索引（从 0 开始）。不提供则读取整个逻辑分组对应的正文文件；剧本模式对应场景文件，小说模式对应章节文件")
+
+
+class ReadChapterOutlineRawInput(Arguments):
+    chapter_index: int = Field(ge=0, description="逻辑大纲故事分组索引（从 0 开始），对应大纲.txt 中 ## Chapter 的顺序；不是物理文件夹名或文件名排序")
+
+
+@dataclass(frozen=True)
+class Command:
+    name: str
+    description: str
+    arguments: type[Arguments]
+    project: bool
+    result_type: type
+
+    def describe(self) -> dict:
+        from pydantic import TypeAdapter
+
+        return {
+            "command": self.name, "description": self.description,
+            "project_required": self.project, "effect": "read",
+            "input": self.arguments.model_json_schema(),
+            "output": TypeAdapter(self.result_type).json_schema(),
+        }
+
+
+PROJECTS = Command("project.list", "列出当前身份可访问的项目", Arguments, False, list[str])
+CHAPTERS = Command("chapter.list", "读取逻辑大纲结构", Arguments, True, str)
+SCENE = Command("scene.read", "按逻辑索引读取正文，省略场景时读取整章", ReadChapterSceneInput, True, str)
+OUTLINE = Command("outline.read", "读取指定逻辑分组的大纲原文", ReadChapterOutlineRawInput, True, str)
+
+COMMANDS = {cmd.name: cmd for cmd in (PROJECTS, CHAPTERS, SCENE, OUTLINE)}

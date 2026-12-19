@@ -13,7 +13,7 @@ from datetime import datetime
 from urllib.parse import quote
 
 from core.auth import get_current_user, get_optional_user
-from core.character_store import CHARACTER_STORE_FILENAME
+from commands.reading import list_projects
 from core.request_context import normalize_project_name
 from core.utils import (
     ensure_project_directory,
@@ -90,18 +90,7 @@ async def get_projects(user: Optional[dict] = Depends(get_optional_user)):
         if not user:
             return []
         user_id = str(user['user_id'])
-        projects_root = get_user_projects_root(user_id)
-        if not os.path.exists(projects_root):
-            os.makedirs(projects_root)
-            return []
-        projects = [
-            name for name in os.listdir(projects_root)
-            if os.path.isdir(os.path.join(projects_root, name))
-            # 防御：过滤掉被 ensure_project_* 意外创建的不完整目录
-            # 合法项目至少有单文件角色仓库（注册/创建时初始化）
-            and os.path.isfile(os.path.join(projects_root, name, 'chr', CHARACTER_STORE_FILENAME))
-        ]
-        return sorted(projects)
+        return list_projects(user_id)
     except Exception as exc:
         return JSONResponse(status_code=500, content={"success": False, "message": f"获取项目列表失败: {exc}"})
 

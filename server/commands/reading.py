@@ -1,0 +1,37 @@
+"""读取命令只接受已认证的主体，不从命令参数获取用户身份。"""
+
+from pathlib import Path
+
+from agents import reading_service
+from core.character_store import CHARACTER_STORE_FILENAME
+from core.utils import get_user_projects_root, get_project_path, validate_project_name
+from .catalog import Command, PROJECTS, CHAPTERS, SCENE, OUTLINE
+
+
+def list_projects(user_id: str) -> list[str]:
+    root = Path(get_user_projects_root(user_id))
+    if not root.is_dir():
+        return []
+    return sorted(
+        project.name for project in root.iterdir()
+        if project.is_dir() and (project / "chr" / CHARACTER_STORE_FILENAME).is_file()
+    )
+
+
+_HANDLERS = {
+    CHAPTERS: reading_service.list_chapters,
+    SCENE: reading_service.read_chapter_scene,
+    OUTLINE: reading_service.read_chapter_outline_raw,
+}
+
+
+def execute(command: Command, user_id: str, project: str | None, args: dict) -> str | list[str]:
+    if not user_id:
+        raise PermissionError("缺少用户身份")
+    values = command.arguments.model_validate(args)
+    if command == PROJECTS:
+        return list_projects(user_id)
+    name = validate_project_name(project)
+    if not Path(get_project_path(user_id, name)).is_dir():
+        raise LookupError("未找到项目")
+    return _HANDLERS[command](user_id, name, **values.model_dump())

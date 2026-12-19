@@ -21,7 +21,8 @@ from typing import Literal
 
 from fastmcp import FastMCP
 
-from core.utils import get_project_path, get_user_projects_root, validate_project_name
+from commands.reading import list_projects as _list_user_projects
+from core.utils import get_project_path, validate_project_name
 from core.request_context import current_user_id
 from mcp_server.spark_control.director_tasks import (
     cancel_director_task,
@@ -81,7 +82,6 @@ def list_projects() -> str:
         return "错误：缺少用户上下文（MCP 鉴权未通过）。"
 
     projects = _list_user_projects(str(user_id))
-    projects = sorted(projects)
     if not projects:
         return "暂无项目。"
     return "项目列表：\n" + "\n".join(f"- {p}" for p in projects)
@@ -267,19 +267,6 @@ def _build_project_overview(user_id: str, project_name: str) -> dict:
     except Exception as exc:
         payload["chapters_error"] = str(exc)
     return payload
-
-
-def _list_user_projects(user_id: str) -> list[str]:
-    projects_root = get_user_projects_root(str(user_id))
-    if not os.path.exists(projects_root):
-        return []
-    projects = [
-        name
-        for name in os.listdir(projects_root)
-        if os.path.isdir(os.path.join(projects_root, name))
-        and os.path.isfile(os.path.join(projects_root, name, "chr", CHARACTER_STORE_FILENAME))
-    ]
-    return sorted(projects)
 
 
 def _build_project_background_status(user_id: str, project_name: str) -> dict:

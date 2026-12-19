@@ -175,6 +175,7 @@ from llm.agen_matchbox import QuotaExceededError, CreditBalanceExceededError
 from mcp_server.unified import mcp as mcp_unified_inst
 from mcp_server.spark_control.server import mcp as mcp_control_inst
 from mcp_server.shared.host import McpAuthMiddleware, create_mcp_http_app
+from commands.http import router as command_router
 
 # ============================================
 # MCP 应用配置（使用 HTTP 传输）
@@ -429,6 +430,7 @@ app.add_middleware(
 
 # 注册所有业务路由
 app.include_router(auth_router)
+app.include_router(command_router)
 app.include_router(admin_router)
 app.include_router(admin_config_router)
 app.include_router(import_router)
