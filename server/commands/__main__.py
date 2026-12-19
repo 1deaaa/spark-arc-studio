@@ -69,6 +69,18 @@ def main(argv=None, *, transport=None) -> int:
         args = command.arguments.model_validate({
             k: vars(options)[k] for k in command.arguments.model_fields if k in vars(options)
         })
+        if command.local:
+            from .offline import run_route
+
+            try:
+                report = run_route(args)
+            except (ValueError, OSError, RecursionError):
+                return fail(2, "invalid_bundle", "请检查样例目录、清单、原稿与路线编号")
+            payload = {"schema_version": "1", "command": command.name, "status": "completed",
+                       "data": report.model_dump()}
+            print(json.dumps(payload if options.json else payload["data"], ensure_ascii=False,
+                             indent=None if options.json else 2))
+            return 5 if report.errors or any(f.result != "valid" for f in report.findings) else 0
         url = service_url()
     except ValueError:
         return fail(2, "invalid_request", "请检查输入参数与实例地址，远程连接要求 HTTPS")

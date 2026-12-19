@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
+
+from story.route_check import Report
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -19,6 +22,13 @@ class ReadChapterOutlineRawInput(Arguments):
     chapter_index: int = Field(ge=0, description="逻辑大纲故事分组索引（从 0 开始），对应大纲.txt 中 ## Chapter 的顺序；不是物理文件夹名或文件名排序")
 
 
+class CheckRouteInput(Arguments):
+    bundle: str = Field(min_length=1, description="本机样例目录")
+    route: str = Field(min_length=1, description="路线编号")
+    revision: str = Field(min_length=1, description="期望的作品版本")
+    variant: Literal["source", "broken", "fixed"] = Field(default="source", description="原稿 source、错误版 broken 或修复版 fixed")
+
+
 @dataclass(frozen=True)
 class Command:
     name: str
@@ -26,13 +36,14 @@ class Command:
     arguments: type[Arguments]
     project: bool
     result_type: type
+    local: bool = False
 
     def describe(self) -> dict:
         from pydantic import TypeAdapter
 
         return {
             "command": self.name, "description": self.description,
-            "project_required": self.project, "effect": "read",
+            "project_required": self.project, "local": self.local, "effect": "read",
             "input": self.arguments.model_json_schema(),
             "output": TypeAdapter(self.result_type).json_schema(),
         }
@@ -43,4 +54,6 @@ CHAPTERS = Command("chapter.list", "读取逻辑大纲结构", Arguments, True, 
 SCENE = Command("scene.read", "按逻辑索引读取正文，省略场景时读取整章", ReadChapterSceneInput, True, str)
 OUTLINE = Command("outline.read", "读取指定逻辑分组的大纲原文", ReadChapterOutlineRawInput, True, str)
 
-COMMANDS = {cmd.name: cmd for cmd in (PROJECTS, CHAPTERS, SCENE, OUTLINE)}
+CHECK_ROUTE = Command("check.route", "离线回放并核对角色知情证据", CheckRouteInput, False, Report, local=True)
+
+COMMANDS = {cmd.name: cmd for cmd in (PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE)}

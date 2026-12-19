@@ -39,7 +39,7 @@ export function readCopy(raw: string | null) {
   }
 }
 
-export function examine(choices: string[], line: string) {
+export function examine(choices: string[], line: string, reasons: Record<string, string> = manifest.evidence) {
   const facts: Record<string, { nanxing?: boolean }> = manifest.facts;
   let known: boolean | undefined;
   let evidence = '';
@@ -50,9 +50,10 @@ export function examine(choices: string[], line: string) {
     }
   }
   // 仅对作者标注的句子下结论。自由编辑的台词留给作者确认。
+  const basis = reasons[evidence]?.trim() ?? '';
   const result = line === exercise.original ? 'valid' :
-    line !== exercise.replacement || known === undefined ? 'unknown' : known ? 'valid' : 'conflict';
-  return { result, evidence };
+    line !== exercise.replacement || known === undefined || (!known && !basis) ? 'unknown' : known ? 'valid' : 'conflict';
+  return { result, evidence, basis };
 }
 
 export function traceRoute(choices: string[]) {

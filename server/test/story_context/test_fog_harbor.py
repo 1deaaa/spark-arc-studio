@@ -39,3 +39,39 @@ def test_fog_harbor_choice_contract(route):
             sequence = next(s["dia"] for s in scenes if s["scene"] == sequence[-1]["next"])
     assert facts == route["expected"]
     assert sequence == scenes[-1]["dia"]
+
+
+@pytest.mark.parametrize("route", ROUTES, ids=lambda r: r["id"])
+@pytest.mark.parametrize("variant", ["source", "broken", "fixed"])
+def test_cli_route_matrix(route, variant, monkeypatch, capsys):
+    from commands.__main__ import main
+
+    monkeypatch.delenv("SPARKARC_MCP_KEY", raising=False)
+    monkeypatch.setenv("SPARKARC_URL", "invalid")
+    code = main(["check", "route", "--bundle", str(ROOT), "--route", route["id"],
+                 "--variant", variant, "--revision", MANIFEST["revision"], "--json"])
+    data = json.loads(capsys.readouterr().out)["data"]
+    conflict = variant == "broken" and not route["expected"]["nanxing"]
+    assert code == (5 if conflict else 0)
+    assert not data["errors"]
+    assert data["facts"] == route["expected"]
+    assert len(data["findings"]) == (2 if route["id"] == "B2" else 1)
+    for visit, item in enumerate(data["findings"], 1):
+        assert item["id"] == f"fog.password/{route['id']}/{visit}"
+        assert item["result"] == ("conflict" if conflict else "valid")
+
+
+def test_missing_evidence_and_broken_target():
+    from story.route_check import Route, Scenario, check_route
+
+    scenario = Scenario.model_validate({**MANIFEST, "evidence": {}})
+    route = Route.model_validate(ROUTES[2])
+    source = (ROOT / MANIFEST["story"]).read_text(encoding="utf-8")
+
+    def run(text, version=scenario.revision):
+        return check_route(text, scenario, route, revision=version, variant="broken")
+
+    assert run(source).findings[0].result == "unknown"
+    assert run(source, "old").errors == ["revision_mismatch"]
+    assert run(source.replace("@next 塔门", "@next 缺失")).errors == ["missing_target:缺失"]
+    assert run(source + "\n# 塔门\n[旁白]\n重复").errors == ["ambiguous_target:塔门"]

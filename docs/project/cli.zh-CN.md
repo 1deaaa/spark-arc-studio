@@ -22,6 +22,19 @@ python -m commands outline read --project 示例 --chapter-index 0
 
 索引从零开始。省略场景索引读取整组。旧 MCP 的 -1 哨兵由兼容入口处理。输出正文沿用当前创作工具的文本格式，可能同时包括大纲说明和文件内容。读取完成不代表对应场景已有保存的正文。
 
+## 离线路线检查
+
+在 server 目录使用项目解释器运行。命令只读取指定目录的 manifest.json、story.arc 和 routes.json。每个文件上限 4 MiB。无需服务、密钥或模型。能力清单中的 local 为 true 时，服务端拒绝调用。
+
+```text
+python -m commands check route --bundle ../client/src/examples/fog-harbor --route B2 --revision fog-1 --variant broken --json
+python -m commands check route --bundle ../client/src/examples/fog-harbor --route B2 --revision fog-1 --variant fixed --json
+```
+
+默认 source 检查原文。broken 与 fixed 在回放中替换已标注的汇合句，均不改动文件。B2 两次经过塔门，错误版应报告 fog.password/B2/1 和 fog.password/B2/2。移除清单中对应的否定依据后结果变为 unknown。样本内用唯一选项文字关联事实，重复使用同一选项文字的作品需要先消除歧义。版本为样例声明值，不能用于写入授权。
+
+存在冲突、待确认项或回放错误时退出码为 5。此时 completed 表示检查已经执行，具体结论在 data.findings 和 data.errors 中。
+
 ## 自动化
 
 命令通过服务端的 /api/commands/v1/ 加命令标识发起 POST 请求。认证复用 MCP 身份，只允许显式列出的命令。请求体由 project 和 args 组成，主体身份不从参数读取。携带 --json 的服务调用输出 schema_version、command、status 和 data 或 error。帮助和能力描述来自客户端内置契约，不能代表远端一定可用。

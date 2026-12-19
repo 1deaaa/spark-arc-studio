@@ -17,6 +17,7 @@ it('修改副本后按路线显示证据，重开保持位置，重置不改原�
   };
   await press('fogHarbor.edit');
   await press('fogHarbor.exercise');
+  expect(view.text()).toContain('fog.password/B2/1');
   expect(view.findAll('.conflict')).toHaveLength(2);
   expect(view.findAll('.valid')).toHaveLength(2);
   await press('fogHarbor.save');
@@ -37,6 +38,7 @@ it('过期、损坏或无效选择不能构造错误证据', () => {
     JSON.stringify({ revision, steps: [1], line: '稿' })]) {
     expect(readCopy(raw)).toMatchObject({ stale: true, steps: [] });
   }
+  expect(examine(['独自读信'], exercise.replacement, {}).result).toBe('unknown');
   expect(examine([], exercise.replacement).result).toBe('unknown');
   expect(examine(['独自读信'], '未标注的台词').result).toBe('unknown');
 });

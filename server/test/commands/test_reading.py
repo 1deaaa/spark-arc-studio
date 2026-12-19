@@ -83,3 +83,8 @@ def test_schema_offline_and_remote_plaintext_denied(monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)["input"]["required"] == ["chapter_index"]
     assert main(["project", "list", "--json"]) == 2
     assert json.loads(capsys.readouterr().out)["error"]["code"] == "invalid_request"
+
+def test_local_bundle_never_exposed_to_http(api):
+    result = api.post("/api/commands/v1/check.route", json={"args": {}},
+                      headers={"Authorization": "test-only"})
+    assert result.status_code == 404

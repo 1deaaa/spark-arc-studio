@@ -30,7 +30,7 @@ async def run_command(name: str, request: Request, authorization: str = Header(d
     if not user or not user.get("user_id"):
         return failure(401, "auth_required", "缺少有效的 MCP 凭证")
     command = COMMANDS.get(name)
-    if not command:
+    if not command or command.local:
         return failure(404, "not_found", "命令不可用")
     try:
         data = await run_in_threadpool(

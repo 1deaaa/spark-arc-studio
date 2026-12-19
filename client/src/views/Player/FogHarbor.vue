@@ -75,7 +75,7 @@ async function copy() {
       <div aria-live="polite">
         <div v-for="report in reports" :key="report.id" class="report">
           <strong>{{ report.id }} · {{ report.ending }}</strong>
-          <span>{{ t('fogHarbor.evidence') }} · {{ report.evidence }}</span>
+          <span>{{ t('fogHarbor.evidence') }} · {{ report.evidence }} {{ report.basis }} · {{ exercise.rule }}/{{ report.id }}/1</span>
           <strong :class="report.result">{{ t(`fogHarbor.${report.result}`) }}</strong>
           <button :disabled="draft.trim() !== line" @click="jump(report.choices)">{{ t('fogHarbor.replay') }}</button>
         </div>
