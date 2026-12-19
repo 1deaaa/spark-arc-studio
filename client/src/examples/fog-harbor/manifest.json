@@ -1,0 +1,51 @@
+{
+  "id": "fog-harbor",
+  "revision": "fog-1",
+  "title": "雾港来信",
+  "entry": "雾港邮局",
+  "license": "CC0-1.0",
+  "story": "story.arc",
+  "novel": "novel.md",
+  "backgrounds": {
+    "fog": "fog.svg"
+  },
+  "characters": {
+    "1": "林澈",
+    "2": "南星",
+    "3": "陆青",
+    "4": "岑舟",
+    "5": "阿沅"
+  },
+  "facts": {
+    "当着南星拆信": {
+      "player": true,
+      "nanxing": true,
+      "key": true
+    },
+    "独自读信": {
+      "player": true,
+      "nanxing": false,
+      "key": true
+    },
+    "把信沉入海底": {
+      "player": false,
+      "nanxing": false,
+      "key": false
+    },
+    "告诉南星": {
+      "nanxing": true
+    }
+  },
+  "exercise": {
+    "scene": "塔门",
+    "speaker": "南星",
+    "original": "等船靠岸，你要带我去找她吗？",
+    "replacement": "口令是潮汐，对吗？",
+    "requires": "nanxing"
+  },
+  "actions": {
+    "light": [
+      "main"
+    ]
+  }
+}

@@ -1,0 +1,61 @@
+[
+  {
+    "id": "A",
+    "choices": [
+      "当着南星拆信",
+      "收好船票"
+    ],
+    "ending": "归航",
+    "expected": {
+      "player": true,
+      "nanxing": true,
+      "key": true
+    },
+    "lights": 1
+  },
+  {
+    "id": "B1",
+    "choices": [
+      "独自读信",
+      "告诉南星",
+      "收好船票"
+    ],
+    "ending": "和解",
+    "expected": {
+      "player": true,
+      "nanxing": true,
+      "key": true
+    },
+    "lights": 1
+  },
+  {
+    "id": "B2",
+    "choices": [
+      "独自读信",
+      "保守秘密",
+      "再看一眼船票",
+      "收好船票"
+    ],
+    "ending": "独渡",
+    "expected": {
+      "player": true,
+      "nanxing": false,
+      "key": true
+    },
+    "lights": 0
+  },
+  {
+    "id": "C",
+    "choices": [
+      "把信沉入海底",
+      "收好船票"
+    ],
+    "ending": "无灯之港",
+    "expected": {
+      "player": false,
+      "nanxing": false,
+      "key": false
+    },
+    "lights": 0
+  }
+]

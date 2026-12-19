@@ -635,6 +635,8 @@ def serialize_to_arc(scenes: List[Dict[str, Any]], chr_map: Dict[int, str] = Non
     for scene in scenes:
         # 场景标题
         lines.append(f"# {scene.get('scene', 'Untitled')}")
+        if scene.get("guide"):
+            lines.append(f"@guide {scene['guide']}")
         
         # @intro (场景引言)
         if scene.get('intro'):
