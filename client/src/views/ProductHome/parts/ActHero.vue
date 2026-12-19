@@ -50,6 +50,7 @@
 
       <!-- CTA -->
       <div class="hero-cta">
+        <router-link class="ghost-btn" to="/demo/fog-harbor">{{ $t('fogHarbor.try') }}</router-link>
         <a class="stamp-btn" :href="`#${hero.ctaPrimary.to}`" @click.prevent="onPrimary">
           {{ hero.ctaPrimary.label }}
           <span class="arrow">→</span>

@@ -20,6 +20,7 @@
         <h1>{{ t('productHomeMobile.hero.title') }}</h1>
         <p class="hero-desc">{{ t('productHomeMobile.hero.desc') }}</p>
         <div class="hero-actions">
+          <router-link class="text-cta" to="/demo/fog-harbor">{{ t('fogHarbor.try') }}</router-link>
           <button type="button" class="primary-cta" @click="router.push('/login')">
             {{ t('productHomeMobile.hero.start') }}
             <ArrowRight :size="17" />
@@ -270,6 +271,7 @@ const { t } = useI18n();
 }
 
 .hero-actions {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 17px;

@@ -10,6 +10,12 @@ const ProductHomeView = () => import('./views/ProductHome/ProductHomeIndex.vue')
 
 const routes: RouteRecordRaw[] = [
   {
+    path: '/demo/fog-harbor',
+    name: 'FogHarbor',
+    component: () => import('./views/Player/FogHarbor.vue'),
+    meta: { requiresAuth: false },
+  },
+  {
     path: '/index',
     name: 'ProductHome',
     component: ProductHomeView,
