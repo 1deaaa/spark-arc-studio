@@ -108,13 +108,14 @@ export async function fetchStoryFile(projectName: string, filePath: string): Pro
   return await response.json() as StoryFileContentResponse;
 }
 
-export async function saveStory(projectName: string, filename: string, data: string | ArcScene | ArcScene[]): Promise<StoryMutationResult> {
+export async function saveStory(projectName: string, filename: string, data: string | ArcScene | ArcScene[], expectedRevision?: string): Promise<StoryMutationResult> {
   const response = await fetchWithAuth('/api/save-story', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ projectName, filename, data }),
+    body: JSON.stringify({ projectName, filename, data, expectedRevision }),
   });
   const result = await response.json() as StoryMutationResult;
+  if (response.status === 409) throw Object.assign(new Error(result.message), result);
   if (!response.ok || result.success === false) throw new Error(result.message || '保存失败');
   return result;
 }

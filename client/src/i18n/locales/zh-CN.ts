@@ -1,4 +1,16 @@
 const zhCN = {
+  storyConflict: {
+    title: '文件已变更',
+    base: '原稿',
+    current: '服务器当前稿',
+    draft: '本地草稿',
+    missing: '文件已移除',
+    failed: '重新读取失败，请检查连接',
+    copy: '下载草稿副本',
+    compare: '重新比较',
+    discard: '放弃草稿',
+    apply: '用草稿覆盖当前稿',
+  },
   fogHarbor: {
     try: '试玩雾港来信',
     title: '互动短篇 · 无需模型',

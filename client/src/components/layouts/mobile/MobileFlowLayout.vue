@@ -235,7 +235,7 @@ import { useOnboarding } from '../../../onboarding';
 import { mobilePageSceneIds } from '../../../onboarding/engine/stepDefinitions';
 import VersionManager from '../../dlg-editor/VersionManager.vue';
 import bus from '../../../eventBus';
-import { saveStory, fetchWithAuth } from '../../../services/api';
+import { fetchWithAuth } from '../../../services/api';
 import { exportProjectAsSpark, importProjectFromSpark } from '../../../services/projectService';
 import { closeDeferredBrowserTab, navigateDeferredBrowserTab, openDeferredBrowserTab } from '../../../utils/deferredBrowserTab';
 
@@ -497,9 +497,7 @@ async function quickPreview() {
   // 先保存当前文件
   const currentFilePath = fileStore.selectedFile?.type === 'story' ? fileStore.selectedFile.path : null;
   if (currentFilePath) {
-    try {
-      await saveStory(projectStore.currentProject, currentFilePath, sceneStore.scriptData);
-    } catch {
+    if (currentFilePath !== sceneStore.currentFilePath || !await sceneStore.flushStorySave()) {
       closeDeferredBrowserTab(previewTab);
       return;
     }

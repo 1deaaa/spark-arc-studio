@@ -1,4 +1,16 @@
 const koKR = {
+  storyConflict: {
+    title: '파일이 변경되었습니다',
+    base: '원본',
+    current: '서버 최신본',
+    draft: '로컬 초안',
+    missing: '파일이 삭제되었습니다',
+    failed: '연결을 확인한 후 다시 시도하세요.',
+    copy: '초안 다운로드',
+    compare: '다시 비교',
+    discard: '초안 버리기',
+    apply: '초안으로 서버 파일 덮어쓰기',
+  },
   fogHarbor: {
     try: '안개 항구의 편지 체험',
     title: '인터랙티브 단편 · 모델 불필요',

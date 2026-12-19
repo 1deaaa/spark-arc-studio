@@ -1,4 +1,16 @@
 const jaJP = {
+  storyConflict: {
+    title: 'ファイルが変更されました',
+    base: '元の原稿',
+    current: 'サーバーの最新版',
+    draft: 'ローカルの下書き',
+    missing: 'ファイルは削除されました',
+    failed: '再取得に失敗しました。接続を確認してください。',
+    copy: '下書きをダウンロード',
+    compare: '再比較',
+    discard: '下書きを破棄',
+    apply: '下書きで最新版を上書き',
+  },
   fogHarbor: {
     try: '霧の港からの手紙を試す',
     title: '短編ゲーム · モデル不要',

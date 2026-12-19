@@ -17,12 +17,14 @@ export type StoryFileTreeNode = {
 };
 
 export type StoryFileContentResponse = {
+  revision?: string;
   content: string;
   format: StoryFormat;
   path: string;
 };
 
 export type StoryMutationResult = {
+  revision?: string;
   success: boolean;
   message?: string;
   error?: string;

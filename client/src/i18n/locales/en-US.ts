@@ -1,4 +1,16 @@
 const enUS = {
+  storyConflict: {
+    title: 'File changed',
+    base: 'Original',
+    current: 'On server',
+    draft: 'Local draft',
+    missing: 'File removed',
+    failed: 'Could not refresh. Check your connection.',
+    copy: 'Download draft',
+    compare: 'Compare again',
+    discard: 'Discard draft',
+    apply: 'Replace server copy with draft',
+  },
   fogHarbor: {
     try: 'Play Fog Harbor',
     title: 'Interactive story · No model needed',

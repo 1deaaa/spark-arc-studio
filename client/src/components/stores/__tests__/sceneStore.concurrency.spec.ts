@@ -57,6 +57,48 @@ describe('sceneStore 并发契约', () => {
     expect(store.scriptData).toBe('正文 B');
   });
 
+  it('刷新和过期保存都保留本地修改，重新批准绑定最新版本', async () => {
+    const store = useSceneStore();
+    mocks.fetchStoryFile.mockResolvedValueOnce({ content: '初稿', revision: 'r1' })
+      .mockResolvedValueOnce({ content: '他人修改', revision: 'r2' })
+      .mockResolvedValueOnce({ content: '再次修改', revision: 'r3' });
+    await store.loadStory('比较.md');
+    store.scriptData = '草稿';
+    await store.loadStory('比较.md');
+    expect(store.scriptData).toBe('草稿');
+    mocks.saveStory.mockRejectedValueOnce({ code: 'revision_conflict', current: { content: '他人修改', revision: 'r2' } })
+      .mockResolvedValueOnce({ revision: 'r4' })
+      .mockResolvedValueOnce({ revision: 'r5' });
+    expect(await store.flushStorySave()).toBe(false);
+    expect(mocks.saveStory).toHaveBeenCalledWith('demo', '比较.md', '草稿', 'r1');
+    expect(store.conflict).toMatchObject({ base: '初稿', draft: '草稿', current: { content: '他人修改' } });
+    await store.resolveConflict('compare');
+    expect(store.conflict?.current?.revision).toBe('r3');
+    await store.resolveConflict('apply');
+    expect(mocks.saveStory).toHaveBeenLastCalledWith('demo', '比较.md', '草稿', 'r3');
+    store.scriptData = '定稿';
+    await store.flushStorySave();
+    expect(mocks.saveStory).toHaveBeenLastCalledWith('demo', '比较.md', '定稿', 'r4');
+  });
+
+  it('重开后找回保存失败的草稿，丢弃时不覆盖远端', async () => {
+    mocks.fetchStoryFile.mockResolvedValueOnce({ content: '初稿', revision: 'v1' })
+      .mockResolvedValue({ content: '最新稿', revision: 'v2' });
+    mocks.saveStory.mockRejectedValueOnce(new Error('离线'));
+    const first = useSceneStore();
+    await first.loadStory('恢复.md');
+    first.scriptData = '修改';
+    expect(await first.flushStorySave()).toBe(false);
+    setActivePinia(createPinia());
+    useProjectStore()._currentProject = 'demo';
+    const second = useSceneStore();
+    await second.loadStory('恢复.md');
+    expect(second.conflict?.draft).toBe('修改');
+    await second.resolveConflict('discard');
+    expect(second.scriptData).toBe('最新稿');
+    expect(mocks.saveStory).toHaveBeenCalledTimes(1);
+  });
+
   it('同一文件的并发保存按调用顺序串行落盘', async () => {
     const first = deferred<void>();
     const persisted: string[] = [];

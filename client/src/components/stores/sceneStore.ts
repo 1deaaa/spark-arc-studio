@@ -1,3 +1,4 @@
+import { getUserId } from '@/services/apiClient';
 import { defineStore } from 'pinia';
 import { fetchStoryFile, saveStory, getProjectWorkspaceMode } from '@/services/api';
 import { useProjectStore } from './projectStore';
@@ -34,7 +35,11 @@ type SceneParentNode = {
   [key: string]: unknown;
 };
 
+type SavedText = { content: string; revision: string };
+type StoryConflict = { key: string; filePath: string; base: string; draft: string; current: SavedText | null };
+
 type SceneStoreState = {
+  conflict: StoryConflict | null;
   scriptData: SceneWithClientId[] | string;
   currentFilePath: string | null;
   currentScene: SceneWithClientId | null;
@@ -56,7 +61,14 @@ type StoryCacheSnapshot = {
   novelConception?: string;
 };
 
+type PendingDraft = { base: SavedText; content: string };
+
+function draftKey(key: string) {
+  return buildCreativeCacheKey('pending-story', encodeURIComponent(key));
+}
+
 type StorySavePayload = {
+  onConflict: (current: SavedText | null) => void;
   projectName: string;
   filePath: string;
   content: string;
@@ -72,6 +84,7 @@ type StoryHistoryState = {
 
 const STORY_HISTORY_LIMIT = 100;
 const STORY_HISTORY_GROUP_TIME = 800;
+const storyBases = new Map<string, SavedText>();
 const lastPersistedStoryPayload = new Map<string, string>();
 const storySaveSchedulers = new Map<string, AutoSaveScheduler<StorySavePayload>>();
 const storyHistories = new Map<string, StoryHistoryState>();
@@ -126,15 +139,37 @@ function normalizeStoryResponse(filePath: string, data: unknown): StoryCacheSnap
 }
 
 function storyPersistKey(projectName: string, filePath: string): string {
-  return `${projectName}:${filePath}`;
+  return JSON.stringify([getUserId(), projectName, filePath]);
 }
 
 function getStorySaveScheduler(key: string): AutoSaveScheduler<StorySavePayload> {
   let scheduler = storySaveSchedulers.get(key);
   if (scheduler) return scheduler;
   scheduler = createAutoSaveScheduler(async payload => {
-    if (lastPersistedStoryPayload.get(key) === payload.content) return;
-    await saveStory(payload.projectName, payload.filePath, payload.content);
+    if (lastPersistedStoryPayload.get(key) === payload.content) {
+      const pending = loadCreativeCache<PendingDraft>(draftKey(key));
+      if (pending?.content === payload.content) saveCreativeCache(draftKey(key), null);
+      return;
+    }
+    if (key !== storyPersistKey(payload.projectName, payload.filePath)) throw new Error('用户已切换');
+    const base = storyBases.get(key);
+    try {
+      const args = [payload.projectName, payload.filePath, payload.content] as const;
+      const result = base ? await saveStory(...args, base.revision) : await saveStory(...args);
+      if (result?.revision && key === storyPersistKey(payload.projectName, payload.filePath)) {
+        const saved = { revision: result.revision, content: payload.content };
+        storyBases.set(key, saved);
+        const pending = loadCreativeCache<PendingDraft>(draftKey(key));
+        if (pending && pending.base.revision === base?.revision) {
+          saveCreativeCache(draftKey(key), pending.content === payload.content ? null : { ...pending, base: saved });
+        }
+      }
+    } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'revision_conflict') {
+        payload.onConflict((error as { current?: SavedText }).current ?? null);
+      }
+      throw error;
+    }
     lastPersistedStoryPayload.set(key, payload.content);
   }, {
     delay: 800,
@@ -214,6 +249,7 @@ function buildStorySnapshot(filePath: string, store: SceneStoreState): StoryCach
 
 export const useSceneStore = defineStore('scene', {
   state: (): SceneStoreState => ({
+    conflict: null,
     scriptData: [],
     currentFilePath: null,
     currentScene: null,
@@ -346,8 +382,19 @@ export const useSceneStore = defineStore('scene', {
         buildStoryCacheKey(identity.projectName, identity.filePath),
         buildStorySnapshot(identity.filePath, this),
       );
+      const base = storyBases.get(identity.key);
+      if (base && (content !== lastPersistedStoryPayload.get(identity.key) || loadCreativeCache(draftKey(identity.key)))) {
+        saveCreativeCache(draftKey(identity.key), { base, content });
+      }
       const scheduler = getStorySaveScheduler(identity.key);
-      scheduler.schedule({ projectName: identity.projectName, filePath: identity.filePath, content });
+      scheduler.schedule({ projectName: identity.projectName, filePath: identity.filePath, content,
+        onConflict: current => {
+          if (this._currentStoryIdentity()?.key !== identity.key) return;
+          const draft = serializeStoryDataForSave(identity.filePath, this.scriptData, this.novelConception);
+          this.conflict = { key: identity.key, filePath: identity.filePath,
+            base: storyBases.get(identity.key)?.content ?? '', draft, current };
+        },
+      });
       return scheduler;
     },
     scheduleStorySave(options: { boundary?: boolean } = {}) {
@@ -355,6 +402,7 @@ export const useSceneStore = defineStore('scene', {
       this._scheduleCurrentStoryPayload();
     },
     async flushStorySave(): Promise<boolean> {
+      if (this.conflict && this.conflict.key === this._currentStoryIdentity()?.key) return false;
       this._trackStoryChange(true);
       const scheduler = this._scheduleCurrentStoryPayload();
       return scheduler ? scheduler.flush() : true;
@@ -431,10 +479,41 @@ export const useSceneStore = defineStore('scene', {
         this.selectionType = '';
       }
     },
-    async loadStory(filePath: string | null | undefined) {
-      if (this.currentFilePath && this.currentFilePath !== filePath) {
-        await this.flushStorySave();
+    async resolveConflict(action: 'discard' | 'compare' | 'apply') {
+      const conflict = this.conflict;
+      const identity = this._currentStoryIdentity();
+      if (!conflict || !identity || conflict.key !== identity.key) return;
+      const { key, filePath, current, draft } = conflict;
+      if (action === 'compare') {
+        const latest = await fetchStoryFile(identity.projectName, filePath);
+        if (this.conflict === conflict && latest.revision) {
+          conflict.current = { content: latest.content, revision: latest.revision };
+        }
+        return;
       }
+      storySaveSchedulers.get(key)?.cancel();
+      if (action === 'discard') {
+        saveCreativeCache(draftKey(key), null);
+        if (current) {
+          this._applyStorySnapshot(normalizeStoryResponse(filePath, current.content));
+          storyBases.set(key, current);
+          lastPersistedStoryPayload.set(key, serializeStoryDataForSave(filePath, this.scriptData, this.novelConception));
+          this._syncCurrentStoryCache();
+          this._resetStoryHistory();
+        } else {
+          this.resetForWorkspaceMode(this.workspaceMode);
+        }
+        this.conflict = null;
+        return;
+      }
+      if (!current || draft !== serializeStoryDataForSave(filePath, this.scriptData, this.novelConception)) return;
+      storyBases.set(key, current);
+      lastPersistedStoryPayload.delete(key);
+      this.conflict = null;
+      await this.flushStorySave();
+    },
+    async loadStory(filePath: string | null | undefined) {
+      if (this.currentFilePath && this.currentFilePath !== filePath && !await this.flushStorySave()) return;
       const requestId = ++storyLoadRequestSeq;
         if (!filePath) {
           this.scriptData = [];
@@ -455,15 +534,41 @@ export const useSceneStore = defineStore('scene', {
         const requestedProject = String(projectStore.currentProject || '');
         const cacheKey = buildStoryCacheKey(requestedProject, filePath);
         const cached = loadCreativeCache<StoryCacheSnapshot>(cacheKey);
-        if (cached && cached.currentFilePath === filePath) {
+        const key = storyPersistKey(requestedProject, filePath);
+        const pending = loadCreativeCache<PendingDraft>(draftKey(key));
+        const recovering = this.currentFilePath !== filePath && pending?.base?.revision;
+        if (recovering && pending) {
+          storyBases.set(key, pending.base);
+          this._applyStorySnapshot(normalizeStoryResponse(filePath, pending.content));
+        } else if (cached?.currentFilePath === filePath && this.currentFilePath !== filePath && storyBases.has(key)) {
           this._applyStorySnapshot(cached);
         }
 
+        const before = serializeStoryDataForSave(filePath, this.scriptData, this.novelConception);
+        const baseline = lastPersistedStoryPayload.get(key);
         const data = await fetchStoryFile(requestedProject, filePath);
         if (requestId !== storyLoadRequestSeq || String(projectStore.currentProject || '') !== requestedProject) {
           return;
         }
+        if (key !== storyPersistKey(requestedProject, filePath)) return;
         const remoteSnapshot = normalizeStoryResponse(filePath, data);
+        const remote = serializeStoryDataForSave(filePath, remoteSnapshot.scriptData, remoteSnapshot.novelConception);
+        const now = serializeStoryDataForSave(filePath, this.scriptData, this.novelConception);
+        if (recovering && pending && data.revision && now !== remote) {
+          this._resetStoryHistory();
+          storySaveSchedulers.get(key)?.cancel();
+          this.conflict = { key, filePath, base: pending.base.content, draft: now,
+            current: { content: data.content, revision: data.revision } };
+          return;
+        }
+        if (recovering && now === remote) saveCreativeCache(draftKey(key), null);
+        if (this.currentFilePath === filePath && (
+          before !== now || baseline !== lastPersistedStoryPayload.get(key)
+          || (baseline !== undefined && now !== baseline) || storySaveSchedulers.get(key)?.hasPending()
+        )) return;
+        if (data.revision) storyBases.set(key, { content: data.content, revision: data.revision });
+        else storyBases.delete(key);
+        lastPersistedStoryPayload.set(key, remote);
         const localSnapshot = buildStorySnapshot(filePath, this);
         if (!isCreativeCacheEqual(localSnapshot, remoteSnapshot)) {
           this._applyStorySnapshot(remoteSnapshot);
