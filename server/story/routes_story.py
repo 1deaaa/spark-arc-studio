@@ -15,6 +15,7 @@ from fastapi import APIRouter
 # 导入拆分后的子路由
 from .routes_project import project_router
 from .routes_files import files_router
+from .routes_manuscript import router as manuscript_router
 from .routes_version import version_router
 from .routes_share import share_router
 from .routes_blueprint import blueprint_router
@@ -26,6 +27,7 @@ story_router = APIRouter()
 # 注册所有子路由
 story_router.include_router(project_router)
 story_router.include_router(files_router)
+story_router.include_router(manuscript_router)
 story_router.include_router(version_router)
 story_router.include_router(share_router)
 story_router.include_router(blueprint_router)

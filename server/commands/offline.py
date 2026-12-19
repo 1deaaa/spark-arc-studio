@@ -5,7 +5,7 @@ from pathlib import Path
 from pydantic import TypeAdapter
 
 from story.route_check import Route, Scenario, check_route
-from .catalog import CheckRouteInput
+from .catalog import CheckRouteInput, ManuscriptInput
 
 
 def run_route(args: CheckRouteInput):
@@ -23,3 +23,18 @@ def run_route(args: CheckRouteInput):
     if len(selected) != 1:
         raise ValueError("路线缺失或重复")
     return check_route(read("story.arc"), manifest, selected[0], revision=args.revision, variant=args.variant)
+
+
+def run_manuscript(args: ManuscriptInput):
+    from story.manuscript import Layout, MAX_BYTES, plan
+
+    def numbers(value):
+        return None if value is None else [int(item) for item in value.split(",")]
+
+    path = Path(args.file)
+    if not path.is_file():
+        raise ValueError("无效文件")
+    with path.open("rb") as handle:
+        raw = handle.read(MAX_BYTES + 1)
+    layout = Layout(encoding=args.encoding, starts=numbers(args.starts), order=numbers(args.order))
+    return plan(raw, path.suffix.lower(), layout)[0]

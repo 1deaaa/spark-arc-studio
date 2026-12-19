@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 import re
 
+from core.text_source import NOVEL_HEADING
+
 try:
     from llm.agen_matchbox.estimate_tokens import estimate_tokens as _estimate_tokens
 except ImportError:
@@ -54,7 +56,7 @@ class TokenTextSplitter:
     SENTENCE_ENDINGS = re.compile(r'[。！？.!?]["\'」』）\)]*')
     PARAGRAPH_BOUNDARY = re.compile(r'\n\s*\n+')
     HEADING_BOUNDARY = re.compile(
-        r'(?m)^(?:\s*(?:第\s*[0-9零〇一二三四五六七八九十百千万两]+\s*[章节卷部篇回集]|chapter\s+\d+|prologue|epilogue|序章|终章|番外|楔子|后记)[^\n]*|\s{0,3}#{1,6}\s+[^\n]+)$',
+        r'(?m)^(?:\s*' + NOVEL_HEADING + r'[^\n]*|\s{0,3}#{1,6}\s+[^\n]+)$',
         re.IGNORECASE,
     )
     TAIL_CHARS = 100

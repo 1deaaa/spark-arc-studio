@@ -1,0 +1,152 @@
+"""按原稿行边界预览、重排和导入小说。"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import tempfile
+from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from core.text_source import NOVEL_HEADING_RE, detect_text_encoding
+from core.json_state import json_state_lock, save_json_file_atomic
+from core.utils import get_project_path, get_project_stories_path
+from story.file_naming import STORY_META_MARKER, build_story_filename
+
+MAX_BYTES = 16 * 1024 * 1024
+ENCODINGS = {"utf-8", "utf-8-sig", "utf-16", "utf-16-le", "utf-16-be", "gb18030", "big5"}
+
+
+class Layout(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    encoding: str = "auto"
+    starts: list[int] | None = Field(default=None, max_length=2000)
+    order: list[int] | None = Field(default=None, max_length=2000)
+
+
+class Chapter(BaseModel):
+    start: int
+    end: int
+    title: str
+    preview: str
+    size: int
+
+
+class Preview(BaseModel):
+    encoding: str
+    digest: str
+    chapters: list[Chapter]
+    lines: int
+    approval: str = ""
+    duplicate: bool = False
+    folder: str = ""
+    committed: bool = False
+
+
+def _decode(raw: bytes, encoding: str) -> tuple[str, str]:
+    if not raw or len(raw) > MAX_BYTES:
+        raise ValueError("稿件为空或过大")
+    if encoding == "auto":
+        if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+            encoding = "utf-16"
+        else:
+            try:
+                raw.decode("utf-8-sig")
+                encoding = "utf-8-sig" if raw.startswith(b"\xef\xbb\xbf") else "utf-8"
+            except UnicodeDecodeError:
+                detected = detect_text_encoding(raw)
+                if not detected:
+                    raise ValueError("未能识别原稿编码")
+                encoding = detected.encoding.replace("_", "-")
+    if encoding not in ENCODINGS:
+        raise ValueError("编码未识别")
+    text = raw.decode(encoding)
+    if not text.strip() or "\0" in text:
+        raise ValueError("正文为空或包含二进制数据")
+    return text, encoding
+
+
+def plan(raw: bytes, suffix: str, layout: Layout) -> tuple[Preview, list[str]]:
+    if suffix not in {".txt", ".md"}:
+        raise ValueError("仅支持纯文本与 Markdown")
+    text, encoding = _decode(raw, layout.encoding)
+    if text.count("\n") + text.count("\r") > 1_000_000:
+        raise ValueError("原稿行数超限")
+    lines = text.splitlines(keepends=True)
+    starts = layout.starts
+    if starts is None:
+        starts = [1]
+        fence = ""
+        for number, line in enumerate(lines, 1):
+            title = line.strip()
+            if suffix == ".md" and title.startswith(("```", "~~~")):
+                if not fence or title.startswith(fence):
+                    fence = "" if fence else title[:3]
+                continue
+            if number > 1 and not fence and (NOVEL_HEADING_RE.match(title) or
+                    (suffix == ".md" and re.match(r"^#{1,6}\s+\S", title))):
+                starts.append(number)
+                if len(starts) > 2000:
+                    raise ValueError("请手工指定章节边界")
+    if (not starts or starts[0] != 1 or starts != sorted(set(starts)) or
+            starts[-1] > len(lines) or len(starts) > 2000):
+        raise ValueError("章节起始行无效")
+    order = layout.order if layout.order is not None else starts
+    if sorted(order) != starts:
+        raise ValueError("目录顺序必须完整覆盖原稿")
+    ends = dict(zip(starts, starts[1:] + [len(lines) + 1]))
+    parts = []
+    chapters = []
+    for start in order:
+        end = ends[start]
+        part = "".join(lines[start - 1:end - 1])
+        parts.append(part)
+        title = lines[start - 1].strip().lstrip("#").strip()[:60] or "未命名"
+        chapters.append(Chapter(start=start, end=end - 1, title=title, preview=part[:240], size=len(part)))
+    return Preview(encoding=encoding, digest=hashlib.sha256(raw).hexdigest(),
+                   lines=len(lines), chapters=chapters), parts
+
+
+def import_manuscript(user_id: str, project: str, raw: bytes, suffix: str, layout: Layout,
+                      approval: str | None = None) -> Preview:
+    from core.project_settings import get_workspace_mode
+
+    root = Path(get_project_path(user_id, project))
+    stories = Path(get_project_stories_path(user_id, project))
+    if not root.is_dir() or root.is_symlink() or stories.is_symlink() or get_workspace_mode(user_id, project) != "novel":
+        raise ValueError("需要已有的小说项目")
+    preview, parts = plan(raw, suffix, layout)
+    info = root.stat()
+    identity = [user_id, project, info.st_dev, info.st_ino, getattr(info, "st_birthtime_ns", None)]
+    preview.folder = "导入-" + preview.digest[:16]
+    target = stories / preview.folder
+    binding = json.dumps([identity, preview.model_dump()], sort_keys=True).encode()
+    preview.approval = hashlib.sha256(binding).hexdigest()
+    with json_state_lock(str(target)):
+        preview.duplicate = os.path.lexists(target)
+        if approval is None:
+            return preview
+        if approval != preview.approval or preview.duplicate:
+            raise FileExistsError("预览已过期或稿件已存在")
+        stories.mkdir(exist_ok=True)
+        stage = Path(tempfile.mkdtemp(dir=root, prefix=".manuscript-"))
+        try:
+            (stage / ".original.bin").write_bytes(raw)
+            for number, (chapter, part) in enumerate(zip(preview.chapters, parts, strict=True), 1):
+                name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", chapter.title.replace(STORY_META_MARKER, "_"))[:32]
+                filename = build_story_filename(f"{number:04d} {name}", file_format="novel",
+                                                order=number, free=True)
+                path = stage / filename
+                path.write_bytes(part.encode("utf-8"))
+                if path.read_bytes().decode("utf-8") != part:
+                    raise OSError("章节写入后校验失败")
+            save_json_file_atomic(str(stage / ".import.json"), preview.model_dump(exclude={"committed", "approval"}))
+            if root.stat().st_ino != info.st_ino or stories.is_symlink() or os.path.lexists(target):
+                raise FileExistsError("项目或目标已变化")
+            os.rename(stage, target)
+            preview.committed = True
+            return preview
+        finally:
+            if stage.exists():
+                shutil.rmtree(stage)

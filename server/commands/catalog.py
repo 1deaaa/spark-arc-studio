@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from story.route_check import Report
+from story.manuscript import Preview
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,6 +21,13 @@ class ReadChapterSceneInput(Arguments):
 
 class ReadChapterOutlineRawInput(Arguments):
     chapter_index: int = Field(ge=0, description="逻辑大纲故事分组索引（从 0 开始），对应大纲.txt 中 ## Chapter 的顺序；不是物理文件夹名或文件名排序")
+
+
+class ManuscriptInput(Arguments):
+    file: str = Field(min_length=1, description="本机 TXT 或 Markdown 原稿")
+    encoding: str = Field(default="auto", description="原文编码，默认自动检测")
+    starts: str | None = Field(default=None, description="按升序填写章节起始行，逗号分隔，从 1 开始")
+    order: str | None = Field(default=None, description="重排后的章节起始行，逗号分隔")
 
 
 class CheckRouteInput(Arguments):
@@ -56,4 +64,6 @@ OUTLINE = Command("outline.read", "读取指定逻辑分组的大纲原文", Rea
 
 CHECK_ROUTE = Command("check.route", "离线回放并核对角色知情证据", CheckRouteInput, False, Report, local=True)
 
-COMMANDS = {cmd.name: cmd for cmd in (PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE)}
+MANUSCRIPT = Command("novel.preview", "离线预览原稿的章节边界", ManuscriptInput, False, Preview, local=True)
+
+COMMANDS = {cmd.name: cmd for cmd in (PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT)}

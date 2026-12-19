@@ -35,6 +35,15 @@ python -m commands check route --bundle ../client/src/examples/fog-harbor --rout
 
 存在冲突、待确认项或回放错误时退出码为 5。此时 completed 表示检查已经执行，具体结论在 data.findings 和 data.errors 中。
 
+## 离线小说目录预览
+
+```text
+python -m commands novel preview --file ../client/src/examples/fog-harbor/novel.md --json
+python -m commands novel preview --file ../client/src/examples/fog-harbor/novel.md --starts 1,7,11 --order 1,11,7 --json
+```
+
+纯文本、Markdown 单文件最大 16 MiB。自动识别编码有误时可用 --encoding 指定 utf-8、utf-8-sig、utf-16、utf-16-le、utf-16-be、gb18030 或 big5。指定目录时，起始行从 1 开始，按原文升序列出。重排必须列全且不重复。最多 2000 章。输出包含各章开头的原文，分享诊断前请移除。该命令无写入权限。实际导入走登录作者的工作台确认，保留原始字节、章节与导入记录。
+
 ## 自动化
 
 命令通过服务端的 /api/commands/v1/ 加命令标识发起 POST 请求。认证复用 MCP 身份，只允许显式列出的命令。请求体由 project 和 args 组成，主体身份不从参数读取。携带 --json 的服务调用输出 schema_version、command、status 和 data 或 error。帮助和能力描述来自客户端内置契约，不能代表远端一定可用。

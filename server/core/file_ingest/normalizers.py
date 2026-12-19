@@ -1,6 +1,6 @@
 import re
 
-from charset_normalizer import from_bytes
+from core.text_source import detect_text_encoding
 
 # 统一口径：本模块的 estimate_text_tokens 转调 chunking 的唯一入口，
 # 禁止各模块自行 import 不同的估算函数（国家意志 e2e：跨口径比较误杀）。
@@ -17,13 +17,7 @@ def normalize_text(text: str) -> str:
 
 
 def decode_text_bytes(raw_bytes: bytes) -> tuple[str, dict[str, str]]:
-    matches = from_bytes(
-        raw_bytes,
-        cp_isolation=["utf_8", "utf_8_sig", "gb18030", "big5", "utf_16", "utf_16_le", "utf_16_be"],
-        cp_exclusion=["ascii"],
-        enable_fallback=True,
-    )
-    best = matches.best()
+    best = detect_text_encoding(raw_bytes)
     if best is None:
         text = raw_bytes.decode("utf-8", errors="ignore")
         return normalize_text(text), {"encoding": "utf-8", "encoding_confidence": "fallback"}

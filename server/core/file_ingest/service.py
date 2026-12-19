@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import re
 
+from core.text_source import NOVEL_HEADING_RE
 from docx import Document
 from pypdf import PdfReader
 
@@ -22,10 +23,6 @@ SUPPORTED_IMPORT_FORMATS = {
 STYLE_IMPORT_FORMATS = tuple(SUPPORTED_IMPORT_FORMATS.keys())
 TEXT_SECTION_MIN_CHARS = 20
 HEADING_STYLE_RE = re.compile(r"heading\s*[1-9]", re.IGNORECASE)
-NOVEL_HEADING_RE = re.compile(
-    r"^(?:第\s*[0-9零〇一二三四五六七八九十百千万两]+\s*[章节卷部篇回集]|chapter\s+\d+|prologue|epilogue|序章|终章|番外|楔子|后记)",
-    re.IGNORECASE,
-)
 
 
 class UnsupportedImportFormatError(ValueError):
