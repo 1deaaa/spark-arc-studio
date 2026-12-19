@@ -44,6 +44,12 @@ python -m commands novel preview --file ../client/src/examples/fog-harbor/novel.
 
 纯文本、Markdown 单文件最大 16 MiB。自动识别编码有误时可用 --encoding 指定 utf-8、utf-8-sig、utf-16、utf-16-le、utf-16-be、gb18030 或 big5。指定目录时，起始行从 1 开始，按原文升序列出。重排必须列全且不重复。最多 2000 章。输出包含各章开头的原文，分享诊断前请移除。该命令无写入权限。实际导入走登录作者的工作台确认，保留原始字节、章节与导入记录。
 
+## 离线评测
+
+从源码仓库的 server 目录运行 `python -m commands bench run --json`。无需启动服务，使用仓库虚构样例和临时文件。退出码 5 表示有未通过的检查。按 cases 中的 case 和 stage 定位失败，再用针对性测试复现。例如 `python -m pytest test/commands/test_bench.py -k localizes` 模拟落盘异常，确认报告只有 save.stale 失败且后续用例继续运行。
+
+比较两份报告时先核对 suite、corpus、work_revision 和 runtime，再对照同名用例与耗时。模型、提示、用量为 null 表示未提供。本套件不评价真实模型。知情冲突统计以路线和稿本的组合为单位，重复访问单独验证，不重复计入准确率分母。分母为空时指标返回 null。请勿把本地一次运行的耗时当作性能承诺。
+
 ## 自动化
 
 命令通过服务端的 /api/commands/v1/ 加命令标识发起 POST 请求。认证复用 MCP 身份，只允许显式列出的命令。请求体由 project 和 args 组成，主体身份不从参数读取。携带 --json 的服务调用输出 schema_version、command、status 和 data 或 error。帮助和能力描述来自客户端内置契约，不能代表远端一定可用。

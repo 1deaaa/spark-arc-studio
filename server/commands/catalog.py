@@ -6,6 +6,7 @@ from typing import Literal
 
 from story.route_check import Report
 from story.manuscript import Preview
+from .bench import BenchReport
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -66,4 +67,6 @@ CHECK_ROUTE = Command("check.route", "离线回放并核对角色知情证据", 
 
 MANUSCRIPT = Command("novel.preview", "离线预览原稿的章节边界", ManuscriptInput, False, Preview, local=True)
 
-COMMANDS = {cmd.name: cmd for cmd in (PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT)}
+BENCH = Command("bench.run", "在临时目录与仓库虚构样例上运行确定性对照", Arguments, False, BenchReport, local=True)
+
+COMMANDS = {cmd.name: cmd for cmd in (PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH)}

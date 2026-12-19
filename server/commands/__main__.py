@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import TypeAdapter
 
-from .catalog import COMMANDS, CHECK_ROUTE, MANUSCRIPT
+from .catalog import COMMANDS
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -70,17 +70,17 @@ def main(argv=None, *, transport=None) -> int:
             k: vars(options)[k] for k in command.arguments.model_fields if k in vars(options)
         })
         if command.local:
-            from .offline import run_route, run_manuscript
+            from .offline import execute_local
 
             try:
-                report = {CHECK_ROUTE: run_route, MANUSCRIPT: run_manuscript}[command](args)
+                report, exit_code = execute_local(command, args)
             except (ValueError, OSError, RecursionError):
                 return fail(2, "invalid_bundle", "请检查本地文件、编码和输入参数")
             payload = {"schema_version": "1", "command": command.name, "status": "completed",
                        "data": report.model_dump()}
             print(json.dumps(payload if options.json else payload["data"], ensure_ascii=False,
                              indent=None if options.json else 2))
-            return 5 if command == CHECK_ROUTE and (report.errors or any(f.result != "valid" for f in report.findings)) else 0
+            return exit_code
         url = service_url()
     except ValueError:
         return fail(2, "invalid_request", "请检查输入参数与实例地址，远程连接要求 HTTPS")
