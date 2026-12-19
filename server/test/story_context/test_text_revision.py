@@ -1,0 +1,75 @@
+import asyncio
+import json
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from agents.tools.common import _apply_patch
+from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
+from story.routes_files import StoryData, get_file_content, save_story
+
+
+def test_only_one_simultaneous_writer_can_commit(tmp_path):
+    path = str(tmp_path / "正文.md")
+    base = commit_text(path, "旧", expected="")
+
+    def save(content):
+        try:
+            return commit_text(path, content, expected=base.revision)
+        except RevisionConflict:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        results = list(workers.map(save, ["甲", "乙"]))
+    assert results.count(None) == 1
+    assert read_text_snapshot(path) in results
+
+
+def test_patch_rechecks_after_validation(tmp_path):
+    path = str(tmp_path / "正文.arc")
+    base = commit_text(path, "原文", expected="")
+
+    def intervene(*_):
+        commit_text(path, "人工修改", expected=base.revision)
+
+    assert _apply_patch(path, "原文", "提案", validate_content=intervene).startswith("局部修改失败")
+    assert read_text_snapshot(path).content == "人工修改"
+
+
+def test_failed_replace_preserves_original(tmp_path, monkeypatch):
+    path = str(tmp_path / "正文.md")
+    base = commit_text(path, "旧", expected="")
+
+    def fail(*_):
+        raise OSError("模拟写入失败")
+
+    monkeypatch.setattr("core.text_revision.os.replace", fail)
+    with pytest.raises(OSError):
+        commit_text(path, "新", expected=base.revision)
+    assert read_text_snapshot(path) == base
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_editor_conflicts_and_scope(tmp_path, monkeypatch):
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    user = {"user_id": "1"}
+
+    def save(content, revision, filename="开场.md"):
+        data = StoryData(projectName="demo", filename=filename, data=content, expectedRevision=revision)
+        return asyncio.run(save_story(data, user=user))
+
+    initial = save("初稿", "")
+    snapshot = asyncio.run(get_file_content("demo", "开场.md", user=user))
+    assert snapshot["revision"] == initial["revision"]
+    receipt = save("改稿", initial["revision"])
+    stale = save("旧提案", initial["revision"])
+    assert stale.status_code == 409
+    assert json.loads(stale.body)["current"] == {"content": "改稿", "revision": receipt["revision"]}
+    assert save("越界", "", "../开场.md").status_code == 400
+    assert asyncio.run(get_file_content("demo", "../开场.md", user=user)).status_code == 400
+    root = tmp_path / "uid_1" / "projects" / "demo"
+    root.rename(root.with_name("原项目"))
+    assert save("旧提案", receipt["revision"]).status_code == 409
+    assert not root.exists()
+    save("改稿", "")
+    assert save("旧提案", receipt["revision"]).status_code == 409

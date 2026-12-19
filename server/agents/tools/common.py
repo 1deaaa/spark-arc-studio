@@ -55,7 +55,10 @@ def _apply_patch(
 
     label = file_label or os.path.basename(file_path)
 
+    from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
+
     original = ""
+    revision = ""
 
     def write_candidate(candidate: str, success_message: str) -> str:
         if validate_content is not None:
@@ -71,11 +74,10 @@ def _apply_patch(
                     f"局部修改失败：替换后破坏了原有的 JSON 格式（{exc}）。"
                     "请检查 replace_text 的引号、括号和逗号是否完整闭合。"
                 )
-        parent = os.path.dirname(file_path)
-        if parent:
-            os.makedirs(parent, exist_ok=True)
-        with open(file_path, "w", encoding="utf-8") as handle:
-            handle.write(candidate)
+        try:
+            commit_text(file_path, candidate, expected=revision)
+        except RevisionConflict:
+            return f"局部修改失败：'{label}' 已发生变化，请重新读取后再修改。"
         return success_message
 
     if not os.path.exists(file_path):
@@ -84,8 +86,8 @@ def _apply_patch(
             return write_candidate(replace_text, f"已成功创建并写入 '{label}'。")
         return f"局部修改失败：文件 '{label}' 不存在。"
 
-    with open(file_path, "r", encoding="utf-8") as f:
-        original = f.read()
+    snapshot = read_text_snapshot(file_path)
+    original, revision = snapshot.content, snapshot.revision
 
     # 末尾追加模式：search_text 为空字符串时，将 replace_text 追加到文件末尾
     if not search_text:

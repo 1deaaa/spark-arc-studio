@@ -54,10 +54,10 @@ def test_legacy_manifest_recursively_restores_defaults(monkeypatch, tmp_path: Pa
     manifest = pm.load_project_manifest("u1", "p1")
 
     assert manifest["ignore"]["unity"]["actKeys"] == ["bg", "sprite"]
-    assert manifest["ignore"]["unity"]["nodeKeys"] == ["presentation"]
+    assert manifest["ignore"]["unity"]["nodeKeys"] == ["presentation", "show"]
     assert manifest["ignore"]["unity"]["assetTargets"] == ["web"]
     assert manifest["ignore"]["unity"]["customRule"] == "keep"
-    assert pm.get_ignored_node_keys(manifest, "unity") == {"presentation"}
+    assert pm.get_ignored_node_keys(manifest, "unity") == {"presentation", "show"}
     assert manifest["assets"]["bg_legacy"]["type"] == "background"
     assert manifest["runtime"]["web"]["customSetting"] == "keep"
     assert "actBindings" not in manifest["runtime"]["web"]
@@ -87,7 +87,7 @@ def test_background_asset_manifest_snapshot_and_path_guard(monkeypatch, tmp_path
     assert asset["id"].startswith("bg_")
     assert manifest["assets"][asset["id"]]["title"] == "教室黄昏"
     assert manifest["ignore"]["unity"]["actKeys"] == []
-    assert pm.get_ignored_node_keys(manifest, "unity") == {"presentation"}
+    assert pm.get_ignored_node_keys(manifest, "unity") == {"presentation", "show"}
     assert manifest["runtime"]["web"]["cueBindings"]["sprite"]["type"] == "character_sprite"
     assert manifest["schema"] == "sparkarc.presentation.v2"
     assert manifest["runtime"]["web"]["cueBindings"]["illustration"]["type"] == "scene_illustration"

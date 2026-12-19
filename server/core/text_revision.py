@@ -1,0 +1,62 @@
+"""为编辑器和工具共享的 UTF-8 文件提供版本核对与原子替换。"""
+import hashlib
+import os
+import tempfile
+import threading
+from dataclasses import dataclass
+
+# 固定数量的进程内锁，避免随用户文件数长期增长。
+_LOCKS = tuple(threading.RLock() for _ in range(128))
+
+
+@dataclass(frozen=True)
+class TextSnapshot:
+    content: str
+    revision: str
+
+
+class RevisionConflict(Exception):
+    def __init__(self, current: TextSnapshot | None):
+        super().__init__("文件已变更，请重新比较后再保存")
+        self.current = current
+
+
+def read_text_snapshot(path: str) -> TextSnapshot:
+    with open(path, "rb") as handle:
+        info = os.fstat(handle.fileno())
+        raw = handle.read()
+    identity = (os.path.normcase(os.path.realpath(path)), info.st_dev, info.st_ino,
+                info.st_mtime_ns, info.st_ctime_ns)
+    digest = hashlib.sha256(repr(identity).encode())
+    digest.update(raw)
+    return TextSnapshot(raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n"), digest.hexdigest())
+
+
+def commit_text(path: str, content: str, *, expected: str | None) -> TextSnapshot:
+    """空字符串限定新建，None 兼容没有版本的旧客户端。"""
+    lock = _LOCKS[hash(os.path.normcase(os.path.realpath(path))) % len(_LOCKS)]
+    with lock:
+        if expected is not None:
+            try:
+                current = read_text_snapshot(path)
+            except FileNotFoundError:
+                current = None
+            if expected != (current.revision if current else ""):
+                raise RevisionConflict(current)
+        directory = os.path.dirname(os.path.abspath(path))
+        os.makedirs(directory, exist_ok=True)
+        handle = tempfile.NamedTemporaryFile(dir=directory, delete=False, suffix=".tmp")
+        temporary = handle.name
+        try:
+            with handle:
+                handle.write(content.encode("utf-8"))
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, path)
+            saved = read_text_snapshot(path)
+            if saved.content != content.replace("\r\n", "\n").replace("\r", "\n"):
+                raise RevisionConflict(saved)
+            return saved
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)

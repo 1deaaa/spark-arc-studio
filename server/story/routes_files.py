@@ -14,8 +14,10 @@ from core.utils import (
     get_project_stories_path,
     get_project_path,
 )
+from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from story.arc_parser import serialize_to_arc
 from story.file_naming import (
+    StoryRenameConflictError,
     build_display_story_path,
     build_story_filename,
     batch_rename_story_files,
@@ -95,6 +97,7 @@ class StoryData(BaseModel):
     projectName: str
     filename: str
     data: Any
+    expectedRevision: str | None = None
 
 class StoryMemoryAbsorbData(BaseModel):
     projectName: str
@@ -254,16 +257,18 @@ async def get_file_content(project_name: str, path: str, user: Optional[dict] = 
 
         resolved_path, file_format = _resolve_story_file_path(stories_path, path)
         if resolved_path:
-            with open(resolved_path, 'r', encoding='utf-8') as f:
-                content = f.read()
+            snapshot = read_text_snapshot(resolved_path)
             rel_dir = os.path.dirname(os.path.relpath(resolved_path, stories_path))
             return {
-                "content": content,
+                "content": snapshot.content,
+                "revision": snapshot.revision,
                 "format": file_format,
                 "path": build_display_story_path('' if rel_dir == '.' else rel_dir, os.path.basename(resolved_path)),
             }
 
         return JSONResponse(status_code=404, content={"error": "文件不存在"})
+    except StoryRenameConflictError:
+        return JSONResponse(status_code=400, content={"error": "无效的故事路径"})
     except Exception as exc:
         return JSONResponse(status_code=500, content={"error": f"读取文件失败: {exc}"})
 
@@ -282,7 +287,8 @@ async def save_story(data: StoryData, user: dict = Depends(get_current_user)):
         if not filename:
             return JSONResponse(status_code=400, content={"success": False, "message": "文件名不能为空"})
 
-        stories_path = ensure_project_stories_directory(user_id, project_name)
+        stories_path = (get_project_stories_path(user_id, project_name) if data.expectedRevision
+                        else ensure_project_stories_directory(user_id, project_name))
 
         normalized_filename = str(filename).replace('\\', '/').strip('/')
         file_ext = os.path.splitext(normalized_filename)[1].lower()
@@ -306,8 +312,6 @@ async def save_story(data: StoryData, user: dict = Depends(get_current_user)):
                     free=True,
                 ),
             )
-        os.makedirs(os.path.dirname(file_path), exist_ok=True)
-
         if file_ext == '.md':
             content = story_data if isinstance(story_data, str) else str(story_data or '')
         else:
@@ -331,10 +335,15 @@ async def save_story(data: StoryData, user: dict = Depends(get_current_user)):
                 # 已经是字符串
                 content = str(story_data)
             
-        with open(file_path, 'w', encoding='utf-8') as f:
-            f.write(content)
-
-        return {"success": True, "message": "保存成功"}
+        saved = commit_text(file_path, content, expected=data.expectedRevision)
+        return {"success": True, "message": "保存成功", "revision": saved.revision}
+    except StoryRenameConflictError:
+        return JSONResponse(status_code=400, content={"success": False, "message": "无效的故事路径"})
+    except RevisionConflict as exc:
+        return JSONResponse(status_code=409, content={
+            "success": False, "code": "revision_conflict", "message": str(exc),
+            "current": vars(exc.current) if exc.current else None,
+        })
     except Exception as exc:
         return JSONResponse(status_code=500, content={"success": False, "message": f"保存失败: {exc}"})
 

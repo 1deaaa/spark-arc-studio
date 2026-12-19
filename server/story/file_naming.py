@@ -495,7 +495,7 @@ def resolve_story_file_path(stories_path: str, path: str) -> Tuple[Optional[str]
     if not normalized_path:
         return None, None, None
 
-    direct_candidate = os.path.join(stories_path, normalized_path)
+    direct_candidate = _absolute_story_path(stories_path, os.path.abspath(os.path.join(stories_path, normalized_path)), allow_missing=True)
     if os.path.exists(direct_candidate) and os.path.isfile(direct_candidate):
         parsed = parse_story_filename(os.path.basename(direct_candidate))
         if parsed:
@@ -519,7 +519,7 @@ def resolve_story_file_path(stories_path: str, path: str) -> Tuple[Optional[str]
         if parsed["display_name"] != desired_display:
             continue
         actual_path = os.path.join(desired_dir, item)
-        return actual_path, parsed["format"], parsed
+        return _absolute_story_path(stories_path, os.path.abspath(actual_path)), parsed["format"], parsed
     return None, None, None
 
 
@@ -585,7 +585,13 @@ def _absolute_story_path(stories_path: str, path: str, *, allow_missing: bool = 
     candidate = raw_path if os.path.isabs(raw_path) else os.path.join(root, raw_path)
     candidate = os.path.abspath(os.path.normpath(candidate))
     try:
-        inside = os.path.commonpath((root, candidate)) == root
+        real_root = os.path.realpath(root)
+        real_candidate = os.path.realpath(candidate)
+        inside = (
+            os.path.commonpath((root, candidate)) == root
+            and os.path.commonpath((real_root, real_candidate)) == real_root
+            and real_candidate != real_root
+        )
     except ValueError:
         inside = False
     if not inside or os.path.normcase(candidate) == os.path.normcase(root):
