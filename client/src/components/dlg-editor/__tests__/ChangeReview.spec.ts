@@ -11,7 +11,7 @@ vi.mock('naive-ui', () => ({
 }));
 
 const api = vi.hoisted(() => ({
-  index: vi.fn(), applyBatch: vi.fn(), getOriginal: vi.fn(), decide: vi.fn(), getInbox: vi.fn(), setAccess: vi.fn(), refresh: vi.fn(),
+  compareChange: vi.fn(), index: vi.fn(), applyBatch: vi.fn(), getOriginal: vi.fn(), decide: vi.fn(), getInbox: vi.fn(), setAccess: vi.fn(), refresh: vi.fn(),
 }));
 vi.mock('@/services/semanticSearchService', async importOriginal => ({
   ...await importOriginal<typeof import('@/services/semanticSearchService')>(),
@@ -64,6 +64,32 @@ it('重复台词按位置展示，组内取消一项后仅提交保留项', asyn
   expect(api.decide).toHaveBeenCalledWith('示例', item, 'apply', [1]);
   expect(api.refresh).toHaveBeenCalledWith('v1');
   expect(view.text()).toContain('reviewDesk.written{"count":1,"total":2}');
+  view.unmount();
+});
+
+it('过期后自动读取三份稿件，重新比较与切换项目不写入', async () => {
+  const item = { request_id: 'title', digest: 'd', status: 'pending', source: 'cli',
+    proposal: { path: '港口.md', base: 'old', edits: [{ search: '等船', replacement: '上岸' }] } };
+  api.getInbox.mockResolvedValueOnce({ items: [item], total: 1 });
+  api.decide.mockRejectedValueOnce(new Error('409'));
+  const state = { original: '等船', current: '候船', candidate: '上岸', stale: true, status: 'pending' };
+  api.compareChange.mockResolvedValueOnce(state).mockResolvedValueOnce({ ...state, current: '出海' });
+  const view = mount(ChangeReview, { props: { project: '灯塔' } });
+  const click = async (key: string) => {
+    await view.findAll('button').find(b => b.text().startsWith('reviewDesk.' + key))!.trigger('click');
+    await flushPromises();
+  };
+  await click('title');
+  await view.get('input').setValue(true);
+  const before = api.decide.mock.calls.length;
+  await click('apply');
+  expect(view.findAll('textarea').map(node => node.element.value)).toEqual(['等船', '候船', '上岸']);
+  expect(view.text()).toContain('reviewDesk.changedSince');
+  await click('again');
+  expect(view.findAll('textarea')[1].element.value).toBe('出海');
+  expect(api.decide.mock.calls.length).toBe(before + 1);
+  await view.setProps({ project: '车站' });
+  expect(view.findAll('textarea')).toHaveLength(0);
   view.unmount();
 });
 

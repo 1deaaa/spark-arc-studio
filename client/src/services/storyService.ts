@@ -1,3 +1,4 @@
+import { downloadBlob } from '@/utils/downloadBlob';
 import { RenamePending } from './renameRecovery';
 import { fetchWithAuth } from './apiClient';
 import { consumeSSEReader, parseSSEEventPayload } from '@/utils/streamingRuntime';
@@ -384,14 +385,7 @@ async function downloadPackage(response: Response, fallback: string, signal?: Ab
   const filename = extractDownloadFilename(response.headers.get('Content-Disposition') || '', fallback);
   const blob = await response.blob();
   signal?.throwIfAborted();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, filename);
 }
 
 // --- 角色、蓝图、绑定、注册表 ---

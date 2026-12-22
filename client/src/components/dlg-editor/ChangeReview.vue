@@ -50,6 +50,10 @@
           </template>
           <p v-if="item.status === 'committed'">{{ t('reviewDesk.recheck') }}</p>
         </div>
+        <n-button size="small" :disabled="busy" @click="compare(item)">
+          {{ t(comparison?.id === item.request_id ? 'reviewDesk.again' : 'reviewDesk.compare') }}
+        </n-button>
+        <ChangeComparison v-if="comparison?.id === item.request_id" :comparison="comparison.data" :path="item.proposal.path" />
         <n-button v-if="item.has_backup" size="small" :disabled="busy" @click="showOriginal(item)">
           {{ t('reviewDesk.original') }}
         </n-button>
@@ -105,7 +109,8 @@ import { useI18n } from 'vue-i18n';
 import { NButton, NCard, NModal, NPagination, NSpace } from 'naive-ui';
 import { fetchSemanticSearchSingleStatus, semanticIndexStatus } from '@/services/semanticSearchService';
 import { useSceneStore } from '@/components/stores/sceneStore';
-import { applyBatch, getOriginal, type BatchRow, decide, getInbox, setAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
+import ChangeComparison from './ChangeComparison.vue';
+import { compareChange, type Comparison, applyBatch, getOriginal, type BatchRow, decide, getInbox, setAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
 
 const props = defineProps<{ project: string; dialogOnly?: boolean }>();
 const { t } = useI18n();
@@ -139,6 +144,7 @@ async function checkIndex() {
 const error = ref('');
 const inbox = ref<Awaited<ReturnType<typeof getInbox>>>();
 const selection = ref<Record<string, number[]>>(Object.create(null));
+const comparison = ref<{ id: string; data: Comparison }>();
 const original = ref<{ id: string; content: string }>();
 const summary = ref<BatchRow[]>([]);
 const pending = computed(() => inbox.value?.items.filter(item => item.status === 'pending') ?? []);
@@ -153,6 +159,7 @@ function needsBatch(item: ChangeItem) {
 let generation = 0;
 
 watch(() => props.project, () => {
+  comparison.value = undefined;
   resetIndex();
   generation++;
   original.value = undefined;
@@ -170,11 +177,12 @@ function open() {
   void run(undefined, 1);
 }
 
-async function run(operation?: (project: string) => Promise<unknown>, target = page.value) {
+async function run(operation?: (project: string) => Promise<unknown>, target = page.value, onConflict?: ChangeItem) {
   if (busy.value) return;
   const id = ++generation;
   const project = props.project;
   busy.value = true;
+  comparison.value = undefined;
   resetIndex();
   error.value = '';
   summary.value = [];
@@ -190,8 +198,10 @@ async function run(operation?: (project: string) => Promise<unknown>, target = p
     selection.value = checked;
     inbox.value = data;
   } catch (cause) {
-    if (id === generation) error.value = t(cause instanceof Error && cause.message === '409'
-      ? 'reviewDesk.stale' : 'reviewDesk.failed');
+    if (id !== generation) return;
+    const stale = cause instanceof Error && cause.message === '409';
+    error.value = t(stale ? 'reviewDesk.stale' : 'reviewDesk.failed');
+    if (stale && onConflict) await loadComparison(onConflict, id);
   } finally {
     if (id === generation) busy.value = false;
   }
@@ -200,6 +210,28 @@ async function run(operation?: (project: string) => Promise<unknown>, target = p
 function selectNamed(name: string) {
   for (const item of pending.value) {
     selection.value[item.request_id] = item.proposal.group === name ? item.proposal.edits.map((_, index) => index) : [];
+  }
+}
+
+async function compare(item: ChangeItem) {
+  if (busy.value) return;
+  const id = ++generation;
+  busy.value = true;
+  comparison.value = undefined;
+  error.value = '';
+  try {
+    await loadComparison(item, id);
+  } finally {
+    if (id === generation) busy.value = false;
+  }
+}
+
+async function loadComparison(item: ChangeItem, id: number) {
+  try {
+    const data = await compareChange(props.project, item);
+    if (id === generation) comparison.value = { id: item.request_id, data };
+  } catch {
+    if (id === generation) error.value = t('reviewDesk.compareFailed');
   }
 }
 
@@ -253,7 +285,7 @@ function review(item: ChangeItem, action: ReviewAction) {
       void checkIndex();
       await store.refreshReviewedStory(item.proposal.base);
     }
-  }, 1);
+  }, 1, item);
 }
 </script>
 

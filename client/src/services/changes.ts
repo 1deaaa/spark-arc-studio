@@ -45,3 +45,14 @@ export const applyBatch = (project: string, items: ChangeItem[], selected: Recor
 
 export const getOriginal = (project: string, key: string) =>
   request<{ path: string; content: string }>(project, '/original/' + encodeURIComponent(key));
+
+export type Comparison = {
+  original: string;
+  current: string;
+  candidate: string;
+  stale: boolean;
+  status: ChangeItem['status'];
+};
+
+export const compareChange = (project: string, item: ChangeItem) =>
+  request<Comparison>(project, '/compare/' + encodeURIComponent(item.request_id) + '?digest=' + encodeURIComponent(item.digest));

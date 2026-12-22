@@ -57,6 +57,23 @@ def test_interrupted_receipt_reconciles_without_rewriting(draft, monkeypatch):
     assert changes.read_text_snapshot(str(path)) == current
 
 
+def test_stale_comparison_survives_reopen_and_never_rebases(draft):
+    book, proposal, path = draft
+    original = path.read_text(encoding="utf8")
+    item = book.external("propose", input=proposal, request_id="compare", dry_run=False)
+    path.write_text("作者已将这一场移走", encoding="utf8")
+    reopened = changes.ChangeBook("1", "故事")
+    result = reopened.compare("compare", item["digest"])
+    assert result == {"original": original, "current": "作者已将这一场移走", "stale": True, "status": "pending",
+                      "candidate": original.replace("天快亮了", "破晓了")}
+    with pytest.raises(changes.ChangeConflict):
+        reopened.compare("compare", "过期回执")
+    with pytest.raises(changes.ChangeConflict):
+        reopened.decide(Decision(request_id="compare", digest=item["digest"], action="apply", selected=[0]))
+    assert path.read_text(encoding="utf8") == result["current"]
+    assert reopened.inbox()["items"][0]["status"] == "pending"
+
+
 def test_stale_baseline_and_expiry(draft, monkeypatch):
     book, proposal, path = draft
     item = book.external("propose", input=proposal, request_id="one", dry_run=False)

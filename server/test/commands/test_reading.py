@@ -123,16 +123,26 @@ def test_change_review_flow(api, tmp_path, capsys):
     assert api.get(base).json()["total"] == 0
     pending = run(*submit)
     assert pending["status"] == "pending"
+    comparison = base + "/compare/abc?digest=" + pending["digest"]
+    assert "current" not in pending and "original" not in pending
+    assert "新版对白" in api.get(comparison).json()["candidate"]
+    api.app.dependency_overrides.clear()
+    assert api.get(comparison, headers={"Authorization": "test-only"}).status_code == 401
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
     assert run(*submit) == pending
     assert run(*inspect) == snapshot
     api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "8"}
     assert api.get(base).json()["total"] == 0
+    assert api.get(comparison).status_code == 404
     decision = dict(request_id="abc", digest=pending["digest"], action="apply", selected=[1])
     assert api.post(base + "/decision", json=decision).status_code == 404
     api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
     assert api.post(base + "/decision", json=decision).json()["status"] == "committed"
     assert api.post(base + "/decision", json=decision).json()["status"] == "committed"
     assert "样例对白 7" in run(*inspect)["content"]
+    compared = api.get(comparison).json()
+    assert compared["candidate"] == compared["current"] and "样例对白" in compared["current"]
+    assert not compared["stale"]
     assert run("status", "--request-id", "abc")["status"] == "committed"
     assert run("propose", "--request-id", "def", "--input", str(file), code=5)["code"] == "conflict"
     reverse = api.post(base + "/decision", json={**decision, "action": "reverse"}).json()

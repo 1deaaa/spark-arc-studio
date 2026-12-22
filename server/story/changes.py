@@ -162,6 +162,8 @@ class ChangeBook:
         if not preview:
             if sum(1 for _ in self.folder.glob("change-*.json")) >= 1000:
                 raise ValueError("项目提案数量超限")
+            # 提案提交后作者可能立即改稿，等到审批才保存就无法还原三方对照。
+            self._save_baseline(item, current.content)
             save_json_file_atomic(str(record), item)
         return item
 
@@ -177,10 +179,10 @@ class ChangeBook:
             return {"enabled": self._enabled("cli"), "mcp_enabled": self._enabled("mcp"),
                     "items": items, "total": len(paths)}
 
-    def _verified(self, decision: Decision):
-        item = self._load(decision.request_id)
+    def _verified(self, key: str, digest: str):
+        item = self._load(key)
         proposal = Proposal.model_validate(item["proposal"])
-        if decision.digest != item["digest"] or decision.digest != _digest([proposal.model_dump(exclude_none=True), item["source"]]):
+        if digest != item["digest"] or digest != _digest([proposal.model_dump(exclude_none=True), item["source"]]):
             raise ChangeConflict("提案已变化")
         return item, proposal
 
@@ -240,7 +242,7 @@ class ChangeBook:
 
     def decide(self, decision: Decision):
         with self._locked_project():
-            item, proposal = self._verified(decision)
+            item, proposal = self._verified(decision.request_id, decision.digest)
             if decision.action == "reverse" and item["status"] == "committed":
                 offsets = item.get("result_starts", [None] * len(item["selected"]))
                 reverse = Proposal(path=proposal.path, base=item["revision"], edits=[
@@ -264,23 +266,50 @@ class ChangeBook:
     def _backup(self, key: str) -> Path:
         return self.folder / ("base-" + _digest(key) + ".json")
 
-    def _save_original(self, change: _Prepared):
-        item = change.item
+    def _save_baseline(self, item: dict, content: str):
         save_json_file_atomic(str(self._backup(item["request_id"])), {
-            "digest": item["digest"], "checksum": _digest(change.original), "content": change.original,
+            "digest": item["digest"], "checksum": _digest(content), "content": content,
         })
-        item["has_backup"] = True
+
+    def _save_original(self, change: _Prepared):
+        self._save_baseline(change.item, change.original)
+        change.item["has_backup"] = True
+
+    def _read_baseline(self, item: dict) -> str:
+        path = self._backup(item["request_id"])
+        if not path.is_file():
+            raise LookupError("没有恢复点")
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        if (not isinstance(saved, dict) or saved.get("digest") != item["digest"]
+                or not isinstance(saved.get("content"), str) or _digest(saved["content"]) != saved.get("checksum")):
+            raise ChangeConflict("恢复点无法核对")
+        return saved["content"]
 
     def original(self, key: str):
         with self._locked_project():
             item = self._load(key)
-            path = self._backup(key)
-            if not path.is_file():
-                raise LookupError("没有恢复点")
-            saved = json.loads(path.read_text(encoding="utf-8"))
-            if saved["digest"] != item["digest"] or _digest(saved["content"]) != saved["checksum"]:
-                raise ChangeConflict("恢复点无法核对")
-            return {"content": saved["content"], "path": item["proposal"]["path"]}
+            return {"content": self._read_baseline(item), "path": item["proposal"]["path"]}
+
+    def compare(self, key: str, digest: str):
+        """作者按需读取三份文本。旧记录只有当前版本仍等于基线时才能补出原文。"""
+        with self._locked_project():
+            item, proposal = self._verified(key, digest)
+            target = resolve_manuscript(self.user, self.project, proposal.path)
+            current = read_text_snapshot(target)
+            stale = current.revision != proposal.base
+            try:
+                original = self._read_baseline(item)
+            except LookupError:
+                if stale:
+                    raise ChangeConflict("旧提案缺少可核对的原稿") from None
+                original = current.content
+            edits = proposal.edits
+            if item["status"] == "committed":
+                edits = [edits[i] for i in item["selected"]]
+                stale = current.revision != item["revision"]
+            plan, _ = _candidate(target, original, edits)
+            return {"original": original, "current": current.content, "candidate": plan.content,
+                    "stale": stale, "status": item["status"]}
 
     def apply_batch(self, batch: BatchDecision):
         """按依赖预检全部稿件，先存恢复点，再逐份提交；遇到中断保留各自回执。"""
@@ -288,7 +317,7 @@ class ChangeBook:
             requests = {d.request_id: d for d in batch.items}
             if len(requests) != len(batch.items) or any(d.action != "apply" for d in batch.items):
                 raise ValueError("批量审批只接受不同编号的采纳请求")
-            records = {key: self._verified(d) for key, d in requests.items()}
+            records = {key: self._verified(key, d.digest) for key, d in requests.items()}
             graph = TopologicalSorter({key: [p for p in proposal.requires or [] if p in records]
                                        for key, (_, proposal) in records.items()})
             prepared = {}
