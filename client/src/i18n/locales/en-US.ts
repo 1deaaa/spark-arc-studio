@@ -1556,6 +1556,8 @@ const enUS = {
     },
 
     agentSkillManager: {
+      creationGuide: 'Add the SparkArc guide to my skills',
+      existingGuide: 'A matching skill already exists. Your version was kept.',
       title: 'Agent Skills',
       description: 'Install writing Skills and Agents will search and read their quality-adapted view only when needed. Scripts, setup steps, and external tool workflows are not treated as executable abilities.',
       urlPlaceholder: 'Paste a SKILL.md or zip URL',

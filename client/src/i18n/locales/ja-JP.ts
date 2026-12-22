@@ -1556,6 +1556,8 @@ const jaJP = {
     },
 
     agentSkillManager: {
+      creationGuide: '引火の創作ガイドを個人用に追加',
+      existingGuide: '同名または同じ内容のスキルがあるため、既存の版を保持しました。',
       title: 'Agent Skills',
       description: 'ライティング系 Skills をインストールすると、Agent は必要な時だけ品質適応ビューを検索・読取します。スクリプト、セットアップ手順、外部ツールのワークフローは実行能力として扱いません。',
       urlPlaceholder: 'SKILL.md または zip のURLを貼り付け',

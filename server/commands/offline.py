@@ -5,7 +5,8 @@ from pathlib import Path
 from pydantic import TypeAdapter
 
 from story.route_check import Route, Scenario, check_route
-from .catalog import BENCH, CHECK_ROUTE, MANUSCRIPT, CheckRouteInput, ManuscriptInput
+from .catalog import BENCH, CHECK_ROUTE, MANUSCRIPT, GUIDE, CheckRouteInput, ManuscriptInput
+from .guides import read_guide
 from .bench import run_bench
 
 
@@ -42,10 +43,12 @@ def run_manuscript(args: ManuscriptInput):
 
 
 def execute_local(command, args):
+    if command == GUIDE:
+        return read_guide(args.topic), 0
     report = {CHECK_ROUTE: run_route, MANUSCRIPT: run_manuscript, BENCH: run_bench}[command](args)
     failed = False
     if command == CHECK_ROUTE:
         failed = bool(report.errors) or any(f.result != "valid" for f in report.findings)
     elif command == BENCH:
         failed = any(not case.passed for case in report.cases)
-    return report, 5 if failed else 0
+    return report.model_dump(), 5 if failed else 0

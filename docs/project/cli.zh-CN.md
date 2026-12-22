@@ -52,6 +52,12 @@ python -m commands novel preview --file ../client/src/examples/fog-harbor/novel.
 
 ## 自动化
 
+### 使用同一份官方创作指南
+
+在 server 目录运行 `python -m commands skill read`，按任务传入 `--topic novel`、`interactive`、`unity` 或 `access`。该命令离线可用，支持 --json。统一 MCP 使用 control_read_creation_guide。Studio 的技能管理页可将指南导入个人空间，经过现有质量适配器处理。同名包不会被替换，已导入的副本不会自动跟随发行包更新。
+
+第三方客户端可将仓库 [sparkarc 目录](../../server/skills/sparkarc/SKILL.md) 整体复制到目标项目的 .agents/skills/sparkarc，Claude Code 用 .claude/skills/sparkarc。保留 references，不覆盖已有内容。安装只提供文字方法，访问项目仍需单独授权。客户端能调用 MCP 时也可以跳过安装。
+
 命令通过服务端的 /api/commands/v1/ 加命令标识发起 POST 请求。认证复用 MCP 身份，只允许显式列出的命令。请求体由 project 和 args 组成，主体身份不从参数读取。携带 --json 的服务调用输出 schema_version、command、status 和 data 或 error。帮助和能力描述来自客户端内置契约，不能代表远端一定可用。
 
 退出码 0 表示命令完成，2 表示参数错误，3 表示认证或授权失败，4 表示资源缺失或不可见，6 表示传输或协议异常，其他失败使用 1。脚本先检查退出码，命令结构不合法时参数解析器将帮助写入标准错误。

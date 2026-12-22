@@ -1551,6 +1551,8 @@ const koKR = {
     },
 
     agentSkillManager: {
+      creationGuide: '내 스킬에 SparkArc 창작 가이드 추가',
+      existingGuide: '같은 이름이나 내용의 스킬이 있어 기존 버전을 유지했습니다.',
       title: 'Agent Skills',
       description: '글쓰기 Skills를 설치하면 Agent가 필요할 때만 품질 적응 뷰를 검색하고 읽습니다. 스크립트, 설치 절차, 외부 도구 워크플로우는 실행 가능한 능력으로 취급하지 않습니다.',
       urlPlaceholder: 'SKILL.md 또는 zip URL 붙여넣기',

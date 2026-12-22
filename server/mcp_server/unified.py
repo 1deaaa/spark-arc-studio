@@ -18,7 +18,8 @@ mcp = FastMCP(
 控制工具：统一入口下使用 control_ 前缀，例如 control_list_projects、
 control_submit_director_task、control_read_task_result。
 
-控制工具中的写入操作仍必须通过 Director 工单进入既有 Agent 工具管线。
+可用 control_read_creation_guide 按需获取公共指南。直接查询与建议不要求再调用导演。
+用户明确同意委派时才通过 Director 工单进入既有 Agent 工具管线。
 """,
 )
 

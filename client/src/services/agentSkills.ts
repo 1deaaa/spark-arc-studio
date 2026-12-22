@@ -38,6 +38,14 @@ export async function fetchAgentSkills(): Promise<AgentSkillListResponse> {
   return await response.json() as AgentSkillListResponse;
 }
 
+export async function importCreationGuide(): Promise<AgentSkillImportResult> {
+  const response = await fetchWithAuth('/api/agents/skills/creation-guide', { method: 'POST' });
+  if (!response.ok) throw new Error('FAILED_TO_IMPORT_CREATION_GUIDE');
+  const payload = await response.json();
+  if (!payload.skills?.[0]?.skill_id) throw new Error('INVALID_CREATION_GUIDE');
+  return payload.skills[0];
+}
+
 export async function uploadAgentSkill(file: File, publishGlobal = false): Promise<AgentSkillImportResult[]> {
   const form = new FormData();
   form.append('file', file);

@@ -1554,6 +1554,8 @@ const zhCN = {
     },
 
     agentSkillManager: {
+      creationGuide: '导入引火创作指南到个人空间',
+      existingGuide: '已有同名或相同内容的技能，已保留现有版本。',
       title: 'Agent Skills',
       description: '安装写作类 Skills 后，Agent 会在需要时主动检索并读取“质量适配视图”。脚本、安装步骤、外部工具工作流不会作为可执行能力交给 AI。',
       urlPlaceholder: '粘贴 SKILL.md 或 zip 下载地址',

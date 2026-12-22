@@ -43,6 +43,12 @@ async def list_skills(current_user: dict = Depends(get_current_user)):
     }
 
 
+@skill_packs_router.post("/creation-guide")
+def enable_creation_guide(current_user: dict = Depends(get_current_user)):
+    imported = skill_packs.import_creation_guide(current_user["user_id"])
+    return {"success": True, "skills": _serialized_imports([imported])}
+
+
 @skill_packs_router.post("/upload")
 async def upload_skill(
     file: UploadFile = File(...),

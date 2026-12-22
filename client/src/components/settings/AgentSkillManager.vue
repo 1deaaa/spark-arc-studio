@@ -36,6 +36,9 @@
         {{ t('components.agentSkillManager.publishGlobal') }}
       </n-checkbox>
       <div class="skill-guidance">
+        <n-button text type="primary" size="small" :loading="installingGuide" @click="installGuide">
+          {{ t('components.agentSkillManager.creationGuide') }}
+        </n-button>
         <div class="skill-guidance-title">{{ t('components.agentSkillManager.guidanceTitle') }}</div>
         <div class="skill-guidance-line">{{ t('components.agentSkillManager.guidanceGood') }}</div>
         <div class="skill-guidance-line">{{ t('components.agentSkillManager.guidanceBad') }}</div>
@@ -97,6 +100,7 @@ import {
   deleteAgentSkill,
   fetchAgentSkills,
   importAgentSkillFromUrl,
+  importCreationGuide,
   type AgentSkillRecord,
   uploadAgentSkill,
 } from '@/services/agentSkills';
@@ -106,6 +110,7 @@ const message = useMessage();
 
 const loading = ref(false);
 const importing = ref(false);
+const installingGuide = ref(false);
 const uploading = ref(false);
 const error = ref('');
 const urlInput = ref('');
@@ -124,6 +129,21 @@ async function loadSkills() {
     error.value = err instanceof Error ? err.message : t('components.agentSkillManager.loadFailed');
   } finally {
     loading.value = false;
+  }
+}
+
+async function installGuide() {
+  if (installingGuide.value) return;
+  installingGuide.value = true;
+  try {
+    const result = await importCreationGuide();
+    await loadSkills();
+    if (result.duplicate_of) message.info(t('components.agentSkillManager.existingGuide'));
+    else message.success(t('components.agentSkillManager.importSuccess', { count: 1 }));
+  } catch {
+    message.error(t('components.agentSkillManager.importFailed'));
+  } finally {
+    installingGuide.value = false;
   }
 }
 

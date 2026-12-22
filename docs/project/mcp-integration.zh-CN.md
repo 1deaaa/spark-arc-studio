@@ -41,7 +41,7 @@ SparkArc 提供一个统一的 Streamable HTTP MCP 服务。灵感与控制能�
 
 ## 工具范围
 
-统一服务提供 23 个工具。灵感工具保留原名：
+统一服务提供 24 个工具。灵感工具保留原名：
 
 - `capture_spark`：捕获并扩展灵感。
 - `list_sparks`：查询灵感列表。
@@ -49,6 +49,7 @@ SparkArc 提供一个统一的 Streamable HTTP MCP 服务。灵感与控制能�
 控制工具统一使用 `control_` 前缀，避免不同业务域的工具重名：
 
 - 工单与控制：`control_submit_director_task`、`control_get_task_status`、`control_list_tasks`、`control_read_task_events`、`control_read_task_result`、`control_cancel_task`、`control_get_all_work_status`。
+- 官方创作指南可用 `control_read_creation_guide`，topic 支持 start、novel、interactive、unity 和 access。只返回公开文本，无法读取用户安装的私人 Skills。
 - 项目概览：`control_list_projects`、`control_get_project_overview`。
 - 只读查询：`control_list_chapters`、`control_read_chapter_scene`、`control_read_chapter_outline_raw`、`control_read_worldview`、`control_read_character`、`control_read_synopsis`、`control_read_beat_sheet`、`control_search_project`、`control_semantic_search`、`control_list_inspirations`、`control_read_inspiration`、`control_check_scriptwriter_status`。
 

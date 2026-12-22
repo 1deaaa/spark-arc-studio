@@ -7,6 +7,7 @@ from typing import Literal
 from story.route_check import Report
 from story.manuscript import Preview
 from .bench import BenchReport
+from .guides import Topic
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -22,6 +23,10 @@ class ReadChapterSceneInput(Arguments):
 
 class ReadChapterOutlineRawInput(Arguments):
     chapter_index: int = Field(ge=0, description="逻辑大纲故事分组索引（从 0 开始），对应大纲.txt 中 ## Chapter 的顺序；不是物理文件夹名或文件名排序")
+
+
+class GuideInput(Arguments):
+    topic: Topic = Field(default="start", description="入门 start、小说 novel、互动 interactive、游戏 unity、接入 access")
 
 
 class ManuscriptInput(Arguments):
@@ -69,4 +74,6 @@ MANUSCRIPT = Command("novel.preview", "离线预览原稿的章节边界", Manus
 
 BENCH = Command("bench.run", "在临时目录与仓库虚构样例上运行确定性对照", Arguments, False, BenchReport, local=True)
 
-COMMANDS = {cmd.name: cmd for cmd in (PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH)}
+GUIDE = Command("skill.read", "阅读内置创作指南，不访问账户或项目", GuideInput, False, str, local=True)
+
+COMMANDS = {cmd.name: cmd for cmd in (PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH, GUIDE)}

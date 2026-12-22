@@ -21,6 +21,7 @@ from typing import Literal
 
 from fastmcp import FastMCP
 
+from commands.guides import Topic, read_guide
 from commands.reading import list_projects as _list_user_projects
 from core.utils import get_project_path, validate_project_name
 from core.request_context import current_user_id
@@ -45,6 +46,7 @@ mcp = FastMCP(
     instructions="""用于远程操控 SparkArc 创作项目。
 
 【核心工具】
+- read_creation_guide: 按需读取公开的小说、互动、Unity 和接入指南
 - submit_director_task: 提交非阻塞导演工单，立即返回 task_id
 - get_task_status / read_task_events / read_task_result: 查询导演工单进度、事件和最终结果
 - cancel_task: 取消正在运行的导演工单
@@ -60,7 +62,7 @@ read_inspiration / check_scriptwriter_status
 【工作流建议】
 1. 先用 list_projects 查看可用项目
 2. 用 get_project_overview 获取项目控制台快照
-3. 明确要执行创作/修改/评审时，用 submit_director_task 提交导演工单
+3. 可直接查询并起草建议。用户明确授权原生模型代办时，用 submit_director_task 提交导演工单
 4. 用 get_task_status 或 get_all_work_status 轮询进度，用 read_task_events 查看事件
 5. 完成后用 read_task_result 获取结果，再用查询工具验证项目内容
 
@@ -68,6 +70,12 @@ read_inspiration / check_scriptwriter_status
 导演可编排多步任务，但这类任务通常耗时较长。请提交后台工单，不要期待单次工具调用同步返回完整创作结果。
 """,
 )
+
+
+@mcp.tool()
+def read_creation_guide(topic: Topic = "start") -> str:
+    """按需读取 SparkArc 官方指南。仅提供公开文本，不读取私人技能、项目或凭据。"""
+    return read_guide(topic)
 
 
 @mcp.tool()

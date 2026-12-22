@@ -496,6 +496,13 @@ def _import_directory(
     )
 
 
+def import_creation_guide(user_id: str | int) -> ImportedSkill:
+    """显式启用同一份内置指南，仍走原生质量适配与个人技能去重。"""
+    from commands.guides import ROOT
+
+    return _import_directory(user_id, "user", ROOT, source_key="builtin:sparkarc")
+
+
 def import_skill_markdown(user_id: str | int, content: str, *, domain: str = "user", source_url: str = "") -> ImportedSkill:
     if len((content or "").encode("utf-8")) > MAX_SKILL_BYTES:
         raise ValueError("SKILL.md 超出大小限制")

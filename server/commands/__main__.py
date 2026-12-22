@@ -77,9 +77,12 @@ def main(argv=None, *, transport=None) -> int:
             except (ValueError, OSError, RecursionError):
                 return fail(2, "invalid_bundle", "请检查本地文件、编码和输入参数")
             payload = {"schema_version": "1", "command": command.name, "status": "completed",
-                       "data": report.model_dump()}
-            print(json.dumps(payload if options.json else payload["data"], ensure_ascii=False,
-                             indent=None if options.json else 2))
+                       "data": report}
+            if isinstance(report, str) and not options.json:
+                print(report)
+            else:
+                print(json.dumps(payload if options.json else report, ensure_ascii=False,
+                                 indent=None if options.json else 2))
             return exit_code
         url = service_url()
     except ValueError:
