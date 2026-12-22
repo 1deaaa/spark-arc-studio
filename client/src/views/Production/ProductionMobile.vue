@@ -98,7 +98,7 @@
             <n-tab-pane name="basic" :tab="t('views.production.mobile.tabBasic')">
               <div class="form-item">
                 <label>{{ t('views.production.mobile.sceneName') }}</label>
-                <n-input v-model:value="sceneTitle" :placeholder="t('views.production.mobile.sceneName')" size="large" />
+                <SceneRename />
               </div>
               <div class="form-item">
                 <label>{{ t('views.production.mobile.sceneIntro') }}</label>
@@ -219,6 +219,7 @@
 </template>
 
 <script setup lang="ts">
+import SceneRename from '@/components/dlg-editor/SceneRename.vue';
 import { ref, computed, h, onMounted, onUnmounted, inject, watch, type Ref } from 'vue';
 import { NIcon, NSpin, NButton, NInput, NInputNumber, NSelect, NDrawer, NDrawerContent, NTabs, NTabPane, NSwitch, NDropdown, useMessage, type DropdownOption } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
@@ -301,7 +302,6 @@ const submissionExportOptions = computed<DropdownOption[]>(() => (
   }))
 ));
 
-const sceneTitle = ref('');
 const sceneIntro = ref('');
 const sceneGuide = ref('');
 const sceneThought = ref('');
@@ -435,7 +435,6 @@ async function handleCreate(key: string | number) {
 
 function hydrateSceneForm() {
   if (!currentScene.value) {
-    sceneTitle.value = '';
     sceneIntro.value = '';
     sceneGuide.value = '';
     sceneThought.value = '';
@@ -448,7 +447,6 @@ function hydrateSceneForm() {
     sceneEffects.value = null;
     return;
   }
-  sceneTitle.value = currentScene.value.scene || '';
   sceneIntro.value = currentScene.value.intro || '';
   sceneGuide.value = currentScene.value.guide || '';
   sceneThought.value = currentScene.value.thought || '';
@@ -464,7 +462,6 @@ function hydrateSceneForm() {
 function syncSceneMeta() {
   if (!currentScene.value) return;
   sceneStore.updateCurrentScene({
-    scene: sceneTitle.value.trim() || currentScene.value.scene,
     intro: sceneIntro.value,
     guide: sceneGuide.value,
     thought: sceneThought.value,
@@ -502,7 +499,7 @@ watch(currentScene, () => {
 });
 
 watch(
-  [sceneTitle, sceneIntro, sceneGuide, sceneThought, sceneButtonText, sceneTriggerEvent, scenePriority, sceneOnceKey, sceneHidden, sceneConditions, sceneEffects],
+  [sceneIntro, sceneGuide, sceneThought, sceneButtonText, sceneTriggerEvent, scenePriority, sceneOnceKey, sceneHidden, sceneConditions, sceneEffects],
   () => {
     if (showSceneMetaDrawer.value) syncSceneMeta();
   },

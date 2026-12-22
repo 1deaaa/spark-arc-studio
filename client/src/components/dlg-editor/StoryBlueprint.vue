@@ -93,6 +93,7 @@
 
       <!-- Context Menu is now handled by n-dropdown -->
     </div>
+    <SceneRename v-if="viewMode === 'scenes'" ref="rename" headless @changed="onRenamed" />
     <n-dropdown
       placement="bottom-start"
       trigger="manual"
@@ -107,6 +108,7 @@
 </template>
 
 <script setup lang="ts">
+import SceneRename from './SceneRename.vue';
 import { ref, onMounted, onBeforeUnmount, watch, h, onActivated, computed, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NButton, NDropdown, NIcon, NTooltip, type DropdownOption } from 'naive-ui';
@@ -114,7 +116,7 @@ import { Pencil, Plus, Sparkles, Trash2 } from '@lucide/vue';
 import { useRoute } from 'vue-router';
 import { useSceneStore } from '../stores/sceneStore';
 import { useFileStore } from '../stores/fileStore';
-import { useBlueprintStore } from '../stores/blueprintStore';
+import { useBlueprintStore, sceneNodeId } from '../stores/blueprintStore';
 import { useBlueprintCanvas } from '../../hooks/useBlueprintCanvas';
 import bus from '../../eventBus';
 import { selectBlueprintStoryFiles } from './storyBlueprintFiles';
@@ -132,6 +134,7 @@ type BlueprintCanvasNode = {
   y: number;
   name: string;
   filePath?: string;
+  sceneIndex?: number;
   scene?: string;
   guide?: string;
   sceneCount?: number;
@@ -259,7 +262,7 @@ function onNodeContextMenu(e: MouseEvent, node: BlueprintCanvasNode) {
   if (viewMode.value !== 'scenes') return;
   e.preventDefault();
   contextMenu.value.options = [
-    { label: '重命名场景', key: 'rename-scene', icon: renderIcon(Pencil) },
+    { label: t('sceneRename.title'), key: 'rename-scene', icon: renderIcon(Pencil) },
     { type: 'divider', key: 'd1' },
     { label: '删除场景', key: 'delete-scene', icon: renderIcon(Trash2) }
   ];
@@ -319,44 +322,34 @@ function handleContextMenuSelect(key: string) {
   }
 }
 
-async function cmRenameScene(node: BlueprintCanvasNode | null) {
-  if (!node) return;
-  const oldName = node.scene || node.name;
-  const newName = await new Promise<unknown>((resolve) => bus.emit('prompt', { title: '重命名场景', message: '请输入新的场景名称：', resolve, input: oldName }));
-  if (typeof newName !== 'string' || !newName || newName === oldName) return;
-  const scenes = Array.isArray(sceneStore.scriptData) ? sceneStore.scriptData : [];
-  if (scenes.some((s) => s.scene === newName)) {
-    bus.emit('toast', { type: 'error', message: '已存在同名场景' });
-    return;
-  }
-  const target = scenes.find((s) => s.scene === oldName);
-  if (!target) return;
-  const oldId = sceneNodeId(currentFileId.value, oldName);
-  const newId = sceneNodeId(currentFileId.value, newName);
-  target.scene = newName;
-  const pos = blueprintStore.nodePositions[oldId];
-  if (pos) {
-    blueprintStore.nodePositions[newId] = pos;
-    delete blueprintStore.nodePositions[oldId];
-  }
-  blueprintStore.connections = (blueprintStore.connections || []).map(c => ({
-    sourceId: c.sourceId === oldId ? newId : c.sourceId,
-    targetId: c.targetId === oldId ? newId : c.targetId,
-  }));
-  initializeNodes();
-  sceneStore._saveStory?.();
-  saveBlueprint();
+const rename = ref<InstanceType<typeof SceneRename> | null>(null);
+
+function cmRenameScene(node: BlueprintCanvasNode | null) {
+  const scenes = sceneStore.scriptData;
+  if (!Array.isArray(scenes) || node?.sceneIndex == null || currentFileId.value !== sceneStore.currentFilePath) return;
+  const target = scenes[node.sceneIndex];
+  if (target && target.scene === node.scene) rename.value?.open(target);
+}
+
+async function onRenamed(file: string, name: string) {
+  if (file !== currentFileId.value) return;
+  await initializeNodes();
+  selectedNode.value = sceneNodeId(file, name);
 }
 
 function cmDeleteScene(node: BlueprintCanvasNode | null) {
   if (!node) return;
   const name = node.scene || node.name;
   const scenes = Array.isArray(sceneStore.scriptData) ? sceneStore.scriptData : [];
-  const scene = scenes.find((s) => s.scene === name);
-  if (!scene) return;
-  const nodeId = sceneNodeId(currentFileId.value, name);
+  const scene = scenes[node.sceneIndex ?? -1];
+  if (!scene || scene.scene !== name || currentFileId.value !== sceneStore.currentFilePath) return;
+  const nodeId = node.id;
   sceneStore.selectScene(scene);
   sceneStore.deleteCurrentScene().then(() => {
+    if (scenes.some(s => s.scene === name)) {
+      initializeNodes();
+      return;
+    }
     if (blueprintStore.nodePositions[nodeId]) delete blueprintStore.nodePositions[nodeId];
     blueprintStore.connections = (blueprintStore.connections || []).filter(c => c.sourceId !== nodeId && c.targetId !== nodeId);
     initializeNodes();
@@ -368,7 +361,6 @@ function cmDeleteScene(node: BlueprintCanvasNode | null) {
 
 // --- Node ID Generation ---
 const fileNodeId = (filePath: string) => `file::${filePath}`;
-const sceneNodeId = (filePath: string | null, sceneName: string) => `scene::${filePath || ''}::${sceneName}`;
 
 
 // --- Core Functions ---
@@ -398,12 +390,15 @@ async function initializeNodes() {
     connections.value = []; // 文件视图暂不支持连线
   } else {
     if (sceneStore.scriptData && Array.isArray(sceneStore.scriptData)) {
+      const seen = new Set<string>();
       nodes.value = sceneStore.scriptData.map((scene, index) => {
-        const id = sceneNodeId(currentFileId.value, scene.scene);
+        const id = seen.has(scene.scene) ? `duplicate::${currentFileId.value}::${index}` : sceneNodeId(currentFileId.value, scene.scene);
+        seen.add(scene.scene);
         const pos = bp[id] || { x: 100 + (index % 5) * 180, y: 100 + Math.floor(index / 5) * 120 };
         return {
           id,
           name: scene.scene || `场景 ${index + 1}`,
+          sceneIndex: index,
           scene: scene.scene,
           guide: scene.guide || '',
           ...pos
@@ -422,7 +417,7 @@ async function initializeNodes() {
 
 function saveNodePositions() {
   nodes.value.forEach((node) => {
-    blueprintStore.updateNodePosition(node.id, node.x, node.y);
+    if (!node.id.startsWith('duplicate::')) blueprintStore.updateNodePosition(node.id, node.x, node.y);
   });
 }
 
@@ -447,7 +442,7 @@ function handleNodeDoubleClick(node: BlueprintCanvasNode) {
 
 function openSceneEditor(node: BlueprintCanvasNode) {
   const scenes = Array.isArray(sceneStore.scriptData) ? sceneStore.scriptData : [];
-  const scene = scenes.find((s) => s.scene === node.scene);
+  const scene = scenes[node.sceneIndex ?? -1];
   if (scene) {
     sceneStore.selectScene(scene);
     bus.emit('scene-selected');
@@ -512,6 +507,7 @@ function onCanvasClick() {
 async function showSceneView(filePath: string) {
   if (!props.projectId) return;
   await fileStore.setCurrentFile(props.projectId, filePath);
+  if (sceneStore.currentFilePath !== filePath) return;
   currentFileId.value = filePath;
   viewMode.value = 'scenes';
 }
@@ -556,6 +552,7 @@ watch(() => props.projectId, async (newId) => {
 });
 
 function handleKeyDown(event: KeyboardEvent) {
+  if (rename.value?.plan) return;
   if (event.key === 'Escape') {
     if (connectState.value.isConnecting) {
       cancelConnect();

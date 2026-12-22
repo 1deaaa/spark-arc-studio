@@ -18,7 +18,11 @@ type BlueprintPayload = {
   connections: BlueprintConnection[];
 };
 
+export const sceneNodeId = (filePath: string | null, sceneName: string) => `scene::${filePath || ''}::${sceneName}`;
+
 type BlueprintState = BlueprintPayload & {
+  requestId: number;
+  loadedProject: string | null;
   isLoading: boolean;
 };
 
@@ -59,13 +63,18 @@ function isBlueprintPayload(value: JsonObject): value is JsonObject & { nodePosi
 
 export const useBlueprintStore = defineStore('blueprint', {
   state: (): BlueprintState => ({
+    requestId: 0,
+    loadedProject: null,
     nodePositions: {}, // { [nodeId]: { x, y } }
     connections: [],   // [{ sourceId, targetId }]
     isLoading: false,
   }),
   actions: {
     async loadBlueprint(projectName: string | null | undefined) {
+      const requestId = ++this.requestId;
+      this.loadedProject = null;
       if (!projectName) {
+        this.isLoading = false;
         this.nodePositions = {};
         this.connections = [];
         return;
@@ -73,6 +82,8 @@ export const useBlueprintStore = defineStore('blueprint', {
       this.isLoading = true;
       try {
         const data = await fetchBlueprint(projectName);
+        if (this.requestId !== requestId) return;
+        this.loadedProject = projectName;
         // 兼容旧数据：若直接是 positions 映射，则按旧格式处理
         if (isBlueprintPayload(data)) {
           this.nodePositions = normalizeNodePositions(data.nodePositions);
@@ -82,16 +93,33 @@ export const useBlueprintStore = defineStore('blueprint', {
           this.connections = [];
         }
       } catch (error: unknown) {
+        if (this.requestId !== requestId) return;
         console.error('加载蓝图失败:', error);
         this.nodePositions = {};
         this.connections = [];
       } finally {
-        this.isLoading = false;
+        if (this.requestId === requestId) this.isLoading = false;
       }
     },
+    async renameScene(projectName: string, file: string, original: string, name: string) {
+      if (this.loadedProject !== projectName || this.isLoading) return false;
+      const oldId = sceneNodeId(file, original);
+      const newId = sceneNodeId(file, name);
+      const pos = this.nodePositions[oldId];
+      if (!pos && !this.connections.some(c => c.sourceId === oldId || c.targetId === oldId)) return true;
+      if (pos) {
+        this.nodePositions[newId] = pos;
+        delete this.nodePositions[oldId];
+      }
+      this.connections = this.connections.map(c => ({
+        sourceId: c.sourceId === oldId ? newId : c.sourceId,
+        targetId: c.targetId === oldId ? newId : c.targetId,
+      }));
+      return this.saveBlueprint(projectName);
+    },
     async saveBlueprint(projectName: string | null | undefined) {
-      if (!projectName || this.isLoading) {
-        return;
+      if (!projectName || this.loadedProject !== projectName || this.isLoading) {
+        return false;
       }
       try {
         const payload = {
@@ -99,12 +127,12 @@ export const useBlueprintStore = defineStore('blueprint', {
           connections: this.connections,
         };
         await saveBlueprint(projectName, payload);
-        // Optional: show a success toast
-        // bus.emit('toast', { type: 'success', message: '蓝图已自动保存' });
+        return true;
       } catch (error: unknown) {
         const errorMessage = error instanceof Error ? error.message : String(error || '未知错误');
         console.error('保存蓝图失败:', error);
         bus.emit('toast', { type: 'error', message: `保存蓝图失败: ${errorMessage}` });
+        return false;
       }
     },
     updateNodePosition(nodeId: string, x: number, y: number) {

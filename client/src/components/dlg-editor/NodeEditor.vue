@@ -17,13 +17,7 @@
         <!-- 场景编辑器 -->
         <n-form v-if="editorType === 'scene'" label-placement="top" size="medium">
           <n-form-item :label="t('nodeEditor.sceneName')">
-            <n-input 
-              id="scene-name" 
-              v-model:value="sceneDraft.scene" 
-              @input="applyScene"
-              clearable
-              :placeholder="t('nodeEditor.sceneNamePlaceholder')"
-            />
+            <SceneRename />
           </n-form-item>
 
           <n-form-item :label="t('nodeEditor.sceneGuide')">
@@ -373,6 +367,7 @@
 </template>
 
 <script setup lang="ts">
+import SceneRename from './SceneRename.vue';
 import { computed, reactive, ref, watch, onMounted, onBeforeUnmount, type Component } from 'vue';
 import { NCard, NForm, NFormItem, NInput, NInputNumber, NSwitch, NSelect, NButton, NIcon, NDivider, NSpace, NPopconfirm, NEmpty, NCollapse, NCollapseItem, NText, NTooltip } from 'naive-ui';
 import SparkTag from '../share/SparkTag.vue';
@@ -446,7 +441,6 @@ const scriptwriterThought = computed(() => (sceneStore.lastScriptwriterThought |
 
 // 场景草稿（conditions / effects 直接存对象，由子组件负责序列化）
 const sceneDraft = reactive<{
-  scene: string;
   guide: string;
   intro: string;
   thought: string;
@@ -458,7 +452,6 @@ const sceneDraft = reactive<{
   conditions: ArcScene['conditions'];
   effects: ArcScene['effects'];
 }>({
-  scene: '',
   guide: '',
   intro: '',
   thought: '',
@@ -573,7 +566,7 @@ function contentKindTagType(kind: SceneContentKind): SparkTagType {
 function sceneRuntimeSeed() {
   const scenes = Array.isArray(sceneStore.scriptData) ? sceneStore.scriptData : [];
   const index = sceneStore.currentScene ? scenes.indexOf(sceneStore.currentScene as any) + 1 : 0;
-  const raw = (sceneDraft.scene || `scene-${index || 1}`).trim().toLowerCase();
+  const raw = (sceneStore.currentScene?.scene || `scene-${index || 1}`).trim().toLowerCase();
   const slug = raw
     .replace(/[^a-z0-9]+/g, '.')
     .replace(/^\.+|\.+$/g, '')
@@ -616,7 +609,6 @@ watch([
   () => sceneStore.selectionType
 ], ([s, t]) => {
   if (!s || t !== 'scene') return;
-  sceneDraft.scene = s.scene || '';
   sceneDraft.guide = s.guide || '';
   sceneDraft.intro = s.intro || '';
   sceneDraft.thought = s.thought || '';
@@ -631,7 +623,6 @@ watch([
 
 function applyScene() {
   sceneStore.updateCurrentScene({
-    scene: sceneDraft.scene,
     guide: sceneDraft.guide,
     intro: sceneDraft.intro,
     thought: sceneDraft.thought,
