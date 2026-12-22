@@ -21,7 +21,8 @@ from typing import Literal
 
 from fastmcp import FastMCP
 
-from commands.catalog import MANUSCRIPTS, SUMMARY
+from commands.catalog import MANUSCRIPTS, REPLAY, SUMMARY
+from story.arc_replay import Recording
 from commands.reading import execute as execute_read
 from commands.guides import Topic, read_guide
 from commands.reading import list_projects as _list_user_projects
@@ -55,6 +56,7 @@ mcp = FastMCP(
 - get_all_work_status: 查询所有后台工作进度（导演工单、自动写作、语义索引、知识图谱）
 - list_projects: 列出你的所有项目
 - list_manuscripts: 查看项目中小说和剧本稿件的相对路径
+- replay_manuscript: 复现工作台导出的路线记录
 - inspect_manuscript: 检查指定稿件的场景、分支、动作和背景引用
 - get_project_overview: 获取项目控制台快照
 
@@ -109,6 +111,12 @@ def list_manuscripts(project_name: str, offset: int = 0, limit: int = 50) -> str
 def inspect_manuscript(project_name: str, path: str, offset: int = 0, limit: int = 50) -> str:
     """按 list_manuscripts 返回的 path 分页检查场景和引用，不含正文或构思。"""
     return _work_query(SUMMARY, project_name, path=path, offset=offset, limit=limit)
+
+
+@mcp.tool()
+def replay_manuscript(project_name: str, path: str, recording: Recording, offset: int = 0, limit: int = 50) -> str:
+    """使用清单路径和工作台复制的路线记录复现访问次序。仅检查结构，不执行动作。"""
+    return _work_query(REPLAY, project_name, path=path, input=recording, offset=offset, limit=limit)
 
 
 def _work_query(command, project_name, **args):

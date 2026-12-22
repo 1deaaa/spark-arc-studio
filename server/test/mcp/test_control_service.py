@@ -106,6 +106,7 @@ def test_mcp_control_core_tools_registered():
         "list_projects",
         "list_manuscripts",
         "inspect_manuscript",
+        "replay_manuscript",
         "get_project_overview",
         "read_creation_guide",
         "submit_director_task",
@@ -156,7 +157,7 @@ def test_mcp_control_total_tool_count():
         return len(tools)
 
     count = asyncio.run(_get_count())
-    assert count == 24, f"工具总数应为 24，实际 {count}"
+    assert count == 25, f"工具总数应为 25，实际 {count}"
 
 
 # ── 统一 MCP 入口 ────────────────────────────────────────────
@@ -170,7 +171,8 @@ def test_unified_mcp_namespaces_control_tools():
         return {tool.name for tool in tools}
 
     tool_names = asyncio.run(_get_names())
-    assert len(tool_names) == 26
+    assert len(tool_names) == 27
+    assert "control_replay_manuscript" in tool_names
     assert "control_inspect_manuscript" in tool_names
     assert "control_list_manuscripts" in tool_names
     assert "control_read_creation_guide" in tool_names
@@ -247,12 +249,12 @@ def test_unified_mcp_http_transport_exposes_namespaced_tools(monkeypatch):
         compat_result = await _list_names(control_server.mcp, "list_projects")
         tool_names = unified_result["tool_names"]
         compat_tool_names = compat_result["tool_names"]
-        assert len(tool_names) == 26
+        assert len(tool_names) == 27
         assert "capture_spark" in tool_names
         assert "control_list_projects" in tool_names
         assert "list_projects" not in tool_names
         assert unified_result["project_result"].data == "暂无项目。"
-        assert len(compat_tool_names) == 24
+        assert len(compat_tool_names) == 25
         assert "list_projects" in compat_tool_names
         assert "control_list_projects" not in compat_tool_names
         assert compat_result["project_result"].data == "暂无项目。"

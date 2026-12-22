@@ -7,10 +7,11 @@ from pydantic import BaseModel
 from agents import reading_service
 from core.character_store import CHARACTER_STORE_FILENAME
 from core.utils import get_user_projects_root, get_project_path, validate_project_name
+from story.arc_replay import replay_manuscript
 from story.workspace_check import check_workspace
 from story.sample import preview_sample
 from story.work_inventory import inspect_manuscript, inventory
-from .catalog import Command, MANUSCRIPTS, SUMMARY, SAMPLE, DOCTOR, PROJECTS, CHAPTERS, SCENE, OUTLINE
+from .catalog import Command, MANUSCRIPTS, REPLAY, SUMMARY, SAMPLE, DOCTOR, PROJECTS, CHAPTERS, SCENE, OUTLINE
 
 
 def list_projects(user_id: str) -> list[str]:
@@ -28,6 +29,7 @@ _HANDLERS = {
     SAMPLE: preview_sample,
     MANUSCRIPTS: inventory,
     SUMMARY: inspect_manuscript,
+    REPLAY: replay_manuscript,
     CHAPTERS: reading_service.list_chapters,
     SCENE: reading_service.read_chapter_scene,
     OUTLINE: reading_service.read_chapter_outline_raw,

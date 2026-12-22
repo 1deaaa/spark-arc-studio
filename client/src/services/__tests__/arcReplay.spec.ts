@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import example from './harborReplay.json';
 import source from '@/examples/fog-harbor/story.arc?raw';
 import manifest from '@/examples/fog-harbor/manifest.json';
 import routes from '@/examples/fog-harbor/routes.json';
@@ -70,4 +71,13 @@ describe('稿件路线复现', () => {
     }
     expect(restoreReplay(scenes, 'one', { revision: 'one', steps: [] })).toBeNull();
   });
+});
+
+it('与服务端共用 B2 每一步的地址和访问次数', () => {
+  const run = inspectReplay(parseArc(source), example.steps);
+  expect(run?.position.kind).toBe('end');
+  expect(run?.history.map(stop => stop.visit)).toEqual(example.visits);
+  expect(run?.history.map(({ position: { cursor } }) => [
+    cursor.scene, ...cursor.frames.flatMap(f => f.via === undefined ? [f.index] : [f.via, f.index]),
+  ])).toEqual(example.addresses);
 });

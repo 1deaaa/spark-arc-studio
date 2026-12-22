@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import TypeAdapter
 
-from .catalog import COMMANDS, PROPOSE
+from .catalog import COMMANDS, REPLAY
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -67,7 +67,7 @@ def main(argv=None, *, transport=None) -> int:
         return code
 
     try:
-        if command == PROPOSE:
+        if "input" in command.arguments.model_fields:
             from pathlib import Path
             if options.input == "-":
                 raw = sys.stdin.buffer.read(2_097_153)
@@ -128,7 +128,7 @@ def main(argv=None, *, transport=None) -> int:
         return fail(6, "invalid_response", "返回内容与命令契约不匹配")
     print(json.dumps(payload, ensure_ascii=False) if options.json else
           "\n".join(data) if isinstance(data, list) else data if isinstance(data, str) else json.dumps(payload["data"], ensure_ascii=False, indent=2))
-    return 0
+    return 5 if command == REPLAY and data.state in {"invalid", "stale"} else 0
 
 
 if __name__ == "__main__":

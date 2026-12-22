@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, StrictBool
 
+from story.arc_replay import ReplayError, Walker
 from story.arc_parser import parse_arc
 
 
@@ -58,35 +59,20 @@ def check_route(source: str, scenario: Scenario, route: Route, *, revision: str,
         report.errors.append("revision_mismatch")
         return report
     scenes = parse_arc(source, scenario.characters)
-    targets = defaultdict(list)
-    for index, scene in enumerate(scenes):
-        targets[scene["scene"]].append(index)
     rule = scenario.exercise
     evidence = ""
-    target = scenario.entry
-    frames = []
     visits = defaultdict(int)
-    index = 0
+    try:
+        walker = Walker(scenes, scenario.entry)
+    except ReplayError as exc:
+        report.errors.append(str(exc))
+        return report
+    report.scenes = walker.entered
     for _ in range(16384):
-        if target:
-            matches = targets[target]
-            if len(matches) != 1:
-                report.errors.append(("ambiguous_target:" if matches else "missing_target:") + target)
-                return report
-            index = matches[0]
-            frames.clear()
-            target = None
-        if not frames:
-            if index >= len(scenes):
-                break
-            scene = scenes[index]
-            report.scenes.append(scene["scene"])
-            frames.append(iter(scene["dia"]))
-            index += 1
-        node = next(frames[-1], None)
+        node = walker.node
         if node is None:
-            frames.pop()
-            continue
+            break
+        scene = scenes[walker.scene]
         if scene["scene"] == rule.scene and node.get("speaker") == rule.speaker:
             line = node.get("txt")
             if line in (rule.original, rule.replacement):
@@ -101,12 +87,13 @@ def check_route(source: str, scenario: Scenario, route: Route, *, revision: str,
                     id=f"{rule.rule}/{route.id}/{visits[rule.rule]}", scene=rule.scene,
                     visit=visits[rule.rule], evidence=evidence, basis=basis, result=result,
                 ))
+        selected = None
         if node.get("opt"):
             if len(report.choices) >= len(route.choices):
                 report.errors.append("waiting_for_choice")
                 return report
             choice = route.choices[len(report.choices)]
-            options = [opt for opt in node["opt"] if opt["optn"] == choice]
+            options = [i for i, opt in enumerate(node["opt"]) if opt["optn"] == choice]
             if len(options) != 1:
                 report.errors.append("ambiguous_choice" if options else "missing_choice")
                 return report
@@ -115,9 +102,12 @@ def check_route(source: str, scenario: Scenario, route: Route, *, revision: str,
             if rule.requires in changes:
                 evidence = choice
             report.facts.update(changes)
-            frames.append(iter(options[0]["dia"]))
-        else:
-            target = node.get("next")
+            selected = options[0]
+        try:
+            walker.advance(selected)
+        except ReplayError as exc:
+            report.errors.append(str(exc))
+            return report
     else:
         report.errors.append("step_limit")
         return report

@@ -7,6 +7,7 @@ from typing import Literal
 from story.work_inventory import Inventory, ManuscriptSummary
 from story.workspace_check import WorkspaceCheck
 from story.sample import SamplePreview
+from story.arc_replay import Recording, ReplayReport
 from story.route_check import Report
 from story.manuscript import Preview
 from story.change_contract import REQUEST, ChangeReceipt, Proposal
@@ -51,6 +52,11 @@ class InspectInput(Arguments):
 
 class SummaryInput(InspectInput, InventoryInput):
     limit: int = Field(default=50, ge=1, le=200, description="每页场景数，最多 200")
+
+
+class ReplayInput(InspectInput, InventoryInput):
+    input: Recording = Field(description="工作台复制的路线 JSON 文件，- 表示标准输入")
+    limit: int = Field(default=50, ge=1, le=200, description="每页回放位置数，最多 200")
 
 
 class StatusInput(Arguments):
@@ -110,6 +116,7 @@ class Command:
 
 DOCTOR = Command("workspace.check", "检查工作区目录、样例和可选模型配置", WorkspaceCheckInput, True, WorkspaceCheck)
 SAMPLE = Command("sample.preview", "检查当前工作区示例版本、重名和目录权限", Arguments, True, SamplePreview)
+REPLAY = Command("work.replay", "按稿件版本复现 Web 选择与结构跳转，不触发动作", ReplayInput, True, ReplayReport)
 SUMMARY = Command("work.inspect", "按清单路径检查单份稿件的结构与演出引用", SummaryInput, True, ManuscriptSummary)
 MANUSCRIPTS = Command("work.list", "列出作品中的小说和剧本稿件", InventoryInput, True, Inventory)
 PROJECTS = Command("project.list", "列出当前身份可访问的项目", Arguments, False, list[str])
@@ -138,5 +145,5 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH, GUIDE, GAME_BUILD, GAME_CHECK,
-    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, SUMMARY, SAMPLE, DOCTOR,
+    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, SUMMARY, REPLAY, SAMPLE, DOCTOR,
 )}

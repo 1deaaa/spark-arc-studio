@@ -30,9 +30,21 @@ sample.preview 检查当前项目工作区、内置样例版本、同名稿件�
 
 work.list 仅列出作品 stories 目录中的正文元数据，不返回内容。workspace_mode 是原工作区模式，novel_count 和 arc_count 是两类稿件数量。用 next_offset 继续翻页，值为空时停止。文件清单按文件元数据排序，变动时重新查询。将 items 中的 path 原样传给 change inspect。不可按文件标题和章号自动关联两种稿件。
 
-章节work.inspect 的 path 必须与清单中的相对路径完全一致。单文件上限为 2 MiB。小说返回版本和可见正文计数，剧本另返回分页的场景摘要。options 包含嵌套分支的选项总数，targets 是显式跳转名，actions 是事件名，backgrounds 是演出引用，catalog_backgrounds 仅说明本页引用出现在可绑定背景清单中。实际文件和游戏回调需要单独验证。跨页版本有变化时应从第一页重新读取。
+work.inspect 的 path 必须与清单中的相对路径完全一致。单文件上限为 2 MiB。小说返回版本和可见正文计数，剧本另返回分页的场景摘要。options 包含嵌套分支的选项总数，targets 是显式跳转名，actions 是事件名，backgrounds 是演出引用，catalog_backgrounds 仅说明本页引用出现在可绑定背景清单中。实际文件和游戏回调需要单独验证。跨页版本有变化时应从第一页重新读取。
 
-索引从零开始。省略场景索引读取整组。旧 MCP 的 -1 哨兵由兼容入口处理。输出正文沿用当前创作工具的文本格式，可能同时包括大纲说明和文件内容。读取完成不代表对应场景已有保存的正文。
+章节索引从零开始。省略场景索引读取整组。旧 MCP 的 -1 哨兵由兼容入口处理。输出正文沿用当前创作工具的文本格式，可能同时包括大纲说明和文件内容。读取完成不代表对应场景已有保存的正文。
+
+## 复现工作台路线
+
+在已保存的剧本中打开「路线试玩」，复制复现信息到本地 route.json。用 work.list 查到原稿精确路径后执行以下命令。
+
+```text
+python -m commands work replay --project 示例 --path 开端.arc --input route.json --json
+```
+
+也可以使用 `--input -` 从标准输入读取，或调用统一 MCP 的 `control_replay_manuscript`，将复制的 JSON 对象传给 recording。记录包含 format、revision 和 steps。每次推进写入 null，每次选择写入从零开始的选项序号。上限 4096 步。按 next_offset 翻页，visit 从 1 开始且跨页累计。address 从零开始，依次为场景、对白、选项、子对白，嵌套时继续追加选项和子对白。例 `[0,3,1,1]` 指第一场第四句的第二个选项下的第二句。
+
+state 为 line 表示停在当前句，end 表示已到稿件末尾。invalid 或 stale 时 CLI 返回 5，检查 error 并从对应版本重新导出，不要手改版本号。waiting 标记需要外部输入的场景。此命令沿 Web 结构回放，顺序经过下一场，不验证宿主条件、奖励结算或引擎回调，不返回正文和构思。
 
 ## 离线路线检查
 
@@ -76,7 +88,7 @@ python -m commands novel preview --file ../client/src/examples/fog-harbor/novel.
 
 命令通过服务端的 /api/commands/v1/ 加命令标识发起 POST 请求。认证复用 MCP 身份，只允许显式列出的命令。请求体由 project 和 args 组成，主体身份不从参数读取。携带 --json 的服务调用输出 schema_version、command、status 和 data 或 error。帮助和能力描述来自客户端内置契约，不能代表远端一定可用。
 
-退出码 0 表示命令完成，2 表示参数错误，3 表示认证或授权失败，4 表示资源缺失或不可见，6 表示传输或协议异常，其他失败使用 1。脚本先检查退出码，命令结构不合法时参数解析器将帮助写入标准错误。
+退出码 0 表示命令完成，2 表示参数错误，3 表示认证或授权失败，4 表示资源缺失或不可见，5 表示检查未通过或版本冲突，6 表示传输或协议异常，其他失败使用 1。脚本先检查退出码，命令结构不合法时参数解析器将帮助写入标准错误。
 
 ## 扩展
 

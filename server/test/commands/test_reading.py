@@ -257,3 +257,47 @@ def test_workspace_command_checks_only_current_account(api, monkeypatch, capsys)
     assert json.loads(capsys.readouterr().out)["data"] == {
         "storage": "ready", "sample": "ready", "model": "missing",
     }
+
+
+def test_saved_route_cli_mcp_and_web_share_addresses(api, capsys, tmp_path):
+    from pathlib import Path
+    from core.utils import get_project_path
+    from core.text_revision import read_text_snapshot
+    from mcp_server.spark_control.server import replay_manuscript
+    from story.arc_replay import Recording
+
+    root = Path(__file__).resolve().parents[3] / "client/src"
+    trace = json.loads((root / "services/__tests__/harborReplay.json").read_text(encoding="utf-8"))
+    path = Path(get_project_path("7", "demo")) / "stories" / "example.arc"
+    path.write_bytes((root / "examples/fog-harbor/story.arc").read_bytes())
+    record = Recording(format="sparkarc.route.v1", revision=read_text_snapshot(path).revision, steps=trace["steps"])
+    local = tmp_path / "route.json"
+    local.write_text(record.model_dump_json(), encoding="utf-8")
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    args = ["work", "replay", "--path", path.name, "--input", str(local), "--project", "demo", "--json"]
+    assert main(args, transport=httpx.MockTransport(dispatch)) == 0
+    result = json.loads(capsys.readouterr().out)["data"]
+    assert result["state"] == "end"
+    assert [s["address"] for s in result["stops"]] == trace["addresses"]
+    assert [s["visit"] for s in result["stops"]] == trace["visits"]
+    assert "口令" not in str(result) and "南星" not in str(result)
+
+    def via_mcp(user, **kwargs):
+        current_user_id.set(user)
+        return json.loads(replay_manuscript("demo", path.name, record, **kwargs))
+
+    call = contextvars.Context().run
+    assert call(via_mcp, "7") == result
+    assert "error" in call(via_mcp, "8")
+    page = call(via_mcp, "7", offset=11, limit=1)
+    assert page["stops"] == result["stops"][11:12] and page["next_offset"] == 12
+    record.steps[3] = 99
+    assert call(via_mcp, "7")["error"] == "invalid_choice"
+    path.write_text("# 新版\n[旁白]\n秘密", encoding="utf-8")
+    assert main(args, transport=httpx.MockTransport(dispatch)) == 5
+    stale = json.loads(capsys.readouterr().out)["data"]
+    assert stale["state"] == "stale" and not stale["stops"]
