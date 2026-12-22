@@ -31,20 +31,24 @@ def read_text_snapshot(path: str) -> TextSnapshot:
 
 
 def commit_text(path: str, content: str, *, expected: str | None) -> TextSnapshot:
-    """空字符串限定新建，None 兼容没有版本的旧客户端。"""
+    """空字符串限定新建。旧客户端缺少版本时允许新建或确认相同内容。"""
     directory = os.path.dirname(os.path.abspath(path))
     if expected in ("", None):
         os.makedirs(directory, exist_ok=True)
     elif not os.path.isdir(directory):
         raise RevisionConflict(None)
     with manuscript_lock(path, "text"):
-        if expected is not None:
-            try:
-                current = read_text_snapshot(path)
-            except FileNotFoundError:
-                current = None
-            if expected != (current.revision if current else ""):
-                raise RevisionConflict(current)
+        try:
+            current = read_text_snapshot(path)
+        except FileNotFoundError:
+            current = None
+        normalized = content.replace("\r\n", "\n").replace("\r", "\n")
+        if expected is None:
+            if current and current.content == normalized:
+                return current
+            expected = ""
+        if expected != (current.revision if current else ""):
+            raise RevisionConflict(current)
         handle = tempfile.NamedTemporaryFile(dir=directory, delete=False, suffix=".tmp")
         temporary = handle.name
         try:
@@ -65,7 +69,7 @@ def commit_text(path: str, content: str, *, expected: str | None) -> TextSnapsho
             else:
                 os.replace(temporary, path)
             saved = read_text_snapshot(path)
-            if saved.content != content.replace("\r\n", "\n").replace("\r", "\n"):
+            if saved.content != normalized:
                 raise RevisionConflict(saved)
             return saved
         finally:

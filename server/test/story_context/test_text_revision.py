@@ -89,3 +89,24 @@ def test_editor_conflicts_and_scope(tmp_path, monkeypatch):
     assert not root.exists()
     save("改稿", "")
     assert save("旧提案", receipt["revision"]).status_code == 409
+
+
+@pytest.mark.parametrize("filename,header", [("旧稿.md", ""), ("旧稿.arc", "# 开头\n[旁白]\n")])
+def test_unversioned_client_can_create_or_replay_but_not_replace(tmp_path, monkeypatch, filename, header):
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+
+    def save(body, **version):
+        data = StoryData(projectName="demo", filename=filename, data=header + body, **version)
+        return asyncio.run(save_story(data, user={"user_id": "1"}))
+
+    initial = save("旧稿")
+    replayed = save("旧稿")
+    assert replayed["revision"] == initial["revision"]
+    updated = save("新稿", expectedRevision=initial["revision"])
+    stale = save("旧稿")
+    assert stale.status_code == 409
+    assert json.loads(stale.body)["current"] == {
+        "revision": updated["revision"], "content": header + "新稿",
+    }
+    assert save("新稿")["revision"] == updated["revision"]
+    assert save("新稿", expectedRevision="").status_code == 409

@@ -364,9 +364,6 @@ async def save_story(data: StoryData, user: dict = Depends(get_current_user)):
                     "success": False, "code": "arc_read_only", "edit_issue": issue.model_dump(),
                     "message": f"第 {issue.line} 行含无法安全回写的指令，已保留原稿",
                 })
-            expected = original.revision
-        elif file_ext == ".arc" and expected is None:
-            expected = ""
         saved = commit_text(file_path, content, expected=expected)
         return {"success": True, "message": "保存成功", "revision": saved.revision}
     except StoryRenameConflictError:
