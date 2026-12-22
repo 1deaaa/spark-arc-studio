@@ -10,5 +10,5 @@ def source_problem(error: RuntimeSourceError):
         "message": str(error),
         "error": str(error),
         "code": "runtime_source_invalid",
-        "source": {"path": error.path, "line": error.line, "scene": error.scene, "reason": error.reason},
+        "source": error.problem.model_dump(),
     })

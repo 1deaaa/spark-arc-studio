@@ -10,6 +10,7 @@
 | 查询作者决定 | change status | control_get_change_status |
 | 确认项目 | project list | control_list_projects |
 | 盘点小说与剧本 | work list | control_list_manuscripts |
+| 发布前核对整部剧本 | work preflight | control_check_publication |
 | 核对同名标题与跳转声明 | work references --scene 塔门 | control_list_scene_references |
 | 查看场景、跳转、动作与背景 | work inspect | control_inspect_manuscript |
 | 核对章节 | chapter list | control_list_chapters |
@@ -28,3 +29,5 @@
 仅 MCP 的客户端可直接读取资料并起草修订。用户明确要求原生代办时才调用 control_submit_director_task，保留 task_id，查询 control_get_task_status 和 control_read_task_result 后读回作品。超时先查原任务。没有写入授权时向作者提交文字建议。
 
 作者按项目和入口临时授权。先核对当前入口可用命令，权限不足时停止改稿，不切换入口绕过限制。使用 CLI 时，使用 change inspect 获取正文与 revision，按 change.propose 的 schema 组织 edits，先用 change propose --dry-run 预览。确认符合用户意图后再提交待审提案。保留 request_id，用 change status 查询采纳结果。使用 MCP 时，传 project_name 和 path 获取基线。提交参数含 project_name 和 request，request 内放 request_id、dry_run 和 input 对象。input 含 path、base（刚读到的 revision）、edits（每项有 search 和 replacement）。先将 dry_run 设为 true，确认预览后再设为 false。超时用 project_name 与 request_id 查询。只有 committed 才报告已写入，核对 selected 中从零开始的条目。冲突后重新比较，禁止强制覆盖。
+
+发布前先查看 problem。按相对路径、场景和行号核对第一处错误，修订后重查。向作者列出 ignored_visuals 中被跳过的旧演出。此检查不触发模型、发布或游戏运行。

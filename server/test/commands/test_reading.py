@@ -540,3 +540,38 @@ def test_scene_declarations_use_visible_source_and_keep_original_line_numbers(ap
     assert report["edit_issue"] == {"code": "invalid", "line": 22}
     assert report["scene_count"] == 3 and "秘密" not in str(report) and "私人" not in str(report)
     assert api.post("/api/story-references/demo", json={"scene": "塔门", "cursor": "-1:0"}).status_code == 422
+
+
+def test_preflight_shared_read_only_and_scoped(api, capsys):
+    from pathlib import Path
+    from core.utils import get_project_stories_path
+    from mcp_server.spark_control.server import check_publication
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def mcp(owner):
+        current_user_id.set(owner)
+        return json.loads(check_publication("demo"))
+
+    root = Path(get_project_stories_path("7", "demo"))
+    path = root / "渡口.arc"
+    path.write_text("# 渡口\n[旁白]\n船靠岸了。\n@act bg:old\n@next 塔门", encoding="utf8")
+    for code in (5, 0):
+        before = {p: p.read_bytes() for p in root.parent.rglob("*") if p.is_file()}
+        assert main(["work", "preflight", "--project", "demo", "--json"],
+                    transport=httpx.MockTransport(dispatch)) == code
+        report = json.loads(capsys.readouterr().out)["data"]
+        assert report == contextvars.Context().run(mcp, "7")
+        assert report["ignored_visuals"] == {"渡口.arc": [4]}
+        assert before == {p: p.read_bytes() for p in root.parent.rglob("*") if p.is_file()}
+        if code:
+            assert report["problem"]["path"] == "渡口.arc"
+            assert report["problem"]["line"] == 5 and report["problem"]["scene"] == "渡口"
+            assert "塔门" in report["problem"]["reason"]
+            assert contextvars.Context().run(mcp, "8")["files_checked"] == 1
+            (root / "塔门.arc").write_text("# 塔门\n[旁白]\n到了。", encoding="utf8")
+        else:
+            assert report["problem"] is None
+            assert report["files_checked"] == report["scenes_checked"] == 3

@@ -8,12 +8,14 @@ from .arc_compatibility import inspect_arc
 from .arc_parser import iter_arc_declarations
 from .conception import strip_conception_blocks
 from .file_naming import list_story_files
+from .work_inventory import PublicationCheck, SourceProblem
 from .scene_models import SceneModel, scene_models_from_payload
 
 
 class RuntimeSourceError(ValueError):
     def __init__(self, path: str, line: int, scene: str, reason: str):
         self.path, self.line, self.scene, self.reason = path, line, scene, reason
+        self.problem = SourceProblem(path=path, line=line, scene=scene, reason=reason)
         super().__init__(f"{path} · {line} · {scene or '—'} · {reason}")
 
 
@@ -87,3 +89,19 @@ def runtime_files(stories: str, chr_map: dict | None = None, *, existing=()):
         if titles[target] != 1:
             issue = "不存在" if not titles[target] else "重名"
             raise RuntimeSourceError(relative, number, origin, f"跳转目标「{target}」{issue}，请核对场景标题")
+
+
+def check_publication(user_id: str, project: str) -> PublicationCheck:
+    """只检查已保存剧本，完整消费迭代器以核对跨稿跳转。"""
+    from core.utils import get_project_stories_path
+
+    report = PublicationCheck(files_checked=0, scenes_checked=0, ignored_visuals={}, problem=None)
+    try:
+        for file in runtime_files(get_project_stories_path(user_id, project)):
+            report.files_checked += 1
+            report.scenes_checked += len(file.scenes)
+            if file.ignored_lines:
+                report.ignored_visuals[file.path] = file.ignored_lines
+    except RuntimeSourceError as error:
+        report.problem = error.problem
+    return report

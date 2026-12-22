@@ -22,7 +22,7 @@ from typing import Literal
 from fastmcp import FastMCP
 
 from commands.catalog import (
-    DISCOVER, INSPECT, MANUSCRIPTS, PROPOSE, REFERENCES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
+    DISCOVER, INSPECT, MANUSCRIPTS, PREFLIGHT, PROPOSE, REFERENCES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
 )
 from story.changes import ChangeConflict
 from story.arc_replay import Recording
@@ -61,6 +61,7 @@ mcp = FastMCP(
 - workspace_capabilities: 核对本项目当前允许的共享命令
 - inspect_change_base / propose_change / get_change_status: 仅在作者临时授权 MCP 后读取基线、提交待审提案和核对结果。不能审批
 - list_manuscripts: 查看项目中小说和剧本稿件的相对路径
+- check_publication: 发布前核对已保存剧本和跨稿跳转
 - replay_manuscript: 复现工作台导出的路线记录
 - search_manuscripts: 检索可见正文，使用 next_cursor 继续
 - inspect_manuscript: 检查指定稿件的场景、分支、动作和背景引用
@@ -111,6 +112,12 @@ def list_projects() -> str:
 def list_manuscripts(project_name: str, offset: int = 0, limit: int = 50) -> str:
     """分页读取作品内小说和剧本清单。使用 next_offset 继续，文件序号不代表改编关系。"""
     return _work_query(MANUSCRIPTS, project_name, offset=offset, limit=limit)
+
+
+@mcp.tool(name=PREFLIGHT.mcp_name)
+def check_publication(project_name: str) -> str:
+    """检查全项目已保存的 ARC。先处理 problem 并复查，核对 ignored_visuals。不会发布或执行动作。"""
+    return _work_query(PREFLIGHT, project_name)
 
 
 @mcp.tool(name=REFERENCES.mcp_name)

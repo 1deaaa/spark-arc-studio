@@ -114,3 +114,17 @@ def inspect_manuscript(user_id: str, project: str, *, path: str, offset: int, li
         scene_count=len(scenes), next_offset=offset + limit if offset + limit < len(scenes) else None,
         catalog_backgrounds=sorted({entry["id"] for entry in available} & referenced),
     )
+
+
+class SourceProblem(BaseModel):
+    path: str
+    line: int
+    scene: str
+    reason: str
+
+
+class PublicationCheck(BaseModel):
+    files_checked: int
+    scenes_checked: int
+    ignored_visuals: dict[str, list[int]]
+    problem: SourceProblem | None

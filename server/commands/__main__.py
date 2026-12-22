@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import TypeAdapter
 
-from .catalog import COMMANDS, REPLAY
+from .catalog import COMMANDS, PREFLIGHT, REPLAY
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -141,6 +141,8 @@ def main(argv=None, *, transport=None) -> int:
         return fail(6, "invalid_response", "返回内容与命令契约不匹配")
     print(json.dumps(payload, ensure_ascii=False) if options.json else
           "\n".join(data) if isinstance(data, list) else data if isinstance(data, str) else json.dumps(payload["data"], ensure_ascii=False, indent=2))
+    if command == PREFLIGHT and data.problem is not None:
+        return 5
     if command == REPLAY and (data.state in {"invalid", "stale"} or data.pause or data.conflicts or data.unknowns):
         return 5
     return 0
