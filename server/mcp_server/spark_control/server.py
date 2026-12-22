@@ -21,7 +21,7 @@ from typing import Literal
 
 from fastmcp import FastMCP
 
-from commands.catalog import MANUSCRIPTS
+from commands.catalog import MANUSCRIPTS, SUMMARY
 from commands.reading import execute as execute_read
 from commands.guides import Topic, read_guide
 from commands.reading import list_projects as _list_user_projects
@@ -55,6 +55,7 @@ mcp = FastMCP(
 - get_all_work_status: 查询所有后台工作进度（导演工单、自动写作、语义索引、知识图谱）
 - list_projects: 列出你的所有项目
 - list_manuscripts: 查看项目中小说和剧本稿件的相对路径
+- inspect_manuscript: 检查指定稿件的场景、分支、动作和背景引用
 - get_project_overview: 获取项目控制台快照
 
 【查询工具（只读）】
@@ -101,9 +102,19 @@ def list_projects() -> str:
 @mcp.tool()
 def list_manuscripts(project_name: str, offset: int = 0, limit: int = 50) -> str:
     """分页读取作品内小说和剧本清单。使用 next_offset 继续，文件序号不代表改编关系。"""
+    return _work_query(MANUSCRIPTS, project_name, offset=offset, limit=limit)
+
+
+@mcp.tool()
+def inspect_manuscript(project_name: str, path: str, offset: int = 0, limit: int = 50) -> str:
+    """按 list_manuscripts 返回的 path 分页检查场景和引用，不含正文或构思。"""
+    return _work_query(SUMMARY, project_name, path=path, offset=offset, limit=limit)
+
+
+def _work_query(command, project_name, **args):
     try:
         user = current_user_id.get()
-        result = execute_read(MANUSCRIPTS, str(user or ""), project_name, {"offset": offset, "limit": limit})
+        result = execute_read(command, str(user or ""), project_name, args)
         return result.model_dump_json()
     except (LookupError, ValueError, OSError):
         return _json_dumps({"error": "请检查访问权限、项目名称和分页参数"})

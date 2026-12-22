@@ -5,8 +5,8 @@ from pathlib import Path
 from agents import reading_service
 from core.character_store import CHARACTER_STORE_FILENAME
 from core.utils import get_user_projects_root, get_project_path, validate_project_name
-from story.work_inventory import Inventory, inventory
-from .catalog import Command, MANUSCRIPTS, PROJECTS, CHAPTERS, SCENE, OUTLINE
+from story.work_inventory import Inventory, ManuscriptSummary, inspect_manuscript, inventory
+from .catalog import Command, MANUSCRIPTS, SUMMARY, PROJECTS, CHAPTERS, SCENE, OUTLINE
 
 
 def list_projects(user_id: str) -> list[str]:
@@ -21,13 +21,14 @@ def list_projects(user_id: str) -> list[str]:
 
 _HANDLERS = {
     MANUSCRIPTS: inventory,
+    SUMMARY: inspect_manuscript,
     CHAPTERS: reading_service.list_chapters,
     SCENE: reading_service.read_chapter_scene,
     OUTLINE: reading_service.read_chapter_outline_raw,
 }
 
 
-def execute(command: Command, user_id: str, project: str | None, args: dict) -> str | list[str] | Inventory:
+def execute(command: Command, user_id: str, project: str | None, args: dict) -> str | list[str] | Inventory | ManuscriptSummary:
     if not user_id:
         raise PermissionError("缺少用户身份")
     values = command.arguments.model_validate(args)

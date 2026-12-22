@@ -1,16 +1,15 @@
 """作者授权的单文件改稿。请求和原文保存在个人状态目录，不随项目导出。"""
 import hashlib
 import json
-import os
 import time
 from pathlib import Path
 
 from core.json_state import json_state_lock, save_json_file_atomic
 from core.text_patch import exact_patch
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
-from core.utils import get_project_path, get_project_stories_path, get_user_projects_root
+from core.utils import get_project_path, get_user_projects_root
 from story.change_contract import REQUEST, Decision, Edit, Proposal
-from story.file_naming import resolve_story_file_path
+from story.file_naming import resolve_manuscript
 
 
 class ChangeConflict(Exception):
@@ -19,18 +18,6 @@ class ChangeConflict(Exception):
 
 def _digest(data) -> str:
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
-
-
-def _file(user: str, project: str, name: str) -> str:
-    stories = Path(get_project_stories_path(user, project))
-    if stories.resolve() != stories.absolute() or ":" in name or name.startswith(("/", "\\")) or any(part.startswith(".") for part in name.replace("\\", "/").split("/")):
-        raise ValueError("无效路径")
-    path, _, _ = resolve_story_file_path(str(stories), name)
-    if not path or not os.path.isfile(path):
-        raise LookupError("正文不存在")
-    if os.path.getsize(path) > 2_097_152:
-        raise ValueError("单文件超限")
-    return path
 
 
 def _candidate(path: str, original: str, edits: list[Edit]) -> str:
@@ -71,7 +58,7 @@ class ChangeBook:
         item = json.loads(path.read_text(encoding="utf-8"))
         if item["status"] in {"applying", "verify"}:
             proposal = Proposal.model_validate(item["proposal"])
-            snapshot = read_text_snapshot(_file(self.user, self.project, proposal.path))
+            snapshot = read_text_snapshot(resolve_manuscript(self.user, self.project, proposal.path))
             # 崩溃可能发生在原子替换和保存回执之间。此处仅核对，不重放写入。
             if snapshot.revision == proposal.base:
                 item["status"] = "pending"
@@ -94,7 +81,7 @@ class ChangeBook:
             if not self._enabled():
                 raise PermissionError("项目未授权")
             if operation == "inspect":
-                snapshot = read_text_snapshot(_file(self.user, self.project, args["path"]))
+                snapshot = read_text_snapshot(resolve_manuscript(self.user, self.project, args["path"]))
                 return vars(snapshot)
             if operation == "status":
                 return self._load(args["request_id"])
@@ -111,7 +98,7 @@ class ChangeBook:
             if previous["digest"] != fingerprint:
                 raise ChangeConflict("请求编号已被使用")
             return previous
-        path = _file(self.user, self.project, proposal.path)
+        path = resolve_manuscript(self.user, self.project, proposal.path)
         current = read_text_snapshot(path)
         if current.revision != proposal.base:
             raise ChangeConflict("基线已变更")
@@ -160,7 +147,7 @@ class ChangeBook:
             if (decision.action != "apply" or not selected or len(set(selected)) != len(selected)
                     or selected[0] < 0 or selected[-1] >= len(proposal.edits)):
                 raise ValueError("请选择有效修改")
-            path = _file(self.user, self.project, proposal.path)
+            path = resolve_manuscript(self.user, self.project, proposal.path)
             current = read_text_snapshot(path)
             if current.revision != proposal.base:
                 raise ChangeConflict("基线已变更")

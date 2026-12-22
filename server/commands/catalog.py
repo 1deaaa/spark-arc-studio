@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from story.work_inventory import Inventory
+from story.work_inventory import Inventory, ManuscriptSummary
 from story.route_check import Report
 from story.manuscript import Preview
 from story.change_contract import REQUEST, ChangeReceipt, Proposal
@@ -41,6 +41,10 @@ class GuideInput(Arguments):
 
 class InspectInput(Arguments):
     path: str = Field(min_length=1, max_length=512, description="正文相对路径")
+
+
+class SummaryInput(InspectInput, InventoryInput):
+    limit: int = Field(default=50, ge=1, le=200, description="每页场景数，最多 200")
 
 
 class StatusInput(Arguments):
@@ -98,6 +102,7 @@ class Command:
         }
 
 
+SUMMARY = Command("work.inspect", "按清单路径检查单份稿件的结构与演出引用", SummaryInput, True, ManuscriptSummary)
 MANUSCRIPTS = Command("work.list", "列出作品中的小说和剧本稿件", InventoryInput, True, Inventory)
 PROJECTS = Command("project.list", "列出当前身份可访问的项目", Arguments, False, list[str])
 CHAPTERS = Command("chapter.list", "读取逻辑大纲结构", Arguments, True, str)
@@ -125,5 +130,5 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH, GUIDE, GAME_BUILD, GAME_CHECK,
-    INSPECT, PROPOSE, STATUS, MANUSCRIPTS,
+    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, SUMMARY,
 )}

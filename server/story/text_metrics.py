@@ -111,7 +111,8 @@ def validate_story_document(
     return deduped
 
 
-def count_story_body_chars(content: str, export_format: str) -> int:
+def count_story_body_chars(content: str, export_format: str, *,
+                           arc_scenes: list[dict[str, Any]] | None = None) -> int:
     """统计最终可见正文字符，排除 ARC/Markdown 标记和构思块。"""
     text = str(content or "")
     if str(export_format or "").strip().lower() == "novel":
@@ -124,7 +125,7 @@ def count_story_body_chars(content: str, export_format: str) -> int:
         from story.arc_parser import parse_arc
 
         parts: list[str] = []
-        parsed_scenes = parse_arc(text)
+        parsed_scenes = arc_scenes if arc_scenes is not None else parse_arc(text)
         for scene in parsed_scenes:
             intro = scene.get("intro")
             if intro:

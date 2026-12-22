@@ -183,3 +183,46 @@ def test_mixed_inventory_is_read_only_and_scoped(api, capsys):
     assert contextvars.Context().run(mcp, "8")["novel_count"] == 0
     assert "error" in contextvars.Context().run(mcp, None)
     assert {p: p.stat().st_mtime_ns for p in root.rglob("*")} == before
+
+
+def test_inspect_manuscript_returns_references_not_private_notes(api):
+    from pathlib import Path
+    from core.utils import get_project_path
+    from mcp_server.spark_control.server import inspect_manuscript
+    from story.presentation_manifest import MANIFEST_FILENAME
+
+    root = Path(get_project_path("7", "demo"))
+    source = Path(__file__).resolve().parents[3] / "client/src/examples/fog-harbor/story.arc"
+    (root / "stories/example.arc").write_bytes(source.read_bytes())
+    (root / "stories/example.md").write_text("<conception>隐私</conception>\n正文", encoding="utf-8")
+    (root / MANIFEST_FILENAME).write_text(json.dumps({"assets": {
+        "fog": {"type": "background", "library": True, "prompt": "隐私"},
+        "other": {"type": "background", "library": True},
+    }}))
+
+    def query(path, **args):
+        return api.post("/api/commands/v1/work.inspect", headers={"Authorization": "test-only"},
+                        json={"project": "demo", "args": {"path": path, **args}})
+
+    first = query("example.arc", limit=1).json()["data"]
+    assert first["next_offset"] == 1 and first["scene_count"] == 3
+    assert first["catalog_backgrounds"] == ["fog"]
+    scene = first["scenes"][0]
+    assert scene["actions"] == ["light"] and scene["options"] == 5
+    assert scene["targets"] == ["塔门"] and scene["backgrounds"] == ["fog"]
+    assert "隐私" not in str(first) and "潮汐" not in str(first)
+    second = query("example.arc", offset=1).json()["data"]
+    assert second["next_offset"] is None and second["revision"] == first["revision"]
+    assert second["scenes"][0]["targets"] == ["塔门", "潮声"]
+    novel = query("example.md").json()["data"]
+    assert novel["format"] == "novel" and not novel["scenes"]
+    assert novel["body_chars"] == 2 and "隐私" not in str(novel)
+    assert query("../example.arc").status_code == 400
+    assert query("开端.arc").status_code == 404
+    assert query("example.arc", limit=201).status_code == 400
+
+    def via_mcp():
+        current_user_id.set("7")
+        return json.loads(inspect_manuscript("demo", "example.arc", limit=1))
+
+    assert contextvars.Context().run(via_mcp) == first

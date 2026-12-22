@@ -16,6 +16,7 @@ python -m commands scene read --help
 ```text
 python -m commands project list --json
 python -m commands work list --project 示例 --offset 0 --limit 50 --json
+python -m commands work inspect --project 示例 --path 开端.arc --limit 10 --json
 python -m commands chapter list --project 示例
 python -m commands scene read --project 示例 --chapter-index 0 --scene-index 0 --json
 python -m commands outline read --project 示例 --chapter-index 0
@@ -23,7 +24,9 @@ python -m commands outline read --project 示例 --chapter-index 0
 
 work.list 仅列出作品 stories 目录中的正文元数据，不返回内容。workspace_mode 是原工作区模式，novel_count 和 arc_count 是两类稿件数量。用 next_offset 继续翻页，值为空时停止。文件清单按文件元数据排序，变动时重新查询。将 items 中的 path 原样传给 change inspect。不可按文件标题和章号自动关联两种稿件。
 
-章节索引从零开始。省略场景索引读取整组。旧 MCP 的 -1 哨兵由兼容入口处理。输出正文沿用当前创作工具的文本格式，可能同时包括大纲说明和文件内容。读取完成不代表对应场景已有保存的正文。
+章节work.inspect 的 path 必须与清单中的相对路径完全一致。单文件上限为 2 MiB。小说返回版本和可见正文计数，剧本另返回分页的场景摘要。options 包含嵌套分支的选项总数，targets 是显式跳转名，actions 是事件名，backgrounds 是演出引用，catalog_backgrounds 仅说明本页引用出现在可绑定背景清单中。实际文件和游戏回调需要单独验证。跨页版本有变化时应从第一页重新读取。
+
+索引从零开始。省略场景索引读取整组。旧 MCP 的 -1 哨兵由兼容入口处理。输出正文沿用当前创作工具的文本格式，可能同时包括大纲说明和文件内容。读取完成不代表对应场景已有保存的正文。
 
 ## 离线路线检查
 

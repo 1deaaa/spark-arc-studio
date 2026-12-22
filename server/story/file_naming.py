@@ -523,6 +523,26 @@ def resolve_story_file_path(stories_path: str, path: str) -> Tuple[Optional[str]
     return None, None, None
 
 
+def resolve_manuscript(user: str, project: str, name: str, *, exact: bool = False) -> str:
+    """外部入口仅可定位当前账号作品内的普通正文，改稿兼容旧展示名。"""
+    from pathlib import Path
+    from core.utils import get_project_stories_path
+
+    stories = Path(get_project_stories_path(user, project))
+    parts = name.replace("\\", "/").split("/")
+    if (stories.resolve() != stories.absolute() or ":" in name or "\0" in name
+            or any(not part or part.startswith(".") for part in parts)):
+        raise ValueError("无效路径")
+    path, _, _ = resolve_story_file_path(str(stories), name)
+    if not path or not os.path.isfile(path) or Path(path).resolve() != Path(path).absolute():
+        raise LookupError("正文不存在")
+    if exact and os.path.relpath(path, stories).replace(os.sep, "/") != name:
+        raise LookupError("请使用清单内完整相对路径")
+    if os.path.getsize(path) > 2_097_152:
+        raise ValueError("单文件超限")
+    return path
+
+
 def make_temp_story_filename(filename: str) -> str:
     stem, ext = os.path.splitext(filename)
     return f"{stem}.__tmp__{uuid.uuid4().hex}{ext}"

@@ -6,6 +6,7 @@
 |---|---|---|
 | 确认项目 | project list | control_list_projects |
 | 盘点小说与剧本 | work list | control_list_manuscripts |
+| 查看场景、跳转、动作与背景 | work inspect | control_inspect_manuscript |
 | 核对章节 | chapter list | control_list_chapters |
 | 读大纲 | outline read | control_read_chapter_outline_raw |
 | 读正文 | scene read | control_read_chapter_scene |
