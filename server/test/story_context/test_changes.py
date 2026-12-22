@@ -244,6 +244,60 @@ def test_batch_cannot_skip_part_of_a_prerequisite_or_duplicate_target(draft):
     assert second.read_text(encoding="utf-8") == "夜还长"
 
 
+def test_approval_impact_tracks_selected_branch_and_preserves_other_routes(draft):
+    book, proposal, path = draft
+    original = """# 开头
+[灯塔]
+选一条路。
+<choice>
+<opt text="A">
+[旁白]
+甲路
+</opt>
+<opt text="B">
+[旁白]
+乙路
+@act txt:keep
+@show bg:harbor
+@next 终点
+</opt>
+<opt text="C">
+[旁白]
+丙路
+</opt>
+</choice>
+# 终点
+[旁白]
+天亮了"""
+    path.write_text(original, encoding="utf8")
+    proposal.update(base=book.external("inspect", path=path.name)["revision"],
+                    edits=[dict(search=word, replacement="新" + word) for word in ("甲路", "乙路")])
+    item = book.external("propose", input=proposal, request_id="branch", dry_run=False)
+    assert [row["choices"] for row in item["impact"]["dialogues"]] == [["A"], ["B"]]
+    result = book.decide(Decision(request_id="branch", digest=item["digest"], action="apply", selected=[1]))
+    assert result["impact"] == {
+        "kind": "arc", "lines": 1, "options": 3, "jumps": 1, "actions": 1, "visuals": 1,
+        "dialogues": [{"line": 11, "scene": "开头", "choices": ["B"]}],
+    }
+    assert path.read_text(encoding="utf8") == original.replace("乙路", "新乙路")
+
+
+@pytest.mark.parametrize("source", [
+    "# 场景\n@intro\n天快亮了\n[灯塔]\n早",
+    "# 场景\n[灯塔]\n天快亮了\n@plugin extension",
+    "# 场景\n[灯塔]\n早\n<conception>\n天快亮了\n</conception>",
+    "# 场景\n天快亮了",
+])
+def test_non_dialogue_and_unreadable_arc_cannot_be_proposed(draft, source):
+    book, proposal, path = draft
+    path.write_text(source, encoding="utf8")
+    proposal.update(base=book.external("inspect", path=path.name)["revision"])
+    with pytest.raises(ValueError):
+        book.external("propose", input=proposal, request_id="hidden", dry_run=False)
+    assert not book.inbox()["items"]
+    assert path.read_text(encoding="utf8") == source
+
+
 def test_single_recovery_precedes_write_and_survives_restart(draft, monkeypatch):
     book, proposal, path = draft
     before = path.read_bytes()

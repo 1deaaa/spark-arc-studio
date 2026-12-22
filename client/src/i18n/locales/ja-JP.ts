@@ -72,6 +72,11 @@ const jaJP = {
     stale: '原稿が変更されたか位置を特定できません。更新して再検索してください。',
   },
   reviewDesk: {
+    dialogueLines: "台詞 {count} 行",
+    proseLines: "原稿 {count} 行",
+    sceneLine: "{scene} · {line} 行目",
+    preserved: "この原稿で維持した項目は選択肢 {options} 件、移動 {jumps} 件、動作 {actions} 件、演出 {visuals} 件です。",
+    recheck: "索引の更新は未確認です。登場人物の知識を確認し、関連ルートを再生してください。",
     selectNamed: "このページの「{name}」だけ選択",
     group: "変更グループ",
     prerequisite: "先に全件採用が必要",

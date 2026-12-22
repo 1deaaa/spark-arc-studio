@@ -43,10 +43,27 @@ class EditLocation(BaseModel):
     column: int = Field(ge=1)
 
 
+class DialogueChange(BaseModel):
+    line: int
+    scene: str
+    choices: list[str]
+
+
+class ChangeImpact(BaseModel):
+    kind: Literal["arc", "novel"]
+    lines: int
+    dialogues: list[DialogueChange] = Field(default_factory=list)
+    options: int = 0
+    jumps: int = 0
+    actions: int = 0
+    visuals: int = 0
+
+
 class ChangeReceipt(BaseModel):
     request_id: str
     digest: str
     proposal: Proposal
+    impact: ChangeImpact | None = None
     locations: list[EditLocation] = Field(default_factory=list)
     source: Literal["cli", "mcp", "reverse"]
     status: Literal["preview", "pending", "applying", "verify", "committed", "rejected", "conflict"]

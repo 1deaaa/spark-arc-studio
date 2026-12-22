@@ -72,6 +72,11 @@ const zhCN = {
     stale: '稿件已变化或无法定位，请刷新后重新查找。',
   },
   reviewDesk: {
+    dialogueLines: "对白涉及 {count} 行",
+    proseLines: "原稿涉及 {count} 行",
+    sceneLine: "{scene} · 第 {line} 行",
+    preserved: "本稿保留 {options} 个选项、{jumps} 处跳转、{actions} 项动作、{visuals} 项演出。",
+    recheck: "索引更新尚未核实。请核对人物知情范围，并重放相关路线。",
     selectNamed: "只选本页「{name}」",
     group: "改稿组",
     prerequisite: "需要先完整采纳",

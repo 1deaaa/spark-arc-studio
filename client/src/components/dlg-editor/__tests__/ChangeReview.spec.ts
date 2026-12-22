@@ -27,9 +27,13 @@ it('重复台词按位置展示，组内取消一项后仅提交保留项', asyn
     proposal: { path: '港口.arc', base: 'v1', edits: [
       { search: '好', replacement: '不同意' }, { search: '好', replacement: '不行' },
     ] },
+    impact: {
+      kind: 'arc', lines: 2, options: 3, jumps: 1, actions: 0, visuals: 1,
+      dialogues: [{ line: 5, scene: '港口', choices: ['上岸'] }, { line: 6, scene: '港口', choices: ['等船', '点灯'] }],
+    },
     locations: [{ line: 5, column: 1 }, { line: 6, column: 1 }],
   };
-  const saved = { ...item, status: 'committed', selected: [1] };
+  const saved = { ...item, impact: { ...item.impact, lines: 1, dialogues: item.impact.dialogues.slice(1) }, status: 'committed', selected: [1] };
   api.getInbox.mockResolvedValueOnce({ items: [item], total: 1 })
     .mockResolvedValueOnce({ items: [saved], total: 1 });
   api.decide.mockResolvedValue(saved);
@@ -47,6 +51,9 @@ it('重复台词按位置展示，组内取消一项后仅提交保留项', asyn
   expect(group.element.indeterminate).toBe(true);
   await view.findAll('button').find(b => b.text().includes('reviewDesk.apply'))!.trigger('click');
   await flushPromises();
+  expect(view.text()).toContain('等船 → 点灯');
+  expect(view.text()).toContain('reviewDesk.recheck');
+  expect(view.text()).not.toContain('上岸');
   expect(api.decide).toHaveBeenCalledWith('示例', item, 'apply', [1]);
   expect(api.refresh).toHaveBeenCalledWith('v1');
   expect(view.text()).toContain('reviewDesk.written{"count":1,"total":2}');

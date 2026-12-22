@@ -7,6 +7,15 @@ export type ChangeItem = {
   status: 'pending' | 'committed' | 'conflict' | 'rejected' | 'verify';
   source: Channel | 'reverse';
   has_backup?: boolean;
+  impact?: {
+    kind: 'arc' | 'novel';
+    lines: number;
+    dialogues: { line: number; scene: string; choices: string[] }[];
+    options: number;
+    jumps: number;
+    actions: number;
+    visuals: number;
+  } | null;
   locations?: { line: number; column: number }[];
   proposal: { group?: string; requires?: string[]; path: string; base: string; edits: { search: string; replacement: string; offset?: number }[] };
   selected?: number[];

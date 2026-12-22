@@ -72,6 +72,11 @@ const koKR = {
     stale: '원고가 변경되었거나 위치를 찾을 수 없습니다. 새로 고친 후 다시 검색하세요.',
   },
   reviewDesk: {
+    dialogueLines: "대사 {count}줄",
+    proseLines: "원고 {count}줄",
+    sceneLine: "{scene} · {line}행",
+    preserved: "이 원고에서 선택지 {options}개, 이동 {jumps}개, 동작 {actions}개, 연출 {visuals}개를 유지했습니다.",
+    recheck: "색인 갱신 여부를 확인하지 못했습니다. 인물이 아는 내용을 확인하고 관련 경로를 다시 재생하세요.",
     selectNamed: "이 페이지의 “{name}”만 선택",
     group: "수정 그룹",
     prerequisite: "먼저 모두 적용해야 함",

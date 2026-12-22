@@ -12,7 +12,8 @@ from core.manuscript_lock import manuscript_lock
 from core.text_patch import PatchPlan, plan_patch
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from core.project_private import private_folder
-from story.change_contract import REQUEST, BatchDecision, Channel, Decision, Edit, Proposal
+from story.change_impact import check_impact
+from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, Proposal
 from story.file_naming import resolve_manuscript
 
 
@@ -27,17 +28,12 @@ def _digest(data) -> str:
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
-def _candidate(path: str, original: str, edits: list[Edit]) -> PatchPlan:
+def _candidate(path: str, original: str, edits: list[Edit]) -> tuple[PatchPlan, ChangeImpact]:
     for edit in edits:
         if edit.search == edit.replacement or any(c in edit.search + edit.replacement for c in "\r\n\0\v\f\x1c\x1d\x1e\x85\u2028\u2029"):
             raise ValueError("仅允许单行正文修改")
     plan = plan_patch(original, [(e.search, e.replacement) for e in edits], offsets=[e.offset for e in edits])
-    if path.lower().endswith(".arc"):
-        for old, new in zip(original.split("\n"), plan.content.split("\n"), strict=True):
-            if old != new and any(line.lstrip().startswith(("@", "[", "#", "__CHOICE_")) or "<" in line or not line.strip()
-                                  for line in (old, new)):
-                raise ValueError("不得变更受保护的演出、标记或分支")
-    return plan
+    return plan, check_impact(path, original, plan.content)
 
 
 @dataclass
@@ -84,6 +80,9 @@ class ChangeBook:
             # 崩溃可能发生在原子替换和保存回执之间。此处仅核对，不重放写入。
             if snapshot.revision == proposal.base:
                 item["status"] = "pending"
+                if "proposal_impact" in item:
+                    item["impact"] = item.pop("proposal_impact")
+                item.pop("selected", None)
             elif _digest(snapshot.content) == item["candidate_digest"]:
                 item.update(status="committed", revision=snapshot.revision)
             else:
@@ -155,11 +154,11 @@ class ChangeBook:
         current = read_text_snapshot(path)
         if current.revision != proposal.base:
             raise ChangeConflict("基线已变更")
-        plan = _candidate(path, current.content, proposal.edits)
+        plan, impact = _candidate(path, current.content, proposal.edits)
         locations = [{"line": current.content.count("\n", 0, pos) + 1,
                       "column": pos - current.content.rfind("\n", 0, pos)} for pos in plan.starts]
         item = {"request_id": key, "digest": fingerprint, "proposal": proposal.model_dump(exclude_none=True),
-                "source": source, "locations": locations, "status": "preview" if preview else "pending"}
+                "source": source, "impact": impact.model_dump(), "locations": locations, "status": "preview" if preview else "pending"}
         if not preview:
             if sum(1 for _ in self.folder.glob("change-*.json")) >= 1000:
                 raise ValueError("项目提案数量超限")
@@ -212,8 +211,10 @@ class ChangeBook:
         current = read_text_snapshot(path)
         if current.revision != proposal.base:
             raise ChangeConflict("基线已变更")
-        plan = _candidate(path, current.content, [proposal.edits[i] for i in selected])
-        item.update(status="applying", selected=selected, candidate_digest=_digest(plan.content),
+        plan, impact = _candidate(path, current.content, [proposal.edits[i] for i in selected])
+        if "impact" in item and len(selected) != len(proposal.edits):
+            item["proposal_impact"] = item["impact"]
+        item.update(status="applying", impact=impact.model_dump(), selected=selected, candidate_digest=_digest(plan.content),
                     result_starts=plan.result_starts)
         return _Prepared(path, current.content, plan, item)
 

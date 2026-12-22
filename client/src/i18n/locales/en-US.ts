@@ -72,6 +72,11 @@ const enUS = {
     stale: 'The text changed or could not be located. Refresh and search again.',
   },
   reviewDesk: {
+    dialogueLines: "Dialogue on {count} lines",
+    proseLines: "Manuscript changes on {count} lines",
+    sceneLine: "{scene} · Line {line}",
+    preserved: "Unchanged in this file — {options} options, {jumps} jumps, {actions} actions, {visuals} visuals.",
+    recheck: "Index update unverified. Check character knowledge and replay affected routes.",
     selectNamed: "Select only “{name}” on this page",
     group: "Group",
     prerequisite: "Accept in full first",

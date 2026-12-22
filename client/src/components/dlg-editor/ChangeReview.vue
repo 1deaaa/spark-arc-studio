@@ -34,6 +34,18 @@
         <p v-if="item.proposal.requires?.length">
           {{ t('reviewDesk.prerequisite') }} · {{ item.proposal.requires.join(' · ') }}
         </p>
+        <div v-if="item.impact">
+          <strong>{{ t(item.impact.kind === 'arc' ? 'reviewDesk.dialogueLines' : 'reviewDesk.proseLines',
+            { count: item.impact.lines }) }}</strong>
+          <template v-if="item.impact.kind === 'arc'">
+            <div v-for="entry in item.impact.dialogues" :key="entry.line">
+              {{ t('reviewDesk.sceneLine', { scene: entry.scene, line: entry.line }) }}
+              <span v-if="entry.choices.length"> · {{ entry.choices.join(' → ') }}</span>
+            </div>
+            <small>{{ t('reviewDesk.preserved', item.impact) }}</small>
+          </template>
+          <p v-if="item.status === 'committed'">{{ t('reviewDesk.recheck') }}</p>
+        </div>
         <n-button v-if="item.has_backup" size="small" :disabled="busy" @click="showOriginal(item)">
           {{ t('reviewDesk.original') }}
         </n-button>
