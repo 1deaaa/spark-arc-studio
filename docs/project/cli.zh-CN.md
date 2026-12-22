@@ -15,12 +15,15 @@ python -m commands scene read --help
 
 ```text
 python -m commands project list --json
+python -m commands work list --project 示例 --offset 0 --limit 50 --json
 python -m commands chapter list --project 示例
 python -m commands scene read --project 示例 --chapter-index 0 --scene-index 0 --json
 python -m commands outline read --project 示例 --chapter-index 0
 ```
 
-索引从零开始。省略场景索引读取整组。旧 MCP 的 -1 哨兵由兼容入口处理。输出正文沿用当前创作工具的文本格式，可能同时包括大纲说明和文件内容。读取完成不代表对应场景已有保存的正文。
+work.list 仅列出作品 stories 目录中的正文元数据，不返回内容。workspace_mode 是原工作区模式，novel_count 和 arc_count 是两类稿件数量。用 next_offset 继续翻页，值为空时停止。文件清单按文件元数据排序，变动时重新查询。将 items 中的 path 原样传给 change inspect。不可按文件标题和章号自动关联两种稿件。
+
+章节索引从零开始。省略场景索引读取整组。旧 MCP 的 -1 哨兵由兼容入口处理。输出正文沿用当前创作工具的文本格式，可能同时包括大纲说明和文件内容。读取完成不代表对应场景已有保存的正文。
 
 ## 离线路线检查
 

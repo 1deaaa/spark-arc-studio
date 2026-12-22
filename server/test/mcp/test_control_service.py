@@ -104,6 +104,7 @@ def test_mcp_control_core_tools_registered():
     tool_names = asyncio.run(_get_names())
     required_tools = {
         "list_projects",
+        "list_manuscripts",
         "get_project_overview",
         "read_creation_guide",
         "submit_director_task",
@@ -146,7 +147,7 @@ def test_mcp_control_query_tools_registered():
 
 
 def test_mcp_control_total_tool_count():
-    """控制域显式开放 10 个核心工具和 12 个白名单查询。"""
+    """控制域显式开放 11 个核心工具和 12 个白名单查询。"""
     from mcp_server.spark_control.server import mcp
 
     async def _get_count():
@@ -154,7 +155,7 @@ def test_mcp_control_total_tool_count():
         return len(tools)
 
     count = asyncio.run(_get_count())
-    assert count == 22, f"工具总数应为 22，实际 {count}"
+    assert count == 23, f"工具总数应为 23，实际 {count}"
 
 
 # ── 统一 MCP 入口 ────────────────────────────────────────────
@@ -168,7 +169,8 @@ def test_unified_mcp_namespaces_control_tools():
         return {tool.name for tool in tools}
 
     tool_names = asyncio.run(_get_names())
-    assert len(tool_names) == 24
+    assert len(tool_names) == 25
+    assert "control_list_manuscripts" in tool_names
     assert "control_read_creation_guide" in tool_names
     assert {"capture_spark", "list_sparks"} <= tool_names
     assert "list_projects" not in tool_names
@@ -243,12 +245,12 @@ def test_unified_mcp_http_transport_exposes_namespaced_tools(monkeypatch):
         compat_result = await _list_names(control_server.mcp, "list_projects")
         tool_names = unified_result["tool_names"]
         compat_tool_names = compat_result["tool_names"]
-        assert len(tool_names) == 24
+        assert len(tool_names) == 25
         assert "capture_spark" in tool_names
         assert "control_list_projects" in tool_names
         assert "list_projects" not in tool_names
         assert unified_result["project_result"].data == "暂无项目。"
-        assert len(compat_tool_names) == 22
+        assert len(compat_tool_names) == 23
         assert "list_projects" in compat_tool_names
         assert "control_list_projects" not in compat_tool_names
         assert compat_result["project_result"].data == "暂无项目。"

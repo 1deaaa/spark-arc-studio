@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from story.work_inventory import Inventory
 from story.route_check import Report
 from story.manuscript import Preview
 from story.change_contract import REQUEST, ChangeReceipt, Proposal
@@ -18,6 +19,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class Arguments(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class InventoryInput(Arguments):
+    offset: int = Field(default=0, ge=0, description="从零开始的清单位置")
+    limit: int = Field(default=50, ge=1, le=200, description="每页稿件数，最多 200")
 
 
 class ReadChapterSceneInput(Arguments):
@@ -92,6 +98,7 @@ class Command:
         }
 
 
+MANUSCRIPTS = Command("work.list", "列出作品中的小说和剧本稿件", InventoryInput, True, Inventory)
 PROJECTS = Command("project.list", "列出当前身份可访问的项目", Arguments, False, list[str])
 CHAPTERS = Command("chapter.list", "读取逻辑大纲结构", Arguments, True, str)
 SCENE = Command("scene.read", "按逻辑索引读取正文，省略场景时读取整章", ReadChapterSceneInput, True, str)
@@ -118,5 +125,5 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH, GUIDE, GAME_BUILD, GAME_CHECK,
-    INSPECT, PROPOSE, STATUS,
+    INSPECT, PROPOSE, STATUS, MANUSCRIPTS,
 )}

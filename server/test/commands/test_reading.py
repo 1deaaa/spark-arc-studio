@@ -142,3 +142,44 @@ def test_change_review_flow(api, tmp_path, capsys):
     assert run(*inspect)["content"] == snapshot["content"]
     assert api.post(base + "/access", json={"enabled": False}).is_success
     assert run("status", "--request-id", "abc", code=3)["code"] == "permission_denied"
+
+
+def test_mixed_inventory_is_read_only_and_scoped(api, capsys):
+    from pathlib import Path
+    from core.utils import get_project_path
+    from mcp_server.spark_control.server import list_manuscripts
+
+    root = Path(get_project_path("7", "demo"))
+    stories = root / "stories"
+    (stories / "开端.md").write_text("不应返回正文", encoding="utf-8")
+    (stories / ".草稿.md").write_text("隐藏", encoding="utf-8")
+    (stories / "old.json").write_text("{}")
+    before = {p: p.stat().st_mtime_ns for p in root.rglob("*")}
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def page(offset):
+        assert main(["work", "list", "--project", "demo", "--limit", "1", "--offset", str(offset), "--json"],
+                    transport=httpx.MockTransport(dispatch)) == 0
+        return json.loads(capsys.readouterr().out)["data"]
+
+    first = page(0)
+    assert first["novel_count"] == first["arc_count"] == first["next_offset"] == 1
+    second = page(first["next_offset"])
+    assert second["next_offset"] is None
+    assert first["workspace_mode"] == "script"
+    items = first["items"] + second["items"]
+    assert {i["format"] for i in items} == {"arc", "novel"}
+    assert all(i["title"] == "开端" and not Path(i["path"]).is_absolute() for i in items)
+    assert "不应返回正文" not in str(items)
+
+    def mcp(owner):
+        current_user_id.set(owner)
+        return json.loads(list_manuscripts("demo"))
+
+    assert contextvars.Context().run(mcp, "7")["items"] == items
+    assert contextvars.Context().run(mcp, "8")["novel_count"] == 0
+    assert "error" in contextvars.Context().run(mcp, None)
+    assert {p: p.stat().st_mtime_ns for p in root.rglob("*")} == before
