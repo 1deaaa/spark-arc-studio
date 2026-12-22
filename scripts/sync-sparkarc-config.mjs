@@ -106,7 +106,8 @@ const documentationTransforms = [
     paths: ['README.md', 'README.en.md', 'README.ja.md', 'README.ko.md'],
     pattern: /git clone https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\.git)?/g,
     replacement: `git clone ${repository.web}`,
-    expectedMatches: 2,
+    // 首屏快速启动、容器部署与本地部署各有一条克隆命令。
+    expectedMatches: 3,
   },
   {
     paths: ['docs/project/local-deployment-manager.zh-CN.md'],
