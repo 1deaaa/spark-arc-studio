@@ -281,9 +281,15 @@ async fn check_launcher_update(app: AppHandle) -> Result<Option<LauncherReleaseS
     .map_err(|err| format!("Launcher Release 检查任务异常结束: {err}"))?
 }
 
+#[tauri::command]
+fn cancel_launcher_download(app: AppHandle, request_id: String) -> bool {
+    app.state::<deployment::staging::Transfers>()
+        .cancel(&request_id)
+}
+
 /// 下载并启动当前平台对应的 Launcher 安装资产，成功后退出当前 Launcher。
 #[tauri::command]
-async fn apply_launcher_update(app: AppHandle) -> Result<(), String> {
+async fn apply_launcher_update(app: AppHandle, request_id: Option<String>) -> Result<bool, String> {
     if is_mobile_runtime() {
         return Err("移动端不支持 Launcher 自动更新。".to_string());
     }
@@ -292,13 +298,23 @@ async fn apply_launcher_update(app: AppHandle) -> Result<(), String> {
             .to_string()
     })?;
     let manager = DeploymentManager::new()?;
-    tauri::async_runtime::spawn_blocking(move || {
-        manager.download_and_launch_launcher_update(&current_version)
+    let handle = app.clone();
+    let launched = tauri::async_runtime::spawn_blocking(move || {
+        let transfers = handle.state::<deployment::staging::Transfers>();
+        let job = transfers.begin(request_id.unwrap_or_default())?;
+        let result = manager.download_and_launch_launcher_update(&current_version, &job);
+        if job.cancelled() {
+            Ok(false)
+        } else {
+            result.map(|_| true)
+        }
     })
     .await
     .map_err(|err| format!("Launcher 更新任务异常结束: {err}"))??;
-    app.exit(0);
-    Ok(())
+    if launched {
+        app.exit(0);
+    }
+    Ok(launched)
 }
 
 fn launcher_update_version(app: &AppHandle) -> Option<String> {
@@ -406,6 +422,7 @@ pub fn run() {
         deployment::configure_git_network_timeouts().expect("无法初始化 Launcher 的 Git 网络超时");
     }
     let builder = tauri::Builder::default()
+        .manage(deployment::staging::Transfers::default())
         .invoke_handler(tauri::generate_handler![
             get_launcher_theme_state,
             set_launcher_theme_state,
@@ -417,6 +434,7 @@ pub fn run() {
             apply_local_update,
             stop_managed_local_backend,
             check_launcher_update,
+            cancel_launcher_download,
             apply_launcher_update
         ])
         .plugin(tauri_plugin_opener::init())

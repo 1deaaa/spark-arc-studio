@@ -77,6 +77,10 @@ const messages = {
         later: '稍后',
         restartAndUpdate: '重启并更新',
         applying: '正在准备更新...',
+        cancel: '取消下载',
+        stopping: '正在停止下载…',
+        cancelled: '已取消启动器下载。已完成的内核更新会保留。',
+        cancelFailed: '暂未能停止下载，请核对更新结果。',
       },
     },
     server: {
@@ -169,6 +173,10 @@ const messages = {
         later: 'Later',
         restartAndUpdate: 'Restart and Update',
         applying: 'Preparing update...',
+        cancel: 'Cancel download',
+        stopping: 'Stopping download…',
+        cancelled: 'Launcher download cancelled. Completed kernel updates are kept.',
+        cancelFailed: 'Could not stop the download. Check the update result.',
       },
     },
     server: {
@@ -261,6 +269,10 @@ const messages = {
         later: '後で',
         restartAndUpdate: '再起動して更新',
         applying: '更新を準備中...',
+        cancel: 'ダウンロードを中止',
+        stopping: '停止中…',
+        cancelled: 'ランチャーのダウンロードを中止しました。完了したカーネル更新は保持されます。',
+        cancelFailed: '停止できませんでした。更新結果を確認してください。',
       },
     },
     server: {
@@ -353,6 +365,10 @@ const messages = {
         later: '나중에',
         restartAndUpdate: '다시 시작하여 업데이트',
         applying: '업데이트 준비 중...',
+        cancel: '다운로드 취소',
+        stopping: '중지 중…',
+        cancelled: '런처 다운로드를 취소했습니다. 완료된 커널 업데이트는 유지됩니다.',
+        cancelFailed: '다운로드를 중지하지 못했습니다. 업데이트 결과를 확인하세요.',
       },
     },
     server: {

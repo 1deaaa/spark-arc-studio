@@ -364,15 +364,17 @@
             </div>
             <div class="launcher-overlay__body">
               <p class="launcher-disclaimer__body">{{ updatePromptBody }}</p>
+              <p v-if="downloadCancelled" role="status">{{ t('launcher.updatePrompt.cancelled') }}</p>
+              <p v-if="cancelFailed" role="alert">{{ t('launcher.updatePrompt.cancelFailed') }}</p>
               <p v-if="updateApplyError" class="launcher-deploy-error">{{ updateApplyError }}</p>
               <div class="launcher-disclaimer__actions">
                 <button
                   type="button"
                   class="launcher-disclaimer__btn launcher-disclaimer__btn--secondary"
-                  :disabled="updateApplying"
-                  @click="dismissUpdatePrompt"
+                  :disabled="stopping || (updateApplying && !downloading)"
+                  @click="downloading ? stopDownload() : dismissUpdatePrompt()"
                 >
-                  {{ t('launcher.updatePrompt.later') }}
+                  {{ t(stopping ? 'launcher.updatePrompt.stopping' : downloading ? 'launcher.updatePrompt.cancel' : 'launcher.updatePrompt.later') }}
                 </button>
                 <button
                   type="button"
@@ -417,6 +419,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useLauncherDownload } from './useLauncherDownload';
 import { invoke } from '@tauri-apps/api/core';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { AppWindow, Download, ServerCog } from '@lucide/vue';
@@ -547,6 +550,8 @@ const localUpdateError = ref('');
 const launcherReleaseStatus = ref<LauncherReleaseStatus | null>(null);
 const showUpdatePrompt = ref(false);
 const updateApplying = ref(false);
+const { download, stop: stopDownload, downloading, stopping, cancelFailed } = useLauncherDownload();
+const downloadCancelled = ref(false);
 const updateApplyError = ref('');
 
 const serverDisplayAddr = computed(() => {
@@ -768,6 +773,7 @@ async function initializeLocalUpdateState(): Promise<DeploymentStatusSnapshot | 
 function dismissUpdatePrompt() {
   if (updateApplying.value) return;
   showUpdatePrompt.value = false;
+  downloadCancelled.value = false;
   updateApplyError.value = '';
 }
 
@@ -789,6 +795,7 @@ async function handleLauncherUpdateIcon() {
 async function applyDiscoveredUpdates() {
   if (updateApplying.value) return;
   updateApplying.value = true;
+  downloadCancelled.value = false;
   updateApplyError.value = '';
   try {
     if (localUpdateAvailable.value) {
@@ -797,7 +804,7 @@ async function applyDiscoveredUpdates() {
       localUpdateError.value = '';
     }
     if (launcherUpdateAvailable.value) {
-      await invoke('apply_launcher_update');
+      downloadCancelled.value = (await download()) === false;
       return;
     }
     showUpdatePrompt.value = false;

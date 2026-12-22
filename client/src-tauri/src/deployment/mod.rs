@@ -4,6 +4,8 @@
 //! 自己创建并带有 ownership 标记的 `main` 工作树执行 Git 操作；用户的开发
 //! 工作树和任意手动部署目录只能被启动，绝不会被此模块改写。
 
+pub(crate) mod staging;
+
 use crate::project_config;
 use chrono::{DateTime, Utc};
 use flate2::read::GzDecoder;
@@ -831,8 +833,12 @@ impl DeploymentManager {
     pub fn download_and_launch_launcher_update(
         &self,
         current_version: &str,
+        transfer: &staging::Transfer<'_>,
     ) -> Result<PathBuf, String> {
         let status = self.check_launcher_release(current_version);
+        if transfer.cancelled() {
+            return Err("下载已停止".into());
+        }
         if !status.update_available {
             return Err("当前 Launcher 已是最新版本。".to_string());
         }
@@ -853,8 +859,6 @@ impl DeploymentManager {
         let staging_dir = self.user_dir.join(STAGING_DIR_NAME).join("launcher-update");
         fs::create_dir_all(&staging_dir).map_err(|err| err.to_string())?;
         let destination = staging_dir.join(asset_name);
-        let partial = staging_dir.join(format!("{asset_name}.part"));
-        let _ = fs::remove_file(&partial);
         self.append_log(format!(
             "正在从 {} 下载 Launcher {}: {}",
             status.source.as_deref().unwrap_or("Release 源"),
@@ -867,36 +871,21 @@ impl DeploymentManager {
             .user_agent("SparkArc-Launcher/1.0")
             .build()
             .map_err(|err| format!("无法创建 Launcher 更新下载客户端: {err}"))?;
-        let mut response = client
+        let response = client
             .get(asset_url)
             .send()
             .map_err(|err| format!("下载 Launcher 更新失败: {err}"))?;
-        if !response.status().is_success() {
+        if response.status() != reqwest::StatusCode::OK {
             return Err(format!(
                 "下载 Launcher 更新失败: HTTP {}",
                 response.status()
             ));
         }
-        let mut file = File::create(&partial)
-            .map_err(|err| format!("无法创建 Launcher 更新暂存文件: {err}"))?;
-        let downloaded = response
-            .copy_to(&mut file)
-            .map_err(|err| format!("写入 Launcher 更新失败: {err}"))?;
-        file.flush()
-            .map_err(|err| format!("无法刷新 Launcher 更新暂存文件: {err}"))?;
-        if let Some(expected) = status.asset_size.filter(|size| *size > 0) {
-            if downloaded != expected {
-                let _ = fs::remove_file(&partial);
-                return Err(format!(
-                    "Launcher 更新下载不完整：期望 {expected} 字节，实际 {downloaded} 字节。"
-                ));
-            }
-        }
-        if destination.exists() {
-            fs::remove_file(&destination)
-                .map_err(|err| format!("无法替换旧的 Launcher 更新暂存文件: {err}"))?;
-        }
-        fs::rename(&partial, &destination)
+        let expected = status
+            .asset_size
+            .filter(|size| *size > 0)
+            .or_else(|| response.content_length());
+        staging::replace(&destination, response, expected, Some(transfer))
             .map_err(|err| format!("无法完成 Launcher 更新下载: {err}"))?;
         launch_launcher_installer(&destination)?;
         self.append_log(format!("Launcher {} 安装载体已启动。", version));
@@ -2031,19 +2020,8 @@ fn write_json_atomically<T: Serialize>(path: &Path, value: &T) -> Result<(), Str
         .parent()
         .ok_or_else(|| format!("状态文件路径无父目录: {:?}", path))?;
     fs::create_dir_all(parent).map_err(|err| err.to_string())?;
-    let temporary = path.with_extension("tmp");
     let content = serde_json::to_vec_pretty(value).map_err(|err| err.to_string())?;
-    fs::write(&temporary, content).map_err(|err| err.to_string())?;
-    if let Err(first_error) = fs::rename(&temporary, path) {
-        // 某些旧版 Windows 文件系统不能覆盖现有文件；状态文件允许这一受控回退。
-        if path.exists() {
-            fs::remove_file(path).map_err(|err| err.to_string())?;
-            fs::rename(&temporary, path).map_err(|err| err.to_string())?;
-        } else {
-            return Err(first_error.to_string());
-        }
-    }
-    Ok(())
+    staging::replace(path, content.as_slice(), None, None).map_err(|err| err.to_string())
 }
 
 #[cfg(test)]
