@@ -143,6 +143,7 @@ def default_auto_write_state() -> Dict[str, Any]:
         "lastSavedFilename": "",
         "generatedFiles": [],         # 保留兼容（章节级）
         "generatedSceneFiles": [],     # 场景级文件列表
+        "savedScenes": [],             # 已读回的正文版本与逻辑位置
         "lastError": "",
         "startedAt": "",
         "updatedAt": "",
@@ -208,10 +209,18 @@ def save_auto_write_state(user_id: str, project_name: str, state: Dict[str, Any]
     return normalized_state
 
 
-def patch_auto_write_state(user_id: str, project_name: str, **fields: Any) -> Dict[str, Any]:
+class AutoWriteRunConflict(Exception):
+    """调用者所见轮次已失效。"""
+
+
+def patch_auto_write_state(
+    user_id: str, project_name: str, *, expected_run_id: str | None = None, **fields: Any
+) -> Dict[str, Any]:
     state_path = get_auto_write_state_path(user_id, project_name)
     with json_state_lock(state_path):
         state = load_auto_write_state(user_id, project_name)
+        if expected_run_id is not None and state["runId"] != expected_run_id:
+            raise AutoWriteRunConflict("自动写作轮次已变化，请刷新进度。")
         state.update(fields)
         return save_auto_write_state(user_id, project_name, state)
 

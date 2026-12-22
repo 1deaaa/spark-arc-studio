@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Sequence
 
+from agents.task_delivery import parse_saved_payload
 from agents.prompt_layout import CompletedPromptTurn, build_append_only_task_messages
 from langchain_core.messages import BaseMessage
 
@@ -160,9 +161,21 @@ def _resolve_request_scene_identity(request: ScriptwriterPreWriteRequest) -> tup
 def _issue_receipt(request: ScriptwriterPreWriteRequest, *, persist: bool = True) -> str:
     receipt_id = uuid.uuid4().hex
     if persist:
+        from core.text_revision import read_text_snapshot
+        from core.utils import get_project_stories_path
+        from story.file_naming import resolve_planned_scene_file_path
+
         chapter_num, scene_num = _resolve_request_scene_identity(request)
+        target, exists, _ = resolve_planned_scene_file_path(
+            get_project_stories_path(request.user_id, request.project_name),
+            chapter_num, scene_num, request.scene_name,
+            chapter_dir_name=request.chapter_name, file_format=request.export_format,
+        )
+        base_revision = read_text_snapshot(target).revision if exists else ""
         set_scriptwriter_prewrite_receipt({
             "receipt_id": receipt_id,
+            "base_revision": base_revision,
+            "export_format": request.export_format,
             "user_id": str(request.user_id),
             "project_name": request.project_name,
             "chapter_name": request.chapter_name.strip(),
@@ -313,16 +326,6 @@ def _build_autonomous_creation_system_prompt(
     return _append_stable_project_context(prompt, request)
 
 
-def _parse_saved_payload(value: Any) -> dict[str, Any] | None:
-    try:
-        payload = json.loads(str(value or ""))
-    except (TypeError, ValueError, json.JSONDecodeError):
-        return None
-    if isinstance(payload, dict) and payload.get("status") == "saved":
-        return payload
-    return None
-
-
 def _build_continuity_turn(
     request: ScriptwriterPreWriteRequest,
     *,
@@ -447,7 +450,6 @@ def _run_prewrite_tool_loop(
     agent_token = current_agent_id.set("agent_scriptwriter")
     format_token = current_export_format.set(request.export_format or "arc")
     receipt_state_token = current_scriptwriter_prewrite_receipt.set({})
-    receipt_id = _issue_receipt(request, persist=require_save)
     gathered: list[str] = []
     tools_used: list[str] = []
     saved_payload: dict[str, Any] | None = None
@@ -468,6 +470,7 @@ def _run_prewrite_tool_loop(
             return
 
     try:
+        receipt_id = _issue_receipt(request, persist=require_save)
         request_limit = max(1, min(int(max_requests), PREWRITE_MAX_REQUESTS))
         for round_index in range(request_limit):
             attempt = round_index + 1
@@ -624,7 +627,7 @@ def _run_prewrite_tool_loop(
                 if tool_name in read_tool_names:
                     gathered.append(f"[{tool_name}]\n{cleaned}")
                 if tool_name == "create_or_rewrite_script":
-                    payload = _parse_saved_payload(result)
+                    payload = parse_saved_payload(result)
                     if payload is not None:
                         saved_payload = payload
                         written_content = str(tool_args.get("overwrite_content") or "").strip()

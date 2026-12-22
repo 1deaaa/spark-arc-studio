@@ -454,7 +454,10 @@ def prepare_script_creation(
             f"分别指{terms['group']}文件夹与{terms['unit']}正文文件；字段名可能造成语义混乱）。"
         )
 
+    from core.request_context import get_current_export_format
+
     result = prepare_interactive_scriptwriter_prewrite(ScriptwriterPreWriteRequest(
+        export_format=get_current_export_format(),
         user_id=user_id,
         project_name=project_name,
         task_description=str(task_description or "").strip(),
@@ -664,8 +667,22 @@ def create_or_rewrite_script(
     if effective_format != "novel" and not _re.search(r'^#\s+\S', content, _re.MULTILINE):
         content = f"# {display}\n{content}"
 
-    with open(file_path, "w", encoding="utf-8") as f:
-        f.write(content)
+    from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
+    from story.arc_compatibility import first_arc_issue
+
+    guarded = ToolExecutionContext.get_agent_id() == "agent_scriptwriter" and receipt
+    if guarded and receipt.get("export_format", effective_format) != effective_format:
+        return "创建/重写剧本失败：稿件格式已变化，请重新准备写作。"
+    original = read_text_snapshot(file_path) if existed else None
+    if original and effective_format != "novel" and first_arc_issue(original.content):
+        return "创建/重写剧本失败：原稿含无法安全回写的指令，请先核对原稿。"
+    expected = original.revision if original else ""
+    if guarded:
+        expected = receipt.get("base_revision", "")
+    try:
+        saved = commit_text(file_path, content, expected=expected)
+    except RevisionConflict:
+        return "创建/重写剧本失败：准备写作后稿件已变化，请重新读取正文并准备写作。"
 
     rel = os.path.join(relative_dir, filename).replace("\\", "/") if relative_dir else filename
     from agents.story_memory import enqueue_scene_memory_write
@@ -702,6 +719,7 @@ def create_or_rewrite_script(
             "format": effective_format,
             "path": rel,
             "written_chars": written_chars,
+            "revision": saved.revision,
             "target_chars": effective_target_chars,
             "target_source": "current_task" if isinstance(target_chars, int) else "project" if isinstance(project_target_chars, int) else None,
             "deviation_chars": deviation,

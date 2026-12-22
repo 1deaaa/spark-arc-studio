@@ -183,16 +183,20 @@ def _run_auto_write(
             from agents.auto_write_state import patch_auto_write_state
 
             friendly = format_ai_error(exc)
-            patch_auto_write_state(
-                entry.user_id,
-                entry.project_name,
-                runId=entry.run_id,
-                status="error",
-                phase="",
-                phaseEvent="failed",
-                phaseError=friendly,
-                lastError=friendly,
-            )
+            try:
+                patch_auto_write_state(
+                    entry.user_id,
+                    entry.project_name,
+                    expected_run_id=entry.run_id,
+                    runId=entry.run_id,
+                    status="error",
+                    phase="",
+                    phaseEvent="failed",
+                    phaseError=friendly,
+                    lastError=friendly,
+                )
+            except Exception:
+                friendly += "；任务状态未能保存，请核对正文和恢复位置。"
             entry.append(semantic_sse_data("error", message=friendly, **on_error(friendly)))
         finally:
             entry.finish()

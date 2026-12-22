@@ -41,6 +41,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
 from core.auth import get_current_user
+from core.text_revision import read_text_snapshot
 from core.utils import get_project_path
 from core.project_settings import get_project_story_tags, get_workspace_mode
 from agents.story_terminology import get_story_terminology
@@ -208,7 +209,7 @@ async def generate_script_stream(
     current_chapter_title = ""
     current_scene_index: int | None = None
     current_scene_title = ""
-    generated_files: list[str] = []
+    saved_scenes: list[dict] = []
     generated_scene_files: list[str] = []
     # 当前 story_unit 的生命周期标记：只有落盘工具被调用后才置为 True。
     write_started = False
@@ -238,14 +239,16 @@ async def generate_script_stream(
             "currentChapterTitle": current_chapter_title,
             "currentSceneIndex": current_scene_index,
             "currentSceneTitle": current_scene_title,
-            "generatedFiles": generated_files,
-            "generatedSceneFiles": generated_scene_files,
+            "generatedFiles": list(generated_scene_files),
+            "generatedSceneFiles": list(generated_scene_files),
+            "savedScenes": list(saved_scenes),
             "writeStarted": bool(write_started),
         }
         payload.update(extra)
         return patch_auto_write_state(
             user_id,
             project_name,
+            expected_run_id=state.get("runId"),
             **payload,
         )
 
@@ -331,7 +334,7 @@ async def generate_script_stream(
     scriptwriter_continuity: list[CompletedPromptTurn] = []
 
     for i in range(start_chapter_index, len(chapter_nodes)):
-        if request is not None and await request.is_disconnected():
+        if stop_event.is_set() or (request is not None and await request.is_disconnected()):
             stop_event.set()
             update_state(
                 "interrupted",
@@ -400,7 +403,7 @@ async def generate_script_stream(
 
             # 每个 story_unit 都从调研阶段开始；上一场的写入状态不能泄漏到下一场。
             write_started = False
-            if request is not None and await request.is_disconnected():
+            if stop_event.is_set() or (request is not None and await request.is_disconnected()):
                 stop_event.set()
                 update_state(
                     "interrupted",
@@ -474,7 +477,6 @@ async def generate_script_stream(
                 availableResumeChapterIndex=i,
                 availableResumeSceneIndex=scene_idx,
                 availableRestartChapterIndex=i,
-                lastSavedFilename=display_filename if os.path.exists(filepath) else "",
             )
             dialogues_str = ""
             if key_dialogues:
@@ -739,6 +741,7 @@ async def generate_script_stream(
                 ),
             )
 
+            saved_event = None
             try:
                 saved_payload = prewrite_result.saved_payload or {}
                 saved_relative_path = str(saved_payload.get("path") or "").strip()
@@ -755,13 +758,15 @@ async def generate_script_stream(
                     raise RuntimeError(
                         f"编剧报告已落盘，但找不到{terms['unit']}文件：{saved_relative_path}"
                     )
-                with open(saved_absolute_path, "r", encoding="utf-8") as saved_file:
-                    current_scene_full_text = saved_file.read().strip()
+                snapshot = read_text_snapshot(saved_absolute_path)
+                if saved_payload.get("revision") and saved_payload["revision"] != snapshot.revision:
+                    raise RuntimeError("正文在保存后已被其他操作修改，请核对稿件后再继续。")
+                current_scene_full_text = snapshot.content.strip()
 
                 filepath = saved_absolute_path
                 filename = os.path.basename(filepath)
                 display_filename = strip_story_filename_meta(filename)
-                arc_text = prewrite_result.written_content.strip() or current_scene_full_text
+                arc_text = current_scene_full_text
                 total_chars = _require_nonempty_scene_body(
                     current_scene_full_text,
                     export_format,
@@ -769,41 +774,35 @@ async def generate_script_stream(
                 elapsed = max(time.time() - scene_started_at, 0.0)
                 avg_speed = total_chars / elapsed if elapsed > 0 else 0
 
-                if request is not None and await request.is_disconnected():
-                    stop_event.set()
-                if stop_event.is_set():
-                    update_state(
-                        "interrupted",
-                        nextChapterIndex=i,
-                        availableResumeChapterIndex=i,
-                        availableResumeSceneIndex=scene_idx,
-                        availableRestartChapterIndex=i,
-                        lastSavedFilename=display_filename,
-                        lastError="",
-                    )
-                    yield semantic_sse_data(
-                        "cancelled",
-                        message="自动撰写任务已取消",
-                        **on_cancelled("自动撰写任务已取消"),
-                    )
-                    return
-
+                # 校验完成即推进游标，取消与可选评审都不能抹去已保存的场景。
+                next_chapter, next_scene = (i, scene_idx + 1) if scene_idx + 1 < len(scenes) else (i + 1, 0)
+                receipt = {
+                    "chapterIndex": i, "sceneIndex": scene_idx, "filename": display_filename,
+                    "revision": snapshot.revision, "chars": total_chars,
+                }
+                saved_scenes.append(receipt)
+                generated_scene_files.append(display_filename)
                 # 落盘工具已经保存了最终正文，这里只发送完成事件，不再次生成或覆盖文件。
                 # 注意 avg_speed 是落盘瞬间的“本场字数/耗时”事后统计，不是流式测速：
                 # 工具调用是非流式的，invoke 一次性返回完整工具结果。
-                update_state(
-                    "running",
-                    nextChapterIndex=i,
-                    availableResumeChapterIndex=i,
-                    availableResumeSceneIndex=scene_idx,
+                checkpoint = dict(
+                    nextChapterIndex=next_chapter,
+                    availableResumeChapterIndex=next_chapter,
+                    availableResumeSceneIndex=next_scene,
                     availableRestartChapterIndex=i,
-                    lastSavedFilename=display_filename if os.path.exists(filepath) else "",
+                    lastSavedFilename=display_filename,
                     lastError="",
                     lastSceneChars=total_chars,
                     lastSceneElapsed=round(elapsed, 1),
                     lastSceneSpeed=round(avg_speed, 1),
                     lastScenePreview=arc_text[:100] + "..." if len(arc_text) > 100 else arc_text,
                 )
+                saved_event = semantic_sse_data(
+                    "scene_saved", filename=display_filename, receipt=receipt,
+                    completedScenes=len(saved_scenes), totalScenes=total_scenes_count,
+                    **on_progress(f"场景已保存：{display_filename}", stage="scene_saved"),
+                )
+                update_state("running", **checkpoint)
                 yield semantic_sse_data(
                     "scene_completed",
                     scene_title=scene_title,
@@ -825,7 +824,12 @@ async def generate_script_stream(
                 )
 
             except Exception as e:
-                print(f"Error writing scene {scene_title}: {e}")
+                if saved_event is not None:
+                    yield saved_event
+                    message = "正文已保存，更新进度失败，请核对已保存场景后继续。"
+                    update_state("error", **{**checkpoint, "lastError": message})
+                    yield semantic_sse_data("error", message=message, **on_error(message))
+                    return
                 message = str(e)
                 update_state(
                     "error",
@@ -833,23 +837,15 @@ async def generate_script_stream(
                     availableResumeChapterIndex=i,
                     availableResumeSceneIndex=scene_idx,
                     availableRestartChapterIndex=i,
-                    lastSavedFilename=display_filename,
                     lastError=message,
                 )
                 yield semantic_sse_data("error", message=message, **on_error(message))
                 return
 
-            # Save file after each scene (progressive save)
-            if stop_event.is_set():
-                update_state(
-                    "interrupted",
-                    nextChapterIndex=i,
-                    availableResumeChapterIndex=i,
-                    availableResumeSceneIndex=scene_idx,
-                    availableRestartChapterIndex=i,
-                    lastSavedFilename=display_filename if os.path.exists(filepath) else "",
-                    lastError="",
-                )
+            yield saved_event
+            if stop_event.is_set() or (request is not None and await request.is_disconnected()):
+                stop_event.set()
+                update_state("interrupted", lastError="")
                 yield semantic_sse_data(
                     "cancelled",
                     message="自动撰写任务已取消",
@@ -886,35 +882,6 @@ async def generate_script_stream(
                         stage="scene_reviewed",
                     ),
                 )
-
-            if display_filename not in generated_scene_files:
-                generated_scene_files.append(display_filename)
-
-            next_resume_chapter_index = i
-            next_resume_scene_index = scene_idx + 1
-            if next_resume_scene_index >= len(scenes):
-                next_resume_chapter_index = i + 1
-                next_resume_scene_index = 0
-            
-            update_state(
-                "running",
-                nextChapterIndex=next_resume_chapter_index,
-                availableResumeChapterIndex=next_resume_chapter_index,
-                availableResumeSceneIndex=next_resume_scene_index,
-                availableRestartChapterIndex=i,
-                lastSavedFilename=display_filename,
-                generatedFiles=generated_scene_files,
-                lastError="",
-            )
-            
-            # Send progressive scene saved event to inform frontend about new scene file
-            yield semantic_sse_data(
-                "scene_saved",
-                filename=display_filename,
-                completedScenes=len(generated_scene_files),
-                totalScenes=total_scenes_count,
-                **on_progress(f"场景已保存：{display_filename}", stage="scene_saved"),
-            )
 
         # Notify chapter saved (all scenes done)
         update_state(

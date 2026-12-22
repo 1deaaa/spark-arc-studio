@@ -141,3 +141,24 @@ def test_runner_receives_same_id_as_persisted_state(tmp_path, monkeypatch):
     result.entry.thread.join(timeout=3)
     state = service.load_auto_write_status("7", "sample")
     assert state["runId"] == result.entry.run_id and state["status"] == "running"
+
+
+def test_state_failure_still_reports_original_error(monkeypatch):
+    from agents import auto_write_service as service
+
+    def unavailable(*args, **kwargs):
+        raise OSError("无法保存")
+
+    async def runner(**kwargs):
+        yield 'data: {"status":"started"}\n\n'
+        raise RuntimeError("生成意外停止")
+
+    monkeypatch.setattr("agents.auto_write_state.patch_auto_write_state", unavailable)
+    monkeypatch.setattr(service, "_AUTO_WRITE_RUNNER", runner)
+    entry = _start(service, "7", "异常").entry
+    entry.thread.join(timeout=3)
+    assert entry.done
+    events = [json.loads(raw.removeprefix("data: ")) for _, raw in entry.events]
+    assert [frame["status"] for frame in events] == ["started", "error"]
+    assert "生成意外停止" in events[-1]["message"]
+    assert "状态未能保存" in events[-1]["message"]

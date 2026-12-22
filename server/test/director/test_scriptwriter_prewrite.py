@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import asyncio
 import contextvars
+import threading
 from pathlib import Path
 
 import pytest
@@ -456,7 +457,8 @@ def test_autonomous_creation_appends_completed_scene_before_current_scene(monkey
     assert second.continuity_turn is not None
 
 
-def test_prepare_tool_issues_matching_receipt(monkeypatch) -> None:
+def test_prepare_tool_issues_matching_receipt(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
     from agents.tools.scriptwriter import prepare_script_creation
 
     monkeypatch.setattr("agents.scriptwriter_prewrite._build_prewrite_brief", lambda _request: "确定性任务包")
@@ -713,6 +715,8 @@ def test_chat_background_preserves_receipt_and_format_across_tool_contexts(monke
 
     saved_relative_path = saved_payload["path"]
     saved_path = Path(get_project_stories_path("u-chat", "p-chat")) / saved_relative_path
+    from core.text_revision import read_text_snapshot
+    assert saved_payload["revision"] == read_text_snapshot(str(saved_path)).revision
     assert saved_path.suffix == ".md"
     assert saved_path.read_text(encoding="utf-8") == "雨落在旧站台上。"
 
@@ -826,12 +830,16 @@ def test_auto_write_emits_prewrite_before_writing_scene(monkeypatch, tmp_path: P
             }],
         }],
     }
-    async def collect_statuses() -> list[str]:
+    stop = threading.Event()
+    received: list[dict] = []
+
+    async def collect_statuses(cancel_after_write=False) -> list[str]:
         stream = auto_write.generate_script_stream(
             "u4",
             "p4",
             outline,
             mode="continuous_write",
+            stop_event=stop,
             export_format="arc",
             prewrite_tool_callback=prewrite_tool_payloads.append,
         )
@@ -840,6 +848,9 @@ def test_auto_write_emits_prewrite_before_writing_scene(monkeypatch, tmp_path: P
             async for raw_event in stream:
                 payload = json.loads(raw_event.removeprefix("data: ").strip())
                 statuses.append(str(payload.get("status") or ""))
+                received.append(payload)
+                if cancel_after_write and statuses[-1] == "scene_completed":
+                    stop.set()
         finally:
             await stream.aclose()
         return statuses
@@ -869,6 +880,32 @@ def test_auto_write_emits_prewrite_before_writing_scene(monkeypatch, tmp_path: P
     assert any(item.get("phaseEvent") == "model_request_started" for item in state_updates)
     assert any(item.get("phaseEvent") == "tool_succeeded" for item in state_updates)
     assert state_updates[-1]["writeStarted"] is True
+
+    from core.text_revision import read_text_snapshot
+    assert state_updates[-1]["savedScenes"][0]["revision"] == read_text_snapshot(str(scene_path)).revision
+    received.clear()
+    statuses = asyncio.run(collect_statuses(cancel_after_write=True))
+    assert statuses[-3:] == ["scene_completed", "scene_saved", "cancelled"]
+    saved = next(event for event in received if event["status"] == "scene_saved")
+    checkpoint = next(update for update in reversed(state_updates) if update.get("lastSceneChars"))
+    assert checkpoint["availableResumeChapterIndex"] == 1
+    assert checkpoint["availableResumeSceneIndex"] == 0
+    assert state_updates[-1]["status"] == "interrupted"
+    assert state_updates[-1]["savedScenes"] == [saved["receipt"]]
+    assert saved["receipt"]["revision"] == read_text_snapshot(str(scene_path)).revision
+    stop.clear()
+
+    def fail_checkpoint(*args, **fields):
+        if fields.get("lastSceneChars") and fields["status"] == "running":
+            raise OSError("模拟进度文件不可写")
+        return fake_patch_state(*args, **fields)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(auto_write, "patch_auto_write_state", fail_checkpoint)
+        assert asyncio.run(collect_statuses())[-2:] == ["scene_saved", "error"]
+        assert state_updates[-1]["status"] == "error"
+        assert state_updates[-1]["availableResumeChapterIndex"] == 1
+        assert state_updates[-1]["savedScenes"] == [received[-2]["receipt"]]
 
     def failing_creation(*_args, **kwargs):
         lifecycle_callback = kwargs.get("on_lifecycle_event")
@@ -905,3 +942,49 @@ def test_auto_write_emits_prewrite_before_writing_scene(monkeypatch, tmp_path: P
     assert terminal_state["availableResumeChapterIndex"] == 0
     assert terminal_state["availableResumeSceneIndex"] == 0
     assert "上游连接被迫停止" in terminal_state["lastError"]
+
+
+def test_prepared_baseline_protects_author_changes_and_reports_verified_revision(monkeypatch, tmp_path):
+    from agents.tools.scriptwriter import create_or_rewrite_script, prepare_script_creation
+    from agents.tools.stream_events import build_tool_stream_event
+    from agents.routes.chat_persistence import ChatStreamAccumulator
+    from core.text_revision import read_text_snapshot
+    from core.utils import ensure_project_stories_directory
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    monkeypatch.setattr("agents.story_memory.enqueue_scene_memory_write", lambda **kwargs: None)
+    monkeypatch.setattr("agents.scriptwriter_prewrite._build_prewrite_brief", lambda request: "任务包")
+    folder = Path(ensure_project_stories_directory("7", "book"))
+    target = folder / "1-1 初遇.__spark__chap=001.scene=001.order=001001.md"
+    target.write_text("原文", encoding="utf-8")
+
+    def run():
+        current_user_id.set("7")
+        current_project_name.set("book")
+        current_agent_id.set("agent_scriptwriter")
+        current_scriptwriter_prewrite_receipt.set({})
+        set_current_export_format("novel")
+
+        def prepare():
+            prepare_script_creation.invoke({"task_description": "改稿", "chapter_name": "一 · 开端", "scene_name": "1-1 初遇"})
+            assert get_scriptwriter_prewrite_receipt()["base_revision"] == read_text_snapshot(str(target)).revision
+
+        args = {"chapter_name": "一 · 开端", "work_name": "1-1 初遇", "overwrite_content": "窗外落下了雨。"}
+        prepare()
+        target.write_text("作者的修改", encoding="utf-8")
+        assert "已变化" in create_or_rewrite_script.invoke(args)
+        assert target.read_text(encoding="utf-8") == "作者的修改"
+        prepare()
+        result = create_or_rewrite_script.invoke(args)
+        snapshot = read_text_snapshot(str(target))
+        assert snapshot.content == args["overwrite_content"]
+        event = build_tool_stream_event("tool_exec_finished", "create_or_rewrite_script", tool_result=result)
+        assert event["saved_revision"] == snapshot.revision
+        assert "tool_result" not in event and "窗外" not in str(event)
+        accumulator = ChatStreamAccumulator(channel="chat")
+        accumulator.append_event(event, seq=2)
+        receipt = accumulator.build_metadata(stream_status="completed")["delivery"]
+        assert receipt["kind"] == "committed"
+        assert receipt["versions"] == [{"revision": snapshot.revision, "seq": 2, "tool_name": "create_or_rewrite_script"}]
+
+    contextvars.Context().run(run)

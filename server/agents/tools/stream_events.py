@@ -1,6 +1,7 @@
 import json
 import re
 from copy import deepcopy
+from agents.task_delivery import saved_revision
 from typing import Any, Dict
 
 
@@ -451,8 +452,12 @@ def build_tool_stream_event(
     payload.update({
         key: value
         for key, value in extra.items()
-        if key not in {"tool_input", "tool_result", "tool_error"}
+        if key not in {"tool_input", "tool_result", "tool_error", "saved_revision"}
     })
+    if normalized_tool_name == "create_or_rewrite_script" and event_name == "tool_exec_finished":
+        revision = saved_revision(tool_result)
+        if revision:
+            payload["saved_revision"] = revision
     payload.update(build_tool_display_details(
         normalized_tool_name,
         tool_input=tool_input,

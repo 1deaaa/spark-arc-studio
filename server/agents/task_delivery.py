@@ -1,11 +1,33 @@
 """根据已发生的工具终态与后台启动事件生成聊天和导演工单的交付摘要。"""
+import json
+import re
 from copy import deepcopy
+
+
+def parse_saved_payload(value) -> dict | None:
+    try:
+        payload = value if isinstance(value, dict) else json.loads(str(value or ""))
+    except (TypeError, ValueError, RecursionError):
+        return None
+    return payload if isinstance(payload, dict) and payload.get("status") == "saved" else None
+
+
+def _valid_revision(value) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value) is not None
+
+
+def saved_revision(value) -> str:
+    """仅传递可校验的版本号，正文、路径和完整工具结果不进入交付摘要。"""
+    payload = parse_saved_payload(value)
+    revision = payload.get("revision") if payload else None
+    return revision if _valid_revision(revision) else ""
 
 
 class TaskDelivery:
     def __init__(self):
         self._writes = {}
         self._children = {}
+        self._versions = {}
         self.handed_off = False
 
     @property
@@ -38,6 +60,9 @@ class TaskDelivery:
             "first_seq": seq, "last_seq": seq,
         })
         item["last_seq"] = seq
+        revision = event.get("saved_revision")
+        if name == "create_or_rewrite_script" and _valid_revision(revision):
+            self._versions.setdefault(revision, {"revision": revision, "seq": seq, "tool_name": name})
 
     def changed_artifacts(self) -> list[dict]:
         """保留旧 MCP 按刷新目标合并的结构。"""
@@ -55,6 +80,8 @@ class TaskDelivery:
             kind = "partial" if self.has_writes or self.handed_off else "none"
         elif self.handed_off:
             kind = "background_started"
+        elif self._versions:
+            kind = "committed"
         elif self.has_writes:
             kind = "write_reported"
         elif status == "completed" and answered:
@@ -63,6 +90,7 @@ class TaskDelivery:
             kind = "none"
         return {
             "kind": kind,
+            "versions": deepcopy(list(self._versions.values())),
             "children": deepcopy(list(self._children.values())),
             "writes": deepcopy(list(self._writes.values())),
         }
