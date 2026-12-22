@@ -1,5 +1,5 @@
 <template>
-  <n-button size="small" secondary :disabled="!project" @click="open">{{ t('reviewDesk.title') }}</n-button>
+  <n-button v-if="!dialogOnly" size="small" secondary :disabled="!project" @click="open">{{ t('reviewDesk.title') }}</n-button>
   <n-modal v-model:show="visible" :mask-closable="!busy" :close-on-esc="!busy">
     <n-card class="sheet" role="dialog" aria-modal="true" :title="t('reviewDesk.title') + ' · ' + project">
       <p>{{ t('reviewDesk.scope') }}</p>
@@ -62,7 +62,7 @@ import { NButton, NCard, NModal, NPagination, NSpace } from 'naive-ui';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import { decide, getInbox, setAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
 
-const props = defineProps<{ project: string }>();
+const props = defineProps<{ project: string; dialogOnly?: boolean }>();
 const { t } = useI18n();
 const visible = ref(false);
 const busy = ref(false);
@@ -78,7 +78,10 @@ watch(() => props.project, () => {
   inbox.value = undefined;
 });
 
+defineExpose({ open });
+
 function open() {
+  if (!props.project || busy.value) return;
   visible.value = true;
   inbox.value = undefined;
   void run(undefined, 1);

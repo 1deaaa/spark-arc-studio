@@ -85,6 +85,10 @@ const koKR = {
     failed: '결과를 확인할 수 없습니다. 새로 고침 후 본문과 제안을 확인하세요.',
   },
   manuscript: {
+    actions: '파일 작업',
+    up: '{title} 위로 이동',
+    down: '{title} 아래로 이동',
+    recheck: '순서가 변경되었습니다. 가져오기 전에 목차를 다시 미리 보세요.',
     open: '원고 가져오기',
     encoding: '인코딩',
     auto: '자동 감지',

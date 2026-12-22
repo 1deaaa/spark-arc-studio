@@ -19,7 +19,7 @@ it('重新排列需要重新预览，重复稿件无法确认，切换项目后�
   const result = { approval: 'a', encoding: 'utf-8', chapters: [{ start: 1 }, { start: 5 }] };
   mocks.request.mockResolvedValueOnce(result).mockResolvedValueOnce({ ...result, approval: 'b', chapters: [...result.chapters].reverse() })
     .mockResolvedValueOnce({ ...result, committed: true }).mockResolvedValueOnce({ ...result, duplicate: true });
-  const buttons = () => view.findAll('button');
+  const buttons = () => view.findAll('button').filter(button => button.text().startsWith('manuscript.'));
   await buttons()[0].trigger('click');
   const input = view.get('input[type=file]');
   const file = new File(['序言'], '文稿.md');
@@ -43,4 +43,29 @@ it('重新排列需要重新预览，重复稿件无法确认，切换项目后�
   await view.setProps({ project: 'other' });
   await buttons()[0].trigger('click');
   expect(buttons()[2].attributes('disabled')).toBeDefined();
+});
+
+it('移动菜单打开导入后可逐章调整顺序，旧确认失效且新预览带上原行号', async () => {
+  const view = mount(ManuscriptImport, { props: { project: 'demo', dialogOnly: true } });
+  expect(view.find('button').exists()).toBe(false);
+  view.vm.open();
+  await flushPromises();
+  const source = new File(['序言\n正文'], '样书.txt');
+  const input = view.get('input[type=file]');
+  Object.defineProperty(input.element, 'files', { value: [source] });
+  await input.trigger('change');
+  const chapters = [{ start: 1, title: '序言' }, { start: 2, title: '正文' }];
+  mocks.request.mockResolvedValueOnce({ approval: 'first', chapters });
+  const button = (key: string) => view.findAll('button').find(b => b.text() === 'manuscript.' + key)!;
+  await button('preview').trigger('click');
+  await flushPromises();
+  await view.findAll('[aria-label="manuscript.down"]')[0].trigger('click');
+  expect(view.findAll('summary')[0].text()).toContain('正文');
+  expect(button('import').attributes('disabled')).toBeDefined();
+  mocks.request.mockResolvedValueOnce({ approval: 'second', chapters: [{ start: 2 }, { start: 1 }] });
+  await button('preview').trigger('click');
+  await flushPromises();
+  expect(mocks.request).toHaveBeenLastCalledWith('demo', source, { encoding: 'auto', starts: [1, 2], order: [2, 1] }, undefined);
+  expect(button('import').attributes('disabled')).toBeUndefined();
+  view.unmount();
 });

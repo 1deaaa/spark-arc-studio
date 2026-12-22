@@ -85,6 +85,10 @@ const enUS = {
     failed: 'Could not confirm the result. Refresh and check the proposal and text.',
   },
   manuscript: {
+    actions: 'File actions',
+    up: 'Move {title} up',
+    down: 'Move {title} down',
+    recheck: 'Order changed. Preview the chapters again before importing.',
     open: 'Import manuscript',
     encoding: 'Encoding',
     auto: 'Automatic',

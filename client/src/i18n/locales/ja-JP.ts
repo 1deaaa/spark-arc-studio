@@ -85,6 +85,10 @@ const jaJP = {
     failed: '結果を確認できません。更新して本文と提案を確認してください。',
   },
   manuscript: {
+    actions: 'ファイル操作',
+    up: '「{title}」を上へ',
+    down: '「{title}」を下へ',
+    recheck: '順序を変更しました。取り込む前に目次を再度プレビューしてください。',
     open: '原稿を取り込む',
     encoding: '文字コード',
     auto: '自動判別',

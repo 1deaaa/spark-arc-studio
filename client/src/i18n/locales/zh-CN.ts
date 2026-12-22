@@ -85,6 +85,10 @@ const zhCN = {
     failed: '操作未能确认，请刷新并核对提案和原文。',
   },
   manuscript: {
+    actions: '稿件操作',
+    up: '上移「{title}」',
+    down: '下移「{title}」',
+    recheck: '顺序已调整，请重新预览目录后确认导入。',
     open: '导入原稿',
     encoding: '文件编码',
     auto: '自动识别',

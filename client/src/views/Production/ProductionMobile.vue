@@ -26,20 +26,22 @@
             </n-button>
             <n-dropdown
               trigger="click"
-              :options="createOptions"
+              :options="fileActions"
               :disabled="!projectId || creatingFile"
-              @select="handleCreate"
+              @select="handleFileAction"
             >
               <n-button
                 quaternary
                 circle
                 :loading="creatingFile"
                 :disabled="!projectId"
-                :aria-label="t('views.production.mobile.create')"
+                :aria-label="t('manuscript.actions')"
               >
-                <template #icon><n-icon :component="Plus" /></template>
+                <template #icon><n-icon :component="Ellipsis" /></template>
               </n-button>
             </n-dropdown>
+            <ManuscriptImport v-if="isNovelMode" ref="importDialog" :project="projectId || ''" dialog-only />
+            <ChangeReview ref="reviewDialog" :project="projectId || ''" dialog-only />
             <NovelExport v-if="isNovelMode" :project="projectId" compact />
           </div>
         </div>
@@ -208,7 +210,7 @@ import { ref, computed, h, onMounted, onUnmounted, inject, watch, type Ref } fro
 import { NIcon, NSpin, NButton, NInput, NInputNumber, NSelect, NDrawer, NDrawerContent, NTabs, NTabPane, NSwitch, NDropdown, useMessage, type DropdownOption } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import MobileEmptyState from '../../components/layouts/mobile/MobileEmptyState.vue';
-import { BookOpen, Clapperboard, Clipboard, FilePlus2, FolderPlus, Pencil, Plus, RadioTower, Sparkles, SquarePen } from '@lucide/vue';
+import { BookOpen, Clapperboard, Clipboard, FilePlus2, FolderPlus, Pencil, Ellipsis, RadioTower, Sparkles, SquarePen } from '@lucide/vue';
 import { useSceneStore } from '../../components/stores/sceneStore';
 import { useFileStore } from '../../components/stores/fileStore';
 import GlobalLoading from '../../components/share/GlobalLoading.vue';
@@ -223,6 +225,8 @@ import EffectsEditor from '../../components/dlg-editor/EffectsEditor.vue';
 import { useStoryFileOptions } from '../../composables/useStoryFileOptions';
 import { getSceneRuntimeSummary, type SceneContentKind } from '../../utils/sceneContentRuntime';
 import { storyTerminologyKey } from '../../utils/storyTerminology';
+import ChangeReview from '../../components/dlg-editor/ChangeReview.vue';
+import ManuscriptImport from '../../components/dlg-editor/ManuscriptImport.vue';
 import NovelExport from '../../components/dlg-editor/NovelExport.vue';
 import bus from '../../eventBus';
 
@@ -252,13 +256,16 @@ const currentScene = computed(() => sceneStore.currentScene);
 const workspaceMode = computed(() => sceneStore.workspaceMode || 'script');
 const isNovelMode = computed(() => workspaceMode.value === 'novel');
 const creatingFile = ref(false);
-const createOptions = computed<DropdownOption[]>(() => {
+const importDialog = ref<InstanceType<typeof ManuscriptImport>>();
+const reviewDialog = ref<InstanceType<typeof ChangeReview>>();
+const fileActions = computed<DropdownOption[]>(() => {
+  const review = { key: 'review', label: t('reviewDesk.title') };
   if (isNovelMode.value) {
     return [{
       key: 'chapter',
       label: t(storyTerminologyKey(workspaceMode.value, 'story', 'create')),
       icon: () => h(NIcon, null, { default: () => h(FilePlus2) }),
-    }];
+    }, { key: 'import', label: t('manuscript.open') }, review];
   }
   return [
     {
@@ -271,6 +278,7 @@ const createOptions = computed<DropdownOption[]>(() => {
       label: t(storyTerminologyKey(workspaceMode.value, 'folder', 'create')),
       icon: () => h(NIcon, null, { default: () => h(FolderPlus) }),
     },
+    review,
   ];
 });
 
@@ -363,8 +371,11 @@ function currentParentDir() {
   return parts.join('/');
 }
 
-async function handleCreate(key: string | number) {
+async function handleFileAction(key: string | number) {
   if (!projectId.value || creatingFile.value) return;
+  if (key === 'review') return reviewDialog.value?.open();
+  if (key === 'import') return importDialog.value?.open();
+  if (key !== 'chapter' && key !== 'scene') return;
   creatingFile.value = true;
   try {
     const isChapterFolder = key === 'chapter' && !isNovelMode.value;
