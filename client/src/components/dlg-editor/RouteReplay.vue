@@ -3,6 +3,7 @@
   <n-modal v-model:show="visible" :auto-focus="false">
     <n-card v-if="run" class="replay" role="dialog" aria-modal="true" :title="t('routeReplay.title')" closable @close="visible = false">
       <n-text v-if="notice" type="warning">{{ t(notice) }}</n-text>
+      <n-button v-if="prior" size="small" @click="retest">{{ t('routeReplay.retest') }}</n-button>
       <n-space vertical>
         <n-select v-if="options.length" :value="index" :options="options" @update:value="seek" />
         <template v-if="current">
@@ -51,7 +52,7 @@ import { NButton, NCard, NInput, NModal, NSelect, NSpace, NText } from 'naive-ui
 import { useI18n } from 'vue-i18n';
 import { useSceneStore } from '../stores/sceneStore';
 import { buildCreativeCacheKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
-import { advanceReplay, inspectReplay, maxReplaySteps, restoreReplay, type ReplayStep, type ReplayRecord } from '@/services/arcReplay';
+import { advanceReplay, inspectReplay, maxReplaySteps, replayIndex, replayTrace, restoreReplay, retestReplay, type LocalReplay, type ReplayStep, type ReplayRecord } from '@/services/arcReplay';
 
 const emit = defineEmits<{ focus: [sceneIndex: number] }>();
 const { t } = useI18n();
@@ -59,6 +60,7 @@ const store = useSceneStore();
 const scenes = computed(() => Array.isArray(store.scriptData) ? store.scriptData : []);
 const visible = ref(false);
 const revision = ref('');
+const prior = ref<LocalReplay | null>(null);
 const steps = ref<ReplayStep[]>([]);
 const index = ref(0);
 const notice = ref('');
@@ -92,6 +94,11 @@ watch(() => visible.value ? scenes.value : null, (value, old) => {
 onDeactivated(() => { visible.value = false; });
 
 function seek(at: number) {
+  focusStep(at);
+  if (!prior.value) persist();
+}
+
+function focusStep(at: number) {
   index.value = at;
   failure.value = '';
   const pos = current.value;
@@ -106,11 +113,28 @@ function record(): ReplayRecord {
   return { format: 'sparkarc.route.v1', revision: revision.value, steps: steps.value };
 }
 
-function replace(next: ReplayStep[]) {
+function persist() {
+  if (!revision.value || !run.value) return;
+  const local: LocalReplay = { ...record(), index: index.value, trace: replayTrace(scenes.value, run.value) };
+  if (!saveCreativeCache(key.value, local)) notice.value = 'fogHarbor.unavailable';
+}
+
+function replace(next: ReplayStep[], at = next.length, message = '') {
+  prior.value = null;
   steps.value = next;
-  notice.value = '';
-  seek(next.length);
-  if (revision.value && !saveCreativeCache(key.value, record())) notice.value = 'fogHarbor.unavailable';
+  notice.value = message;
+  focusStep(at);
+  persist();
+}
+
+function retest() {
+  if (!prior.value) return;
+  const result = retestReplay(scenes.value, revision.value, prior.value);
+  if (!result) {
+    notice.value = 'routeReplay.changed';
+    return;
+  }
+  replace(result.steps, result.index, 'routeReplay.retested');
 }
 
 function reset() { replace([]); }
@@ -120,11 +144,12 @@ function open() {
   raw.value = notice.value = '';
   importing.value = false;
   visible.value = true;
-  const saved = revision.value ? loadCreativeCache(key.value) : null;
+  const saved = revision.value ? loadCreativeCache<LocalReplay>(key.value) : null;
   const loaded = restoreReplay(scenes.value, revision.value, saved);
   if (saved && !loaded) notice.value = 'fogHarbor.stale';
+  prior.value = !loaded && saved?.trace && saved.revision !== revision.value ? saved : null;
   steps.value = loaded ?? [];
-  seek(steps.value.length);
+  focusStep(loaded && saved ? replayIndex(saved, loaded.length) : 0);
 }
 
 function advance(step: ReplayStep) {

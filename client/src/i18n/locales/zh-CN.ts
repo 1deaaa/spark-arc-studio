@@ -72,6 +72,9 @@ const zhCN = {
     unassigned: "请为每条跳转选择目标。",
   },
   routeReplay: {
+    retest: '用上次选择复测新稿',
+    changed: '路线结构或选项已变化，请重新选择。',
+    retested: '已在新稿上重放原选择。请复核台词和角色知情标注。',
     title: "路线试玩",
     locate: "定位原句",
     local: "草稿试玩仅在本次窗口有效。保存后可复现。",

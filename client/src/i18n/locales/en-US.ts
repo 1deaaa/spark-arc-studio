@@ -72,6 +72,9 @@ const enUS = {
     unassigned: "Choose a target for each jump.",
   },
   routeReplay: {
+    retest: 'Replay previous choices on this draft',
+    changed: 'The route or options changed. Choose again.',
+    retested: 'Replayed on the new draft. Review dialogue and character knowledge notes.',
     title: "Play route",
     locate: "Locate line",
     local: "Unsaved previews last until this window closes. Save to reproduce.",

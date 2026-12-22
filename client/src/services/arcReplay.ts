@@ -105,3 +105,32 @@ export function inspectReplay(scenes: ArcScene[], steps: ReplayStep[]) {
   });
   return run ? { ...run, history } : null;
 }
+
+// 只在本机保留路线结构。剪贴板和服务端仍接收原有 ReplayRecord。
+export type LocalReplay = ReplayRecord & { index: number; trace: string };
+
+export function replayTrace(scenes: ArcScene[], run: NonNullable<ReturnType<typeof inspectReplay>>): string {
+  const seen = new Map<string, number>();
+  const order = run.history.map(({ position: { cursor, node } }) => {
+    const signature = JSON.stringify([
+      cursor, scenes[cursor.scene].scene, scenes[cursor.scene].dia.length,
+      node.speaker || node.chr, node.next ?? '', node.opt?.map(option => [option.optn, option.dia.length]) ?? [],
+    ]);
+    if (!seen.has(signature)) seen.set(signature, seen.size);
+    return seen.get(signature);
+  });
+  return JSON.stringify([run.position.kind, [...seen.keys()], order]);
+}
+
+export function retestReplay(scenes: ArcScene[], revision: string, saved: Partial<LocalReplay>) {
+  if (!revision || typeof saved.revision !== 'string' || !saved.revision || saved.revision === revision ||
+      saved.format !== 'sparkarc.route.v1' || !Array.isArray(saved.steps) || !saved.trace) return null;
+  const run = inspectReplay(scenes, saved.steps);
+  if (!run || replayTrace(scenes, run) !== saved.trace) return null;
+  return { steps: [...saved.steps], index: replayIndex(saved, saved.steps.length) };
+}
+
+export function replayIndex(saved: Partial<LocalReplay>, length: number) {
+  const index = saved.index;
+  return typeof index === 'number' && Number.isSafeInteger(index) && index >= 0 && index <= length ? index : length;
+}
