@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { examine, exercise, isExercise, readCopy, revision, storageKey, traceRoute } from '@/examples/fog-harbor/workshop';
 import { background, follow } from '@/examples/fog-harbor/playback';
+import FogHarborTrace from './FogHarborTrace.vue';
 import FogHarborStage from './FogHarborStage.vue';
 import routes from '@/examples/fog-harbor/routes.json';
 
@@ -20,10 +21,12 @@ const editing = ref(false);
 const copied = ref(false);
 const fallback = ref('');
 const notice = ref(saved.stale ? 'stale' : '');
-const reports = computed(() => routes.map(route => {
-  const prefix = traceRoute(route.choices);
+const visits = routes.flatMap(route => Array.from({ length: route.visits }, (_, index) => ({ ...route, visit: index + 1 })));
+const reports = computed(() => visits.map(route => {
+  const prefix = traceRoute(route.choices, route.visit);
   const walked = prefix && follow(prefix);
-  return { ...route, ...examine(walked?.choices ?? [], draft.value.trim()) };
+  const check = examine(walked?.choices ?? [], draft.value.trim());
+  return { ...route, ...check, prefix, result: walked ? check.result : 'unknown' };
 }));
 watch([steps, line], () => {
   copied.value = false;
@@ -38,8 +41,7 @@ function advance(choice: number | null) {
   if (steps.value.length >= 4096) { notice.value = 'error'; return; }
   steps.value = [...steps.value, choice];
 }
-function jump(choices: string[]) {
-  const prefix = traceRoute(choices);
+function jump(prefix: (number | null)[] | null) {
   if (!prefix) { notice.value = 'error'; return; }
   steps.value = prefix;
   editing.value = false;
@@ -74,11 +76,11 @@ async function copy() {
         <button @click="draft = exercise.original">{{ t('fogHarbor.restore') }}</button>
       </div>
       <div aria-live="polite">
-        <div v-for="report in reports" :key="report.id" class="report">
+        <div v-for="report in reports" :key="report.id + report.visit" class="report">
           <strong>{{ report.id }} · {{ report.ending }}</strong>
-          <span>{{ t('fogHarbor.evidence') }} · {{ report.evidence }} {{ report.basis }} · {{ exercise.rule }}/{{ report.id }}/1</span>
+          <span>{{ t('fogHarbor.evidence') }} · {{ report.evidence }} {{ report.basis }} · {{ exercise.rule }}/{{ report.id }}/{{ report.visit }}</span>
           <strong :class="report.result">{{ t(`fogHarbor.${report.result}`) }}</strong>
-          <button :disabled="draft.trim() !== line" @click="jump(report.choices)">{{ t('fogHarbor.replay') }}</button>
+          <button :disabled="!report.prefix || draft.trim() !== line" @click="jump(report.prefix)">{{ t('fogHarbor.replay') }}</button>
         </div>
       </div>
       <div class="actions">
@@ -93,6 +95,7 @@ async function copy() {
         <button @click="copy">{{ t(copied ? 'fogHarbor.copied' : 'fogHarbor.copy') }}</button>
       </template>
       <template #extra>
+        <FogHarborTrace :steps="steps" :line="line" @replay="jump" />
         <textarea v-if="fallback" readonly :value="fallback" :aria-label="t('fogHarbor.copy')" />
       </template>
     </FogHarborStage>

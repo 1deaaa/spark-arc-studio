@@ -99,11 +99,12 @@ try {
     doc.querySelector('.actions button').click();
     await Promise.resolve();
     assert.notEqual(draft.value, initial);
-    assert.equal(doc.querySelectorAll('.conflict').length, routes.filter(route => !route.expected.nanxing).length);
+    const visits = list => list.reduce((sum, route) => sum + route.visits, 0);
+    assert.equal(doc.querySelectorAll('.conflict').length, visits(routes.filter(route => !route.expected.nanxing)));
     doc.querySelector('.actions button:last-child').click();
     await Promise.resolve();
     assert.equal(draft.value, initial);
-    assert.equal(doc.querySelectorAll('.valid').length, routes.length);
+    assert.equal(doc.querySelectorAll('.valid').length, visits(routes));
   }
 } finally {
   dom.window.close();

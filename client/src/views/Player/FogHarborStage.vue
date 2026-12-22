@@ -9,6 +9,12 @@ const steps = defineModel<(number | null)[]>('steps', { required: true });
 const emit = defineEmits<{ advance: [choice: number | null] }>();
 const run = computed(() => follow(steps.value));
 const pos = computed(() => run.value?.position);
+const previousChoice = computed(() => {
+  for (let i = steps.value.length - 1; i >= 0; i--) {
+    if (steps.value[i] !== null) return i;
+  }
+  return -1;
+});
 </script>
 
 <template>
@@ -27,6 +33,7 @@ const pos = computed(() => run.value?.position);
       <p v-if="run?.choices.length">{{ t('fogHarbor.route') }} · {{ run.choices.join(' → ') }}</p>
       <footer class="actions">
         <button :disabled="!steps.length" @click="steps = steps.slice(0, -1)">{{ t('fogHarbor.back') }}</button>
+        <button v-if="previousChoice >= 0" @click="steps = steps.slice(0, previousChoice)">{{ t('fogHarbor.previousChoice') }}</button>
         <button @click="steps = []">{{ t('fogHarbor.restart') }}</button>
         <slot name="actions" />
       </footer>

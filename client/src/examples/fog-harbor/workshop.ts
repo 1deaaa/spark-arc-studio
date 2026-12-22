@@ -24,8 +24,35 @@ export function readCopy(raw: string | null) {
   }
 }
 
+type Facts = Partial<Record<'nanxing' | 'player' | 'key', boolean>>;
+const facts: Record<string, Facts> = manifest.facts;
+
+export function inspectTrace(steps: (number | null)[], line: string) {
+  const visits = new Map<string, number>();
+  let state: Facts = {};
+  const history: {
+    scene: string; visit: number; text: string; choice?: string; target?: string;
+    before: Facts; after: Facts; actions: string[]; background?: string;
+  }[] = [];
+  const run = follow(steps, (position, choice) => {
+    const { cursor, node } = position;
+    const identity = JSON.stringify(cursor);
+    const visit = (visits.get(identity) ?? 0) + 1;
+    visits.set(identity, visit);
+    const before = state;
+    if (choice && facts[choice]) state = { ...state, ...facts[choice] };
+    const background = (node.presentation ?? node.show)?.bg;
+    history.push({
+      scene: scenes[cursor.scene].scene, visit, text: isExercise(position) ? line : node.txt,
+      choice, target: node.next, before, after: state,
+      actions: Object.entries(node.act ?? {}).map(([name, args]) => `${name}(${args})`),
+      background: background ? String(background) : undefined,
+    });
+  });
+  return run ? history : [];
+}
+
 export function examine(choices: string[], line: string, reasons: Record<string, string> = manifest.evidence) {
-  const facts: Record<string, { nanxing?: boolean }> = manifest.facts;
   let known: boolean | undefined;
   let evidence = '';
   for (const choice of choices) {
@@ -41,15 +68,22 @@ export function examine(choices: string[], line: string, reasons: Record<string,
   return { result, evidence, basis };
 }
 
-export function traceRoute(choices: string[]) {
+export function traceRoute(choices: string[], visit = 1) {
   const steps: (number | null)[] = [];
   let current = startReplay(scenes);
   let index = 0;
-  while (current.kind === 'line' && !isExercise(current) && steps.length < 256) {
-    const choice = current.node.opt?.findIndex(option => option.optn === choices[index]);
-    if (choice !== undefined) index++;
+  let seen = 0;
+  while (current.kind === 'line' && steps.length < 4096) {
+    if (isExercise(current) && ++seen === visit) return steps;
+    let choice: number | undefined;
+    if (current.node.opt?.length) {
+      const label = choices[index++];
+      const matches = current.node.opt.flatMap((option, i) => option.optn === label ? [i] : []);
+      if (matches.length !== 1) return null;
+      choice = matches[0];
+    }
     steps.push(choice ?? null);
     current = advanceReplay(scenes, current, choice);
   }
-  return isExercise(current) ? steps : null;
+  return null;
 }
