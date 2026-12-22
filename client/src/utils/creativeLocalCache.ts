@@ -9,6 +9,10 @@ type CacheEnvelope<T> = {
 const CREATIVE_CACHE_VERSION = 1;
 const CREATIVE_CACHE_NAMESPACE = 'creative_doc';
 
+export function storyPersistKey(projectName: string, filePath: string): string {
+  return JSON.stringify([getUserId(), projectName, filePath]);
+}
+
 function normalizeSegment(value: unknown): string {
   return String(value ?? '')
     .trim()

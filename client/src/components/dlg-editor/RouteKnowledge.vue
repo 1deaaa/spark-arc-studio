@@ -83,7 +83,7 @@ import { NButton, NInput, NSelect, NSpace, NText } from 'naive-ui';
 import { useSceneStore } from '../stores/sceneStore';
 import type { ReplayCursor, ReplayStep } from '@/services/arcReplay';
 import { matchesReview, readReviews, resolutionFor, sameFinding, type Review } from '@/services/routeReview';
-import { type Evidence, addressOf, diagnoseKnowledge, kinds, noteKey, type KnowledgeNote, type KnowledgePage } from '@/services/routeKnowledge';
+import { type Evidence, addressOf, diagnoseKnowledge, kinds, noteCache, noteKey, readNotes, type KnowledgeNote, type KnowledgePage } from '@/services/routeKnowledge';
 import { buildCreativeCacheKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
 
 const props = defineProps<{ retestedFrom?: string; trace?: string; revision: string; steps: ReplayStep[]; index: number; cursors: ReplayCursor[] }>();
@@ -91,20 +91,11 @@ const emit = defineEmits<{ seek: [step: number] }>();
 const { t } = useI18n();
 const store = useSceneStore();
 const identity = store._currentStoryIdentity()!;
-function noteCache(revision: string) {
-  return buildCreativeCacheKey('route-notes', encodeURIComponent(identity.key), revision);
-}
-function readNotes(revision: string): KnowledgeNote[] {
-  const saved = loadCreativeCache<KnowledgeNote[]>(noteCache(revision));
-  return Array.isArray(saved) ? saved.filter(note =>
-    note && kinds.includes(note.kind) && Array.isArray(note.address) && typeof note.character === 'string' &&
-    typeof note.fact === 'string' && typeof note.basis === 'string') : [];
-}
-const key = noteCache(props.revision);
+const key = noteCache(identity.key, props.revision);
 const stored = ref(true);
-const notes = ref(readNotes(props.revision));
+const notes = ref(readNotes(identity.key, props.revision));
 const priorNotes = computed(() => props.retestedFrom && props.retestedFrom !== props.revision
-  ? readNotes(props.retestedFrom) : []);
+  ? readNotes(identity.key, props.retestedFrom) : []);
 const candidates = computed(() => {
   if (!priorNotes.value.length) return [];
   const existing = new Set(notes.value.map(noteKey));

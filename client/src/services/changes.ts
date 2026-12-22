@@ -68,6 +68,7 @@ export const getOriginal = (project: string, key: string) =>
   request<{ path: string; content: string }>(project, '/original/' + encodeURIComponent(key));
 
 export type Comparison = {
+  display_path?: string;
   original: string;
   current: string;
   candidate: string;

@@ -119,6 +119,13 @@ const zhCN = {
     stale: '稿件已变化或无法定位，请刷新后重新查找。',
   },
   reviewDesk: {
+    linkedContext: '原稿关联 · 仅供核对',
+    branch: '所在分支',
+    outgoing: '后续选项与跳转',
+    lineCues: '本句演出',
+    lineActions: '游戏动作',
+    sceneRules: '场景规则',
+    baseNotes: '本机原稿标注',
     native: '原生导演',
     duplicate: '「{path}」有多份提案，本批只能选择其中一份。',
     selectionCount: '跨页已选 {count} / {limit} 份',

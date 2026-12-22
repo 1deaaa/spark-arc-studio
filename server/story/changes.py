@@ -5,7 +5,7 @@ import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from graphlib import TopologicalSorter
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from core.json_state import json_state_lock, save_json_file_atomic
 from core.manuscript_lock import manuscript_lock
@@ -14,7 +14,7 @@ from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from core.project_private import private_folder
 from story.change_impact import check_impact, replay_edit
 from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, Proposal, ReplayEdit
-from story.file_naming import resolve_manuscript
+from story.file_naming import build_display_story_path, resolve_manuscript
 
 
 class ChangeConflict(Exception):
@@ -371,7 +371,9 @@ class ChangeBook:
                     raise ChangeConflict("提案状态已变化，请重新核对")
                 edits = _selected_edits(proposal, selected)
             plan, impact = _candidate(target, original, edits)
-            result = {"original": original, "current": current.content, "candidate": plan.content,
+            directory = PurePosixPath(proposal.path.replace("\\", "/")).parent
+            display_path = build_display_story_path("" if directory == PurePosixPath(".") else str(directory), Path(target).name)
+            result = {"display_path": display_path, "original": original, "current": current.content, "candidate": plan.content,
                       "stale": stale, "status": item["status"]}
             if selected is not None:
                 result.update(impact=impact.model_dump(), selected=sorted(selected))

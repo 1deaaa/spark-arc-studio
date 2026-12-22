@@ -12,6 +12,22 @@
         </option>
       </select>
       <p class="diff"><del>{{ target.before }}</del><ins>{{ target.after }}</ins></p>
+      <details v-if="groups.length || notes.length" class="links" open>
+        <summary>{{ t('reviewDesk.linkedContext') }}</summary>
+        <dl>
+          <template v-for="group in groups" :key="group.label">
+            <dt>{{ t(`reviewDesk.${group.label}`) }}</dt>
+            <dd><span v-for="(value, i) in group.values" :key="i">{{ value }}</span></dd>
+          </template>
+          <template v-if="notes.length">
+            <dt>{{ t('reviewDesk.baseNotes') }}</dt>
+            <dd><span v-for="note in notes" :key="noteKey(note)">
+              {{ note.character }} · {{ note.fact }} · {{ t(`routeKnowledge.${note.kind}`) }}
+              <small v-if="note.basis">{{ note.basis }}</small>
+            </span></dd>
+          </template>
+        </dl>
+      </details>
       <p v-if="!target.steps" role="alert">{{ t(plan.limited ? 'reviewDesk.routeLimit' :
         plan.broken ? 'reviewDesk.routeBroken' : 'reviewDesk.unreachable') }}</p>
       <template v-else-if="run">
@@ -44,13 +60,37 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { advanceReplay, followReplay, maxReplaySteps, type ReplayStep } from '@/services/arcReplay';
 import { planChangeReplay } from '@/services/changeReplay';
+import { addressOf, noteKey, readNotes } from '@/services/routeKnowledge';
+import { storyPersistKey } from '@/utils/creativeLocalCache';
 import type { ChangeItem, Comparison } from '@/services/changes';
 
-const props = defineProps<{ comparison: Comparison; impact: NonNullable<ChangeItem['impact']> }>();
+const props = defineProps<{ project: string; base: string; comparison: Comparison; impact: NonNullable<ChangeItem['impact']> }>();
 const { t } = useI18n();
 const plan = computed(() => planChangeReplay(props.comparison, props.impact.dialogues));
 const selected = ref(0);
 const target = computed(() => plan.value?.changes[selected.value]);
+const baseline = computed(() => props.comparison.display_path && props.base
+  ? readNotes(storyPersistKey(props.project, props.comparison.display_path), props.base) : []);
+const notes = computed(() => {
+  const cursor = target.value?.cursor;
+  if (!cursor) return [];
+  const address = JSON.stringify(addressOf(cursor));
+  return baseline.value.filter(note => note.kind !== 'exception' && !note.prefix && JSON.stringify(note.address) === address);
+});
+function describe(entries: [string, unknown][]) {
+  return entries.map(([key, value]) => key + ' · ' + (typeof value === 'string' ? value : JSON.stringify(value)));
+}
+const groups = computed(() => {
+  const line = target.value;
+  if (!line) return [];
+  return [
+    { label: 'branch', values: line.entry.choices.length ? [line.entry.choices.join(' → ')] : [] },
+    { label: 'outgoing', values: [...line.options, ...(line.next ? ['→ ' + line.next] : [])] },
+    { label: 'lineCues', values: describe(line.cues) },
+    { label: 'lineActions', values: describe(line.actions) },
+    { label: 'sceneRules', values: describe(line.rules) },
+  ].filter(group => group.values.length);
+});
 const steps = ref<ReplayStep[]>([]);
 const failure = ref('');
 const run = computed(() => plan.value && target.value?.steps ? followReplay(plan.value.scenes, steps.value) : null);
@@ -75,6 +115,12 @@ function advance(choice: ReplayStep) {
 
 <style scoped>
 .retest { margin-block: 12px; }
+.links { margin-block: 12px; padding: 10px 12px; border: 1px solid var(--spark-border); border-radius: 8px; }
+.links summary { cursor: pointer; font-weight: 600; }
+.links dl { display: grid; grid-template-columns: minmax(0, 30%) 1fr; gap: 8px 12px; margin: 12px 0 0; overflow-wrap: anywhere; }
+.links dt, .links small { opacity: .78; }
+.links dd { min-width: 0; margin: 0; }
+.links span, .links small { display: block; }
 select, button { max-width: 100%; color: inherit; font: inherit; background: var(--spark-panel-bg); border: 1px solid var(--spark-border); padding: 7px 10px; border-radius: 6px; }
 select { width: 100%; }
 button { cursor: pointer; overflow-wrap: anywhere; }

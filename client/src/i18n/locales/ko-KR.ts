@@ -119,6 +119,13 @@ const koKR = {
     stale: '원고가 변경되었거나 위치를 찾을 수 없습니다. 새로 고친 후 다시 검색하세요.',
   },
   reviewDesk: {
+    linkedContext: '원고 관련 정보 · 참고용',
+    branch: '분기',
+    outgoing: '선택지 및 이동',
+    lineCues: '대사 연출',
+    lineActions: '게임 동작',
+    sceneRules: '장면 규칙',
+    baseNotes: '이 기기의 원고 메모',
     native: '내장 감독',
     duplicate: '한 번에 {path}의 제안을 하나만 선택하세요.',
     selectionCount: '전체 페이지에서 {count} / {limit}건 선택',

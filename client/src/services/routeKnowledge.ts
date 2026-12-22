@@ -1,4 +1,5 @@
 import { fetchWithAuth } from './apiClient';
+import { buildCreativeCacheKey, loadCreativeCache } from '@/utils/creativeLocalCache';
 import type { ReplayCursor, ReplayRecord, ReplayStep } from './arcReplay';
 
 export const kinds = ['requires', 'learns', 'denied', 'unknown', 'exception'] as const;
@@ -11,6 +12,17 @@ export type KnowledgeNote = {
   basis: string;
   prefix?: ReplayStep[];
 };
+
+export function noteCache(identity: string, revision: string) {
+  return buildCreativeCacheKey('route-notes', encodeURIComponent(identity), revision);
+}
+
+export function readNotes(identity: string, revision: string): KnowledgeNote[] {
+  const saved = loadCreativeCache<KnowledgeNote[]>(noteCache(identity, revision));
+  return Array.isArray(saved) ? saved.filter(note =>
+    note && kinds.includes(note.kind) && Array.isArray(note.address) && typeof note.character === 'string' &&
+    typeof note.fact === 'string' && typeof note.basis === 'string') : [];
+}
 
 export type Evidence = {
   character: string;

@@ -104,7 +104,7 @@ def test_stale_comparison_survives_reopen_and_never_rebases(draft):
     path.write_text("作者已将这一场移走", encoding="utf8")
     reopened = changes.ChangeBook("1", "故事")
     result = reopened.compare("compare", item["digest"])
-    assert result == {"original": original, "current": "作者已将这一场移走", "stale": True, "status": "pending",
+    assert result == {"display_path": "开头", "original": original, "current": "作者已将这一场移走", "stale": True, "status": "pending",
                       "candidate": original.replace("天快亮了", "破晓了")}
     with pytest.raises(changes.ChangeConflict):
         reopened.compare("compare", "过期回执")
@@ -339,6 +339,8 @@ def test_approval_impact_tracks_selected_branch_and_preserves_other_routes(draft
 [旁白]
 乙路
 @act txt:keep
+@act camera:closeup
+@show illustration:lighthouse.png
 @show bg:harbor
 @next 终点
 </opt>
@@ -364,7 +366,7 @@ def test_approval_impact_tracks_selected_branch_and_preserves_other_routes(draft
     result = book.decide(Decision(request_id="branch", digest=item["digest"], action="apply", selected=[1]))
     assert preview["impact"] == result["impact"]
     assert result["impact"] == {
-        "kind": "arc", "lines": 1, "options": 3, "jumps": 1, "actions": 1, "visuals": 1,
+        "kind": "arc", "lines": 1, "options": 3, "jumps": 1, "actions": 2, "visuals": 2,
         "dialogues": [{"line": 11, "scene": "开头", "choices": ["B"]}],
     }
     assert path.read_text(encoding="utf8") == original.replace("乙路", "新乙路")

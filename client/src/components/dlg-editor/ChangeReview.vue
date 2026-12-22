@@ -88,7 +88,8 @@
           {{ t(!comparison?.replay && comparison?.id === item.request_id ? 'reviewDesk.again' : 'reviewDesk.compare') }}
         </n-button>
         <template v-if="comparison?.id === item.request_id">
-          <ChangeReplay v-if="comparison.replay && item.impact" :comparison="comparison.data" :impact="comparison.data.impact ?? item.impact" />
+          <ChangeReplay v-if="comparison.replay && item.impact" :project="project" :base="item.proposal.base"
+            :comparison="comparison.data" :impact="comparison.data.impact ?? item.impact" />
           <ChangeComparison v-else :comparison="comparison.data" :path="item.proposal.path" />
         </template>
         <n-button v-if="item.has_backup" size="small" :disabled="busy" @click="showOriginal(item)">

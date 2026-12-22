@@ -119,6 +119,13 @@ const jaJP = {
     stale: '原稿が変更されたか位置を特定できません。更新して再検索してください。',
   },
   reviewDesk: {
+    linkedContext: '原稿の関連情報・確認用',
+    branch: '分岐',
+    outgoing: '選択肢と移動先',
+    lineCues: '演出',
+    lineActions: 'ゲーム動作',
+    sceneRules: 'シーンの規則',
+    baseNotes: '端末内の原稿メモ',
     native: '内蔵ディレクター',
     duplicate: '「{path}」の提案は一度に一件だけ選択できます。',
     selectionCount: '全ページの選択数 {count} / {limit} 件',

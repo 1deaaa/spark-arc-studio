@@ -6,7 +6,7 @@ import { fetchStoryFile, saveStory, getProjectWorkspaceMode } from '@/services/a
 import { useProjectStore } from './projectStore';
 import bus from '@/eventBus';
 import { parseArc, serializeToArc, type ActValue, type ArcDialogueNode, type ArcOptionNode, type ArcScene } from '@/services/arcParser';
-import { buildCreativeCacheKey, isCreativeCacheEqual, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
+import { buildCreativeCacheKey, isCreativeCacheEqual, loadCreativeCache, saveCreativeCache, storyPersistKey } from '@/utils/creativeLocalCache';
 import { createAutoSaveScheduler, type AutoSaveScheduler } from '@/utils/autoSaveScheduler';
 import { parseNovelDocument, serializeNovelDocument } from '@/utils/novelDocument';
 
@@ -139,10 +139,6 @@ function normalizeStoryResponse(filePath: string, data: unknown): StoryCacheSnap
     fileFormat: 'arc',
     scriptData: assignSceneClientIds(parseArc(arcText)),
   };
-}
-
-function storyPersistKey(projectName: string, filePath: string): string {
-  return JSON.stringify([getUserId(), projectName, filePath]);
 }
 
 function getStorySaveScheduler(key: string): AutoSaveScheduler<StorySavePayload> {

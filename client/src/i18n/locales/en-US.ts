@@ -119,6 +119,13 @@ const enUS = {
     stale: 'The text changed or could not be located. Refresh and search again.',
   },
   reviewDesk: {
+    linkedContext: 'Original context · reference only',
+    branch: 'Branch',
+    outgoing: 'Choices and jumps',
+    lineCues: 'Presentation',
+    lineActions: 'Game actions',
+    sceneRules: 'Scene rules',
+    baseNotes: 'Local notes on the original',
     native: 'Built-in director',
     duplicate: 'Select just one proposal for {path} per batch.',
     selectionCount: 'Selected across pages · {count} / {limit}',

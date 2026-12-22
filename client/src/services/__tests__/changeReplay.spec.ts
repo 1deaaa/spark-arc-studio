@@ -35,9 +35,21 @@ const entries = [
 it('按位置进入重复台词的正确分支，跨场跳转，绕过自环，标记不可达台词', () => {
   const plan = planChangeReplay(data, entries)!;
   expect(plan.changes.map(c => c.steps?.())).toEqual([[1], undefined, [1, null]]);
+  expect(plan.changes[0].cursor).toEqual({ scene: 0, frames: [{ index: 0 }, { index: 0, via: 1 }] });
+  expect(plan.changes[0].next).toBe('终');
+  expect(plan.changes[1].cursor).toBeUndefined();
   const run = inspectReplay(plan.scenes, plan.changes[2].steps!());
   expect(run?.choices).toEqual(['前进']);
   expect(run?.history.map(step => step.position.node.txt)).toEqual(['起点', '新台词', '终点']);
+});
+
+it('改句只关联所在场的条件、本句演出和动作', () => {
+  const text = '# 门口\n@meta conditions:{"key":true}\n[旁白]\n开门\n@show bg:night\n@act unlock:gate\n[旁白]\n进门\n@act sound:bell';
+  const plan = planChangeReplay({ ...data, original: text, candidate: text.replace('开门', '推门') },
+    [{ scene: '门口', line: 4, choices: [] }])!;
+  expect(plan.changes[0]).toMatchObject({
+    rules: [['conditions', { key: true }]], cues: [['bg', 'night']], actions: [['unlock', 'gate']],
+  });
 });
 
 it('仅采纳一行时只回放该行，过期或不匹配的路径拒绝定位', () => {
