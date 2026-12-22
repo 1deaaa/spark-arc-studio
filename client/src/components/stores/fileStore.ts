@@ -1,3 +1,4 @@
+import { lastChapter } from '@/utils/novelResume';
 import { defineStore } from 'pinia';
 import { fetchStoryFile, fetchFileTree, createFileOrFolder, deleteFileOrFolder, renameFileOrFolder } from '@/services/api';
 import { useProjectStore } from './projectStore';
@@ -14,6 +15,7 @@ type FileTreeNode = StoryFileTreeNode;
 let fileTreeRequestSeq = 0;
 
 type FileStoreState = {
+  confirmedTree: { owner: string | null; project: string; format: 'arc' | 'novel' } | null;
   recovery: { owner: string | null; project: string; receipt: RenameReceipt | null } | null;
   fileTree: FileTreeNode[];
   selectedFile: FileTreeNode | null;
@@ -29,6 +31,7 @@ function getErrorMessage(error: unknown): string {
 
 export const useFileStore = defineStore('file', {
   state: (): FileStoreState => ({
+    confirmedTree: null,
     recovery: null,
     fileTree: [],
     selectedFile: null,
@@ -99,8 +102,25 @@ export const useFileStore = defineStore('file', {
       }
       this.selectedFile = item;
     },
+    resetProjectTree() {
+      ++fileTreeRequestSeq;
+      this.confirmedTree = null;
+      this.recovery = null;
+      this.fileTree = [];
+      this.selectedFile = null;
+      this.clearSelection();
+    },
+    resumeChapter(project: string) {
+      const tree = this.confirmedTree;
+      if (!tree || tree.project !== project || tree.owner !== getUserId() || tree.format !== 'novel'
+          || this.recovery || useProjectStore().currentProject !== project) return null;
+      const path = lastChapter(project);
+      const item = path && findByPath(this.fileTree, path);
+      return item && item.type === 'story' ? item : null;
+    },
     async loadFileTree(projectName: string, format: string | null = null) {
       const requestId = ++fileTreeRequestSeq;
+      this.confirmedTree = null;
       const owner = getUserId();
       try {
         const normalizedFormat: 'arc' | 'novel' = format === 'novel'
@@ -134,6 +154,7 @@ export const useFileStore = defineStore('file', {
           return;
         }
 
+        this.confirmedTree = { owner, project: projectName, format: normalizedFormat };
         this.recovery = null;
 
         // 3. 对比差异 (SWR 策略)：仅在确实有变动时更新 State 并重新写入缓存，避免 DOM 震荡

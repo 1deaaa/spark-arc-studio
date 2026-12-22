@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
     fileTree: [],
     selectedFile: null,
     loadFileTree: vi.fn(),
+    resetProjectTree: vi.fn(),
   },
   characterStore: {
     list: [],

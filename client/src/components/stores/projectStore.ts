@@ -215,6 +215,7 @@ export const useProjectStore = defineStore('project', {
       this.pendingStructureAdoption = null;
 
       const fileStore = useFileStore();
+      fileStore.resetProjectTree();
       const chrStore = useCharacterStore();
       const blueprintStore = useBlueprintStore();
       if (this._currentProject) {
@@ -235,8 +236,6 @@ export const useProjectStore = defineStore('project', {
         void this.refreshCurrentProjectInspiration(this._currentProject);
       } else {
         // 没有项目时清空文件树和蓝图
-        fileStore.fileTree = [];
-        fileStore.selectedFile = null;
         chrStore.load(null);
         blueprintStore.loadBlueprint(null);
       }
@@ -389,8 +388,7 @@ export const useProjectStore = defineStore('project', {
       sceneStore.lastScriptwriterThought = '';
 
       const fileStore = useFileStore();
-      fileStore.fileTree = [];
-      fileStore.selectedFile = null;
+      fileStore.resetProjectTree();
 
       const chrStore = useCharacterStore();
       chrStore.list = [];

@@ -58,6 +58,8 @@ const koKR = {
     add: '메모 추가',
   },
   novelSearch: {
+    resume: "이어서 쓰기",
+    chooseChapter: "장을 선택하거나 새로 만드세요. 이전 내용을 먼저 검색할 수도 있습니다.",
     open: '본문 검색',
     hint: '저장된 소설 본문에서 찾기',
     find: '검색',

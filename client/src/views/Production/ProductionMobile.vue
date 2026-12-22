@@ -352,7 +352,7 @@ async function loadFiles() {
   if (!projectId.value) return;
   loading.value = true;
   try {
-    await fileStore.loadFileTree(projectId.value);
+    await fileStore.loadFileTree(projectId.value, workspaceMode.value);
   } finally {
     loading.value = false;
   }
@@ -361,7 +361,7 @@ async function loadFiles() {
 async function handleFileChange(val: string | null) {
   if (!val || !projectId.value) return;
   await fileStore.setCurrentFile(projectId.value, val);
-  selectedFilePath.value = val;
+  if (fileStore.selectedFile?.path === val) selectedFilePath.value = val;
 }
 
 function currentParentDir() {
@@ -437,23 +437,36 @@ function syncSceneMeta() {
   });
 }
 
+async function openConfirmedChapter() {
+  const project = projectId.value;
+  const tree = fileStore.confirmedTree;
+  if (!project || tree?.project !== project || tree.format !== (isNovelMode.value ? 'novel' : 'arc')) return;
+  if (fileStore.selectedFile?.type === 'story') {
+    selectedFilePath.value = fileStore.selectedFile.path;
+    return;
+  }
+  const recent = isNovelMode.value && fileStore.resumeChapter(project);
+  if (recent) {
+    await fileStore.setCurrentFile(project, recent.path, true);
+  } else if (storyOptions.value[0]?.value) {
+    await handleFileChange(storyOptions.value[0].value);
+  }
+}
+
 onMounted(async () => {
   bus.emit('mobile-flow-immersive', true);
   await loadFiles();
-  if (fileStore.selectedFile?.path) {
-    selectedFilePath.value = fileStore.selectedFile.path;
-  } else if (storyOptions.value[0]?.value) {
-    selectedFilePath.value = storyOptions.value[0].value;
-    await handleFileChange(selectedFilePath.value);
-  }
 });
 
-watch(projectId, async () => {
+watch([projectId, workspaceMode], async () => {
+  selectedFilePath.value = '';
   await loadFiles();
 });
-
+watch(() => fileStore.confirmedTree, (tree) => {
+  if (tree && !selectedFilePath.value) void openConfirmedChapter();
+});
 watch(() => fileStore.selectedFile?.path, (val) => {
-  if (val) selectedFilePath.value = val;
+  selectedFilePath.value = val || '';
 });
 
 watch(currentScene, () => {

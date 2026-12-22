@@ -58,6 +58,8 @@ const jaJP = {
     add: 'メモを追加',
   },
   novelSearch: {
+    resume: "続きを書く",
+    chooseChapter: "章を選ぶか新しく作成してください。先に前の章を検索することもできます。",
     open: '本文検索',
     hint: '保存済みの小説本文を検索',
     find: '検索',

@@ -58,6 +58,8 @@ const enUS = {
     add: 'Annotate',
   },
   novelSearch: {
+    resume: "Continue writing",
+    chooseChapter: "Choose or create a chapter to write, or search earlier chapters.",
     open: 'Find in novel',
     hint: 'Search saved novel text',
     find: 'Find',

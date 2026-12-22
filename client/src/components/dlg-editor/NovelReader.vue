@@ -13,7 +13,7 @@
         >
           <div class="novel-editor-tools">
             <NovelSearch :editor="editorRef" :frame="frameRef" />
-            <n-popover trigger="click" placement="bottom-end" :show-arrow="false">
+            <n-popover v-if="sceneStore.currentFilePath" trigger="click" placement="bottom-end" :show-arrow="false">
               <template #trigger>
                 <n-tooltip trigger="hover">
                   <template #trigger>
@@ -42,7 +42,15 @@
 
 {{ t('components.novelEditor.placeholderLine2') }}
           </div>
+          <div v-if="!sceneStore.currentFilePath" class="novel-start">
+            <template v-if="recent">
+              <strong>{{ recent.path }}</strong>
+              <n-button type="primary" :loading="opening" @click="resume">{{ t('novelSearch.resume') }}</n-button>
+            </template>
+            <p v-else>{{ t('novelSearch.chooseChapter') }}</p>
+          </div>
           <div
+            v-show="sceneStore.currentFilePath"
             ref="editorRef"
             class="reader-editor"
             contenteditable="true"
@@ -69,12 +77,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, nextTick, onBeforeUnmount } from 'vue';
+import { computed, ref, watch, onMounted, nextTick, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NButton, NIcon, NInput, NPopover, NTooltip } from 'naive-ui';
 import { ChevronLeft, ChevronRight, NotebookPen } from '@lucide/vue';
 import NovelSearch from './NovelSearch.vue';
 import NovelBackdrop from '@/components/player/shared/NovelBackdrop.vue';
+import { useProjectStore } from '@/components/stores/projectStore';
+import { useFileStore } from '@/components/stores/fileStore';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import { useMobile } from '@/composables/useMobile';
 
@@ -88,6 +98,27 @@ const props = defineProps({
 });
 
 const sceneStore = useSceneStore();
+const files = useFileStore();
+const projects = useProjectStore();
+const opening = ref(false);
+const recent = computed(() => sceneStore.currentFilePath ? null : files.resumeChapter(projects.currentProject || ''));
+
+async function resume() {
+  const project = projects.currentProject;
+  const target = project && files.resumeChapter(project);
+  if (!project || !target || opening.value || sceneStore.currentFilePath) return;
+  opening.value = true;
+  try {
+    await files.setCurrentFile(project, target.path, true);
+    await nextTick();
+    if (projects.currentProject === project && sceneStore.currentFilePath === target.path) {
+      editorRef.value?.focus();
+    }
+  } finally {
+    opening.value = false;
+  }
+}
+
 const editorRef = ref<HTMLDivElement | null>(null);
 const frameRef = ref<HTMLDivElement | null>(null);
 const currentPage = ref(0);
@@ -226,6 +257,16 @@ onBeforeUnmount(() => {
 <style scoped>
 .novel-reader {
   height: 100%;
+}
+
+.novel-start {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 16px;
+  height: 100%;
+  overflow-wrap: anywhere;
+  color: var(--spark-text);
 }
 
 .reader-stage {

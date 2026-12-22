@@ -58,6 +58,8 @@ const zhCN = {
     add: '标注',
   },
   novelSearch: {
+    resume: "继续写",
+    chooseChapter: "选择或新建一个章节开始写作，也可以先查前文。",
     open: '查前文',
     hint: '在已保存的小说正文中查找',
     find: '查找',

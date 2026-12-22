@@ -1,3 +1,4 @@
+import { rememberChapter } from '@/utils/novelResume';
 import type { ArcIssue } from '@/services/aiContracts';
 import { getUserId } from '@/services/apiClient';
 import { defineStore } from 'pinia';
@@ -459,7 +460,9 @@ export const useSceneStore = defineStore('scene', {
     async loadWorkspaceMode(projectName: string) {
       if (!projectName) return;
       try {
+        const owner = getUserId();
         const mode = await getProjectWorkspaceMode(projectName);
+        if (owner !== getUserId() || useProjectStore().currentProject !== projectName) return;
         if (this.workspaceMode !== mode) {
           this.resetForWorkspaceMode(mode);
         } else {
@@ -621,6 +624,7 @@ export const useSceneStore = defineStore('scene', {
         if (this.currentFilePath !== filePath || !isCreativeCacheEqual(localSnapshot, remoteSnapshot)) {
           this._applyStorySnapshot(remoteSnapshot);
         }
+        if (remoteSnapshot.fileFormat === 'novel') rememberChapter(requestedProject, filePath);
         saveCreativeCache(cacheKey, remoteSnapshot);
         this._resetStoryHistory();
       } catch (error: unknown) {
