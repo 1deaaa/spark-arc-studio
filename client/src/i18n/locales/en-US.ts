@@ -30,6 +30,12 @@ const enUS = {
     failed: 'Check the original files, encoding and archive size.',
   },
   notes: {
+    overview: 'Characters and clues',
+    guide: 'Manual notes through this chapter, in reading order. Tag appearances in search with the same character name. Opening a passage checks its revision.',
+    skipped: 'Check {count} notes with missing or ambiguous chapters in My notes.',
+    cast: 'In this chapter',
+    previous: 'Previous appearance',
+    clues: 'Open clues',
     title: 'My notes',
     cancel: 'Cancel',
     search: 'Back to search',

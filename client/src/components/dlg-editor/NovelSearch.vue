@@ -3,6 +3,17 @@
     <template #icon><n-icon :component="Search" /></template>
     {{ t('novelSearch.open') }}
   </n-button>
+  <n-button size="small" quaternary circle :disabled="!project" :aria-label="t('notes.overview')" @click="overview = true">
+    <template #icon><n-icon :component="Users" /></template>
+  </n-button>
+  <n-drawer :show="overview" width="min(92vw, 390px)" @update:show="show => { if (!opening) overview = show; }"
+    @after-leave="focusMatch">
+    <n-drawer-content :title="t('notes.overview')" closable>
+      <p v-if="error" role="alert">{{ t(error) }}</p>
+      <NovelContinuity v-if="project && overview" :key="project" :project="project"
+        :chapter="scene.currentFilePath" :disabled="opening" @open="openHit" />
+    </n-drawer-content>
+  </n-drawer>
   <n-modal :show="visible" @update:show="show => { if (!editing && !opening) visible = show; }"
     :auto-focus="false" @after-leave="focusMatch">
     <n-card class="lookup" :title="t('novelSearch.open')" role="dialog" aria-modal="true">
@@ -45,8 +56,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Search } from '@lucide/vue';
-import { NButton, NCard, NIcon, NInput, NModal, NSpace } from 'naive-ui';
+import { Search, Users } from '@lucide/vue';
+import { NButton, NCard, NDrawer, NDrawerContent, NIcon, NInput, NModal, NSpace } from 'naive-ui';
+import NovelContinuity from './NovelContinuity.vue';
 import NovelNotes from './NovelNotes.vue';
 import { useProjectStore } from '../stores/projectStore';
 import { useSceneStore } from '../stores/sceneStore';
@@ -60,6 +72,8 @@ const files = useFileStore();
 const scene = useSceneStore();
 const project = computed(() => projects.currentProject);
 const visible = ref(false);
+const overview = ref(false);
+watch(overview, () => { error.value = ''; });
 const notes = ref<InstanceType<typeof NovelNotes>>();
 const mode = ref<'search' | 'pick' | 'edit' | 'list'>('search');
 const searching = computed(() => mode.value === 'search' || mode.value === 'pick');
@@ -88,7 +102,7 @@ watch(project, () => {
   reset();
   query.value = '';
   target = undefined;
-  visible.value = false;
+  overview.value = visible.value = false;
 });
 onBeforeUnmount(reset);
 
@@ -131,16 +145,16 @@ async function openHit(hit: NovelHit) {
       error.value = 'novelSearch.unsaved';
       return;
     }
-    if (name !== project.value || !visible.value) return;
+    if (name !== project.value || (!visible.value && !overview.value)) return;
     await files.setCurrentFile(name, hit.display_path, true);
     await nextTick();
-    if (name !== project.value || !visible.value) return;
+    if (name !== project.value || (!visible.value && !overview.value)) return;
     if (!matchRange(hit)) {
       error.value = 'novelSearch.stale';
       return;
     }
     target = hit;
-    visible.value = false;
+    overview.value = visible.value = false;
   } catch {
     if (name === project.value) error.value = 'novelSearch.stale';
   } finally {
