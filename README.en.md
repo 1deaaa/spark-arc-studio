@@ -4,6 +4,15 @@
 
 [Play Fog Harbor · Build an offline demo · Contribute a route](client/src/examples/fog-harbor/README.md) · [External agents](docs/project/cli.zh-CN.md) · [Unity and Godot sample](presenter/Portable/README.md) · [Roadmap](docs/project/sparkarc-roadmap.zh-CN.md)
 
+**How does Nanxing know the password?** Try changing one line in Fog Harbor. On route A she hears the letter read aloud. On B2 she never hears it. Compare the evidence, restore the line and replay the gate scene.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/project/media/fog-routes.png">
+  <img src="docs/project/media/fog-replay.gif" width="760" alt="Offline demo recording in Chinese">
+</picture>
+
+Offline demo recording in Chinese · [Still image](docs/project/media/fog-routes.png) · [Reproduce and report a problem](client/src/examples/fog-harbor/README.md#report)
+
 `cd client` → `npm ci` → `npm run build:demo` → `dist-demo/fog-harbor.html`
 
 **SparkArc Studio** is a **multi-agent autonomous creative pipeline**: it **compiles** sparks of inspiration into complete, runnable story worlds — novels and scripts, driving web performances and Unity engine performances.

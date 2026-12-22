@@ -4,6 +4,15 @@
 
 [雾港来信を遊ぶ · オフライン版を作成 · ルートを追加](client/src/examples/fog-harbor/README.md) · [外部エージェント](docs/project/cli.zh-CN.md) · [Unity と Godot のサンプル](presenter/Portable/README.md) · [ロードマップ](docs/project/sparkarc-roadmap.zh-CN.md)
 
+**合言葉を聞いていない南星が、なぜそれを言えるのか？** 『雾港来信』で台詞を一つ変えてみましょう。A では南星の前で手紙を開き、B2 では一人で読みます。根拠を見比べて台詞を戻し、塔の門から再生できます。
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/project/media/fog-routes.png">
+  <img src="docs/project/media/fog-replay.gif" width="760" alt="オフライン教材の実演（中国語）">
+</picture>
+
+オフライン教材の実演（中国語） · [静止画](docs/project/media/fog-routes.png) · [再現手順と不具合報告](client/src/examples/fog-harbor/README.md#report)
+
 `cd client` → `npm ci` → `npm run build:demo` → `dist-demo/fog-harbor.html`
 
 **SparkArc Studio** は、マルチエージェント（Agent）による自律型クリエイティブパイプラインです：ひらめきの火花を、完成した「動く物語世界」へ**コンパイル**します——小説・脚本の執筆から、Web 演出 / Unity エンジン演出の駆動までを一気通貫で実現します。

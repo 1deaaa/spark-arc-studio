@@ -35,6 +35,17 @@ npm run build:demo
 
 教学副本只绑定清单里的一个汇合句。对白不允许改变 ARC 的场景、说话人或动作。作者仍需自行判断改写的剧情是否合理。
 
+<a id="report"></a>
+
+## 报告一次可复现的差异
+
+[首页实录](../../../../docs/project/media/fog-replay.gif)展示 B2 首次经过塔门的改句和恢复。[静态图](../../../../docs/project/media/fog-routes.png)列出四条路线、五次访问。教学故障由「试放一句需要口令的台词」触发。恢复原句后，若仍显示冲突，可按仓库 Issues 中的 [Bug report](../../../../.github/ISSUE_TEMPLATE/bug_report.yml) 提交以下信息。
+
+- 写明构建版本、浏览器、界面语言和教学包类型。选择 Frontend UI。
+- 写出操作顺序、访问编号（例如 `fog.password/B2/1`）、预期和实际结果。注明刷新后是否仍能复现，以及是否允许本地存储。
+- 只附公开示例的复现信息。不要上传个人项目、登录信息或原始请求日志。
+- 对照[网页回归测试](../../views/Player/__tests__/FogHarbor.spec.ts)和[离线评测](../../../../server/test/commands/test_bench.py)。如能运行命令，可补充失败用例名与阶段。
+
 ## 贡献一条回归路线
 
 先读 [story.arc](story.arc)。例如复制 B2，将 id 换为一个新编号，在收好船票前再选一次「再看一眼船票」，将 visits（塔门访问次数）从 2 调整到 3。检查结局、角色知情、钥匙和开灯次数，避免修改原路线。需要新增场景、动作或事实时同步维护 [manifest.json](manifest.json) 和版本。仅使用有明确再分发许可的素材。

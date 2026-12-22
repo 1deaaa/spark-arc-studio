@@ -4,6 +4,15 @@
 
 [试玩《雾港来信》 · 构建免登录离线包 · 贡献一条路线](client/src/examples/fog-harbor/README.md) · [外部 Agent 接入](docs/project/cli.zh-CN.md) · [Unity 与 Godot 样例](presenter/Portable/README.md) · [路线图](docs/project/sparkarc-roadmap.zh-CN.md)
 
+**南星没听过口令，为什么能说出来？** 在《雾港来信》里试改一句对白。A 线当众拆信，B2 线独自读信。对照两条路线的证据，恢复这句对白，再从塔门重放。
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/project/media/fog-routes.png">
+  <img src="docs/project/media/fog-replay.gif" width="760" alt="离线教学版实录，中文剧情">
+</picture>
+
+离线教学版实录，中文剧情 · [静态对照图](docs/project/media/fog-routes.png) · [复现与报告问题](client/src/examples/fog-harbor/README.md#report)
+
 `cd client` → `npm ci` → `npm run build:demo` → `dist-demo/fog-harbor.html`
 
 **引火 AI 创作台（SparkArc Studio）** 是开源的叙事创作工作台。你可以写长篇小说、编排互动剧本、在网页上试玩，也可以通过 [Unity SDK](presenter/UnitySDK/README.md) 把剧情带进游戏。

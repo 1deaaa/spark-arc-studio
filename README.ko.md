@@ -4,6 +4,15 @@
 
 [雾港来信 체험 · 오프라인 데모 빌드 · 경로 기여](client/src/examples/fog-harbor/README.md) · [외부 에이전트](docs/project/cli.zh-CN.md) · [Unity 및 Godot 예제](presenter/Portable/README.md) · [로드맵](docs/project/sparkarc-roadmap.zh-CN.md)
 
+**암호를 듣지 못한 난싱이 어떻게 암호를 알까요?** 《雾港来信》에서 대사 한 줄을 바꿔 보세요. A에서는 난싱 앞에서 편지를 열고 B2에서는 혼자 읽습니다. 두 경로의 근거를 비교하고 원래 대사를 복원한 뒤 탑 문에서 다시 재생해 보세요.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/project/media/fog-routes.png">
+  <img src="docs/project/media/fog-replay.gif" width="760" alt="오프라인 체험판 녹화 영상(중국어)">
+</picture>
+
+오프라인 체험판 녹화 영상(중국어) · [정지 화면](docs/project/media/fog-routes.png) · [재현 및 문제 제보](client/src/examples/fog-harbor/README.md#report)
+
 `cd client` → `npm ci` → `npm run build:demo` → `dist-demo/fog-harbor.html`
 
 **SparkArc Studio**는 **다중 Agent 자율형 크리에이티브 파이프라인**입니다. 영감의 불꽃을 완성된 동작하는 이야기 세계로 **컴파일**합니다——소설과 각본을 창작하고, WEB 공연 / Unity 엔진 공연을 구동합니다.
