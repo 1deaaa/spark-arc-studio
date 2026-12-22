@@ -617,7 +617,8 @@ export const useSceneStore = defineStore('scene', {
         else storyBases.delete(key);
         lastPersistedStoryPayload.set(key, remote);
         const localSnapshot = buildStorySnapshot(filePath, this);
-        if (!isCreativeCacheEqual(localSnapshot, remoteSnapshot)) {
+        // 同文改名、空白章切换也必须切换保存目标。快照比较中的路径已是请求路径。
+        if (this.currentFilePath !== filePath || !isCreativeCacheEqual(localSnapshot, remoteSnapshot)) {
           this._applyStorySnapshot(remoteSnapshot);
         }
         saveCreativeCache(cacheKey, remoteSnapshot);

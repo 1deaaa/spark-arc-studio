@@ -25,11 +25,13 @@ def test_story_file_tree_keeps_empty_folder_when_format_filtered(monkeypatch, tm
         )
     )
 
+    assert len(bytes.fromhex(result[0]["revision"])) == 32
     assert result == [
         {
             "name": "一 · 空分卷",
             "type": "folder",
             "path": "一 · 空分卷",
+            "revision": result[0]["revision"],
             "children": [],
         }
     ]

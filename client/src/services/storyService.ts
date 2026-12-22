@@ -294,11 +294,12 @@ export async function deleteFileOrFolder(projectName: string, path: string): Pro
   return await response.json() as StoryMutationResult;
 }
 
-export async function renameFileOrFolder(projectName: string, oldPath: string, newPath: string): Promise<StoryMutationResult> {
+export async function renameFileOrFolder(projectName: string, oldPath: string, newPath: string,
+  operation: { type: StoryFileTreeNode['type']; expectedRevision: string; requestId: string }): Promise<StoryMutationResult> {
   const response = await fetchWithAuth('/api/file-operations/rename', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ projectName, oldPath, newPath }),
+    body: JSON.stringify({ projectName, oldPath, newPath, ...operation }),
   });
   if (!response.ok) {
     const result = await response.json() as StoryMutationResult;

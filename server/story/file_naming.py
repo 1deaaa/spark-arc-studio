@@ -572,18 +572,21 @@ def locked_story_order(order_path: str):
         yield data
 
 
-def rewrite_stories_order_names(value: object, rename_map: dict[str, str]) -> object:
-    """递归同步目录重命名对 stories_order.json 中名称引用的影响。"""
-    if isinstance(value, list):
-        return [rewrite_stories_order_names(item, rename_map) for item in value]
-    if isinstance(value, dict):
-        return {
-            rename_map.get(str(key), key): rewrite_stories_order_names(item, rename_map)
-            for key, item in value.items()
-        }
-    if isinstance(value, str):
-        return rename_map.get(value, value)
-    return value
+def rewrite_stories_order_names(value: dict, rename_map: dict[str, str], parent: str = "") -> dict:
+    """只重写指定父目录的子项和这些子项的后代路径，保留其他分卷中的同名目录。"""
+    result = {}
+    for key, names in value.items():
+        path = key.replace("\\", "/")
+        if path == parent and isinstance(names, list):
+            names = [rename_map.get(name, name) for name in names]
+        prefix = parent + "/" if parent else ""
+        if path.startswith(prefix) and path != parent:
+            child, separator, tail = path[len(prefix):].partition("/")
+            path = prefix + rename_map.get(child, child) + separator + tail
+        if path in result:
+            raise StoryRenameConflictError("顺序清单中存在重名目录")
+        result[path] = names
+    return result
 
 
 def write_stories_order_atomic(order_path: str, data: dict) -> None:
@@ -875,8 +878,12 @@ def batch_rename_story_directories_with_order(
 ) -> list[tuple[str, str]]:
     """事务性重命名章节/分卷目录并同步 stories_order.json。"""
     with locked_story_order(order_path) as current:
-        order_data = rewrite_stories_order_names(current, order_rename_map)
         normalized = _normalize_rename_pairs(rename_pairs, root_path=stories_path, expect_directory=True)
+        parents = {os.path.dirname(source) for source, _ in normalized}
+        if len(parents) > 1:
+            raise StoryRenameConflictError("同一批目录改名必须在同一个父目录内")
+        parent = os.path.relpath(next(iter(parents), stories_path), stories_path).replace(os.sep, "/")
+        order_data = rewrite_stories_order_names(current, order_rename_map, "" if parent == "." else parent)
         return _transactional_rename_paths(normalized, stories_path=stories_path, expect_directory=True, order_update=(order_path, order_data))
 
 

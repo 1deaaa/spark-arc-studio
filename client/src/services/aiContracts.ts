@@ -5,6 +5,7 @@ export type JsonObject = Record<string, unknown>;
 export type StoryFormat = 'arc' | 'novel';
 
 export type StoryFileTreeNode = {
+  revision?: string;
   name: string;
   type: 'folder' | 'story';
   path: string;

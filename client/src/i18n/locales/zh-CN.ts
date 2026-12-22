@@ -173,6 +173,11 @@ const zhCN = {
     restored: '已恢复原名，请重新打开稿件。',
     committed: '已核对提交，新名称已保留。',
   },
+  storyRename: {
+    title: '稿件改名',
+    name: '给「{name}」输入新名称',
+    check: '请核对草稿、目录和同名文件。若改名已经完成，请重新打开新文件。',
+  },
   storyConflict: {
     protected: '第 {line} 行的 ARC 指令无法安全回写。已只读打开原稿，请在源文件中核对后重新打开。',
     title: '文件已变更',

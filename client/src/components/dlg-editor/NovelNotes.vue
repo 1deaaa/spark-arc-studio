@@ -46,6 +46,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NButton, NCheckbox, NInput, NSelect, NSpace } from 'naive-ui';
+import { newRequestId } from '@/utils/requestId';
 import { readNotes, writeNote, type NovelHit, type NovelNote, type NoteKind } from '@/services/novelSearch';
 
 const props = defineProps<{ project: string; chapter: string | null; disabled: boolean }>();
@@ -95,9 +96,7 @@ function select(hit: NovelHit) {
     draft.value.hit = hit;
     picking.value = false;
   } else {
-    // 局域网 HTTP 下也可生成随机编号，同一草稿重试保留编号。
-    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-    draft.value = { id, version: 0, hit, kind: 'comment', text: '', resolved: false };
+    draft.value = { id: newRequestId(), version: 0, hit, kind: 'comment', text: '', resolved: false };
   }
   bind = true;
   error.value = '';

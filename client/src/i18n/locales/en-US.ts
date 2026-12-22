@@ -173,6 +173,11 @@ const enUS = {
     restored: 'Original names restored. Reopen the manuscript.',
     committed: 'Rename verified. New names retained.',
   },
+  storyRename: {
+    title: 'Rename',
+    name: 'Enter a new name for “{name}”',
+    check: 'Check your draft, folder and any name conflicts. If the rename succeeded, reopen the renamed file.',
+  },
   storyConflict: {
     protected: 'The ARC directive on line {line} cannot be saved safely. This draft is read-only. Check the source file and reopen it.',
     title: 'File changed',

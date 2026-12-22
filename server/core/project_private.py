@@ -7,7 +7,7 @@ from typing import Literal
 from core.utils import get_project_path, get_user_projects_root
 
 
-def private_folder(user: str, project: str, domain: Literal["changes", "notes"]) -> Path:
+def private_folder(user: str, project: str, domain: Literal["changes", "notes", "renames"]) -> Path:
     root = Path(get_project_path(user, project))
     if not root.is_dir() or root.resolve() != root.absolute():
         raise LookupError("项目不存在")

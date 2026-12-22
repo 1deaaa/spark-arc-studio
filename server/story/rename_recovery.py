@@ -37,7 +37,7 @@ def _digest(value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
-def _identity(path: Path) -> str:
+def rename_identity(path: Path) -> str:
     info = path.stat()
     if not info.st_ino or path.resolve() != path.absolute():
         raise RecoveryConflict("无法确定稿件身份")
@@ -57,7 +57,7 @@ def _location(root: Path) -> Path | None:
     if not root.is_relative_to(data):
         return None
     # 日志独立于作品导出，项目或正文目录被重建后旧日志不再生效。
-    key = _digest([root.relative_to(data).as_posix(), _identity(root.parent), _identity(root),
+    key = _digest([root.relative_to(data).as_posix(), rename_identity(root.parent), rename_identity(root),
                    getattr(root.parent.stat(), "st_birthtime_ns", None), getattr(root.stat(), "st_birthtime_ns", None)])
     return data / ".recovery" / "rename" / (key + ".json")
 
@@ -91,7 +91,7 @@ def record_moves(stories_path: str | None, plan: list[tuple[str, str, str]], ord
             yield None
             return
         moves = [Move(source=_relative(root, source), target=_relative(root, target),
-                      temporary=_relative(root, temporary), identity=_identity(Path(source)))
+                      temporary=_relative(root, temporary), identity=rename_identity(Path(source)))
                  for source, target, temporary in plan]
         if len({move.identity for move in moves}) != len(moves):
             raise RecoveryConflict("改名计划包含同一文件的多个引用")
@@ -131,7 +131,7 @@ def _locate(root: Path, moves: list[Move]) -> dict[str, str]:
             raise RecoveryConflict("路径不匹配")
         if not os.path.lexists(path):
             continue
-        identity = _identity(path)
+        identity = rename_identity(path)
         move = expected.get(identity)
         if not move or identity in locations or name not in (move.source, move.target, move.temporary):
             raise RecoveryConflict("稿件或目标位置已变化")
@@ -167,7 +167,7 @@ def recover_rename(user: str, project: str, expected: str) -> str:
                 if name != getattr(move, origin):
                     continue
                 target = getattr(move, destination)
-                if _identity(root / name) != move.identity or os.path.lexists(root / target):
+                if rename_identity(root / name) != move.identity or os.path.lexists(root / target):
                     raise RecoveryConflict("恢复期间目标已变化")
                 os.replace(root / name, root / target)
                 locations[move.identity] = target

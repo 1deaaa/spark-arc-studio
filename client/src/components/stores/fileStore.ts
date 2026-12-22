@@ -1,7 +1,9 @@
 import { defineStore } from 'pinia';
-import { fetchFileTree, createFileOrFolder, deleteFileOrFolder, renameFileOrFolder } from '@/services/api';
+import { fetchStoryFile, fetchFileTree, createFileOrFolder, deleteFileOrFolder, renameFileOrFolder } from '@/services/api';
 import { useProjectStore } from './projectStore';
 import { useSceneStore } from './sceneStore';
+import { i18n } from '@/i18n';
+import { newRequestId } from '@/utils/requestId';
 import { getUserId } from '@/services/apiClient';
 import { RenamePending, type RenameReceipt } from '@/services/renameRecovery';
 import bus from '@/eventBus';
@@ -293,33 +295,52 @@ export const useFileStore = defineStore('file', {
         }
       }
     },
-  async renameSelectedFile(opts: Record<string, unknown> = {}) {
-      if (!this.selectedFile) {
-        bus.emit('toast', { type: 'error', message: '请先选择一个作品或章节' });
-        return;
-      }
-  const newName = await new Promise<string | null>((resolve) => bus.emit('prompt', {
-        title: '重命名',
-        message: '请输入新的名称：',
-        resolve: (value: unknown) => resolve(typeof value === 'string' ? value : null),
-        ...opts
-      }));
-      const normalizedNewName = typeof newName === 'string' ? newName : String(newName || '');
-      if (normalizedNewName && normalizedNewName !== this.selectedFile.name) {
-        try {
-          const projectStore = useProjectStore();
-  // 计算新路径：仅替换路径末尾段（兼容 Windows 与 POSIX 分隔符）
-  const rawPath = this.selectedFile.path || this.selectedFile.name;
-  const segments = String(rawPath).split(/[\\/]+/);
-          segments[segments.length - 1] = normalizedNewName;
-      const newPath = segments.join('/');
-      await renameFileOrFolder(projectStore.currentProject, rawPath, newPath);
-          // 刷新树并尝试选中新项
-          await this.loadFileTree(projectStore.currentProject);
-          this.selectedFile = findByPath(this.fileTree, newPath);
-        } catch (error: unknown) {
-          bus.emit('toast', { type: 'error', message: `重命名失败: ${getErrorMessage(error)}` });
+    async renameSelectedFile(opts: Record<string, unknown> = {}) {
+      const selected = this.selectedFile;
+      const projects = useProjectStore();
+      const project = projects.currentProject;
+      if (!selected || !project || this.recovery) return;
+      const owner = getUserId();
+      const scene = useSceneStore();
+      const oldPath = selected.path;
+      const active = scene.currentFilePath;
+      const editing = !!active && (selected.type === 'folder' ? active.startsWith(oldPath + '/') : active === oldPath);
+      const sameProject = () => projects.currentProject === project && owner === getUserId();
+      const valid = () => sameProject() && this.selectedFile === selected && active === scene.currentFilePath;
+      const t = i18n.global.t;
+      try {
+        if (editing && (!await scene.flushStorySave() || !valid())) return;
+        const baseline = editing ? scene.savedStoryRevision() : '';
+        const expectedRevision = selected.type === 'folder' ? selected.revision :
+          editing ? baseline : (await fetchStoryFile(project, oldPath)).revision;
+        if (!valid()) return;
+        if (!expectedRevision || (editing && !baseline)) throw new Error('缺少版本');
+        const name = await new Promise<string | null>(resolve => bus.emit('prompt', {
+          ...opts, title: t('storyRename.title'), message: t('storyRename.name', { name: selected.name }),
+          resolve: (value: unknown) => resolve(typeof value === 'string' ? value.trim() : null),
+        }));
+        if (!name || name === selected.name || !valid()) return;
+        if (editing && scene.savedStoryRevision() !== baseline) throw new Error('草稿已变化');
+        const newPath = oldPath.slice(0, oldPath.lastIndexOf('/') + 1) + name;
+        const result = await renameFileOrFolder(project, oldPath, newPath, {
+          type: selected.type, expectedRevision, requestId: newRequestId(),
+        });
+        if (!sameProject()) return;
+        if (!result.success || typeof result.filename !== 'string') throw new Error('缺少回执');
+        const follow = valid();
+        await this.loadFileTree(project);
+        if (!sameProject() || !follow || scene.currentFilePath !== active || this.recovery) return;
+        if (this.selectedFile && this.selectedFile.path !== oldPath) return;
+        if (editing && active) {
+          if (scene.savedStoryRevision() !== baseline) throw new Error('保留未同步的草稿');
+          await this.setCurrentFile(project, result.filename + active.slice(oldPath.length), true);
+        } else {
+          this.selectedFile = findByPath(this.fileTree, result.filename);
         }
+      } catch {
+        if (!sameProject()) return;
+        bus.emit('toast', { type: 'error', message: t('storyRename.check') });
+        await this.loadFileTree(project);
       }
     },
   },
