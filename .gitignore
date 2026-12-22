@@ -57,6 +57,7 @@ pnpm-debug.log*
 lerna-debug.log*
 dist/
 dist-launcher/
+dist-demo/
 dist-ssr/
 video/
 *.local

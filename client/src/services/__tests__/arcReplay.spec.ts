@@ -27,7 +27,7 @@ describe('雾港来信的跨端路线契约', () => {
     expect(pos.kind).toBe('end');
     expect(choices).toEqual([]);
     expect(lines.join('')).toContain(route.ending);
-    expect(lines.filter(s => s === manifest.exercise.original)).toHaveLength(route.id === 'B2' ? 2 : 1);
+    expect(lines.filter(s => s === manifest.exercise.original)).toHaveLength(route.visits);
     expect(lights).toBe(route.lights);
     expect(facts).toEqual(route.expected);
   });

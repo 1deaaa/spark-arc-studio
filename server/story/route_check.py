@@ -28,6 +28,7 @@ class Scenario(BaseModel):
 class Route(BaseModel):
     id: str
     choices: list[str] = Field(max_length=4096)
+    visits: int = Field(default=1, ge=1, le=4096, strict=True)
     expected: dict[str, StrictBool] = Field(default_factory=dict)
 
 

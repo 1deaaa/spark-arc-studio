@@ -2,6 +2,10 @@
 
 [简体中文](README.md) | [English](README.en.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
+[雾港来信を遊ぶ · オフライン版を作成 · ルートを追加](client/src/examples/fog-harbor/README.md) · [外部エージェント](docs/project/cli.zh-CN.md) · [Unity と Godot のサンプル](presenter/Portable/README.md) · [ロードマップ](docs/project/sparkarc-roadmap.zh-CN.md)
+
+`cd client` → `npm ci` → `npm run build:demo` → `dist-demo/fog-harbor.html`
+
 **SparkArc Studio** は、マルチエージェント（Agent）による自律型クリエイティブパイプラインです：ひらめきの火花を、完成した「動く物語世界」へ**コンパイル**します——小説・脚本の執筆から、Web 演出 / Unity エンジン演出の駆動までを一気通貫で実現します。
 
 本作は、**「インスピレーション → 設定 → テンポ（ビート） → プロット大綱（アウトライン） → 執筆 → 検証 → リリース → 共有 → 演出」** の全ライフサイクルを繋ぎ、クリエイターに強力な生産性ツールスイートを提供します。

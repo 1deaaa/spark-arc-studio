@@ -2,6 +2,10 @@
 
 SparkArc is a large multi-agent creative platform, not a small demo repository. Contributions are welcome, but reviewers will expect changes to respect the existing execution model, streaming boundaries, and shared infrastructure. Please read this guide before opening a pull request.
 
+## First contribution
+
+[Add a Fog Harbor route](../client/src/examples/fog-harbor/README.md) and describe the expected ending, who knows the password, and how often the lamp turns on. Run `npm run build:demo` from client and `python -m pytest test/story_context/test_game_package.py` from server. A model account and a game engine are optional for this check.
+
 ## Start here
 
 Read these documents first:

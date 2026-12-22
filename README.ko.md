@@ -2,6 +2,10 @@
 
 [简体中文](README.md) | [English](README.en.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
+[雾港来信 체험 · 오프라인 데모 빌드 · 경로 기여](client/src/examples/fog-harbor/README.md) · [외부 에이전트](docs/project/cli.zh-CN.md) · [Unity 및 Godot 예제](presenter/Portable/README.md) · [로드맵](docs/project/sparkarc-roadmap.zh-CN.md)
+
+`cd client` → `npm ci` → `npm run build:demo` → `dist-demo/fog-harbor.html`
+
 **SparkArc Studio**는 **다중 Agent 자율형 크리에이티브 파이프라인**입니다. 영감의 불꽃을 완성된 동작하는 이야기 세계로 **컴파일**합니다——소설과 각본을 창작하고, WEB 공연 / Unity 엔진 공연을 구동합니다.
 
 이것은 **영감 → 설정 → 템포(비트) → 프로트 대강(아웃라인) → 집필 → 검증 → 배포 → 공유 → 연출**에 이르는 전 라이프사이클을 관통합니다. 영감과 의사결정은 당신이 맡고, Agent 클러스터가 그것을 완성된 작품 자산으로 만들어 냅니다.

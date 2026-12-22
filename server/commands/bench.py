@@ -63,7 +63,12 @@ def run_bench(args) -> BenchReport:
     files = [(ROOT / filename).read_text(encoding="utf-8")
              for filename in ("manifest.json", "routes.json", "story.arc")]
     scenario = Scenario.model_validate_json(files[0])
-    routes = {item["id"]: Route.model_validate(item) for item in json.loads(files[1])}
+    routes = {}
+    for item in json.loads(files[1]):
+        route = Route.model_validate(item)
+        if route.id in routes or scenario.exercise.requires not in route.expected:
+            raise ValueError("路线编号重复或缺少知情预期")
+        routes[route.id] = route
     source = files[2]
     cases = []
     tp = fp = fn = 0
@@ -82,17 +87,17 @@ def run_bench(args) -> BenchReport:
 
     def evaluate(route_id, variant):
         nonlocal tp, fp, fn
-        expected = variant == "broken" and route_id in {"B2", "C"}
+        expected = variant == "broken" and not routes[route_id].expected[scenario.exercise.requires]
         report = check_route(source, scenario, routes[route_id], revision=scenario.revision, variant=variant)
         actual = any(item.result == "conflict" for item in report.findings)
         tp += int(actual and expected)
         fp += int(actual and not expected)
         fn += int(not actual and expected)
-        return (not report.errors and len(report.findings) == (2 if route_id == "B2" else 1)
+        return (not report.errors and len(report.findings) == routes[route_id].visits
                 and all(item.result == ("conflict" if expected else "valid") for item in report.findings))
 
     for variant in ("source", "broken", "fixed"):
-        for route_id in ("A", "B1", "B2", "C"):
+        for route_id in routes:
             record(f"fog.{route_id}.{variant}", "runtime",
                    lambda key=route_id, mode=variant: evaluate(key, mode))
     record("novel.lossless", "tool", _novel_probe)

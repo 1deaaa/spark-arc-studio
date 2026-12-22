@@ -55,7 +55,7 @@ def test_cli_route_matrix(route, variant, monkeypatch, capsys):
     assert code == (5 if conflict else 0)
     assert not data["errors"]
     assert data["facts"] == route["expected"]
-    assert len(data["findings"]) == (2 if route["id"] == "B2" else 1)
+    assert len(data["findings"]) == route["visits"]
     for visit, item in enumerate(data["findings"], 1):
         assert item["id"] == f"fog.password/{route['id']}/{visit}"
         assert item["result"] == ("conflict" if conflict else "valid")
@@ -65,7 +65,7 @@ def test_missing_evidence_and_broken_target():
     from story.route_check import Route, Scenario, check_route
 
     scenario = Scenario.model_validate({**MANIFEST, "evidence": {}})
-    route = Route.model_validate(ROUTES[2])
+    route = Route.model_validate(next(r for r in ROUTES if r["id"] == "B2"))
     source = (ROOT / MANIFEST["story"]).read_text(encoding="utf-8")
 
     def run(text, version=scenario.revision):

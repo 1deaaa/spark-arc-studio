@@ -2,6 +2,10 @@
 
 [简体中文](README.md) | [English](README.en.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
+[Play Fog Harbor · Build an offline demo · Contribute a route](client/src/examples/fog-harbor/README.md) · [External agents](docs/project/cli.zh-CN.md) · [Unity and Godot sample](presenter/Portable/README.md) · [Roadmap](docs/project/sparkarc-roadmap.zh-CN.md)
+
+`cd client` → `npm ci` → `npm run build:demo` → `dist-demo/fog-harbor.html`
+
 **SparkArc Studio** is a **multi-agent autonomous creative pipeline**: it **compiles** sparks of inspiration into complete, runnable story worlds — novels and scripts, driving web performances and Unity engine performances.
 
 It connects the entire chain of **Inspiration — Lore — Beat — Outline — Writing — Validation — Publishing — Sharing — Performance**: you own the inspiration and the decisions, and the agent cluster turns them into deliverable story assets.

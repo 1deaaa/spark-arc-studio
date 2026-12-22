@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import { exercise, storageKey, readCopy, revision, examine } from '@/examples/fog-harbor/workshop';
+import routes from '@/examples/fog-harbor/routes.json';
 import FogHarbor from '../FogHarbor.vue';
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
@@ -18,10 +19,13 @@ it('修改副本后按路线显示证据，重开保持位置，重置不改原�
   await press('fogHarbor.edit');
   await press('fogHarbor.exercise');
   expect(view.text()).toContain('fog.password/B2/1');
-  expect(view.findAll('.conflict')).toHaveLength(2);
-  expect(view.findAll('.valid')).toHaveLength(2);
+  const rows = view.findAll('.report');
+  expect(rows).toHaveLength(routes.length);
+  for (const [index, route] of routes.entries()) {
+    expect(rows[index].find(route.expected.nanxing ? '.valid' : '.conflict').exists()).toBe(true);
+  }
   await press('fogHarbor.save');
-  await view.findAll('.report button')[2].trigger('click');
+  await rows.find(row => row.text().includes('fog.password/B2/1'))!.get('button').trigger('click');
   expect(view.text()).toContain('保守秘密');
   expect(view.text()).toContain(exercise.replacement);
   view.unmount();

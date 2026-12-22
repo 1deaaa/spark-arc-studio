@@ -53,6 +53,11 @@ jobs:
       - name: Build web client
         run: npm run build
 
+      - name: Build and verify offline story
+        run: |
+          npm run build:demo
+          npm run build:demo -- --text-only
+
       - name: Build launcher
         run: npm run build:launcher
 

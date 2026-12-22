@@ -4,6 +4,19 @@
   "title": "雾港来信",
   "entry": "雾港邮局",
   "license": "CC0-1.0",
+  "origin": "SparkArc 原创，所有文本、插图和教学数据采用本清单许可",
+  "formats": {
+    "story": "ARC",
+    "novel": "Markdown",
+    "backgrounds": "SVG",
+    "routes": "JSON"
+  },
+  "routes": "routes.json",
+  "capabilities": {
+    "required": ["dialogue", "nested_choices", "scene_jump", "repeat_visit"],
+    "optional": ["show.bg", "act.light", "once_key", "local_storage"]
+  },
+  "variants": ["source", "broken", "fixed"],
   "story": "story.arc",
   "novel": "novel.md",
   "backgrounds": {

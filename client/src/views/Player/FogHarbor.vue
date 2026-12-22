@@ -6,6 +6,8 @@ import manifest from '@/examples/fog-harbor/manifest.json';
 import routes from '@/examples/fog-harbor/routes.json';
 
 const { t } = useI18n();
+const images = import.meta.glob<string>('../../examples/fog-harbor/*.svg', { eager: true, query: '?url', import: 'default' });
+const background = images['../../examples/fog-harbor/' + manifest.backgrounds.fog];
 const canSave = ref(true);
 function load() {
   try { return readCopy(localStorage.getItem(storageKey)); }
@@ -58,9 +60,11 @@ async function copy() {
 </script>
 
 <template>
-  <main class="harbor">
+  <main class="harbor" :style="background ? { backgroundImage: `url('${background}')` } : undefined">
     <header>
-      <router-link to="/index">← {{ t('fogHarbor.home') }}</router-link>
+      <slot name="navigation">
+        <router-link to="/index">← {{ t('fogHarbor.home') }}</router-link>
+      </slot>
       <span>{{ t('fogHarbor.title') }}</span>
       <button @click="editing = !editing">{{ t(editing ? 'fogHarbor.close' : 'fogHarbor.edit') }}</button>
     </header>
@@ -112,7 +116,7 @@ async function copy() {
 </template>
 
 <style scoped>
-.harbor { display: block; height: 100dvh; overflow: auto; box-sizing: border-box; background: #102537 url('@/examples/fog-harbor/fog.svg') center / cover; color: #fdf8e8; padding: clamp(14px, 4vw, 48px); }
+.harbor { display: block; height: 100dvh; overflow: auto; box-sizing: border-box; background: #102537 center / cover; color: #fdf8e8; padding: clamp(14px, 4vw, 48px); }
 header, .actions, .report { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 header, .report { justify-content: space-between; }
 header { padding: 12px 18px; background: #0c1d30ba; border-radius: 12px; }
