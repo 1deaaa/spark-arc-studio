@@ -45,3 +45,24 @@ def test_portable_distribution(tmp_path):
     assert invoke(*args, "--variant", "fixed")["data"]["findings"]
     assert invoke("game", "build", "--file", str(sample / "story.arc"), "--output", "bundle.json", "--json")["data"]
     assert (tmp_path / "bundle.json").is_file()
+
+def test_reference_examples_parse_and_match_catalog(capsys):
+    from commands.__main__ import build_parser, main
+    from commands.catalog import PROPOSE
+
+    parser = build_parser()
+    assert main(["reference"]) == 0
+    reference = capsys.readouterr().out
+    for command in COMMANDS.values():
+        args = command.describe()["example_argv"]
+        parsed = parser.parse_args(args)
+        assert parsed.name == command.name and parsed.json
+        assert " ".join(args) in reference
+        if command.mcp_name:
+            assert f"control_{command.mcp_name}" in reference
+        if command == PROPOSE:
+            assert parsed.dry_run
+        if "input" not in command.arguments.model_fields:
+            command.arguments.model_validate({
+                k: vars(parsed)[k] for k in command.arguments.model_fields if k in vars(parsed)
+            })

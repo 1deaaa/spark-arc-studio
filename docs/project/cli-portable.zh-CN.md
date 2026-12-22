@@ -7,7 +7,7 @@
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -I . capabilities
+.\.venv\Scripts\python.exe -I . reference
 .\.venv\Scripts\python.exe -I . bench run --json
 ```
 
@@ -16,9 +16,11 @@ python -m venv .venv
 ```sh
 python3.13 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -I . capabilities
+.venv/bin/python -I . reference
 .venv/bin/python -I . bench run --json
 ```
+
+将 reference 换成 capabilities 可查看 JSON 结构及 example_argv 参数数组。用 workspace capabilities --project 示例 --json 核对指定项目的服务端授权。
 
 ## 交给外部助手
 

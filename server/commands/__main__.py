@@ -20,12 +20,14 @@ def build_parser() -> argparse.ArgumentParser:
     schema.add_argument("name", choices=COMMANDS)
     schema.set_defaults(action="schema")
     root.add_parser("capabilities", help="列出本客户端支持的命令").set_defaults(action="list")
+    root.add_parser("reference", help="从命令目录生成 Markdown 速查表").set_defaults(action="reference")
     groups = {}
     for command in COMMANDS.values():
         group, verb = command.name.split(".")
         if group not in groups:
             groups[group] = root.add_parser(group).add_subparsers(required=True)
-        sub = groups[group].add_parser(verb, help=command.description, description=command.description)
+        sub = groups[group].add_parser(verb, help=command.description, description=command.description,
+                                       epilog="示例 sparkarc " + " ".join(command.example()))
         sub.set_defaults(action="call", name=command.name)
         sub.add_argument("--json", action="store_true", help="输出机器可读结果")
         if command.project:
@@ -50,6 +52,17 @@ def service_url() -> str:
 
 def main(argv=None, *, transport=None) -> int:
     options = build_parser().parse_args(argv)
+    if options.action == "reference":
+        print("# 引火命令速查\n")
+        print("示例使用客户端启动参数。请替换项目和文件名，并根据工作目录调整样例路径。")
+        print("先核对项目授权。改稿示例仅预览，游戏编译会新建文件。\n")
+        for item in COMMANDS.values():
+            print(f"## {item.name}\n\n{item.description}\n")
+            print("使用范围", "离线" if item.local else "已认证服务")
+            if item.mcp_name:
+                print(f"\n统一 MCP 工具 `control_{item.mcp_name}`")
+            print("\n```text\n" + " ".join(item.example()) + "\n```\n")
+        return 0
     if options.action == "list":
         print(json.dumps([c.describe() for c in COMMANDS.values()], ensure_ascii=False))
         return 0

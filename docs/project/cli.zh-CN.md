@@ -6,10 +6,13 @@
 
 ```text
 python -m commands --help
+python -m commands reference
 python -m commands capabilities
 python -m commands schema scene.read
 python -m commands scene read --help
 ```
+
+reference 离线生成 Markdown 速查表。每条示例是启动命令之后的参数，schema 和 capabilities 的 example_argv 提供相同的字符串数组。请将项目名与文件名换成真实值。速查表中的 client 路径相对独立客户端目录，在 server 下运行时需前置 ../。
 
 ## 读取自己的项目
 
