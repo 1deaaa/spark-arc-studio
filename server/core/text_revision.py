@@ -52,7 +52,18 @@ def commit_text(path: str, content: str, *, expected: str | None) -> TextSnapsho
                 handle.write(content.encode("utf-8"))
                 handle.flush()
                 os.fsync(handle.fileno())
-            os.replace(temporary, path)
+            if expected == "":
+                # 原子发布新文件，其他进程抢先创建时保留对方的结果。
+                try:
+                    if os.name == "nt":
+                        os.rename(temporary, path)
+                    else:
+                        os.link(temporary, path)
+                        os.unlink(temporary)
+                except FileExistsError as exc:
+                    raise RevisionConflict(None) from exc
+            else:
+                os.replace(temporary, path)
             saved = read_text_snapshot(path)
             if saved.content != content.replace("\r\n", "\n").replace("\r", "\n"):
                 raise RevisionConflict(saved)

@@ -36,6 +36,22 @@ def test_patch_rechecks_after_validation(tmp_path):
     assert read_text_snapshot(path).content == "人工修改"
 
 
+def test_create_preserves_concurrent_file(tmp_path, monkeypatch):
+    import os
+    path = tmp_path / "原稿.md"
+    publish = os.rename if os.name == "nt" else os.link
+
+    def compete(source, destination):
+        path.write_text("先到", encoding="utf-8")
+        publish(source, destination)
+
+    monkeypatch.setattr(os, "rename" if os.name == "nt" else "link", compete)
+    with pytest.raises(RevisionConflict):
+        commit_text(str(path), "迟到", expected="")
+    assert path.read_text(encoding="utf-8") == "先到"
+    assert not list(tmp_path.glob("*.tmp"))
+
+
 def test_failed_replace_preserves_original(tmp_path, monkeypatch):
     path = str(tmp_path / "正文.md")
     base = commit_text(path, "旧", expected="")
