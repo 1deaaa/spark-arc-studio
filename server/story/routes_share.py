@@ -9,7 +9,8 @@ import shutil
 from core.auth import get_current_user, user_db
 from core.compliance_features import is_force_public_share_review_effective
 from core.request_context import normalize_project_name
-from core.models import UserInfoSession, Share, ProjectVersion, Story, BindChr, Registry
+from core.models import UserInfoSession, Share, ProjectVersion
+from story.player_snapshot import script_snapshot
 from core.utils import get_project_path
 from core.system_settings import get_disable_public_share
 from story.public_share_review import (
@@ -314,29 +315,8 @@ async def get_share_data(share_id: str, request: Request):
     SnapshotSession = sessionmaker(bind=engine)
     snapshot_session = SnapshotSession()
     try:
-        stories = snapshot_session.query(Story).order_by(Story.chapter, Story.progress, Story.id).all()
-        characters = snapshot_session.query(BindChr).all()
-        registry_items = snapshot_session.query(Registry).all()
-
-        story_list = [
-            {
-                'id': item.id,
-                'chapter': item.chapter,
-                'scene_name': item.scene_name,
-                'guide': item.guide,
-                'intro': item.intro,
-                'dlg': item.dlg_json,
-                'button_text': item.button_text,
-                'hidden': item.hiden,
-            }
-            for item in stories
-        ]
-        char_map = {c.chr_id: c.chr_name for c in characters}
-        registry = {r.name: r.value for r in registry_items}
         return {
-            'stories': story_list,
-            'characters': char_map,
-            'registry': registry,
+            **script_snapshot(snapshot_session),
             'presentation': _presentation_payload(
                 share.snapshot_path,
                 f'/api/play/{share_id}/presentation/assets',
@@ -424,30 +404,9 @@ async def get_version_share_data(share_id: str, request: Request):
     SnapshotSession = sessionmaker(bind=engine)
     snapshot_session = SnapshotSession()
     try:
-        stories = snapshot_session.query(Story).order_by(Story.chapter, Story.progress, Story.id).all()
-        characters = snapshot_session.query(BindChr).all()
-        registry_items = snapshot_session.query(Registry).all()
-
-        story_list = [
-            {
-                'id': item.id,
-                'chapter': item.chapter,
-                'scene_name': item.scene_name,
-                'guide': item.guide,
-                'intro': item.intro,
-                'dlg': item.dlg_json,
-                'button_text': item.button_text,
-                'hidden': item.hiden,
-            }
-            for item in stories
-        ]
-        char_map = {c.chr_id: c.chr_name for c in characters}
-        registry = {r.name: r.value for r in registry_items}
         return {
             'format': 'script',
-            'stories': story_list,
-            'characters': char_map,
-            'registry': registry,
+            **script_snapshot(snapshot_session),
             'show_full_directory': show_full_directory,
             'presentation': _presentation_payload(
                 snapshot_path,

@@ -77,11 +77,11 @@ const playerData = {
   },
 };
 
-async function mountPlayer(dia: string) {
+async function mountPlayer(dia: string, data: object = playerData) {
   mocks.route.query = { scene: '1', dia };
   mocks.fetchWithAuth.mockResolvedValue({
     ok: true,
-    json: vi.fn().mockResolvedValue(playerData),
+    json: vi.fn().mockResolvedValue(data),
   });
   const wrapper = mount(PlayerDesktop, {
     global: {
@@ -145,4 +145,31 @@ describe('播放器角色立绘绑定', () => {
     expect(wrapper.find('.character-sprite img').exists()).toBe(false);
     wrapper.unmount();
   });
+});
+
+it('嵌套分支重开后停在原对白，不再触发动作，选项结束返回主线', async () => {
+  localStorage.clear();
+  mocks.routerReplace.mockResolvedValue(undefined);
+  const data = {
+    ...playerData, script_revision: 'v1',
+    stories: [{ scene_name: '回信', dlg: [
+      { opt: [{ optn: '收信', dia: [{ opt: [{ optn: '拆开', dia: [
+        { act: { shake: true }, opt: [{ optn: '读信' }] },
+      ] }] }] }] },
+      { opt: [{ optn: '离开' }] },
+    ] }],
+  };
+  const first = await mountPlayer('1', data);
+  await first.get('.choice-btn').trigger('click');
+  await first.get('.choice-btn').trigger('click');
+  expect(first.text()).toContain('读信');
+  expect(first.get('.game-stage').classes()).toContain('shake-anim');
+  first.unmount();
+  const restored = await mountPlayer('1', data);
+  expect(restored.text()).toContain('读信');
+  expect(restored.get('.game-stage').classes()).not.toContain('shake-anim');
+  await restored.get('.choice-btn').trigger('click');
+  expect(restored.text()).toContain('离开');
+  restored.unmount();
+  localStorage.clear();
 });

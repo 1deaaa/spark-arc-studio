@@ -2,6 +2,7 @@ export function normalizeVisitedIndexes(
   values: unknown,
   currentIndex: number,
   itemCount: number,
+  mode: 'linear' | 'branching' = 'linear',
 ): number[] {
   if (itemCount <= 0) return [];
 
@@ -9,7 +10,7 @@ export function normalizeVisitedIndexes(
   const fallbackEnd = Math.min(maxIndex, Math.max(0, Math.trunc(currentIndex)));
   const source = Array.isArray(values)
     ? values
-    : Array.from({ length: fallbackEnd + 1 }, (_, index) => index);
+    : mode === 'branching' ? [] : Array.from({ length: fallbackEnd + 1 }, (_, index) => index);
 
   const normalized = source
     .filter((value): value is number => Number.isFinite(value))

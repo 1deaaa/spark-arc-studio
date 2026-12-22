@@ -53,7 +53,7 @@
 
     <!-- 4. 游戏主舞台 -->
     <transition name="fade-slow">
-      <div v-if="!loading && !error && contentFormat !== 'novel' && !gameEnded" class="game-stage" @click="handleStageClick">
+      <div v-if="!loading && !error && contentFormat !== 'novel' && !gameEnded" ref="stageRef" class="game-stage" @click="handleStageClick">
 
         <!-- 场景翻页按钮（左上角） -->
         <div class="scene-book-nav" @click.stop>
@@ -131,7 +131,7 @@
                   v-for="(opt, idx) in currentChoices" 
                   :key="idx" 
                   class="choice-btn"
-                  @click.stop="handleChoice(opt)"
+                  @click.stop="handleChoice(opt, idx)"
                 >
                   <span class="choice-text">{{ opt.optn }}</span>
                   <div class="choice-bg"></div>
@@ -193,7 +193,11 @@ import { resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
 import { ensureAppFontReadyForText, warmupAppFontInBackground } from '@/utils/fontWarmup';
 import { SPARKARC_GITHUB_URL } from '@/config';
 
+import { readScriptProgress, restoreBranch, type StoryChoice, type StoryDialogue, type StoryScene,
+  type DialogueStackItem, type ScriptProgressState } from '@/utils/scriptProgress';
+
 type PlayerDataResponse = {
+  script_revision?: string;
   format?: string;
   content?: string;
   stories?: StoryScene[];
@@ -201,43 +205,6 @@ type PlayerDataResponse = {
   registry?: Record<string, unknown>;
   presentation?: PresentationPayload;
   show_full_directory?: boolean;
-};
-
-type StoryChoice = {
-  optn?: string;
-  dia?: StoryDialogue[];
-};
-
-type StoryDialogue = {
-  chr?: number | string;
-  speaker?: string;
-  txt?: string;
-  thought?: string;
-  opt?: StoryChoice[];
-  act?: Record<string, unknown>;
-  presentation?: Record<string, unknown>;
-  show?: Record<string, unknown>;
-  next?: string;
-};
-
-type StoryScene = {
-  chapter?: number | string;
-  guide?: string;
-  scene_name?: string;
-  intro?: string;
-  dlg?: StoryDialogue[];
-};
-
-type DialogueStackItem = {
-  list: StoryDialogue[];
-  index: number;
-};
-
-type ScriptProgressState = {
-  sceneIndex: number;
-  dialogueIndex: number;
-  updatedAt: number;
-  visitedSceneIndexes: number[];
 };
 
 function normalizeQueryValue(value: unknown): string | null {
@@ -257,22 +224,6 @@ function toOneBasedIndex(value: string | null): number | null {
 
 function clampInt(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
-}
-
-function parseScriptProgress(raw: string | null): ScriptProgressState | null {
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw) as Partial<ScriptProgressState>;
-    const sceneIndex = Number.isFinite(parsed.sceneIndex) ? Number(parsed.sceneIndex) : 0;
-    const dialogueIndex = Number.isFinite(parsed.dialogueIndex) ? Number(parsed.dialogueIndex) : 0;
-    const updatedAt = Number.isFinite(parsed.updatedAt) ? Number(parsed.updatedAt) : Date.now();
-    const visitedSceneIndexes = Array.isArray(parsed.visitedSceneIndexes)
-      ? parsed.visitedSceneIndexes.filter((value): value is number => Number.isFinite(value))
-      : Array.from({ length: Math.max(0, Math.trunc(sceneIndex)) + 1 }, (_, index) => index);
-    return { sceneIndex, dialogueIndex, updatedAt, visitedSceneIndexes };
-  } catch {
-    return null;
-  }
 }
 
 function getErrorMessage(error: unknown): string {
@@ -318,7 +269,10 @@ const scriptProgressStorageKey = computed(() => {
 const loading = ref(true);
 const error = ref<string | null>(null);
 const gameEnded = ref(false);
+const stageRef = ref<HTMLElement | null>(null);
 const storyData = ref<StoryScene[]>([]);
+let scriptRevision = '';
+let loadSequence = 0;
 const charMap = ref<Record<string, string>>({});
 const registry = ref<Record<string, unknown>>({});
 const presentationManifest = ref<PresentationManifest | null>(null);
@@ -668,7 +622,7 @@ async function presentNodeText(text: string) {
 function readScriptProgressFromStorage(): ScriptProgressState | null {
   try {
     const raw = localStorage.getItem(scriptProgressStorageKey.value);
-    return parseScriptProgress(raw);
+    return readScriptProgress(raw, scriptRevision, storyData.value);
   } catch {
     return null;
   }
@@ -691,11 +645,14 @@ function clampScriptProgress(progress: ScriptProgressState): ScriptProgressState
   return {
     sceneIndex,
     dialogueIndex,
+    revision: scriptRevision || undefined,
+    branch: dialogueIndex === progress.dialogueIndex && sceneIndex === progress.sceneIndex ? progress.branch : undefined,
     updatedAt: progress.updatedAt || Date.now(),
     visitedSceneIndexes: normalizeVisitedIndexes(
       progress.visitedSceneIndexes,
       sceneIndex,
       storyData.value.length,
+      'branching',
     ),
   };
 }
@@ -708,7 +665,7 @@ function markSceneVisited(sceneIndex: number) {
   );
 }
 
-function resolveInitialScriptProgress(): ScriptProgressState {
+function resolveInitialScriptProgress(): ScriptProgressState | null {
   const querySceneIndex = toOneBasedIndex(normalizeQueryValue(route.query.scene));
   const queryDialogueIndex = toOneBasedIndex(normalizeQueryValue(route.query.dia));
   const storedProgress = readScriptProgressFromStorage();
@@ -723,13 +680,13 @@ function resolveInitialScriptProgress(): ScriptProgressState {
         }
       : null;
 
-  const base = queryProgress || storedProgress || {
-    sceneIndex: 0,
-    dialogueIndex: 0,
-    updatedAt: Date.now(),
-    visitedSceneIndexes: [],
-  };
-  return clampScriptProgress(base);
+  if (queryProgress && storedProgress && queryProgress.sceneIndex === storedProgress.sceneIndex
+      && queryProgress.dialogueIndex === storedProgress.dialogueIndex) {
+    queryProgress.branch = storedProgress.branch;
+  }
+
+  const base = queryProgress || storedProgress;
+  return base ? clampScriptProgress(base) : null;
 }
 
 function syncScriptProgressToQuery(progress: ScriptProgressState) {
@@ -766,6 +723,7 @@ function persistScriptProgress() {
     dialogueIndex: currentDialogueIndex.value,
     updatedAt: Date.now(),
     visitedSceneIndexes: visitedSceneIndexes.value,
+    branch: scriptRevision ? dialogueStack.value.map(({ via, index }) => ({ via, index })) : undefined,
   });
   writeScriptProgressToStorage(progress);
   syncScriptProgressToQuery(progress);
@@ -773,6 +731,7 @@ function persistScriptProgress() {
 
 // Methods
 async function loadGame() {
+  const sequence = ++loadSequence;
   loading.value = true;
   error.value = null;
   invalidateTypingJob();
@@ -788,6 +747,8 @@ async function loadGame() {
       throw new Error(await readApiError(res, t('views.player.desktop.invalidLinkError')));
     }
     const data = await res.json() as PlayerDataResponse;
+    if (sequence !== loadSequence) return;
+    scriptRevision = data.script_revision || '';
     contentFormat.value = data.format || 'script';
     showFullDirectory.value = data.show_full_directory !== false;
     const presentation = data.presentation || {};
@@ -811,9 +772,9 @@ async function loadGame() {
     const initialProgress = resolveInitialScriptProgress();
     startGame(initialProgress);
   } catch (e: unknown) {
-    error.value = getErrorMessage(e);
+    if (sequence === loadSequence) error.value = getErrorMessage(e);
   } finally {
-    loading.value = false;
+    if (sequence === loadSequence) loading.value = false;
   }
 }
 
@@ -826,22 +787,25 @@ function startGame(initialProgress: ScriptProgressState | null = null) {
   currentDialogueIndex.value = progress.dialogueIndex;
   visitedSceneIndexes.value = progress.visitedSceneIndexes;
   markSceneVisited(progress.sceneIndex);
-  dialogueStack.value = [];
+  dialogueStack.value = restoreBranch(currentScene.value ?? undefined, progress);
   invalidateTypingJob();
   displayedText.value = '';
   waitingForChoice.value = false;
   showThought.value = false;
   gameEnded.value = false;
   primeBackgroundForProgress(progress);
+  for (const { list, index } of dialogueStack.value) {
+    for (const node of list.slice(0, index)) applyPresentationCue(node.show || node.presentation);
+  }
   showSceneTitle();
-  processCurrentNode();
+  processCurrentNode(!!initialProgress);
 }
 
 function restartGame() {
   startGame(null);
 }
 
-function processCurrentNode() {
+function processCurrentNode(restoring = false) {
   const node = currentDialogue.value;
   if (!node) {
     if (dialogueStack.value.length > 0) {
@@ -854,7 +818,7 @@ function processCurrentNode() {
     return;
   }
 
-  if (node.act) {
+  if (!restoring && node.act) {
     for (const [key, value] of Object.entries(node.act)) {
       executeAction(key, value);
     }
@@ -877,7 +841,7 @@ function executeAction(key: string, value: unknown) {
 
   switch (key.toLowerCase()) {
     case 'shake': {
-      const stage = document.querySelector('.game-stage');
+      const stage = stageRef.value;
       if (stage) {
         stage.classList.add('shake-anim');
         setTimeout(() => stage.classList.remove('shake-anim'), 500);
@@ -951,10 +915,11 @@ function advanceIndex() {
   }
 }
 
-function handleChoice(opt: StoryChoice) {
+function handleChoice(opt: StoryChoice, via: number) {
   if (opt.dia && opt.dia.length > 0) {
     dialogueStack.value.push({
       list: opt.dia,
+      via,
       index: 0,
     });
     waitingForChoice.value = false;
@@ -1027,7 +992,7 @@ watch(
 
     const nextProgress = resolveInitialScriptProgress();
     if (
-      nextProgress.sceneIndex === currentSceneIndex.value
+      nextProgress && nextProgress.sceneIndex === currentSceneIndex.value
       && nextProgress.dialogueIndex === currentDialogueIndex.value
     ) {
       return;
@@ -1042,6 +1007,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  ++loadSequence;
   clearTitleTimer();
   invalidateTypingJob();
 });
