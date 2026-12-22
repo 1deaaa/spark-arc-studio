@@ -120,6 +120,34 @@ def test_chat_background_context_shares_prewrite_receipt_with_tool_subcontexts()
         current_scriptwriter_prewrite_receipt.reset(outer_token)
 
 
+@pytest.mark.parametrize("fail", [False, True])
+def test_chat_context_restores_owner_and_admin_even_on_error(fail):
+    from core.request_context import current_project_name, current_user_id, current_user_is_admin, set_current_context
+
+    def identity():
+        return current_user_id.get(), current_project_name.get(), current_user_is_admin.get()
+
+    def callback():
+        assert identity() == ("inner", "next", True)
+        if fail:
+            raise RuntimeError("任务失败")
+        return "done"
+
+    def run():
+        set_current_context("outer", "original", is_admin=False)
+        params = dict(user_id="inner", project_name="next", is_admin=True, locale="zh-CN",
+                      llm_usage_context="test", chat_agent_id="agent_director", chat_context_key="global",
+                      export_format="arc", callback=callback)
+        if fail:
+            with pytest.raises(RuntimeError, match="任务失败"):
+                _run_chat_background_context(**params)
+        else:
+            assert _run_chat_background_context(**params) == "done"
+        assert identity() == ("outer", "original", False)
+
+    contextvars.Context().run(run)
+
+
 def test_chat_background_context_routes_committed_usage_and_restores_reporter() -> None:
     captured = []
     outer_reporter = lambda payload: None

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import json
 import queue
 import sys
@@ -207,9 +208,9 @@ def test_incremental_items_require_explicit_overwrite(monkeypatch, tmp_path) -> 
 
 def test_langchain_tool_accepts_structured_items_and_operations(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
-    set_current_context("u4", "demo")
-    token = current_agent_id.set("agent_director")
-    try:
+    def run():
+        set_current_context("u4", "demo")
+        current_agent_id.set("agent_director")
         created = json.loads(work_tracker.invoke({
             "overwrite": True,
             "summary": "真实工具调用",
@@ -223,9 +224,9 @@ def test_langchain_tool_accepts_structured_items_and_operations(monkeypatch, tmp
                 "status": "completed",
             }],
         }))
-    finally:
-        current_agent_id.reset(token)
+        return completed
 
+    completed = contextvars.Context().run(run)
     assert completed["items"][0]["status"] == "completed"
 
 

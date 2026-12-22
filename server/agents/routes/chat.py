@@ -51,6 +51,7 @@ from fastapi.responses import StreamingResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 from typing import Any, Callable, Dict
 import asyncio
+import contextvars
 import threading
 import time
 import json
@@ -60,12 +61,11 @@ from agents.stream_semantics import coerce_stream_error_text
 from core.auth import get_current_user
 from core.models import UserInfoSession, ChatMessage
 from core.request_context import (
-    current_export_format,
+    set_current_context,
     get_current_export_format,
     get_current_project_name,
     get_current_locale,
     resolve_project_name,
-    reset_current_locale,
     set_current_inspiration_context,
     set_current_locale,
     set_current_export_format,
@@ -146,36 +146,17 @@ def _run_chat_background_context(
     export_format: str,
     callback: Any,
 ) -> Any:
-    """在聊天后台线程中恢复请求级上下文。"""
-    from core.request_context import (
-        current_project_name,
-        current_scriptwriter_prewrite_receipt,
-        current_user_id,
-        current_user_is_admin,
-    )
-
-    current_user_id.set(str(user_id))
-    # 后台线程不能只恢复 user_id：管理员是否可使用系统托管 Key
-    # 取决于这个标记。漏掉它会让站长在关闭共享后被误判为普通用户。
-    current_user_is_admin.set(bool(is_admin))
-    current_project_name.set(project_name)
-    export_format_token = current_export_format.set(
-        "novel" if str(export_format or "").strip().lower() == "novel" else "arc"
-    )
-    prewrite_receipt_token = current_scriptwriter_prewrite_receipt.set({})
-    locale_token = set_current_locale(locale)
-    usage_token = current_llm_usage_context.set(llm_usage_context)
-    usage_reporter_token = current_llm_usage_reporter.set(llm_usage_reporter)
-    chat_tokens = set_current_chat_session(chat_agent_id, chat_context_key)
-    try:
+    """将身份、授权和回执限制在本次回调，连同初始化失败一并隔离。"""
+    def run():
+        set_current_context(str(user_id), project_name, is_admin=bool(is_admin))
+        set_current_export_format(export_format)
+        set_current_locale(locale)
+        current_llm_usage_context.set(llm_usage_context)
+        current_llm_usage_reporter.set(llm_usage_reporter)
+        set_current_chat_session(chat_agent_id, chat_context_key)
         return callback()
-    finally:
-        reset_current_chat_session(chat_tokens)
-        current_llm_usage_reporter.reset(usage_reporter_token)
-        current_llm_usage_context.reset(usage_token)
-        reset_current_locale(locale_token)
-        current_scriptwriter_prewrite_receipt.reset(prewrite_receipt_token)
-        current_export_format.reset(export_format_token)
+
+    return contextvars.copy_context().run(run)
 
 
 def _as_stream_event(delta) -> dict:
@@ -792,10 +773,6 @@ def _start_chat_stream_task(
     request_export_format = get_current_export_format()
 
     def _run_chat_background() -> None:
-        import contextvars
-
-        ctx = contextvars.copy_context()
-
         def _in_context() -> None:
             terminated_early = False
             final_error_message = ''
@@ -834,8 +811,7 @@ def _start_chat_stream_task(
                 )
 
         try:
-            ctx.run(
-                _run_chat_background_context,
+            _run_chat_background_context(
                 user_id=str(user_id),
                 project_name=project_name,
                 is_admin=bool(user.get('is_admin')),
