@@ -88,3 +88,57 @@ def test_local_bundle_never_exposed_to_http(api):
     result = api.post("/api/commands/v1/check.route", json={"args": {}},
                       headers={"Authorization": "test-only"})
     assert result.status_code == 404
+
+
+def test_change_review_flow(api, tmp_path, capsys):
+    from core.auth import get_current_user
+    from story.routes_changes import router as review_router
+
+    api.app.include_router(review_router)
+    base = "/api/changes/demo"
+    assert api.get(base, headers={"Authorization": "test-only"}).status_code == 401
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def run(*args, code=0):
+        assert main(["change", *args, "--project", "demo", "--json"],
+                    transport=httpx.MockTransport(dispatch)) == code
+        result = json.loads(capsys.readouterr().out)
+        return result.get("data", result.get("error"))
+
+    inspect = ("inspect", "--path", "开端.arc")
+    assert run(*inspect, code=3)["code"] == "permission_denied"
+    assert api.post(base + "/access", json={"enabled": True}).is_success
+    snapshot = run(*inspect)
+    assert "样例正文 7" in snapshot["content"]
+    proposal = dict(path="开端.arc", base=snapshot["revision"], edits=[
+        dict(search="样例", replacement="新版"), dict(search="正文", replacement="对白")])
+    file = tmp_path / "input.json"
+    file.write_text(json.dumps(proposal))
+    submit = ("propose", "--request-id", "abc", "--input", str(file))
+    assert run(*submit, "--dry-run")["status"] == "preview"
+    assert api.get(base).json()["total"] == 0
+    pending = run(*submit)
+    assert pending["status"] == "pending"
+    assert run(*submit) == pending
+    assert run(*inspect) == snapshot
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "8"}
+    assert api.get(base).json()["total"] == 0
+    decision = dict(request_id="abc", digest=pending["digest"], action="apply", selected=[1])
+    assert api.post(base + "/decision", json=decision).status_code == 404
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    assert api.post(base + "/decision", json=decision).json()["status"] == "committed"
+    assert api.post(base + "/decision", json=decision).json()["status"] == "committed"
+    assert "样例对白 7" in run(*inspect)["content"]
+    assert run("status", "--request-id", "abc")["status"] == "committed"
+    assert run("propose", "--request-id", "def", "--input", str(file), code=5)["code"] == "conflict"
+    reverse = api.post(base + "/decision", json={**decision, "action": "reverse"}).json()
+    assert reverse["status"] == "pending"
+    decision.update(request_id=reverse["request_id"], digest=reverse["digest"], selected=[0])
+    assert api.post(base + "/decision", json=decision).json()["status"] == "committed"
+    assert run(*inspect)["content"] == snapshot["content"]
+    assert api.post(base + "/access", json={"enabled": False}).is_success
+    assert run("status", "--request-id", "abc", code=3)["code"] == "permission_denied"

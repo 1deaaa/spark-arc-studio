@@ -55,6 +55,7 @@ def _apply_patch(
 
     label = file_label or os.path.basename(file_path)
 
+    from core.text_patch import exact_patch
     from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 
     original = ""
@@ -96,7 +97,7 @@ def _apply_patch(
         return write_candidate(new_content, f"已成功在 '{label}' 末尾追加内容。")
 
     if search_text in original:
-        new_content = original.replace(search_text, replace_text, 1)
+        new_content = exact_patch(original, [(search_text, replace_text)], unique=False)
     else:
         norm_original = _normalize_ws(original)
         norm_search = _normalize_ws(search_text)

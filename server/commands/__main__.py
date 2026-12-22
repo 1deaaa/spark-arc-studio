@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import TypeAdapter
 
-from .catalog import COMMANDS
+from .catalog import COMMANDS, PROPOSE
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -32,7 +32,8 @@ def build_parser() -> argparse.ArgumentParser:
             sub.add_argument("--project", required=True, help="目标项目名称")
         for key, field in command.arguments.model_fields.items():
             sub.add_argument("--" + key.replace("_", "-"), required=field.is_required(),
-                             default=argparse.SUPPRESS, help=field.description)
+                             default=argparse.SUPPRESS, help=field.description,
+                             action="store_true" if field.annotation is bool else "store")
     return parser
 
 
@@ -66,6 +67,16 @@ def main(argv=None, *, transport=None) -> int:
         return code
 
     try:
+        if command == PROPOSE:
+            from pathlib import Path
+            if options.input == "-":
+                raw = sys.stdin.buffer.read(2_097_153)
+            else:
+                with Path(options.input).open("rb") as stream:
+                    raw = stream.read(2_097_153)
+            if len(raw) > 2_097_152:
+                raise ValueError
+            options.input = json.loads(raw.decode("utf-8-sig"))
         args = command.arguments.model_validate({
             k: vars(options)[k] for k in command.arguments.model_fields if k in vars(options)
         })
@@ -88,7 +99,7 @@ def main(argv=None, *, transport=None) -> int:
                                  indent=None if options.json else 2))
             return exit_code
         url = service_url()
-    except ValueError:
+    except (ValueError, OSError, RecursionError):
         return fail(2, "invalid_request", "请检查输入参数与实例地址，远程连接要求 HTTPS")
     token = os.environ.get("SPARKARC_MCP_KEY", "").strip()
     if not token:
@@ -109,14 +120,14 @@ def main(argv=None, *, transport=None) -> int:
         error = payload.get("error")
         if not isinstance(error, dict):
             return fail(6, "invalid_response", "错误响应格式无效")
-        code = {400: 2, 401: 3, 403: 3, 404: 4}.get(response.status_code, 1)
+        code = {400: 2, 401: 3, 403: 3, 404: 4, 409: 5}.get(response.status_code, 1)
         return fail(code, error.get("code", "failed"), error.get("message", "命令执行失败"))
     try:
-        data = TypeAdapter(command.result_type).validate_python(payload["data"], strict=True)
+        data = TypeAdapter(command.result_type).validate_json(json.dumps(payload["data"]), strict=True)
     except ValueError:
         return fail(6, "invalid_response", "返回内容与命令契约不匹配")
     print(json.dumps(payload, ensure_ascii=False) if options.json else
-          "\n".join(data) if isinstance(data, list) else data)
+          "\n".join(data) if isinstance(data, list) else data if isinstance(data, str) else json.dumps(payload["data"], ensure_ascii=False, indent=2))
     return 0
 
 

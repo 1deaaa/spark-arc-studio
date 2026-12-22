@@ -15,3 +15,5 @@
 本机可用 `python -m commands check route --bundle ../client/src/examples/fog-harbor --route B2 --revision fog-1 --variant broken --json` 复现教学错误。改为 fixed 重新检查。退出码 5 时检查 findings 和 errors。此命令只回放本机样例。
 
 仅 MCP 的客户端可直接读取资料并起草修订。用户明确要求原生代办时才调用 control_submit_director_task，保留 task_id，查询 control_get_task_status 和 control_read_task_result 后读回作品。超时先查原任务。没有写入授权时向作者提交文字建议。
+
+有 CLI 和作者临时授权时，使用 change inspect 获取正文与 revision，按 change.propose 的 schema 组织 edits，先用 change propose --dry-run 预览。确认符合用户意图后再提交待审提案。保留 request_id，用 change status 查询采纳结果。只有 committed 才报告已写入，核对 selected 中从零开始的条目。冲突后重新比较，禁止强制覆盖。

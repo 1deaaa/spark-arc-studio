@@ -69,3 +69,22 @@ python -m commands novel preview --file ../client/src/examples/fog-harbor/novel.
 ## 扩展
 
 命令声明在 server/commands/catalog.py，读取用例在 server/commands/reading.py。可复用业务逻辑归具体领域，协议适配层不复制读取或写入。现有工具分配、外部允许范围和兼容名称仍由原入口控制。增加新操作要测试 CLI、公开工具、未授权与跨项目路径。
+
+## 改稿审阅
+
+作者打开作品管理器的「改稿审阅」，明确开启当前项目的一小时提案权限。授权覆盖本账号有效 MCP 凭证，可随时关闭，不会改变原有读取与导演权限。当前使用单进程锁，多个写入进程共用目录的部署请暂时关闭该功能。
+
+```text
+python -m commands change inspect --project 示例 --path 开端.arc --json
+python -m commands change propose --project 示例 --request-id draft-01 --input edits.json --dry-run --json
+python -m commands change propose --project 示例 --request-id draft-01 --input edits.json --json
+python -m commands change status --project 示例 --request-id draft-01 --json
+```
+
+edits.json 形如以下内容。base 使用 inspect 返回的 revision。也可用 `--input -` 从标准输入读取。提案包含原文片段，勿提交到代码仓库。
+
+```json
+{"path":"开端.arc","base":"填入版本","edits":[{"search":"雾很大","replacement":"港灯只剩一个光点"}]}
+```
+
+限定单文件、单行、唯一匹配且互不重叠，保护 ARC 控制行。preview 不创建记录。pending 待作者选择确认，committed 表示写入成功。重复原请求返回原回执。超时后按编号查状态。冲突时重新读取、比较并换新编号。反向操作会另建待审提案，反向原文无法唯一定位时需要人工处理。记录保存在账号的 .sparkarc/changes 下，最多每项目 1000 条，包含采纳前后的片段。

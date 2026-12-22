@@ -6,6 +6,8 @@ from typing import Literal
 
 from story.route_check import Report
 from story.manuscript import Preview
+from story.change_contract import REQUEST, ChangeReceipt, Proposal
+from core.text_revision import TextSnapshot
 from story.game_check import CheckReport
 from story.game_package import PackageReceipt
 from .bench import BenchReport
@@ -29,6 +31,19 @@ class ReadChapterOutlineRawInput(Arguments):
 
 class GuideInput(Arguments):
     topic: Topic = Field(default="start", description="入门 start、小说 novel、互动 interactive、游戏 unity、接入 access")
+
+
+class InspectInput(Arguments):
+    path: str = Field(min_length=1, max_length=512, description="正文相对路径")
+
+
+class StatusInput(Arguments):
+    request_id: str = Field(pattern=REQUEST, description="项目内唯一请求编号")
+
+
+class ProposeInput(StatusInput):
+    input: Proposal = Field(description="包含 path、base 和 edits 的 JSON 文件，- 表示标准输入")
+    dry_run: bool = Field(default=False, description="预览且不保存提案")
 
 
 class GameInput(Arguments):
@@ -96,4 +111,12 @@ GAME_BUILD = Command("game.build", "编译跨引擎剧情包", GameInput, False,
 GAME_CHECK = Command("game.check", "核对剧情包、游戏动作清单与存档", GameCheckInput, False, CheckReport,
                      local=True)
 
-COMMANDS = {cmd.name: cmd for cmd in (PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH, GUIDE, GAME_BUILD, GAME_CHECK)}
+INSPECT = Command("change.inspect", "读取有改稿授权的正文与基线版本", InspectInput, True, TextSnapshot)
+PROPOSE = Command("change.propose", "提交精确替换提案，等待作者审阅", ProposeInput, True,
+                  ChangeReceipt, effect="proposal")
+STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput, True, ChangeReceipt)
+
+COMMANDS = {cmd.name: cmd for cmd in (
+    PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH, GUIDE, GAME_BUILD, GAME_CHECK,
+    INSPECT, PROPOSE, STATUS,
+)}
