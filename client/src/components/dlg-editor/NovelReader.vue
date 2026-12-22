@@ -2,6 +2,8 @@
   <NovelBackdrop class="novel-reader" mode="panel" framed>
     <div class="reader-stage">
       <div class="reader-sheet">
+        <ExcerptScene v-if="sceneStore.currentFilePath" :key="JSON.stringify([projects.currentProject, sceneStore.currentFilePath])"
+          :editor="editorRef" :frame="frameRef" />
         <div class="sheet-edge" aria-hidden="true"></div>
         <div
           ref="frameRef"
@@ -81,6 +83,7 @@ import { computed, ref, watch, onMounted, nextTick, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n';
 import { NButton, NIcon, NInput, NPopover, NTooltip } from 'naive-ui';
 import { ChevronLeft, ChevronRight, NotebookPen } from '@lucide/vue';
+import ExcerptScene from './ExcerptScene.vue';
 import NovelSearch from './NovelSearch.vue';
 import NovelBackdrop from '@/components/player/shared/NovelBackdrop.vue';
 import { useProjectStore } from '@/components/stores/projectStore';
