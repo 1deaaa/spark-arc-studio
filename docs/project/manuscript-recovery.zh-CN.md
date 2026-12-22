@@ -23,3 +23,14 @@
 ## 验证
 
 在 server 目录使用项目解释器运行 `-m pytest test/story_context/test_rename_endpoint.py test/story_context/test_rename_recovery.py test/story_context/test_story_file_reordering.py`。在 client 目录运行 `npm test -- fileStore.rename RenameRecovery`。测试在临时目录或模拟服务中运行，包含独立解释器强退，不操作生产数据。
+
+## 版本管理中的运行库恢复
+
+「恢复运行版本」只替换 Web 播放用的 `stories.db` 和该快照随附的演出清单、演出资产目录。旧快照没有演出目录时，保留本机现有资源。稿件目录、编辑器缓冲和项目级行为配置不会随之倒退。请重新打开播放器核对。下次从项目导出时会根据原稿重建运行库。恢复原稿请使用正文版本比较或改稿记录的逆向提案。
+
+1. 登录后先读 `GET /api/versions/{version_id}/restore-plan`。返回值中的 presentation 表示是否包含演出资源，before 和 after 是范围内文件或目录的内容摘要。空值表示该项不存在。
+2. 确认后以 `{"token":"预览返回的 token"}` 提交到 `POST /api/versions/{version_id}/restore`。旧客户端的空请求会返回 422，需更新后重新预览。执行前重新检查用户、项目实例、版本及文件；冲突返回 409。重发上次成功的同一确认返回原操作编号。撤销后原确认过期。
+3. `GET /api/versions/{project_name}/restore-point` 返回最近一次恢复的编号和阶段，没有可用记录时返回 null。状态 installing 或 undoing 表示中断，版本管理器提供「回到恢复前」。确认后调用 `POST /api/versions/{project_name}/restore-point/{operation}/undo`。有后续编辑时先保留现状并手动核对，避免覆盖。
+4. 运行库或资产较大时需要额外暂存空间。将用户私有目录下的 `.sparkarc/restore` 一并备份，其中保存项目实例对应的恢复记录与旧文件。界面支持回到最近一次操作前，较早记录保留在私有目录。切勿在中断时清理目录或手动删除 SQLite 事务文件。项目写入锁约束应用内导出、资源写入和恢复，外部直接打开数据库的工具需先停止写入。
+
+演出资源和数据库逐项替换。读者端在切换期间需要重新加载。服务端遇到异常会尝试回退，意外断电后可按记录核对。生产环境仍需独立备份。

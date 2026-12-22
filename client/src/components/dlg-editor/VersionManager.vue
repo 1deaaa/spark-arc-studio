@@ -32,7 +32,11 @@
       />
     </div>
 
-    <n-spin :show="loading || !!shareToggleVersionId" :description="spinDescription">
+    <n-alert v-if="point" :type="point.state === 'installed' ? 'info' : 'warning'">
+      {{ point.state === 'installed' ? t('components.versionManager.undoAvailable') : t('components.versionManager.interrupted') }}
+      <n-button size="small" :loading="restoring" @click="undo">{{ t('components.versionManager.undoRestore') }}</n-button>
+    </n-alert>
+    <n-spin :show="loading || restoring || !!shareToggleVersionId" :description="spinDescription">
       <div class="version-list">
         <n-empty v-if="versions.length === 0" :description="t('components.versionManager.empty')" />
         
@@ -122,15 +126,11 @@
                   {{ ver.content_format === 'novel' ? t('components.versionManager.exportNovel') : t('components.versionManager.exportScript') }}
                 </n-button>
 
-                <n-popconfirm v-if="ver.content_format !== 'novel'" @positive-click="restoreVersion(ver)">
-                  <template #trigger>
-                    <n-button size="tiny" quaternary>
-                      <template #icon><n-icon :component="RefreshCw" /></template>
-                      {{ t('components.versionManager.restoreToThisVersion') }}
-                    </n-button>
-                  </template>
-                  {{ t('components.versionManager.confirmRestore') }}
-                </n-popconfirm>
+                <n-button v-if="ver.content_format !== 'novel'" size="tiny" quaternary
+                  :disabled="restoring || (!!point && point.state !== 'installed')" @click="preview(ver)">
+                  <template #icon><n-icon :component="RefreshCw" /></template>
+                  {{ t('components.versionManager.restoreToThisVersion') }}
+                </n-button>
 
                 <span class="version-actions__spacer" />
 
@@ -200,6 +200,7 @@ import { fetchWithAuth } from '@/services/api';
 import { useMainlandComplianceLocale } from '@/i18n/compliance';
 import { useProjectStore } from '@/components/stores/projectStore';
 import SparkTag from '@/components/share/SparkTag.vue';
+import { useVersionRestore } from './useVersionRestore';
 import bus from '@/eventBus';
 
 type ContentFormat = 'script' | 'novel';
@@ -259,6 +260,7 @@ const showModal = ref(false);
 const submitting = ref(false);
 const isEditing = ref(false);
 const filterProject = ref<string | null>(null);
+const { point, restoring, preview, undo } = useVersionRestore(computed(() => props.projectId || filterProject.value));
 const globalShareDisabled = ref(true);
 const publicShareReviewEffective = ref(false);
 
@@ -406,18 +408,23 @@ function showShareReviewRejectedDialog(review: ShareReviewPayload | null, fallba
   });
 }
 
+let loadGeneration = 0;
 async function loadVersions() {
+  const epoch = ++loadGeneration;
+  versions.value = [];
   const targetProject = props.projectId || filterProject.value;
   if (!targetProject) {
-    versions.value = [];
+    loading.value = false;
     return;
   }
 
   loading.value = true;
   try {
-    const res = await fetchWithAuth(`/api/versions/${targetProject}`);
+    const res = await fetchWithAuth(`/api/versions/${encodeURIComponent(targetProject)}`);
+    if (epoch !== loadGeneration) return;
     if (res.ok) {
-      versions.value = await res.json();
+      const rows = await res.json();
+      if (epoch === loadGeneration) versions.value = rows;
     } else {
       const errorMessage = await parseApiError(res, t('components.versionManager.loadFailed'));
       message.error(errorMessage);
@@ -425,7 +432,7 @@ async function loadVersions() {
   } catch {
     message.error(t('components.versionManager.loadFailed'));
   } finally {
-    loading.value = false;
+    if (epoch === loadGeneration) loading.value = false;
   }
 }
 
@@ -611,22 +618,6 @@ async function deleteVersion(id: string) {
     }
   } catch {
     message.error(t('views.common.deleteFailed'));
-  }
-}
-
-async function restoreVersion(ver: VersionListItem) {
-  try {
-    const res = await fetchWithAuth(`/api/versions/${ver.id}/restore`, { method: 'POST' });
-    if (res.ok) {
-      message.success(t('components.versionManager.restoreSuccess'));
-      // 触发全局事件或刷新
-      window.location.reload(); 
-    } else {
-      const errorMessage = await parseApiError(res, t('components.versionManager.restoreFailed'));
-      message.error(errorMessage);
-    }
-  } catch {
-    message.error(t('components.versionManager.restoreFailed'));
   }
 }
 

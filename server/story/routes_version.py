@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import Optional
+from pathlib import Path
 import uuid
 import os
 import shutil
@@ -22,8 +23,10 @@ from story.novel_parser import aggregate_novel
 from story.presentation_manifest import (
     copy_presentation_snapshot,
     remove_presentation_snapshot,
-    restore_presentation_snapshot,
+    runtime_lock,
 )
+
+from story.version_restore import RuntimeRestore, RestoreConflict
 
 version_router = APIRouter()
 
@@ -109,8 +112,9 @@ def _create_snapshot_for_format(user_id: str, project_name: str, content_format:
 
     snapshot_path = os.path.join(_get_shares_dir(), f'ver_{version_id}.db')
     try:
-        shutil.copy2(db_path, snapshot_path)
-        copy_presentation_snapshot(user_id, project_name, snapshot_path)
+        with runtime_lock(project_path):
+            shutil.copy2(db_path, snapshot_path)
+            copy_presentation_snapshot(user_id, project_name, snapshot_path)
     except Exception:
         if os.path.exists(snapshot_path):
             try:
@@ -340,32 +344,58 @@ async def delete_version(version_id: str, user: dict = Depends(get_current_user)
         session.close()
 
 
-@version_router.post('/api/versions/{version_id}/restore')
-async def restore_version(version_id: str, user: dict = Depends(get_current_user)):
-    """从快照恢复版本到当前工作区 (stories.db)"""
-    user_id = str(user['user_id'])
+class RestoreRequest(BaseModel):
+    token: str
+
+
+def _restore_response(action):
+    try:
+        return action()
+    except RestoreConflict as exc:
+        return JSONResponse(status_code=409, content={"error": str(exc)})
+    except LookupError:
+        return JSONResponse(status_code=404, content={"error": "项目或版本不存在"})
+    except (OSError, ValueError, RuntimeError):
+        return JSONResponse(status_code=500, content={"error": "操作失败，请检查快照、运行库与恢复点"})
+
+
+def _restore_owned_version(version_id: str, user_id: str, data: RestoreRequest | None):
     session = UserInfoSession()
     try:
         version = session.query(ProjectVersion).filter_by(id=version_id, user_id=int(user_id)).first()
         if not version:
-            return JSONResponse(status_code=404, content={'error': '版本不存在'})
-        _, content_format = _decode_version_description(version.description)
-        if content_format == 'novel':
-            return JSONResponse(status_code=400, content={'error': '当前版本为小说快照，暂不支持一键恢复到工作区'})
-            
-        project_path = get_project_path(user_id, version.project_name)
-        target_db_path = os.path.join(project_path, 'stories.db')
-        
-        if version.snapshot_path and os.path.isfile(version.snapshot_path):
-            restore_presentation_snapshot(user_id, version.project_name, version.snapshot_path)
-            shutil.copy2(version.snapshot_path, target_db_path)
-            return {'success': True, 'message': f'已成功恢复到版本: {version.version_name}'}
-        else:
-            return JSONResponse(status_code=404, content={'error': '快照文件已丢失'})
-    except Exception as exc:
-        return JSONResponse(status_code=500, content={'error': f'恢复版本失败: {exc}'})
+            raise LookupError
+        if _decode_version_description(version.description)[1] == 'novel':
+            return JSONResponse(status_code=400, content={"error": "小说快照不包含剧情运行库"})
+        if not version.snapshot_path:
+            raise LookupError
+        project, snapshot = version.project_name, Path(version.snapshot_path)
     finally:
         session.close()
+    service = RuntimeRestore(user_id, project)
+    if data is None:
+        return service.preview(snapshot, version_id)
+    return service.apply(snapshot, version_id, data.token)
+
+
+@version_router.get('/api/versions/{version_id}/restore-plan')
+def preview_restore(version_id: str, user: dict = Depends(get_current_user)):
+    return _restore_response(lambda: _restore_owned_version(version_id, str(user['user_id']), None))
+
+
+@version_router.post('/api/versions/{version_id}/restore')
+def restore_version(version_id: str, data: RestoreRequest, user: dict = Depends(get_current_user)):
+    return _restore_response(lambda: _restore_owned_version(version_id, str(user['user_id']), data))
+
+
+@version_router.get('/api/versions/{project_name}/restore-point')
+def restore_point(project_name: str, user: dict = Depends(get_current_user)):
+    return _restore_response(lambda: RuntimeRestore(str(user['user_id']), project_name).point())
+
+
+@version_router.post('/api/versions/{project_name}/restore-point/{operation}/undo')
+def undo_restore(project_name: str, operation: str, user: dict = Depends(get_current_user)):
+    return _restore_response(lambda: RuntimeRestore(str(user['user_id']), project_name).undo(operation))
 
 
 @version_router.get('/api/versions/{version_id}/download')

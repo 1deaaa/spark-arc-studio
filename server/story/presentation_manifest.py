@@ -6,6 +6,7 @@ manifest 的 ``ignore.unity.nodeKeys`` 忽略整个节点字段。
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import os
 import shutil
@@ -15,6 +16,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+from core.manuscript_lock import manuscript_lock
 from core.utils import get_project_path
 
 
@@ -54,6 +56,13 @@ SUPPORTED_IMAGE_TYPES = {
 }
 
 _MANIFEST_LOCK = threading.RLock()
+
+
+@contextmanager
+def runtime_lock(root: str):
+    """导出运行库与修改演出资源共用项目锁，跨进程互斥，进程内允许嵌套读取清单。"""
+    with manuscript_lock(root, "runtime"), _MANIFEST_LOCK:
+        yield
 
 
 class PresentationAssetError(ValueError):
@@ -305,7 +314,7 @@ def upload_presentation_asset(
 
     mime_type, ext = _detect_image_type(data, content_type)
     root = _project_root(user_id, project_name)
-    with _MANIFEST_LOCK:
+    with runtime_lock(root):
         manifest = load_manifest_from_root(root)
         asset_id = f"{config['prefix']}_{uuid.uuid4().hex[:12]}"
         rel_path = f"{config['dir']}/{asset_id}{ext}"
@@ -359,7 +368,7 @@ def update_presentation_asset_metadata(
     if not clean_asset_id:
         raise PresentationAssetError("缺少演出资源 ID")
     root = _project_root(user_id, project_name)
-    with _MANIFEST_LOCK:
+    with runtime_lock(root):
         manifest = load_manifest_from_root(root)
         assets = manifest.setdefault("assets", {})
         current = assets.get(clean_asset_id) if isinstance(assets, dict) else None
@@ -386,7 +395,7 @@ def remove_presentation_asset(
     if not clean_asset_id:
         return False
     root = _project_root(user_id, project_name)
-    with _MANIFEST_LOCK:
+    with runtime_lock(root):
         manifest = load_manifest_from_root(root)
         assets = manifest.setdefault("assets", {})
         current = assets.get(clean_asset_id) if isinstance(assets, dict) else None
@@ -567,7 +576,7 @@ def restore_presentation_snapshot(user_id: str, project_name: str, snapshot_path
         elif os.path.lexists(path):
             os.remove(path)
 
-    with _MANIFEST_LOCK:
+    with runtime_lock(project_root):
         staging_root = tempfile.mkdtemp(prefix=".presentation-restore-", dir=project_root)
         backup_root = tempfile.mkdtemp(prefix=".presentation-backup-", dir=project_root)
         target_manifest = _manifest_path(project_root)

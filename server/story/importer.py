@@ -16,7 +16,7 @@ from core.utils import (
     ensure_project_stories_directory,
 )
 from .file_naming import parse_story_filename, story_sort_key
-from .presentation_manifest import filter_act_for_target, get_ignored_node_keys, load_manifest_from_root
+from .presentation_manifest import filter_act_for_target, get_ignored_node_keys, load_manifest_from_root, runtime_lock
 from .scene_loader import load_story_file
 
 
@@ -86,6 +86,11 @@ def _load_character_records(project_root: str) -> dict[str, dict[str, str]]:
 
 def import_project_stories_to_db(user_id: str, project_name: str, *, reset: bool = True, target: str = "web") -> dict:
     """将项目 stories 目录导入独立 SQLite 数据库，按目标端过滤扩展 act。"""
+    with runtime_lock(ensure_project_directory(user_id, project_name)):
+        return _import_runtime(user_id, project_name, reset, target)
+
+
+def _import_runtime(user_id: str, project_name: str, reset: bool, target: str) -> dict:
     from core.models import BindAct, BindChr, Character, Registry
 
     project_root = ensure_project_directory(user_id, project_name)
