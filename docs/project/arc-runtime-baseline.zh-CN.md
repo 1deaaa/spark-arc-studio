@@ -29,7 +29,7 @@
 | 编辑往返与只读保护 | [Python 解析与保存](../../server/test/story_context/test_arc_compatibility.py)、[前端解析](../../client/src/services/__tests__/arcParser.spec.ts)、[并发保存](../../client/src/components/stores/__tests__/sceneStore.concurrency.spec.ts) |
 | 发布与位置诊断 | [坏稿保留上次数据库、双目标读回](../../server/test/story_context/test_runtime_validation.py)、[旧演出过滤与动作绑定](../../server/test/story_context/test_unity_runtime_export.py) |
 | 网页真实播放组件 | [显式跳转和分支恢复](../../client/src/views/Player/__tests__/PlayerDesktop.presentation.spec.ts)、[示例路线](../../client/src/views/Player/__tests__/FogHarbor.spec.ts) |
-| 效果结算 | [变量试算与退出次数](../../server/test/story_context/test_route_sandbox.py)、[原有 SDK 对话管理](../../presenter/UnitySDK/Scripts/DialogueManager.cs) |
+| 效果结算 | [变量试算与退出次数](../../server/test/story_context/test_route_sandbox.py)、[Unity SDK 播放模式验收](../../presenter/UnitySDK/Examples/RuntimeChecks/README.md) |
 | 可移植交付 | [离线检查与错误样本](../../server/test/story_context/test_game_package.py)、[Unity 验证器](../../presenter/Portable/Unity/Editor/FogHarborVerification.cs)、[Godot 验证器](../../presenter/Portable/Godot/verify.gd) |
 
-引擎批处理实测覆盖可移植样例的四条路线和同名选项失败样例。SQLite 读回没有执行实际游戏中的灯光、镜头或任务脚本。原有 SDK 的独立场景结算回归、发行构建和装有项目插件的真实游戏需要分别核验。
+引擎批处理实测覆盖可移植样例的四条路线和同名选项失败样例。原有 Unity SDK 另用站台剧本核对实际 SQLite 加载、按钮、结算与绑定。关闭同名回退后仍调用未绑定方法的偏差已修复。发行构建、游戏插件以及实际灯光和镜头仍需在目标游戏中核验。

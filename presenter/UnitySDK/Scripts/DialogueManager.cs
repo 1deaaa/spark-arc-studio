@@ -38,6 +38,7 @@ namespace SparkArc.Unity
             if (scene == null) return;
 
             StopAllCoroutines();
+            _ui.ContinueDialogue();
             _ui.ClearChoices();
             isDialogueRunning = true;
             StartCoroutine(PlayScenes(scene, ++_runId));
@@ -214,6 +215,7 @@ namespace SparkArc.Unity
         {
             ++_runId;
             isDialogueRunning = false;
+            _ui.ContinueDialogue();
             _ui.ClearChoices();
             _ui.ShowUI(false);
             if (error != null) DialogueEvents.OnDialogueError?.Invoke(currentScene.sceneName, error);

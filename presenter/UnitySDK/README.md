@@ -2,6 +2,8 @@
 
 SparkArc Unity SDK 的目标是把 SparkArc 创作端导出的 `stories.db` 变成 Unity 游戏运行时可以直接消费的剧情数据。
 
+在交付或升级 SDK 前，可运行[独立场景结算验收](Examples/RuntimeChecks/README.md)，验证导出、嵌套选择、效果时机和行为绑定。单独验证可移植剧情包请使用[双引擎示例](../Portable/README.md)。
+
 > **协议边界：** ARC 中的 `@show`（与历史 `@presentation`）节点仅供 SparkArc Web 播放器进行背景、立绘和场景插图演出，不属于 Unity SDK 协议。生成 Unity 目标数据库时，SparkArc 会统一移除整个演出节点字段（`show` / `presentation`）；Unity 运行时不会读取其内容。需要由 Unity 执行的音乐、镜头、Timeline、角色动作等通用行为应继续使用 `@act` 和行为绑定系统。
 
 这不是一个只能展示文本的 demo。它的设计目标是：

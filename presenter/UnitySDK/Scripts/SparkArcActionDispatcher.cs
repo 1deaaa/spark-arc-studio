@@ -75,7 +75,8 @@ namespace SparkArc.Unity
             }
 
             var binding = ResolveBinding(actName);
-            var functionName = binding != null ? binding.functionName : actName;
+            if (binding == null) return false;
+            var functionName = binding.functionName;
             if (string.IsNullOrWhiteSpace(functionName))
             {
                 Debug.LogWarning($"SparkArc: 行为 [{actName}] 未配置 Unity 函数名。");

@@ -1,6 +1,24 @@
 import json
 import sqlite3
+import subprocess
+import sys
 from pathlib import Path
+
+
+def test_sdk_settlement_fixture_uses_real_export_and_refuses_overwrite(tmp_path):
+    script = Path(__file__).resolve().parents[3] / "scripts/build_unity_check.py"
+    db = tmp_path / "StreamingAssets" / "settlement.db"
+    command = [sys.executable, "-I", str(script), str(db)]
+    subprocess.run(command, cwd=tmp_path, timeout=30, check=True)
+    with sqlite3.connect(db) as connection:
+        scenes = connection.execute("SELECT scene_name, once_key FROM stories ORDER BY progress").fetchall()
+        assert scenes == [("站台", "station"), ("车厢", "train")]
+        assert connection.execute("SELECT act_name, func_name FROM binding_act").fetchall() == [("cue", "RecordCue")]
+    connection.close()
+    snapshot = db.read_bytes()
+    result = subprocess.run(command, cwd=tmp_path, timeout=30, capture_output=True)
+    assert result.returncode != 0 and b"FileExistsError" in result.stderr
+    assert db.read_bytes() == snapshot
 
 
 def _decode_row(row):

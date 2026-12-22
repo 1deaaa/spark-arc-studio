@@ -29,6 +29,14 @@ namespace SparkArc.Unity
         
         private bool _isWaitingForInput = false;
 
+        /// <summary>供触屏、手柄或自动回放推进已显示完的对白，不跳过选项。</summary>
+        public bool ContinueDialogue()
+        {
+            if (!_isWaitingForInput) return false;
+            _isWaitingForInput = false;
+            return true;
+        }
+
         public void ShowUI(bool show)
         {
             if (dialoguePanel) dialoguePanel.SetActive(show);
@@ -65,10 +73,7 @@ namespace SparkArc.Unity
             _isWaitingForInput = true;
             while (_isWaitingForInput)
             {
-                if (SparkArcInput.WasContinuePressed())
-                {
-                    _isWaitingForInput = false;
-                }
+                if (SparkArcInput.WasContinuePressed()) ContinueDialogue();
                 yield return null;
             }
         }
