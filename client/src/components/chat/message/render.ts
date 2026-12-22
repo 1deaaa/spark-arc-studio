@@ -1,3 +1,4 @@
+import { deliveryReceipt } from '@/services/taskDelivery';
 import type { ChatMessage } from '@/services/chatService';
 
 export type MessageId = string | number;
@@ -308,6 +309,7 @@ export function hasRenderableAssistantActivity(
   message: ChatMessageItem | null | undefined,
   segments: MessageSegment[] = getMessageSegments(message),
 ) {
+  if (deliveryReceipt(message?.metadata)) return true;
   return segments.some(seg => {
     if (seg?.type === 'reasoning') return !!getReasoningSegmentText(seg).trim();
     if (seg?.type === 'text') return !!String(seg?.text || '').trim();

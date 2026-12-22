@@ -965,6 +965,7 @@ def _finalize_chat_task(
             entry.append_control_event(
                 {
                     'event': 'task_done',
+                    **({'delivery': metadata['delivery']} if 'delivery' in metadata else {}),
                     'status': final_status,
                     'assistant_message_id': entry.assistant_message_id,
                     'result_message_id': entry.assistant_message_id,

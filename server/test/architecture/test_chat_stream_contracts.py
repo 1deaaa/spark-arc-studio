@@ -924,3 +924,29 @@ def test_context_window_stats_merges_agent_cache_usage() -> None:
     assert merged["cached_prompt_tokens"] == 900
     assert merged["cache_miss_prompt_tokens"] == 300
     assert merged["cache_hit_rate"] == 0.75
+
+
+@pytest.mark.parametrize("status,kind", [("completed", "committed"), ("cancelled", "partial"), ("error", "partial")])
+def test_chat_delivery_after_retry_matches_done_snapshot_and_checkpoint(monkeypatch, status, kind):
+    from agents.tools.stream_events import build_tool_stream_event
+
+    entry = make_entry()
+    monkeypatch.setattr("agents.routes.chat.cleanup_task", lambda *args, **kwargs: None)
+    checkpoints = []
+
+    class Manager:
+        def update_message_content_metadata(self, message_id, content, metadata):
+            checkpoints.append(metadata)
+            return True
+
+    event = build_tool_stream_event("tool_exec_finished", "create_or_rewrite_script")
+    entry.append_event({**event, "saved_revision": "a" * 64})
+    entry.reset_for_retry()
+    entry.append_event(build_tool_stream_event("tool_exec_failed", "patch_outline"))
+    assert _finalize_chat_task(Manager(), entry, entry.task_key, final_status=status, collect_usage=False)
+    done, = [item for item in entry.event_log if item["event"] == "task_done"]
+    receipt = done["delivery"]
+    assert receipt == entry.build_snapshot()["metadata"]["delivery"] == checkpoints[-1]["delivery"]
+    assert receipt["kind"] == kind
+    assert [item["revision"] for item in receipt["versions"]] == ["a" * 64]
+    assert [item["tool_name"] for item in receipt["writes"]] == ["create_or_rewrite_script"]

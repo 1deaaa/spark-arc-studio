@@ -130,6 +130,15 @@ const zhCN = {
     stale: "稿件已变化，请重新预览。",
     unassigned: "请为每条跳转选择目标。",
   },
+  delivery: {
+    committed: "已有稿件版本回执",
+    partial: "任务未完成，查看已执行的操作",
+    write_reported: "工具已报告写入，未提供版本",
+    background_started: "已启动后台任务，结果待确认",
+    version: "稿件版本",
+    child: "后台任务编号",
+    tools: "报告写入的工具",
+  },
   sandbox: {
     name: "为这组输入和路线命名",
     save: "在本机另存路线",

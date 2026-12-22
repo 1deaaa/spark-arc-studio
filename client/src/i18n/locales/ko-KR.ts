@@ -130,6 +130,15 @@ const koKR = {
     stale: "원고가 변경되었습니다. 다시 미리 보세요.",
     unassigned: "모든 이동 대상을 선택하세요.",
   },
+  delivery: {
+    committed: "원고 버전 확인됨",
+    partial: "작업 미완료 · 실행된 작업 보기",
+    write_reported: "도구에서 쓰기 보고 · 버전 정보 없음",
+    background_started: "백그라운드 작업 시작 · 결과 대기 중",
+    version: "원고 버전",
+    child: "백그라운드 실행 ID",
+    tools: "쓰기를 보고한 도구",
+  },
   sandbox: {
     name: "입력과 경로 이름",
     save: "이 기기에 경로 사본 저장",

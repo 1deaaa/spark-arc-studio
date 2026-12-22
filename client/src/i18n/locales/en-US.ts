@@ -130,6 +130,15 @@ const enUS = {
     stale: "The draft changed. Open the preview again.",
     unassigned: "Choose a target for each jump.",
   },
+  delivery: {
+    committed: "Manuscript revision confirmed",
+    partial: "Task incomplete · review recorded actions",
+    write_reported: "Tool reported a write without a revision",
+    background_started: "Background task started · result pending",
+    version: "Manuscript revision",
+    child: "Background run ID",
+    tools: "Tools reporting writes",
+  },
   sandbox: {
     name: "Name these inputs and route",
     save: "Save a local variant",

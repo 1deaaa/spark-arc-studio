@@ -130,6 +130,15 @@ const jaJP = {
     stale: "原稿が変更されました。もう一度確認してください。",
     unassigned: "すべての移動先を指定してください。",
   },
+  delivery: {
+    committed: "原稿の保存版を確認",
+    partial: "タスク未完了・実行済みの操作を確認",
+    write_reported: "ツールが書き込みを報告・版情報なし",
+    background_started: "バックグラウンド処理を開始・結果待ち",
+    version: "原稿の版",
+    child: "バックグラウンド実行 ID",
+    tools: "書き込みを報告したツール",
+  },
   sandbox: {
     name: "入力とルートに名前を付ける",
     save: "この端末に別ルートとして保存",

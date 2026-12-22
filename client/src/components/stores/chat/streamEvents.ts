@@ -76,6 +76,12 @@ export function extractTaskDoneMetadataPatch(evt: AnyRecord) {
   const metadata: AnyRecord = {};
   let changed = false;
 
+  if (evt.delivery && typeof evt.delivery === 'object' && !Array.isArray(evt.delivery)) {
+    metadata.delivery = evt.delivery;
+    metadata.stream_status = evt.status;
+    if (evt.task_id) metadata.task_id = evt.task_id;
+    changed = true;
+  }
   if (usageStats != null) {
     metadata.llm_usage = evt.llm_usage || evt.llmUsage;
     changed = true;

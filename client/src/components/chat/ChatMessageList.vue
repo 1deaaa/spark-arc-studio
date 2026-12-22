@@ -85,6 +85,7 @@
               <pre class="chat-json">{{ formatObject(seg.content) }}</pre>
             </div>
           </template>
+          <DeliveryReceipt :metadata="m.metadata" />
           <!-- 助手操作按钮（始终在最后，发送时隐藏；纯上下文压缩通知不显示） -->
           <div v-if="!sending && segments.some(s => s.type !== 'context_compaction' && s.type !== 'context_compaction_summary')" class="bubble-actions bubble-actions-assistant">
             <div class="bubble-action-buttons">
@@ -291,6 +292,7 @@ import { NButton, NInput, NPopover, NTooltip, useMessage } from 'naive-ui';
 import MarkdownRenderer from '@/components/share/MarkdownRenderer.vue';
 import SparkAlert from '@/components/share/SparkAlert.vue';
 import AgentAvatar from '@/components/share/AgentAvatar.vue';
+import DeliveryReceipt from './message/DeliveryReceipt.vue';
 import ContextCompactionSegment from '@/components/chat/message/ContextCompactionSegment.vue';
 import ReasoningSegmentBubble from '@/components/chat/message/ReasoningSegmentBubble.vue';
 import ToolTraceSegment from '@/components/chat/message/ToolTraceSegment.vue';

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useChatStore } from '../chatStore';
 import { useDirectorAutoWriteStore } from '../directorAutoWriteStore';
-import { cancelChatTask, compactChatContext, getChatHistory, getChatTaskStatus } from '@/services/chatService';
+import { sendChatMessageStream, cancelChatTask, compactChatContext, getChatHistory, getChatTaskStatus } from '@/services/chatService';
 import bus from '@/eventBus';
 
 vi.mock('@/components/stores/projectStore', () => ({
@@ -12,6 +12,7 @@ vi.mock('@/services/chatService', async () => {
   const actual = await vi.importActual<typeof import('@/services/chatService')>('@/services/chatService');
   return {
     ...actual,
+    sendChatMessageStream: vi.fn(),
     compactChatContext: vi.fn(),
     getChatHistory: vi.fn(),
     getChatTaskStatus: vi.fn(),
@@ -532,7 +533,8 @@ describe('chatStore NDJSON 消费契约', () => {
       session,
       assistantMsg,
       false,
-      readerFromEvents([{ event: 'task_done', seq: 1, status: 'cancelled' }]),
+      readerFromEvents([{ event: 'task_done', seq: 1, status: 'cancelled', task_id: 'cancel',
+        delivery: { kind: 'partial', versions: [], children: [], writes: [{ tool_name: 'patch_outline' }] } }]),
       session.id,
       streamState,
     );
@@ -540,6 +542,25 @@ describe('chatStore NDJSON 消费契约', () => {
     expect(streamState.receivedTaskDone).toBe(true);
     expect(session.sending).toBe(false);
     expect(session.backgroundTaskStatus).toBeNull();
+    expect(session.history).toHaveLength(1);
+    expect(session.history[0].metadata).toEqual(assistantMsg.metadata);
+    expect(assistantMsg.metadata).toMatchObject({
+      stream_status: 'cancelled', task_id: 'cancel', delivery: { kind: 'partial', writes: [{ tool_name: 'patch_outline' }] },
+    });
+  });
+
+  it('设定助手无正文失败时不虚构更新成功', async () => {
+    const store = useChatStore();
+    store.setAgent('agent_lorebook');
+    store.primarySession.projectName = '测试项目';
+    vi.mocked(getChatTaskStatus).mockResolvedValue({ hasTask: false } as any);
+    vi.mocked(sendChatMessageStream).mockResolvedValue(readerFromEvents([
+      { event: 'task_done', seq: 2, status: 'error', error: '保存失败' },
+    ]));
+    await store.send('更新设定');
+    expect(sendChatMessageStream).toHaveBeenCalledTimes(1);
+    expect(store.primarySession.lastError).toBe('保存失败');
+    expect(store.primarySession.history.filter(m => m.role === 'assistant')).toEqual([]);
   });
 
   it('task_done 到达时立即撤销工具遮罩，不等待观察流关闭', async () => {

@@ -1,3 +1,5 @@
+import { deliveryReceipt } from '@/services/taskDelivery';
+
 type AnyRecord = Record<string, any>;
 
 export type ChatThinkStreamState = {
@@ -389,7 +391,8 @@ export function getLatestHistoryTerminalError(history: AnyRecord[] = [], fallbac
 function messageHasAssistantPayload(message: AnyRecord | null | undefined = {}) {
   if (!message || message.role !== 'assistant') return false;
   return Boolean(
-    normalizeAssistantContent(message).trim()
+    deliveryReceipt(message.metadata)
+    || normalizeAssistantContent(message).trim()
     || normalizeAssistantReasoning(message).trim()
     || normalizeToolTraceList(message.tool_traces || message.metadata?.tool_traces || []).length
     || normalizeAssistantSegments(message).length
@@ -398,6 +401,7 @@ function messageHasAssistantPayload(message: AnyRecord | null | undefined = {}) 
 
 function isSameAssistantMessage(a: AnyRecord | null | undefined = {}, b: AnyRecord | null | undefined = {}) {
   if (!a || !b || a.role !== 'assistant' || b.role !== 'assistant') return false;
+  if (a.metadata?.task_id && b.metadata?.task_id && a.metadata.task_id !== b.metadata.task_id) return false;
   return (
     normalizeAssistantContent(a).trim() === normalizeAssistantContent(b).trim()
     && normalizeAssistantReasoning(a).trim() === normalizeAssistantReasoning(b).trim()
@@ -460,6 +464,12 @@ export function reconcileSessionHistory(
       const serverMsg = serverHistory[serverIndex];
       if (Array.isArray(localMsg.segments) && localMsg.segments.length > 0 && !serverMsg.segments?.length) {
         serverMsg.segments = localMsg.segments;
+      }
+      // 终态事件可先于数据库 checkpoint 抵达，仅在同一任务上保留先到的交付回执。
+      if (localMsg.metadata?.task_id && localMsg.metadata.task_id === serverMsg.metadata?.task_id &&
+          deliveryReceipt(localMsg.metadata) && serverMsg.metadata.stream_status === 'running') {
+        serverMsg.metadata = { ...serverMsg.metadata, stream_status: localMsg.metadata.stream_status,
+          delivery: localMsg.metadata.delivery };
       }
       merged.push(serverMsg);
       serverIndex += 1;

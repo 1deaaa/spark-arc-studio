@@ -1,3 +1,4 @@
+import { deliveryReceipt } from '@/services/taskDelivery';
 /**
  * chatStore.js — 对话 Agent 的 Pinia 会话状态管理器
  *
@@ -204,18 +205,6 @@ function _createSession(id: number, agentId = 'agent_director', kind: ChatSessio
 function _nextLocalMessageId(session: ChatSession, role = 'msg') {
   session.localMessageSeq = (session.localMessageSeq || 0) + 1;
   return `local:${session.id}:${role}:${session.localMessageSeq}`;
-}
-
-function _replaceHistoryMessageByClientId(history: AnyRecord[] = [], clientId: string | number | null | undefined, nextMessage: AnyRecord): AnyRecord[] {
-  if (!clientId) return Array.isArray(history) ? [...history] : [];
-  const list = Array.isArray(history) ? [...history] : [];
-  const index = list.findIndex(item => item?.clientId === clientId);
-  if (index >= 0) {
-    list[index] = nextMessage;
-    return list;
-  }
-  list.push(nextMessage);
-  return list;
 }
 
 function _upsertHistoryMessage(history: AnyRecord[] = [], nextMessage: AnyRecord): AnyRecord[] {
@@ -1058,14 +1047,6 @@ export const useChatStore = defineStore('chat', {
         if (!streamState.receivedTaskDone) {
           const recovered = await this._recoverChatStreamObserver(session, agentIdAtStart, contextKeyAtStart, _getRecoverySeq(assistantMsg, streamState), streamEpoch);
           if (recovered) return;
-        }
-
-        if (!assistantMsg.content && agentIdAtStart === 'agent_lorebook') {
-          if (!session.history.some(m => m?.clientId === assistantMsg.clientId)) {
-            session.history = session.history.concat([assistantMsg]);
-          }
-          assistantMsg.content = '设定已更新。';
-          session.history = _replaceHistoryMessageByClientId(session.history, assistantMsg.clientId, { ...assistantMsg });
         }
 
         // 从服务器同步持久化历史
@@ -2413,12 +2394,14 @@ export const useChatStore = defineStore('chat', {
           // 任务终态是工具遮罩的权威收口点，不依赖底层连接随后是否立即关闭。
           disposeAllPanelToolTasks();
           const metadataPatch = extractTaskDoneMetadataPatch(evt);
+          if (evt.assistant_message_id != null) assistantMsg.id = evt.assistant_message_id;
           applyPersistedTokenStats(session, evt);
           if (metadataPatch.changed) {
             assistantMsg.metadata = {
               ...(assistantMsg.metadata || {}),
               ...metadataPatch.metadata,
             };
+            if (deliveryReceipt(assistantMsg.metadata)) ensureAssistantAdded();
             syncAssistantSnapshot();
           }
           if (evt.status === 'error') {
