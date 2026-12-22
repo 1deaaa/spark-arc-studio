@@ -10,7 +10,7 @@
 
 **落地手册**　[CLI 命令层与能力目录](#cli) · [体验设计](#ux) · [叙事与演出契约](#story) · [执行与开放接口](#runtime) · [迁移与维护](#migration) · [开源增长](#community) · [评测与发布](#quality) · [拆单与启动](#start) · [外部依据](#sources)
 
-**直接开工**　[首批可拆任务](#start) · [CLI 长期规范](#cli-policy) · [命令分域清单](#cli-catalog) · [PR 自查模板](#pr-checklist)
+**直接开工**　[验收记录](roadmap-progress.zh-CN.md) · [竞品任务对照](narrative-comparison.zh-CN.md) · [Agent 互操作决策](agent-interoperability.zh-CN.md) · [首批可拆任务](#start) · [CLI 长期规范](#cli-policy) · [命令分域清单](#cli-catalog) · [PR 自查模板](#pr-checklist)
 
 | 如果只关心一件事 | 从这里开始 | 可展示的结果 |
 |---|---|---|
@@ -270,6 +270,8 @@ flowchart TD
 **验收**　至少一种现有模型接入路径保持可用。对每个新增入口明确给出“可开放”“仅实验”“暂缓”及证据。即使订阅接入暂缓，P0 仍能交付。不能在静默情况下回退到用户付费 API。
 
 ### P0-13 CLI 命令契约与最小可用客户端
+
+**新增底线。** 以[执行器互操作决策](agent-interoperability.zh-CN.md)为准。先交付同一份公开任务指南的标准 SKILL.md、离线命令读取和仅 MCP 的可发现帮助。验证当前宿主不支持子 Agent、无内部 API Key、外部额度中断三种情况。官方指南只描述已实装操作。宿主专属配置、深度嵌入和批量安装按 P1-12、P2-14 分层交付。
 
 **依赖**　查询可独立进行，复现接 P0-04，写入接 P0-07 和 P0-08。随第一个用户功能交付命令样板。选取“列出项目 → 读取场景 → 检查路线 → 提交修复提案 → 查看结果”作为贯穿样例。先迁移一条既有 MCP 查询作为证明，其余兼容工具分批接入。
 

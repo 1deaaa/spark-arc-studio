@@ -15,6 +15,15 @@
 | [WebGAL](https://github.com/OpenWebGAL/WebGAL) 与 [Terre](https://github.com/OpenWebGAL/WebGAL_Terre)、[Ren’Py](https://github.com/renpy/renpy) | 成熟的视觉小说创作、编辑或发布体验 | 从一段原稿开始分享可玩片段，玩家反馈带回具体选择，作者只更新一处对白且不破坏手调演出 | P1-06、P1-07、P1-09。测首次可玩、反馈定位、手工演出保留和旧存档兼容。保留纯网页作品的完整发布路径 |
 | [MuMuAINovel](https://github.com/xiamuceer-j/MuMuAINovel)、[Novel Codex Writer](https://github.com/damingishere-coder/novel-codex-writer) | AI 小说工作台，以及基于 Codex Skill 的章节审查、长期记忆与多作品管理 | 纯小说作者能无损导入、查带出处的前文、保留个人文风，想改编时才增加场景与游戏映射 | P0-09、P1-05。盲测同名章节、别名、伏笔和未来剧透。记录交稿差异、采纳率和下次续写成功率 |
 
+## 从竞品功能落到回归用例
+
+| 公开实现 | SparkArc 要补的用户动作 | 判定标准 |
+|---|---|---|
+| [MuMuAINovel 功能表](https://github.com/xiamuceer-j/MuMuAINovel#readme)列有关系、组织、卡片迁移和伏笔时间线；[Novel Codex Writer](https://github.com/damingishere-coder/novel-codex-writer#readme)按任务读取章节资料 | P0-09、P1-05 在续写处提供“上次出场、待兑现承诺、关联原句”。按读到的章节裁剪，同名人物人工消歧。标注随原文修订提示复查 | 在第五章续写不泄漏第九章真相。交换同名章节顺序后可定位来源。没有模型也能按原文查找 |
+| [Yarn Spinner 选段策略](https://docs.yarnspinner.dev/write-yarn-scripts/advanced-scripting/saliency)提供候选选择和多种策略 | P1-02、P1-08、P2-07 给同一 NPC 挂多段对白。显示每个候选条件、优先级、最近触发与淘汰原因。默认策略确定性，随机策略提供可回放输入 | 两个候选同时有效时说明选中理由。缺少外部变量时等待输入。调试时不发奖励 |
+| [Dialogic 读写存档](https://docs.dialogic.pro/saving-and-loading.html)支持时间线、缩略图和附加信息；[Dialogue Manager](https://github.com/nathanhoad/godot_dialogue_manager)提供无状态分支运行时 | P1-08、P2-12、P3-06 提供“由游戏持有存档”的明确契约。快照记录作品版本、当前位置和选项轨迹，存档缩略图与私密信息按需排除 | 在嵌套选择前保存，更新非相关台词后读回。删除目标时提供迁移或返回可用检查点，禁止重复结算 |
+| [Ren’Py 开发工具](https://www.renpy.org/doc/html/developer_tools.html)区分静态检查、重载和重新执行；[翻译单元](https://www.renpy.org/doc/html/translation.html)支持标识定位 | P1-04、P2-09 为每条对白关联翻译和配音状态，改句后标出需复核的语言和素材，并从上一次选择重新演练 | 只动一条对白，未改行的翻译、配音、镜头和手工锁保持。区分静态检查通过和运行时回放通过 |
+
 ## 如何决定投入
 
 1. 用同一套虚构样本，先分别测试纯小说、纯剧本、纯游戏任务。允许使用各工具推荐工作方式，记录工具版本、宿主、人工介入和学习步骤。跨工具组合也参与比较。没有覆盖的任务记为不适用。
