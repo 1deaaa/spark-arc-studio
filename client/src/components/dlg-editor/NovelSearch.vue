@@ -63,7 +63,7 @@ import NovelNotes from './NovelNotes.vue';
 import { useProjectStore } from '../stores/projectStore';
 import { useSceneStore } from '../stores/sceneStore';
 import { useFileStore } from '../stores/fileStore';
-import { locateNovelHit, searchNovel, type NovelHit, type NovelPage } from '@/services/novelSearch';
+import { focusNovelRange, locateNovelHit, searchNovel, type NovelHit, type NovelPage } from '@/services/novelSearch';
 
 const props = defineProps<{ editor: HTMLElement | null; frame: HTMLElement | null }>();
 const { t } = useI18n();
@@ -166,12 +166,7 @@ function focusMatch() {
   const range = target && matchRange(target);
   target = undefined;
   if (!range || !props.editor || !props.frame) return;
-  props.editor.focus({ preventScroll: true });
-  const selection = window.getSelection();
-  selection?.removeAllRanges();
-  selection?.addRange(range);
-  props.frame.scrollTop += range.getBoundingClientRect().top - props.frame.getBoundingClientRect().top -
-    props.frame.clientHeight / 3;
+  focusNovelRange(props.editor, props.frame, range);
 }
 </script>
 

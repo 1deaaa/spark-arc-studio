@@ -5,6 +5,7 @@ import { useProjectStore } from '../../stores/projectStore';
 import { useSceneStore } from '../../stores/sceneStore';
 import { useFileStore } from '../../stores/fileStore';
 import { locateNovelHit } from '@/services/novelSearch';
+import { excerptOffset } from '@/services/excerptDrafts';
 import NovelSearch from '../NovelSearch.vue';
 
 const send = vi.hoisted(() => vi.fn());
@@ -101,4 +102,16 @@ it('批注冲突后保留内容，重新选句仅上传新定位与作者输入'
   await click('notes.save');
   expect(JSON.parse(send.mock.calls.at(-2)![1].body)).toMatchObject({ version: 1, resolved: true, anchor: null });
   view.unmount();
+});
+
+it('跨段选中第二处重复台词，按码点存储并还原选区', () => {
+  const editor = document.createElement('div');
+  editor.innerHTML = '灯塔<br>🌧灯塔<br>雨停';
+  const content = '灯塔\n🌧灯塔\n雨停';
+  const matched = '灯塔\n雨停';
+  const range = locateNovelHit(editor, content, { ...hit, line: 2, matched });
+  expect(range?.startContainer).toBe(editor.childNodes[2]);
+  expect(range?.toString()).toBe('灯塔雨停');
+  expect(excerptOffset(editor, content, range!, matched)).toBe(4);
+  expect(excerptOffset(editor, content, range!, '灯塔')).toBe(-1);
 });

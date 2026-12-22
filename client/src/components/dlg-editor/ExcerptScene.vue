@@ -5,10 +5,17 @@
   </button>
   <dialog ref="dialog" aria-labelledby="excerpt-title" @close="restore">
     <header>
-      <h2 id="excerpt-title">{{ t('excerpt.title') }}</h2>
+      <h2 id="excerpt-title">{{ t(library ? 'excerpt.library' : 'excerpt.title') }}</h2>
       <button @click="dialog?.close()">{{ t('excerpt.back') }} ×</button>
     </header>
-    <div class="spread">
+    <section v-if="library" class="library">
+      <p v-if="!library.length">{{ t(status || (busy ? 'excerpt.loading' : 'excerpt.empty')) }}</p>
+      <button v-for="item in library" :key="item.id" @click="load(item)">
+        <small>{{ item.hit.display_path }} · {{ item.hit.line }} · v{{ item.version }}</small>
+        <strong>{{ item.speaker }} {{ item.text || item.hit.matched }}</strong>
+      </button>
+    </section>
+    <div v-else class="spread">
       <section class="stage" aria-live="polite">
         <template v-if="position?.kind === 'line'">
           <strong>{{ position.node.chr === -1 ? t('excerpt.narrator') : position.node.speaker }}</strong>
@@ -22,6 +29,11 @@
         <p v-else>{{ t('excerpt.error') }}</p>
       </section>
       <section class="script">
+        <small v-if="saved">{{ saved.hit.display_path }} · {{ saved.hit.line }} · v{{ saved.version }}
+          <b v-if="saved.hit.display_path !== scene.currentFilePath || currentRevision !== saved.hit.revision">
+            {{ t('excerpt.stale') }}
+          </b>
+        </small>
         <details><summary>{{ t('excerpt.source') }}</summary><blockquote>{{ source }}</blockquote></details>
         <label>{{ t('excerpt.speaker') }}<input v-model="speaker" :placeholder="t('excerpt.narrator')" /></label>
         <label>{{ t('excerpt.dialogue') }}<textarea v-model="text" rows="3" /></label>
@@ -34,6 +46,8 @@
           </div>
         </template>
         <small>{{ t('excerpt.hint') }}</small>
+        <span v-if="status" role="status">{{ t(status) }}</span>
+        <button :disabled="busy || (!!saved && !changed)" @click="save">{{ t('excerpt.save') }}</button>
         <button :disabled="!draft" @click="download">{{ t('excerpt.download') }}</button>
       </section>
     </div>
@@ -48,6 +62,12 @@ import { compileExcerpt, type ExcerptBranch } from '@/services/excerptScene';
 import { advanceReplay, startReplay, type ReplayPosition } from '@/services/arcReplay';
 import { downloadBlob } from '@/utils/downloadBlob';
 
+import { useSceneStore } from '@/components/stores/sceneStore';
+import { useProjectStore } from '@/components/stores/projectStore';
+import { newRequestId } from '@/utils/requestId';
+import { focusNovelRange, locateNovelHit } from '@/services/novelSearch';
+import { listExcerpts, putExcerpt, excerptOffset, type SavedExcerpt } from '@/services/excerptDrafts';
+
 const props = defineProps<{ editor: HTMLElement | null; frame: HTMLElement | null }>();
 const { t } = useI18n();
 const dialog = ref<HTMLDialogElement>();
@@ -59,14 +79,115 @@ const fork = ref(false);
 const branches = ref<ExcerptBranch[]>([]);
 const position = shallowRef<ReplayPosition>();
 let range: Range | undefined;
-let top = 0;
+let top: number | undefined;
+let pendingBody: string | undefined;
+
+const scene = useSceneStore();
+const projects = useProjectStore();
+const library = ref<SavedExcerpt[] | null>(null);
+const busy = ref(false);
+const status = ref('');
+const saved = ref<SavedExcerpt>();
+const offset = ref(-1);
+let requestId = '';
+let controller: AbortController | undefined;
+const baseline = ref('');
+let sourceRevision = '';
+const script = computed(() => ({
+  speaker: speaker.value, text: text.value, fork: fork.value, branches: branches.value,
+}));
+const changed = computed(() => !!source.value && JSON.stringify(script.value) !== baseline.value);
+const currentRevision = ref('');
+
+function mayReplace() {
+  return !busy.value && (!changed.value || window.confirm(t('excerpt.discard')));
+}
+
+function present() {
+  if (dialog.value) dialog.value.scrollTop = 0;
+  top = props.frame?.scrollTop ?? 0;
+  currentRevision.value = scene.savedStoryRevision();
+  dialog.value?.showModal();
+}
+
+async function browse() {
+  if (busy.value || !projects.currentProject) return;
+  library.value = [];
+  status.value = '';
+  present();
+  busy.value = true;
+  controller = new AbortController();
+  try {
+    library.value = await listExcerpts(projects.currentProject, controller.signal);
+  } catch {
+    status.value = 'excerpt.failure';
+  } finally {
+    busy.value = false;
+  }
+}
+defineExpose({ browse });
+
+function load(item: SavedExcerpt) {
+  if (!mayReplace()) return;
+  library.value = null;
+  saved.value = item;
+  sourceRevision = item.hit.revision;
+  offset.value = item.hit.offset;
+  source.value = item.hit.matched;
+  text.value = item.text;
+  speaker.value = item.speaker;
+  fork.value = item.fork;
+  branches.value = item.branches.map(b => ({ ...b }));
+  baseline.value = JSON.stringify(script.value);
+  status.value = '';
+  range = undefined;
+  if (props.editor && item.hit.display_path === scene.currentFilePath &&
+      currentRevision.value === item.hit.revision && typeof scene.scriptData === 'string') {
+    range = locateNovelHit(props.editor, scene.scriptData, item.hit) ?? undefined;
+    if (range) top = undefined;
+  }
+  if (dialog.value) dialog.value.scrollTop = 0;
+}
+
+async function save() {
+  const project = projects.currentProject;
+  const path = scene.currentFilePath;
+  if (!project || !path || busy.value) return;
+  const previous = saved.value;
+  const revision = scene.savedStoryRevision();
+  if (!previous && !sourceRevision && pendingBody === scene.scriptData && revision) {
+    sourceRevision = revision;
+    currentRevision.value = revision;
+    pendingBody = undefined;
+  }
+  if (!previous && (!revision || offset.value < 0 || sourceRevision !== revision)) {
+    status.value = 'excerpt.reselect';
+    return;
+  }
+  busy.value = true;
+  status.value = '';
+  const snapshot = JSON.stringify(script.value);
+  try {
+    saved.value = await putExcerpt(project, previous?.id ?? requestId, previous?.version ?? 0, script.value,
+      previous ? undefined : { path, revision, offset: offset.value, matched: source.value });
+    baseline.value = snapshot;
+    status.value = 'excerpt.saved';
+  } catch (error) {
+    status.value = error instanceof Error && error.message === '409' ? 'excerpt.conflict' : 'excerpt.failure';
+  } finally {
+    busy.value = false;
+  }
+}
+
+watch(script, () => { if (status.value === 'excerpt.saved') status.value = ''; }, { deep: true });
+onBeforeUnmount(() => controller?.abort());
 
 function readSelection() {
   if (dialog.value?.open) return;
   const selected = window.getSelection();
   const current = selected?.rangeCount && !selected.isCollapsed ? selected.getRangeAt(0) : null;
   const inside = current && props.editor?.contains(current.commonAncestorContainer);
-  selection.value = inside ? selected!.toString().trim() : '';
+  selection.value = inside ? selected!.toString().replace(/\u00a0/g, ' ').trim() : '';
   if (selection.value && current) range = current.cloneRange();
   else if (props.editor === document.activeElement) range = undefined;
 }
@@ -75,7 +196,18 @@ onMounted(() => document.addEventListener('selectionchange', readSelection));
 onBeforeUnmount(() => document.removeEventListener('selectionchange', readSelection));
 
 function open() {
-  if (selection.value && selection.value !== source.value) {
+  if (busy.value) return;
+  const next = selection.value && range && props.editor && typeof scene.scriptData === 'string'
+    ? excerptOffset(props.editor, scene.scriptData, range, selection.value) : -1;
+  if (selection.value && (selection.value !== source.value || next !== offset.value ||
+      sourceRevision !== scene.savedStoryRevision() || (saved.value && saved.value.hit.display_path !== scene.currentFilePath))) {
+    if (!mayReplace()) return;
+    sourceRevision = scene.savedStoryRevision();
+    pendingBody = !sourceRevision && typeof scene.scriptData === 'string' ? scene.scriptData : undefined;
+    offset.value = next;
+    saved.value = undefined;
+    requestId = newRequestId();
+    status.value = '';
     source.value = text.value = selection.value;
     speaker.value = '';
     fork.value = false;
@@ -83,20 +215,19 @@ function open() {
       { label: t('excerpt.a'), outcome: t('excerpt.replyA') },
       { label: t('excerpt.b'), outcome: t('excerpt.replyB') },
     ];
+    baseline.value = JSON.stringify(script.value);
   }
-  if (dialog.value) dialog.value.scrollTop = 0;
-  top = props.frame?.scrollTop ?? 0;
-  dialog.value?.showModal();
+  library.value = null;
+  present();
 }
 
 function restore() {
+  if (!props.frame) return;
   if (range && props.editor?.contains(range.commonAncestorContainer) && !range.collapsed) {
-    props.editor.focus({ preventScroll: true });
-    const current = window.getSelection();
-    current?.removeAllRanges();
-    current?.addRange(range);
+    focusNovelRange(props.editor, props.frame, range, top);
+  } else if (top !== undefined) {
+    props.frame.scrollTop = top;
   }
-  if (props.frame) props.frame.scrollTop = top;
 }
 
 const draft = computed(() => compileExcerpt(t('excerpt.scene'), speaker.value, text.value, fork.value ? branches.value : []));
@@ -132,6 +263,9 @@ dialog {
 dialog::backdrop { background: #051727a6; }
 header { position: sticky; top: 0; background: inherit; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
 h2 { font: bold 18px serif; margin: 0; }
+.library { padding: 12px 20px 24px; }
+.library button { display: grid; width: 100%; text-align: left; gap: 6px; border-bottom: 1px solid #ccd9df; }
+.library strong, .library small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .spread { display: grid; grid-template-columns: 1fr 1fr; }
 .stage, .script { display: flex; flex-direction: column; min-width: 0; gap: 12px; padding: clamp(16px, 3vw, 36px); overflow-wrap: anywhere; }
 .stage {

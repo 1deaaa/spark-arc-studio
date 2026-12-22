@@ -29,11 +29,12 @@ export function locateNovelHit(editor: HTMLElement, body: string, hit: NovelHit)
   const line = lines[hit.line - 1];
   if (!line || hit.column < 1) return null;
   const prefix = Array.from(line).slice(0, hit.column - 1).join('');
-  if (!line.startsWith(hit.matched, prefix.length)) return null;
+  const lineStart = lines.slice(0, hit.line - 1).join('\n').length + (hit.line > 1 ? 1 : 0);
+  if (!body.startsWith(hit.matched, lineStart + prefix.length)) return null;
   const normalize = (value: string) => value.replace(/\n/g, '').replace(/\u00a0/g, ' ');
   if (normalize(editor.textContent ?? '') !== normalize(body)) return null;
   const start = lines.slice(0, hit.line - 1).join('').length + prefix.length;
-  const end = start + hit.matched.length;
+  const end = start + normalize(hit.matched).length;
   const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   let offset = 0;
@@ -49,6 +50,15 @@ export function locateNovelHit(editor: HTMLElement, body: string, hit: NovelHit)
     }
   }
   return null;
+}
+
+export function focusNovelRange(editor: HTMLElement, frame: HTMLElement, range: Range, scrollTop?: number) {
+  editor.focus({ preventScroll: true });
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  frame.scrollTop = scrollTop ?? (frame.scrollTop + range.getBoundingClientRect().top -
+    frame.getBoundingClientRect().top - frame.clientHeight / 3);
 }
 
 export type NoteKind = 'character' | 'clue' | 'comment';
