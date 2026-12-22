@@ -1,0 +1,77 @@
+<template>
+  <section class="review">
+    <div class="compare">
+      <article>
+        <strong>{{ t('excerpt.source') }}</strong>
+        <small>{{ item.hit.display_path }} · {{ item.hit.line }}</small>
+        <p>{{ item.hit.matched }}</p>
+      </article>
+      <article>
+        <strong>{{ t(anchor ? 'excerpt.selected' : 'excerpt.previous') }}</strong>
+        <small>{{ anchor?.path ?? item.previous?.hit.display_path }}</small>
+        <p>{{ anchor?.matched ?? item.previous?.hit.matched }}</p>
+      </article>
+      <article>
+        <strong>{{ t('excerpt.current') }}</strong>
+        <small>{{ item.speaker || t('excerpt.narrator') }} · v{{ item.version }}</small>
+        <p>{{ item.text }}</p>
+      </article>
+    </div>
+    <div v-if="anchor" class="actions">
+      <button @click="result = item.text">{{ t('excerpt.keep') }}</button>
+      <button @click="result = anchor.matched">{{ t('excerpt.use') }}</button>
+    </div>
+    <label>{{ t('excerpt.result') }}
+      <textarea v-model="result" :readonly="!anchor || busy" rows="4" />
+    </label>
+    <p>{{ t('excerpt.protected') }}</p>
+    <p v-if="status" role="alert">{{ t(status) }}</p>
+    <div class="actions">
+      <button :disabled="busy" @click="emit('cancel')">{{ t('excerpt.cancel') }}</button>
+      <button class="submit" :disabled="busy || same" @click="apply">
+        {{ t(same ? 'excerpt.same' : anchor ? 'excerpt.apply' : 'excerpt.restore') }}
+      </button>
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import type { Anchor, Review, SavedExcerpt } from '@/services/excerptDrafts';
+
+const props = defineProps<{ item: SavedExcerpt; anchor?: Anchor; busy: boolean; status: string }>();
+const emit = defineEmits<{ cancel: []; apply: [request: Review] }>();
+const { t } = useI18n();
+const result = ref(props.anchor ? props.item.text : props.item.previous?.text ?? '');
+const same = computed(() => {
+  const { anchor, item } = props;
+  return anchor && anchor.path === item.hit.display_path && anchor.revision === item.hit.revision &&
+    anchor.offset === item.hit.offset && anchor.matched === item.hit.matched && result.value === item.text;
+});
+
+function apply() {
+  emit('apply', props.anchor ? { action: 'review', anchor: props.anchor, text: result.value } : { action: 'undo' });
+}
+</script>
+
+<style scoped>
+.review { padding: 0 20px 20px; }
+.compare { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+article { background: white; border-top: 3px solid #91a8b2; padding: 14px; overflow-wrap: anywhere; }
+article:nth-child(2) { border-color: #28726c; background: #e2f2ef; }
+article p { white-space: pre-wrap; font: 17px/1.65 Georgia, 'Songti SC', serif; max-height: 30dvh; overflow: auto; margin-bottom: 0; }
+small { display: block; color: #486478; margin-top: 6px; }
+label { display: grid; gap: 6px; margin-top: 14px; }
+textarea { font: inherit; color: inherit; background: white; min-width: 0; padding: 10px; border: 1px solid #91a8b2; resize: vertical; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+button { font: inherit; color: inherit; cursor: pointer; padding: 8px 14px; border-radius: 6px; border: 1px solid #91a8b2; background: white; }
+.submit { margin-left: auto; background: #24575e; color: white; }
+button:disabled { opacity: .6; cursor: default; }
+[role=alert] { color: #a62716; }
+@media (max-width: 680px) {
+  .compare { grid-template-columns: minmax(0, 1fr); }
+  article { padding: 10px; }
+  article p { margin-top: 4px; }
+}
+</style>

@@ -1,16 +1,23 @@
 <template>
-  <button v-if="selection || source" class="play-excerpt" type="button"
-    @pointerdown.stop.prevent @click.stop="open">
-    <Clapperboard :size="17" />{{ t(selection && selection !== source ? 'excerpt.play' : 'excerpt.resume') }}
-  </button>
-  <dialog ref="dialog" aria-labelledby="excerpt-title" @close="restore">
+  <div v-if="selection || source" class="excerpt-actions">
+    <button v-if="selection" class="compare-selection" @pointerdown.stop.prevent @click.stop="compareSelection">
+      {{ t('excerpt.compare') }}
+    </button>
+    <button class="play-excerpt" type="button" @pointerdown.stop.prevent @click.stop="open">
+      <Clapperboard :size="17" />{{ t(selection && selection !== source ? 'excerpt.play' : 'excerpt.resume') }}
+    </button>
+  </div>
+  <dialog ref="dialog" aria-labelledby="excerpt-title" @close="restore" @cancel="busy && $event.preventDefault()">
     <header>
-      <h2 id="excerpt-title">{{ t(library ? 'excerpt.library' : 'excerpt.title') }}</h2>
-      <button @click="dialog?.close()">{{ t('excerpt.back') }} ×</button>
+      <h2 id="excerpt-title">{{ t(review ? 'excerpt.compare' : library ? 'excerpt.library' : 'excerpt.title') }}</h2>
+      <button :disabled="busy" @click="dialog?.close()">{{ t('excerpt.back') }} ×</button>
     </header>
-    <section v-if="library" class="library">
+    <ExcerptReview v-if="review" :item="review" :anchor="candidate" :busy="busy" :status="status"
+      @cancel="cancelReview" @apply="applyReview" />
+    <section v-else-if="library" class="library">
+      <p v-if="candidate && library.length">{{ t('excerpt.pick') }}</p>
       <p v-if="!library.length">{{ t(status || (busy ? 'excerpt.loading' : 'excerpt.empty')) }}</p>
-      <button v-for="item in library" :key="item.id" @click="load(item)">
+      <button v-for="item in library" :key="item.id" @click="choose(item)">
         <small>{{ item.hit.display_path }} · {{ item.hit.line }} · v{{ item.version }}</small>
         <strong>{{ item.speaker }} {{ item.text || item.hit.matched }}</strong>
       </button>
@@ -34,6 +41,9 @@
             {{ t('excerpt.stale') }}
           </b>
         </small>
+        <button v-if="saved?.previous" :disabled="busy || changed" @click="reviewPrevious">
+          {{ t('excerpt.previous') }}
+        </button>
         <details><summary>{{ t('excerpt.source') }}</summary><blockquote>{{ source }}</blockquote></details>
         <label>{{ t('excerpt.speaker') }}<input v-model="speaker" :placeholder="t('excerpt.narrator')" /></label>
         <label>{{ t('excerpt.dialogue') }}<textarea v-model="text" rows="3" /></label>
@@ -66,7 +76,8 @@ import { useSceneStore } from '@/components/stores/sceneStore';
 import { useProjectStore } from '@/components/stores/projectStore';
 import { newRequestId } from '@/utils/requestId';
 import { focusNovelRange, locateNovelHit } from '@/services/novelSearch';
-import { listExcerpts, putExcerpt, excerptOffset, type SavedExcerpt } from '@/services/excerptDrafts';
+import ExcerptReview from './ExcerptReview.vue';
+import { listExcerpts, putExcerpt, excerptOffset, reviewExcerpt, type Anchor, type Review, type SavedExcerpt } from '@/services/excerptDrafts';
 
 const props = defineProps<{ editor: HTMLElement | null; frame: HTMLElement | null }>();
 const { t } = useI18n();
@@ -110,8 +121,66 @@ function present() {
   dialog.value?.showModal();
 }
 
-async function browse() {
+const candidate = ref<Anchor>();
+const review = ref<SavedExcerpt>();
+
+function selectionOffset() {
+  return selection.value && range && props.editor && typeof scene.scriptData === 'string'
+    ? excerptOffset(props.editor, scene.scriptData, range, selection.value) : -1;
+}
+
+function compareSelection() {
+  const path = scene.currentFilePath;
+  const revision = scene.savedStoryRevision();
+  const start = selectionOffset();
+  if (!path || !revision || start < 0) {
+    library.value = [];
+    candidate.value = undefined;
+    status.value = 'excerpt.reselect';
+    present();
+    return;
+  }
+  void browse({ path, revision, offset: start, matched: selection.value });
+}
+
+function choose(item: SavedExcerpt) {
+  if (!mayReplace()) return;
+  if (!candidate.value) return load(item);
+  review.value = item;
+  if (dialog.value) dialog.value.scrollTop = 0;
+}
+
+function reviewPrevious() {
+  candidate.value = undefined;
+  review.value = saved.value;
+  status.value = '';
+  if (dialog.value) dialog.value.scrollTop = 0;
+}
+
+function cancelReview() {
+  review.value = undefined;
+  status.value = '';
+}
+
+async function applyReview(request: Review) {
+  if (!review.value || !projects.currentProject || busy.value) return;
+  busy.value = true;
+  status.value = '';
+  try {
+    const updated = await reviewExcerpt(projects.currentProject, review.value, request);
+    cancelReview();
+    load(updated);
+    status.value = 'excerpt.saved';
+  } catch (error) {
+    status.value = error instanceof Error && error.message === '409' ? 'excerpt.reviewConflict' : 'excerpt.failure';
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function browse(anchor?: Anchor) {
   if (busy.value || !projects.currentProject) return;
+  candidate.value = anchor;
   library.value = [];
   status.value = '';
   present();
@@ -128,7 +197,7 @@ async function browse() {
 defineExpose({ browse });
 
 function load(item: SavedExcerpt) {
-  if (!mayReplace()) return;
+  candidate.value = undefined;
   library.value = null;
   saved.value = item;
   sourceRevision = item.hit.revision;
@@ -197,8 +266,7 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', readSelect
 
 function open() {
   if (busy.value) return;
-  const next = selection.value && range && props.editor && typeof scene.scriptData === 'string'
-    ? excerptOffset(props.editor, scene.scriptData, range, selection.value) : -1;
+  const next = selectionOffset();
   if (selection.value && (selection.value !== source.value || next !== offset.value ||
       sourceRevision !== scene.savedStoryRevision() || (saved.value && saved.value.hit.display_path !== scene.currentFilePath))) {
     if (!mayReplace()) return;
@@ -222,6 +290,8 @@ function open() {
 }
 
 function restore() {
+  if (review.value) cancelReview();
+  candidate.value = undefined;
   if (!props.frame) return;
   if (range && props.editor?.contains(range.commonAncestorContainer) && !range.collapsed) {
     focusNovelRange(props.editor, props.frame, range, top);
@@ -255,7 +325,10 @@ button:disabled { opacity: .5; cursor: default; }
 .play-excerpt, .script button {
   background: #24575e; color: white; display: flex; gap: 8px; align-items: center; justify-content: center;
 }
-.play-excerpt { position: absolute; z-index: 4; right: 16px; bottom: 54px; box-shadow: 0 4px 16px #0f293b30; }
+.excerpt-actions {
+  position: absolute; z-index: 4; right: 16px; bottom: 54px; display: flex; max-width: calc(100% - 32px);
+  background: #f6f8fa; color: #24575e; border-radius: 6px; box-shadow: 0 4px 16px #0f293b30;
+}
 dialog {
   padding: 0; margin: auto; width: min(920px, 94vw); max-height: 92dvh; border: none;
   border-radius: 14px; background: #f6f8fa; color: #183549; overflow: auto; overscroll-behavior: contain;

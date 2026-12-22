@@ -13,9 +13,10 @@ export interface SavedExcerpt extends ExcerptScript {
   id: string;
   version: number;
   hit: NovelHit;
+  previous?: { hit: NovelHit; text: string } | null;
 }
 
-type Anchor = Pick<NovelHit, 'path' | 'revision' | 'offset' | 'matched'>;
+export type Anchor = Pick<NovelHit, 'path' | 'revision' | 'offset' | 'matched'>;
 
 function endpoint(project: string) {
   return '/api/manuscript/' + encodeURIComponent(project) + '/excerpts';
@@ -29,9 +30,19 @@ export async function listExcerpts(project: string, signal: AbortSignal): Promis
 
 export async function putExcerpt(project: string, id: string, version: number, script: ExcerptScript,
   anchor?: Anchor): Promise<SavedExcerpt> {
+  return writeExcerpt(project, id, { ...script, version, anchor });
+}
+
+export type Review = { action: 'review'; anchor: Anchor; text: string } | { action: 'undo' };
+
+export async function reviewExcerpt(project: string, item: SavedExcerpt, review: Review) {
+  return writeExcerpt(project, item.id, { ...review, version: item.version });
+}
+
+async function writeExcerpt(project: string, id: string, payload: object): Promise<SavedExcerpt> {
   const response = await fetchWithAuth(endpoint(project) + '/' + id, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...script, version, anchor }),
+    body: JSON.stringify(payload),
   });
   if (!response.ok) throw new Error(String(response.status));
   return response.json();
