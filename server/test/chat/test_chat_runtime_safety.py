@@ -110,3 +110,123 @@ def test_non_stream_chat_propagates_runtime_errors(monkeypatch) -> None:
 
     with pytest.raises(RuntimeError, match="模型配置损坏"):
         agent.chat("你好", history=[])
+
+
+@pytest.mark.parametrize("case,expected_calls,failed", [
+    ("empty", 2, True), ("reasoning", 2, True), ("only_tool_failure", 1, True),
+    ("handoff_then_error", 1, True), ("handoff", 1, False), ("write", 1, False),
+    ("empty_then_answer", 2, False),
+])
+def test_chat_requires_delivery_and_discards_failed_candidates(case, expected_calls, failed):
+    from agents.routes.chat import CONTEXT_CHECKPOINT_READY_EVENT
+
+    entry = _make_entry()
+    attempts = []
+    persisted = []
+
+    class Agent:
+        def chat_stream(self, *args, **kwargs):
+            attempts.append(1)
+            if case == "reasoning":
+                yield {"event": "reasoning_delta", "text": "还在思考"}
+            if case == "only_tool_failure":
+                yield {"event": "tool_exec_failed", "tool_name": "patch_outline"}
+            if case.startswith("handoff"):
+                yield {"event": "director_auto_write_started", "runId": "child"}
+                if case == "handoff_then_error":
+                    yield {"event": "error", "message": "回复失败"}
+            if case == "write":
+                yield {"event": "tool_exec_finished", "tool_name": "patch_outline"}
+            if case == "empty_then_answer":
+                if len(attempts) == 1:
+                    yield {"event": CONTEXT_CHECKPOINT_READY_EVENT, "checkpoint": {"stale": True}}
+                else:
+                    yield {"event": "assistant_delta", "text": "回答"}
+
+    class Manager:
+        def persist_context_checkpoint(self, **kwargs):
+            persisted.append(kwargs)
+
+        def update_message_content_metadata(self, *args):
+            return True
+
+    cancelled, error, retries = _run_chat_stream_with_retry(
+        agent_inst=Agent(), message="继续", history=[], active_context=None, cm=Manager(),
+        entry=entry, task_key=entry.task_key, stop_event=entry.stop_event, max_retries=2, retry_delay=0,
+    )
+    assert not cancelled and bool(error) == failed
+    assert len(attempts) == expected_calls and retries == expected_calls - 1
+    assert not persisted
+    assert sum(event["event"] == "error" for event in entry.event_log) == int(failed)
+    if case.startswith("handoff"):
+        assert len(entry.build_metadata()["delivery"]["children"]) == 1
+
+
+@pytest.mark.parametrize("failure", ["thread", "context", "retry_checkpoint"])
+def test_chat_background_faults_have_one_error_terminal(monkeypatch, failure):
+    from types import SimpleNamespace
+    from agents.routes import chat
+
+    from agents.routes.chat_task import cleanup_task, get_task
+
+    attempts = []
+    saves = []
+    written = threading.Event()
+    context = f"fault-{time.time_ns()}"
+    task_key = chat._make_task_key("u", "p", "agent_director", context)
+
+    class Agent:
+        def chat_stream(self, *args, **kwargs):
+            attempts.append(1)
+            yield {"event": "error", "message": "连接中断"}
+
+    class Manager:
+        def append_message(self, **kwargs):
+            return SimpleNamespace(id=87)
+
+        def update_message_content_metadata(self, message_id, content, metadata):
+            saves.append(metadata)
+            if metadata["stream_status"] != "running":
+                written.set()
+            if failure == "retry_checkpoint" and len(saves) == 2:
+                raise OSError("无法写入重试快照")
+            return True
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("模拟启动故障")
+
+    monkeypatch.setattr(chat, "cleanup_task", lambda *args, **kwargs: None)
+    monkeypatch.setattr(chat, "create_agent_instance", lambda *args: Agent())
+    monkeypatch.setattr(chat, "_collect_chat_task_llm_usage", lambda *args: None)
+    monkeypatch.setattr(chat, "_init_chat_task_ledger", lambda *args: None)
+    monkeypatch.setattr(chat, "_persist_chat_task_ledger", lambda *args: None)
+    if failure == "context":
+        monkeypatch.setattr(chat, "_run_chat_background_context", fail)
+    elif failure == "thread":
+        monkeypatch.setattr(chat, "threading", SimpleNamespace(Event=threading.Event, Thread=fail))
+    else:
+        run = chat._run_chat_stream_with_retry
+        monkeypatch.setattr(chat, "_run_chat_stream_with_retry", lambda **kwargs: run(**kwargs, retry_delay=0))
+
+    def start():
+        return chat._start_chat_stream_task(
+            user={}, user_id="u", project_name="p", agent_id="agent_director", context_key=context,
+            channel="direct_reply_stream", message="测试", active_context="", cm=Manager(),
+            prepare_history=lambda: ([], 7),
+        )
+
+    try:
+        if failure == "thread":
+            with pytest.raises(RuntimeError):
+                start()
+        else:
+            start()
+        entry = get_task(task_key)
+        assert entry.finished_event.wait(2)
+        assert written.wait(2)
+        assert entry.status == saves[-1]["stream_status"] == "error"
+        assert len(attempts) == int(failure == "retry_checkpoint")
+        done, = [item for item in entry.event_log if item["event"] == "task_done"]
+        assert done["status"] == "error" and done["error"]
+    finally:
+        cleanup_task(task_key, delay=0)

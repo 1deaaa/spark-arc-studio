@@ -292,12 +292,12 @@ def _run_chat_stream_with_retry(
     terminated_early = False
     final_error_message = ''
     retry_count = 0
-    checkpoint_candidate: Dict[str, Any] | None = None
 
     for attempt in range(1, max_retries + 1):
         if stop_event.is_set() or entry.is_terminalized():
             terminated_early = True
             break
+        checkpoint_candidate: Dict[str, Any] | None = None
         # 重试前清空上一轮残留：accumulator 重置 + 推 snapshot 让前端 UI 复位
         if attempt > 1:
             entry.reset_for_retry()
@@ -311,6 +311,7 @@ def _run_chat_stream_with_retry(
         encountered_error = False
         attempt_start_seq = entry.next_seq
 
+        retry_count = attempt - 1
         try:
             for delta in agent_inst.chat_stream(
                 message,
@@ -369,6 +370,10 @@ def _run_chat_stream_with_retry(
                 terminated_early = True
                 break
 
+            if not encountered_error and not entry.accumulator.has_result:
+                last_error_summary = '聊天未返回有效结果，请重试。'
+                encountered_error = True
+
             if not encountered_error:
                 # chat_stream 正常结束，跳出重试循环
                 if checkpoint_candidate is None:
@@ -408,7 +413,7 @@ def _run_chat_stream_with_retry(
 
         # 工具一旦开始执行，其文件写入等副作用无法由 accumulator.reset_for_retry
         # 回滚。此时禁止整轮重放，避免同一工具被重复执行。
-        if encountered_error and _attempt_has_tool_execution(entry, attempt_start_seq):
+        if encountered_error and (entry.accumulator.delivery.handed_off or _attempt_has_tool_execution(entry, attempt_start_seq)):
             entry.append_event({'event': 'error', 'message': last_error_summary})
             final_error_message = _mark_chat_task_error(
                 cm,
@@ -420,7 +425,6 @@ def _run_chat_stream_with_retry(
             break
 
         # 走到这里说明该 attempt 触发了错误：要么走重试，要么落盘最终错误
-        retry_count = attempt
         if attempt < max_retries:
             entry.append_event({
                 'event': 'retry_attempt',
@@ -448,7 +452,7 @@ def _run_chat_stream_with_retry(
                 entry,
                 task_key,
                 last_error_summary,
-                retry_count=attempt,
+                retry_count=retry_count,
             )
 
     return terminated_early, final_error_message, retry_count
@@ -735,6 +739,8 @@ def _start_chat_stream_task(
     prepare_history: Callable[[], tuple[list, int | None]],
 ) -> ChatTaskEntry:
     """注册并启动统一聊天后台任务，入口差异仅由历史准备回调承载。"""
+    from agents.error_formatting import format_ai_error
+
     task_key = _make_task_key(user_id, project_name, agent_id, context_key)
     stop_event = threading.Event()
     entry = ChatTaskEntry(
@@ -773,8 +779,6 @@ def _start_chat_stream_task(
         _checkpoint_chat_task(cm, entry, force=True, stream_status='running')
         agent_inst = create_agent_instance(agent_id, user_id, project_name)
     except Exception as exc:
-        from agents.error_formatting import format_ai_error
-
         _finalize_chat_task(
             cm,
             entry,
@@ -808,6 +812,9 @@ def _start_chat_stream_task(
                     task_key=task_key,
                     stop_event=stop_event,
                 )
+            except Exception as exc:
+                # 重试准备、写入运行中快照等环节也可能抛错，不能沿用默认成功终态。
+                final_error_message = format_ai_error(exc) or '聊天任务执行失败'
             finally:
                 _persist_chat_task_ledger(user_id, project_name)
                 final_status = (
@@ -826,26 +833,35 @@ def _start_chat_stream_task(
                     retry_count=retry_count,
                 )
 
-        ctx.run(
-            _run_chat_background_context,
-            user_id=str(user_id),
-            project_name=project_name,
-            is_admin=bool(user.get('is_admin')),
-            locale=request_locale,
-            llm_usage_context=_make_llm_usage_context(entry.task_id),
-            llm_usage_reporter=lambda usage: _publish_chat_task_llm_usage(entry, usage),
-            chat_agent_id=agent_id,
-            chat_context_key=context_key,
-            export_format=request_export_format,
-            callback=_in_context,
-        )
+        try:
+            ctx.run(
+                _run_chat_background_context,
+                user_id=str(user_id),
+                project_name=project_name,
+                is_admin=bool(user.get('is_admin')),
+                locale=request_locale,
+                llm_usage_context=_make_llm_usage_context(entry.task_id),
+                llm_usage_reporter=lambda usage: _publish_chat_task_llm_usage(entry, usage),
+                chat_agent_id=agent_id,
+                chat_context_key=context_key,
+                export_format=request_export_format,
+                callback=_in_context,
+            )
+        except Exception as exc:
+            _finalize_chat_task(cm, entry, task_key, final_status='error',
+                                final_error_message=format_ai_error(exc), collect_usage=False)
 
-    thread = threading.Thread(
-        target=_run_chat_background,
-        daemon=True,
-        name=f"chat_{channel}_{task_key}",
-    )
-    thread.start()
+    try:
+        thread = threading.Thread(
+            target=_run_chat_background,
+            daemon=True,
+            name=f"chat_{channel}_{task_key}",
+        )
+        thread.start()
+    except Exception as exc:
+        _finalize_chat_task(cm, entry, task_key, final_status='error',
+                            final_error_message=format_ai_error(exc), collect_usage=False)
+        raise
     return entry
 
 

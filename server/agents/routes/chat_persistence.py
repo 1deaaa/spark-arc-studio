@@ -602,6 +602,11 @@ class ChatStreamAccumulator:
     def reasoning(self) -> str:
         return "".join(self.reasoning_parts).strip()
 
+    @property
+    def has_result(self) -> bool:
+        """在未遇到错误或取消的前提下，判断本轮是否有可交付结果。"""
+        return self.delivery.handed_off or self.delivery.has_writes or bool(self.content)
+
     def reset_for_retry(self) -> None:
         self.reasoning_end_time = None
         self.content_parts.clear()

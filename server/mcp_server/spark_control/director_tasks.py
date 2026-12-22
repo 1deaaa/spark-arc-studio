@@ -358,7 +358,7 @@ def _run_task(entry: DirectorTaskEntry) -> None:
                 "phase": "background_auto_write_started",
                 "message": "已启动后台自动写作，请单独查看写作进度。",
             }, terminal="completed")
-        elif entry.accumulator.content.strip() or entry.accumulator.delivery.has_writes:
+        elif entry.accumulator.has_result:
             entry.append_event({"event": "task_done"}, terminal="completed")
         else:
             entry.append_event({"event": "error", "data": "导演未返回有效结果。"}, terminal="error")
