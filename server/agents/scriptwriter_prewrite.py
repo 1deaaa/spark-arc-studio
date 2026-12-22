@@ -402,6 +402,7 @@ def _run_prewrite_tool_loop(
         system_prompt=system_prompt,
         user_prompt=user_prompt,
         llm_client=llm,
+        tools=tools,
     ).messages
     messages = build_append_only_task_messages(
         system_prompt=str(prepared_messages[0].content),

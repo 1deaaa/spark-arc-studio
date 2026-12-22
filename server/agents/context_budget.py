@@ -12,6 +12,7 @@ from typing import Any, Callable, Dict, Generator, List, Sequence
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 
+from agents.request_schema import serialize_tools
 from core.file_ingest.chunking import estimate_text_tokens as estimate_tokens
 
 
@@ -307,9 +308,27 @@ def _history_to_messages(history: List[Dict[str, Any]] | None) -> List[BaseMessa
     return messages
 
 
+def _tool_fields(message: BaseMessage) -> dict[str, Any]:
+    # 同一组调用可能同时有规范化和供应商格式，只取一份。
+    calls = getattr(message, "tool_calls", None) or (getattr(message, "additional_kwargs", {}) or {}).get("tool_calls")
+    if calls:
+        return {"tool_calls": calls}
+    if getattr(message, "tool_call_id", None):
+        return {"tool_call_id": message.tool_call_id}
+    return {}
+
+
 def _message_text(message: BaseMessage) -> str:
     role = getattr(message, "type", "") or message.__class__.__name__
-    return f"{role}: {_coerce_content(getattr(message, 'content', ''))}"
+    text = f"{role}: {_coerce_content(getattr(message, 'content', ''))}"
+    fields = _tool_fields(message)
+    return text + "\n" + _coerce_content(fields) if fields else text
+
+
+def _tool_tokens(tools: Sequence[Any] | None, model_name: str | None) -> int:
+    if not tools:
+        return 0
+    return estimate_tokens(_coerce_content({"tools": serialize_tools(tools)}), model=model_name)
 
 
 def _message_type(message: BaseMessage) -> str:
@@ -414,6 +433,7 @@ def _messages_to_history_items(messages: List[BaseMessage]) -> List[Dict[str, An
         item: Dict[str, Any] = {
             "role": role,
             "content": _coerce_content(getattr(message, "content", "")),
+            **_tool_fields(message),
         }
         source = _message_history_metadata(message)
         message_id = _coerce_positive_int(source.get("message_id"))
@@ -650,6 +670,18 @@ def _budget_limits(max_context: int, max_output: int) -> tuple[int, int]:
     return policy.hard_budget, policy.trigger_budget
 
 
+def remaining_request_tokens(
+    messages: List[BaseMessage], *, llm_client: Any, tools: Sequence[Any] | None = None,
+    model_name: str = "", required_output: int = 0,
+) -> int:
+    """估算完整请求剩余空间，负值表示发送前还需缩减材料。"""
+    model = _get_model_name(llm_client) or model_name
+    context, output = _get_limits(llm_client)
+    policy = _context_budget_policy(context, output)
+    budget = min(policy.hard_budget, context - policy.safety_margin - required_output)
+    return budget - _tool_tokens(tools, model) - _messages_tokens(messages, model)
+
+
 def _safe_ratio(numerator: int, denominator: int) -> float:
     if denominator <= 0:
         return 0.0
@@ -875,8 +907,7 @@ def _split_markdown_heading_sections(text: str) -> List[Dict[str, str]]:
 def _truncate_user_prompt_sections(
     *,
     user_prompt: str,
-    target_tokens: int,
-    model_name: str,
+    within_budget: Callable[[str], bool],
     section_budgets: Sequence[PromptSectionBudget],
 ) -> str:
     """在专有工作模式中保护高优先级区块，只裁剪可恢复的大段材料。"""
@@ -885,7 +916,7 @@ def _truncate_user_prompt_sections(
         return user_prompt
 
     current_prompt = user_prompt
-    while estimate_tokens(current_prompt, model=model_name) > target_tokens:
+    while not within_budget(current_prompt):
         candidates: List[tuple[int, int, PromptSectionBudget, Dict[str, str]]] = []
         for idx, section in enumerate(sections):
             text = section.get("text") or ""
@@ -942,6 +973,7 @@ def prepare_specialized_prompt_messages_with_budget(
     system_prompt: str,
     user_prompt: str,
     llm_client: Any,
+    tools: Sequence[Any] | None = None,
     section_budgets: Sequence[PromptSectionBudget] | None = None,
     emit_event: Callable[[Dict[str, Any]], None] | None = None,
 ) -> ContextBudgetResult:
@@ -958,7 +990,8 @@ def prepare_specialized_prompt_messages_with_budget(
     system_msg = SystemMessage(content=str(system_prompt or "").strip())
     user_msg = HumanMessage(content=str(user_prompt or "").strip())
     original_messages = [system_msg, user_msg]
-    original_tokens = _messages_tokens(original_messages, model_name)
+    tool_tokens = _tool_tokens(tools, model_name)
+    original_tokens = tool_tokens + _messages_tokens(original_messages, model_name)
     if original_tokens <= hard_budget:
         _emit_context_window_stats(
             emit_event,
@@ -976,16 +1009,16 @@ def prepare_specialized_prompt_messages_with_budget(
         )
         return ContextBudgetResult(original_messages, False, original_tokens, original_tokens, 1)
 
-    system_tokens = _messages_tokens([system_msg], model_name)
-    user_budget = max(1024, hard_budget - system_tokens)
+    def fits_request(text: str) -> bool:
+        return tool_tokens + _messages_tokens([system_msg, HumanMessage(content=text)], model_name) <= hard_budget
+
     truncated_user_prompt = _truncate_user_prompt_sections(
         user_prompt=str(user_prompt or "").strip(),
-        target_tokens=user_budget,
-        model_name=model_name,
+        within_budget=fits_request,
         section_budgets=section_budgets or DEFAULT_SPECIALIZED_SECTION_BUDGETS,
     )
     compacted_messages = [system_msg, HumanMessage(content=truncated_user_prompt)]
-    compacted_tokens = _messages_tokens(compacted_messages, model_name)
+    compacted_tokens = tool_tokens + _messages_tokens(compacted_messages, model_name)
     _emit_context_window_stats(
         emit_event,
         agent_id=agent_id,
@@ -998,8 +1031,13 @@ def prepare_specialized_prompt_messages_with_budget(
         hard_budget=hard_budget,
         trigger_budget=trigger_budget,
         compacted=compacted_tokens < original_tokens,
-        reason="specialized_user_prompt_trimmed" if compacted_tokens < original_tokens else "specialized_prompt_over_budget_untrimmed",
+        reason="specialized_prompt_over_budget" if compacted_tokens > hard_budget else "specialized_user_prompt_trimmed",
     )
+    if compacted_tokens > hard_budget:
+        raise _context_window_error(
+            reason="required_work_context_exceeds_model_window", model_name=model_name,
+            input_tokens=compacted_tokens, max_context=max_context, max_output=max_output, hard_budget=hard_budget,
+        )
     return ContextBudgetResult(
         compacted_messages,
         compacted=compacted_tokens < original_tokens,
@@ -1096,7 +1134,8 @@ def prepare_chat_messages_with_budget(
     current_msg = HumanMessage(content=user_message)
     history_messages = _history_to_messages(history)
     full_messages = [system_msg, *history_messages, current_msg]
-    original_tokens = _messages_tokens(full_messages, model_name)
+    tool_tokens = _tool_tokens(tools, model_name)
+    original_tokens = tool_tokens + _messages_tokens(full_messages, model_name)
     if original_tokens <= hard_budget and original_tokens <= trigger_budget:
         _emit_context_window_stats(
             emit_event,
@@ -1114,7 +1153,7 @@ def prepare_chat_messages_with_budget(
         )
         return ContextBudgetResult(full_messages, False, original_tokens, original_tokens, len(history_messages))
 
-    base_tokens = _messages_tokens([system_msg, current_msg], model_name)
+    base_tokens = tool_tokens + _messages_tokens([system_msg, current_msg], model_name)
     if base_tokens > hard_budget:
         _emit_context_window_stats(
             emit_event,
@@ -1155,7 +1194,7 @@ def prepare_chat_messages_with_budget(
 
     if not overflow_messages:
         compacted_messages = [system_msg, *retained_messages, current_msg]
-        compacted_tokens = _messages_tokens(compacted_messages, model_name)
+        compacted_tokens = tool_tokens + _messages_tokens(compacted_messages, model_name)
         if compacted_tokens > hard_budget:
             raise _context_window_error(
                 reason="minimum_history_unit_exceeds_model_window",
@@ -1203,7 +1242,7 @@ def prepare_chat_messages_with_budget(
             source_tools=tools,
         )
         compacted_messages = [system_msg, summary_msg, *retained_messages, current_msg]
-        compacted_tokens = _messages_tokens(compacted_messages, model_name)
+        compacted_tokens = tool_tokens + _messages_tokens(compacted_messages, model_name)
         if compacted_tokens > hard_budget:
             raise _context_window_error(
                 reason="compacted_context_exceeds_model_window",
@@ -1261,7 +1300,7 @@ def prepare_chat_messages_with_budget(
     except NonRetryableChatError:
         raise
     except Exception as exc:
-        compacted_tokens = _messages_tokens([system_msg, *retained_messages, current_msg], model_name)
+        compacted_tokens = tool_tokens + _messages_tokens([system_msg, *retained_messages, current_msg], model_name)
         _emit_failed(
             emit_event,
             original_tokens=original_tokens,
@@ -1308,11 +1347,12 @@ def rebudget_existing_messages(
     current_user_message: str = "",
 ) -> ContextBudgetResult:
     """对已经进入多轮工具循环的 LangChain messages 再做一次预算压缩。"""
+    model_name = _get_model_name(llm_client)
+    tool_tokens = _tool_tokens(tools, model_name)
     if len(messages) <= 2:
-        model_name = _get_model_name(llm_client)
         max_context, max_output = _get_limits(llm_client)
         hard_budget, trigger_budget = _budget_limits(max_context, max_output)
-        tokens = _messages_tokens(messages, model_name)
+        tokens = tool_tokens + _messages_tokens(messages, model_name)
         if tokens > hard_budget:
             raise _context_window_error(
                 reason="required_tool_loop_context_exceeds_model_window",
@@ -1338,10 +1378,9 @@ def rebudget_existing_messages(
         )
         return ContextBudgetResult(messages, False, tokens, tokens, max(0, len(messages) - 1))
 
-    model_name = _get_model_name(llm_client)
     max_context, max_output = _get_limits(llm_client)
     hard_budget, trigger_budget = _budget_limits(max_context, max_output)
-    original_tokens = _messages_tokens(messages, model_name)
+    original_tokens = tool_tokens + _messages_tokens(messages, model_name)
     if original_tokens <= hard_budget and original_tokens <= trigger_budget:
         _emit_context_window_stats(
             emit_event,
@@ -1376,7 +1415,7 @@ def rebudget_existing_messages(
         compressible_body = body_messages
         required_tail = []
 
-    base_tokens = _messages_tokens([system_msg, *required_tail], model_name)
+    base_tokens = tool_tokens + _messages_tokens([system_msg, *required_tail], model_name)
     if base_tokens > hard_budget:
         raise _context_window_error(
             reason="required_tool_loop_context_exceeds_model_window",
@@ -1402,7 +1441,7 @@ def rebudget_existing_messages(
     retained_count = len(retained_messages) + len(required_tail)
     if not overflow_messages:
         compacted = [system_msg, *retained_messages, *required_tail]
-        compacted_tokens = _messages_tokens(compacted, model_name)
+        compacted_tokens = tool_tokens + _messages_tokens(compacted, model_name)
         if compacted_tokens > hard_budget:
             raise _context_window_error(
                 reason="tool_loop_minimum_unit_exceeds_model_window",
@@ -1450,7 +1489,7 @@ def rebudget_existing_messages(
             source_tools=tools,
         )
         compacted = [system_msg, summary_msg, *retained_messages, *required_tail]
-        compacted_tokens = _messages_tokens(compacted, model_name)
+        compacted_tokens = tool_tokens + _messages_tokens(compacted, model_name)
         if compacted_tokens > hard_budget:
             raise _context_window_error(
                 reason="tool_loop_compacted_context_exceeds_model_window",
@@ -1485,7 +1524,7 @@ def rebudget_existing_messages(
     except NonRetryableChatError:
         raise
     except Exception as exc:
-        compacted_tokens = _messages_tokens(
+        compacted_tokens = tool_tokens + _messages_tokens(
             [system_msg, *retained_messages, *required_tail],
             model_name,
         )

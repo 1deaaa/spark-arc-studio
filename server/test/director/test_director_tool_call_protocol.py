@@ -204,6 +204,12 @@ def test_director_uses_full_history_budget_pipeline_and_emits_checkpoint(monkeyp
 
     captured = {}
 
+    # 小窗口只装配一个可用工具，保留可压缩的历史空间。整套真实导演工具本身已超出这个测试窗口。
+    from agents.tools.registry import get_tools_for_agent
+    tools = get_tools_for_agent("agent_director", user_id="1")[:1]
+    assert tools
+    monkeypatch.setattr("agents.tools.registry.get_tools_for_agent", lambda *a, **kw: tools)
+
     class FakeGraph:
         def stream(self, initial_state, **kwargs):
             captured["state"] = initial_state
@@ -245,6 +251,7 @@ def test_director_uses_full_history_budget_pipeline_and_emits_checkpoint(monkeyp
     assert len(checkpoint_events) == 1
     assert checkpoint_events[0]["checkpoint"]["metadata"]["compacted_through_message_id"] < history[-1]["id"]
     state = captured["state"]
+    assert state["workflow_tools"]["agent_director"] == tools
     assert state["current_user_message"] == "继续创作"
     assert any(
         getattr(message, "type", "") == "system"

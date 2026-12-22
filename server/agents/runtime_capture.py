@@ -16,36 +16,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
+from agents.request_schema import jsonable as _jsonable, serialize_tools
+
 
 CAPTURE_SCHEMA_VERSION = "sparkarc-runtime-capture-v1"
 CAPTURE_DIR_ENV = "SPARKARC_CAPTURE_DIR"
 CAPTURE_AGENT_ENV = "SPARKARC_CAPTURE_AGENT_ID"
-
-
-def _jsonable(value: Any) -> Any:
-    """把 LangChain/Pydantic 对象转换为可持久化的 JSON 值。"""
-    if value is None or isinstance(value, (str, int, float, bool)):
-        return value
-    if isinstance(value, bytes):
-        return value.decode("utf-8", errors="replace")
-    if isinstance(value, Path):
-        return str(value)
-    if isinstance(value, dict):
-        return {str(key): _jsonable(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple, set)):
-        return [_jsonable(item) for item in value]
-    for method_name in ("model_dump", "dict"):
-        method = getattr(value, method_name, None)
-        if callable(method):
-            try:
-                dumped = method()
-            except Exception:
-                continue
-            return _jsonable(dumped)
-    try:
-        return _jsonable(vars(value))
-    except Exception:
-        return str(value)
 
 
 def serialize_message(message: Any) -> dict[str, Any]:
@@ -99,45 +75,6 @@ def serialize_message(message: Any) -> dict[str, Any]:
 
 def serialize_messages(messages: Iterable[Any]) -> list[dict[str, Any]]:
     return [serialize_message(message) for message in messages]
-
-
-def _tool_schema(tool: Any) -> dict[str, Any]:
-    """优先使用 LangChain 的 OpenAI function schema 转换器。"""
-    try:
-        from langchain_core.utils.function_calling import convert_to_openai_tool
-
-        result = convert_to_openai_tool(tool)
-        if isinstance(result, dict):
-            return _jsonable(result)
-    except Exception:
-        pass
-
-    name = str(getattr(tool, "name", "") or "")
-    description = str(getattr(tool, "description", "") or "")
-    schema_model = getattr(tool, "args_schema", None)
-    parameters: dict[str, Any] = {"type": "object", "properties": {}, "required": []}
-    for method_name in ("model_json_schema", "schema"):
-        method = getattr(schema_model, method_name, None)
-        if callable(method):
-            try:
-                candidate = method()
-            except Exception:
-                continue
-            if isinstance(candidate, dict):
-                parameters = candidate
-                break
-    return {
-        "type": "function",
-        "function": {
-            "name": name,
-            "description": description,
-            "parameters": _jsonable(parameters),
-        },
-    }
-
-
-def serialize_tools(tools: Iterable[Any]) -> list[dict[str, Any]]:
-    return [_tool_schema(tool) for tool in tools]
 
 
 def _tool_call_record(spec: Any) -> dict[str, Any]:

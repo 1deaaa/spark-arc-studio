@@ -274,6 +274,30 @@ class _MillionTokenLLM:
     model_name = "offline-million"
 
 
+@pytest.mark.parametrize("phase", ["initial", "short", "loop", "arguments"])
+def test_tool_protocol_shares_request_budget(monkeypatch, phase):
+    monkeypatch.setattr("agents.context_budget.estimate_tokens", lambda text, model=None: len(text))
+    monkeypatch.setattr("agents.utility_agent.UtilityAgent.compress_chat_history",
+                        lambda *a, **kw: pytest.fail("当前轮已经超限，不得尝试压缩历史"))
+    tools = [{"type": "function", "function": {
+        "name": "review", "description": "定义" * 1800 if phase != "arguments" else "核对",
+        "parameters": {"type": "object", "properties": {}},
+    }}]
+    params = dict(user_id="1", project_name="测试", agent_id="agent_director", llm_client=_SmallLLM(), tools=tools)
+    messages = [SystemMessage(content="前缀"), HumanMessage(content="继续")]
+    if phase in {"loop", "arguments"}:
+        messages.extend([
+            AIMessage(content="", tool_calls=[{"id": "a", "name": "review",
+                                              "args": {"value": "附件" * 1700 if phase == "arguments" else "短"}}]),
+            ToolMessage(content="收到", tool_call_id="a"),
+        ])
+    with pytest.raises(ContextWindowIncompatibleError):
+        if phase == "initial":
+            prepare_chat_messages_with_budget(**params, history=[], user_message="继续", system_instruction="前缀")
+        else:
+            rebudget_existing_messages(**params, messages=messages, current_user_message="继续")
+
+
 def test_automatic_compaction_emits_persistable_internal_candidate(monkeypatch) -> None:
     monkeypatch.setattr("agents.context_budget.estimate_tokens", lambda text, model=None: len(text))
     monkeypatch.setattr(
@@ -340,6 +364,37 @@ def test_million_token_context_compacts_to_director_working_set_instead_of_eight
     assert captured["target_tokens"] == 60_800
     assert result.compacted_tokens <= 120_000
     assert result.compacted_tokens < 800_000
+
+
+def test_compaction_budgets_instructions_and_tools_before_invoking(monkeypatch):
+    from agents.utility_agent import UtilityAgent
+
+    monkeypatch.setattr("agents.context_budget.estimate_tokens", lambda text, model=None: len(text))
+    monkeypatch.setattr("agents.utility_agent.load_prompt", lambda *args, **kw: {
+        "system": "摘要", "user": kw["current_user_message"] + kw["history_text"],
+    })
+    calls = []
+
+    class Offline(_SmallLLM):
+        def bind_tools(self, tools, **kw):
+            pytest.fail("超限的前缀不得传给模型")
+
+        def invoke(self, messages):
+            calls.append(messages)
+            return AIMessage(content='{"summary":"核对结束"}')
+
+    utility = UtilityAgent(user_id="1", project_name="测试")
+    params = dict(history_items=[{"role": "user", "content": "旧要求"}],
+                  agent_id="agent_director", model_name="offline-small", target_tokens=256,
+                  source_prefix_messages=[SystemMessage(content="导演"), HumanMessage(content="旧要求")],
+                  source_llm_client=Offline(), source_tools=[{
+                      "type": "function", "function": {"name": "review", "description": "测" * 2000},
+                  }])
+    assert utility.compress_chat_history(**params)["summary"] == "核对结束"
+    assert len(calls) == 1 and "旧要求" in calls[0][-1].content
+    with pytest.raises(ValueError):
+        utility.compress_chat_history(**params, current_user_message="不可裁剪" * 800)
+    assert len(calls) == 1
 
 
 def test_compaction_request_reuses_source_prefix_and_tool_schema(monkeypatch) -> None:
@@ -531,6 +586,46 @@ def test_compaction_failure_stops_instead_of_silently_dropping_history(monkeypat
             user_message="继续",
             llm_client=_SmallLLM(),
         )
+
+
+@pytest.mark.parametrize("agent_id", ["agent_director", "agent_scriptwriter"])
+def test_long_attachment_failure_and_retry_preserve_original_turns(monkeypatch, agent_id):
+    from copy import deepcopy
+    from llm.agen_matchbox.tool_protocol import validate_tool_message_history
+
+    monkeypatch.setattr("agents.context_budget.estimate_tokens", lambda text, model=None: len(text))
+    tools = [{"type": "function", "function": {
+        "name": "read_attachment", "description": "读取一个附件窗口",
+        "parameters": {"type": "object", "properties": {"window": {"type": "integer"}}},
+    }}]
+    messages = [SystemMessage(content="创作协议"), HumanMessage(content="阅读资料"),
+                AIMessage(content="", tool_calls=[{"id": "old", "name": "read_attachment", "args": {"window": 1}}]),
+                ToolMessage(content="雾港资料" * 800, tool_call_id="old"),
+                HumanMessage(content="检查灯塔"),
+                AIMessage(content="", tool_calls=[{"id": "now", "name": "read_attachment", "args": {"window": 2}}]),
+                ToolMessage(content="灯塔尚未点亮", tool_call_id="now")]
+    baseline = deepcopy((messages, tools))
+    attempts = []
+    events = []
+
+    def summarize(self, **kwargs):
+        attempts.append((kwargs["source_prefix_messages"], kwargs["source_tools"]))
+        if len(attempts) == 1:
+            raise RuntimeError("离线压缩失败")
+        return {"summary": "来源为资料的第一个窗口"}
+
+    monkeypatch.setattr("agents.utility_agent.UtilityAgent.compress_chat_history", summarize)
+    params = dict(user_id="1", project_name="测试", agent_id=agent_id, messages=messages,
+                  llm_client=_SmallLLM(), tools=tools, emit_event=events.append, current_user_message="检查灯塔")
+    with pytest.raises(ContextCompactionFailedError):
+        rebudget_existing_messages(**params)
+    assert not any(row.get("event") == CONTEXT_CHECKPOINT_READY_EVENT for row in events)
+    assert (messages, tools) == baseline
+    result = rebudget_existing_messages(**params)
+    assert attempts[0] == attempts[1] == (messages[:4], tools)
+    assert result.compacted and result.messages[0] == messages[0] and result.messages[-3:] == messages[-3:]
+    validate_tool_message_history(result.messages)
+    assert (messages, tools) == baseline
 
 
 def test_tool_loop_compaction_preserves_current_user_and_complete_tool_unit(monkeypatch) -> None:

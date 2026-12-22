@@ -9,6 +9,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from agents.context_budget import (
     DEFAULT_SPECIALIZED_SECTION_BUDGETS,
+    ContextWindowIncompatibleError,
     _budget_limits,
     _compaction_budget,
     _compaction_target_ratio,
@@ -18,8 +19,8 @@ from agents.context_budget import (
 
 
 class FakeLLM:
-    max_context_tokens = 200
-    max_output_tokens = 32
+    max_context_tokens = 24_000
+    max_output_tokens = 512
     model_name = "fake"
 
 
@@ -80,6 +81,18 @@ def test_specialized_prompt_budget_keeps_high_priority_task_pack(monkeypatch) ->
     assert "修正意见" in result.messages[1].content
     assert "Worldview" not in result.messages[1].content
     assert len(result.messages[1].content) < len(user_prompt)
+    assert result.compacted_tokens <= _budget_limits(FakeLLM.max_context_tokens, FakeLLM.max_output_tokens)[0]
+
+
+@pytest.mark.parametrize("tool_size", [0, 22_000])
+def test_required_work_material_cannot_be_trimmed_or_sent_over_budget(monkeypatch, tool_size):
+    monkeypatch.setattr("agents.context_budget.estimate_tokens", lambda text, model=None: len(text))
+    tools = [{"type": "function", "function": {"name": "write", "description": "工" * tool_size}}]
+    with pytest.raises(ContextWindowIncompatibleError):
+        prepare_specialized_prompt_messages_with_budget(
+            agent_id="agent_scriptwriter", system_prompt="稳定前缀", tools=tools,
+            user_prompt="### 写作指导\n" + "保" * (24_000 - tool_size), llm_client=FakeLLM(),
+        )
 
 
 def test_specialized_prompt_budget_does_not_trim_before_hard_limit(monkeypatch) -> None:

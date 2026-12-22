@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Sequence
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from agents.agent_utils import load_prompt
+from agents.context_budget import remaining_request_tokens
 from core.file_ingest.chunking import TokenTextSplitter
 from core.file_ingest.chunking import estimate_text_tokens as estimate_tokens
 
@@ -120,7 +121,7 @@ class UtilityAgent:
             "handoff_notes": ["压缩模型未返回严格 JSON，已保留原始摘要文本。"],
         }
 
-    def _compress_once(
+    def _compression_messages(
         self,
         *,
         history_text: str,
@@ -130,9 +131,7 @@ class UtilityAgent:
         current_user_message: str,
         agent_profile: str = "",
         prefix_messages: Sequence[BaseMessage] | None = None,
-        llm_client: Any = None,
-        tools: Sequence[Any] | None = None,
-    ) -> Dict[str, Any]:
+    ) -> list[BaseMessage]:
         prompt = load_prompt(
             "utility",
             "compress_context",
@@ -143,11 +142,6 @@ class UtilityAgent:
             history_text=history_text or "",
             agent_profile=agent_profile or "按通用创作协作上下文处理。",
         )
-        if llm_client is None:
-            raise ContextCompressionSourceRequiredError()
-        llm = llm_client
-        if tools:
-            llm = self._bind_tools_for_compaction(llm, tools)
         if prefix_messages:
             # 压缩指令放在原始前缀之后，避免在稳定 system 与历史之间插入新角色。
             messages = [
@@ -161,6 +155,32 @@ class UtilityAgent:
                 SystemMessage(content=prompt.get("system", "")),
                 HumanMessage(content=prompt.get("user", "")),
             ]
+        return messages
+
+    def _compress_once(
+        self,
+        *,
+        history_text: str,
+        agent_id: str,
+        model_name: str,
+        target_tokens: int,
+        current_user_message: str,
+        agent_profile: str = "",
+        prefix_messages: Sequence[BaseMessage] | None = None,
+        llm_client: Any = None,
+        tools: Sequence[Any] | None = None,
+    ) -> Dict[str, Any]:
+        if llm_client is None:
+            raise ContextCompressionSourceRequiredError()
+        messages = self._compression_messages(
+            history_text=history_text, agent_id=agent_id, model_name=model_name,
+            target_tokens=target_tokens, current_user_message=current_user_message,
+            agent_profile=agent_profile, prefix_messages=prefix_messages,
+        )
+        if remaining_request_tokens(messages, llm_client=llm_client, tools=tools, model_name=model_name,
+                                    required_output=target_tokens) < 0:
+            raise ValueError("压缩请求超出可用窗口，请减少附件或当前任务内容")
+        llm = self._bind_tools_for_compaction(llm_client, tools) if tools else llm_client
         response = llm.invoke(messages)
         if getattr(response, "tool_calls", None):
             raise ValueError("上下文压缩模型返回了工具调用，已拒绝执行")
@@ -239,10 +259,7 @@ class UtilityAgent:
         # 静默切换到另一个 Agent 的模型。
         llm = source_llm_client
         source_model_name = str(getattr(getattr(llm, "usage", None), "model_name", "") or model_name or "")
-        max_context = int(getattr(llm, "max_context_tokens", 0) or 100000)
         safe_target = max(int(target_tokens or 0), 256)
-        safety_tokens = max(2000, int(max_context * 0.05))
-        max_input_tokens = max(4000, max_context - safe_target - safety_tokens)
 
         prefix_messages = list(source_prefix_messages or [])
         stable_prefix_messages = (
@@ -250,15 +267,19 @@ class UtilityAgent:
             if prefix_messages and getattr(prefix_messages[0], "type", "") == "system"
             else []
         )
-        prefix_text = "\n\n".join(
-            f"{getattr(message, 'type', '')}: {getattr(message, 'content', '')}"
-            for message in prefix_messages
-        )
-        prefix_tokens = estimate_tokens(prefix_text, model=source_model_name or model_name) if prefix_messages else 0
+        def available(history_text="", prefix=None, output=safe_target):
+            messages = self._compression_messages(
+                history_text=history_text, agent_id=agent_id, model_name=model_name,
+                target_tokens=output, current_user_message=current_user_message,
+                agent_profile=agent_profile, prefix_messages=prefix,
+            )
+            return remaining_request_tokens(messages, llm_client=llm, tools=source_tools if prefix else None,
+                                            model_name=model_name, required_output=output)
 
-        if prefix_messages and prefix_tokens <= max_input_tokens:
+        prefix_hint = "（待压缩历史已作为本请求前缀中的原始消息提供，请以这些原始消息为准。）"
+        if prefix_messages and available(prefix_hint, prefix_messages) >= 0:
             summary = self._compress_once(
-                history_text="（待压缩历史已作为本请求前缀中的原始消息提供，请以这些原始消息为准。）",
+                history_text=prefix_hint,
                 agent_id=agent_id,
                 model_name=model_name,
                 target_tokens=safe_target,
@@ -280,7 +301,7 @@ class UtilityAgent:
                 prefix_messages=stable_prefix_messages,
             )
 
-        if estimate_tokens(material, model=source_model_name or model_name) <= max_input_tokens:
+        if available(material) >= 0:
             summary = self._compress_once(
                 history_text=material,
                 agent_id=agent_id,
@@ -302,10 +323,14 @@ class UtilityAgent:
                 prefix_messages=stable_prefix_messages,
             )
 
+        partial_target = min(safe_target, max(1200, safe_target // 2))
+        max_input_tokens = available(output=partial_target)
+        if max_input_tokens < 256:
+            raise ValueError("当前任务与压缩指令未给历史分片留下足够空间")
         splitter = TokenTextSplitter(
             chunk_tokens=max_input_tokens,
-            min_tokens=1000,
-            max_tokens=max(2000, max_input_tokens),
+            min_tokens=min(1000, max_input_tokens),
+            max_tokens=max_input_tokens,
             estimate_model=source_model_name or model_name or None,
         )
         partials: list[Dict[str, Any]] = []
@@ -314,7 +339,7 @@ class UtilityAgent:
                 history_text=chunk.text,
                 agent_id=agent_id,
                 model_name=model_name,
-                target_tokens=max(1200, int(target_tokens / 2)),
+                target_tokens=partial_target,
                 current_user_message=current_user_message,
                 agent_profile=agent_profile,
                 llm_client=llm,
