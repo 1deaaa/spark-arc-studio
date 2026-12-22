@@ -64,36 +64,69 @@ class DirectorTaskEntry:
         else:
             payload = {"event": "assistant_delta", "text": str(event)}
 
-        with self.lock:
+        with _snapshot_locks[hash(self.user_id) % len(_snapshot_locks)], self.lock:
             # 状态和对应事件在同一把锁内提交，取消与后台收尾只有一个能获胜。
             if self.status in TERMINAL_STATUSES:
                 return None
-            if terminal:
-                payload["status"] = terminal
-                self.status = terminal
-                self.phase = str(payload.get("phase") or terminal)
-                self.finished_at = time.time()
-                if terminal == "cancelled":
-                    self.stop_event.set()
-                    self.summary = "导演任务已取消。"
-                elif terminal == "error":
-                    self.error_message = coerce_stream_error_text(payload.get("data")) or coerce_stream_error_text(payload)
-                else:
-                    self.summary = str(payload.get("message") or "导演任务已完成。")
-            elif payload.get("event") == "task_started":
-                self.status = "running"
-                self.phase = "director_starting"
-                self.summary = "导演正在接收远程工单。"
-            self.next_seq += 1
-            payload["seq"] = self.next_seq
-            payload["task_id"] = self.task_id
-            self.event_log.append(payload)
-            self.accumulator.append_event(payload, seq=self.next_seq)
-            self.updated_at = time.time()
-            self._refresh_progress_from_event(payload)
-            result = dict(payload)
-        _persist_user_tasks(self.user_id)
-        return result
+            previous_seq = self.next_seq
+            previous_count = len(self.event_log)
+            self._record(payload, terminal)
+            try:
+                _save_user_snapshot(self.user_id)
+            except Exception:
+                logger.warning("MCP 导演工单状态持久化失败")
+                warning = "工单快照保存失败，请核对已提交的内容后再继续。"
+                self.stop_event.set()
+                if terminal == "completed":
+                    # 成功帧尚未发布，复用它的序号发布失败，避免观察到两个终态。
+                    self.event_log.pop()
+                    self.next_seq = previous_seq
+                if terminal not in {"error", "cancelled"}:
+                    self._record({"event": "error", "data": warning, "message": warning}, "error")
+                self.event_log[-1]["persistence_error"] = warning
+                try:
+                    _save_user_snapshot(self.user_id)
+                except Exception:
+                    logger.warning("MCP 导演工单失败终态仅保留在内存中")
+            for frame in self.event_log[previous_count:]:
+                self.accumulate(frame)
+            if not terminal and self.status in TERMINAL_STATUSES:
+                return None
+            return dict(self.event_log[-1])
+
+    def accumulate(self, event: dict[str, Any]) -> None:
+        # 聊天展示会把错误文案拼入正文，工单已有独立错误字段，保留原始回答。
+        if event.get("event") == "error":
+            event = {**event, "message": ""}
+        self.accumulator.append_event(event, seq=int(event.get("seq") or 0))
+
+    @property
+    def persistence_error(self) -> str:
+        return str(self.event_log[-1].get("persistence_error") or "") if self.event_log else ""
+
+    def _record(self, payload: dict[str, Any], terminal: str) -> None:
+        if terminal:
+            payload["status"] = terminal
+            self.status = terminal
+            self.phase = str(payload.get("phase") or terminal)
+            self.finished_at = time.time()
+            if terminal == "cancelled":
+                self.stop_event.set()
+                self.summary = "导演任务已取消。"
+            elif terminal == "error":
+                self.error_message = coerce_stream_error_text(payload.get("data")) or coerce_stream_error_text(payload)
+            else:
+                self.summary = str(payload.get("message") or "导演任务已完成。")
+        elif payload.get("event") == "task_started":
+            self.status = "running"
+            self.phase = "director_starting"
+            self.summary = "导演正在接收远程工单。"
+        self.next_seq += 1
+        payload["seq"] = self.next_seq
+        payload["task_id"] = self.task_id
+        self.event_log.append(payload)
+        self.updated_at = time.time()
+        self._refresh_progress_from_event(payload)
 
     def _refresh_progress_from_event(self, event: dict[str, Any]) -> None:
         event_name = str(event.get("event") or "").strip()
@@ -143,6 +176,7 @@ class DirectorTaskEntry:
                 "finished_at": self.finished_at,
                 "last_seq": self.next_seq,
                 "error": self.error_message,
+                "persistence_error": self.persistence_error,
                 "result_available": self.status in TERMINAL_STATUSES,
             }
             if include_latest_events:
@@ -165,6 +199,7 @@ class DirectorTaskEntry:
                 "warnings": _collect_warnings(self.event_log, self.error_message),
                 "last_seq": self.next_seq,
                 "error": self.error_message,
+                "persistence_error": self.persistence_error,
             }
 
 
@@ -198,18 +233,22 @@ def submit_director_task(
     )
     with _lock:
         _tasks[task_id] = entry
-    entry.append_event({
+    if not entry.append_event({
         "event": "task_submitted",
         "status": "queued",
         "message": "导演任务已提交。",
-    })
+    }):
+        return entry.status_payload(include_latest_events=False)
     thread = threading.Thread(
         target=_run_task,
         args=(entry,),
         daemon=True,
         name=f"mcp_director_{task_id}",
     )
-    thread.start()
+    try:
+        thread.start()
+    except RuntimeError:
+        entry.append_event({"event": "error", "data": "导演工单线程启动失败。"}, terminal="error")
     return entry.status_payload(include_latest_events=False)
 
 
@@ -254,12 +293,13 @@ def read_director_task_events(
     entry = _get_owned_task_or_none(task_id, user_id)
     if not entry:
         return {"error": f"未找到导演任务：{task_id}", "events": []}
-    return {
-        "task_id": entry.task_id,
-        "status": entry.status,
-        "last_seq": entry.next_seq,
-        "events": entry.events_after(after_seq=after_seq, limit=limit),
-    }
+    with entry.lock:
+        return {
+            "task_id": entry.task_id,
+            "status": entry.status,
+            "last_seq": entry.next_seq,
+            "events": entry.events_after(after_seq=after_seq, limit=limit),
+        }
 
 
 def read_director_task_result(task_id: str, *, user_id: str) -> dict[str, Any]:
@@ -278,6 +318,7 @@ def cancel_director_task(task_id: str, *, user_id: str) -> dict[str, Any]:
         "task_id": entry.task_id,
         "status": entry.status,
         "cancelled": accepted is not None,
+        "persistence_error": entry.persistence_error,
         "message": "已请求取消导演任务。" if accepted else "任务已经结束，无法取消。",
     }
 
@@ -395,22 +436,13 @@ def _entry_state_payload(entry: DirectorTaskEntry) -> dict[str, Any]:
         }
 
 
-def _persist_user_tasks(user_id: str) -> None:
-    normalized_user_id = str(user_id)
-    with _snapshot_locks[hash(normalized_user_id) % len(_snapshot_locks)]:
-        _save_user_snapshot(normalized_user_id)
-
-
 def _save_user_snapshot(normalized_user_id: str) -> None:
     with _lock:
         entries = [entry for entry in _tasks.values() if entry.user_id == normalized_user_id]
-    try:
-        save_json_file_atomic(
-            _task_state_path(normalized_user_id),
-            {"version": 1, "tasks": [_entry_state_payload(entry) for entry in entries]},
-        )
-    except Exception as exc:
-        logger.warning("MCP 导演工单状态持久化失败: %s", exc)
+    save_json_file_atomic(
+        _task_state_path(normalized_user_id),
+        {"version": 1, "tasks": [_entry_state_payload(entry) for entry in entries]},
+    )
 
 
 def _json_safe(value: Any) -> Any:
@@ -452,7 +484,7 @@ def _entry_from_state(payload: dict[str, Any], user_id: str) -> DirectorTaskEntr
         max((int(event.get("seq") or 0) for event in events), default=0),
     )
     for event in events:
-        entry.accumulator.append_event(event, seq=int(event.get("seq") or 0))
+        entry.accumulate(event)
     return entry
 
 

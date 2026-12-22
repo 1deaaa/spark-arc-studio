@@ -346,6 +346,74 @@ def test_read_beat_sheet_empty_file_returns_explicit_state(monkeypatch, tmp_path
     assert result == "节拍表文件为空。"
 
 
+@pytest.mark.parametrize("failure", ["submit", "write", "complete", "cancel", "error"])
+def test_task_snapshot_failure_is_visible_and_has_one_terminal(monkeypatch, failure):
+    from agents.tools.stream_events import build_tool_stream_event
+    from mcp_server.spark_control import director_tasks as tasks
+
+    started = []
+    monkeypatch.setattr(tasks.threading.Thread, "start", lambda self: started.append(True))
+
+    def fail(*args):
+        raise OSError("模拟存储异常")
+
+    if failure == "submit":
+        monkeypatch.setattr(tasks, "save_json_file_atomic", fail)
+    initial = tasks.submit_director_task(user_id="owner", project_name="demo", instruction="测试")
+    entry = tasks._tasks[initial["task_id"]]
+    if failure == "submit":
+        assert not started
+        assert initial["status"] == "error"
+    else:
+        assert started
+        if failure == "write":
+            monkeypatch.setattr(tasks, "save_json_file_atomic", fail)
+        entry.append_event(build_tool_stream_event("tool_exec_finished", "patch_outline"))
+        monkeypatch.setattr(tasks, "save_json_file_atomic", fail)
+        if failure == "cancel":
+            assert tasks.cancel_director_task(entry.task_id, user_id="owner")["persistence_error"]
+        elif failure == "error":
+            entry.append_event({"event": "error", "data": "原始错误"}, terminal="error")
+        else:
+            entry.append_event({"event": "task_done"}, terminal="completed")
+
+    result = tasks.read_director_task_result(entry.task_id, user_id="owner")
+    assert result["status"] == ("cancelled" if failure == "cancel" else "error")
+    assert result["persistence_error"]
+    assert bool(result["delivery"]["writes"]) == (failure != "submit")
+    if failure == "error":
+        assert result["error"] == "原始错误"
+    events = entry.events_after()
+    assert [e["status"] for e in events if e.get("status") in tasks.TERMINAL_STATUSES] == [result["status"]]
+    assert events[-1]["persistence_error"] == result["persistence_error"]
+
+
+def test_snapshot_retry_restores_single_terminal_and_answer(monkeypatch):
+    from mcp_server.spark_control import director_tasks as tasks
+
+    monkeypatch.setattr(tasks.threading.Thread, "start", lambda self: None)
+    initial = tasks.submit_director_task(user_id="owner", project_name="demo", instruction="测试")
+    task_id = initial["task_id"]
+    entry = tasks._tasks[task_id]
+    entry.append_event("已整理提纲")
+    save = tasks.save_json_file_atomic
+
+    def fail_once(*args):
+        monkeypatch.setattr(tasks, "save_json_file_atomic", save)
+        raise OSError("模拟终态首次保存失败")
+
+    monkeypatch.setattr(tasks, "save_json_file_atomic", fail_once)
+    entry.append_event({"event": "task_done"}, terminal="completed")
+    tasks._tasks.clear()
+    tasks._loaded_users.clear()
+    result = tasks.read_director_task_result(task_id, user_id="owner")
+    assert result["status"] == "error" and result["persistence_error"]
+    assert result["user_summary"] == "已整理提纲"
+    events = tasks.read_director_task_events(task_id, user_id="owner")["events"]
+    assert [e["seq"] for e in events] == [1, 2, 3]
+    assert events[-1]["event"] == "error"
+
+
 def test_get_project_path_rejects_path_like_project_name():
     """公共项目路径底座必须拒绝把相对路径伪装成项目名。"""
     from core.utils import get_project_path
