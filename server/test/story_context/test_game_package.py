@@ -77,3 +77,36 @@ def test_cli_export_no_overwrite(tmp_path, capsys):
     output.write_text("保留", encoding="utf-8")
     assert main(args) == 2
     assert output.read_text(encoding="utf-8") == "保留"
+
+
+def test_check_game_delivery(tmp_path, capsys):
+    package, _ = compile_package((ROOT / "story.arc").read_text(encoding="utf-8"))
+    path = tmp_path / "story.json"
+    manifest = tmp_path / "actions.json"
+    save = tmp_path / "save.json"
+    args = ["game", "check", "--package", str(path), "--manifest", str(manifest), "--save", str(save), "--json"]
+    path.write_text(package.model_dump_json(), encoding="utf-8")
+    save.write_text(json.dumps(dict(at=-1, revision=package.revision, marks=["fog_final"])))
+    manifest.write_bytes((ROOT.parents[3] / "presenter/Portable/actions.json").read_bytes())
+    assert main(args) == 0
+    assert json.loads(capsys.readouterr().out)["data"]["calls"] > 0
+
+    save.write_text(json.dumps(dict(at=0, revision="old", marks=[])))
+    unity = {"schema": "sparkarc.unity.actions@1", "actions": []}
+    for params, expected in [(None, "missing_action"), ([], "argument_count"),
+                             (["int"], "argument_type"), (["string[]"], None)]:
+        if params is not None:
+            unity["actions"] = [{"act_name": "light", "func_name": "SwitchLight",
+                                 "parameters": [{"type": p, "optional": False} for p in params]}]
+        manifest.write_text(json.dumps(unity))
+        assert main(args) == 5
+        issues = json.loads(capsys.readouterr().out)["data"]["issues"]
+        assert {item["code"] for item in issues} == ({"stale_save", expected} if expected else {"stale_save"})
+
+    package.entry = -1
+    for update_revision in [False, True]:
+        if update_revision:
+            package.revision = package.content_revision()
+        path.write_text(package.model_dump_json(), encoding="utf-8")
+        assert main(args) == 2
+        assert json.loads(capsys.readouterr().out)["error"]["code"] == "invalid_game_package"

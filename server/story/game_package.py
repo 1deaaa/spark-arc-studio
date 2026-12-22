@@ -2,7 +2,7 @@
 import hashlib
 import json
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from story.arc_parser import SCENE_METADATA_PATTERN, parse_arc
 
@@ -11,18 +11,22 @@ class PackageError(ValueError):
     """仅包含可在终端显示的诊断，不包含正文或本机路径。"""
 
 
-class Action(BaseModel):
+class PackageRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Action(PackageRecord):
     name: str
     args: list[str]
 
 
-class Edge(BaseModel):
+class Edge(PackageRecord):
     label: str = ""
     to: int
     mark: str = ""
 
 
-class Line(BaseModel):
+class Line(PackageRecord):
     scene: str
     speaker: str
     text: str
@@ -31,11 +35,15 @@ class Line(BaseModel):
     advance: Edge | None = None
 
 
-class GamePackage(BaseModel):
+class GamePackage(PackageRecord):
     format: str = "sparkarc.game.v1"
     revision: str = ""
     entry: int
     lines: list[Line]
+
+    def content_revision(self) -> str:
+        canonical = json.dumps(self.model_dump(exclude={"revision"}), sort_keys=True, ensure_ascii=False)
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 class PackageReceipt(BaseModel):
@@ -103,8 +111,7 @@ def compile_package(source: str) -> tuple[GamePackage, PackageReceipt]:
             raise PackageError("显式跳转目标不存在")
         edge.to = entries[name]
     package = GamePackage(entry=entries[scenes[0]["scene"]], lines=lines)
-    canonical = json.dumps(package.model_dump(exclude={"revision"}), sort_keys=True, ensure_ascii=False)
-    package.revision = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    package.revision = package.content_revision()
     receipt = PackageReceipt(format=package.format, revision=package.revision, lines=len(lines),
                              actions=sorted({act.name for line in lines for act in line.actions}),
                              omitted_visuals=omitted)

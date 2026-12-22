@@ -48,9 +48,9 @@ namespace SparkArc.Portable
                         && Array.IndexOf(player.Snapshot().marks, "fog_final") >= 0;
                 seen |= line.text.Contains(route.ending);
                 var saved = JsonUtility.FromJson<SparkStory.Save>(JsonUtility.ToJson(player.Snapshot()));
-                if (!player.Restore(saved)) return false;
+                if (!player.OpenPackage(source, saved) || !player.Restore(saved)) return false;
                 saved.revision = "old";
-                if (player.Restore(saved) || player.Advance(999)) return false;
+                if (player.OpenPackage(source, saved) || player.Restore(saved) || player.Advance(999)) return false;
                 int selected = -1;
                 if (line.choices.Length > 0)
                 {

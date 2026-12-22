@@ -36,10 +36,10 @@ func _replay(source: String, route: Dictionary) -> bool:
 		if route.ending in line.text:
 			seen = true
 		var save = JSON.parse_string(JSON.stringify(story.snapshot()))
-		if not story.restore(save):
+		if not story.open_package(source, save) or not story.restore(save):
 			return false
 		save.revision = "old"
-		if story.restore(save) or story.advance(999):
+		if story.open_package(source, save) or story.restore(save) or story.advance(999):
 			return false
 		var selected := -1
 		if not line.choices.is_empty():

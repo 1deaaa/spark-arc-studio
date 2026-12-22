@@ -1,0 +1,6 @@
+{
+  "schema": "sparkarc.game.actions@1",
+  "actions": [
+    {"act_name": "light", "parameters": [{"name": "target", "type": "string"}]}
+  ]
+}

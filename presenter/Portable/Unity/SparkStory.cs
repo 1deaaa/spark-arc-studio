@@ -40,7 +40,7 @@ namespace SparkArc.Portable
         private readonly HashSet<string> _marks = new HashSet<string>();
         public Line Current => _at < 0 ? null : _package.lines[_at];
 
-        public bool OpenPackage(string json)
+        public bool OpenPackage(string json, Save saved = null)
         {
             Package data;
             try { data = JsonUtility.FromJson<Package>(json); }
@@ -59,7 +59,9 @@ namespace SparkArc.Portable
                     if (edge == null || edge.to < -1 || edge.to >= data.lines.Length ||
                         edge.label == null || edge.mark == null) return false;
             }
+            if (saved != null && !ValidSave(data, saved)) return false;
             _package = data;
+            if (saved != null) return Restore(saved);
             _marks.Clear();
             Enter(data.entry);
             return true;
@@ -90,10 +92,16 @@ namespace SparkArc.Portable
             return new Save { revision = _package?.revision, at = _at, marks = new List<string>(_marks).ToArray() };
         }
 
+        private static bool ValidSave(Package data, Save saved)
+        {
+            return saved != null && data != null && saved.revision == data.revision &&
+                saved.marks != null && !Array.Exists(saved.marks, string.IsNullOrEmpty) &&
+                saved.at >= -1 && saved.at < data.lines.Length;
+        }
+
         public bool Restore(Save saved)
         {
-            if (saved == null || _package == null || saved.revision != _package.revision ||
-                saved.marks == null || saved.at < -1 || saved.at >= _package.lines.Length) return false;
+            if (!ValidSave(_package, saved)) return false;
             _at = saved.at;
             _marks.Clear();
             _marks.UnionWith(saved.marks);

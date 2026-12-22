@@ -8,7 +8,12 @@
 
 ```text
 python -m commands game build --file ../client/src/examples/fog-harbor/story.arc --output ../.tmp/game-demo/story.json --json
+python -m commands game check --package ../.tmp/game-demo/story.json --manifest ../presenter/Portable/actions.json --json
 ```
+
+检查器复算内容版本，检查入口与出口、动作名、参数数量与类型。可替换成 Unity SDK 的 spark_actions.manifest.json，或提供同结构的跨引擎清单。清单以 act_name 匹配，重名需先处理。退出码 2 表示输入无效，5 表示完成检查且发现交付问题。line_index 是包内从零开始的节点位置。检查结果不涵盖场景对象是否实际注册，仍需运行引擎验证。
+
+加 `--save 存档.json` 可检查存档版本、位置和标记。两端统一使用字符串数组 marks，at 为整数，-1 表示结束。继续游戏使用 Unity 的 `OpenPackage(source, saved)` 或 Godot 的 `open_package(source, saved)`，跳过开场动作。
 
 把生成的 story.json 和[验收用 routes.json](../../client/src/examples/fog-harbor/routes.json) 放到下列各自的位置。routes.json 包含答案，仅用于开发测试，发行时移除。样例只有一份原稿和一份路线清单，两端不要分别手改 JSON。
 

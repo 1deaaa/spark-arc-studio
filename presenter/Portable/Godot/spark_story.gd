@@ -10,7 +10,7 @@ var _revision := ""
 var _marks: Dictionary = {}
 
 
-func open_package(source: String) -> bool:
+func open_package(source: String, saved: Variant = null) -> bool:
 	var parser := JSON.new()
 	if parser.parse(source) != OK or not parser.data is Dictionary:
 		return false
@@ -29,14 +29,21 @@ func open_package(source: String) -> bool:
 		for item in line.actions:
 			if not item is Dictionary or not item.get("name") is String or not item.get("args") is Array:
 				return false
+			for arg in item.args:
+				if not arg is String:
+					return false
 		var edges: Array = [line.get("advance")] if line.choices.is_empty() else line.choices
 		for edge in edges:
 			if not edge is Dictionary or not _valid_index(edge.get("to"), lines.size(), true):
 				return false
 			if not edge.get("mark") is String or not edge.get("label") is String:
 				return false
+	if saved != null and (not saved is Dictionary or not _valid_save(saved, data.revision, lines.size())):
+		return false
 	_lines = lines
 	_revision = data.revision
+	if saved != null:
+		return restore(saved)
 	_marks.clear()
 	_enter(int(data.entry))
 	return true
@@ -74,14 +81,23 @@ func advance(choice: int = -1) -> bool:
 
 
 func snapshot() -> Dictionary:
-	return {"revision": _revision, "at": _at, "marks": _marks.duplicate()}
+	return {"revision": _revision, "at": _at, "marks": _marks.keys()}
+
+
+func _valid_save(saved: Dictionary, revision: String, size: int) -> bool:
+	if revision.is_empty() or saved.get("revision") != revision or not saved.get("marks") is Array:
+		return false
+	for mark in saved.marks:
+		if not mark is String or mark.is_empty():
+			return false
+	return _valid_index(saved.get("at"), size, true)
 
 
 func restore(saved: Dictionary) -> bool:
-	if _revision.is_empty() or saved.get("revision") != _revision or not saved.get("marks") is Dictionary:
-		return false
-	if not _valid_index(saved.get("at"), _lines.size(), true):
+	if not _valid_save(saved, _revision, _lines.size()):
 		return false
 	_at = int(saved.at)
-	_marks = saved.marks.duplicate()
+	_marks.clear()
+	for mark in saved.marks:
+		_marks[mark] = true
 	return true

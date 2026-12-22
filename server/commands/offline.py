@@ -5,7 +5,10 @@ from pathlib import Path
 from pydantic import TypeAdapter
 
 from story.route_check import Route, Scenario, check_route
-from .catalog import BENCH, CHECK_ROUTE, MANUSCRIPT, GUIDE, GAME_BUILD, CheckRouteInput, ManuscriptInput, GameInput
+from .catalog import (
+    BENCH, CHECK_ROUTE, MANUSCRIPT, GUIDE, GAME_BUILD, GAME_CHECK,
+    CheckRouteInput, ManuscriptInput, GameInput, GameCheckInput,
+)
 from .guides import read_guide
 from .bench import run_bench
 
@@ -63,13 +66,41 @@ def build_game(args: GameInput):
     return receipt
 
 
+def check_game(args: GameCheckInput):
+    from story.game_check import Manifest, Save, inspect_package
+    from story.game_package import GamePackage, PackageError
+
+    def read(name, model):
+        path = Path(name)
+        if not path.is_file():
+            raise PackageError("未找到交付文件")
+        with path.open("rb") as handle:
+            raw = handle.read(64 * 1024 * 1024 + 1)
+        if len(raw) > 64 * 1024 * 1024:
+            raise PackageError("单个交付文件上限为 64 MiB")
+        try:
+            data = json.loads(raw.decode("utf-8-sig"))
+            item = model.model_validate(data)
+            if model is GamePackage and item.model_dump() != data:
+                raise PackageError("剧情包缺少运行时字段")
+            return item
+        except ValueError as exc:
+            raise PackageError(f"{model.__name__} 文件格式错误或字段缺失") from exc
+
+    return inspect_package(read(args.package, GamePackage), read(args.manifest, Manifest),
+                           read(args.save, Save) if args.save else None)
+
+
 def execute_local(command, args):
     if command == GUIDE:
         return read_guide(args.topic), 0
-    report = {CHECK_ROUTE: run_route, MANUSCRIPT: run_manuscript, BENCH: run_bench, GAME_BUILD: build_game}[command](args)
+    report = {CHECK_ROUTE: run_route, MANUSCRIPT: run_manuscript, BENCH: run_bench, GAME_BUILD: build_game,
+              GAME_CHECK: check_game}[command](args)
     failed = False
     if command == CHECK_ROUTE:
         failed = bool(report.errors) or any(f.result != "valid" for f in report.findings)
+    elif command == GAME_CHECK:
+        failed = bool(report.issues)
     elif command == BENCH:
         failed = any(not case.passed for case in report.cases)
     return report.model_dump(), 5 if failed else 0

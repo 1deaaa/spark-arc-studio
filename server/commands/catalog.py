@@ -6,6 +6,7 @@ from typing import Literal
 
 from story.route_check import Report
 from story.manuscript import Preview
+from story.game_check import CheckReport
 from story.game_package import PackageReceipt
 from .bench import BenchReport
 from .guides import Topic
@@ -33,6 +34,12 @@ class GuideInput(Arguments):
 class GameInput(Arguments):
     file: str = Field(min_length=1, description="本机 ARC 稿件")
     output: str = Field(min_length=1, description="新建 JSON 数据包，拒绝覆盖已有文件")
+
+
+class GameCheckInput(Arguments):
+    package: str = Field(min_length=1, description="由 game build 生成的本机 JSON")
+    manifest: str = Field(min_length=1, description="游戏动作清单")
+    save: str | None = Field(default=None, min_length=1, description="可选的游戏存档")
 
 
 class ManuscriptInput(Arguments):
@@ -86,4 +93,7 @@ GUIDE = Command("skill.read", "阅读内置创作指南，不访问账户或项�
 GAME_BUILD = Command("game.build", "编译跨引擎剧情包", GameInput, False, PackageReceipt,
                      local=True, effect="create_local_file")
 
-COMMANDS = {cmd.name: cmd for cmd in (PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH, GUIDE, GAME_BUILD)}
+GAME_CHECK = Command("game.check", "核对剧情包、游戏动作清单与存档", GameCheckInput, False, CheckReport,
+                     local=True)
+
+COMMANDS = {cmd.name: cmd for cmd in (PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH, GUIDE, GAME_BUILD, GAME_CHECK)}
