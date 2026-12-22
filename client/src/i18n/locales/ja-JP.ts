@@ -119,6 +119,13 @@ const jaJP = {
     stale: '原稿が変更されたか位置を特定できません。更新して再検索してください。',
   },
   reviewDesk: {
+    selectedPreview: '選択した {count} 件の変更を保存前に再生',
+    retest: '変更箇所を再生',
+    routeScope: 'この原稿の先頭から最短経路で変更箇所へ進みます。選択肢とジャンプのみを再現し、ゲームの処理は実行しません。',
+    returnToEdit: '変更箇所に戻る',
+    routeLimit: '探索上限に達し、到達可否は未確認です。',
+    routeBroken: '別の原稿や不明・重複するジャンプ先があり、この原稿内では確認できません。',
+    unreachable: 'この原稿の先頭から到達できない台詞です。',
     compare: "3 つの原稿を比較",
     again: "再比較",
     baseline: "提出時の原文",

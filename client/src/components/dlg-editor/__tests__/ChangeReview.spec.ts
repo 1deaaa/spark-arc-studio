@@ -55,6 +55,18 @@ it('重复台词按位置展示，组内取消一项后仅提交保留项', asyn
   expect(second.element.checked).toBe(true);
   await first.setValue(false);
   expect(group.element.indeterminate).toBe(true);
+  const original = '# 港口\n[旁白]\n好\n好';
+  api.compareChange.mockResolvedValueOnce({ original, candidate: original.replace(/好$/, '不行'),
+    selected: [1], impact: { ...item.impact, lines: 1, dialogues: [{ line: 4, scene: '港口', choices: [] }] },
+    status: 'pending' });
+  await view.findAll('button').find(b => b.text().includes('reviewDesk.retest'))!.trigger('click');
+  await flushPromises();
+  expect(api.compareChange).toHaveBeenCalledWith('示例', item, [1]);
+  expect(view.get('select').text()).toContain('不行');
+  expect(view.findAll('option')).toHaveLength(1);
+  await first.setValue(true);
+  expect(view.find('select').exists()).toBe(false);
+  await first.setValue(false);
   await view.findAll('button').find(b => b.text().includes('reviewDesk.apply'))!.trigger('click');
   await flushPromises();
   expect(view.text()).toContain('components.semanticSearchCard.statusPendingUpdate');

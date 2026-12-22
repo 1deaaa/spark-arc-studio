@@ -119,6 +119,13 @@ const koKR = {
     stale: '원고가 변경되었거나 위치를 찾을 수 없습니다. 새로 고친 후 다시 검색하세요.',
   },
   reviewDesk: {
+    selectedPreview: '선택한 수정 {count}건을 저장 전에 재생합니다',
+    retest: '수정 구간 재생',
+    routeScope: '이 원고의 시작부터 최단 경로로 수정한 대사에 도달합니다. 선택지와 이동만 재현하며 게임 동작은 실행하지 않습니다.',
+    returnToEdit: '수정 대사로 돌아가기',
+    routeLimit: '탐색 한도에 도달해 확인할 수 없습니다.',
+    routeBroken: '다른 원고로 이동하거나 대상이 없거나 중복되어 확인할 수 없습니다.',
+    unreachable: '이 원고의 시작에서 도달할 수 없는 대사입니다.',
     compare: "세 원고 비교",
     again: "다시 비교",
     baseline: "제출 당시 원문",

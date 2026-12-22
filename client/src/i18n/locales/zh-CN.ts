@@ -119,6 +119,13 @@ const zhCN = {
     stale: '稿件已变化或无法定位，请刷新后重新查找。',
   },
   reviewDesk: {
+    selectedPreview: '预演已勾选的 {count} 处修改，尚未写入',
+    retest: '复测改动',
+    routeScope: '从本稿开头沿一条最短路线抵达改句。仅模拟选项与跳转，不执行游戏动作。',
+    returnToEdit: '回到改句',
+    routeLimit: '已达搜索上限，尚未确认这句是否可达。',
+    routeBroken: '存在跨稿、缺失或重名的跳转目标，无法在本稿内抵达这句。',
+    unreachable: '从本稿开头无法抵达这句。',
     compare: "比较三份稿件",
     again: "重新比较",
     baseline: "提交时原文",

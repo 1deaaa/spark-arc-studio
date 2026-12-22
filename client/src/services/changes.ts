@@ -52,7 +52,12 @@ export type Comparison = {
   candidate: string;
   stale: boolean;
   status: ChangeItem['status'];
+  selected?: number[];
+  impact?: ChangeItem['impact'];
 };
 
-export const compareChange = (project: string, item: ChangeItem) =>
-  request<Comparison>(project, '/compare/' + encodeURIComponent(item.request_id) + '?digest=' + encodeURIComponent(item.digest));
+export function compareChange(project: string, item: ChangeItem, selected?: number[]) {
+  const query = new URLSearchParams({ digest: item.digest });
+  selected?.forEach(index => query.append('selected', String(index)));
+  return request<Comparison>(project, '/compare/' + encodeURIComponent(item.request_id) + '?' + query);
+}

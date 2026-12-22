@@ -50,10 +50,15 @@
           </template>
           <p v-if="item.status === 'committed'">{{ t('reviewDesk.recheck') }}</p>
         </div>
+        <n-button v-if="item.impact?.kind === 'arc' && item.impact.dialogues.length" size="small"
+          :disabled="busy" @click="compare(item, true)">{{ t('reviewDesk.retest') }}</n-button>
         <n-button size="small" :disabled="busy" @click="compare(item)">
-          {{ t(comparison?.id === item.request_id ? 'reviewDesk.again' : 'reviewDesk.compare') }}
+          {{ t(!comparison?.replay && comparison?.id === item.request_id ? 'reviewDesk.again' : 'reviewDesk.compare') }}
         </n-button>
-        <ChangeComparison v-if="comparison?.id === item.request_id" :comparison="comparison.data" :path="item.proposal.path" />
+        <template v-if="comparison?.id === item.request_id">
+          <ChangeReplay v-if="comparison.replay && item.impact" :comparison="comparison.data" :impact="comparison.data.impact ?? item.impact" />
+          <ChangeComparison v-else :comparison="comparison.data" :path="item.proposal.path" />
+        </template>
         <n-button v-if="item.has_backup" size="small" :disabled="busy" @click="showOriginal(item)">
           {{ t('reviewDesk.original') }}
         </n-button>
@@ -109,6 +114,7 @@ import { useI18n } from 'vue-i18n';
 import { NButton, NCard, NModal, NPagination, NSpace } from 'naive-ui';
 import { fetchSemanticSearchSingleStatus, semanticIndexStatus } from '@/services/semanticSearchService';
 import { useSceneStore } from '@/components/stores/sceneStore';
+import ChangeReplay from './ChangeReplay.vue';
 import ChangeComparison from './ChangeComparison.vue';
 import { compareChange, type Comparison, applyBatch, getOriginal, type BatchRow, decide, getInbox, setAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
 
@@ -144,7 +150,7 @@ async function checkIndex() {
 const error = ref('');
 const inbox = ref<Awaited<ReturnType<typeof getInbox>>>();
 const selection = ref<Record<string, number[]>>(Object.create(null));
-const comparison = ref<{ id: string; data: Comparison }>();
+const comparison = ref<{ id: string; data: Comparison; replay: boolean }>();
 const original = ref<{ id: string; content: string }>();
 const summary = ref<BatchRow[]>([]);
 const pending = computed(() => inbox.value?.items.filter(item => item.status === 'pending') ?? []);
@@ -153,6 +159,12 @@ const chosen = computed(() => pending.value.filter(item => selection.value[item.
 const missing = computed(() => [...new Set(chosen.value.flatMap(item => item.proposal.requires ?? []))]
   .filter(key => pending.value.some(item => item.request_id === key &&
     selection.value[key]?.length !== item.proposal.edits.length)));
+// 改变勾选范围后收起旧复测，避免把前一次的路线当成当前选择。
+watch(() => comparison.value?.replay ? selection.value[comparison.value.id]?.join(',') : undefined,
+  (next, before) => {
+    if (before !== undefined && next !== before && comparison.value?.replay) comparison.value = undefined;
+  });
+
 function needsBatch(item: ChangeItem) {
   return item.proposal.requires?.some(key => pending.value.some(parent => parent.request_id === key));
 }
@@ -213,23 +225,26 @@ function selectNamed(name: string) {
   }
 }
 
-async function compare(item: ChangeItem) {
+async function compare(item: ChangeItem, replay = false) {
   if (busy.value) return;
   const id = ++generation;
   busy.value = true;
   comparison.value = undefined;
   error.value = '';
   try {
-    await loadComparison(item, id);
+    await loadComparison(item, id, replay);
   } finally {
     if (id === generation) busy.value = false;
   }
 }
 
-async function loadComparison(item: ChangeItem, id: number) {
+async function loadComparison(item: ChangeItem, id: number, replay = false) {
   try {
-    const data = await compareChange(props.project, item);
-    if (id === generation) comparison.value = { id: item.request_id, data };
+    const selected = replay && item.status === 'pending' ? selection.value[item.request_id] : undefined;
+    const data = await compareChange(props.project, item, selected?.length ? selected : undefined);
+    if (selected?.length && (!data.impact || data.selected?.length !== selected.length ||
+        !selected.every(index => data.selected?.includes(index)))) throw new Error('selection');
+    if (id === generation) comparison.value = { id: item.request_id, data, replay };
   } catch {
     if (id === generation) error.value = t('reviewDesk.compareFailed');
   }

@@ -119,6 +119,13 @@ const enUS = {
     stale: 'The text changed or could not be located. Refresh and search again.',
   },
   reviewDesk: {
+    selectedPreview: 'Previewing {count} selected edits before saving',
+    retest: 'Replay edits',
+    routeScope: 'Follow a shortest path from the start of this file. Only choices and jumps are simulated. Game actions stay off.',
+    returnToEdit: 'Return to edit',
+    routeLimit: 'Search limit reached. Reachability is unknown.',
+    routeBroken: 'An external, missing or ambiguous jump prevents a full check in this file.',
+    unreachable: 'This line is unreachable from the start of this file.',
     compare: "Compare versions",
     again: "Compare again",
     baseline: "Original at submission",
