@@ -6,6 +6,8 @@ import { useProjectStore } from '../../stores/projectStore';
 import RouteKnowledge from '../RouteKnowledge.vue';
 import RouteReplay from '../RouteReplay.vue';
 
+const review = vi.hoisted(() => ({ proposeReplayEdit: vi.fn(), decide: vi.fn() }));
+vi.mock('@/services/changes', () => review);
 const api = vi.hoisted(() => ({ fetchStoryFile: vi.fn(), saveStory: vi.fn() }));
 vi.mock('@/services/api', async () => ({
   ...await vi.importActual<typeof import('@/services/api')>('@/services/api'), ...api,
@@ -82,6 +84,42 @@ it('回到选择改走分支，跨入口恢复且不会保存正文或执行动�
   expect(view.getComponent(RouteKnowledge).props('retestedFrom')).toBe('one');
   await click('出发');
   expect(view.getComponent(RouteKnowledge).props('retestedFrom')).toBe('');
+  expect(api.saveStory).not.toHaveBeenCalled();
+  view.unmount();
+});
+
+it('在选中的重复台词提交审阅，采纳后从实际保存稿复测同一分支', async () => {
+  setActivePinia(createPinia());
+  useProjectStore()._currentProject = 'demo';
+  const store = useSceneStore();
+  const content = '# 岸\n[旁白]\n选路\n<choice>\n<opt text="左">\n[旁白]\n等我\n</opt>\n<opt text="右">\n[旁白]\n等我\n</opt>\n</choice>';
+  api.fetchStoryFile.mockResolvedValueOnce({ content, revision: 'first' });
+  await store.loadStory('改句.arc');
+  const item = { request_id: 'test', digest: 'd', status: 'pending', proposal: { path: '改句.arc', base: 'first' } };
+  review.proposeReplayEdit.mockResolvedValueOnce(item);
+  review.decide.mockResolvedValueOnce({ ...item, status: 'committed', revision: 'second' });
+  const view = mount(RouteReplay, { global: { stubs: { teleport: true } } });
+  async function click(label: string) {
+    await view.findAll('button').find(b => b.text() === label)!.trigger('click');
+    await flushPromises();
+  }
+  await click('routeReplay.title');
+  await click('右');
+  await click('routeReplay.edit');
+  await view.get('textarea').setValue('先走');
+  await click('routeReplay.submit');
+  expect(review.proposeReplayEdit).toHaveBeenCalledWith('demo', expect.objectContaining({
+    address: [0, 0, 1, 0], steps: [1], search: '等我', replacement: '先走', base: 'first',
+  }));
+  expect(store.currentNode?.txt).toBe('等我');
+  api.fetchStoryFile.mockResolvedValueOnce({ content: content.replace('等我\n</opt>\n</choice>', '先走\n</opt>\n</choice>'), revision: 'second' });
+  await click('routeReplay.apply');
+  expect(review.decide).toHaveBeenCalledWith('demo', item, 'apply', [0]);
+  expect(store.currentNode?.txt).toBe('先走');
+  expect(view.getComponent(RouteKnowledge).props('retestedFrom')).toBe('first');
+  await click('fogHarbor.previousChoice');
+  await click('左');
+  expect(store.currentNode?.txt).toBe('等我');
   expect(api.saveStory).not.toHaveBeenCalled();
   view.unmount();
 });

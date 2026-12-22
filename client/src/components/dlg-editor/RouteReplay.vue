@@ -3,8 +3,16 @@
   <n-modal v-model:show="visible" :auto-focus="false">
     <n-card v-if="run" class="replay" role="dialog" aria-modal="true" :title="t('routeReplay.title')" closable @close="visible = false">
       <n-text v-if="notice" type="warning">{{ t(notice) }}</n-text>
-      <n-button v-if="prior" size="small" @click="retest">{{ t('routeReplay.retest') }}</n-button>
-      <n-space vertical>
+      <n-button v-if="prior && !editing" size="small" @click="retest">{{ t('routeReplay.retest') }}</n-button>
+      <n-text v-if="refreshing" role="status">{{ t('routeReplay.refreshing') }}</n-text>
+      <template v-else-if="editing && current && identity">
+        <n-text depth="3">{{ current.node.speaker || current.node.chr }}</n-text>
+        <p>{{ current.node.txt }}</p>
+        <RouteLineEdit :project="identity.projectName" :path="identity.filePath" :revision="revision"
+          :suggestion="exerciseSuggestion(scenes[current.cursor.scene].scene, current)"
+          :steps="steps.slice(0, index)" :current="current" @close="editing = false" @committed="replayCommit" />
+      </template>
+      <n-space v-else vertical>
         <n-select v-if="options.length" :value="index" :options="options" @update:value="seek" />
         <template v-if="current">
           <n-text depth="3">{{ current.node.speaker || current.node.chr }}</n-text>
@@ -25,6 +33,7 @@
         <n-text v-else>{{ t('fogHarbor.end') }}</n-text>
         <n-space>
           <n-button :disabled="previous < 0" @click="seek(previous)">{{ t('fogHarbor.previousChoice') }}</n-button>
+          <n-button v-if="current && revision && identity && !prior" @click="editing = true">{{ t('routeReplay.edit') }}</n-button>
           <n-button :disabled="!current" @click="visible = false">{{ t('routeReplay.locate') }}</n-button>
           <n-button @click="reset">{{ t('fogHarbor.restart') }}</n-button>
         </n-space>
@@ -47,9 +56,12 @@
 </template>
 
 <script setup lang="ts">
+import { exerciseSuggestion } from '@/examples/fog-harbor/exercise';
+import RouteLineEdit from './RouteLineEdit.vue';
+import type { ChangeItem } from '@/services/changes';
 import RouteSandbox from './RouteSandbox.vue';
 import RouteKnowledge from './RouteKnowledge.vue';
-import { computed, onDeactivated, ref, watch } from 'vue';
+import { computed, nextTick, onDeactivated, ref, watch } from 'vue';
 import { NButton, NCard, NInput, NModal, NSelect, NSpace, NText } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import { useSceneStore } from '../stores/sceneStore';
@@ -70,7 +82,10 @@ const notice = ref('');
 const failure = ref('');
 const raw = ref('');
 const importing = ref(false);
-const key = computed(() => buildCreativeCacheKey('route', encodeURIComponent(store._currentStoryIdentity()?.key ?? '')));
+const editing = ref(false);
+const refreshing = ref(false);
+const identity = computed(() => store._currentStoryIdentity());
+const key = computed(() => buildCreativeCacheKey('route', encodeURIComponent(identity.value?.key ?? '')));
 const run = computed(() => visible.value ? inspectReplay(scenes.value, steps.value) : null);
 const trace = computed(() => run.value && revision.value ? replayTrace(scenes.value, run.value) : '');
 const current = computed(() => run.value?.history[index.value]?.position);
@@ -93,7 +108,7 @@ const pending = computed(() => {
 
 watch(key, () => { visible.value = false; });
 watch(() => visible.value ? scenes.value : null, (value, old) => {
-  if (value && old) visible.value = false;
+  if (value && old && !refreshing.value) visible.value = false;
 }, { deep: true });
 onDeactivated(() => { visible.value = false; });
 
@@ -145,7 +160,32 @@ function retest() {
 
 function reset() { replace([]); }
 
+async function replayCommit(item: ChangeItem) {
+  const originalKey = key.value;
+  const saved: LocalReplay = { ...record(), index: index.value, trace: trace.value };
+  refreshing.value = true;
+  editing.value = false;
+  try {
+    await store.refreshReviewedStory(item.proposal.base);
+    await nextTick();
+    if (key.value !== originalKey || !visible.value) return;
+    const updated = store.replayRevision();
+    const replay = updated === item.revision && retestReplay(scenes.value, updated, saved);
+    if (replay) {
+      revision.value = updated;
+      replace(replay.steps, replay.index, 'routeReplay.retested', saved.revision);
+    } else {
+      revision.value = '';
+      notice.value = 'routeReplay.refreshFailed';
+    }
+  } finally {
+    refreshing.value = false;
+  }
+}
+
 function open() {
+  if (refreshing.value) return;
+  editing.value = false;
   revision.value = store.replayRevision();
   raw.value = notice.value = '';
   importing.value = false;

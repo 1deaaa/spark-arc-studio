@@ -63,7 +63,7 @@
       <article v-for="item in inbox?.items" :key="item.digest + item.request_id">
         <strong>{{ item.proposal.path }}</strong>
         <p>
-          {{ item.source === 'reverse' ? t('reviewDesk.undoSource') : item.source.toUpperCase() }}
+          {{ item.source === 'author' ? t('routeReplay.author') : item.source === 'reverse' ? t('reviewDesk.undoSource') : item.source.toUpperCase() }}
           · {{ item.request_id }} · {{ t(`reviewDesk.${item.status}`) }}
         </p>
         <p v-if="item.proposal.group">{{ t('reviewDesk.group') }} · {{ item.proposal.group }}</p>

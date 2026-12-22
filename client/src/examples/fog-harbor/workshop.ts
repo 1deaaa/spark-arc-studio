@@ -1,4 +1,5 @@
 import { follow, scenes } from './playback';
+import { exerciseSuggestion } from './exercise';
 import manifest from './manifest.json';
 import { startReplay, advanceReplay, type ReplayPosition } from '@/services/arcReplay';
 
@@ -6,8 +7,7 @@ export const { exercise, revision } = manifest;
 export const storageKey = 'sparkarc.demo.' + manifest.id;
 
 export function isExercise(pos: ReplayPosition) {
-  return pos.kind === 'line' && scenes[pos.cursor.scene].scene === exercise.scene &&
-    pos.node.speaker === exercise.speaker && pos.node.txt === exercise.original;
+  return pos.kind === 'line' && !!exerciseSuggestion(scenes[pos.cursor.scene].scene, pos);
 }
 
 export function readCopy(raw: string | null) {

@@ -5,7 +5,8 @@ export type ChangeItem = {
   request_id: string;
   digest: string;
   status: 'pending' | 'committed' | 'conflict' | 'rejected' | 'verify';
-  source: Channel | 'reverse';
+  source: Channel | 'reverse' | 'author';
+  revision?: string;
   has_backup?: boolean;
   impact?: {
     kind: 'arc' | 'novel';
@@ -46,6 +47,13 @@ export function getInbox(project: string, page: number, pinned: string[] = []) {
   return request<Inbox>(project, '?' + query);
 }
 export const setAccess = (project: string, enabled: boolean, channel: Channel) => request(project, '/access', { enabled, channel });
+export function proposeReplayEdit(project: string, data: {
+  request_id: string; path: string; base: string; steps: (number | null)[]; address: number[];
+  search: string; replacement: string;
+}) {
+  return request<ChangeItem>(project, '/replay-edit', data);
+}
+
 export const decide = (project: string, item: ChangeItem, action: ReviewAction, selected: number[]) =>
   request<ChangeItem>(project, '/decision', { request_id: item.request_id, digest: item.digest, action, selected });
 
