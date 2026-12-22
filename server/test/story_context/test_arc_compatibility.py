@@ -18,6 +18,11 @@ from story.work_inventory import inspect_manuscript
     ("</opt>", "invalid"), ("<choice></choice>", "invalid"),
     ("@meta plugin:1", "unknown"), ("@progress clue", "unknown"),
     ("@meta conditions:{bad}", "invalid"), ("@next 两个 名字", "invalid"),
+    ('@meta conditions:{"all":[{"key":"a","key":"b"}]}', "invalid"),
+    ('@meta effects:[{"value":NaN}]', "invalid"),
+    ('@meta effects:[{"value":1e500}]', "invalid"),
+    ('@meta conditions:{"id":9007199254740993}', "invalid"),
+    ('@meta priority:2147483648', "invalid"),
     ("@meta hidden:maybe", "invalid"), ("@meta effects:false", "invalid"),
     ("@show BG:day\n@show bg:night", "invalid"),
     ("@meta hidden:true\n@meta hiden:false", "invalid"),
@@ -46,6 +51,46 @@ def test_protected_file_readable_but_not_overwritten(tmp_path, monkeypatch, dire
         assert stale.status_code == 409 and stale.json()["current"]["edit_issue"] == opened["edit_issue"]
         assert api.post("/api/save-story", json={**body, "data": opened["content"]}).is_success
     assert path.read_bytes() == original
+
+
+def test_editor_keeps_legacy_layout_and_version_for_nested_dialogue(tmp_path, monkeypatch):
+    from story.arc_parser import parse_arc, serialize_to_arc
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    path = Path(ensure_project_stories_directory("7", "demo")) / "港口.arc"
+    source = ('# 港口\r\n@meta hidden:yes\r\n@meta priority:0\n@meta conditions:{"all": [ ]}\r\n'
+              '<conception>\r\n再见\r\n</conception>\r\n[旁白]\r\n选择\r\n<choice>\r\n'
+              '<opt text="东">\r\n[旁白]\r\n再见\r\n</opt>\r\n<opt text="西">\r\n'
+              '[旁白]\r\n   再见  \r\n@act progress:main\r\n@show bg:dusk\r\n</opt>\r\n</choice>\r\n')
+    path.write_bytes(source.encode())
+    app = FastAPI()
+    app.include_router(files_router)
+    app.dependency_overrides[get_current_user] = app.dependency_overrides[get_optional_user] = lambda: {"user_id": "7"}
+    with TestClient(app) as api:
+        opened = api.get("/api/file-content/demo/港口").json()
+        scenes = parse_arc(opened["content"])
+        scenes[0]["dia"][0]["opt"][1]["dia"][0]["txt"] = "回家"
+        body = dict(projectName="demo", filename="港口", data=serialize_to_arc(scenes),
+                    expectedRevision=opened["revision"], preserveDialogueLayout=True)
+        saved = api.post("/api/save-story", json=body).json()
+        expected = source.replace("   再见  ", "   回家  ")
+        assert path.read_bytes() == expected.encode()
+        assert saved["savedContent"] == expected.replace("\r\n", "\n")
+        assert api.post("/api/save-story", json=body).status_code == 409
+        scenes[0]["conditions"] = {"all": [True]}
+        body.update(expectedRevision=saved["revision"], data=serialize_to_arc(scenes))
+        assert api.post("/api/save-story", json=body).is_success
+        assert parse_arc(path.read_text(encoding="utf8"))[0]["conditions"] == {"all": [True]}
+
+
+def test_layout_reconstruction_cannot_undo_reordered_actions_or_changed_notes():
+    from story.change_impact import preserve_dialogue_layout
+
+    original = "# 开门\n<conception>旧</conception>\n[旁白]\n开场\n@act door:open\n@act sound:bell"
+    edited = original.replace("开场", "新句")
+    for changed in (edited.replace("旧", "新"), edited.replace("@act door:open\n@act sound:bell",
+                                                               "@act sound:bell\n@act door:open")):
+        assert preserve_dialogue_layout(original, changed) == changed
 
 
 def test_supported_directives_remain_editable():

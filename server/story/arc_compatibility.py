@@ -35,9 +35,10 @@ def _directive(token: str):
             parsed = parser(value)
             if key in {"conditions", "effects"} and not isinstance(parsed, (dict, list)):
                 return "invalid"
-            if key == "priority" and not re.fullmatch(r"[+-]?[0-9]+", value.strip()):
+            if key == "priority" and (not re.fullmatch(r"[+-]?[0-9]+", value.strip())
+                                      or not -2147483648 <= parsed <= 2147483647):
                 return "invalid"
-        except (ValueError, RecursionError):
+        except (ValueError, OverflowError, RecursionError):
             return "invalid"
     elif command == "@act" or command.lower() == "@show":
         match = re.fullmatch(r"@\w+\s+([a-zA-Z0-9_]+):([^<]+)", token)

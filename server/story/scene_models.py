@@ -132,7 +132,9 @@ class SceneModel:
         if isinstance(button_text, str):
             button_text = button_text.strip()
 
-        conditions = sanitized.get("conditions") or sanitized.get("cond")
+        conditions = sanitized.get("conditions")
+        if conditions is None:
+            conditions = sanitized.get("cond")
         effects = sanitized.get("effects")
         trigger_event = sanitized.get("trigger_event")
         priority_raw = sanitized.get("priority")

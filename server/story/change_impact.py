@@ -1,5 +1,11 @@
 """核对正文提案的实际变化，按解析出的选项路径向作者说明影响。"""
+import json
+import re
+from collections import Counter, defaultdict
+
+from core.text_patch import plan_patch
 from story.arc_compatibility import inspect_arc
+from story.arc_parser import parse_arc
 from story.arc_replay import Walker
 from story.change_contract import ChangeImpact, DialogueChange, Edit, ReplayEdit
 from story.conception import strip_conception_blocks
@@ -47,6 +53,60 @@ def _dialogues(nodes, choices=()):
             yield from _dialogues(option["dia"], (*choices, option["optn"]))
 
 
+def _dialogue_offsets(source: str, texts: set[str]):
+    """按正文行找出所有候选位置。保留原始换行宽度，构思中的同句不占序号。"""
+    normalized = source.replace("\r\n", "\n").replace("\r", "\n")
+    visible = strip_conception_blocks(normalized, preserve_lines=True, strict=True).split("\n")
+    offsets = defaultdict(list)
+    for match, shown in zip(re.finditer(r"([^\r\n]*)(?:\r\n?|\n|$)", source), visible):
+        line = match[1]
+        text = line.strip()
+        if line == shown and text and text in texts:
+            offsets[text].append(match.start() + line.index(text))
+    return offsets
+
+
+def preserve_dialogue_layout(source: str, edited: str) -> str:
+    """仅当逐句回填能完整重建编辑器提交的解析树时，沿用原稿排版。"""
+    def parse(text):
+        return parse_arc(text.replace("\r\n", "\n").replace("\r", "\n"))
+
+    def signature(scenes):
+        # 只归一化场景字段的顺序，保留节点内动作的派发顺序和元数据值类型。
+        return json.dumps([dict(sorted(scene.items())) for scene in scenes], ensure_ascii=False, allow_nan=False)
+
+    try:
+        before, after = parse(source), parse(edited)
+        old = [node for scene in before for node, _ in _dialogues(scene["dia"])]
+        new = [node for scene in after for node, _ in _dialogues(scene["dia"])]
+        if len(old) != len(new):
+            return edited
+        counts = Counter(node.get("txt") for node in old)
+        changes = []
+        seen = Counter()
+        for left, right in zip(old, new):
+            text, replacement = left.get("txt"), right.get("txt")
+            if text != replacement:
+                if not text or not replacement or "\n" in text or "\n" in replacement:
+                    return edited
+                changes.append((text, replacement, seen[text]))
+                left["txt"] = replacement
+            seen[text] += 1
+        if not changes or signature(before) != signature(after) or inspect_arc(edited).issue:
+            return edited
+        texts = {text for text, _, _ in changes}
+        positions = _dialogue_offsets(source, texts)
+        if any(len(positions[text]) != counts[text] for text in texts):
+            return edited
+        result = plan_patch(source, [(a, b) for a, b, _ in changes],
+                            offsets=[positions[a][ordinal] for a, _, ordinal in changes])
+        if signature(parse(result.content)) == signature(after):
+            return result.content
+    except (ValueError, RecursionError):
+        pass
+    return edited
+
+
 def replay_edit(source: str, request: ReplayEdit) -> Edit:
     """用实际路线定位解析节点，再按正文顺序核对同句的出现次数。"""
     parsed = inspect_arc(source)
@@ -62,13 +122,7 @@ def replay_edit(source: str, request: ReplayEdit) -> Edit:
     matching = [node for scene in parsed.scenes for node, _ in _dialogues(scene["dia"])
                 if node.get("txt") == request.search]
     ordinal = next(i for i, node in enumerate(matching) if node is walker.node)
-    visible = strip_conception_blocks(source, preserve_lines=True, strict=True)
-    offsets = []
-    offset = 0
-    for raw, line in zip(source.split("\n"), visible.split("\n"), strict=True):
-        if raw == line and line.strip() == request.search:
-            offsets.append(offset + line.index(request.search))
-        offset += len(raw) + 1
+    offsets = _dialogue_offsets(source, {request.search})[request.search]
     if len(offsets) != len(matching):
         raise ValueError("无法唯一定位对应的原句")
     return Edit(search=request.search, replacement=request.replacement, offset=offsets[ordinal])

@@ -733,7 +733,7 @@ export function serializeToArc(scenes: ArcScene[], chrMap: Record<string | numbe
     if (scene.trigger_event) {
       lines.push(`@meta trigger_event:${scene.trigger_event}`);
     }
-    if (scene.priority) {
+    if (scene.priority != null) {
       lines.push(`@meta priority:${scene.priority}`);
     }
     if (scene.once_key) {

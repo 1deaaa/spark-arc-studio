@@ -128,7 +128,8 @@ export async function saveStory(projectName: string, filename: string, data: str
   const response = await fetchWithAuth('/api/save-story', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ projectName, filename, data, expectedRevision }),
+    body: JSON.stringify({ projectName, filename, data, expectedRevision,
+      preserveDialogueLayout: expectedRevision && !filename.endsWith('.md') ? true : undefined }),
   });
   const result = await response.json() as StoryMutationResult;
   if (response.status === 409) throw Object.assign(new Error(result.message), result);

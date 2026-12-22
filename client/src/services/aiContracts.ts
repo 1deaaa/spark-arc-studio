@@ -28,6 +28,7 @@ export type StoryFileContentResponse = {
 };
 
 export type StoryMutationResult = {
+  savedContent?: string;
   revision?: string;
   success: boolean;
   message?: string;

@@ -156,7 +156,8 @@ function getStorySaveScheduler(key: string): AutoSaveScheduler<StorySavePayload>
       const args = [payload.projectName, payload.filePath, payload.content] as const;
       const result = base ? await saveStory(...args, base.revision) : await saveStory(...args);
       if (result?.revision && key === storyPersistKey(payload.projectName, payload.filePath)) {
-        const saved = { revision: result.revision, content: payload.content };
+        // 冲突对照使用实际落盘的排版，脏状态仍与编辑器序列化结果比较。
+        const saved = { revision: result.revision, content: result.savedContent ?? payload.content };
         storyBases.set(key, saved);
         const pending = loadCreativeCache<PendingDraft>(draftKey(key));
         if (pending && pending.base.revision === base?.revision) {

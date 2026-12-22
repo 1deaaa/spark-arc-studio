@@ -16,7 +16,8 @@ from core.utils import (
     safe_join,
     UnsafePathError,
 )
-from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
+from core.text_revision import RevisionConflict, commit_text, read_text_snapshot, read_text_source
+from story.change_impact import preserve_dialogue_layout
 from story.rename_service import RenameRequest, folder_revision, rename_story
 from story.rename_recovery import RecoveryConflict, pending_rename, recover_rename
 from story.arc_references import ReferenceInput, ReferencePage, scene_references
@@ -113,6 +114,7 @@ class StoryData(BaseModel):
     filename: str
     data: Any
     expectedRevision: str | None = None
+    preserveDialogueLayout: bool = False
 
 class StoryMemoryAbsorbData(BaseModel):
     projectName: str
@@ -358,8 +360,9 @@ async def save_story(data: StoryData, user: dict = Depends(get_current_user)):
                 content = str(story_data)
             
         expected = data.expectedRevision
+        submitted = content
         if file_ext == ".arc" and resolved_existing_path:
-            original = read_text_snapshot(file_path)
+            original, source = read_text_source(file_path)
             if expected is not None and expected != original.revision:
                 raise RevisionConflict(original)
             issue = first_arc_issue(original.content)
@@ -370,8 +373,13 @@ async def save_story(data: StoryData, user: dict = Depends(get_current_user)):
                     "success": False, "code": "arc_read_only", "edit_issue": issue.model_dump(),
                     "message": f"第 {issue.line} 行含无法安全回写的指令，已保留原稿",
                 })
+            if data.preserveDialogueLayout and expected and isinstance(story_data, str):
+                content = preserve_dialogue_layout(source, content)
         saved = commit_text(file_path, content, expected=expected)
-        return {"success": True, "message": "保存成功", "revision": saved.revision}
+        result = {"success": True, "message": "保存成功", "revision": saved.revision}
+        if content != submitted:
+            result["savedContent"] = saved.content
+        return result
     except StoryRenameConflictError:
         return JSONResponse(status_code=400, content={"success": False, "message": "无效的故事路径"})
     except RevisionConflict as exc:

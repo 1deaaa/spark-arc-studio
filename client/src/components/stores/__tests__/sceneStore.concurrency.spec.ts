@@ -109,6 +109,25 @@ describe('sceneStore 并发契约', () => {
     expect(mocks.saveStory).toHaveBeenLastCalledWith('demo', '比较.md', '定稿', 'r4');
   });
 
+  it('局部改句按落盘原文恢复比较基线，不为排版差异重复提交', async () => {
+    const store = useSceneStore();
+    const content = '# 序幕\n@meta hidden:no\n@meta priority:0\n[旁白]\n  初稿\n@act progress:door';
+    const savedContent = content.replace('初稿', '二稿');
+    mocks.fetchStoryFile.mockResolvedValueOnce({ content, revision: 'initial' });
+    mocks.saveStory.mockResolvedValueOnce({ revision: 'next', savedContent })
+      .mockRejectedValueOnce({ code: 'revision_conflict', current: { revision: 'other', content } });
+    await store.loadStory('局部编辑');
+    if (!Array.isArray(store.scriptData)) throw Error('应为剧本');
+    store.scriptData[0].dia[0].txt = '二稿';
+    expect(await store.flushStorySave()).toBe(true);
+    expect(store.replayRevision()).toBe('next');
+    await store.flushStorySave();
+    expect(mocks.saveStory).toHaveBeenCalledTimes(1);
+    store.scriptData[0].dia[0].txt = '三稿';
+    expect(await store.flushStorySave()).toBe(false);
+    expect(store.conflict?.base).toBe(savedContent);
+  });
+
   it('重开后找回保存失败的草稿，丢弃时不覆盖远端', async () => {
     mocks.fetchStoryFile.mockResolvedValueOnce({ content: '初稿', revision: 'v1' })
       .mockResolvedValue({ content: '最新稿', revision: 'v2' });

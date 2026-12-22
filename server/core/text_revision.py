@@ -20,6 +20,11 @@ class RevisionConflict(Exception):
 
 
 def read_text_snapshot(path: str) -> TextSnapshot:
+    return read_text_source(path)[0]
+
+
+def read_text_source(path: str) -> tuple[TextSnapshot, str]:
+    """同一次读取提供版本化编辑视图和原文，局部编辑可沿用逐行换行符。"""
     with open(path, "rb") as handle:
         info = os.fstat(handle.fileno())
         raw = handle.read()
@@ -27,7 +32,8 @@ def read_text_snapshot(path: str) -> TextSnapshot:
                 info.st_mtime_ns, info.st_ctime_ns)
     digest = hashlib.sha256(repr(identity).encode())
     digest.update(raw)
-    return TextSnapshot(raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n"), digest.hexdigest())
+    source = raw.decode("utf-8")
+    return TextSnapshot(source.replace("\r\n", "\n").replace("\r", "\n"), digest.hexdigest()), source
 
 
 def commit_text(path: str, content: str, *, expected: str | None) -> TextSnapshot:

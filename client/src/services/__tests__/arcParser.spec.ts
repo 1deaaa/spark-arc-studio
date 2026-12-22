@@ -62,3 +62,13 @@ it('场景引言遇到元数据结束，保留互动按钮与一次性标记', (
   expect(scenes[0]).toMatchObject({ intro: '欢迎\n第二行', button_text: '进站', once_key: 'first' });
   expect(parseArc(serializeToArc(scenes))[0]).toMatchObject({ intro: '欢迎\n第二行', button_text: '进站', once_key: 'first' });
 });
+
+it('改句往返保留旧式隐藏标记、零优先级、空条件和进度动作', () => {
+  const scenes = parseArc('# 门\n@meta hidden:no\n@meta priority:0\n@meta conditions:{}\n' +
+    '@meta effects:[{"op":"set","key":"door","value":false}]\n[旁白]\n开场\n@act progress:main\n@show bg:dawn');
+  scenes[0].dia[0].txt = '出发';
+  expect(parseArc(serializeToArc(scenes))[0]).toMatchObject({
+    hiden: false, priority: 0, conditions: {}, effects: [{ op: 'set', key: 'door', value: false }],
+    dia: [{ txt: '出发', act: { progress: 'main' }, presentation: { bg: 'dawn' } }],
+  });
+});

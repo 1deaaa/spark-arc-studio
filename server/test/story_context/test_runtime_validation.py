@@ -29,6 +29,27 @@ def published(tmp_path, monkeypatch):
     return root, result["db_path"]
 
 
+@pytest.mark.parametrize("target", ["web", "unity"])
+def test_runtime_preserves_scene_metadata_and_progress(published, target):
+    root, db = published
+    (root / "开场.arc").write_text(
+        '# 港口\n@meta hidden:yes\n@meta priority:0\n@meta conditions:{}\n@meta once_key:harbor\n'
+        '@meta effects:[{"op":"set","key":"door","value":false}]\n[旁白]\n出发。\n'
+        '@act progress:main\n@show bg:dawn\n@next 塔门', encoding="utf8")
+    import_project_stories_to_db("1", "demo", target=target)
+    with sqlite3.connect(db) as connection:
+        assert connection.execute("SELECT progress FROM stories ORDER BY progress").fetchall() == [(1,), (2,)]
+        hidden, priority, conditions, effects, mark, dialogue = connection.execute(
+            "SELECT hiden, priority, conditions, effects, once_key, dlg_json FROM stories WHERE scene_name='港口'"
+        ).fetchone()
+    assert (hidden, priority, mark) == (1, 0, "harbor")
+    assert json.loads(conditions) == {}
+    assert json.loads(effects) == [{"op": "set", "key": "door", "value": False}]
+    line = json.loads(dialogue)[0]
+    assert line["act"] == {"progress": "main"} and line["next"] == "塔门"
+    assert line.get("show", line.get("presentation")) == ({"bg": "dawn"} if target == "web" else None)
+
+
 @pytest.mark.parametrize("failure", ["missing", "duplicate", "unsupported", "encoding", "empty"])
 def test_bad_source_is_visible_before_publish_and_old_database_survives(published, failure):
     root, db = published

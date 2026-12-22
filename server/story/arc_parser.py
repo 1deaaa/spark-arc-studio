@@ -5,6 +5,7 @@ ARC Format Parser (Server-side)
 """
 
 import json
+import math
 import re
 from typing import List, Dict, Any, Optional, Tuple
 
@@ -282,6 +283,27 @@ ACTION_PATTERN = re.compile(r'^@act\s+(\w+):([^<]+)')
 SCENE_METADATA_PATTERN = re.compile(r'^@meta\s+(\w+)\s*:\s*(.+)$')
 
 
+def _metadata_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("场景元数据出现重复键")
+        result[key] = value
+    return result
+
+
+def _metadata_number(text):
+    value = float(text) if any(c in text for c in ".eE") else int(text)
+    if not math.isfinite(value) or (value == int(value) and abs(value) > 2**53 - 1):
+        raise ValueError("场景数值超出编辑器安全范围")
+    return value
+
+
+def _metadata_json(raw):
+    return json.loads(raw, object_pairs_hook=_metadata_object, parse_int=_metadata_number,
+                      parse_float=_metadata_number, parse_constant=_metadata_number)
+
+
 SCENE_METADATA_PARSERS = {
     'button_text': lambda raw: str(raw).strip(),
     'trigger_event': lambda raw: str(raw).strip(),
@@ -289,8 +311,8 @@ SCENE_METADATA_PARSERS = {
     'priority': lambda raw: int(str(raw).strip() or '0'),
     'hiden': lambda raw: str(raw).strip().lower() in {'1', 'true', 'yes', 'on'},
     'hidden': lambda raw: str(raw).strip().lower() in {'1', 'true', 'yes', 'on'},
-    'conditions': lambda raw: json.loads(raw),
-    'effects': lambda raw: json.loads(raw),
+    'conditions': _metadata_json,
+    'effects': _metadata_json,
 }
 
 
@@ -682,7 +704,7 @@ def serialize_to_arc(scenes: List[Dict[str, Any]], chr_map: Dict[int, str] = Non
             lines.append(f"@meta button_text:{scene['button_text']}")
         if scene.get('trigger_event'):
             lines.append(f"@meta trigger_event:{scene['trigger_event']}")
-        if scene.get('priority') not in (None, 0, '0'):
+        if scene.get('priority') is not None:
             lines.append(f"@meta priority:{scene['priority']}")
         if scene.get('once_key'):
             lines.append(f"@meta once_key:{scene['once_key']}")
