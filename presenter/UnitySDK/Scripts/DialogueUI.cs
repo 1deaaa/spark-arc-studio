@@ -73,10 +73,26 @@ namespace SparkArc.Unity
             }
         }
 
+        public void ClearChoices()
+        {
+            if (choiceContainer == null) return;
+            foreach (Transform child in choiceContainer)
+            {
+                child.gameObject.SetActive(false);
+                Destroy(child.gameObject);
+            }
+        }
+
         public IEnumerator WaitForChoice(JArray options, Action<JArray> onChoiceSelected)
         {
-            // 清理旧按钮
-            foreach (Transform child in choiceContainer) Destroy(child.gameObject);
+            ClearChoices();
+            if (choiceContainer == null || choiceButtonPrefab == null || !choiceButtonPrefab.GetComponent<Button>())
+                yield break;
+            foreach (var item in options)
+            {
+                if (!(item is JObject option) || option["optn"] == null || !(option["dia"] is JArray))
+                    yield break;
+            }
 
             JArray selectedBranch = null;
 
@@ -92,7 +108,7 @@ namespace SparkArc.Unity
                 var btn = btnObj.GetComponent<Button>();
                 var branch = opt["dia"] as JArray;
                 btn.onClick.AddListener(() => {
-                    selectedBranch = branch;
+                    if (selectedBranch == null) selectedBranch = branch;
                 });
             }
 
@@ -103,7 +119,7 @@ namespace SparkArc.Unity
             }
 
             // 清理并回调
-            foreach (Transform child in choiceContainer) Destroy(child.gameObject);
+            ClearChoices();
             onChoiceSelected?.Invoke(selectedBranch);
         }
     }
