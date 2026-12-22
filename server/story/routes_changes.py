@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 
 from core.auth import get_current_user
-from story.change_contract import Channel, Decision
+from story.change_contract import BatchDecision, Channel, Decision
 from story.changes import ChangeBook, ChangeConflict
 
 router = APIRouter(prefix="/api/changes/{project}")
@@ -48,3 +48,15 @@ def access(project: str, grant: Access, user: dict = Depends(get_current_user)):
 def decide(project: str, decision: Decision, user: dict = Depends(get_current_user)):
     with review(user, project) as book:
         return book.decide(decision)
+
+
+@router.post("/batch")
+def apply_batch(project: str, batch: BatchDecision, user: dict = Depends(get_current_user)):
+    with review(user, project) as book:
+        return book.apply_batch(batch)
+
+
+@router.get("/original/{request_id}")
+def original(project: str, request_id: str, user: dict = Depends(get_current_user)):
+    with review(user, project) as book:
+        return book.original(request_id)

@@ -103,3 +103,7 @@ SparkArc 提供一个统一的 Streamable HTTP MCP 服务。灵感与控制能�
 - `project_name` 只能是项目目录名，不能包含 `/`、`\`、`.`、`..` 或绝对路径。
 - `semantic_search` 依赖用户已启用语义检索并配置 Embedding 模型；未启用时会返回明确状态。
 - MCP API Key 等同于远程操作凭证。公网部署必须使用 HTTPS，并限制后端端口和反向代理访问策略。
+
+### 跨稿协作
+
+`control_propose_change` 的 input 支持可选组名 `group` 和先行提案编号列表 `requires`。同一项目中可以关联已提交到收件箱的 CLI 提案。组名仅用于选择，依赖关系需显式声明。作者仍须在网页逐项审阅，MCP 可通过 `control_get_change_status` 查询每份稿件的处理结果。详见[跨稿示例与失败恢复](cli.zh-CN.md#多份稿件一起审阅)。

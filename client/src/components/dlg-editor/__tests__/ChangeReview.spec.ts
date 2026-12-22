@@ -11,7 +11,7 @@ vi.mock('naive-ui', () => ({
 }));
 
 const api = vi.hoisted(() => ({
-  decide: vi.fn(), getInbox: vi.fn(), setAccess: vi.fn(), refresh: vi.fn(),
+  applyBatch: vi.fn(), getOriginal: vi.fn(), decide: vi.fn(), getInbox: vi.fn(), setAccess: vi.fn(), refresh: vi.fn(),
 }));
 vi.mock('@/services/changes', () => api);
 vi.mock('@/components/stores/sceneStore', () => ({
@@ -72,5 +72,43 @@ it('按入口独立开关授权并显示提案来源', async () => {
   await button('CLI').trigger('click');
   await flushPromises();
   expect(api.setAccess).toHaveBeenLastCalledWith('港口', false, 'cli');
+  view.unmount();
+});
+
+it('同组跨稿审批核对依赖，部分完成后只刷新已写稿件且可查原稿', async () => {
+  const items = ['a', 'b'].map((request_id, i) => ({
+    request_id, digest: 'd' + i, source: 'cli', status: 'pending',
+    proposal: { path: request_id + '.md', group: '雾港', base: 'v' + i, requires: i ? ['a'] : [],
+      edits: [{ search: '夜', replacement: '昼' }, { search: '灯', replacement: '火' }] },
+  }));
+  api.refresh.mockClear();
+  api.getInbox.mockResolvedValueOnce({ items, total: 2 }).mockResolvedValueOnce({
+    items: [{ ...items[0], status: 'committed', selected: [0, 1], has_backup: true }, items[1]], total: 2,
+  });
+  api.applyBatch.mockResolvedValueOnce({ complete: false, items: [
+    { request_id: 'a', status: 'committed' }, { request_id: 'b', status: 'verify' },
+  ] });
+  const view = mount(ChangeReview, { props: { project: '雾港' } });
+  const button = (name: string) => view.findAll('button').find(b => b.text().startsWith(name))!;
+  await button('reviewDesk.title').trigger('click');
+  await flushPromises();
+  await button('reviewDesk.selectNamed').trigger('click');
+  const apply = view.findAll('button').filter(b => b.text().startsWith('reviewDesk.apply'));
+  expect(apply[1].attributes('disabled')).toBeDefined();
+  await view.findAll('input')[0].setValue(false);
+  expect(view.get('[role="alert"]').text()).toContain('reviewDesk.prerequisite');
+  await view.findAll('input')[0].setValue(true);
+  await view.findAll('input')[1].setValue(false);
+  expect(button('reviewDesk.batch').attributes('disabled')).toBeDefined();
+  await view.findAll('input')[1].setValue(true);
+  await button('reviewDesk.batch').trigger('click');
+  await flushPromises();
+  expect(api.applyBatch).toHaveBeenCalledWith('雾港', items, { a: [1, 0], b: [0, 1] });
+  expect(api.refresh).toHaveBeenCalledExactlyOnceWith('v0');
+  expect(view.text()).toContain('b · reviewDesk.verify');
+  api.getOriginal.mockResolvedValueOnce({ content: '夜灯' });
+  await button('reviewDesk.original').trigger('click');
+  await flushPromises();
+  expect(view.get('textarea').element.value).toBe('夜灯');
   view.unmount();
 });

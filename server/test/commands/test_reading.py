@@ -452,7 +452,33 @@ def test_review_permissions_and_retries_across_transports(api, capsys):
             api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
             assert api.post(url + "/decision", json=decision).is_success
             assert (await call("get_change_status", request_id="cross"))["status"] == "committed"
-            assert "新正文 7" in (await call("inspect_change_base", path=path))["content"]
+            current = await call("inspect_change_base", path=path)
+            assert "新正文 7" in current["content"]
+
+            from pathlib import Path
+            from core.utils import get_project_path
+
+            second = Path(get_project_path("7", "demo")) / "stories" / "尾声.md"
+            second.write_text("风起", encoding="utf-8")
+            parent = cli("change.propose", request_id="part1", input={
+                "path": path, "base": current["revision"], "group": "尾声",
+                "edits": [{"search": "新正文", "replacement": "前文"}],
+            }).json()["data"]
+            child = await call("propose_change", request={"request_id": "part2", "input": {
+                "path": second.name, "base": (await call("inspect_change_base", path=second.name))["revision"],
+                "group": "尾声", "requires": ["part1"], "edits": [{"search": "风起", "replacement": "潮起"}],
+            }})
+            assert child["proposal"]["requires"] == ["part1"]
+            approvals = {"items": [dict(request_id=item["request_id"], digest=item["digest"],
+                                        action="apply", selected=[0]) for item in (child, parent)]}
+            assert api.post(url + "/batch", json=approvals).json()["complete"]
+            assert api.get(url + "/original/part2").json()["content"] == "风起"
+            assert second.read_text(encoding="utf-8") == "潮起"
+            assert (await call("get_change_status", request_id="part2"))["status"] == "committed"
+            api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "8"}
+            assert api.get(url + "/original/part2").status_code == 404
+            assert api.post(url + "/batch", json=approvals).status_code == 404
+            api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
             assert api.post(url + "/access", json={"enabled": False, "channel": "mcp"}).is_success
             assert "propose_change" not in await names()
             assert (await call("get_change_status", request_id="cross"))["error"] == "permission_denied"

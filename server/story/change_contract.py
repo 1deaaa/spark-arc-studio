@@ -1,5 +1,5 @@
 """作者审阅与外部改稿命令共享的值对象。"""
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -19,6 +19,10 @@ class Proposal(BaseModel):
     path: str = Field(min_length=1, max_length=512)
     base: str = Field(pattern=r"^[a-f0-9]{64}$")
     edits: list[Edit] = Field(min_length=1, max_length=32)
+    group: str | None = Field(default=None, min_length=1, max_length=80, description="作者可见的改稿组名")
+    requires: list[Annotated[str, Field(pattern=REQUEST)]] | None = Field(
+        default=None, min_length=1, max_length=9, description="须先完整采纳且正文版本仍一致的先行提案编号"
+    )
 
 
 class Decision(BaseModel):
@@ -27,6 +31,11 @@ class Decision(BaseModel):
     digest: str
     action: Literal["apply", "reject", "reverse"]
     selected: list[int] = Field(default_factory=list, max_length=32)
+
+
+class BatchDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    items: list[Decision] = Field(min_length=2, max_length=10)
 
 
 class EditLocation(BaseModel):

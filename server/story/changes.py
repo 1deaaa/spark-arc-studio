@@ -1,8 +1,10 @@
-"""作者授权的单文件改稿。请求和原文保存在个人状态目录，不随项目导出。"""
+"""作者授权的改稿。请求和原文保存在个人状态目录，不随项目导出。"""
 import hashlib
 import json
 import time
 from contextlib import contextmanager
+from dataclasses import dataclass
+from graphlib import TopologicalSorter
 from pathlib import Path
 
 from core.json_state import json_state_lock, save_json_file_atomic
@@ -10,7 +12,7 @@ from core.manuscript_lock import manuscript_lock
 from core.text_patch import PatchPlan, plan_patch
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from core.project_private import private_folder
-from story.change_contract import REQUEST, Channel, Decision, Edit, Proposal
+from story.change_contract import REQUEST, BatchDecision, Channel, Decision, Edit, Proposal
 from story.file_naming import resolve_manuscript
 
 
@@ -36,6 +38,14 @@ def _candidate(path: str, original: str, edits: list[Edit]) -> PatchPlan:
                                   for line in (old, new)):
                 raise ValueError("不得变更受保护的演出、标记或分支")
     return plan
+
+
+@dataclass
+class _Prepared:
+    path: str
+    original: str
+    plan: PatchPlan
+    item: dict
 
 
 class ChangeBook:
@@ -66,7 +76,11 @@ class ChangeBook:
         item = json.loads(path.read_text(encoding="utf-8"))
         if item["status"] in {"applying", "verify"}:
             proposal = Proposal.model_validate(item["proposal"])
-            snapshot = read_text_snapshot(resolve_manuscript(self.user, self.project, proposal.path))
+            try:
+                snapshot = read_text_snapshot(resolve_manuscript(self.user, self.project, proposal.path))
+            except (LookupError, ValueError, FileNotFoundError):
+                # 稿件移走或暂时超限时保留待核对记录，其他稿件仍可审阅。
+                return {**item, "status": "verify"}
             # 崩溃可能发生在原子替换和保存回执之间。此处仅核对，不重放写入。
             if snapshot.revision == proposal.base:
                 item["status"] = "pending"
@@ -131,6 +145,12 @@ class ChangeBook:
                     or previous["digest"] != _digest([proposal.model_dump(exclude_none=True), origin])):
                 raise ChangeConflict("请求编号已被使用")
             return previous
+        prerequisites = proposal.requires or []
+        if key in prerequisites or len(prerequisites) != len(set(prerequisites)):
+            raise ValueError("先行提案不能重复或依赖自身")
+        for dependency in prerequisites:
+            if self._load(dependency)["status"] not in {"pending", "committed"}:
+                raise ChangeConflict("先行提案已不可用")
         path = resolve_manuscript(self.user, self.project, proposal.path)
         current = read_text_snapshot(path)
         if current.revision != proposal.base:
@@ -158,50 +178,141 @@ class ChangeBook:
             return {"enabled": self._enabled("cli"), "mcp_enabled": self._enabled("mcp"),
                     "items": items, "total": len(paths)}
 
+    def _verified(self, decision: Decision):
+        item = self._load(decision.request_id)
+        proposal = Proposal.model_validate(item["proposal"])
+        if decision.digest != item["digest"] or decision.digest != _digest([proposal.model_dump(exclude_none=True), item["source"]]):
+            raise ChangeConflict("提案已变化")
+        return item, proposal
+
+    def _check_dependencies(self, proposal: Proposal, prepared: dict[str, _Prepared]):
+        for key in proposal.requires or []:
+            if key in prepared:
+                parent = prepared[key].item
+            else:
+                parent = self._load(key)
+                if parent["status"] != "committed":
+                    raise ChangeConflict("请先完整采纳先行提案")
+                path = resolve_manuscript(self.user, self.project, parent["proposal"]["path"])
+                if read_text_snapshot(path).revision != parent["revision"]:
+                    raise ChangeConflict("先行提案的正文已变化")
+            if len(parent["selected"]) != len(parent["proposal"]["edits"]):
+                raise ChangeConflict("先行提案只采纳了一部分")
+
+    def _prepare(self, decision: Decision, item: dict, proposal: Proposal):
+        selected = sorted(decision.selected)
+        if item["status"] == "committed" and selected == item["selected"]:
+            return None
+        if item["status"] != "pending":
+            raise ChangeConflict("提案已处理或需要核对")
+        if (not selected or len(set(selected)) != len(selected)
+                or selected[0] < 0 or selected[-1] >= len(proposal.edits)):
+            raise ValueError("请选择有效修改")
+        path = resolve_manuscript(self.user, self.project, proposal.path)
+        current = read_text_snapshot(path)
+        if current.revision != proposal.base:
+            raise ChangeConflict("基线已变更")
+        plan = _candidate(path, current.content, [proposal.edits[i] for i in selected])
+        item.update(status="applying", selected=selected, candidate_digest=_digest(plan.content),
+                    result_starts=plan.result_starts)
+        return _Prepared(path, current.content, plan, item)
+
+    def _commit(self, change: _Prepared):
+        item = change.item
+        proposal = Proposal.model_validate(item["proposal"])
+        self._check_dependencies(proposal, {})
+        record = str(self._record(item["request_id"]))
+        save_json_file_atomic(record, item)
+        try:
+            saved = commit_text(change.path, change.plan.content, expected=proposal.base)
+        except RevisionConflict as exc:
+            item["status"] = "conflict"
+            save_json_file_atomic(record, item)
+            raise ChangeConflict("文件已变更") from exc
+        except OSError:
+            item["status"] = "verify"
+            save_json_file_atomic(record, item)
+            raise
+        item.update(status="committed", revision=saved.revision)
+        save_json_file_atomic(record, item)
+        return item
+
     def decide(self, decision: Decision):
         with self._locked_project():
-            item = self._load(decision.request_id)
-            proposal = Proposal.model_validate(item["proposal"])
-            if decision.digest != item["digest"] or decision.digest != _digest([proposal.model_dump(exclude_none=True), item["source"]]):
-                raise ChangeConflict("提案已变化")
-            record = str(self._record(decision.request_id))
-            selected = sorted(decision.selected)
+            item, proposal = self._verified(decision)
             if decision.action == "reverse" and item["status"] == "committed":
                 offsets = item.get("result_starts", [None] * len(item["selected"]))
                 reverse = Proposal(path=proposal.path, base=item["revision"], edits=[
                     Edit(search=proposal.edits[i].replacement, replacement=proposal.edits[i].search, offset=pos)
                     for i, pos in zip(item["selected"], offsets, strict=True)])
                 return self._propose(reverse, "undo-" + _digest(decision.request_id)[:32], False, "reverse")
-            if item["status"] != "pending":
-                if (item["status"] == "committed" and decision.action == "apply" and selected == item["selected"]
-                        or item["status"] == "rejected" and decision.action == "reject"):
-                    return item
+            if decision.action == "apply":
+                change = self._prepare(decision, item, proposal)
+                return self._commit(change) if change else item
+            if decision.action != "reject" or item["status"] not in {"pending", "rejected"}:
                 raise ChangeConflict("提案已处理或需要核对")
-            if decision.action == "reject":
+            if item["status"] == "pending":
                 item["status"] = "rejected"
-                save_json_file_atomic(record, item)
-                return item
-            if (decision.action != "apply" or not selected or len(set(selected)) != len(selected)
-                    or selected[0] < 0 or selected[-1] >= len(proposal.edits)):
-                raise ValueError("请选择有效修改")
-            path = resolve_manuscript(self.user, self.project, proposal.path)
-            current = read_text_snapshot(path)
-            if current.revision != proposal.base:
-                raise ChangeConflict("基线已变更")
-            plan = _candidate(path, current.content, [proposal.edits[i] for i in selected])
-            item.update(status="applying", selected=selected, candidate_digest=_digest(plan.content),
-                        result_starts=plan.result_starts)
-            save_json_file_atomic(record, item)
-            try:
-                saved = commit_text(path, plan.content, expected=proposal.base)
-            except RevisionConflict as exc:
-                item["status"] = "conflict"
-                save_json_file_atomic(record, item)
-                raise ChangeConflict("文件已变更") from exc
-            except OSError:
-                item["status"] = "verify"
-                save_json_file_atomic(record, item)
-                raise
-            item.update(status="committed", revision=saved.revision)
-            save_json_file_atomic(record, item)
+                save_json_file_atomic(str(self._record(decision.request_id)), item)
             return item
+
+    def _backup(self, key: str) -> Path:
+        return self.folder / ("base-" + _digest(key) + ".json")
+
+    def original(self, key: str):
+        with self._locked_project():
+            item = self._load(key)
+            path = self._backup(key)
+            if not path.is_file():
+                raise LookupError("没有恢复点")
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            if saved["digest"] != item["digest"] or _digest(saved["content"]) != saved["checksum"]:
+                raise ChangeConflict("恢复点无法核对")
+            return {"content": saved["content"], "path": item["proposal"]["path"]}
+
+    def apply_batch(self, batch: BatchDecision):
+        """按依赖预检全部稿件，先存恢复点，再逐份提交；遇到中断保留各自回执。"""
+        with self._locked_project():
+            requests = {d.request_id: d for d in batch.items}
+            if len(requests) != len(batch.items) or any(d.action != "apply" for d in batch.items):
+                raise ValueError("批量审批只接受不同编号的采纳请求")
+            records = {key: self._verified(d) for key, d in requests.items()}
+            graph = TopologicalSorter({key: [p for p in proposal.requires or [] if p in records]
+                                       for key, (_, proposal) in records.items()})
+            prepared = {}
+            paths = set()
+            order = tuple(graph.static_order())
+            for key in order:
+                item, proposal = records[key]
+                change = self._prepare(requests[key], item, proposal)
+                if not change:
+                    continue
+                path = Path(change.path).resolve()
+                if path in paths:
+                    raise ChangeConflict("每份正文只能选择一个提案")
+                paths.add(path)
+                self._check_dependencies(proposal, prepared)
+                prepared[key] = change
+
+            for key, change in prepared.items():
+                save_json_file_atomic(str(self._backup(key)), {
+                    "digest": change.item["digest"], "checksum": _digest(change.original), "content": change.original,
+                })
+                change.item["has_backup"] = True
+
+            results = []
+            halted = False
+            for key in order:
+                status = "committed"
+                if key in prepared:
+                    if halted:
+                        status = "skipped"
+                    else:
+                        try:
+                            self._commit(prepared[key])
+                        except (ChangeConflict, LookupError, ValueError):
+                            status, halted = "conflict", True
+                        except OSError:
+                            status, halted = "verify", True
+                results.append({"request_id": key, "status": status})
+            return {"items": results, "complete": not halted}

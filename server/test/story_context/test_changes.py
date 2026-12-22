@@ -5,7 +5,7 @@ import pytest
 
 from core.utils import ensure_project_directory
 from story import changes
-from story.change_contract import Decision
+from story.change_contract import BatchDecision, Decision
 
 
 @pytest.fixture
@@ -160,3 +160,122 @@ def test_each_grant_expires_independently(draft, monkeypatch):
     assert not book.enabled("cli") and book.enabled("mcp")
     now += 120
     assert not book.enabled("mcp")
+
+
+def _group(draft):
+    book, proposal, path = draft
+    second = path.with_name("后记.md")
+    second.write_text("夜还长", encoding="utf-8")
+    parent = book.external("propose", request_id="first", dry_run=False, input=dict(proposal, group="昼夜"))
+    followup = {"path": second.name, "group": "昼夜", "requires": ["first"],
+                "base": book.external("inspect", path=second.name)["revision"],
+                "edits": [{"search": "夜还长", "replacement": "天已亮"}]}
+    child = book.external("propose", input=followup, request_id="next", dry_run=False)
+    decisions = [Decision(request_id=item["request_id"], digest=item["digest"], action="apply", selected=[0])
+                 for item in (child, parent)]
+    return BatchDecision(items=decisions), second
+
+
+def test_batch_dependencies_check_all_before_writing(draft):
+    book, _, path = draft
+    batch, second = _group(draft)
+    before = path.read_bytes()
+    with pytest.raises(changes.ChangeConflict):
+        book.decide(batch.items[0])
+    second.write_text("作者新稿", encoding="utf-8")
+    with pytest.raises(changes.ChangeConflict):
+        book.apply_batch(batch)
+    assert path.read_bytes() == before
+    assert second.read_text(encoding="utf-8") == "作者新稿"
+    assert all(item["status"] == "pending" for item in book.inbox()["items"])
+
+
+def test_batch_saved_originals_and_retries(draft, monkeypatch):
+    book, _, path = draft
+    batch, second = _group(draft)
+    before = path.read_text(encoding="utf-8")
+    commit = changes.commit_text
+
+    def interrupt(target, *args, **kwargs):
+        if Path(target) == second:
+            raise OSError("存储异常")
+        return commit(target, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(changes, "commit_text", interrupt)
+        result = book.apply_batch(batch)
+    assert result == {"complete": False, "items": [
+        {"request_id": "first", "status": "committed"}, {"request_id": "next", "status": "verify"}]}
+    assert book.original("first")["content"] == before
+    assert second.read_text(encoding="utf-8") == "夜还长"
+    first = changes.read_text_snapshot(str(path))
+    assert "破晓了" in first.content
+    fresh = changes.ChangeBook("1", "故事")
+    assert fresh.apply_batch(batch)["complete"]
+    assert fresh.apply_batch(batch)["complete"]
+    assert changes.read_text_snapshot(str(path)) == first
+    assert second.read_text(encoding="utf-8") == "天已亮"
+    assert fresh.original("next")["content"] == "夜还长"
+    assert "content" not in fresh.external("status", request_id="first")
+
+
+def test_dependency_stops_if_original_was_changed_again(draft):
+    book, _, path = draft
+    batch, second = _group(draft)
+    book.decide(batch.items[1])
+    path.write_text("再次编辑", encoding="utf-8")
+    with pytest.raises(changes.ChangeConflict):
+        book.decide(batch.items[0])
+    assert second.read_text(encoding="utf-8") == "夜还长"
+
+
+def test_batch_cannot_skip_part_of_a_prerequisite_or_duplicate_target(draft):
+    book, proposal, path = draft
+    before = path.read_bytes()
+    proposal["edits"] = [dict(search="天", replacement="夜"), dict(search="亮", replacement="暗")]
+    batch, second = _group(draft)
+    with pytest.raises(changes.ChangeConflict):
+        book.apply_batch(batch)
+    other = book.external("propose", request_id="alias", dry_run=False, input=proposal)
+    batch.items[0] = Decision(request_id="alias", digest=other["digest"], action="apply", selected=[0])
+    with pytest.raises(changes.ChangeConflict):
+        book.apply_batch(batch)
+    assert path.read_bytes() == before
+    assert second.read_text(encoding="utf-8") == "夜还长"
+
+
+def test_unavailable_target_does_not_block_inbox(draft, monkeypatch):
+    book, _, _ = draft
+    batch, second = _group(draft)
+    commit = changes.commit_text
+
+    def move_away(target, *args, **kwargs):
+        if Path(target) == second:
+            second.rename(second.with_suffix(".moved"))
+            raise FileNotFoundError
+        return commit(target, *args, **kwargs)
+
+    monkeypatch.setattr(changes, "commit_text", move_away)
+    assert not book.apply_batch(batch)["complete"]
+    assert {i["request_id"]: i["status"] for i in book.inbox()["items"]} == {
+        "first": "committed", "next": "verify",
+    }
+    assert book.original("next")["content"] == "夜还长"
+
+
+def test_batch_backups_must_all_succeed_before_writing(draft, monkeypatch):
+    book, _, path = draft
+    batch, second = _group(draft)
+    before = path.read_bytes()
+    save = changes.save_json_file_atomic
+
+    def fail(file, data):
+        if data.get("content") == "夜还长":
+            raise OSError
+        save(file, data)
+
+    monkeypatch.setattr(changes, "save_json_file_atomic", fail)
+    with pytest.raises(OSError):
+        book.apply_batch(batch)
+    assert path.read_bytes() == before
+    assert second.read_text(encoding="utf-8") == "夜还长"

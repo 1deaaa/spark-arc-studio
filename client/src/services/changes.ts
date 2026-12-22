@@ -4,10 +4,11 @@ type Channel = 'cli' | 'mcp';
 export type ChangeItem = {
   request_id: string;
   digest: string;
-  status: 'pending' | 'committed' | 'conflict' | 'rejected';
+  status: 'pending' | 'committed' | 'conflict' | 'rejected' | 'verify';
   source: Channel | 'reverse';
+  has_backup?: boolean;
   locations?: { line: number; column: number }[];
-  proposal: { path: string; base: string; edits: { search: string; replacement: string; offset?: number }[] };
+  proposal: { group?: string; requires?: string[]; path: string; base: string; edits: { search: string; replacement: string; offset?: number }[] };
   selected?: number[];
 };
 type Inbox = { enabled: boolean; mcp_enabled: boolean; items: ChangeItem[]; total: number };
@@ -25,3 +26,13 @@ export const getInbox = (project: string, page: number) => request<Inbox>(projec
 export const setAccess = (project: string, enabled: boolean, channel: Channel) => request(project, '/access', { enabled, channel });
 export const decide = (project: string, item: ChangeItem, action: ReviewAction, selected: number[]) =>
   request<ChangeItem>(project, '/decision', { request_id: item.request_id, digest: item.digest, action, selected });
+
+export type BatchRow = { request_id: string; status: 'committed' | 'conflict' | 'verify' | 'skipped' };
+
+export const applyBatch = (project: string, items: ChangeItem[], selected: Record<string, number[]>) =>
+  request<{ complete: boolean; items: BatchRow[] }>(project, '/batch', {
+    items: items.map(({ request_id, digest }) => ({ request_id, digest, action: 'apply', selected: selected[request_id] })),
+  });
+
+export const getOriginal = (project: string, key: string) =>
+  request<{ path: string; content: string }>(project, '/original/' + encodeURIComponent(key));

@@ -16,12 +16,29 @@
       </n-space>
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-else-if="inbox?.total === 0">{{ t('reviewDesk.empty') }}</p>
+      <div v-if="summary.length" role="status">
+        <p v-for="row in summary" :key="row.request_id">{{ row.request_id }} · {{ t(`reviewDesk.${row.status}`) }}</p>
+      </div>
+      <n-space v-if="groups.length">
+        <n-button v-for="name in groups" :key="name" size="small" :disabled="busy" @click="selectNamed(name)">
+          {{ t('reviewDesk.selectNamed', { name }) }}
+        </n-button>
+      </n-space>
       <article v-for="item in inbox?.items" :key="item.digest + item.request_id">
         <strong>{{ item.proposal.path }}</strong>
         <p>
           {{ item.source === 'reverse' ? t('reviewDesk.undoSource') : item.source.toUpperCase() }}
           · {{ item.request_id }} · {{ t(`reviewDesk.${item.status}`) }}
         </p>
+        <p v-if="item.proposal.group">{{ t('reviewDesk.group') }} · {{ item.proposal.group }}</p>
+        <p v-if="item.proposal.requires?.length">
+          {{ t('reviewDesk.prerequisite') }} · {{ item.proposal.requires.join(' · ') }}
+        </p>
+        <n-button v-if="item.has_backup" size="small" :disabled="busy" @click="showOriginal(item)">
+          {{ t('reviewDesk.original') }}
+        </n-button>
+        <textarea v-if="original?.id === item.request_id" readonly rows="8" :value="original.content"
+          :aria-label="t('reviewDesk.original')" />
         <p v-if="item.status === 'committed'">
           {{ t('reviewDesk.written', { count: item.selected?.length ?? 0, total: item.proposal.edits.length }) }}
         </p>
@@ -41,13 +58,20 @@
           </span>
         </label>
         <n-space v-if="item.status === 'pending'">
-          <n-button type="primary" :disabled="busy || !selection[item.request_id]?.length"
+          <n-button type="primary" :disabled="busy || !selection[item.request_id]?.length || needsBatch(item)"
             @click="review(item, 'apply')">{{ t('reviewDesk.apply') }}</n-button>
           <n-button :disabled="busy" @click="review(item, 'reject')">{{ t('reviewDesk.reject') }}</n-button>
         </n-space>
         <n-button v-if="item.status === 'committed'" :disabled="busy"
           @click="review(item, 'reverse')">{{ t('reviewDesk.reverse') }}</n-button>
       </article>
+      <p v-if="missing.length" role="alert">{{ t('reviewDesk.prerequisite') }} · {{ missing.join(' · ') }}</p>
+      <template v-if="chosen.length > 1">
+        <p>{{ t('reviewDesk.batchTip') }}</p>
+        <n-button type="primary" :disabled="busy || !!missing.length" @click="applyChosen">
+          {{ t('reviewDesk.batch', { n: chosen.length }) }}
+        </n-button>
+      </template>
       <template #footer>
         <n-space justify="space-between">
           <n-pagination v-if="inbox && inbox.total > 10" :page="page" :page-count="Math.ceil(inbox.total / 10)"
@@ -60,11 +84,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NButton, NCard, NModal, NPagination, NSpace } from 'naive-ui';
 import { useSceneStore } from '@/components/stores/sceneStore';
-import { decide, getInbox, setAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
+import { applyBatch, getOriginal, type BatchRow, decide, getInbox, setAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
 
 const props = defineProps<{ project: string; dialogOnly?: boolean }>();
 const { t } = useI18n();
@@ -74,10 +98,23 @@ const page = ref(1);
 const error = ref('');
 const inbox = ref<Awaited<ReturnType<typeof getInbox>>>();
 const selection = ref<Record<string, number[]>>(Object.create(null));
+const original = ref<{ id: string; content: string }>();
+const summary = ref<BatchRow[]>([]);
+const pending = computed(() => inbox.value?.items.filter(item => item.status === 'pending') ?? []);
+const groups = computed(() => [...new Set(pending.value.flatMap(item => item.proposal.group ? [item.proposal.group] : []))]);
+const chosen = computed(() => pending.value.filter(item => selection.value[item.request_id]?.length));
+const missing = computed(() => [...new Set(chosen.value.flatMap(item => item.proposal.requires ?? []))]
+  .filter(key => pending.value.some(item => item.request_id === key &&
+    selection.value[key]?.length !== item.proposal.edits.length)));
+function needsBatch(item: ChangeItem) {
+  return item.proposal.requires?.some(key => pending.value.some(parent => parent.request_id === key));
+}
 let generation = 0;
 
 watch(() => props.project, () => {
   generation++;
+  original.value = undefined;
+  summary.value = [];
   visible.value = busy.value = false;
   inbox.value = undefined;
 });
@@ -97,6 +134,8 @@ async function run(operation?: (project: string) => Promise<unknown>, target = p
   const project = props.project;
   busy.value = true;
   error.value = '';
+  summary.value = [];
+  original.value = undefined;
   try {
     if (operation) await operation(project);
     if (id !== generation) return;
@@ -113,6 +152,46 @@ async function run(operation?: (project: string) => Promise<unknown>, target = p
   } finally {
     if (id === generation) busy.value = false;
   }
+}
+
+function selectNamed(name: string) {
+  for (const item of pending.value) {
+    selection.value[item.request_id] = item.proposal.group === name ? item.proposal.edits.map((_, index) => index) : [];
+  }
+}
+
+async function showOriginal(item: ChangeItem) {
+  if (busy.value) return;
+  if (original.value?.id === item.request_id) {
+    original.value = undefined;
+    return;
+  }
+  const id = ++generation;
+  busy.value = true;
+  try {
+    const result = await getOriginal(props.project, item.request_id);
+    if (generation === id) original.value = { id: item.request_id, content: result.content };
+  } catch {
+    if (generation === id) error.value = t('reviewDesk.failed');
+  } finally {
+    if (generation === id) busy.value = false;
+  }
+}
+
+function applyChosen() {
+  const items = chosen.value;
+  void run(async project => {
+    const id = generation;
+    const result = await applyBatch(project, items, selection.value);
+    if (id !== generation) return;
+    summary.value = result.items;
+    const store = useSceneStore();
+    for (const row of result.items) {
+      if (id !== generation) return;
+      const item = items.find(i => i.request_id === row.request_id);
+      if (item && row.status === 'committed') await store.refreshReviewedStory(item.proposal.base);
+    }
+  }, 1);
 }
 
 function selectGroup(item: ChangeItem, event: Event) {
@@ -134,6 +213,7 @@ function review(item: ChangeItem, action: ReviewAction) {
 
 <style scoped>
 .sheet { width: min(94vw, 720px); max-height: 92dvh; overflow: auto; overflow-wrap: anywhere; }
+textarea { display: block; width: 100%; box-sizing: border-box; }
 article { margin-top: 20px; border-top: 1px solid var(--spark-border); padding-top: 16px; }
 label { display: flex; align-items: start; gap: 10px; margin-bottom: 12px; }
 del, ins { display: block; white-space: pre-wrap; padding: 5px 10px; }
