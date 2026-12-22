@@ -65,7 +65,7 @@ import { computed, nextTick, onDeactivated, ref, watch } from 'vue';
 import { NButton, NCard, NInput, NModal, NSelect, NSpace, NText } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import { useSceneStore } from '../stores/sceneStore';
-import { buildCreativeCacheKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
+import { storyReplayKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
 import { advanceReplay, inspectReplay, maxReplaySteps, replayIndex, replayTrace, restoreReplay, retestReplay, type LocalReplay, type ReplayStep, type ReplayRecord } from '@/services/arcReplay';
 
 const emit = defineEmits<{ focus: [sceneIndex: number] }>();
@@ -85,7 +85,7 @@ const importing = ref(false);
 const editing = ref(false);
 const refreshing = ref(false);
 const identity = computed(() => store._currentStoryIdentity());
-const key = computed(() => buildCreativeCacheKey('route', encodeURIComponent(identity.value?.key ?? '')));
+const key = computed(() => storyReplayKey(identity.value?.key ?? ''));
 const run = computed(() => visible.value ? inspectReplay(scenes.value, steps.value) : null);
 const trace = computed(() => run.value && revision.value ? replayTrace(scenes.value, run.value) : '');
 const current = computed(() => run.value?.history[index.value]?.position);

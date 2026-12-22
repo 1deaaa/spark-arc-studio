@@ -119,6 +119,12 @@ const zhCN = {
     stale: '稿件已变化或无法定位，请刷新后重新查找。',
   },
   reviewDesk: {
+    inspectReceipt: '核对这份稿件',
+    resumeRecording: '回到上次试玩 · 第 {step} 步',
+    visitLine: '原路线经过改句的位置',
+    missedLine: '上次试玩未经过此句',
+    onRecording: '原路线 · {step} / {total}',
+    unmatchedRecording: '上次试玩的版本或路线与本次改稿不匹配。',
     linkedContext: '原稿关联 · 仅供核对',
     branch: '所在分支',
     outgoing: '后续选项与跳转',

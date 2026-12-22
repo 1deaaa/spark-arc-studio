@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { inspectReplay } from '../arcReplay';
+import { inspectReplay, replayRecordedPath, replayTrace } from '../arcReplay';
+import { parseArc } from '../arcParser';
 import { planChangeReplay } from '../changeReplay';
 
 const original = `# 序
@@ -31,6 +32,17 @@ const entries = [
   { scene: '暗室', line: 18, choices: [] },
   { scene: '终', line: 21, choices: [] },
 ];
+
+it('改稿预演按原路线重算回环，保留停留步数并拒绝已变更的选项', () => {
+  const scenes = parseArc(original);
+  const steps = [0, null, 0, null, 1];
+  const trace = replayTrace(scenes, inspectReplay(scenes, steps)!);
+  const saved = { format: 'sparkarc.route.v1' as const, revision: 'base', index: 3, trace, steps };
+  const run = replayRecordedPath(parseArc(candidate), saved)!;
+  expect(run.history[run.index].visit).toBe(2);
+  expect(run.history.at(-1)?.position.node.txt).toBe('新台词');
+  expect(replayRecordedPath(parseArc(candidate.replace('前进', '向前')), saved)).toBeNull();
+});
 
 it('按位置进入重复台词的正确分支，跨场跳转，绕过自环，标记不可达台词', () => {
   const plan = planChangeReplay(data, entries)!;

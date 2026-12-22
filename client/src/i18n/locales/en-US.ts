@@ -119,6 +119,12 @@ const enUS = {
     stale: 'The text changed or could not be located. Refresh and search again.',
   },
   reviewDesk: {
+    inspectReceipt: 'Review this draft',
+    resumeRecording: 'Resume playtest at step {step}',
+    visitLine: 'Visits to this line',
+    missedLine: 'Your last playtest missed this line',
+    onRecording: 'Recorded route · {step} / {total}',
+    unmatchedRecording: 'The saved version or route does not match this edit.',
     linkedContext: 'Original context · reference only',
     branch: 'Branch',
     outgoing: 'Choices and jumps',

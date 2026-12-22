@@ -125,6 +125,17 @@ def test_stale_baseline_and_expiry(draft, monkeypatch):
     with pytest.raises(PermissionError):
         book.external("inspect", path=path.name)
     assert book.decide(Decision(request_id="one", digest=item["digest"], action="reject"))["status"] == "rejected"
+    assert path.read_text(encoding="utf-8") == "作者新稿"
+
+
+def test_reject_preview_keeps_original_revision(draft):
+    book, proposal, path = draft
+    before = changes.read_text_snapshot(str(path))
+    item = book.external("propose", input=proposal, request_id="review", dry_run=False)
+    assert "破晓了" in book.compare("review", item["digest"], [0])["candidate"]
+    book.decide(Decision(request_id="review", digest=item["digest"], action="reject"))
+    assert changes.read_text_snapshot(str(path)) == before
+    assert changes.ChangeBook("1", "故事").inbox()["items"][0]["status"] == "rejected"
 
 
 def test_recreated_project_rejects_old_access_and_decisions(draft, tmp_path):

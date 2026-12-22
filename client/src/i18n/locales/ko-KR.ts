@@ -119,6 +119,12 @@ const koKR = {
     stale: '원고가 변경되었거나 위치를 찾을 수 없습니다. 새로 고친 후 다시 검색하세요.',
   },
   reviewDesk: {
+    inspectReceipt: '원고 확인',
+    resumeRecording: '지난 플레이 {step}단계로 이동',
+    visitLine: '이 대사를 거친 위치',
+    missedLine: '지난 플레이에서 이 대사를 지나지 않았습니다',
+    onRecording: '기록된 경로 · {step} / {total}',
+    unmatchedRecording: '지난 플레이 버전 또는 경로가 이번 수정과 일치하지 않습니다.',
     linkedContext: '원고 관련 정보 · 참고용',
     branch: '분기',
     outgoing: '선택지 및 이동',

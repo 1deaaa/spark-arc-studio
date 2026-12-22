@@ -13,6 +13,10 @@ export function storyPersistKey(projectName: string, filePath: string): string {
   return JSON.stringify([getUserId(), projectName, filePath]);
 }
 
+export function storyReplayKey(identity: string) {
+  return buildCreativeCacheKey('route', encodeURIComponent(identity));
+}
+
 function normalizeSegment(value: unknown): string {
   return String(value ?? '')
     .trim()

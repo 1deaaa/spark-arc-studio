@@ -21,9 +21,13 @@
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-else-if="inbox?.total === 0">{{ t('reviewDesk.empty') }}</p>
       <div v-if="summary.length" role="status">
-        <p v-for="row in summary" :key="row.request_id">{{ row.request_id }} · {{ t(`reviewDesk.${row.status}`) }}
+        <p v-for="row in summary" :key="row.request_id">{{ row.path }} · {{ row.request_id }} · {{ t(`reviewDesk.${row.status}`) }}
           <n-button v-if="otherPage(row.request_id)" size="tiny" :disabled="busy" @click="run(undefined, otherPage(row.request_id))">
             {{ t('reviewDesk.goPage', { page: otherPage(row.request_id) }) }}
+          </n-button>
+          <n-button v-else-if="inbox?.items.some(item => item.request_id === row.request_id)" size="tiny"
+            :disabled="busy" @click="inspectReceipt(row.request_id)">
+            {{ t('reviewDesk.inspectReceipt') }}
           </n-button>
         </p>
       </div>
@@ -88,7 +92,7 @@
           {{ t(!comparison?.replay && comparison?.id === item.request_id ? 'reviewDesk.again' : 'reviewDesk.compare') }}
         </n-button>
         <template v-if="comparison?.id === item.request_id">
-          <ChangeReplay v-if="comparison.replay && item.impact" :project="project" :base="item.proposal.base"
+          <ChangeReplay v-if="comparison.replay && item.impact" :project="project" :base="item.proposal.base" :revision="item.revision"
             :comparison="comparison.data" :impact="comparison.data.impact ?? item.impact" />
           <ChangeComparison v-else :comparison="comparison.data" :path="item.proposal.path" />
         </template>
@@ -179,7 +183,7 @@ const inbox = ref<Awaited<ReturnType<typeof getInbox>>>();
 const selection = ref<Record<string, number[]>>(Object.create(null));
 const comparison = ref<{ id: string; data: Comparison; replay: boolean }>();
 const original = ref<{ id: string; content: string }>();
-const summary = ref<BatchRow[]>([]);
+const summary = ref<(BatchRow & { path: string })[]>([]);
 const pending = computed(() => inbox.value?.items.filter(item => item.status === 'pending') ?? []);
 const groups = computed(() => [...new Set(pending.value.flatMap(item => item.proposal.group ? [item.proposal.group] : []))]);
 const chosen = computed(() => reviewItems(inbox.value).filter(item => selection.value[item.request_id]?.length));
@@ -352,6 +356,13 @@ async function showOriginal(item: ChangeItem) {
   }
 }
 
+function inspectReceipt(key: string) {
+  const item = inbox.value?.items.find(row => row.request_id === key);
+  if (!item || busy.value) return;
+  focusId.value = key;
+  void compare(item, item.status === 'committed' && item.impact?.kind === 'arc');
+}
+
 function applyChosen() {
   if (missing.value.length || duplicatePaths.value.length || chosen.value.length > batchLimit) return;
   const items = chosen.value;
@@ -359,7 +370,9 @@ function applyChosen() {
     const id = generation;
     const result = await applyBatch(project, items, selection.value);
     if (id !== generation) return;
-    summary.value = result.items;
+    summary.value = result.items.map(row => ({
+      ...row, path: items.find(item => item.request_id === row.request_id)?.proposal.path ?? '',
+    }));
     if (result.items.some(row => row.status === 'committed')) void checkIndex();
     const store = useSceneStore();
     for (const row of result.items) {

@@ -130,12 +130,18 @@ export function replayTrace(scenes: ArcScene[], run: NonNullable<ReturnType<type
   return JSON.stringify([run.position.kind, [...seen.keys()], order]);
 }
 
-export function retestReplay(scenes: ArcScene[], revision: string, saved: Partial<LocalReplay>) {
-  if (!revision || typeof saved.revision !== 'string' || !saved.revision || saved.revision === revision ||
-      saved.format !== 'sparkarc.route.v1' || !Array.isArray(saved.steps) || !saved.trace) return null;
+export function replayRecordedPath(scenes: ArcScene[], saved: Partial<LocalReplay>) {
+  if (typeof saved.revision !== 'string' || !saved.revision || saved.format !== 'sparkarc.route.v1' ||
+      !Array.isArray(saved.steps) || !saved.trace) return null;
   const run = inspectReplay(scenes, saved.steps);
   if (!run || replayTrace(scenes, run) !== saved.trace) return null;
-  return { steps: [...saved.steps], index: replayIndex(saved, saved.steps.length) };
+  return { steps: [...saved.steps], index: replayIndex(saved, saved.steps.length), history: run.history };
+}
+
+export function retestReplay(scenes: ArcScene[], revision: string, saved: Partial<LocalReplay>) {
+  if (!revision || saved.revision === revision) return null;
+  const result = replayRecordedPath(scenes, saved);
+  return result && { steps: result.steps, index: result.index };
 }
 
 export function replayIndex(saved: Partial<LocalReplay>, length: number) {

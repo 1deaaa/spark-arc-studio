@@ -119,6 +119,12 @@ const jaJP = {
     stale: '原稿が変更されたか位置を特定できません。更新して再検索してください。',
   },
   reviewDesk: {
+    inspectReceipt: '原稿を確認',
+    resumeRecording: '前回のテストの {step} 歩目へ',
+    visitLine: 'この行の通過履歴',
+    missedLine: '前回はこの行を通っていません',
+    onRecording: '元の経路 · {step} / {total}',
+    unmatchedRecording: '保存した版または経路が今回の修正と一致しません。',
     linkedContext: '原稿の関連情報・確認用',
     branch: '分岐',
     outgoing: '選択肢と移動先',
