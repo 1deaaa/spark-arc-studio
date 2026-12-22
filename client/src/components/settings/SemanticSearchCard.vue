@@ -198,6 +198,7 @@ import {
     disableGraphRAG,
     refreshGraphRAGProject,
     setGraphRAGDefaults,
+    semanticIndexStatus,
     type SemanticSearchProjectStatus,
     type GraphRAGProjectStatus,
     type LocalEmbeddingStatus,
@@ -328,7 +329,8 @@ function truncateText(text: string, maxLength = 42) {
 // 语义索引：把后端 build_state 翻译成可读的状态 pill
 function getSemanticTags(project: SemanticSearchProjectStatus): IndexRowTag[] {
     const buildState = project.buildState;
-    if (buildState.status === 'error') {
+    const status = semanticIndexStatus(project);
+    if (status === 'statusError') {
         const tags: IndexRowTag[] = [
             { key: 'status', label: t('components.semanticSearchCard.statusError'), tone: 'error' },
         ];
@@ -343,7 +345,7 @@ function getSemanticTags(project: SemanticSearchProjectStatus): IndexRowTag[] {
         return tags;
     }
 
-    if (BUILDING_STATUSES.has(buildState.status)) {
+    if (status === 'statusBuilding') {
         const progress = buildState.progress;
         const totalChunks = progress.total_chunks || 0;
         const embedded = progress.embedded_chunks || 0;
@@ -358,26 +360,8 @@ function getSemanticTags(project: SemanticSearchProjectStatus): IndexRowTag[] {
         ];
     }
 
-    if (!project.indexExists || buildState.status === 'not_built') {
-        if (!project.enabled) {
-            return [
-                { key: 'status', label: t('components.semanticSearchCard.statusDisabled'), tone: 'muted' },
-            ];
-        }
-        return [
-            { key: 'status', label: t('components.semanticSearchCard.statusPending'), tone: 'warning' },
-        ];
-    }
-
-    if (project.needsRebuild || buildState.status === 'stale') {
-        return [
-            { key: 'status', label: t('components.semanticSearchCard.statusPendingUpdate'), tone: 'warning' },
-        ];
-    }
-
-    return [
-        { key: 'status', label: t('components.semanticSearchCard.statusReady'), tone: 'success' },
-    ];
+    const tone = status === 'statusDisabled' ? 'muted' : status === 'statusReady' ? 'success' : 'warning';
+    return [{ key: 'status', label: t(`components.semanticSearchCard.${status}`), tone }];
 }
 
 // 知识图谱：把后端 build_state 翻译成可读的状态 pill

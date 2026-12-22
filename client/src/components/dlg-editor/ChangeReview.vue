@@ -14,6 +14,10 @@
         </n-button>
         <n-button :loading="busy" @click="run()">{{ t('reviewDesk.refresh') }}</n-button>
       </n-space>
+      <p v-if="inbox?.items.some(item => item.status === 'committed')" role="status">
+        <n-button size="small" :disabled="busy || checkingIndex" @click="checkIndex">{{ t('reviewDesk.checkIndex') }}</n-button>
+        {{ indexStatus ? t(`components.semanticSearchCard.${indexStatus}`) : t('reviewDesk.unchecked') }}
+      </p>
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-else-if="inbox?.total === 0">{{ t('reviewDesk.empty') }}</p>
       <div v-if="summary.length" role="status">
@@ -99,6 +103,7 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NButton, NCard, NModal, NPagination, NSpace } from 'naive-ui';
+import { fetchSemanticSearchSingleStatus, semanticIndexStatus } from '@/services/semanticSearchService';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import { applyBatch, getOriginal, type BatchRow, decide, getInbox, setAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
 
@@ -107,6 +112,30 @@ const { t } = useI18n();
 const visible = ref(false);
 const busy = ref(false);
 const page = ref(1);
+const indexStatus = ref<ReturnType<typeof semanticIndexStatus>>();
+const checkingIndex = ref(false);
+let indexRequest = 0;
+
+function resetIndex() {
+  indexRequest++;
+  checkingIndex.value = false;
+  indexStatus.value = undefined;
+}
+
+async function checkIndex() {
+  const project = props.project;
+  const id = ++indexRequest;
+  checkingIndex.value = true;
+  indexStatus.value = undefined;
+  try {
+    const result = await fetchSemanticSearchSingleStatus(project);
+    if (id === indexRequest && result.projectName === project) indexStatus.value = semanticIndexStatus(result);
+  } catch {
+    if (id === indexRequest) indexStatus.value = 'statusError';
+  } finally {
+    if (id === indexRequest) checkingIndex.value = false;
+  }
+}
 const error = ref('');
 const inbox = ref<Awaited<ReturnType<typeof getInbox>>>();
 const selection = ref<Record<string, number[]>>(Object.create(null));
@@ -124,6 +153,7 @@ function needsBatch(item: ChangeItem) {
 let generation = 0;
 
 watch(() => props.project, () => {
+  resetIndex();
   generation++;
   original.value = undefined;
   summary.value = [];
@@ -145,6 +175,7 @@ async function run(operation?: (project: string) => Promise<unknown>, target = p
   const id = ++generation;
   const project = props.project;
   busy.value = true;
+  resetIndex();
   error.value = '';
   summary.value = [];
   original.value = undefined;
@@ -197,6 +228,7 @@ function applyChosen() {
     const result = await applyBatch(project, items, selection.value);
     if (id !== generation) return;
     summary.value = result.items;
+    if (result.items.some(row => row.status === 'committed')) void checkIndex();
     const store = useSceneStore();
     for (const row of result.items) {
       if (id !== generation) return;
@@ -213,10 +245,12 @@ function selectGroup(item: ChangeItem, event: Event) {
 
 function review(item: ChangeItem, action: ReviewAction) {
   void run(async project => {
+    const id = generation;
     const store = useSceneStore();
     const selected = action === 'apply' ? selection.value[item.request_id] : [];
     const result = await decide(project, item, action, selected);
-    if (props.project === project && result.status === 'committed') {
+    if (id === generation && result.status === 'committed') {
+      void checkIndex();
       await store.refreshReviewedStory(item.proposal.base);
     }
   }, 1);

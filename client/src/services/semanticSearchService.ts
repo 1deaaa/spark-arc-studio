@@ -30,6 +30,16 @@ export interface SemanticSearchProjectStatus {
   buildState: SemanticSearchBuildState;
 }
 
+export function semanticIndexStatus(project: SemanticSearchProjectStatus) {
+  const { status } = project.buildState;
+  if (status === 'error') return 'statusError';
+  if (status === 'queued' || status === 'building') return 'statusBuilding';
+  if (!project.enabled) return 'statusDisabled';
+  if (!project.indexExists || status === 'not_built') return 'statusPending';
+  if (project.needsRebuild || status === 'stale') return 'statusPendingUpdate';
+  return status === 'ready' ? 'statusReady' : 'statusError';
+}
+
 export interface SemanticSearchStatusResponse {
   projects: SemanticSearchProjectStatus[];
   embedding_ready: boolean;

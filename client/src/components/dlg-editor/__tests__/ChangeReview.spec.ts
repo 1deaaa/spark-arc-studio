@@ -11,7 +11,11 @@ vi.mock('naive-ui', () => ({
 }));
 
 const api = vi.hoisted(() => ({
-  applyBatch: vi.fn(), getOriginal: vi.fn(), decide: vi.fn(), getInbox: vi.fn(), setAccess: vi.fn(), refresh: vi.fn(),
+  index: vi.fn(), applyBatch: vi.fn(), getOriginal: vi.fn(), decide: vi.fn(), getInbox: vi.fn(), setAccess: vi.fn(), refresh: vi.fn(),
+}));
+vi.mock('@/services/semanticSearchService', async importOriginal => ({
+  ...await importOriginal<typeof import('@/services/semanticSearchService')>(),
+  fetchSemanticSearchSingleStatus: api.index,
 }));
 vi.mock('@/services/changes', () => api);
 vi.mock('@/components/stores/sceneStore', () => ({
@@ -36,6 +40,8 @@ it('重复台词按位置展示，组内取消一项后仅提交保留项', asyn
   const saved = { ...item, impact: { ...item.impact, lines: 1, dialogues: item.impact.dialogues.slice(1) }, status: 'committed', selected: [1] };
   api.getInbox.mockResolvedValueOnce({ items: [item], total: 1 })
     .mockResolvedValueOnce({ items: [saved], total: 1 });
+  api.index.mockResolvedValueOnce({ projectName: '示例', enabled: true, indexExists: true,
+    needsRebuild: true, buildState: { status: 'ready' } });
   api.decide.mockResolvedValue(saved);
   const view = mount(ChangeReview, {
     props: { project: '示例' },
@@ -51,6 +57,7 @@ it('重复台词按位置展示，组内取消一项后仅提交保留项', asyn
   expect(group.element.indeterminate).toBe(true);
   await view.findAll('button').find(b => b.text().includes('reviewDesk.apply'))!.trigger('click');
   await flushPromises();
+  expect(view.text()).toContain('components.semanticSearchCard.statusPendingUpdate');
   expect(view.text()).toContain('等船 → 点灯');
   expect(view.text()).toContain('reviewDesk.recheck');
   expect(view.text()).not.toContain('上岸');

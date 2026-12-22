@@ -863,7 +863,7 @@ class VectorIndexService:
         metadata = self._load_meta() if exists else {}
         build_state = self.get_build_state()
         needs_rebuild = False
-        if exists and metadata and not self._supports_incremental_meta(metadata):
+        if exists and not self._supports_incremental_meta(metadata):
             needs_rebuild = True
             if build_state.get("status") not in (_ACTIVE_BUILD_STATUSES | {"error"}):
                 build_state = {
@@ -883,7 +883,13 @@ class VectorIndexService:
             try:
                 needs_rebuild = self._needs_rebuild(metadata)
             except Exception:
-                needs_rebuild = False
+                # 临时读取失败不能证明索引仍有效，也不应据此自动启动重建。
+                build_state = {
+                    **build_state,
+                    "status": "error",
+                    "stage": "freshness",
+                    "error": "无法核对索引来源，请检查文件可读性后重试",
+                }
             if needs_rebuild:
                 build_state = {
                     **build_state,
@@ -1095,19 +1101,13 @@ class VectorIndexService:
             max_source_chars=_VECTOR_INDEX_MAX_SOURCE_CHARS,
         )
         for pf in files:
-            try:
-                hashes[pf.rel_path] = hashlib.md5(pf.content.encode("utf-8")).hexdigest()
-            except Exception:
-                hashes[pf.rel_path] = ""
+            hashes[pf.rel_path] = hashlib.md5(pf.content.encode("utf-8")).hexdigest()
 
-        try:
-            from core.project_settings import is_attachment_index_enabled
+        from core.project_settings import is_attachment_index_enabled
 
-            if is_attachment_index_enabled(self.user_id, self.project_name):
-                _, attachment_hashes = self._collect_attachment_chunks()
-                hashes.update({str(rel_path): str(file_hash or "") for rel_path, file_hash in attachment_hashes.items()})
-        except Exception:
-            pass
+        if is_attachment_index_enabled(self.user_id, self.project_name):
+            _, attachment_hashes = self._collect_attachment_chunks()
+            hashes.update({str(rel_path): str(file_hash or "") for rel_path, file_hash in attachment_hashes.items()})
         return hashes
 
     def _compute_index_delta(self, metadata: dict, current_hashes: dict[str, str]) -> dict[str, list[str]]:
