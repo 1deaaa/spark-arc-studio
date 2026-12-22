@@ -4,10 +4,43 @@ from pathlib import Path
 import pytest
 
 from commands.__main__ import main
+from story.game_check import GameRoutes, Manifest, inspect_package
 from story.game_package import compile_package, PackageError
 
 ROOT = Path(__file__).resolve().parents[3] / "client/src/examples/fog-harbor"
 ROUTES = json.loads((ROOT / "routes.json").read_text(encoding="utf-8"))
+
+
+def test_delivery_runs_all_routes_and_locates_first_difference(tmp_path, capsys):
+    package, _ = compile_package((ROOT / "story.arc").read_text(encoding="utf-8"))
+    path = tmp_path / "story.json"
+    path.write_text(package.model_dump_json(), encoding="utf-8")
+    routes = tmp_path / "routes.json"
+    routes.write_text(json.dumps([
+        dict(ROUTES[0], actions=[{"name": "light", "args": ["other"]}]),
+        dict(ROUTES[1], choices=[]), ROUTES[2], dict(ROUTES[3], marks=[]),
+    ]))
+    assert main(["game", "check", "--package", str(path), "--routes", str(routes),
+                 "--manifest", str(ROOT.parents[3] / "presenter/Portable/actions.json"), "--json"]) == 5
+    report = json.loads(capsys.readouterr().out)["data"]
+    assert [(i["route_id"], i["code"]) for i in report["issues"]] == [
+        ("A", "route_action_mismatch"), ("B1", "route_choice_required"), ("C", "route_marks_mismatch")]
+    assert all(i["step"] > 0 and i["line_index"] is not None for i in report["issues"])
+    assert report["routes"][2]["completed"] and report["routes"][2]["choices"] == 4
+
+
+def test_route_does_not_guess_duplicate_labels_or_silently_end_loops():
+    manifest = Manifest.model_validate({"schema": "sparkarc.game.actions@1", "actions": []})
+    for body, choices, code, step in [
+        ('<choice>\n<opt text="走">\n[旁白]\n甲\n</opt>\n<opt text="走">\n[旁白]\n乙\n</opt>\n</choice>',
+         ["走"], "route_choice_ambiguous", 1),
+        ("@next 门", [], "route_step_limit", 4096),
+    ]:
+        package, _ = compile_package("# 门\n[旁白]\n开场\n" + body)
+        routes = GameRoutes.model_validate([dict(id="loop", choices=choices, ending="开场", actions=[], marks=[])])
+        report = inspect_package(package, manifest, None, routes)
+        assert not report.routes[0].completed
+        assert [(issue.code, issue.step) for issue in report.issues] == [(code, step)]
 
 
 @pytest.mark.parametrize("route", ROUTES, ids=lambda r: r["id"])
@@ -18,11 +51,11 @@ def test_engine_neutral_edges_match_author_choices(route):
     assert receipt.revision == compile_package(source.replace("\n", "\r\n"))[1].revision
     index = package.entry
     choices = iter(route["choices"])
-    marks, lights, text = [], [], []
+    marks, actions, text = [], [], []
     for _ in range(100):
         node = package.lines[index]
         text.append(node.text)
-        lights.extend(action.args for action in node.actions if action.name == "light")
+        actions.extend(action.model_dump() for action in node.actions)
         edge = node.advance
         if node.choices:
             label = next(choices)
@@ -34,8 +67,8 @@ def test_engine_neutral_edges_match_author_choices(route):
             break
     assert index == -1 and not list(choices)
     assert route["ending"] in "".join(text)
-    assert marks == ["fog_final"]
-    assert lights == [["main"]] * route["lights"]
+    assert marks == route["marks"]
+    assert actions == route["actions"]
 
 
 def test_parent_continuation_and_private_notes():

@@ -48,8 +48,10 @@ def test_portable_distribution(tmp_path):
     assert invoke(*args, "--variant", "fixed")["data"]["findings"]
     assert invoke("game", "build", "--file", str(sample / "story.arc"), "--output", "bundle.json", "--json")["data"]
     assert (tmp_path / "bundle.json").is_file()
-    assert invoke("game", "check", "--package", "bundle.json", "--manifest",
-                  str(root / "presenter/Portable/actions.json"), "--json")["data"]["issues"] == []
+    checked = invoke("game", "check", "--package", "bundle.json", "--manifest",
+                     str(root / "presenter/Portable/actions.json"), "--routes", str(sample / "routes.json"), "--json")["data"]
+    assert checked["issues"] == []
+    assert [row["id"] for row in checked["routes"] if row["completed"]] == ["A", "B1", "B2", "C"]
 
 def test_reference_examples_parse_and_match_catalog(capsys):
     from commands.__main__ import build_parser, main

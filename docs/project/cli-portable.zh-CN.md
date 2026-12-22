@@ -38,7 +38,7 @@ python3.13 -m venv .venv
 | 复现知情冲突 | `check route --bundle client/src/examples/fog-harbor --route B2 --revision fog-1 --variant broken --json` |
 | 确认修复 | 上一条改为 `--variant fixed` |
 | 编译教学页导出的对白 | `game build --file fog.arc --output story.json --json` |
-| 核对样例动作 | `game check --package story.json --manifest presenter/Portable/actions.json --json` |
+| 核对样例动作和跨引擎路线 | `game check --package story.json --manifest presenter/Portable/actions.json --routes client/src/examples/fog-harbor/routes.json --json` |
 | 查看本人项目 | `project list --json` |
 | 读取游戏交付方法 | `skill read --topic unity` |
 

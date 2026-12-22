@@ -8,7 +8,7 @@ from core.text_patch import plan_patch
 from llm.external_session import ExternalSession, Grant
 from story.adaptation import AdaptationInput, compare_adaptation
 from story.arc_replay import Recording, replay
-from story.game_check import Manifest, Save, inspect_package
+from story.game_check import GameRoutes, Manifest, Save, inspect_package
 from story.game_package import GamePackage, PackageError, compile_package
 from story.manuscript import Layout, plan
 from story.route_check import Exercise
@@ -61,9 +61,11 @@ def _game_save() -> bool:
     actions = [{"act_name": "gate", "parameters": [{"type": "int"}]}]
     manifest = Manifest.model_validate({"schema": "sparkarc.game.actions@1", "actions": actions})
     save = Save(revision=receipt.revision, at=copy.entry, marks=[])
-    report = inspect_package(copy, manifest, save)
+    routes = GameRoutes.model_validate([dict(id="station", choices=[], ending="雨停了。",
+                                            actions=[dict(name="gate", args=["2"])], marks=[])])
+    report = inspect_package(copy, manifest, save, routes)
     stale = inspect_package(copy, manifest, save.model_copy(update={"revision": "previous"}))
-    return (report.calls == 1 and report.save_checked and not report.issues
+    return (report.calls == 1 and report.save_checked and not report.issues and report.routes[0].completed
             and [item.code for item in stale.issues] == ["stale_save"])
 
 

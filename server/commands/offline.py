@@ -67,7 +67,7 @@ def build_game(args: GameInput):
 
 
 def check_game(args: GameCheckInput):
-    from story.game_check import Manifest, Save, inspect_package
+    from story.game_check import GameRoutes, Manifest, Save, inspect_package
     from story.game_package import GamePackage, PackageError
 
     def read(name, model):
@@ -88,7 +88,8 @@ def check_game(args: GameCheckInput):
             raise PackageError(f"{model.__name__} 文件格式错误或字段缺失") from exc
 
     return inspect_package(read(args.package, GamePackage), read(args.manifest, Manifest),
-                           read(args.save, Save) if args.save else None)
+                           read(args.save, Save) if args.save else None,
+                           read(args.routes, GameRoutes) if args.routes else None)
 
 
 def execute_local(command, args):

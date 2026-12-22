@@ -6,4 +6,4 @@
 
 分别报告数据库导出、SDK 读取、编辑器运行和真实回调。只有导出文件时，把后三项留为待检。网页预演不触发真实游戏奖励。
 
-跨引擎交付共用 game.build 与 game.check。用 actions.json 或 Unity 导出的动作清单核对剧情包，可附存档检查版本。退出码 5 时按 issues 里的节点和动作修复。复用 presenter/Portable 下的同一份验收路线。
+跨引擎交付共用 game.build 与 game.check。用 actions.json 或 Unity 导出的动作清单核对剧情包，可附存档检查版本。通过 --routes 指定与 Unity、Godot 验证脚本相同的路线 JSON，逐条核对选择、结局片段、动作顺序及参数、完成标记。退出码 5 时按 issues 里的 route_id、step 和 line_index 定位首个差异。离线回放、宿主绑定及实际引擎测试分别报告。

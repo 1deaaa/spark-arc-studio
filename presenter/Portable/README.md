@@ -8,7 +8,7 @@
 
 ```text
 python -m commands game build --file ../client/src/examples/fog-harbor/story.arc --output ../.tmp/game-demo/story.json --json
-python -m commands game check --package ../.tmp/game-demo/story.json --manifest ../presenter/Portable/actions.json --json
+python -m commands game check --package ../.tmp/game-demo/story.json --manifest ../presenter/Portable/actions.json --routes ../client/src/examples/fog-harbor/routes.json --json
 ```
 
 检查器复算内容版本，检查入口与出口、动作名、参数数量与类型。可替换成 Unity SDK 的 spark_actions.manifest.json，或提供同结构的跨引擎清单。清单以 act_name 匹配，重名需先处理。退出码 2 表示输入无效，5 表示完成检查且发现交付问题。line_index 是包内从零开始的节点位置。检查结果不涵盖场景对象是否实际注册，仍需运行引擎验证。
@@ -25,6 +25,24 @@ python -m commands game check --package ../.tmp/game-demo/story.json --manifest 
 Godot 侧使用标准 GDScript，导出游戏时在非资源文件过滤器里包含 story.json。Unity 使用 TextAsset、JsonUtility 和 IMGUI。使用精简工程时启用 com.unity.modules.jsonserialize 和 com.unity.modules.imgui。该示例不依赖原有 SQLite SDK。中文显示需要有相应字形的字体。
 
 ## 一致性验收
+
+可选的 `--routes` 让 CLI 在交给引擎前先沿剧情包逐条回放。替换故事时，同一份路线文件可以交给三个验证器。示例路线如下。
+
+```json
+[
+  {
+    "id": "回到站台",
+    "choices": ["打开闸门", "回站台"],
+    "ending": "最后一班列车到了",
+    "actions": [{ "name": "gate", "args": ["2"] }],
+    "marks": ["station_done"]
+  }
+]
+```
+
+每条路线从入口开始，按顺序精确匹配选择文本。当前节点有多个同名选项时停止，玩家按下标选择的运行方式保持不变。`ending` 是沿途必须在一条对白中出现的非空片段，之后还要走到实际终点。`actions` 按派发顺序逐一比对动作名和文本参数，`marks` 按最终完成标记集合比对，均可为空数组。旧雾港测试数据的 `lights` 次数已改为对应数量的 `light` 动作及参数 `["main"]`，另填 `marks: ["fog_final"]`。请同步更新两端的验证脚本和路线文件，游戏包与存档格式不变。
+
+CLI 接受 1 至 128 条不同编号的路线，每条最多推进 4096 步。结果中的 `routes` 列出已核对的选择、动作数和经过的完成标记。`issues` 按路线报告首个差异，`route_id` 为路线编号，`step` 从 1 开始，`line_index` 指向包内节点。单条失败不影响其他路线继续检查。动作绑定仍由清单单独检查。样例中的 `visits` 和 `expected` 由剧情诊断使用，游戏包回放不验证角色知情事实。
 
 - 在 Godot 示例目录运行 `godot --headless --path . --script verify.gd`，失败退出 1。程序读取每个选择的文本，检查结局、终态标记和开灯次数。
 - Unity 编辑器菜单选择 **SparkArc → Verify Fog Harbor**。批处理可用 `Unity -batchmode -nographics -projectPath <工程> -executeMethod SparkArc.Portable.FogHarborVerification.Run -quit -logFile <日志>`。检查进程退出码和四条结果。

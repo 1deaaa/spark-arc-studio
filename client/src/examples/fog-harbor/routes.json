@@ -12,7 +12,8 @@
       "nanxing": true,
       "key": true
     },
-    "lights": 1
+    "actions": [{ "name": "light", "args": ["main"] }],
+    "marks": ["fog_final"]
   },
   {
     "id": "B1",
@@ -28,7 +29,8 @@
       "nanxing": true,
       "key": true
     },
-    "lights": 1
+    "actions": [{ "name": "light", "args": ["main"] }],
+    "marks": ["fog_final"]
   },
   {
     "id": "B2",
@@ -45,7 +47,8 @@
       "nanxing": false,
       "key": true
     },
-    "lights": 0
+    "actions": [],
+    "marks": ["fog_final"]
   },
   {
     "id": "C",
@@ -60,6 +63,7 @@
       "nanxing": false,
       "key": false
     },
-    "lights": 0
+    "actions": [],
+    "marks": ["fog_final"]
   }
 ]

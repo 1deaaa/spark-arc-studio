@@ -3,9 +3,10 @@ import math
 import re
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, RootModel
 
-from story.game_package import GamePackage, PackageError, PackageRecord
+from story.game_package import Action, GamePackage, PackageError, PackageRecord
+from story.route_check import Route
 
 
 class Parameter(BaseModel, strict=True):
@@ -60,6 +61,28 @@ class Issue(BaseModel):
     code: str
     line_index: int | None = None
     action: str | None = None
+    route_id: str | None = None
+    step: int | None = None
+
+
+class GameRoute(Route, extra="forbid", strict=True):
+    id: str = Field(min_length=1, max_length=128)
+    ending: str = Field(min_length=1)
+    actions: list[Action]
+    marks: list[str]
+
+
+class GameRoutes(RootModel):
+    root: list[GameRoute] = Field(min_length=1, max_length=128)
+
+
+class RouteReceipt(BaseModel):
+    id: str
+    steps: int = 0
+    choices: int = 0
+    actions: int = 0
+    marks: list[str] = Field(default_factory=list)
+    completed: bool = False
 
 
 class CheckReport(BaseModel):
@@ -67,9 +90,60 @@ class CheckReport(BaseModel):
     calls: int
     save_checked: bool
     issues: list[Issue]
+    routes: list[RouteReceipt] = Field(default_factory=list)
 
 
-def inspect_package(package: GamePackage, manifest: Manifest, save: Save | None) -> CheckReport:
+def _replay(package: GamePackage, route: GameRoute, report: CheckReport):
+    """沿编译后的出口逐步核验，动作只比较声明，不执行宿主代码。"""
+    result = RouteReceipt(id=route.id)
+    report.routes.append(result)
+    at = package.entry
+    seen = False
+    marks = set()
+
+    def fail(code: str, action: str | None = None):
+        report.issues.append(Issue(code=code, line_index=at, action=action, route_id=route.id, step=result.steps))
+
+    for step in range(1, 4097):
+        result.steps = step
+        line = package.lines[at]
+        seen |= route.ending in line.text
+        for action in line.actions:
+            if result.actions >= len(route.actions) or action != route.actions[result.actions]:
+                return fail("route_action_mismatch", action.name)
+            result.actions += 1
+        edge = line.advance
+        if line.choices:
+            if result.choices == len(route.choices):
+                return fail("route_choice_required")
+            matches = [item for item in line.choices if item.label == route.choices[result.choices]]
+            if not matches:
+                return fail("route_choice_missing")
+            if len(matches) != 1:
+                return fail("route_choice_ambiguous")
+            edge = matches[0]
+            result.choices += 1
+        if edge.mark and edge.mark not in marks:
+            marks.add(edge.mark)
+            result.marks.append(edge.mark)
+        if edge.to == -1:
+            if result.choices != len(route.choices):
+                return fail("route_unused_choices")
+            if result.actions != len(route.actions):
+                return fail("route_action_missing", route.actions[result.actions].name)
+            if not seen:
+                return fail("route_ending_missing")
+            if marks != set(route.marks):
+                return fail("route_marks_mismatch")
+            result.completed = True
+            return
+        if step == 4096:
+            return fail("route_step_limit")
+        at = edge.to
+
+
+def inspect_package(package: GamePackage, manifest: Manifest, save: Save | None,
+                    routes: GameRoutes | None = None) -> CheckReport:
     if package.format != "sparkarc.game.v1" or package.revision != package.content_revision():
         raise PackageError("剧情包格式或内容版本不符，请重新编译")
     size = len(package.lines)
@@ -101,4 +175,11 @@ def inspect_package(package: GamePackage, manifest: Manifest, save: Save | None)
             report.issues.append(Issue(code="stale_save"))
         elif not -1 <= save.at < size or not marks.issuperset(save.marks):
             report.issues.append(Issue(code="invalid_save"))
+    if routes:
+        ids = set()
+        for route in routes.root:
+            if route.id in ids or len(set(route.marks)) != len(route.marks):
+                raise PackageError("路线编号或同一路线的完成标记重复")
+            ids.add(route.id)
+            _replay(package, route, report)
     return report

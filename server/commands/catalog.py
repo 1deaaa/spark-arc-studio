@@ -86,6 +86,7 @@ class GameInput(Arguments):
 
 
 class GameCheckInput(Arguments):
+    routes: str | None = Field(default=None, min_length=1, description="可选的跨引擎验收路线 JSON")
     package: str = Field(min_length=1, description="由 game build 生成的本机 JSON")
     manifest: str = Field(min_length=1, description="游戏动作清单")
     save: str | None = Field(default=None, min_length=1, description="可选的游戏存档")
@@ -194,9 +195,10 @@ GAME_BUILD = Command("game.build", "编译跨引擎剧情包", GameInput, False,
                      local=True, effect="create_local_file",
                      example_args=("--file", "client/src/examples/fog-harbor/story.arc", "--output", "fog.json"))
 
-GAME_CHECK = Command("game.check", "核对剧情包、游戏动作清单与存档", GameCheckInput, False, CheckReport,
+GAME_CHECK = Command("game.check", "核对剧情包、游戏动作清单、存档和跨引擎路线", GameCheckInput, False, CheckReport,
                      local=True,
-                     example_args=("--package", "fog.json", "--manifest", "presenter/Portable/actions.json"))
+                     example_args=("--package", "fog.json", "--manifest", "presenter/Portable/actions.json",
+                                   "--routes", "client/src/examples/fog-harbor/routes.json"))
 
 INSPECT = Command("change.inspect", "读取有改稿授权的正文与基线版本", InspectInput, True, TextSnapshot, mcp_name="inspect_change_base",
                   example_args=("--path", "正文.arc"))

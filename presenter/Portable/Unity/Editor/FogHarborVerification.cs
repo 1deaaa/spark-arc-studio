@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -13,7 +15,8 @@ namespace SparkArc.Portable
             public string id;
             public string ending;
             public string[] choices;
-            public int lights;
+            public SparkStory.Command[] actions;
+            public string[] marks;
         }
 
         [MenuItem("SparkArc/Verify Fog Harbor")]
@@ -23,29 +26,35 @@ namespace SparkArc.Portable
             var inputs = File.ReadAllText(Path.Combine(Application.dataPath, "routes.json"));
             var routes = JsonUtility.FromJson<Routes>("{\"routes\":" + inputs + "}").routes;
             if (routes == null || routes.Length == 0) throw new InvalidDataException("没有测试路线");
+            var ids = new HashSet<string>();
             foreach (var route in routes)
             {
+                if (route == null || string.IsNullOrEmpty(route.id) || !ids.Add(route.id))
+                    throw new InvalidDataException("路线编号为空或重复");
                 if (!Replay(source, route)) throw new InvalidDataException("路线验证失败 " + route.id);
-                Debug.Log($"SparkArc {route.id} light={route.lights}");
+                Debug.Log($"SparkArc {route.id} actions={route.actions.Length}");
             }
         }
 
         private static bool Replay(string source, Route route)
         {
-            int lights = 0, choice = 0;
+            if (string.IsNullOrEmpty(route.ending) || route.choices == null ||
+                route.actions == null || route.marks == null) return false;
+            int actions = 0, choice = 0;
             bool seen = false;
             var player = new SparkStory();
             player.OnAction += (name, args) =>
             {
-                if (name == "light" && args.Length == 1 && args[0] == "main") lights++;
+                if (actions >= route.actions.Length || name != route.actions[actions].name ||
+                    !args.SequenceEqual(route.actions[actions].args))
+                    throw new InvalidDataException($"路线 {route.id} 第 {actions + 1} 个动作不符");
+                actions++;
             };
             if (!player.OpenPackage(source)) return false;
-            for (int step = 0; step < 128; step++)
+            for (int step = 0; step < 4096; step++)
             {
                 var line = player.Current;
-                if (line == null)
-                    return seen && choice == route.choices.Length && lights == route.lights
-                        && Array.IndexOf(player.Snapshot().marks, "fog_final") >= 0;
+                if (line == null) return false;
                 seen |= line.text.Contains(route.ending);
                 var saved = JsonUtility.FromJson<SparkStory.Save>(JsonUtility.ToJson(player.Snapshot()));
                 if (!player.OpenPackage(source, saved) || !player.Restore(saved)) return false;
@@ -56,9 +65,17 @@ namespace SparkArc.Portable
                 {
                     if (choice >= route.choices.Length) return false;
                     selected = Array.FindIndex(line.choices, edge => edge.label == route.choices[choice]);
+                    if (selected < 0 || selected != Array.FindLastIndex(line.choices, edge => edge.label == route.choices[choice]))
+                        return false;
                     choice++;
                 }
                 if (!player.Advance(selected)) return false;
+                if (player.Current == null)
+                {
+                    var marks = player.Snapshot().marks;
+                    return seen && choice == route.choices.Length && actions == route.actions.Length &&
+                        marks.Length == route.marks.Length && new HashSet<string>(marks).SetEquals(route.marks);
+                }
             }
             return false;
         }

@@ -76,7 +76,7 @@ it('每次访问单独记录选择前后状态，回放入口保留已有路径'
     expect(history.at(-1)).toMatchObject({
       text: exercise.replacement, visit: route.visits, after: route.expected,
     });
-    expect(history.flatMap(row => row.actions)).toEqual(Array(route.lights).fill('light(main)'));
+    expect(history.flatMap(row => row.actions)).toEqual(route.actions.map(a => `${a.name}(${a.args.join(',')})`));
     expect(history.filter(row => row.target === '塔门')).toHaveLength(route.visits);
     const first = history.find(row => row.choice)!;
     expect(first.before).toEqual({});
@@ -116,7 +116,7 @@ it('小说、互动路线与游戏导出共用一句对白，操作不会保存�
   const cues = view.findAll('li');
   expect(cues).toHaveLength(routes.length);
   routes.forEach((route, i) => {
-    expect(cues[i].text().split('light(main)').length - 1).toBe(route.lights);
+    expect(cues[i].text().split('light(main)').length - 1).toBe(route.actions.filter(a => a.name === 'light').length);
   });
   expect(localStorage.getItem(storageKey)).toBeNull();
   await view.get('textarea').setValue('台词\n@next 结局');

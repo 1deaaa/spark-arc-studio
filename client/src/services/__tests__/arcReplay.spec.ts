@@ -16,11 +16,13 @@ describe('雾港来信的跨端路线契约', () => {
     const choices = [...route.choices];
     const lines: string[] = [];
     const facts = {};
-    let lights = 0;
+    const actions: { name: string; args: string[] }[] = [];
     while (pos.kind === 'line' && lines.length < 64) {
       const node = pos.node;
       lines.push(node.txt);
-      if (node.act?.light === 'main') lights++;
+      for (const [name, args] of Object.entries(node.act ?? {})) {
+        actions.push({ name, args: Array.isArray(args) ? args : [args] });
+      }
       const choice = node.opt?.length ? choices.shift() : undefined;
       if (choice && choice in manifest.facts) Object.assign(facts, manifest.facts[choice]);
       pos = advanceReplay(scenes, pos, choice ? node.opt?.findIndex(o => o.optn === choice) : undefined);
@@ -29,7 +31,7 @@ describe('雾港来信的跨端路线契约', () => {
     expect(choices).toEqual([]);
     expect(lines.join('')).toContain(route.ending);
     expect(lines.filter(s => s === manifest.exercise.original)).toHaveLength(route.visits);
-    expect(lights).toBe(route.lights);
+    expect(actions).toEqual(route.actions);
     expect(facts).toEqual(route.expected);
   });
 
