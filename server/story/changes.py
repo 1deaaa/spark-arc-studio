@@ -10,12 +10,15 @@ from core.manuscript_lock import manuscript_lock
 from core.text_patch import PatchPlan, plan_patch
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from core.project_private import private_folder
-from story.change_contract import REQUEST, Decision, Edit, Proposal
+from story.change_contract import REQUEST, Channel, Decision, Edit, Proposal
 from story.file_naming import resolve_manuscript
 
 
 class ChangeConflict(Exception):
     pass
+
+
+GRANT_SECONDS = 3600
 
 
 def _digest(data) -> str:
@@ -74,16 +77,38 @@ class ChangeBook:
             save_json_file_atomic(str(path), item)
         return item
 
-    def _enabled(self) -> bool:
-        return self.grant.exists() and json.loads(self.grant.read_text(encoding="utf-8"))["until"] > time.time()
+    def _access(self) -> dict:
+        try:
+            data = json.loads(self.grant.read_text(encoding="utf-8"))
+        except (FileNotFoundError, ValueError):
+            return {}
+        if not isinstance(data, dict):
+            return {}
+        latest = time.time() + GRANT_SECONDS
+        return {key: value for key, value in data.items()
+                if key in {"until", "mcp_until"} and type(value) in (int, float)
+                and 0 <= value <= latest}
 
-    def authorize(self, enabled: bool):
-        with self._locked_project():
-            save_json_file_atomic(str(self.grant), {"until": time.time() + 3600 if enabled else 0})
+    @staticmethod
+    def _field(channel: Channel) -> str:
+        return {"cli": "until", "mcp": "mcp_until"}[channel]
 
-    def external(self, operation: str, **args):
+    def _enabled(self, channel: Channel) -> bool:
+        return self._access().get(self._field(channel), 0) > time.time()
+
+    def enabled(self, channel: Channel) -> bool:
         with self._locked_project():
-            if not self._enabled():
+            return self._enabled(channel)
+
+    def authorize(self, enabled: bool, channel: Channel = "cli"):
+        with self._locked_project():
+            access = self._access()
+            access[self._field(channel)] = time.time() + GRANT_SECONDS if enabled else 0
+            save_json_file_atomic(str(self.grant), access)
+
+    def external(self, operation: str, *, channel: Channel = "cli", **args):
+        with self._locked_project():
+            if not self._enabled(channel):
                 raise PermissionError("项目未授权")
             if operation == "inspect":
                 snapshot = read_text_snapshot(resolve_manuscript(self.user, self.project, args["path"]))
@@ -92,7 +117,7 @@ class ChangeBook:
                 return self._load(args["request_id"])
             if operation == "propose":
                 proposal = Proposal.model_validate(args["input"])
-                return self._propose(proposal, args["request_id"], args["dry_run"], "cli")
+                return self._propose(proposal, args["request_id"], args["dry_run"], channel)
             raise ValueError("无效操作")
 
     def _propose(self, proposal: Proposal, key: str, preview: bool, source: str):
@@ -100,7 +125,10 @@ class ChangeBook:
         fingerprint = _digest([proposal.model_dump(exclude_none=True), source])
         if not preview and record.exists():
             previous = self._load(key)
-            if previous["digest"] != fingerprint:
+            # 两个外部入口重试共享回执，并保留首次提交来源。逆向提案仅允许作者流程复用。
+            origin = previous["source"]
+            if ((origin == "reverse") != (source == "reverse")
+                    or previous["digest"] != _digest([proposal.model_dump(exclude_none=True), origin])):
                 raise ChangeConflict("请求编号已被使用")
             return previous
         path = resolve_manuscript(self.user, self.project, proposal.path)
@@ -127,7 +155,8 @@ class ChangeBook:
                 if item["status"] in {"applying", "verify"}:
                     item = self._load(item["request_id"])
                 items.append(item)
-            return {"enabled": self._enabled(), "items": items, "total": len(paths)}
+            return {"enabled": self._enabled("cli"), "mcp_enabled": self._enabled("mcp"),
+                    "items": items, "total": len(paths)}
 
     def decide(self, decision: Decision):
         with self._locked_project():

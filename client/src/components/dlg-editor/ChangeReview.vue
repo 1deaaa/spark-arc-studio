@@ -5,8 +5,12 @@
       <p>{{ t('reviewDesk.scope') }}</p>
       <n-space>
         <n-button :disabled="busy || !inbox" :type="inbox?.enabled ? 'warning' : 'default'"
-          @click="run(project => setAccess(project, !inbox?.enabled))">
-          {{ t(inbox?.enabled ? 'reviewDesk.disable' : 'reviewDesk.enable') }}
+          @click="run(project => setAccess(project, !inbox?.enabled, 'cli'))">
+          CLI · {{ t(inbox?.enabled ? 'reviewDesk.disable' : 'reviewDesk.enable') }}
+        </n-button>
+        <n-button :disabled="busy || !inbox" :type="inbox?.mcp_enabled ? 'warning' : 'default'"
+          @click="run(project => setAccess(project, !inbox?.mcp_enabled, 'mcp'))">
+          MCP · {{ t(inbox?.mcp_enabled ? 'reviewDesk.disable' : 'reviewDesk.enable') }}
         </n-button>
         <n-button :loading="busy" @click="run()">{{ t('reviewDesk.refresh') }}</n-button>
       </n-space>
@@ -15,7 +19,7 @@
       <article v-for="item in inbox?.items" :key="item.digest + item.request_id">
         <strong>{{ item.proposal.path }}</strong>
         <p>
-          {{ item.source === 'reverse' ? t('reviewDesk.undoSource') : 'CLI' }}
+          {{ item.source === 'reverse' ? t('reviewDesk.undoSource') : item.source.toUpperCase() }}
           · {{ item.request_id }} · {{ t(`reviewDesk.${item.status}`) }}
         </p>
         <p v-if="item.status === 'committed'">

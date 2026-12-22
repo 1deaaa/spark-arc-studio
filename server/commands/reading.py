@@ -38,6 +38,10 @@ _HANDLERS = {
 }
 
 
+def supports(command: Command) -> bool:
+    return command == PROJECTS or command in _HANDLERS
+
+
 def execute(command: Command, user_id: str, project: str | None, args: dict) -> str | list[str] | BaseModel:
     if not user_id:
         raise PermissionError("缺少用户身份")

@@ -350,3 +350,89 @@ def test_saved_route_cli_mcp_and_web_share_addresses(api, capsys, tmp_path):
     assert main(args, transport=httpx.MockTransport(dispatch)) == 5
     stale = json.loads(capsys.readouterr().out)["data"]
     assert stale["state"] == "stale" and not stale["stops"]
+
+def test_review_permissions_and_retries_across_transports(api, capsys):
+    """同一 MCP 会话即时响应授权变化，CLI 重试沿用首次提交回执。"""
+    import asyncio
+    from fastmcp import Client
+    from fastmcp.client.transports import StreamableHttpTransport
+
+    from core.auth import get_current_user
+    from mcp_server.shared.host import McpAuthMiddleware, create_mcp_http_app
+    from mcp_server.unified import mcp
+    from story.routes_changes import router as review_router
+
+    api.app.include_router(review_router)
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    url = "/api/changes/demo"
+    path = "开端.__spark__chap=001.scene=001.order=001001.arc"
+
+    def cli(name, **args):
+        return api.post("/api/commands/v1/" + name, headers={"Authorization": "test-only"},
+                        json={"project": "demo", "args": args})
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def capabilities():
+        assert main(["workspace", "capabilities", "--project", "demo", "--json"],
+                    transport=httpx.MockTransport(dispatch)) == 0
+        return {c["name"] for c in json.loads(capsys.readouterr().out)["data"]["commands"]}
+
+    async def verify(key):
+        return {"user_id": "7"} if key == "test-only" else None
+
+    app = create_mcp_http_app(mcp)
+    protected = McpAuthMiddleware(app, verify_fn=verify)
+
+    def factory(**kwargs):
+        return httpx.AsyncClient(transport=httpx.ASGITransport(app=protected), **kwargs)
+
+    async def check():
+        transport = StreamableHttpTransport("http://testserver/", headers={"Authorization": "test-only"},
+                                           httpx_client_factory=factory)
+        async with app.router.lifespan_context(app), Client(transport) as client:
+            async def call(tool, **args):
+                result = await client.call_tool("control_" + tool, {"project_name": "demo", **args})
+                return json.loads(result.data)
+
+            async def names():
+                info = await call("workspace_capabilities")
+                assert info["channel"] == "mcp"
+                return {c["mcp_name"] for c in info["commands"]}
+
+            assert "change.propose" not in capabilities()
+            assert cli("change.inspect", path=path).status_code == 403
+            assert api.post(url + "/access", json={"enabled": True}).is_success
+            assert "change.propose" in capabilities()
+            assert "propose_change" not in await names()
+            assert (await call("inspect_change_base", path=path))["error"] == "permission_denied"
+            assert api.post(url + "/access", json={"enabled": True, "channel": "mcp"}).is_success
+            assert {"propose_change", "search_manuscripts"} <= await names()
+            base = await call("inspect_change_base", path=path)
+            assert base == cli("change.inspect", path=path).json()["data"]
+            proposal = {"path": path, "base": base["revision"],
+                        "edits": [{"search": "样例正文", "replacement": "新正文"}]}
+            request = {"request_id": "cross", "input": proposal}
+            preview = await call("propose_change", request={**request, "dry_run": True})
+            assert preview["status"] == "preview" and api.get(url).json()["total"] == 0
+            pending = await call("propose_change", request=request)
+            assert pending["source"] == "mcp" and pending["status"] == "pending"
+            assert cli("change.propose", **request).json()["data"] == pending
+            assert api.get(url).json()["total"] == 1
+            assert await call("inspect_change_base", path=path) == base
+            api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "8"}
+            assert api.get(url).json()["total"] == 0
+            decision = {"request_id": "cross", "action": "apply", "digest": pending["digest"], "selected": [0]}
+            assert api.post(url + "/decision", json=decision).status_code == 404
+            api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+            assert api.post(url + "/decision", json=decision).is_success
+            assert (await call("get_change_status", request_id="cross"))["status"] == "committed"
+            assert "新正文 7" in (await call("inspect_change_base", path=path))["content"]
+            assert api.post(url + "/access", json={"enabled": False, "channel": "mcp"}).is_success
+            assert "propose_change" not in await names()
+            assert (await call("get_change_status", request_id="cross"))["error"] == "permission_denied"
+            assert cli("change.status", request_id="cross").json()["data"]["status"] == "committed"
+
+    asyncio.run(check())

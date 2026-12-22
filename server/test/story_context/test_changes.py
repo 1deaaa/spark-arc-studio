@@ -82,7 +82,7 @@ def test_recreated_project_rejects_old_access_and_decisions(draft, tmp_path):
     path.write_text("新项目正文", encoding="utf-8")
 
     new_book = changes.ChangeBook("1", "故事")
-    assert new_book.inbox() == {"enabled": False, "items": [], "total": 0}
+    assert new_book.inbox() == {"enabled": False, "mcp_enabled": False, "items": [], "total": 0}
     with pytest.raises(PermissionError):
         new_book.external("inspect", path=path.name)
     with pytest.raises(LookupError):
@@ -139,3 +139,24 @@ def test_anchored_proposal_cannot_fall_back_or_shift_target(draft):
         book.external("propose", request_id="exact", input=proposal, dry_run=False)
     book.decide(Decision(request_id="exact", digest=item["digest"], action="apply", selected=[0]))
     assert path.read_text(encoding="utf-8").endswith("好行")
+
+@pytest.mark.parametrize("broken", ["{", "[]", '{"until":"always","mcp_until":Infinity}'])
+def test_invalid_grants_default_to_closed(draft, broken):
+    book, _, _ = draft
+    book.grant.write_text(broken, encoding="utf-8")
+    assert not book.enabled("cli") and not book.enabled("mcp")
+    book.authorize(True, "mcp")
+    assert not book.enabled("cli") and book.enabled("mcp")
+
+
+def test_each_grant_expires_independently(draft, monkeypatch):
+    book, _, _ = draft
+    now = changes.time.time()
+    monkeypatch.setattr(changes.time, "time", lambda: now)
+    book.authorize(True)
+    now += 120
+    book.authorize(True, "mcp")
+    now += 3480
+    assert not book.enabled("cli") and book.enabled("mcp")
+    now += 120
+    assert not book.enabled("mcp")

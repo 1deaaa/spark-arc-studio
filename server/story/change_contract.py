@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+Channel = Literal["cli", "mcp"]
 REQUEST = r"^[A-Za-z0-9_-]{1,64}$"
 
 
@@ -38,7 +39,7 @@ class ChangeReceipt(BaseModel):
     digest: str
     proposal: Proposal
     locations: list[EditLocation] = Field(default_factory=list)
-    source: Literal["cli", "reverse"]
+    source: Literal["cli", "mcp", "reverse"]
     status: Literal["preview", "pending", "applying", "verify", "committed", "rejected", "conflict"]
     selected: list[int] = Field(default_factory=list)
     revision: str | None = None

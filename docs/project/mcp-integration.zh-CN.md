@@ -41,7 +41,7 @@ SparkArc 提供一个统一的 Streamable HTTP MCP 服务。灵感与控制能�
 
 ## 工具范围
 
-统一服务提供 26 个工具。灵感工具保留原名：
+统一服务提供 32 个工具。灵感工具保留原名：
 
 - `capture_spark`：捕获并扩展灵感。
 - `list_sparks`：查询灵感列表。
@@ -50,12 +50,37 @@ SparkArc 提供一个统一的 Streamable HTTP MCP 服务。灵感与控制能�
 
 - 工单与控制：`control_submit_director_task`、`control_get_task_status`、`control_list_tasks`、`control_read_task_events`、`control_read_task_result`、`control_cancel_task`、`control_get_all_work_status`。
 - 官方创作指南可用 `control_read_creation_guide`，topic 支持 start、novel、interactive、unity 和 access。只返回公开文本，无法读取用户安装的私人 Skills。
-- 项目概览：`control_list_projects`、`control_list_manuscripts`、`control_inspect_manuscript`、`control_search_manuscripts`、`control_get_project_overview`。
+- 已授权共享命令用 `control_workspace_capabilities` 查询。改稿使用 `control_inspect_change_base`、`control_propose_change` 和 `control_get_change_status`。
+- 项目概览：`control_list_projects`、`control_list_manuscripts`、`control_inspect_manuscript`、`control_search_manuscripts`、`control_replay_manuscript`、`control_get_project_overview`。
 - 只读查询：`control_list_chapters`、`control_read_chapter_scene`、`control_read_chapter_outline_raw`、`control_read_worldview`、`control_read_character`、`control_read_synopsis`、`control_read_beat_sheet`、`control_search_project`、`control_semantic_search`、`control_list_inspirations`、`control_read_inspiration`、`control_check_scriptwriter_status`。
 
 已有客户端如果仍连接 `/api/mcp/control/`，可以继续使用未加前缀的原控制工具名；新客户端应连接统一入口并使用 `control_` 前缀工具名。
 
-用 `control_search_manuscripts` 查已保存的可见正文，返回包含原句的片段。核对 skipped 并沿 next_cursor 翻页，详见[查前文](cli.zh-CN.md#查前文)。用 `control_list_manuscripts` 获取正文相对路径，按 next_offset 翻页。把 path 原样传给 `control_inspect_manuscript` 可检查场景、动作和背景引用。具备终端的客户端可在作者临时授权后用 [CLI 改稿审阅](cli.zh-CN.md#改稿审阅)提交待审提案。只有用户明确要求原生模型代办时，才用 `control_submit_director_task` 交给导演执行。兼容入口使用 `submit_director_task`。
+用 `control_search_manuscripts` 查已保存的可见正文，返回包含原句的片段。核对 skipped 并沿 next_cursor 翻页，详见[查前文](cli.zh-CN.md#查前文)。用 `control_list_manuscripts` 获取正文相对路径，按 next_offset 翻页。把 path 原样传给 `control_inspect_manuscript` 可检查场景、动作和背景引用。作者临时授权后，客户端可直接通过 MCP 提交待审提案。只有用户明确要求原生模型代办时，才用 `control_submit_director_task` 交给导演执行。兼容入口使用 `submit_director_task`。
+
+## 外部改稿
+
+在「改稿审阅」开启 MCP 后，用项目名 project_name 调用 control_workspace_capabilities。返回的 mcp_name 是控制入口原名，统一入口加 control_ 前缀。这里列出已接入共享命令层的操作。工具列表仍包含需要授权的工具，执行时会重新检查。
+
+1. 将清单中的 path 连同 project_name 传给 control_inspect_change_base。原稿可能含构思，避免记录或转发完整返回值。
+2. 调用 control_propose_change。以下是工具参数示意，替换路径、原句及版本。重复句还要在对应项提供 offset（原文件 Unicode 码点位置，从零开始）。
+
+```json
+{
+  "project_name": "示例",
+  "request": {
+    "request_id": "harbor-01",
+    "dry_run": true,
+    "input": {
+      "path": "开端.md",
+      "base": "<读取的 revision>",
+      "edits": [{"search": "雾升起来了。", "replacement": "雾漫过了栈桥。"}]
+    }
+  }
+}
+```
+
+3. 核对 preview 后，保持内容和编号，将 dry_run 改为 false。pending 表示已入审阅台。作者在工作台采纳后，用 project_name 和 request_id 调用 control_get_change_status，核对 committed 和 selected，读回原文。撤权后停止查询。详见[授权范围](cli.zh-CN.md#改稿审阅)。
 
 ## Director 工单流程
 

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 
 from core.auth import get_current_user
-from story.change_contract import Decision
+from story.change_contract import Channel, Decision
 from story.changes import ChangeBook, ChangeConflict
 
 router = APIRouter(prefix="/api/changes/{project}")
@@ -14,6 +14,7 @@ router = APIRouter(prefix="/api/changes/{project}")
 class Access(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     enabled: bool
+    channel: Channel = "cli"
 
 
 @contextmanager
@@ -39,7 +40,7 @@ def inbox(project: str, offset: int = Query(0, ge=0), user: dict = Depends(get_c
 @router.post("/access")
 def access(project: str, grant: Access, user: dict = Depends(get_current_user)):
     with review(user, project) as book:
-        book.authorize(grant.enabled)
+        book.authorize(grant.enabled, grant.channel)
         return {"enabled": grant.enabled}
 
 

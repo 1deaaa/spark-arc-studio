@@ -75,7 +75,7 @@ const enUS = {
     selectGroup: 'Select all text edits in this group',
     location: 'Line {line}, column {column}',
     title: 'Review edits',
-    scope: 'For one hour, MCP keys for this account can read this project’s text and proposals and submit edits via CLI. Applying your selection discards the remaining edits.',
+    scope: 'For one hour, anyone with this account’s MCP key can use the enabled interface to read drafts (including planning notes) and proposals and suggest edits. Only edits you accept are applied. The rest are discarded.',
     enable: 'Allow for one hour',
     disable: 'Revoke access',
     refresh: 'Refresh',

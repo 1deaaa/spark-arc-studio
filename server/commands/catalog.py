@@ -70,7 +70,7 @@ class StatusInput(Arguments):
 
 
 class ProposeInput(StatusInput):
-    input: Proposal = Field(description="包含 path、base 和 edits 的 JSON 文件，- 表示标准输入")
+    input: Proposal = Field(description="包含 path、base 和 edits 的对象，CLI 传 JSON 文件路径或 - 从标准输入读取")
     dry_run: bool = Field(default=False, description="预览且不保存提案")
 
 
@@ -103,6 +103,19 @@ class CheckRouteInput(Arguments):
     variant: Literal["source", "broken", "fixed"] = Field(default="source", description="原稿 source、错误版 broken 或修复版 fixed")
 
 
+class Capability(BaseModel):
+    name: str
+    description: str
+    effect: str
+    mcp_name: str | None
+
+
+class Discovery(BaseModel):
+    channel: Literal["cli", "mcp"]
+    project: str
+    commands: list[Capability]
+
+
 @dataclass(frozen=True)
 class Command:
     name: str
@@ -112,28 +125,31 @@ class Command:
     result_type: type
     local: bool = False
     effect: str = "read"
+    mcp_name: str | None = None
 
     def describe(self) -> dict:
         from pydantic import TypeAdapter
 
         return {
             "command": self.name, "description": self.description,
-            "project_required": self.project, "local": self.local, "effect": self.effect,
+            "project_required": self.project, "local": self.local, "effect": self.effect, "mcp_name": self.mcp_name,
             "input": self.arguments.model_json_schema(),
             "output": TypeAdapter(self.result_type).json_schema(),
         }
 
 
+DISCOVER = Command("workspace.capabilities", "查看当前凭证在指定项目已获授权的命令", Arguments,
+                   True, Discovery, mcp_name="workspace_capabilities")
 DOCTOR = Command("workspace.check", "检查工作区目录、样例和可选模型配置", WorkspaceCheckInput, True, WorkspaceCheck)
 SAMPLE = Command("sample.preview", "检查当前工作区示例版本、重名和目录权限", Arguments, True, SamplePreview)
-REPLAY = Command("work.replay", "按稿件版本复现 Web 选择与结构跳转，不触发动作", ReplayInput, True, ReplayReport)
-SEARCH = Command("work.search", "分页检索小说与剧本可见正文，返回定位与版本", SearchInput, True, SearchPage)
-SUMMARY = Command("work.inspect", "按清单路径检查单份稿件的结构与演出引用", SummaryInput, True, ManuscriptSummary)
-MANUSCRIPTS = Command("work.list", "列出作品中的小说和剧本稿件", InventoryInput, True, Inventory)
-PROJECTS = Command("project.list", "列出当前身份可访问的项目", Arguments, False, list[str])
-CHAPTERS = Command("chapter.list", "读取逻辑大纲结构", Arguments, True, str)
-SCENE = Command("scene.read", "按逻辑索引读取正文，省略场景时读取整章", ReadChapterSceneInput, True, str)
-OUTLINE = Command("outline.read", "读取指定逻辑分组的大纲原文", ReadChapterOutlineRawInput, True, str)
+REPLAY = Command("work.replay", "按稿件版本复现 Web 选择与结构跳转，不触发动作", ReplayInput, True, ReplayReport, mcp_name="replay_manuscript")
+SEARCH = Command("work.search", "分页检索小说与剧本可见正文，返回定位与版本", SearchInput, True, SearchPage, mcp_name="search_manuscripts")
+SUMMARY = Command("work.inspect", "按清单路径检查单份稿件的结构与演出引用", SummaryInput, True, ManuscriptSummary, mcp_name="inspect_manuscript")
+MANUSCRIPTS = Command("work.list", "列出作品中的小说和剧本稿件", InventoryInput, True, Inventory, mcp_name="list_manuscripts")
+PROJECTS = Command("project.list", "列出当前身份可访问的项目", Arguments, False, list[str], mcp_name="list_projects")
+CHAPTERS = Command("chapter.list", "读取逻辑大纲结构", Arguments, True, str, mcp_name="list_chapters")
+SCENE = Command("scene.read", "按逻辑索引读取正文，省略场景时读取整章", ReadChapterSceneInput, True, str, mcp_name="read_chapter_scene")
+OUTLINE = Command("outline.read", "读取指定逻辑分组的大纲原文", ReadChapterOutlineRawInput, True, str, mcp_name="read_chapter_outline_raw")
 
 CHECK_ROUTE = Command("check.route", "离线回放并核对角色知情证据", CheckRouteInput, False, Report, local=True)
 
@@ -152,12 +168,12 @@ GAME_BUILD = Command("game.build", "编译跨引擎剧情包", GameInput, False,
 GAME_CHECK = Command("game.check", "核对剧情包、游戏动作清单与存档", GameCheckInput, False, CheckReport,
                      local=True)
 
-INSPECT = Command("change.inspect", "读取有改稿授权的正文与基线版本", InspectInput, True, TextSnapshot)
+INSPECT = Command("change.inspect", "读取有改稿授权的正文与基线版本", InspectInput, True, TextSnapshot, mcp_name="inspect_change_base")
 PROPOSE = Command("change.propose", "提交精确替换提案，等待作者审阅", ProposeInput, True,
-                  ChangeReceipt, effect="proposal")
-STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput, True, ChangeReceipt)
+                  ChangeReceipt, effect="proposal", mcp_name="propose_change")
+STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput, True, ChangeReceipt, mcp_name="get_change_status")
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, GAME_BUILD, GAME_CHECK,
-    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR,
+    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

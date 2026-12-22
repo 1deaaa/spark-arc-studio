@@ -52,3 +52,25 @@ it('重复台词按位置展示，组内取消一项后仅提交保留项', asyn
   expect(view.text()).toContain('reviewDesk.written{"count":1,"total":2}');
   view.unmount();
 });
+
+it('按入口独立开关授权并显示提案来源', async () => {
+  const item = { source: 'mcp', request_id: 'draft', status: 'pending',
+    proposal: { path: '正文.md', edits: [{ search: '甲', replacement: '乙' }] } };
+  api.getInbox.mockResolvedValueOnce({ enabled: true, mcp_enabled: false, items: [item], total: 1 })
+    .mockResolvedValue({ enabled: true, mcp_enabled: true, items: [item], total: 1 });
+  const view = mount(ChangeReview, { props: { project: '港口' } });
+  await view.get('button').trigger('click');
+  await flushPromises();
+  const button = (name: string) => view.findAll('button').find(b => b.text().startsWith(name))!;
+  expect(view.get('article').text()).toContain('MCP · draft');
+  expect(button('CLI').text()).toContain('reviewDesk.disable');
+  expect(button('MCP').text()).toContain('reviewDesk.enable');
+  await button('MCP').trigger('click');
+  await flushPromises();
+  expect(api.setAccess).toHaveBeenLastCalledWith('港口', true, 'mcp');
+  expect(button('MCP').text()).toContain('reviewDesk.disable');
+  await button('CLI').trigger('click');
+  await flushPromises();
+  expect(api.setAccess).toHaveBeenLastCalledWith('港口', false, 'cli');
+  view.unmount();
+});

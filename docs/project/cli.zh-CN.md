@@ -146,11 +146,13 @@ Windows PowerShell 7 可用 `$env:TEMP/sparkarc-baseline.json`。基线只从本
 
 ## 扩展
 
-命令声明在 server/commands/catalog.py，读取用例在 server/commands/reading.py。可复用业务逻辑归具体领域，协议适配层不复制读取或写入。现有工具分配、外部允许范围和兼容名称仍由原入口控制。增加新操作要测试 CLI、公开工具、未授权与跨项目路径。
+命令声明在 server/commands/catalog.py，CLI 和 MCP 经 server/commands/service.py 调用共享命令，读取用例在 server/commands/reading.py。可复用业务逻辑归具体领域，协议适配层不复制读取或写入。现有工具分配、外部允许范围和兼容名称仍由原入口控制。增加新操作要测试 CLI、公开工具、未授权与跨项目路径。
+
+用 `python -m commands capabilities` 检查本机客户端，用 `python -m commands workspace capabilities --project 示例 --json` 查看此项目此刻允许通过 CLI 调用的服务命令。离线命令无需授权，不进入服务端发现结果。mcp_name 表示对应工具的原名，MCP 权限需从该入口单独查询。
 
 ## 改稿审阅
 
-作者打开作品管理器的「改稿审阅」，明确开启当前项目的一小时提案权限。授权覆盖本账号有效 MCP 凭证，可随时关闭，不会改变原有读取与导演权限。正文版本提交与改稿审批通过数据卷内的独立锁文件协调。所有写进程需共享同一数据根目录，底层文件系统需支持跨进程文件锁。直接使用外部编辑器写文件和目录改名不会取得这些锁。
+作者打开作品管理器的「改稿审阅」，分别为 CLI 或 MCP 开启当前项目的一小时提案权限。旧版授权只适用于 CLI。授权覆盖本账号有效 MCP 凭证，可随时关闭，不会改变原有读取与导演权限。这是接口开关，同一密钥持有人可使用任一已开启的接口。两端重试相同请求号与提案时返回首次回执，保留原始来源。不同内容使用新编号。参见 [MCP 操作示例](mcp-integration.zh-CN.md#外部改稿)。正文版本提交与改稿审批通过数据卷内的独立锁文件协调。所有写进程需共享同一数据根目录，底层文件系统需支持跨进程文件锁。直接使用外部编辑器写文件和目录改名不会取得这些锁。
 
 ```text
 python -m commands change inspect --project 示例 --path 开端.arc --json
