@@ -20,6 +20,15 @@ const zhCN = {
     version: '示例版本或工作区不一致，请更新客户端并重新打开作品。',
     offline: '服务不可达，请检查实例地址和连接。',
   },
+  novelExport: {
+    title: '导出小说',
+    archive: '作者私存 ZIP（含原稿和构思）',
+    unsaved: '当前稿件尚未保存，请核对后再导出。',
+    download: '已发起下载',
+    changed: '导出期间稿件发生变化，请重试。',
+    empty: '没有可归档的小说',
+    failed: '存档失败，请检查原稿完整性、编码和容量。',
+  },
   novelSearch: {
     open: '查前文',
     hint: '在已保存的小说正文中查找',

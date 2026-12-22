@@ -1,11 +1,14 @@
 """仅限已登录作者向自己的项目导入稿件。"""
 from pathlib import Path
 
+from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile
 
 from core.auth import get_current_user
 from story.workspace_check import WorkspaceCheck, check_workspace
 from story.sample import SamplePreview, SampleRequest, copy_sample, preview_sample
+from story.novel_archive import ArchiveConflict, create_archive
 from story.manuscript import MAX_BYTES, Layout, Preview, import_manuscript
 
 router = APIRouter()
@@ -26,6 +29,25 @@ def manuscript(project: str, file: UploadFile, layout: str = Form("{}"),
         raise HTTPException(409, "稿件重复或预览已过期") from None
     except OSError:
         raise HTTPException(500, "导入失败，请检查存储空间与权限") from None
+
+
+@router.get("/api/manuscript/{project}/archive")
+def download_archive(project: str, user: dict = Depends(get_current_user)):
+    try:
+        stream = create_archive(str(user["user_id"]), project)
+    except LookupError:
+        raise HTTPException(404, "没有可归档的小说") from None
+    except ArchiveConflict:
+        raise HTTPException(409, "稿件已变化，请重新导出") from None
+    except (ValueError, RecursionError):
+        raise HTTPException(422, "请核对存档容量、章节编码和原稿完整性") from None
+    except OSError:
+        raise HTTPException(500, "读取稿件失败") from None
+    return StreamingResponse(
+        iter(lambda: stream.read(65536), b""), media_type="application/zip",
+        background=BackgroundTask(stream.close),
+        headers={"Cache-Control": "private, no-store", "Content-Disposition": 'attachment; filename="novel-archive.zip"'},
+    )
 
 
 @router.get("/api/sample/{project}", response_model=SamplePreview)

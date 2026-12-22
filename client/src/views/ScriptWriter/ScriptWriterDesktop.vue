@@ -28,28 +28,7 @@
                     <SampleCopy :project="projectStore.currentProject || ''" :mode="workspaceMode" />
                     <ChangeReview :project="projectStore.currentProject || ''" />
                     <ManuscriptImport v-if="isNovelWorkspace" :project="projectStore.currentProject || ''" />
-                    <n-dropdown
-                      v-if="isNovelWorkspace"
-                      trigger="click"
-                      :options="submissionExportOptions"
-                      :disabled="!projectStore.currentProject || exportingSubmission"
-                      @select="handleSubmissionExport"
-                    >
-                      <n-button
-                        class="submission-platform-button"
-                        secondary
-                        size="small"
-                        :loading="exportingSubmission"
-                        :disabled="!projectStore.currentProject"
-                      >
-                        <template #icon>
-                          <n-icon>
-                            <Send />
-                          </n-icon>
-                        </template>
-                        {{ t('components.novelEditor.submissionExport.button') }}
-                      </n-button>
-                    </n-dropdown>
+                    <NovelExport v-if="isNovelWorkspace" :project="projectStore.currentProject" />
                     <n-tooltip trigger="hover">
                       <template #trigger>
                         <n-button quaternary circle size="tiny" class="sidebar-collapse-btn" @click="toggleSidebar">
@@ -357,8 +336,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { NButton, NDropdown, NIcon, NModal, NTooltip, type DropdownOption } from 'naive-ui';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { NButton, NIcon, NModal, NTooltip } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import { useOnboarding } from '../../onboarding';
 import VersionManager from '../../components/dlg-editor/VersionManager.vue';
@@ -403,12 +382,8 @@ import { useStoryMemoryStore } from '../../components/stores/storyMemoryStore';
 import { useChatActions } from '../../composables/useChatActions';
 import { useAgentRegistry } from '../../composables/useAgentRegistry';
 import { shouldShowProductionInspector } from './productionInspector';
-import { Send, PanelRightClose, PanelLeftClose, PanelLeftOpen, ChevronLeft, ScrollText, Wrench, Feather } from '@lucide/vue';
-import {
-  NOVEL_SUBMISSION_PLATFORMS,
-  downloadNovelSubmissionExport,
-  type NovelSubmissionPlatform,
-} from '../../services/storyService';
+import { PanelRightClose, PanelLeftClose, PanelLeftOpen, ChevronLeft, ScrollText, Wrench, Feather } from '@lucide/vue';
+import NovelExport from '../../components/dlg-editor/NovelExport.vue';
 
 const { t } = useI18n();
 const sceneStore = useSceneStore();
@@ -640,39 +615,7 @@ const showInspectorPanel = computed(() => shouldShowProductionInspector({
   hasCurrentScene: !!sceneStore.currentScene,
   selectionType: sceneStore.selectionType,
 }));
-const exportingSubmission = ref(false);
-const submissionExportOptions = computed<DropdownOption[]>(() => (
-  NOVEL_SUBMISSION_PLATFORMS.map(platform => ({
-    key: platform,
-    label: t(`components.novelEditor.submissionExport.platforms.${platform}`),
-    icon: () => h(NIcon, null, { default: () => h(Send) }),
-  }))
-));
 
-async function handleSubmissionExport(key: string | number) {
-  if (exportingSubmission.value) return;
-  if (!projectStore.currentProject) {
-    bus.emit('toast', { type: 'warning', message: t('components.novelEditor.submissionExport.noProject') });
-    return;
-  }
-
-  exportingSubmission.value = true;
-  try {
-    if (sceneStore.workspaceMode === 'novel') {
-      await sceneStore._saveStory();
-    }
-    await downloadNovelSubmissionExport(projectStore.currentProject, key as NovelSubmissionPlatform);
-    bus.emit('toast', { type: 'success', message: t('components.novelEditor.submissionExport.success') });
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    bus.emit('toast', {
-      type: 'error',
-      message: `${t('components.novelEditor.submissionExport.failed')}: ${errorMessage}`,
-    });
-  } finally {
-    exportingSubmission.value = false;
-  }
-}
 
 const activeComponent = computed(() => {
   switch (viewStore.currentView) {
@@ -780,18 +723,6 @@ main {
   color: var(--spark-text);
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.submission-platform-button {
-  flex: 0 1 auto;
-  max-width: 100%;
-}
-
-.submission-platform-button :deep(.n-button__content) {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
   text-overflow: ellipsis;
 }
 

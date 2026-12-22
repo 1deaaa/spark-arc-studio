@@ -10,6 +10,7 @@ from story.workspace_check import WorkspaceCheck
 from story.sample import SamplePreview
 from story.arc_replay import Recording, ReplayReport
 from story.route_check import Report
+from story.novel_archive import ArchiveReport
 from story.manuscript import Preview
 from story.change_contract import REQUEST, ChangeReceipt, Proposal
 from core.text_revision import TextSnapshot
@@ -87,6 +88,10 @@ class ManuscriptInput(Arguments):
     order: str | None = Field(default=None, description="重排后的章节起始行，逗号分隔")
 
 
+class VerifyArchiveInput(Arguments):
+    file: str = Field(min_length=1, description="本机的小说作者存档 ZIP 文件")
+
+
 class CheckRouteInput(Arguments):
     bundle: str = Field(min_length=1, description="本机样例目录")
     route: str = Field(min_length=1, description="路线编号")
@@ -128,6 +133,9 @@ OUTLINE = Command("outline.read", "读取指定逻辑分组的大纲原文", Rea
 
 CHECK_ROUTE = Command("check.route", "离线回放并核对角色知情证据", CheckRouteInput, False, Report, local=True)
 
+VERIFY_ARCHIVE = Command("novel.verify", "本地校验小说作者存档和导入记录", VerifyArchiveInput,
+                         False, ArchiveReport, local=True)
+
 MANUSCRIPT = Command("novel.preview", "离线预览原稿的章节边界", ManuscriptInput, False, Preview, local=True)
 
 BENCH = Command("bench.run", "在临时目录与仓库虚构样例上运行确定性对照", Arguments, False, BenchReport, local=True)
@@ -146,6 +154,6 @@ PROPOSE = Command("change.propose", "提交精确替换提案，等待作者审�
 STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput, True, ChangeReceipt)
 
 COMMANDS = {cmd.name: cmd for cmd in (
-    PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH, GUIDE, GAME_BUILD, GAME_CHECK,
+    PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, GAME_BUILD, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR,
 )}

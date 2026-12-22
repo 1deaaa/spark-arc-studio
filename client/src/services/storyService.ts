@@ -342,23 +342,32 @@ async function parseDownloadError(response: Response, fallback: string): Promise
   }
 }
 
+export async function downloadNovelArchive(projectName: string, signal?: AbortSignal): Promise<void> {
+  const response = await fetchWithAuth(`/api/manuscript/${encodeURIComponent(projectName)}/archive`, { signal });
+  if (!response.ok) throw new Error(String(response.status));
+  await downloadPackage(response, `${projectName}_archive.zip`, signal);
+}
+
 export async function downloadNovelSubmissionExport(
   projectName: string,
   platform: NovelSubmissionPlatform,
+  signal?: AbortSignal,
 ): Promise<void> {
   const response = await fetchWithAuth(
-    `/api/story-novel/${encodeURIComponent(projectName)}/submission-export?platform=${encodeURIComponent(platform)}`,
+    `/api/story-novel/${encodeURIComponent(projectName)}/submission-export?platform=${encodeURIComponent(platform)}`, { signal },
   );
 
   if (!response.ok) {
     throw new Error(await parseDownloadError(response, '导出投稿包失败'));
   }
 
-  const filename = extractDownloadFilename(
-    response.headers.get('Content-Disposition') || '',
-    `${projectName}_${platform}_submission.zip`,
-  );
+  await downloadPackage(response, `${projectName}_${platform}_submission.zip`, signal);
+}
+
+async function downloadPackage(response: Response, fallback: string, signal?: AbortSignal) {
+  const filename = extractDownloadFilename(response.headers.get('Content-Disposition') || '', fallback);
   const blob = await response.blob();
+  signal?.throwIfAborted();
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

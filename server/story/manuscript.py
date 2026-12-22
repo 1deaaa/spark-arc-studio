@@ -141,7 +141,8 @@ def import_manuscript(user_id: str, project: str, raw: bytes, suffix: str, layou
                 path.write_bytes(part.encode("utf-8"))
                 if path.read_bytes().decode("utf-8") != part:
                     raise OSError("章节写入后校验失败")
-            save_json_file_atomic(str(stage / ".import.json"), preview.model_dump(exclude={"committed", "approval"}))
+            record = preview.model_dump(exclude={"committed", "approval"})
+            save_json_file_atomic(str(stage / ".import.json"), {**record, "suffix": suffix})
             if root.stat().st_ino != info.st_ino or stories.is_symlink() or os.path.lexists(target):
                 raise FileExistsError("项目或目标已变化")
             os.rename(stage, target)

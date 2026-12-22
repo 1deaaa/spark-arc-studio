@@ -40,23 +40,7 @@
                 <template #icon><n-icon :component="Plus" /></template>
               </n-button>
             </n-dropdown>
-            <n-dropdown
-              v-if="isNovelMode"
-              trigger="click"
-              :options="submissionExportOptions"
-              :disabled="!projectId || exportingSubmission"
-              @select="handleSubmissionExport"
-            >
-              <n-button
-                quaternary
-                circle
-                :loading="exportingSubmission"
-                :disabled="!projectId"
-                :aria-label="t('components.novelEditor.submissionExport.button')"
-              >
-                <template #icon><n-icon :component="Send" /></template>
-              </n-button>
-            </n-dropdown>
+            <NovelExport v-if="isNovelMode" :project="projectId" compact />
           </div>
         </div>
       </header>
@@ -224,7 +208,7 @@ import { ref, computed, h, onMounted, onUnmounted, inject, watch, type Ref } fro
 import { NIcon, NSpin, NButton, NInput, NInputNumber, NSelect, NDrawer, NDrawerContent, NTabs, NTabPane, NSwitch, NDropdown, useMessage, type DropdownOption } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import MobileEmptyState from '../../components/layouts/mobile/MobileEmptyState.vue';
-import { BookOpen, Clapperboard, Clipboard, FilePlus2, FolderPlus, Pencil, Plus, RadioTower, Send, Sparkles, SquarePen } from '@lucide/vue';
+import { BookOpen, Clapperboard, Clipboard, FilePlus2, FolderPlus, Pencil, Plus, RadioTower, Sparkles, SquarePen } from '@lucide/vue';
 import { useSceneStore } from '../../components/stores/sceneStore';
 import { useFileStore } from '../../components/stores/fileStore';
 import GlobalLoading from '../../components/share/GlobalLoading.vue';
@@ -239,11 +223,7 @@ import EffectsEditor from '../../components/dlg-editor/EffectsEditor.vue';
 import { useStoryFileOptions } from '../../composables/useStoryFileOptions';
 import { getSceneRuntimeSummary, type SceneContentKind } from '../../utils/sceneContentRuntime';
 import { storyTerminologyKey } from '../../utils/storyTerminology';
-import {
-  NOVEL_SUBMISSION_PLATFORMS,
-  downloadNovelSubmissionExport,
-  type NovelSubmissionPlatform,
-} from '../../services/storyService';
+import NovelExport from '../../components/dlg-editor/NovelExport.vue';
 import bus from '../../eventBus';
 
 const { t } = useI18n();
@@ -272,7 +252,6 @@ const currentScene = computed(() => sceneStore.currentScene);
 const workspaceMode = computed(() => sceneStore.workspaceMode || 'script');
 const isNovelMode = computed(() => workspaceMode.value === 'novel');
 const creatingFile = ref(false);
-const exportingSubmission = ref(false);
 const createOptions = computed<DropdownOption[]>(() => {
   if (isNovelMode.value) {
     return [{
@@ -294,13 +273,6 @@ const createOptions = computed<DropdownOption[]>(() => {
     },
   ];
 });
-const submissionExportOptions = computed<DropdownOption[]>(() => (
-  NOVEL_SUBMISSION_PLATFORMS.map(platform => ({
-    key: platform,
-    label: t(`components.novelEditor.submissionExport.platforms.${platform}`),
-    icon: () => h(NIcon, null, { default: () => h(Send) }),
-  }))
-));
 
 const sceneIntro = ref('');
 const sceneGuide = ref('');
@@ -367,27 +339,6 @@ async function copyRuntimeTriggerEvent() {
   }
 }
 
-async function handleSubmissionExport(key: string | number) {
-  if (exportingSubmission.value) return;
-  if (!projectId.value) {
-    message.warning(t('components.novelEditor.submissionExport.noProject'));
-    return;
-  }
-
-  exportingSubmission.value = true;
-  try {
-    if (isNovelMode.value) {
-      await sceneStore._saveStory();
-    }
-    await downloadNovelSubmissionExport(projectId.value, key as NovelSubmissionPlatform);
-    message.success(t('components.novelEditor.submissionExport.success'));
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    message.error(`${t('components.novelEditor.submissionExport.failed')}: ${errorMessage}`);
-  } finally {
-    exportingSubmission.value = false;
-  }
-}
 
 async function loadFiles() {
   if (!projectId.value) return;

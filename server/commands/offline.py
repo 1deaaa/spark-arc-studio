@@ -6,7 +6,7 @@ from pydantic import TypeAdapter
 
 from story.route_check import Route, Scenario, check_route
 from .catalog import (
-    BENCH, CHECK_ROUTE, MANUSCRIPT, GUIDE, GAME_BUILD, GAME_CHECK,
+    BENCH, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, GUIDE, GAME_BUILD, GAME_CHECK,
     CheckRouteInput, ManuscriptInput, GameInput, GameCheckInput,
 )
 from .guides import read_guide
@@ -92,6 +92,14 @@ def check_game(args: GameCheckInput):
 
 
 def execute_local(command, args):
+    if command == VERIFY_ARCHIVE:
+        from story.novel_archive import verify_archive
+
+        path = Path(args.file)
+        if not path.is_file():
+            raise ValueError("未找到小说存档")
+        with path.open("rb") as stream:
+            return verify_archive(stream).model_dump(), 0
     if command == GUIDE:
         return read_guide(args.topic), 0
     report = {CHECK_ROUTE: run_route, MANUSCRIPT: run_manuscript, BENCH: run_bench, GAME_BUILD: build_game,

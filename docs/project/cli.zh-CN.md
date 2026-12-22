@@ -95,6 +95,20 @@ python -m commands novel preview --file ../client/src/examples/fog-harbor/novel.
 
 纯文本、Markdown 单文件最大 16 MiB。自动识别编码有误时可用 --encoding 指定 utf-8、utf-8-sig、utf-16、utf-16-le、utf-16-be、gb18030 或 big5。指定目录时，起始行从 1 开始，按原文升序列出。重排必须列全且不重复。最多 2000 章。输出包含各章开头的原文，分享诊断前请移除。该命令无写入权限。实际导入走登录作者的工作台确认，保留原始字节、章节与导入记录。
 
+## 小说作者存档与离线校验
+
+在小说编辑器选择「导出小说」中的「作者私存 ZIP」。存档含原稿、当前章节和构思，适合自己留存。对外投稿请选对应平台。未解决的保存冲突会阻止下载。导出过程中章节有变动时，先核对正文再重试。
+
+- `chapters/00001.md` 起按作品文件排序记录现存 Markdown 字节，保留空行、构思和行尾空格。
+- `originals/00001.txt` 或 `.md` 保留导入文件原编码和字节。旧导入记录没有扩展名时使用 `.bin`。
+- `manifest.json` 中 chapters 和 sources 按各自数组顺序对应编号，path 为相对路径或导入文件夹，order 为原稿各章起始行的导入次序。存档上限为 128 MiB 正文及原稿、8 MiB 清单，最多检查 10000 个章节与导入记录文件。存档不含游戏资源、用户配置或数据库。
+
+```text
+python -m commands novel verify --file novel-archive.zip --json
+```
+
+校验直接读取 ZIP 中的清单、内容长度、摘要、编码与拆章信息，不解压、不联网。报告仅含格式、章节数、原稿数和已检查字节数。成功返回 0，文件不完整或无法核对时返回 2。此操作用于确认下载内容与清单相符，不校验作者身份。
+
 ## 离线评测
 
 从源码仓库的 server 目录运行 `python -m commands bench run --json`。无需启动服务，使用仓库虚构样例和临时文件。退出码 5 表示有未通过的检查。按 cases 中的 case 和 stage 定位失败，再用针对性测试复现。例如 `python -m pytest test/commands/test_bench.py -k localizes` 模拟落盘异常，确认报告只有 save.stale 失败且后续用例继续运行。

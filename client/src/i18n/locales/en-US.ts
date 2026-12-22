@@ -20,6 +20,15 @@ const enUS = {
     version: 'Sample version or workspace mismatch. Update the app and reopen the project.',
     offline: 'Check the server address and connection.',
   },
+  novelExport: {
+    title: 'Export novel',
+    archive: 'Private ZIP with originals and notes',
+    unsaved: 'Save the current draft before exporting.',
+    download: 'Download started',
+    changed: 'The manuscript changed during export. Try again.',
+    empty: 'No novel files to archive',
+    failed: 'Check the original files, encoding and archive size.',
+  },
   novelSearch: {
     open: 'Find in novel',
     hint: 'Search saved novel text',
