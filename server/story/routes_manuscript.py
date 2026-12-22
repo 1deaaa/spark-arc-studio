@@ -9,7 +9,7 @@ from fastapi import APIRouter, Response, Depends, Form, HTTPException, Query, Up
 from core.auth import get_current_user
 from story.workspace_check import WorkspaceCheck, check_workspace
 from story.sample import SamplePreview, SampleRequest, copy_sample, preview_sample
-from story.novel_excerpts import Excerpt, Excerpts, ExcerptWrite, read_excerpts, save_excerpt
+from story.novel_excerpts import Excerpt, Excerpts, ExcerptRequest, read_excerpts, save_excerpt
 from story.novel_notes import Note, Notebook, NoteConflict, NoteWrite, read_notes, save_note
 from story.novel_archive import ArchiveConflict, create_archive
 from story.manuscript import MAX_BYTES, Layout, Preview, import_manuscript
@@ -122,7 +122,7 @@ def excerpts(project: str, response: Response, user: dict = Depends(get_current_
 
 
 @router.put("/api/manuscript/{project}/excerpts/{key}", response_model=Excerpt)
-def put_excerpt(project: str, key: UUID, data: ExcerptWrite, user: dict = Depends(get_current_user)):
+def put_excerpt(project: str, key: UUID, data: ExcerptRequest, user: dict = Depends(get_current_user)):
     try:
         return save_excerpt(str(user["user_id"]), project, key, data)
     except NoteConflict:

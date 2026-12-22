@@ -105,3 +105,29 @@ def test_excerpt_retains_source_across_edits_and_rejects_stale_writes(author):
     assert client.put(endpoint, json=update).status_code == 409
     assert client.get(url).json()["items"] == [changed]
     assert chapter.read_text(encoding="utf8") == "雪"
+
+
+def test_excerpt_selective_review_and_undo(author):
+    client, _, note, chapter = author
+    uri = f"/api/manuscript/demo/excerpts/{uuid4()}"
+    script = dict(version=0, anchor=note["anchor"], speaker="阿青", text="那座塔", fork=True,
+                  branches=[dict(label="走", outcome="日出"), dict(label="留", outcome="月落")])
+    original = client.put(uri, json=script).json()
+    chapter.write_text("雾塔和雾塔", encoding="utf8")
+    hit = search_manuscripts("7", "demo", scope="novel", query="雾塔", cursor="0:0", limit=2).items[1]
+    anchor = hit.model_dump(include={"path", "revision", "matched", "offset"})
+    review = dict(action="review", version=1, anchor=anchor, text="那座雾塔")
+    assert client.put(uri, json=dict(review, anchor=note["anchor"])).status_code == 409
+    assert client.put(uri, json=dict(review, branches=[])).status_code == 422
+    edited = client.put(uri, json=review).json()
+    assert edited["hit"]["offset"] == 3 and edited["text"] == "那座雾塔"
+    assert edited["previous"] == {"text": original["text"], "hit": original["hit"]}
+    assert client.put(uri, json=review).status_code == 409
+    assert client.put(uri, json=dict(review, version=2)).json() == edited
+    updated = client.put(uri, json=dict(script, anchor=None, version=2, speaker="小青", text="那座雾塔")).json()
+    assert updated["previous"] == edited["previous"]
+    restored = client.put(uri, json=dict(action="undo", version=3)).json()
+    assert restored["speaker"] == "小青" and restored["branches"] == original["branches"]
+    assert restored["hit"] == original["hit"] and restored["text"] == original["text"]
+    assert restored["previous"]["text"] == edited["text"]
+    assert chapter.read_text(encoding="utf8") == "雾塔和雾塔"

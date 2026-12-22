@@ -111,6 +111,8 @@ def update_book(user: str, project: str, filename: Literal["notes.json", "excerp
         if (old.version if old else 0) != version:
             raise NoteConflict
         item = change(old)
+        if item is old:
+            return item
         updated = model(items=[item, *(entry for entry in book.items if entry.id != key)])
         save_json_file_atomic(path, updated.model_dump(mode="json"))
         return item
