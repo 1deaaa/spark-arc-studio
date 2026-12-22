@@ -4,7 +4,9 @@ export type ChangeItem = {
   request_id: string;
   digest: string;
   status: 'pending' | 'committed' | 'conflict' | 'rejected';
-  proposal: { path: string; base: string; edits: { search: string; replacement: string }[] };
+  source: 'cli' | 'reverse';
+  locations?: { line: number; column: number }[];
+  proposal: { path: string; base: string; edits: { search: string; replacement: string; offset?: number }[] };
   selected?: number[];
 };
 type Inbox = { enabled: boolean; items: ChangeItem[]; total: number };

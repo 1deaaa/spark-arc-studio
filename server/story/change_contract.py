@@ -8,6 +8,7 @@ REQUEST = r"^[A-Za-z0-9_-]{1,64}$"
 
 class Edit(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    offset: int | None = Field(default=None, ge=0, strict=True, description="基线正文从 0 起的 Unicode 码点偏移；省略时原文须唯一")
     search: str = Field(min_length=1, max_length=4096)
     replacement: str = Field(min_length=1, max_length=4096)
 
@@ -27,10 +28,16 @@ class Decision(BaseModel):
     selected: list[int] = Field(default_factory=list, max_length=32)
 
 
+class EditLocation(BaseModel):
+    line: int = Field(ge=1)
+    column: int = Field(ge=1)
+
+
 class ChangeReceipt(BaseModel):
     request_id: str
     digest: str
     proposal: Proposal
+    locations: list[EditLocation] = Field(default_factory=list)
     source: Literal["cli", "reverse"]
     status: Literal["preview", "pending", "applying", "verify", "committed", "rejected", "conflict"]
     selected: list[int] = Field(default_factory=list)

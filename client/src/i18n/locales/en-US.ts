@@ -21,6 +21,10 @@ const enUS = {
     offline: 'Check the server address and connection.',
   },
   reviewDesk: {
+    undoSource: 'Reverse proposal',
+    written: 'Applied {count} of {total} edits. Other text is unchanged.',
+    selectGroup: 'Select all text edits in this group',
+    location: 'Line {line}, column {column}',
     title: 'Review edits',
     scope: 'For one hour, MCP keys for this account can read this project’s text and proposals and submit edits via CLI. Applying your selection discards the remaining edits.',
     enable: 'Allow for one hour',

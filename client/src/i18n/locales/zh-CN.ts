@@ -21,6 +21,10 @@ const zhCN = {
     offline: '服务不可达，请检查实例地址和连接。',
   },
   reviewDesk: {
+    undoSource: '逆向提案',
+    written: '已写入 {count} / {total} 项，其余保留原文',
+    selectGroup: '全选本组正文修改',
+    location: '第 {line} 行，第 {column} 列',
     title: '改稿审阅',
     scope: '开启后，本账号的 MCP 凭证可在一小时内通过 CLI 读取本项目正文和提案、提交改稿。采纳所选后，其余修改作废。',
     enable: '授权一小时',

@@ -21,6 +21,10 @@ const jaJP = {
     offline: 'サーバーのアドレスと接続を確認してください。',
   },
   reviewDesk: {
+    undoSource: '取り消し案',
+    written: '{total} 件中 {count} 件を反映。他の箇所は変更していません。',
+    selectGroup: 'このグループの本文変更をすべて選択',
+    location: '{line} 行目、{column} 列目',
     title: '修正案の確認',
     scope: '許可すると、このアカウントの MCP キーで 1 時間、CLI からこの作品の本文と提案を読み、修正案を送信できます。選択した修正を適用すると残りは破棄されます。',
     enable: '1 時間許可',

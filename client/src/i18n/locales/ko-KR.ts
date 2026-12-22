@@ -21,6 +21,10 @@ const koKR = {
     offline: '서버 주소와 연결 상태를 확인하세요.',
   },
   reviewDesk: {
+    undoSource: '되돌리기 제안',
+    written: '총 {total}건 중 {count}건을 반영했습니다. 나머지는 원문을 유지합니다.',
+    selectGroup: '이 그룹의 본문 수정 전체 선택',
+    location: '{line}행 {column}열',
     title: '수정안 검토',
     scope: '허용하면 한 시간 동안 이 계정의 MCP 키로 CLI에서 이 작품의 본문과 제안을 읽고 수정안을 제출할 수 있습니다. 선택한 수정을 적용하면 나머지는 폐기됩니다.',
     enable: '한 시간 허용',

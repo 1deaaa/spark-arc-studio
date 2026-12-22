@@ -94,3 +94,48 @@ def test_recreated_project_rejects_old_access_and_decisions(draft, tmp_path):
     with pytest.raises(changes.ChangeConflict):
         book.authorize(True)
     assert path.read_text(encoding="utf-8") == "新项目正文"
+
+
+def test_reverse_repeated_lines_after_partial_out_of_order_approval(draft):
+    book, proposal, path = draft
+    path.write_text("# 开头\n[灯塔]\n🌧\n好\n不同意\n不行\n待定", encoding="utf-8")
+    proposal["base"] = book.external("inspect", path=path.name)["revision"]
+    proposal["edits"] = [dict(search=text, replacement="好") for text in ("不行", "待定", "不同意")]
+    item = book.external("propose", input=proposal, request_id="repeat", dry_run=False)
+
+    def decide(item, action, selected):
+        return book.decide(Decision(request_id=item["request_id"], digest=item["digest"],
+                                    action=action, selected=selected))
+
+    saved = decide(item, "apply", [0, 2])
+    before = changes.read_text_snapshot(str(path))
+    assert before.content.endswith("好\n好\n好\n待定")
+    reverse = decide(saved, "reverse", [])
+    assert reverse["status"] == "pending"
+    assert changes.read_text_snapshot(str(path)) == before
+    assert [p["line"] for p in reverse["locations"]] == [6, 5]
+    partial = decide(reverse, "apply", [0])
+    assert changes.read_text_snapshot(str(path)).content.endswith("好\n好\n不行\n待定")
+    redo = decide(partial, "reverse", [])
+    decide(redo, "apply", [0])
+    assert changes.read_text_snapshot(str(path)).content == before.content
+
+
+def test_anchored_proposal_cannot_fall_back_or_shift_target(draft):
+    book, proposal, path = draft
+    path.write_text("# 序幕\n[旁白]\n好好", encoding="utf-8")
+    snapshot = book.external("inspect", path=path.name)
+    proposal["base"] = snapshot["revision"]
+    proposal["edits"] = [dict(search="好", replacement="行", offset=0)]
+    with pytest.raises(ValueError):
+        book.external("propose", request_id="exact", input=proposal, dry_run=True)
+    proposal["edits"][0]["offset"] = snapshot["content"].rindex("好")
+    preview = book.external("propose", request_id="exact", input=proposal, dry_run=True)
+    assert preview["locations"] == [{"line": 3, "column": 2}]
+    assert not book.inbox()["items"]
+    item = book.external("propose", request_id="exact", input=proposal, dry_run=False)
+    proposal["edits"][0]["offset"] -= 1
+    with pytest.raises(changes.ChangeConflict):
+        book.external("propose", request_id="exact", input=proposal, dry_run=False)
+    book.decide(Decision(request_id="exact", digest=item["digest"], action="apply", selected=[0]))
+    assert path.read_text(encoding="utf-8").endswith("好行")

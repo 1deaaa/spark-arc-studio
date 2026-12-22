@@ -14,12 +14,27 @@
       <p v-else-if="inbox?.total === 0">{{ t('reviewDesk.empty') }}</p>
       <article v-for="item in inbox?.items" :key="item.digest + item.request_id">
         <strong>{{ item.proposal.path }}</strong>
-        <p>{{ item.request_id }} · {{ t(`reviewDesk.${item.status}`) }}</p>
+        <p>
+          {{ item.source === 'reverse' ? t('reviewDesk.undoSource') : 'CLI' }}
+          · {{ item.request_id }} · {{ t(`reviewDesk.${item.status}`) }}
+        </p>
+        <p v-if="item.status === 'committed'">
+          {{ t('reviewDesk.written', { count: item.selected?.length ?? 0, total: item.proposal.edits.length }) }}
+        </p>
+        <label v-if="item.status === 'pending' && item.proposal.edits.length > 1">
+          <input type="checkbox" :disabled="busy" :checked="selection[item.request_id]?.length === item.proposal.edits.length"
+            :indeterminate="!!selection[item.request_id]?.length && selection[item.request_id].length < item.proposal.edits.length"
+            @change="selectGroup(item, $event)">
+          {{ t('reviewDesk.selectGroup') }}
+        </label>
         <label v-for="(edit, i) in item.proposal.edits" :key="i">
           <input v-if="item.status === 'pending'" v-model="selection[item.request_id]" type="checkbox"
             :value="i" :disabled="busy">
           <span v-else>{{ item.selected?.includes(i) ? '✓' : '–' }}</span>
-          <span><del>{{ edit.search }}</del><ins>{{ edit.replacement }}</ins></span>
+          <span>
+            <small v-if="item.locations?.[i]">{{ t('reviewDesk.location', item.locations[i]) }}</small>
+            <del>{{ edit.search }}</del><ins>{{ edit.replacement }}</ins>
+          </span>
         </label>
         <n-space v-if="item.status === 'pending'">
           <n-button type="primary" :disabled="busy || !selection[item.request_id]?.length"
@@ -91,6 +106,11 @@ async function run(operation?: (project: string) => Promise<unknown>, target = p
   } finally {
     if (id === generation) busy.value = false;
   }
+}
+
+function selectGroup(item: ChangeItem, event: Event) {
+  selection.value[item.request_id] = (event.target as HTMLInputElement).checked
+    ? item.proposal.edits.map((_, index) => index) : [];
 }
 
 function review(item: ChangeItem, action: ReviewAction) {
