@@ -11,6 +11,7 @@ import platform
 import shutil
 import subprocess
 import tarfile
+import tempfile
 import threading
 import time
 import urllib.request
@@ -156,6 +157,15 @@ def restore_local_embedding_service_from_settings() -> bool:
     return start_local_embedding_service_background()
 
 
+class _StartupCancelled(Exception):
+    """停止请求到达后，终止本次准备，不切换镜像重试。"""
+
+
+def _check_cancel(cancel_event: threading.Event | None) -> None:
+    if cancel_event is not None and cancel_event.is_set():
+        raise _StartupCancelled
+
+
 def _download_file_with_progress(
     url_candidates: list[str],
     target: Path,
@@ -164,35 +174,42 @@ def _download_file_with_progress(
     message: str,
     progress_start: int,
     progress_span: int,
+    min_bytes: int = 1,
+    cancel_event: threading.Event | None = None,
 ) -> None:
     """按候选 URL 流式下载文件，并把字节进度回写到启动态。"""
     if not url_candidates:
         raise RuntimeError("没有可用的下载地址")
 
     target.parent.mkdir(parents=True, exist_ok=True)
-    temp_path = target.with_name(f"{target.name}.download")
     last_error: Exception | None = None
 
     for url in url_candidates:
         try:
-            if temp_path.exists():
-                temp_path.unlink()
-
+            _check_cancel(cancel_event)
             _set_startup_state(phase, message, progress=progress_start)
-            with requests.get(
+            with tempfile.TemporaryDirectory(dir=target.parent, prefix=".download-") as staging, requests.get(
                 url,
-                headers={"User-Agent": "SparkArc-local-embedding"},
+                headers={"User-Agent": "SparkArc-local-embedding", "Accept-Encoding": "identity"},
                 stream=True,
                 timeout=(10, 120),
             ) as response:
                 response.raise_for_status()
-                total_bytes = int(response.headers.get("content-length") or 0)
+                _check_cancel(cancel_event)
+                if response.status_code != 200:
+                    raise RuntimeError("服务未返回完整文件")
+                # iter_content 可能自动解压，编码后的长度不能与落盘字节数比较。
+                encoded = response.headers.get("content-encoding", "identity").lower() != "identity"
+                expected = None if encoded else response.headers.get("content-length")
+                total_bytes = int(expected) if expected is not None else 0
+                temp_path = Path(staging) / target.name
                 downloaded_bytes = 0
                 last_progress = progress_start - 1
                 last_update_at = 0.0
 
                 with open(temp_path, "wb") as file_handle:
                     for chunk in response.iter_content(chunk_size=1024 * 1024):
+                        _check_cancel(cancel_event)
                         if not chunk:
                             continue
                         file_handle.write(chunk)
@@ -216,15 +233,16 @@ def _download_file_with_progress(
                             last_progress = progress_value
                             last_update_at = now
 
-            if temp_path.exists():
-                if target.exists():
-                    target.unlink()
+                _check_cancel(cancel_event)
+                if downloaded_bytes < min_bytes or (expected is not None and downloaded_bytes != total_bytes):
+                    raise RuntimeError("下载文件长度不符")
                 temp_path.replace(target)
             return
+        except _StartupCancelled:
+            raise
         except Exception as exc:
+            _check_cancel(cancel_event)
             last_error = exc
-            if temp_path.exists():
-                temp_path.unlink(missing_ok=True)
 
     raise RuntimeError(f"下载失败：{last_error}") from last_error
 
@@ -309,7 +327,7 @@ def resolve_model_path() -> Path:
     return get_default_model_path()
 
 
-def ensure_local_model_available() -> Path:
+def ensure_local_model_available(*, cancel_event: threading.Event | None = None) -> Path:
     """确保本地 Qwen3 Embedding 0.6B Q8 GGUF 文件存在，不存在则下载。"""
     target = resolve_model_path()
     if target.is_file() and target.stat().st_size >= QWEN3_GGUF_MIN_BYTES:
@@ -332,6 +350,8 @@ def ensure_local_model_available() -> Path:
         message="正在下载本地嵌入模型",
         progress_start=10,
         progress_span=30,
+        min_bytes=QWEN3_GGUF_MIN_BYTES,
+        cancel_event=cancel_event,
     )
     if not target.is_file() or target.stat().st_size < QWEN3_GGUF_MIN_BYTES:
         raise RuntimeError(f"本地嵌入模型下载不完整：{target}")
@@ -440,7 +460,7 @@ def _extract_archive(archive_path: Path, extract_dir: Path, archive_type: str) -
     raise RuntimeError(f"不支持的 llama.cpp 压缩包格式：{archive_type}")
 
 
-def ensure_llama_server_available() -> Path:
+def ensure_llama_server_available(*, cancel_event: threading.Event | None = None) -> Path:
     """确保 llama-server 可执行文件可用，优先复用项目 .runtime 缓存。"""
     cached = _find_cached_llama_server()
     if cached is not None:
@@ -472,14 +492,19 @@ def ensure_llama_server_available() -> Path:
                     message="正在准备 llama.cpp 本地服务",
                     progress_start=45,
                     progress_span=15,
+                    cancel_event=cancel_event,
                 )
 
+            _check_cancel(cancel_event)
             _extract_archive(archive_path, extract_dir, asset.archive_type)
             cached = _find_cached_llama_server()
             if cached is not None:
                 _set_startup_state("server_ready", "llama.cpp 本地服务已就绪", progress=60)
                 return cached
+        except _StartupCancelled:
+            raise
         except Exception as exc:
+            _check_cancel(cancel_event)
             errors.append(f"{asset.name}: {exc}")
 
     raise RuntimeError("无法准备 llama-server：" + "；".join(errors))
@@ -489,7 +514,7 @@ def _base_endpoint(path: str) -> str:
     return LOCAL_EMBEDDING_BASE_URL.rstrip("/") + path
 
 
-def resolve_server_executable() -> str:
+def resolve_server_executable(*, cancel_event: threading.Event | None = None) -> str:
     """解析 llama-server 可执行文件，兼容 Windows、Linux 与 Docker。"""
     executable = LOCAL_EMBEDDING_SERVER_EXE.strip() or "llama-server"
     candidate = Path(executable).expanduser()
@@ -500,7 +525,7 @@ def resolve_server_executable() -> str:
     resolved = shutil.which(executable)
     if resolved:
         return resolved
-    return str(ensure_llama_server_available())
+    return str(ensure_llama_server_available(cancel_event=cancel_event))
 
 
 def is_local_embedding_alive(timeout: float = 2.0, *, ttl: float = 2.0) -> bool:
@@ -568,7 +593,9 @@ def _format_startup_failure(process: subprocess.Popen | None, log_path: Path) ->
     return "\n".join(details)
 
 
-def _build_command_for_model(model_path: Path, *, validate_executable: bool = True) -> list[str]:
+def _build_command_for_model(
+    model_path: Path, *, validate_executable: bool = True, cancel_event: threading.Event | None = None,
+) -> list[str]:
     """基于给定模型路径构造 llama.cpp embedding 服务命令。"""
 
     host = "127.0.0.1"
@@ -578,7 +605,7 @@ def _build_command_for_model(model_path: Path, *, validate_executable: bool = Tr
         if ":" in tail:
             host, port = tail.rsplit(":", 1)
 
-    executable = resolve_server_executable() if validate_executable else (
+    executable = resolve_server_executable(cancel_event=cancel_event) if validate_executable else (
         str(_find_cached_llama_server() or (shutil.which(LOCAL_EMBEDDING_SERVER_EXE.strip() or "llama-server") or (LOCAL_EMBEDDING_SERVER_EXE.strip() or "llama-server")))
     )
     command = [
@@ -606,9 +633,11 @@ def _build_command_for_model(model_path: Path, *, validate_executable: bool = Tr
     return command
 
 
-def build_local_embedding_command() -> list[str]:
+def build_local_embedding_command(*, cancel_event: threading.Event | None = None) -> list[str]:
     """构造推荐的 llama.cpp 本地 embedding 服务命令，并确保模型已存在。"""
-    return _build_command_for_model(ensure_local_model_available(), validate_executable=True)
+    model = ensure_local_model_available(cancel_event=cancel_event)
+    _check_cancel(cancel_event)
+    return _build_command_for_model(model, cancel_event=cancel_event)
 
 
 def preview_local_embedding_command() -> list[str]:
@@ -663,7 +692,8 @@ def start_local_embedding_service(
             return get_local_embedding_status()
 
         started_process: subprocess.Popen | None = None
-        command = build_local_embedding_command()
+        command = build_local_embedding_command(cancel_event=cancel_event)
+        _check_cancel(cancel_event)
         log_path = get_llama_cpp_log_path()
         log_path.parent.mkdir(parents=True, exist_ok=True)
         log_handle = open(log_path, "ab")
@@ -723,6 +753,9 @@ def start_local_embedding_service(
             )
             status = get_local_embedding_status()
         return status
+    except _StartupCancelled:
+        _set_startup_state("idle", "本地嵌入服务已停止", progress=0, error="")
+        return get_local_embedding_status()
     except Exception as exc:
         _set_startup_state("error", "本地嵌入服务启动失败", progress=100, error=str(exc))
         raise

@@ -5,6 +5,8 @@ import subprocess
 import threading
 from pathlib import Path
 
+import pytest
+
 from agents.routes import semantic_search_routes as routes
 from agents.vector_index import local_embedding
 from core.runtime_cache import configure_runtime_cache_environment, get_runtime_cache_dir
@@ -120,7 +122,7 @@ def test_start_local_embedding_does_not_hold_state_lock_while_building_command(m
     def fake_alive(*args, **kwargs):
         return False
 
-    def fake_build_command():
+    def fake_build_command(*, cancel_event):
         local_embedding._set_startup_state("downloading_model", "正在下载本地嵌入模型", progress=23)
         observed_progress.append(local_embedding._get_startup_state()["progress"])
         return ["llama-server", "--embedding"]
@@ -190,7 +192,7 @@ def test_start_local_embedding_reports_llama_server_log_tail(monkeypatch, tmp_pa
 
     monkeypatch.setattr(local_embedding, "_process", None)
     monkeypatch.setattr(local_embedding, "is_local_embedding_alive", fake_alive)
-    monkeypatch.setattr(local_embedding, "build_local_embedding_command", lambda: ["llama-server", "--embedding"])
+    monkeypatch.setattr(local_embedding, "build_local_embedding_command", lambda *, cancel_event: ["llama-server", "--embedding"])
     monkeypatch.setattr(local_embedding, "get_llama_cpp_log_path", lambda: log_path)
     monkeypatch.setattr(subprocess, "Popen", fake_popen)
 
@@ -228,7 +230,7 @@ def test_stopped_startup_process_does_not_overwrite_idle_state(monkeypatch) -> N
 
     monkeypatch.setattr(local_embedding, "_process", None)
     monkeypatch.setattr(local_embedding, "is_local_embedding_alive", lambda *args, **kwargs: False)
-    monkeypatch.setattr(local_embedding, "build_local_embedding_command", lambda: ["llama-server", "--embedding"])
+    monkeypatch.setattr(local_embedding, "build_local_embedding_command", lambda *, cancel_event: ["llama-server", "--embedding"])
     monkeypatch.setattr(subprocess, "Popen", lambda *args, **kwargs: process)
     monkeypatch.setattr(local_embedding, "get_local_embedding_status", fake_status)
 
@@ -274,3 +276,119 @@ def test_stop_local_embedding_clears_previous_startup_error(monkeypatch) -> None
     assert status["startup"]["phase"] == "idle"
     assert status["startup"]["progress"] == 0
     assert status["startup"]["error"] == ""
+
+
+@pytest.mark.parametrize("failure", ["short", "empty", "stream", "replace", "partial", "size"])
+def test_interrupted_download_preserves_previous_file(monkeypatch, tmp_path, failure):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    target = tmp_path / "model.gguf"
+    target.write_bytes(b"previous")
+    monkeypatch.setattr(local_embedding, "_set_startup_state", lambda *a, **kw: None)
+
+    def chunks(chunk_size):
+        if failure == "empty":
+            return
+        yield b"new"
+        if failure == "stream":
+            raise OSError("下载中断")
+
+    response = SimpleNamespace(
+        headers={"content-length": "10"} if failure == "short" else {},
+        status_code=206 if failure == "partial" else 200,
+        raise_for_status=lambda: None, iter_content=chunks,
+    )
+    monkeypatch.setattr(local_embedding.requests, "get", lambda *args, **kwargs: nullcontext(response))
+    if failure == "replace":
+        def fail_replace(self, dest):
+            assert dest.read_bytes() == b"previous"
+            raise PermissionError("文件占用")
+        monkeypatch.setattr(Path, "replace", fail_replace)
+    with pytest.raises(RuntimeError, match="下载失败"):
+        local_embedding._download_file_with_progress(
+            ["mock"], target, phase="downloading_model", message="下载", progress_start=0, progress_span=40,
+            min_bytes=5 if failure == "size" else 1,
+        )
+    assert list(tmp_path.iterdir()) == [target]
+    assert target.read_bytes() == b"previous"
+
+
+def test_stop_during_model_download_skips_fallback_and_allows_retry(monkeypatch, tmp_path):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    target = tmp_path / "model.gguf"
+    target.write_bytes(b"old")
+    event = threading.Event()
+    calls = []
+    monkeypatch.setattr(local_embedding, "_process", None)
+    monkeypatch.setattr(local_embedding, "_background_startup_cancel", event)
+    monkeypatch.setattr(local_embedding, "QWEN3_GGUF_MIN_BYTES", 6)
+    monkeypatch.setattr(local_embedding, "resolve_model_path", lambda: target)
+    monkeypatch.setattr(local_embedding, "_hf_endpoint", lambda: "mirror")
+    monkeypatch.setattr(local_embedding, "_build_hf_file_url", lambda *a, endpoint="origin": endpoint)
+    monkeypatch.setattr(local_embedding, "is_local_embedding_alive", lambda **kwargs: False)
+    monkeypatch.setattr(local_embedding, "get_local_embedding_status", local_embedding._get_startup_state)
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **kw: pytest.fail("取消后不得启动进程"))
+
+    def chunks(chunk_size):
+        yield b"new"
+        if len(calls) == 1:
+            local_embedding.stop_local_embedding_service()
+        yield b"123"
+
+    def get(url, **kwargs):
+        calls.append(url)
+        return nullcontext(SimpleNamespace(
+            headers={"content-length": "6"}, status_code=200, raise_for_status=lambda: None, iter_content=chunks,
+        ))
+
+    monkeypatch.setattr(local_embedding.requests, "get", get)
+    result = local_embedding.start_local_embedding_service(cancel_event=event)
+    assert result["phase"] == "idle" and not result["error"]
+    assert calls == ["mirror"] and target.read_bytes() == b"old"
+    assert list(tmp_path.iterdir()) == [target]
+    assert local_embedding.ensure_local_model_available().read_bytes() == b"new123"
+    assert calls == ["mirror", "mirror"]
+
+
+def test_loopback_truncated_download_can_retry_without_losing_cache(monkeypatch, tmp_path):
+    """用本机短响应验证实际 HTTP 客户端的断流行为，不访问上游。"""
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", "6")
+            self.end_headers()
+            self.wfile.write(b"abc" if self.path == "/short" else b"abcdef")
+
+        def log_message(self, *args):
+            pass
+
+    target = tmp_path / "artifact"
+    target.write_bytes(b"existing")
+    monkeypatch.setattr(local_embedding, "_set_startup_state", lambda *a, **kw: None)
+    with HTTPServer(("127.0.0.1", 0), Handler) as server, local_embedding.requests.Session() as session:
+        session.trust_env = False
+        monkeypatch.setattr(local_embedding.requests, "get", session.get)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        url = f"http://127.0.0.1:{server.server_port}"
+
+        def download(path):
+            local_embedding._download_file_with_progress(
+                [url + path], target, phase="downloading_server", message="下载", progress_start=0, progress_span=40,
+            )
+
+        try:
+            with pytest.raises(RuntimeError, match="下载失败"):
+                download("/short")
+            assert target.read_bytes() == b"existing"
+            assert list(tmp_path.iterdir()) == [target]
+            download("/full")
+            assert target.read_bytes() == b"abcdef"
+        finally:
+            server.shutdown()
+            thread.join(timeout=3)
