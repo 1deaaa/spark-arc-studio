@@ -1,10 +1,11 @@
-type ReceiptKind = 'committed' | 'partial' | 'write_reported' | 'background_started';
+type ReceiptKind = 'review_pending' | 'committed' | 'partial' | 'write_reported' | 'background_started';
 
 export type DeliveryReceipt = {
   kind: ReceiptKind;
   versions: string[];
   writes: string[];
   children: string[];
+  proposals: string[];
 };
 
 function list(items: unknown, key: string) {
@@ -17,10 +18,12 @@ export function deliveryReceipt(metadata: Record<string, any> | undefined): Deli
   const delivery = metadata?.delivery;
   if (!delivery || !['completed', 'error', 'cancelled'].includes(metadata?.stream_status)) return null;
   const { kind } = delivery;
-  if (!['committed', 'partial', 'write_reported', 'background_started'].includes(kind)) return null;
+  if (!['review_pending', 'committed', 'partial', 'write_reported', 'background_started'].includes(kind)) return null;
   const versions = list(delivery.versions, 'revision').filter(value => /^[0-9a-f]{64}$/.test(value));
   const writes = list(delivery.writes, 'tool_name');
   const children = list(delivery.children, 'runId');
   if (kind === 'committed' && !versions.length) return null;
-  return { kind, versions, writes, children };
+  const proposals = list(delivery.proposals, 'request_id').filter(id => /^native-[a-f0-9]{32}$/.test(id));
+  if (kind === 'review_pending' && !proposals.length) return null;
+  return { kind, versions, writes, children, proposals };
 }

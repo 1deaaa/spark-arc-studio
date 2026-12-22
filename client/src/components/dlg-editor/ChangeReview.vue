@@ -60,10 +60,10 @@
           {{ t('reviewDesk.selectNamed', { name }) }}
         </n-button>
       </n-space>
-      <article v-for="item in inbox?.items" :key="item.digest + item.request_id">
+      <article v-for="item in displayedItems" :class="{ focused: item.request_id === focusId }" :key="item.digest + item.request_id">
         <strong>{{ item.proposal.path }}</strong>
         <p>
-          {{ item.source === 'author' ? t('routeReplay.author') : item.source === 'reverse' ? t('reviewDesk.undoSource') : item.source.toUpperCase() }}
+          {{ sourceLabel(item.source) }}
           · {{ item.request_id }} · {{ t(`reviewDesk.${item.status}`) }}
         </p>
         <p v-if="item.proposal.group">{{ t('reviewDesk.group') }} · {{ item.proposal.group }}</p>
@@ -229,15 +229,40 @@ watch(() => props.project, () => {
   inbox.value = undefined;
 });
 
-defineExpose({ open });
+const focusId = ref('');
+const displayedItems = computed(() => {
+  const items = inbox.value?.items ?? [];
+  const target = items.find(item => item.request_id === focusId.value);
+  return target ? [target, ...items.filter(item => item !== target)] : items;
+});
+
+function sourceLabel(source: ChangeItem['source']) {
+  if (source === 'author') return t('routeReplay.author');
+  if (source === 'native') return t('reviewDesk.native');
+  if (source === 'reverse') return t('reviewDesk.undoSource');
+  return source.toUpperCase();
+}
+
+defineExpose({ open, openProposal });
+
+function openProposal(key: string) {
+  if (!props.project || busy.value) return;
+  focusId.value = key;
+  inbox.value = undefined;
+  summary.value = [];
+  selection.value = Object.create(null);
+  visible.value = true;
+  void run(undefined, 1, undefined, key);
+}
 
 function open() {
   if (!props.project || busy.value) return;
+  focusId.value = '';
   visible.value = true;
   void run();
 }
 
-async function run(operation?: (project: string) => Promise<unknown>, target = page.value, onConflict?: ChangeItem) {
+async function run(operation?: (project: string) => Promise<unknown>, target = page.value, onConflict?: ChangeItem, locate = '') {
   if (busy.value) return;
   const id = ++generation;
   const project = props.project;
@@ -252,7 +277,17 @@ async function run(operation?: (project: string) => Promise<unknown>, target = p
     if (id !== generation) return;
     const previous = chosen.value;
     const tracked = [...new Set([...previous.map(item => item.request_id), ...summary.value.map(row => row.request_id)])];
-    const data = await getInbox(project, target, tracked.slice(0, batchLimit));
+    let data = await getInbox(project, target, locate ? [locate] : tracked.slice(0, batchLimit));
+    if (id !== generation) return;
+    const location = locate && data.pages?.[locate];
+    if (location && location !== target) {
+      target = location;
+      data = await getInbox(project, target);
+    }
+    if (locate && !data.items.some(item => item.request_id === locate && item.source === 'native')) {
+      if (id === generation) error.value = t('reviewDesk.unavailable');
+      return;
+    }
     if (id !== generation) return;
     page.value = target;
     selection.value = restoreSelection(data, previous, selection.value);
@@ -360,6 +395,7 @@ textarea { display: block; width: 100%; box-sizing: border-box; }
 .selection-head, .selection-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
 .selection-row { margin-top: 8px; }
 .selection-panel [role=alert] { border-inline-start: 2px solid #df9034; padding-inline-start: 10px; }
+article.focused { border-inline-start: 3px solid var(--spark-primary); padding-inline-start: 12px; }
 article { margin-top: 20px; border-top: 1px solid var(--spark-border); padding-top: 16px; }
 label { display: flex; align-items: start; gap: 10px; margin-bottom: 12px; }
 del, ins { display: block; white-space: pre-wrap; padding: 5px 10px; }

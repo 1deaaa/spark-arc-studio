@@ -85,7 +85,7 @@
               <pre class="chat-json">{{ formatObject(seg.content) }}</pre>
             </div>
           </template>
-          <DeliveryReceipt :metadata="m.metadata" />
+          <DeliveryReceipt :metadata="m.metadata" @review="openReview" />
           <!-- 助手操作按钮（始终在最后，发送时隐藏；纯上下文压缩通知不显示） -->
           <div v-if="!sending && segments.some(s => s.type !== 'context_compaction' && s.type !== 'context_compaction_summary')" class="bubble-actions bubble-actions-assistant">
             <div class="bubble-action-buttons">
@@ -277,6 +277,7 @@
       </div>
     </div>
     </div>
+    <component v-if="reviewPanel" :is="reviewPanel" ref="reviewRef" dialog-only :project="reviewProject" />
   </div>
 </template>
 
@@ -286,7 +287,8 @@
  * 从 GlobalChatFloat.vue 提取的桌面端/移动端共用消息渲染模板
  * 模板和对应的 scoped CSS 一同搬运，确保样式完整
  */
-import { computed, ref, type PropType } from 'vue';
+import { useProjectStore } from '@/components/stores/projectStore';
+import { computed, nextTick, shallowRef, ref, type PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NButton, NInput, NPopover, NTooltip, useMessage } from 'naive-ui';
 import MarkdownRenderer from '@/components/share/MarkdownRenderer.vue';
@@ -311,6 +313,24 @@ import {
 } from './message/render';
 
 const { t } = useI18n();
+type ReviewPanel = typeof import('@/components/dlg-editor/ChangeReview.vue')['default'];
+const reviewPanel = shallowRef<ReviewPanel>();
+const reviewRef = ref<InstanceType<ReviewPanel>>();
+const reviewProject = computed(() => useProjectStore().currentProject || '');
+
+async function openReview(id: string) {
+  const project = reviewProject.value;
+  if (!project) return message.warning(t('reviewDesk.unavailable'));
+  try {
+    reviewPanel.value ??= (await import('@/components/dlg-editor/ChangeReview.vue')).default;
+  } catch {
+    message.error(t('reviewDesk.unavailable'));
+    return;
+  }
+  await nextTick();
+  if (project === reviewProject.value) reviewRef.value?.openProposal(id);
+}
+
 const DEFERRED_MARKDOWN_CHAR_THRESHOLD = 6000;
 
 const props = defineProps({

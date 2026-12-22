@@ -5,7 +5,7 @@ export type ChangeItem = {
   request_id: string;
   digest: string;
   status: 'pending' | 'committed' | 'conflict' | 'rejected' | 'verify';
-  source: Channel | 'reverse' | 'author';
+  source: Channel | 'reverse' | 'author' | 'native';
   revision?: string;
   has_backup?: boolean;
   impact?: {

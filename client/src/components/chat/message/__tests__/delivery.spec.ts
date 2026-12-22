@@ -24,3 +24,17 @@ it('已收到交付结果时保留同任务回执，不把正在运行的快照�
   const other = { ...running, metadata: { ...running.metadata, task_id: 'other' } };
   expect(reconcileSessionHistory([other], null, [local])[0].metadata.stream_status).toBe('running');
 });
+
+it('仅凭合法提案编号进入审阅，不显示提交版本', async () => {
+  const id = 'native-' + 'b'.repeat(32);
+  const metadata = { stream_status: 'completed', delivery: {
+    kind: 'review_pending', proposals: [{ request_id: id }, { request_id: '无效编号' }],
+  } };
+  const view = mount(DeliveryReceipt, { props: { metadata } });
+  expect(view.text()).toContain('delivery.review_pending');
+  expect(view.findAll('button')).toHaveLength(1);
+  await view.get('button').trigger('click');
+  expect(view.emitted('review')).toEqual([[id]]);
+  expect(view.text()).not.toContain('delivery.version');
+  view.unmount();
+});

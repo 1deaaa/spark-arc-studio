@@ -119,6 +119,7 @@ const jaJP = {
     stale: '原稿が変更されたか位置を特定できません。更新して再検索してください。',
   },
   reviewDesk: {
+    native: '内蔵ディレクター',
     duplicate: '「{path}」の提案は一度に一件だけ選択できます。',
     selectionCount: '全ページの選択数 {count} / {limit} 件',
     clear: '選択解除',
@@ -220,6 +221,7 @@ const jaJP = {
   delivery: {
     committed: "原稿の保存版を確認",
     partial: "タスク未完了・実行済みの操作を確認",
+    review_pending: '修正案を提出しました。作者の確認待ちです',
     write_reported: "ツールが書き込みを報告・版情報なし",
     background_started: "バックグラウンド処理を開始・結果待ち",
     version: "原稿の版",
@@ -1630,6 +1632,8 @@ const jaJP = {
         reorderChapters: 'ストーリーグループのディレクトリを並べ替え',
         reorderScenes: '本文ファイルを並べ替え',
         organizeScenesToChapter: '本文ファイルをストーリーグループに整理',
+        findReviewText: '原文を特定',
+        submitReview: '修正案を提出',
         patchScript: '本文を部分更新',
         listChapters: '章構成を確認',
         readChapterScene: '章本文を読む',
@@ -2452,6 +2456,8 @@ const jaJP = {
       reorderChapters: 'ストーリーグループのディレクトリを並べ替え中...',
       reorderScenes: '本文ファイルを並べ替え中...',
       organizeScenesToChapter: '本文ファイルをストーリーグループに整理中...',
+      findReviewText: '原文を特定中…',
+      submitReview: '修正案を提出中…',
       patchScript: '本文を部分更新中...',
       readProjectStoryTags: 'プロジェクトテーマ設定を確認中...',
       storyMemoryTool: 'ストーリーメモリを確認中...',

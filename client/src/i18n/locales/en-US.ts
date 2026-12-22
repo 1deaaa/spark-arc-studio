@@ -119,6 +119,7 @@ const enUS = {
     stale: 'The text changed or could not be located. Refresh and search again.',
   },
   reviewDesk: {
+    native: 'Built-in director',
     duplicate: 'Select just one proposal for {path} per batch.',
     selectionCount: 'Selected across pages · {count} / {limit}',
     clear: 'Clear selection',
@@ -220,6 +221,7 @@ const enUS = {
   delivery: {
     committed: "Manuscript revision confirmed",
     partial: "Task incomplete · review recorded actions",
+    review_pending: 'Edits submitted for author review',
     write_reported: "Tool reported a write without a revision",
     background_started: "Background task started · result pending",
     version: "Manuscript revision",
@@ -1630,6 +1632,8 @@ const enUS = {
         reorderChapters: 'Reorder story group directories',
         reorderScenes: 'Reorder story files',
         organizeScenesToChapter: 'Organize story files into a group',
+        findReviewText: 'Locate source text',
+        submitReview: 'Submit suggested edits',
         patchScript: 'Patch script',
         listChapters: 'Inspect chapter structure',
         readChapterScene: 'Read chapter content',
@@ -2452,6 +2456,8 @@ const enUS = {
       reorderChapters: 'Reordering story group directories...',
       reorderScenes: 'Reordering story files...',
       organizeScenesToChapter: 'Organizing story files into a group...',
+      findReviewText: 'Locating source text…',
+      submitReview: 'Submitting suggested edits…',
       patchScript: 'Patching script...',
       readProjectStoryTags: 'Reading project story tags...',
       storyMemoryTool: 'Querying story memory...',

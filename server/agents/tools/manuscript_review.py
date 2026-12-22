@@ -10,6 +10,13 @@ from story.change_impact import find_change_targets
 from story.changes import ChangeBook, ChangeConflict
 
 
+def _review_context() -> tuple[str, str]:
+    # 通讯层按工具名分派，执行时仍须核对本次调用者。
+    if ToolExecutionContext.get_agent_id() != "agent_director":
+        raise PermissionError("改稿审阅需要导演上下文")
+    return ToolExecutionContext.get_context()
+
+
 class FindTargets(BaseModel):
     model_config = ConfigDict(extra="forbid")
     path: str = Field(min_length=1, max_length=512, description="当前项目的正文相对路径，含 .arc 或 .md")
@@ -20,8 +27,8 @@ class FindTargets(BaseModel):
 @tool(args_schema=FindTargets)
 def find_review_text(path: str, search: str, start: int = 0) -> str:
     """查找准备送审的原句，返回版本 base、附近文字和精确 offset。重复句按上下文区分。"""
-    user, project = ToolExecutionContext.get_context()
     try:
+        user, project = _review_context()
         return json.dumps(find_change_targets(user, project, path, search, start), ensure_ascii=False)
     except (ValueError, LookupError, OSError):
         return "执行失败：请核对稿件路径、原句和文件状态。"
@@ -31,8 +38,8 @@ def find_review_text(path: str, search: str, start: int = 0) -> str:
 def submit_manuscript_review(path: str, base: str, edits: list[Edit], group: str | None = None,
                              requires: list[str] | None = None) -> str:
     """仅提交小说或对白修改供作者审阅，不改原稿。使用 find_review_text 的 path、base 和各处 search、offset，填写单行 replacement。"""
-    user, project = ToolExecutionContext.get_context()
     try:
+        user, project = _review_context()
         proposal = Proposal(path=path, base=base, edits=edits, group=group, requires=requires)
         item = ChangeBook(user, project).propose_native(proposal)
     except ChangeConflict:

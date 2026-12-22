@@ -8,7 +8,7 @@ from agents.agent_tools import find_review_text, submit_manuscript_review, get_t
 from agents.task_delivery import TaskDelivery
 from agents.tools.registry import CONTENT_WRITE_TOOL_NAMES, MCP_EXPOSED_QUERY_TOOL_NAMES
 from agents.tools.stream_events import build_tool_stream_event, is_tool_result_failure
-from core.request_context import current_project_name, current_user_id
+from core.request_context import current_agent_id, current_project_name, current_user_id
 from core.utils import ensure_project_directory
 from story.change_contract import Decision
 from story.changes import ChangeBook
@@ -17,6 +17,7 @@ from story.changes import ChangeBook
 @pytest.fixture
 def author(monkeypatch, tmp_path):
     monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    agent = current_agent_id.set("agent_director")
     user = current_user_id.set("7")
     project = current_project_name.set("海")
     try:
@@ -26,6 +27,7 @@ def author(monkeypatch, tmp_path):
     finally:
         current_project_name.reset(project)
         current_user_id.reset(user)
+        current_agent_id.reset(agent)
 
 
 def test_director_proposal_and_receipt(author):
@@ -45,6 +47,13 @@ def test_director_proposal_and_receipt(author):
     assert pos == original.rindex("等我")
     request = {"path": path.name, "base": page["base"],
                "edits": [{"search": "等我", "replacement": "再等一天", "offset": pos}]}
+    agent = current_agent_id.set("agent_critic")
+    try:
+        assert is_tool_result_failure(find_review_text.name, find_review_text.invoke(query))
+        assert is_tool_result_failure(submit_manuscript_review.name, submit_manuscript_review.invoke(request))
+        assert ChangeBook("7", "海").inbox()["total"] == 0
+    finally:
+        current_agent_id.reset(agent)
     response = submit_manuscript_review.invoke(request)
     assert submit_manuscript_review.invoke(request) == response
     book = ChangeBook("7", "海")

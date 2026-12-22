@@ -79,6 +79,21 @@ it('重复台词按位置展示，组内取消一项后仅提交保留项', asyn
   view.unmount();
 });
 
+it('从聊天回执直达对应页，突出准确提案而不自动勾选', async () => {
+  const id = 'native-' + 'b'.repeat(32);
+  const item = { request_id: id, digest: 'd', status: 'pending', source: 'native',
+    proposal: { path: '海.arc', edits: [{ search: '天', replacement: '海' }] } };
+  api.getInbox.mockResolvedValueOnce({ total: 15, items: [], pages: { [id]: 2 } })
+    .mockResolvedValueOnce({ total: 15, items: [{ ...item, request_id: 'other' }, item] });
+  const view = mount(ChangeReview, { props: { project: '海', dialogOnly: true } });
+  view.vm.openProposal(id);
+  await flushPromises();
+  expect(api.getInbox).toHaveBeenLastCalledWith('海', 2);
+  expect(view.findAll('article')[0].text()).toContain(id);
+  expect(view.findAll('input').every(box => !box.element.checked)).toBe(true);
+  view.unmount();
+});
+
 it('同一份正文的不同提案不可跨组批量写入', async () => {
   const items = ['x', 'y'].map(request_id => ({
     request_id, digest: request_id, source: 'cli', status: 'pending',

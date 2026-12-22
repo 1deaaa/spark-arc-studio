@@ -32,6 +32,8 @@ export const TOOL_PRESENTATION_KEY_MAP: Record<string, string> = {
   reorder_chapters: 'reorderChapters',
   reorder_scenes: 'reorderScenes',
   organize_scenes_to_chapter: 'organizeScenesToChapter',
+  find_review_text: 'findReviewText',
+  submit_manuscript_review: 'submitReview',
   patch_script: 'patchScript',
   list_chapters: 'listChapters',
   read_chapter_scene: 'readChapterScene',

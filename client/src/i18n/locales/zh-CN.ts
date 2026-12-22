@@ -119,6 +119,7 @@ const zhCN = {
     stale: '稿件已变化或无法定位，请刷新后重新查找。',
   },
   reviewDesk: {
+    native: '原生导演',
     duplicate: '「{path}」有多份提案，本批只能选择其中一份。',
     selectionCount: '跨页已选 {count} / {limit} 份',
     clear: '清空选择',
@@ -220,6 +221,7 @@ const zhCN = {
   delivery: {
     committed: "已有稿件版本回执",
     partial: "任务未完成，查看已执行的操作",
+    review_pending: '已提交改稿建议，等待作者审阅',
     write_reported: "工具已报告写入，未提供版本",
     background_started: "已启动后台任务，结果待确认",
     version: "稿件版本",
@@ -1628,6 +1630,8 @@ const zhCN = {
         reorderChapters: '重排故事分组目录',
         reorderScenes: '重排正文文件',
         organizeScenesToChapter: '整理正文文件到故事分组',
+        findReviewText: '定位送审原句',
+        submitReview: '提交改稿建议',
         patchScript: '局部更新正文',
         listChapters: '查阅章节结构',
         readChapterScene: '读取章节内容',
@@ -2450,6 +2454,8 @@ const zhCN = {
       reorderChapters: '正在重排故事分组目录...',
       reorderScenes: '正在重排正文文件...',
       organizeScenesToChapter: '正在整理正文文件到故事分组...',
+      findReviewText: '正在定位送审原句…',
+      submitReview: '正在提交改稿建议…',
       patchScript: '正在局部更新正文...',
       readProjectStoryTags: '正在读取项目主题参数...',
       storyMemoryTool: '正在查询故事记忆...',

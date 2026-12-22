@@ -119,6 +119,7 @@ const koKR = {
     stale: '원고가 변경되었거나 위치를 찾을 수 없습니다. 새로 고친 후 다시 검색하세요.',
   },
   reviewDesk: {
+    native: '내장 감독',
     duplicate: '한 번에 {path}의 제안을 하나만 선택하세요.',
     selectionCount: '전체 페이지에서 {count} / {limit}건 선택',
     clear: '선택 해제',
@@ -220,6 +221,7 @@ const koKR = {
   delivery: {
     committed: "원고 버전 확인됨",
     partial: "작업 미완료 · 실행된 작업 보기",
+    review_pending: '수정 제안을 제출했습니다. 작가 검토 대기 중',
     write_reported: "도구에서 쓰기 보고 · 버전 정보 없음",
     background_started: "백그라운드 작업 시작 · 결과 대기 중",
     version: "원고 버전",
@@ -1628,6 +1630,8 @@ const koKR = {
         reorderChapters: '스토리 그룹 디렉터리 순서 변경',
         reorderScenes: '본문 파일 순서 변경',
         organizeScenesToChapter: '본문 파일을 스토리 그룹으로 정리',
+        findReviewText: '원문 찾기',
+        submitReview: '수정 제안 제출',
         patchScript: '본문 일부 개작',
         listChapters: '장/씬 디렉터리 조회',
         readChapterScene: '특정 씬 본문 판독',
@@ -2447,6 +2451,8 @@ const koKR = {
       reorderChapters: '스토리 그룹 디렉터리 순서를 변경하고 있습니다...',
       reorderScenes: '본문 파일 순서를 변경하고 있습니다...',
       organizeScenesToChapter: '본문 파일을 스토리 그룹으로 정리하고 있습니다...',
+      findReviewText: '원문 찾는 중…',
+      submitReview: '수정 제안 제출 중…',
       patchScript: '시나리오 일부 대사/지문을 고쳐 쓰고 있습니다...',
       readProjectStoryTags: '프로젝트 테마 설정을 조회하고 있습니다...',
       storyMemoryTool: '스토리 메모리를 조회하고 있습니다...',
