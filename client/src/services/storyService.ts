@@ -1,3 +1,4 @@
+import { RenamePending } from './renameRecovery';
 import { fetchWithAuth } from './apiClient';
 import { consumeSSEReader, parseSSEEventPayload } from '@/utils/streamingRuntime';
 import type {
@@ -96,9 +97,23 @@ async function fetchSSEAndGetResult<T extends Record<string, unknown>>(url: stri
 // --- 文件与项目操作 ---
 export async function fetchFileTree(projectName: string, format: string | null = null): Promise<StoryFileTreeNode[]> {
   const suffix = format ? `?format=${encodeURIComponent(format)}` : '';
-  const response = await fetchWithAuth(`/api/story-files/${projectName}${suffix}`);
+  const response = await fetchWithAuth('/api/story-files/' + encodeURIComponent(projectName) + suffix);
+  if (response.status === 409 || response.status === 503) {
+    const issue = await response.json();
+    if (issue.error === 'rename_pending') throw new RenamePending(issue.recovery);
+    if (issue.error === 'rename_unavailable') throw new RenamePending(null);
+  }
   if (!response.ok) throw new Error('无法加载文件树');
   return await response.json() as StoryFileTreeNode[];
+}
+
+export async function recoverStoryPaths(project: string, id: string): Promise<'committed' | 'restored'> {
+  const response = await fetchWithAuth('/api/story-files/' + encodeURIComponent(project) + '/recover/' + encodeURIComponent(id),
+    { method: 'POST' });
+  if (!response.ok) throw new Error(String(response.status));
+  const data = await response.json();
+  if (!data.success || !['committed', 'restored'].includes(data.result)) throw new Error('无法核对改名状态');
+  return data.result;
 }
 
 export async function fetchStoryFile(projectName: string, filePath: string): Promise<StoryFileContentResponse> {

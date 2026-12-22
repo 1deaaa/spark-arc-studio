@@ -15,6 +15,7 @@ from core.utils import (
     get_project_path,
 )
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
+from story.rename_recovery import RecoveryConflict, pending_rename, recover_rename
 from story.work_search import SearchInput, SearchPage, search_manuscripts
 from story.arc_replay import Recording, ReplayReport, replay_manuscript
 from story.arc_compatibility import first_arc_issue
@@ -42,6 +43,18 @@ from story.novel_submission_export import (
 )
 
 files_router = APIRouter()
+
+
+def _recovery_required(stories_path: str) -> JSONResponse | None:
+    if not os.path.isdir(stories_path):
+        return None
+    try:
+        recovery = pending_rename(stories_path)
+    except (RecoveryConflict, OSError, ValueError):
+        return JSONResponse(status_code=503, content={"error": "rename_unavailable"})
+    if recovery:
+        return JSONResponse(status_code=409, content={"error": "rename_pending", "recovery": recovery})
+    return None
 
 
 def _split_story_filename(item: str) -> Optional[tuple[str, str]]:
@@ -121,6 +134,8 @@ async def get_story_files(
             return []
         user_id = str(user['user_id'])
         stories_path = ensure_project_stories_directory(user_id, project_name)
+        if blocked := _recovery_required(stories_path):
+            return blocked
 
         order_file = os.path.join(get_project_path(user_id, project_name), 'stories_order.json')
         order_map = {}
@@ -243,6 +258,17 @@ async def get_story_files(
         return []
 
 
+@files_router.post("/api/story-files/{project_name}/recover/{receipt}")
+def recover_story_paths(project_name: str, receipt: str, user: dict = Depends(get_current_user)):
+    try:
+        result = recover_rename(str(user["user_id"]), project_name, receipt)
+        return {"success": True, "result": result}
+    except (ValueError, RecoveryConflict, FileNotFoundError):
+        return JSONResponse(status_code=409, content={"error": "rename_conflict"})
+    except OSError:
+        return JSONResponse(status_code=503, content={"error": "rename_unavailable"})
+
+
 @files_router.post("/api/story-search/{project_name}", response_model=SearchPage)
 def search_story(project_name: str, data: SearchInput, user: dict = Depends(get_current_user)):
     try:
@@ -274,6 +300,8 @@ async def get_file_content(project_name: str, path: str, user: Optional[dict] = 
             return JSONResponse(status_code=401, content={"error": "需要登录"})
         user_id = str(user['user_id'])
         stories_path = get_project_stories_path(user_id, project_name)
+        if blocked := _recovery_required(stories_path):
+            return blocked
 
         resolved_path, file_format = _resolve_story_file_path(stories_path, path)
         if resolved_path:
@@ -310,6 +338,8 @@ async def save_story(data: StoryData, user: dict = Depends(get_current_user)):
 
         stories_path = (get_project_stories_path(user_id, project_name) if data.expectedRevision
                         else ensure_project_stories_directory(user_id, project_name))
+        if blocked := _recovery_required(stories_path):
+            return blocked
 
         normalized_filename = str(filename).replace('\\', '/').strip('/')
         file_ext = os.path.splitext(normalized_filename)[1].lower()
@@ -401,6 +431,8 @@ async def absorb_story_memory(data: StoryMemoryAbsorbData, user: dict = Depends(
             return JSONResponse(status_code=400, content={"success": False, "message": "文件名不能为空"})
 
         stories_path = ensure_project_stories_directory(user_id, project_name)
+        if blocked := _recovery_required(stories_path):
+            return blocked
         file_path, file_format = _resolve_story_file_path(stories_path, filename)
         if not file_path or not file_format:
             return JSONResponse(status_code=404, content={"success": False, "message": "文件不存在"})
@@ -453,6 +485,8 @@ async def create_file_or_folder(data: FileOperation, user: dict = Depends(get_cu
             return JSONResponse(status_code=400, content={"success": False, "message": "缺少项目名称"})
 
         stories_path = ensure_project_stories_directory(user_id, project_name)
+        if blocked := _recovery_required(stories_path):
+            return blocked
         file_type = data.type
         normalized_path = str(data.path or '').replace('\\', '/').strip('/')
         file_path = os.path.join(stories_path, normalized_path)
@@ -507,6 +541,8 @@ async def delete_file_or_folder(data: FileOperation, user: dict = Depends(get_cu
             return JSONResponse(status_code=400, content={"success": False, "message": "缺少项目名称"})
 
         stories_path = ensure_project_stories_directory(user_id, project_name)
+        if blocked := _recovery_required(stories_path):
+            return blocked
         normalized_path = str(data.path or '').replace('\\', '/').strip('/')
         file_path = os.path.join(stories_path, normalized_path)
         if os.path.isdir(file_path):
@@ -572,6 +608,8 @@ async def move_file_or_folder(data: FileOperation, user: dict = Depends(get_curr
             return JSONResponse(status_code=400, content={"success": False, "message": "缺少参数"})
 
         stories_path = ensure_project_stories_directory(user_id, project_name)
+        if blocked := _recovery_required(stories_path):
+            return blocked
         source_path = os.path.join(stories_path, source)
         target_path = os.path.join(stories_path, target)
 
@@ -623,6 +661,8 @@ async def rename_file_or_folder(data: FileOperation, user: dict = Depends(get_cu
             return JSONResponse(status_code=400, content={"success": False, "message": "缺少参数"})
 
         stories_path = ensure_project_stories_directory(user_id, project_name)
+        if blocked := _recovery_required(stories_path):
+            return blocked
         source_path = os.path.join(stories_path, old_path)
         target_path = os.path.join(stories_path, new_path)
         if os.path.isdir(source_path):
@@ -683,6 +723,8 @@ async def save_stories_order(data: SaveOrder, user: dict = Depends(get_current_u
         project_path = get_project_path(user_id, project_name)
         order_file = os.path.join(project_path, 'stories_order.json')
         stories_path = ensure_project_stories_directory(user_id, project_name)
+        if blocked := _recovery_required(stories_path):
+            return blocked
         set_story_order(stories_path, order_file, dir_path, order)
         return {"success": True, "message": "排序保存成功"}
     except StoryRenameConflictError:

@@ -18,6 +18,7 @@
 
           <ModalHost ref="modalRef" />
           <StoryConflictDialog />
+          <RenameRecovery />
 
           <!-- 公告弹窗 -->
           <AnnouncementModal ref="announcementRef" @read="onAnnouncementRead" />
@@ -147,6 +148,7 @@ import {
 } from 'naive-ui';
 import hljs from 'highlight.js/lib/core';
 import Toast from './components/share/Toast.vue';
+import RenameRecovery from './components/share/RenameRecovery.vue';
 import StoryConflictDialog from './components/share/StoryConflictDialog.vue';
 import ModalHost from './components/share/ModalHost.vue';
 import TitleBar from './components/layouts/desktop/TitleBar.vue';

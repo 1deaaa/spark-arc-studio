@@ -2,6 +2,8 @@ import { defineStore } from 'pinia';
 import { fetchFileTree, createFileOrFolder, deleteFileOrFolder, renameFileOrFolder } from '@/services/api';
 import { useProjectStore } from './projectStore';
 import { useSceneStore } from './sceneStore';
+import { getUserId } from '@/services/apiClient';
+import { RenamePending, type RenameReceipt } from '@/services/renameRecovery';
 import bus from '@/eventBus';
 import type { StoryFileTreeNode } from '@/services/aiContracts';
 
@@ -10,6 +12,7 @@ type FileTreeNode = StoryFileTreeNode;
 let fileTreeRequestSeq = 0;
 
 type FileStoreState = {
+  recovery: { owner: string | null; project: string; receipt: RenameReceipt | null } | null;
   fileTree: FileTreeNode[];
   selectedFile: FileTreeNode | null;
   activeFormatFilter: 'arc' | 'novel';
@@ -24,6 +27,7 @@ function getErrorMessage(error: unknown): string {
 
 export const useFileStore = defineStore('file', {
   state: (): FileStoreState => ({
+    recovery: null,
     fileTree: [],
     selectedFile: null,
     activeFormatFilter: 'arc',
@@ -94,20 +98,21 @@ export const useFileStore = defineStore('file', {
       this.selectedFile = item;
     },
     async loadFileTree(projectName: string, format: string | null = null) {
+      const requestId = ++fileTreeRequestSeq;
+      const owner = getUserId();
       try {
         const normalizedFormat: 'arc' | 'novel' = format === 'novel'
           ? 'novel'
           : format === 'arc' || format === 'script'
             ? 'arc'
             : this.activeFormatFilter;
-        const requestId = ++fileTreeRequestSeq;
         const selectedPath = this.selectedFile?.path || null;
         this.activeFormatFilter = normalizedFormat;
 
         // 1. 同步加载本地 localStorage 缓存，实现瞬间“秒开”
-        const cacheKey = `filetree-cache:${projectName}:${normalizedFormat}`;
+        const cacheKey = 'filetree-cache:' + JSON.stringify([owner, projectName, normalizedFormat]);
         try {
-          const cached = localStorage.getItem(cacheKey);
+          const cached = owner && !this.recovery && localStorage.getItem(cacheKey);
           if (cached) {
             const cachedFiles = JSON.parse(cached);
             if (Array.isArray(cachedFiles)) {
@@ -123,9 +128,11 @@ export const useFileStore = defineStore('file', {
 
         // 2. 异步静默拉取后端最新数据
         const files = await fetchFileTree(projectName, normalizedFormat);
-        if (requestId !== fileTreeRequestSeq) {
+        if (requestId !== fileTreeRequestSeq || owner !== getUserId()) {
           return;
         }
+
+        this.recovery = null;
 
         // 3. 对比差异 (SWR 策略)：仅在确实有变动时更新 State 并重新写入缓存，避免 DOM 震荡
         const newFilesStr = JSON.stringify(files);
@@ -136,12 +143,20 @@ export const useFileStore = defineStore('file', {
             this.selectedFile = findByPath(files, selectedPath);
           }
           try {
-            localStorage.setItem(cacheKey, newFilesStr);
+            if (owner) localStorage.setItem(cacheKey, newFilesStr);
           } catch (storageError) {
             console.warn('[fileStore] 保存本地文件树缓存失败:', storageError);
           }
         }
       } catch (error: unknown) {
+        if (requestId !== fileTreeRequestSeq || owner !== getUserId()) return;
+        if (error instanceof RenamePending) {
+          this.recovery = { owner, project: projectName, receipt: error.receipt };
+          this.fileTree = [];
+          this.selectedFile = null;
+          this.clearSelection();
+          return;
+        }
         console.error('加载文件树失败:', error);
       }
     },

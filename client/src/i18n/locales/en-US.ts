@@ -165,6 +165,14 @@ const enUS = {
     mismatch: "Revision or position mismatch. Reopen the file.",
     error: "Check failed. Verify project permissions and server version.",
   },
+  renameRecovery: {
+    title: 'Interrupted rename',
+    detail: 'Check {count} files or folders. Completed changes keep their new names. Partial changes revert to their original names. Editor drafts are left untouched.',
+    failed: 'Recovery unavailable. Refresh and retry. If it persists, keep the manuscripts and recovery log, then check for name conflicts and storage permissions.',
+    recover: 'Check and recover',
+    restored: 'Original names restored. Reopen the manuscript.',
+    committed: 'Rename verified. New names retained.',
+  },
   storyConflict: {
     protected: 'The ARC directive on line {line} cannot be saved safely. This draft is read-only. Check the source file and reopen it.',
     title: 'File changed',

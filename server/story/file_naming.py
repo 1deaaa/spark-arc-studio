@@ -749,24 +749,30 @@ def validate_story_order_plan(
 def _transactional_rename_paths(
     rename_pairs: list[tuple[str, str]],
     *,
+    stories_path: str | None,
     expect_directory: bool,
     order_update: tuple[str, dict] | None = None,
 ) -> list[tuple[str, str]]:
     """以临时路径完成两阶段重命名，并在异常时尽力恢复原路径。"""
+    from story.rename_recovery import RecoveryConflict, record_moves
+
+    suffix = ".__tmp_dir__" if expect_directory else ""
+    plan = [(source, target, os.path.join(os.path.dirname(source), f".rename{suffix}.{uuid.uuid4().hex}"))
+            for source, target in rename_pairs]
+    try:
+        with record_moves(stories_path, plan, order_update) as journal:
+            return _apply_rename_plan(plan, order_update, journal)
+    except RecoveryConflict as exc:
+        raise StoryRenameConflictError(str(exc)) from exc
+
+
+def _apply_rename_plan(plan, order_update, journal) -> list[tuple[str, str]]:
     staged: list[tuple[str, str, str]] = []
     finalized: list[tuple[str, str, str]] = []
     try:
-        for source, target in rename_pairs:
-            suffix = ".__tmp_dir__" if expect_directory else ""
-            temporary = os.path.join(
-                os.path.dirname(source),
-                f".{os.path.basename(source)}{suffix}.{uuid.uuid4().hex}",
-            )
-            while os.path.exists(temporary):
-                temporary = os.path.join(
-                    os.path.dirname(source),
-                    f".{os.path.basename(source)}{suffix}.{uuid.uuid4().hex}",
-                )
+        for source, target, temporary in plan:
+            if os.path.lexists(temporary):
+                raise StoryRenameConflictError("暂存路径已被占用")
             os.replace(source, temporary)
             staged.append((source, target, temporary))
 
@@ -796,6 +802,8 @@ def _transactional_rename_paths(
                     os.replace(temporary, source)
             except Exception as rollback_exc:
                 rollback_errors.append(str(rollback_exc))
+        if not rollback_errors and journal:
+            journal.unlink()
         detail = f"；回滚异常：{'；'.join(rollback_errors)}" if rollback_errors else ""
         raise StoryRenameTransactionError(f"批量故事路径操作失败：{exc}{detail}") from exc
 
@@ -812,7 +820,7 @@ def batch_rename_story_files(
     normalized = _normalize_rename_pairs(rename_pairs, root_path=stories_path)
     if stories_path and ensure_unique_identity:
         validate_story_identity_plan(stories_path, normalized)
-    return _transactional_rename_paths(normalized, expect_directory=False)
+    return _transactional_rename_paths(normalized, stories_path=stories_path, expect_directory=False)
 
 
 def batch_copy_story_files(
@@ -855,7 +863,7 @@ def batch_rename_story_directories(
         root_path=stories_path,
         expect_directory=True,
     )
-    return _transactional_rename_paths(normalized, expect_directory=True)
+    return _transactional_rename_paths(normalized, stories_path=stories_path, expect_directory=True)
 
 
 def batch_rename_story_directories_with_order(
@@ -869,7 +877,7 @@ def batch_rename_story_directories_with_order(
     with locked_story_order(order_path) as current:
         order_data = rewrite_stories_order_names(current, order_rename_map)
         normalized = _normalize_rename_pairs(rename_pairs, root_path=stories_path, expect_directory=True)
-        return _transactional_rename_paths(normalized, expect_directory=True, order_update=(order_path, order_data))
+        return _transactional_rename_paths(normalized, stories_path=stories_path, expect_directory=True, order_update=(order_path, order_data))
 
 
 def set_story_order(stories_path: str, order_path: str, relative: str, order: list[str]) -> None:
@@ -912,7 +920,7 @@ def set_story_order(stories_path: str, order_path: str, relative: str, order: li
         else:
             orders.pop(relative, None)
         normalized = _normalize_rename_pairs(pairs, root_path=stories_path)
-        _transactional_rename_paths(normalized, expect_directory=False, order_update=(order_path, orders))
+        _transactional_rename_paths(normalized, stories_path=stories_path, expect_directory=False, order_update=(order_path, orders))
 
 
 def batch_update_story_file_metadata(
@@ -970,4 +978,4 @@ def batch_update_story_file_metadata(
     normalized = _normalize_rename_pairs(rename_pairs, root_path=stories_path)
     validate_story_identity_plan(stories_path, normalized)
     validate_story_order_plan(stories_path, normalized)
-    return _transactional_rename_paths(normalized, expect_directory=False)
+    return _transactional_rename_paths(normalized, stories_path=stories_path, expect_directory=False)
