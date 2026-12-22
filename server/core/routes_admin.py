@@ -4,7 +4,7 @@
 """
 
 from datetime import timedelta
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Literal
 import os
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
@@ -75,7 +75,7 @@ def _extract_quota_policy_payload(data: UserQuotaPolicyUpdateRequest) -> Dict[st
 
 @admin_router.get('/my-usage')
 async def get_my_usage(
-    range: str = Query("24h", enum=["24h", "7d", "30d", "total"]),
+    range: Literal["24h", "7d", "30d", "total"] = Query("24h"),
     current_user: dict = Depends(get_current_user)
 ):
     """获取当前用户自己的使用统计"""

@@ -88,10 +88,9 @@ router.beforeEach((to) => {
     return true;
   }
   if (requiresAuth && !hasLocalToken) {
-    // 跳转登录前记录原目标，登录后可回到用户本来想去的位置。
-    if (to.fullPath !== '/') {
-      localStorage.setItem('postLoginUrl', to.fullPath);
-    }
+    // 仅首次打开空白根地址时展示公开示例，带参数的作品链接仍在登录后原样返回。
+    if (to.fullPath === '/') return '/index';
+    localStorage.setItem('postLoginUrl', to.fullPath);
     return '/login';
   }
   if (to.name === 'Login' && hasLocalToken) {

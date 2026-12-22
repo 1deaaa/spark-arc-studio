@@ -46,6 +46,23 @@ describe('router 认证守卫', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   }, 15_000);
 
+  it('游客从根地址直达公开首页，再试写样例无需登录', async () => {
+    const { router, fetchSpy } = await loadFreshRouter();
+    await router.push('/');
+    expect(router.currentRoute.value.name).toBe('ProductHome');
+    await router.push('/demo/fog-harbor?edit=1');
+    expect(router.currentRoute.value.name).toBe('FogHarbor');
+    expect(localStorage.getItem('postLoginUrl')).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('带项目参数的根地址仍保留登录后的返回位置', async () => {
+    const { router } = await loadFreshRouter();
+    await router.push('/?project=demo');
+    expect(router.currentRoute.value.path).toBe('/login');
+    expect(localStorage.getItem('postLoginUrl')).toBe('/?project=demo');
+  });
+
   it('没有本地 token 时跳转登录页并记录原目标', async () => {
     const { router, fetchSpy } = await loadFreshRouter();
 
