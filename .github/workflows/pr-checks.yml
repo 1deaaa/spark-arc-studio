@@ -90,6 +90,18 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pytest customtkinter
 
+      - name: 独立 CLI 净环境检查
+        run: |
+          python -I ../scripts/build_cli.py "$RUNNER_TEMP/cli.zip"
+          python -m zipfile -e "$RUNNER_TEMP/cli.zip" "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          python -m venv cli-venv
+          cli-venv/bin/python -m pip install -r sparkarc-cli/requirements.txt
+          cli-venv/bin/python -m pip check
+          cli-venv/bin/python -I sparkarc-cli capabilities > commands.json
+          cli-venv/bin/python -I sparkarc-cli skill read --topic start
+          cli-venv/bin/python -I sparkarc-cli bench run --json
+
       - name: Run backend regression tests
         run: |
           python -m pytest -vv -s test/

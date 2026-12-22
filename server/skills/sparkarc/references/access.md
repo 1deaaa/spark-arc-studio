@@ -1,6 +1,6 @@
 # 按当前环境选择调用方式
 
-在源码仓库的 server 目录使用项目解释器运行 `python -m commands capabilities`，再用 `python -m commands schema scene.read` 查看参数。客户端目录只说明本地支持的能力。服务端权限、项目和版本需要单独核对。不要把作品、令牌或完整环境变量粘贴到问题报告。
+在源码仓库的 server 目录使用项目解释器运行 `python -m commands capabilities`，再用 `python -m commands schema scene.read` 查看参数。使用独立客户端时把示例前缀 `python -m commands` 换成独立环境的解释器、`-I` 和解压目录绝对路径。示例相对路径按工作目录调整。客户端目录只说明本地支持的能力。服务端权限、项目和版本需要单独核对。不要把作品、令牌或完整环境变量粘贴到问题报告。
 
 | 意图 | CLI 子命令 | 统一 MCP 工具 |
 |---|---|---|

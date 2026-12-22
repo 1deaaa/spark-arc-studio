@@ -1,5 +1,7 @@
 # 引火命令行
 
+从仓库根目录执行 `python -I scripts/build_cli.py dist/sparkarc-cli.zip`，得到[独立客户端](cli-portable.zh-CN.md)。构建器拒绝覆盖已有包。解压后仅安装包内 requirements.txt，使用 `python -I 解压目录` 替换以下命令前缀 `python -m commands`。公开技能和雾港虚构样书随包提供，无需服务端框架。
+
 在 server 目录使用项目 Python 环境执行以下命令。帮助和结构查询不需要运行服务、模型或登录。这里以 python 代表已确认的项目解释器。
 
 ```text
