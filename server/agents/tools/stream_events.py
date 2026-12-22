@@ -320,6 +320,8 @@ def get_tool_result_failure_message(tool_name: str, result: Any) -> str:
     """为前端事件生成与实际失败类型一致的简短说明。"""
     normalized = normalize_tool_name(tool_name)
     text = result if isinstance(result, str) else ""
+    if "执行失败" in text and "未授权" in text:
+        return text.strip().splitlines()[0][:200]
     if normalized in {"find_review_text", "submit_manuscript_review"}:
         return text.splitlines()[0][:200] if text else "送审失败，请核对原文和版本。"
     if normalized == "web_search":
