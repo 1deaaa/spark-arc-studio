@@ -276,6 +276,8 @@ def _extract_intro_block(text: str) -> Tuple[str, str]:
     return ('\n'.join(intro_lines).strip(), '\n'.join(output_lines))
 
 
+SHOW_PATTERN = re.compile(r'^@show\s+(\w+):([^<]+)', re.IGNORECASE)
+ACTION_PATTERN = re.compile(r'^@act\s+(\w+):([^<]+)')
 SCENE_METADATA_PATTERN = re.compile(r'^@meta\s+(\w+)\s*:\s*(.+)$')
 
 
@@ -289,6 +291,27 @@ SCENE_METADATA_PARSERS = {
     'conditions': lambda raw: json.loads(raw),
     'effects': lambda raw: json.loads(raw),
 }
+
+
+def iter_arc_declarations(visible: str):
+    """沿用解析器的声明语法，调用前隐藏构思并保留原文换行。"""
+
+    current = ""
+    for number, line in enumerate(visible.split("\n"), 1):
+        title = SCENE_TITLE_PATTERN.match(line)
+        if title:
+            current = title[1].strip()
+            yield number, "title", current, current
+            continue
+        token = line.strip()
+        if jump := NEXT_TARGET_PATTERN.match(token):
+            yield number, "jump", current, jump[1]
+        elif action := ACTION_PATTERN.match(token):
+            yield number, "action", current, action[1]
+        elif meta := SCENE_METADATA_PATTERN.match(token):
+            yield number, "metadata", current, "hiden" if meta[1] == "hidden" else meta[1]
+        elif show := SHOW_PATTERN.match(token):
+            yield number, "show", current, show[1].lower()
 
 
 def _extract_scene_metadata(text: str) -> Tuple[Dict[str, Any], str]:
@@ -394,7 +417,7 @@ def _parse_dialogue_content(
                     continue
                 
                 # 检查 @act。旧视觉键只做容错消费，不再迁移到演出字段。
-                act_match = re.match(r'^@act\s+(\w+):([^<]+)', next_line)
+                act_match = ACTION_PATTERN.match(next_line)
                 if act_match:
                     key = act_match.group(1).strip()
                     value = act_match.group(2).strip()
@@ -406,11 +429,7 @@ def _parse_dialogue_content(
                     continue
 
                 # Web 专用演出提示使用 @show 协议，不与 Unity 通用行为节点混用。
-                show_match = re.match(
-                    r'^@show\s+(\w+):([^<]+)',
-                    next_line,
-                    re.IGNORECASE,
-                )
+                show_match = SHOW_PATTERN.match(next_line)
                 if show_match:
                     key = show_match.group(1).strip().lower()
                     value = show_match.group(2).strip()

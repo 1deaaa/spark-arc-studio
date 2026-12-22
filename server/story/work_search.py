@@ -50,7 +50,7 @@ def _visible_text(content: str, kind: str) -> str:
 
         return parse_novel_document(content)["body"]
     from story.arc_parser import parse_arc
-    from story.novel_parser import strip_conception_blocks
+    from story.conception import strip_conception_blocks
     from story.text_metrics import iter_arc_body
 
     return "\n".join(iter_arc_body(parse_arc(strip_conception_blocks(content))))

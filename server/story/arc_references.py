@@ -30,26 +30,14 @@ class ReferencePage(BaseModel):
 
 
 def _declarations(source: str, scene: str):
-    from story.arc_parser import NEXT_TARGET_PATTERN, SCENE_TITLE_PATTERN
-    from story.novel_parser import strip_conception_blocks
+    from story.arc_parser import iter_arc_declarations
+    from story.conception import strip_conception_blocks
 
     visible = strip_conception_blocks(source, preserve_lines=True)
-    current = ""
-    titles = 0
-    matches = []
-    for number, line in enumerate(visible.split("\n"), 1):
-        title = SCENE_TITLE_PATTERN.match(line)
-        if title:
-            name = title[1].strip()
-            current = name if len(name) <= 512 else None
-            if current == scene:
-                titles += 1
-                matches.append((number, "title", current))
-            continue
-        jump = NEXT_TARGET_PATTERN.match(line.strip())
-        if jump and jump[1] == scene:
-            matches.append((number, "jump", current))
-    return titles, matches
+    matches = [(number, kind, current if len(current) <= 512 else None)
+               for number, kind, current, name in iter_arc_declarations(visible)
+               if kind in {"title", "jump"} and name == scene]
+    return sum(kind == "title" for _, kind, _ in matches), matches
 
 
 def scene_references(user_id: str, project: str, *, scene: str, cursor: str, limit: int) -> ReferencePage:

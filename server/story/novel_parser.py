@@ -2,6 +2,7 @@ import json
 import os
 import re
 from typing import Dict, Any, List, Optional, Tuple
+from story.conception import CONCEPTION_BLOCK, strip_conception_blocks
 from core.utils import get_project_stories_path, get_project_path
 from story.file_naming import (
     build_scene_story_filename,
@@ -93,19 +94,6 @@ _CONCEPTION_FIELD_RE = re.compile(
     re.IGNORECASE,
 )
 
-_CONCEPTION_BLOCK_RE = re.compile(
-    r"<conception(?:\s[^>]*)?>([\s\S]*?)(?:</conception\s*>|$)",
-    re.IGNORECASE,
-)
-
-
-def strip_conception_blocks(raw: str, *, preserve_lines: bool = False) -> str:
-    """读取可见正文时，未闭合的构思块保守隐藏到文末。"""
-    def mask(match: re.Match) -> str:
-        return "\n" * match[0].count("\n") if preserve_lines else ""
-
-    return re.sub(r"<conception\s*/>\s*", mask, _CONCEPTION_BLOCK_RE.sub(mask, raw), flags=re.IGNORECASE)
-
 
 def parse_novel_document(text: Any) -> Dict[str, str]:
     """拆分小说原文中的模型构思和用户可见正文。"""
@@ -127,7 +115,7 @@ def parse_novel_document(text: Any) -> Dict[str, str]:
             if isinstance(body, str):
                 return {"body": clean_novel_visible_text(body), "conception": str(conception or "").strip()}
 
-    conceptions = [match.group(1).strip() for match in _CONCEPTION_BLOCK_RE.finditer(raw) if match.group(1).strip()]
+    conceptions = [match.group(1).strip() for match in CONCEPTION_BLOCK.finditer(raw) if match.group(1).strip()]
     raw = strip_conception_blocks(raw)
     lines: list[str] = []
     source_lines = raw.split("\n")
@@ -195,13 +183,7 @@ def clean_novel_visible_text(text: Any) -> str:
                     break
 
     raw = re.sub(r"<!--.*?-->", "", raw, flags=re.DOTALL)
-    raw = re.sub(
-        r"<conception(?:\s[^>]*)?>.*?(?:</conception\s*>|$)",
-        "",
-        raw,
-        flags=re.DOTALL | re.IGNORECASE,
-    )
-    raw = re.sub(r"<conception\s*/>\s*", "", raw, flags=re.IGNORECASE)
+    raw = strip_conception_blocks(raw)
 
     # 只删除行首的明确字段，正文中正常出现“构思”一词不会被误删。
     lines: list[str] = []

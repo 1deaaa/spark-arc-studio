@@ -488,5 +488,6 @@ def test_scene_declarations_use_visible_source_and_keep_original_line_numbers(ap
     assert (root / "引用.arc").read_text(encoding="utf8") == content
     report = api.post("/api/commands/v1/work.inspect", headers={"Authorization": "test-only"},
                       json={"project": "demo", "args": {"path": "引用.arc"}}).json()["data"]
+    assert report["edit_issue"] == {"code": "invalid", "line": 22}
     assert report["scene_count"] == 3 and "秘密" not in str(report) and "私人" not in str(report)
     assert api.post("/api/story-references/demo", json={"scene": "塔门", "cursor": "-1:0"}).status_code == 422

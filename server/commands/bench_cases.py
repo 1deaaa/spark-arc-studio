@@ -108,7 +108,7 @@ def implementation_revision() -> str:
     modules = (
         "commands/bench", "commands/bench_cases", "core/text_revision", "core/text_patch",
         "story/route_check", "story/route_knowledge", "story/arc_parser", "story/arc_replay",
-        "story/arc_compatibility", "story/manuscript", "story/game_package", "story/game_check",
+        "story/arc_references", "story/conception", "story/arc_compatibility", "story/manuscript", "story/game_package", "story/game_check",
         "llm/external_session",
     )
     files = [(root / (name + ".py")).read_text(encoding="utf8") for name in modules]

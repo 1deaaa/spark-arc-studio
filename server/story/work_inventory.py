@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from story.arc_compatibility import ArcIssue, first_arc_issue
+from story.arc_compatibility import ArcIssue, inspect_arc
 
 
 class Manuscript(BaseModel):
@@ -92,25 +92,21 @@ def _scene_summary(scene: dict) -> SceneSummary:
 
 def inspect_manuscript(user_id: str, project: str, *, path: str, offset: int, limit: int) -> ManuscriptSummary:
     from core.text_revision import read_text_snapshot
-    from story.arc_parser import parse_arc
     from story.file_naming import parse_story_filename, resolve_manuscript
-    from story.novel_parser import strip_conception_blocks
     from story.presentation_manifest import get_project_background_catalog
     from story.text_metrics import count_story_body_chars
 
     target = resolve_manuscript(user_id, project, path, exact=True)
     snapshot = read_text_snapshot(target)
     kind = parse_story_filename(Path(target).name)["format"]
-    try:
-        scenes = parse_arc(strip_conception_blocks(snapshot.content)) if kind == "arc" else []
-    except RecursionError as exc:
-        raise ValueError("正文嵌套过深") from exc
+    inspection = inspect_arc(snapshot.content) if kind == "arc" else None
+    scenes = inspection.scenes if inspection else []
     summaries = [_scene_summary(scene) for scene in scenes[offset:offset + limit]]
     referenced = {bg for scene in summaries for bg in scene.backgrounds}
     available = get_project_background_catalog(user_id, project) if referenced else []
     return ManuscriptSummary(
         path=path, format=kind, revision=snapshot.revision,
-        edit_issue=first_arc_issue(strip_conception_blocks(snapshot.content, preserve_lines=True)) if kind == "arc" else None,
+        edit_issue=inspection.issue if inspection else None,
         body_chars=count_story_body_chars(snapshot.content, kind, arc_scenes=scenes), scenes=summaries,
         scene_count=len(scenes), next_offset=offset + limit if offset + limit < len(scenes) else None,
         catalog_backgrounds=sorted({entry["id"] for entry in available} & referenced),

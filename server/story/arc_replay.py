@@ -4,8 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from story.arc_compatibility import first_arc_issue
-from story.arc_parser import parse_arc
+from story.arc_compatibility import inspect_arc
 from story.route_knowledge import Index, Knowledge, Note, Observation
 
 
@@ -119,11 +118,12 @@ class ReplayReport(BaseModel):
 def replay(source: str, revision: str, recording: Recording, offset: int, limit: int) -> ReplayReport:
     if recording.revision != revision:
         return ReplayReport(revision=revision, state="stale", error="revision_mismatch")
-    issue = first_arc_issue(source)
+    result = inspect_arc(source)
+    issue = result.issue
     if issue:
         return ReplayReport(revision=revision, state="invalid", error=f"arc_{issue.code}:{issue.line}")
     try:
-        scenes = parse_arc(source)
+        scenes = result.scenes
         walker = Walker(scenes)
     except (ValueError, RecursionError):
         return ReplayReport(revision=revision, state="invalid", error="parse_failed")

@@ -15,6 +15,10 @@ from story.work_inventory import inspect_manuscript
     ("@meta plugin:1", "unknown"), ("@progress clue", "unknown"),
     ("@meta conditions:{bad}", "invalid"), ("@next 两个 名字", "invalid"),
     ("@meta hidden:maybe", "invalid"), ("@meta effects:false", "invalid"),
+    ("@show BG:day\n@show bg:night", "invalid"),
+    ("@meta hidden:true\n@meta hiden:false", "invalid"),
+    ("@act progress:start\n@act progress:end", "invalid"),
+    ("@next B\n@next C", "invalid"),
     ("@act sprite:old", "legacy"), ("@presentation bg:old", "legacy"),
 ])
 def test_protected_file_readable_but_not_overwritten(tmp_path, monkeypatch, directive, code):
@@ -65,3 +69,19 @@ def test_notes_are_skipped_without_changing_line_numbers():
     assert first_arc_issue(unsupported).line == 7
     with pytest.raises(PackageError, match="第 7 行"):
         compile_package(unsupported)
+
+
+def test_replay_excludes_private_directives_and_stops_on_lost_actions():
+    from story.arc_replay import Recording, replay
+
+    source = "# 港口\n<conception>\n# 私密\n[旁白]\n@act progress:hidden\n</conception>\n[旁白]\n雾中"
+    recording = Recording(format="sparkarc.route.v1", revision="r", steps=[])
+    assert replay(source, "r", recording, 0, 5).state == "line"
+    broken = source + "\n@act progress:start\n@act progress:end"
+    assert replay(broken, "r", recording, 0, 5).error == "arc_invalid:9"
+
+
+def test_empty_conception_keeps_novel_body():
+    from story.novel_parser import parse_novel_document
+
+    assert parse_novel_document("<conception />\n雾中") == {"body": "雾中", "conception": ""}

@@ -110,3 +110,46 @@ def test_check_game_delivery(tmp_path, capsys):
         path.write_text(package.model_dump_json(), encoding="utf-8")
         assert main(args) == 2
         assert json.loads(capsys.readouterr().out)["error"]["code"] == "invalid_game_package"
+
+
+@pytest.mark.parametrize("body,number", [
+    ("# A\n[旁白]\n开场\n@next 缺失", 4),
+    ("# A\n[旁白]\n开场\n# A\n[旁白]\n重复", 4),
+    ("# A\n@act progress:main\n[旁白]\n开场", 2),
+    ("# A\n[旁白]\n开场\n@act progress:main\n@act progress:end", 4),
+    ("# A\n@meta once_key:start\n@meta once_key:end\n[旁白]\n开场", 2),
+    ("# A\n@next A\n[旁白]\n开场", 2),
+    ("# A\n[旁白]\n开场\n@next A\n@next A", 4),
+    ("# A\n[旁白]\n开场\n@next A\n@next B\n# B\n[旁白]\n到达", 4),
+    ("# A\n[旁白]\n开场\n<conception>\n隐私", 4),
+    ("# A\n[旁白]\n开场\n</conception>", 4),
+    ("# A\n[旁白]\n开场\n<conception><conception>隐私</conception>", 4),
+])
+def test_publish_rejects_lost_links_and_broken_notes(tmp_path, capsys, body, number):
+    path = tmp_path / "source.arc"
+    target = tmp_path / "output.json"
+    path.write_bytes(body.encode())
+    assert main(["game", "build", "--file", str(path), "--output", str(target), "--json"]) == 2
+    error = json.loads(capsys.readouterr().out)["error"]
+    assert error["code"] == "invalid_game_package" and f"第 {number} 行" in error["message"]
+    assert "隐私" not in str(error) and "开场" not in str(error)
+    assert not target.exists() and path.read_bytes() == body.encode()
+
+
+def test_publish_masks_private_scene_headers_before_linking():
+    source = "# A\n[旁白]\n出发\n<Conception>\n# 隐私\n[旁白]\n构思\n@next 缺失\n</Conception>\n@next B\n# B\n[旁白]\n到达"
+    package, _ = compile_package(source)
+    assert {line.scene for line in package.lines} == {"A", "B"}
+    assert "构思" not in package.model_dump_json()
+    with pytest.raises(PackageError, match="第 10 行"):
+        compile_package(source.replace("@next B", "@next 不存在"))
+
+
+def test_repeat_action_across_lines_is_preserved():
+    source = "# A\n@meta once_key:start\n[旁白]\n开场\n@act progress:main\n[旁白]\n结束\n@act progress:end"
+    package, _ = compile_package(source)
+    first = package.lines[package.entry]
+    last = package.lines[first.advance.to]
+    assert first.actions[0].args == ["main"]
+    assert last.actions[0].args == ["end"]
+    assert last.advance.mark == "start"
