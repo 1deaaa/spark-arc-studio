@@ -14,6 +14,8 @@
 
 旧控制服务使用不带 control_ 的名称。按 next_offset 翻页，使用 items 中的 path 精确定位。小说与剧本可能同名，不能凭名称推断改编关系。章节索引从 0 开始。先核对大纲与实际章节是否一致，勿把规划稿当成已保存正文。
 
+查前文用 `python -m commands work search --project 示例 --query 灯塔 --scope novel --json` 或 control_search_manuscripts。核对 skipped，沿 next_cursor 翻页。台词命中需要回到对应场景核对路线和听众。可见正文坐标不能直接用作原文件改稿偏移。
+
 本机可用 `python -m commands check route --bundle ../client/src/examples/fog-harbor --route B2 --revision fog-1 --variant broken --json` 复现教学错误。改为 fixed 重新检查。退出码 5 时检查 findings 和 errors。此命令只回放本机样例。
 
 仅 MCP 的客户端可直接读取资料并起草修订。用户明确要求原生代办时才调用 control_submit_director_task，保留 task_id，查询 control_get_task_status 和 control_read_task_result 后读回作品。超时先查原任务。没有写入授权时向作者提交文字建议。

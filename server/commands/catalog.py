@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from story.work_search import SearchInput, SearchPage
 from story.work_inventory import Inventory, ManuscriptSummary
 from story.workspace_check import WorkspaceCheck
 from story.sample import SamplePreview
@@ -117,6 +118,7 @@ class Command:
 DOCTOR = Command("workspace.check", "检查工作区目录、样例和可选模型配置", WorkspaceCheckInput, True, WorkspaceCheck)
 SAMPLE = Command("sample.preview", "检查当前工作区示例版本、重名和目录权限", Arguments, True, SamplePreview)
 REPLAY = Command("work.replay", "按稿件版本复现 Web 选择与结构跳转，不触发动作", ReplayInput, True, ReplayReport)
+SEARCH = Command("work.search", "分页检索小说与剧本可见正文，返回定位与版本", SearchInput, True, SearchPage)
 SUMMARY = Command("work.inspect", "按清单路径检查单份稿件的结构与演出引用", SummaryInput, True, ManuscriptSummary)
 MANUSCRIPTS = Command("work.list", "列出作品中的小说和剧本稿件", InventoryInput, True, Inventory)
 PROJECTS = Command("project.list", "列出当前身份可访问的项目", Arguments, False, list[str])
@@ -145,5 +147,5 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH, GUIDE, GAME_BUILD, GAME_CHECK,
-    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, SUMMARY, REPLAY, SAMPLE, DOCTOR,
+    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR,
 )}

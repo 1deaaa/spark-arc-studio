@@ -10,8 +10,9 @@ from core.utils import get_user_projects_root, get_project_path, validate_projec
 from story.arc_replay import replay_manuscript
 from story.workspace_check import check_workspace
 from story.sample import preview_sample
+from story.work_search import search_manuscripts
 from story.work_inventory import inspect_manuscript, inventory
-from .catalog import Command, MANUSCRIPTS, REPLAY, SUMMARY, SAMPLE, DOCTOR, PROJECTS, CHAPTERS, SCENE, OUTLINE
+from .catalog import Command, MANUSCRIPTS, SEARCH, REPLAY, SUMMARY, SAMPLE, DOCTOR, PROJECTS, CHAPTERS, SCENE, OUTLINE
 
 
 def list_projects(user_id: str) -> list[str]:
@@ -28,6 +29,7 @@ _HANDLERS = {
     DOCTOR: check_workspace,
     SAMPLE: preview_sample,
     MANUSCRIPTS: inventory,
+    SEARCH: search_manuscripts,
     SUMMARY: inspect_manuscript,
     REPLAY: replay_manuscript,
     CHAPTERS: reading_service.list_chapters,

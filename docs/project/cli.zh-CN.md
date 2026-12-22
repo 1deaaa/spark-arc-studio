@@ -19,6 +19,7 @@ python -m commands workspace check --project 示例 --revision fog-1 --json
 python -m commands sample preview --project 示例 --json
 python -m commands work list --project 示例 --offset 0 --limit 50 --json
 python -m commands work inspect --project 示例 --path 开端.arc --limit 10 --json
+python -m commands work search --project 示例 --query 灯塔 --scope novel --limit 20 --json
 python -m commands chapter list --project 示例
 python -m commands scene read --project 示例 --chapter-index 0 --scene-index 0 --json
 python -m commands outline read --project 示例 --chapter-index 0
@@ -33,6 +34,14 @@ work.list 仅列出作品 stories 目录中的正文元数据，不返回内容�
 work.inspect 的 path 必须与清单中的相对路径完全一致。单文件上限为 2 MiB。小说返回版本和可见正文计数，剧本另返回分页的场景摘要。options 包含嵌套分支的选项总数，targets 是显式跳转名，actions 是事件名，backgrounds 是演出引用，catalog_backgrounds 仅说明本页引用出现在可绑定背景清单中。实际文件和游戏回调需要单独验证。跨页版本有变化时应从第一页重新读取。
 
 章节索引从零开始。省略场景索引读取整组。旧 MCP 的 -1 哨兵由兼容入口处理。输出正文沿用当前创作工具的文本格式，可能同时包括大纲说明和文件内容。读取完成不代表对应场景已有保存的正文。
+
+## 查前文
+
+小说编辑器的「查前文」、命令 work.search 与统一 MCP 的 control_search_manuscripts 共用可见正文检索。使用单行字面短语，不区分大小写。scope 可取 novel、arc 或 all。小说查正文，剧本查引言、对白与选项，包含互斥分支。搜索命中不等于角色在某条路线中已经获知该信息。
+
+每页检查最多 50 份清单文件，另由 limit 限制命中数。若 next_cursor 有值，将其原样传给 `--cursor`，保持查询与范围不变。空页也可能有后续。skipped 列出本页未能检查的稿件，例如编码损坏或超过 2 MiB。搜索不加载模型，不创建向量索引。修改作品后从头查询。
+
+line、column 标识解析后可见文本中的行和列，从 1 开始。before、matched 和 after 是原句片段，可能含未发布内容。编辑器跳转会核对版本并选中原句。改稿时重新用 change.inspect 核对原始文件，禁止直接把可见文本坐标当作补丁偏移。
 
 ## 复现工作台路线
 

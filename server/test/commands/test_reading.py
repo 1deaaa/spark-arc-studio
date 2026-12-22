@@ -144,6 +144,55 @@ def test_change_review_flow(api, tmp_path, capsys):
     assert run("status", "--request-id", "abc", code=3)["code"] == "permission_denied"
 
 
+def test_search_pages_literal_visible_body_across_cli_and_mcp(api, capsys):
+    from pathlib import Path
+    from core.utils import get_project_path
+    from mcp_server.spark_control.server import search_manuscripts
+
+    stories = Path(get_project_path("7", "demo")) / "stories"
+    (stories / "旧稿.md").write_text("<conception>隐藏内容</conception>\n灯[1]。\n🌧灯[1]。", encoding="utf-8")
+    (stories / "附录.arc").write_text("# 附录\n[旁白]\n晨光\n<Conception>\n[旁白]\n隐藏内容", encoding="utf-8")
+    (stories / ".私稿.md").write_text("灯[1]。", encoding="utf-8")
+    (stories / "损坏.md").write_bytes(bytes([255]))
+    before = {p: p.stat().st_mtime_ns for p in stories.iterdir()}
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def page(cursor="0:0"):
+        assert main(["work", "search", "--project", "demo", "--query", "灯[1]", "--limit", "1",
+                     "--cursor", cursor, "--json"], transport=httpx.MockTransport(dispatch)) == 0
+        return json.loads(capsys.readouterr().out)["data"]
+
+    def mcp(owner, query, scope="all"):
+        current_user_id.set(owner)
+        return json.loads(search_manuscripts("demo", query, scope=scope, limit=1))
+
+    first = page()
+    from core.auth import get_current_user
+    from story.routes_files import files_router
+
+    api.app.include_router(files_router)
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    desk = api.post("/api/story-search/demo", json={"query": "灯[1]", "limit": 1})
+    assert first == desk.json() == contextvars.Context().run(mcp, "7", "灯[1]")
+    assert first["items"][0]["matched"] == "灯[1]" and "隐藏内容" not in str(first)
+    second = page(first["next_cursor"])
+    hit = second["items"][0]
+    assert (hit["path"], hit["line"], hit["column"]) == ("旧稿.md", 2, 2)
+    assert len(hit["revision"]) == 64
+    assert second["next_cursor"] is None
+    assert "损坏.md" in first["skipped"] + second["skipped"]
+    assert contextvars.Context().run(mcp, "7", "隐藏内容")["items"] == []
+    assert contextvars.Context().run(mcp, "7", "正文", "arc")["items"][0]["after"] == " 7"
+    assert contextvars.Context().run(mcp, "7", "正文", "novel")["items"] == []
+    assert contextvars.Context().run(mcp, "8", "灯[1]")["items"] == []
+    assert "error" in contextvars.Context().run(mcp, None, "正文")
+    assert "error" in contextvars.Context().run(mcp, "7", "   ")
+    assert before == {p: p.stat().st_mtime_ns for p in stories.iterdir()}
+
+
 def test_mixed_inventory_is_read_only_and_scoped(api, capsys):
     from pathlib import Path
     from core.utils import get_project_path

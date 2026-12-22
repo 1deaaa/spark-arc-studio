@@ -20,6 +20,18 @@ const enUS = {
     version: 'Sample version or workspace mismatch. Update the app and reopen the project.',
     offline: 'Check the server address and connection.',
   },
+  novelSearch: {
+    open: 'Find in novel',
+    hint: 'Search saved novel text',
+    find: 'Find',
+    count: 'This page searched {scanned} files and found {found} matches.',
+    skipped: 'Could not search',
+    previous: 'Previous',
+    more: 'Continue search',
+    error: 'Search failed. Try again.',
+    unsaved: 'Save the current draft before opening another chapter.',
+    stale: 'The text changed or could not be located. Refresh and search again.',
+  },
   reviewDesk: {
     undoSource: 'Reverse proposal',
     written: 'Applied {count} of {total} edits. Other text is unchanged.',

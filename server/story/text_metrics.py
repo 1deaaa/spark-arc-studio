@@ -111,6 +111,15 @@ def validate_story_document(
     return deduped
 
 
+def iter_arc_body(scenes: Iterable[dict[str, Any]]) -> Iterable[str]:
+    """按场景和分支的原稿顺序读取引言、台词和选项。"""
+    for scene in scenes:
+        intro = scene.get("intro")
+        if intro:
+            yield str(intro)
+        yield from _iter_dialogue_text(scene.get("dia") or [])
+
+
 def count_story_body_chars(content: str, export_format: str, *,
                            arc_scenes: list[dict[str, Any]] | None = None) -> int:
     """统计最终可见正文字符，排除 ARC/Markdown 标记和构思块。"""
@@ -124,15 +133,9 @@ def count_story_body_chars(content: str, export_format: str, *,
     try:
         from story.arc_parser import parse_arc
 
-        parts: list[str] = []
         parsed_scenes = arc_scenes if arc_scenes is not None else parse_arc(text)
-        for scene in parsed_scenes:
-            intro = scene.get("intro")
-            if intro:
-                parts.append(str(intro))
-            parts.extend(_iter_dialogue_text(scene.get("dia") or []))
         if parsed_scenes:
-            return _count_letters_and_numbers("\n".join(parts))
+            return _count_letters_and_numbers("\n".join(iter_arc_body(parsed_scenes)))
     except Exception:
         pass
 

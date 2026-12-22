@@ -20,6 +20,18 @@ const zhCN = {
     version: '示例版本或工作区不一致，请更新客户端并重新打开作品。',
     offline: '服务不可达，请检查实例地址和连接。',
   },
+  novelSearch: {
+    open: '查前文',
+    hint: '在已保存的小说正文中查找',
+    find: '查找',
+    count: '本页扫描 {scanned} 份稿件，找到 {found} 处',
+    skipped: '以下稿件未能检索',
+    previous: '上一页',
+    more: '继续查找',
+    error: '检索失败，请重试。',
+    unsaved: '当前草稿尚未保存，请处理后再跳转。',
+    stale: '稿件已变化或无法定位，请刷新后重新查找。',
+  },
   reviewDesk: {
     undoSource: '逆向提案',
     written: '已写入 {count} / {total} 项，其余保留原文',

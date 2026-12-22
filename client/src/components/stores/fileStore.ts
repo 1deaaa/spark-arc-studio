@@ -145,14 +145,15 @@ export const useFileStore = defineStore('file', {
         console.error('加载文件树失败:', error);
       }
     },
-    async setCurrentFile(projectName: string, filePath: string) {
+    async setCurrentFile(projectName: string, filePath: string, exact = false) {
       // 确保文件树存在（首次进入时可能还未加载或未完成）
       if (!Array.isArray(this.fileTree) || this.fileTree.length === 0) {
         await this.loadFileTree(projectName, String(filePath).endsWith('.md') ? 'novel' : 'arc');
       }
       // 在树中查找该文件并选中，同时加载剧本
+      if (exact && useProjectStore().currentProject !== projectName) return;
       const target = findByPath(this.fileTree, filePath);
-      const selected = target || findByNameInTree(this.fileTree, filePath);
+      const selected = exact ? target : target || findByNameInTree(this.fileTree, filePath);
       if (!selected) {
         throw new Error(`文件未找到: ${filePath}`);
       }

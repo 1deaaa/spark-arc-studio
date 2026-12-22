@@ -99,6 +99,11 @@ _CONCEPTION_BLOCK_RE = re.compile(
 )
 
 
+def strip_conception_blocks(raw: str) -> str:
+    """读取可见正文时，未闭合的构思块保守隐藏到文末。"""
+    return re.sub(r"<conception\s*/>\s*", "", _CONCEPTION_BLOCK_RE.sub("", raw), flags=re.IGNORECASE)
+
+
 def parse_novel_document(text: Any) -> Dict[str, str]:
     """拆分小说原文中的模型构思和用户可见正文。"""
     raw = str(text or "").replace("\r\n", "\n").replace("\r", "\n")
@@ -120,8 +125,7 @@ def parse_novel_document(text: Any) -> Dict[str, str]:
                 return {"body": clean_novel_visible_text(body), "conception": str(conception or "").strip()}
 
     conceptions = [match.group(1).strip() for match in _CONCEPTION_BLOCK_RE.finditer(raw) if match.group(1).strip()]
-    raw = _CONCEPTION_BLOCK_RE.sub("", raw)
-    raw = re.sub(r"<conception\s*/>\s*", "", raw, flags=re.IGNORECASE)
+    raw = strip_conception_blocks(raw)
     lines: list[str] = []
     source_lines = raw.split("\n")
     index = 0

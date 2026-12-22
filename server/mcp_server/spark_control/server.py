@@ -21,7 +21,7 @@ from typing import Literal
 
 from fastmcp import FastMCP
 
-from commands.catalog import MANUSCRIPTS, REPLAY, SUMMARY
+from commands.catalog import MANUSCRIPTS, SEARCH, REPLAY, SUMMARY
 from story.arc_replay import Recording
 from commands.reading import execute as execute_read
 from commands.guides import Topic, read_guide
@@ -57,6 +57,7 @@ mcp = FastMCP(
 - list_projects: 列出你的所有项目
 - list_manuscripts: 查看项目中小说和剧本稿件的相对路径
 - replay_manuscript: 复现工作台导出的路线记录
+- search_manuscripts: 检索可见正文，使用 next_cursor 继续
 - inspect_manuscript: 检查指定稿件的场景、分支、动作和背景引用
 - get_project_overview: 获取项目控制台快照
 
@@ -105,6 +106,12 @@ def list_projects() -> str:
 def list_manuscripts(project_name: str, offset: int = 0, limit: int = 50) -> str:
     """分页读取作品内小说和剧本清单。使用 next_offset 继续，文件序号不代表改编关系。"""
     return _work_query(MANUSCRIPTS, project_name, offset=offset, limit=limit)
+
+
+@mcp.tool()
+def search_manuscripts(project_name: str, query: str, scope: str = "all", cursor: str = "0:0", limit: int = 20) -> str:
+    """检索可见正文与上下文，scope 可选 novel、arc、all。跨页使用 next_cursor，核对 skipped。"""
+    return _work_query(SEARCH, project_name, query=query, scope=scope, cursor=cursor, limit=limit)
 
 
 @mcp.tool()

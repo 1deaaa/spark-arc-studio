@@ -12,6 +12,7 @@
           @pointercancel="handleSwipeCancel"
         >
           <div class="novel-editor-tools">
+            <NovelSearch :editor="editorRef" :frame="frameRef" />
             <n-popover trigger="click" placement="bottom-end" :show-arrow="false">
               <template #trigger>
                 <n-tooltip trigger="hover">
@@ -72,6 +73,7 @@ import { ref, watch, onMounted, nextTick, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NButton, NIcon, NInput, NPopover, NTooltip } from 'naive-ui';
 import { ChevronLeft, ChevronRight, NotebookPen } from '@lucide/vue';
+import NovelSearch from './NovelSearch.vue';
 import NovelBackdrop from '@/components/player/shared/NovelBackdrop.vue';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import { useMobile } from '@/composables/useMobile';
@@ -316,6 +318,8 @@ onBeforeUnmount(() => {
 }
 
 .novel-editor-tools {
+  display: flex;
+  align-items: center;
   position: absolute;
   z-index: 3;
   top: 8px;

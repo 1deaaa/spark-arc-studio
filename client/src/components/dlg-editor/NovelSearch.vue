@@ -1,0 +1,159 @@
+<template>
+  <n-button size="small" quaternary :disabled="!project" @click="visible = true">
+    <template #icon><n-icon :component="Search" /></template>
+    {{ t('novelSearch.open') }}
+  </n-button>
+  <n-modal v-model:show="visible" :mask-closable="!opening" :close-on-esc="!opening"
+    :auto-focus="false" @after-leave="focusMatch">
+    <n-card class="lookup" :title="t('novelSearch.open')" role="dialog" aria-modal="true">
+      <form @submit.prevent="search()">
+        <n-input v-model:value="query" :placeholder="t('novelSearch.hint')" :maxlength="128" :disabled="opening" clearable />
+        <n-button type="primary" attr-type="submit" :disabled="!query.trim() || opening" :loading="busy">
+          {{ t('novelSearch.find') }}
+        </n-button>
+      </form>
+      <p v-if="error" role="alert">{{ t(error) }}</p>
+      <template v-if="page">
+        <p aria-live="polite">{{ t('novelSearch.count', { scanned: page.scanned, found: page.items.length }) }}</p>
+        <p v-if="page.skipped.length">{{ t('novelSearch.skipped') }} {{ page.skipped.join(' · ') }}</p>
+        <button v-for="(hit, index) in page.items" :key="index" type="button" class="hit"
+          :disabled="opening || busy" @click="openHit(hit)">
+          <small>{{ hit.display_path }} · {{ t('reviewDesk.location', { line: hit.line, column: hit.column }) }}</small>
+          <span>{{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}</span>
+        </button>
+      </template>
+      <template #footer>
+        <n-space justify="end">
+          <n-button v-if="history.length" :disabled="opening || busy" @click="search('previous')">{{ t('novelSearch.previous') }}</n-button>
+          <n-button v-if="page?.next_cursor" :disabled="opening || busy" @click="search('next')">{{ t('novelSearch.more') }}</n-button>
+          <n-button :disabled="opening" @click="visible = false">{{ t('manuscript.close') }}</n-button>
+        </n-space>
+      </template>
+    </n-card>
+  </n-modal>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { Search } from '@lucide/vue';
+import { NButton, NCard, NIcon, NInput, NModal, NSpace } from 'naive-ui';
+import { useProjectStore } from '../stores/projectStore';
+import { useSceneStore } from '../stores/sceneStore';
+import { useFileStore } from '../stores/fileStore';
+import { locateNovelHit, searchNovel, type NovelHit, type NovelPage } from '@/services/novelSearch';
+
+const props = defineProps<{ editor: HTMLElement | null; frame: HTMLElement | null }>();
+const { t } = useI18n();
+const projects = useProjectStore();
+const files = useFileStore();
+const scene = useSceneStore();
+const project = computed(() => projects.currentProject);
+const visible = ref(false);
+const query = ref('');
+const error = ref('');
+const page = ref<NovelPage>();
+const cursor = ref('0:0');
+const history = ref<string[]>([]);
+const opening = ref(false);
+const busy = ref(false);
+let controller: AbortController | undefined;
+let target: NovelHit | undefined;
+
+function reset() {
+  controller?.abort();
+  busy.value = false;
+  history.value = [];
+  page.value = undefined;
+  error.value = '';
+  cursor.value = '0:0';
+}
+watch(query, reset);
+watch(visible, show => { if (!show) reset(); });
+watch(project, () => {
+  reset();
+  query.value = '';
+  target = undefined;
+  visible.value = false;
+});
+onBeforeUnmount(reset);
+
+async function search(direction: 'previous' | 'next' | 'first' = 'first') {
+  if (!project.value || !query.value.trim() || busy.value || opening.value) return;
+  const next = direction === 'next' ? page.value?.next_cursor :
+    direction === 'previous' ? history.value.at(-1) : '0:0';
+  if (!next) return;
+  controller = new AbortController();
+  const { signal } = controller;
+  busy.value = true;
+  error.value = '';
+  try {
+    const result = await searchNovel(project.value, query.value, next, signal);
+    if (signal.aborted) return;
+    if (direction === 'next') history.value.push(cursor.value);
+    else if (direction === 'previous') history.value.pop();
+    else history.value = [];
+    cursor.value = next;
+    page.value = result;
+  } catch {
+    if (!signal.aborted) error.value = 'novelSearch.error';
+  } finally {
+    if (!signal.aborted) busy.value = false;
+  }
+}
+
+function matchRange(hit: NovelHit) {
+  if (!props.editor || scene.currentFilePath !== hit.display_path ||
+      scene.savedStoryRevision() !== hit.revision || typeof scene.scriptData !== 'string') return null;
+  return locateNovelHit(props.editor, scene.scriptData, hit);
+}
+
+async function openHit(hit: NovelHit) {
+  const name = project.value;
+  if (!name || opening.value) return;
+  opening.value = true;
+  try {
+    if (scene.currentFilePath && !await scene.flushStorySave()) {
+      error.value = 'novelSearch.unsaved';
+      return;
+    }
+    if (name !== project.value || !visible.value) return;
+    await files.setCurrentFile(name, hit.display_path, true);
+    await nextTick();
+    if (name !== project.value || !visible.value) return;
+    if (!matchRange(hit)) {
+      error.value = 'novelSearch.stale';
+      return;
+    }
+    target = hit;
+    visible.value = false;
+  } catch {
+    if (name === project.value) error.value = 'novelSearch.stale';
+  } finally {
+    opening.value = false;
+  }
+}
+
+function focusMatch() {
+  const range = target && matchRange(target);
+  target = undefined;
+  if (!range || !props.editor || !props.frame) return;
+  props.editor.focus({ preventScroll: true });
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  props.frame.scrollTop += range.getBoundingClientRect().top - props.frame.getBoundingClientRect().top -
+    props.frame.clientHeight / 3;
+}
+</script>
+
+<style scoped>
+.lookup { width: min(94vw, 640px); max-height: 86dvh; overflow: auto; overflow-wrap: anywhere; }
+form { display: flex; gap: 8px; }
+.hit { display: grid; gap: 6px; width: 100%; text-align: left; padding: 12px 4px; border: 0;
+  border-top: 1px solid var(--spark-border); color: inherit; background: transparent; cursor: pointer; }
+.hit:hover, .hit:focus-visible { background: color-mix(in srgb, currentColor 6%, transparent); }
+.hit small { opacity: .75; }
+.hit span { white-space: pre-wrap; line-height: 1.65; }
+mark { background: #f6d979; color: #352605; }
+</style>

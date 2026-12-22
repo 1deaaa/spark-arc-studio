@@ -20,6 +20,18 @@ const koKR = {
     version: '버전 또는 작업 모드가 다릅니다. 앱을 업데이트하고 작품을 다시 여세요.',
     offline: '서버 주소와 연결 상태를 확인하세요.',
   },
+  novelSearch: {
+    open: '본문 검색',
+    hint: '저장된 소설 본문에서 찾기',
+    find: '검색',
+    count: '이 페이지에서 원고 {scanned}개를 검색하여 {found}곳을 찾았습니다.',
+    skipped: '검색하지 못한 원고',
+    previous: '이전',
+    more: '계속 검색',
+    error: '검색에 실패했습니다. 다시 시도하세요.',
+    unsaved: '현재 초안을 저장한 후 이동하세요.',
+    stale: '원고가 변경되었거나 위치를 찾을 수 없습니다. 새로 고친 후 다시 검색하세요.',
+  },
   reviewDesk: {
     undoSource: '되돌리기 제안',
     written: '총 {total}건 중 {count}건을 반영했습니다. 나머지는 원문을 유지합니다.',

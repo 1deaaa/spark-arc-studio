@@ -15,6 +15,7 @@ from core.utils import (
     get_project_path,
 )
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
+from story.work_search import SearchInput, SearchPage, search_manuscripts
 from story.arc_replay import Recording, ReplayReport, replay_manuscript
 from story.arc_compatibility import first_arc_issue
 from story.arc_parser import serialize_to_arc
@@ -246,6 +247,16 @@ async def get_story_files(
     except Exception as exc:
         print(f"Failed to get JSON file list: {exc}")
         return []
+
+
+@files_router.post("/api/story-search/{project_name}", response_model=SearchPage)
+def search_story(project_name: str, data: SearchInput, user: dict = Depends(get_current_user)):
+    try:
+        return search_manuscripts(str(user["user_id"]), project_name, **data.model_dump())
+    except (LookupError, OSError):
+        return JSONResponse(status_code=404, content={"error": "稿件不可用"})
+    except ValueError:
+        return JSONResponse(status_code=400, content={"error": "请检查检索词和项目名称"})
 
 
 @files_router.post("/api/story-replay/{project_name}/{path:path}", response_model=ReplayReport)
