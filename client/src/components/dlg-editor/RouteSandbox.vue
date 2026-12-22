@@ -3,6 +3,10 @@
     <summary>{{ t('sandbox.title') }}</summary>
     <n-space vertical>
       <n-text depth="3">{{ t('sandbox.tip') }}</n-text>
+      <n-space v-for="variant in variants" :key="variant.name" align="center">
+        <n-button size="small" @click="resume(variant)">{{ variant.name }} · #{{ variant.index + 1 }}</n-button>
+        <n-button text @click="remove(variant)">{{ t('routeKnowledge.remove') }}</n-button>
+      </n-space>
       <label>{{ t('sandbox.values') }}
         <n-input v-model:value="values" type="textarea" :rows="2" :maxlength="16384" placeholder='{"score": 1}' />
       </label>
@@ -20,6 +24,8 @@
         </n-button>
         <div>{{ t('sandbox.used', { n: frame.consumed }) }}</div>
         <pre>{{ JSON.stringify(frame.before) }} → {{ JSON.stringify(frame.after) }}</pre>
+        <n-input v-model:value="name" :maxlength="48" :placeholder="t('sandbox.name')" />
+        <n-button :disabled="!name.trim()" @click="save">{{ t('sandbox.save') }}</n-button>
       </template>
     </n-space>
   </details>
@@ -31,10 +37,11 @@ import { useI18n } from 'vue-i18n';
 import { NButton, NInput, NSpace, NText } from 'naive-ui';
 import { useSceneStore } from '../stores/sceneStore';
 import { addressOf, requestReplay, type SandboxFrame } from '@/services/routeKnowledge';
-import type { ReplayCursor, ReplayStep } from '@/services/arcReplay';
+import { buildCreativeCacheKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
+import { restoreReplay, type ReplayRecord, type ReplayCursor, type ReplayStep } from '@/services/arcReplay';
 
 const props = defineProps<{ revision: string; steps: ReplayStep[]; index: number; cursors: ReplayCursor[] }>();
-const emit = defineEmits<{ seek: [step: number] }>();
+const emit = defineEmits<{ seek: [step: number]; resume: [steps: ReplayStep[], index: number] }>();
 const { t } = useI18n();
 const store = useSceneStore();
 const values = ref('');
@@ -44,6 +51,58 @@ const error = ref('');
 const frame = ref<SandboxFrame | null>(null);
 const pause = ref<number | null>(null);
 let controller: AbortController | undefined;
+
+type Variant = ReplayRecord & { name: string; index: number; values: string; events: string };
+const name = ref('');
+const identity = store._currentStoryIdentity()!;
+const key = buildCreativeCacheKey('route-sandbox', encodeURIComponent(identity.key), props.revision);
+function readVariants() {
+  const saved = loadCreativeCache<Variant[]>(key);
+  return Array.isArray(saved) ? saved.filter(v => v && typeof v.name === 'string' &&
+    typeof v.values === 'string' && typeof v.events === 'string' &&
+    v.revision === props.revision && Array.isArray(v.steps) && Number.isSafeInteger(v.index) &&
+    v.index >= 0 && v.index <= v.steps.length) : [];
+}
+const variants = ref(readVariants());
+
+function update(next: Variant[]) {
+  if (!saveCreativeCache(key, next)) {
+    error.value = 'fogHarbor.unavailable';
+    return;
+  }
+  variants.value = next;
+  error.value = name.value = '';
+}
+
+function save() {
+  if (!frame.value || !name.value.trim()) return;
+  const saved = readVariants();
+  if (saved.length >= 12 || saved.some(v => v.name === name.value.trim())) {
+    error.value = 'sandbox.duplicate';
+    return;
+  }
+  update([...saved, {
+    format: 'sparkarc.route.v1', name: name.value.trim(), revision: props.revision, steps: [...props.steps],
+    index: props.index, values: values.value, events: events.value,
+  }]);
+}
+
+function remove(variant: Variant) {
+  update(readVariants().filter(v => JSON.stringify(v) !== JSON.stringify(variant)));
+}
+
+function resume(variant: Variant) {
+  if (!Array.isArray(store.scriptData)) return;
+  const steps = restoreReplay(store.scriptData, props.revision, variant);
+  if (!steps) {
+    error.value = 'fogHarbor.stale';
+    return;
+  }
+  invalidate();
+  values.value = variant.values;
+  events.value = variant.events;
+  emit('resume', steps, variant.index);
+}
 
 function invalidate() {
   controller?.abort();
@@ -58,7 +117,6 @@ onBeforeUnmount(invalidate);
 
 async function simulate() {
   invalidate();
-  const identity = store._currentStoryIdentity();
   const at = Math.min(props.index, props.cursors.length - 1);
   if (!identity || at < 0) return;
   controller = new AbortController();

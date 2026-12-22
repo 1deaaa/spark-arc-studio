@@ -29,7 +29,7 @@
           <n-button @click="reset">{{ t('fogHarbor.restart') }}</n-button>
         </n-space>
         <template v-if="revision">
-          <RouteSandbox :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
+          <RouteSandbox :key="revision" @resume="replace" :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
           <RouteKnowledge :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
           <n-space>
             <n-button @click="copy">{{ t('fogHarbor.copy') }}</n-button>

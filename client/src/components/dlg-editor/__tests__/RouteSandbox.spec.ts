@@ -3,9 +3,12 @@ import { mount, flushPromises } from '@vue/test-utils';
 import RouteSandbox from '../RouteSandbox.vue';
 
 const request = vi.hoisted(() => vi.fn());
-vi.mock('@/services/apiClient', () => ({ fetchWithAuth: request }));
+vi.mock('@/services/apiClient', async () => ({
+  ...await vi.importActual<typeof import('@/services/apiClient')>('@/services/apiClient'), fetchWithAuth: request,
+}));
 vi.mock('../../stores/sceneStore', () => ({
-  useSceneStore: () => ({ _currentStoryIdentity: () => ({ projectName: 'a', filePath: 'b.arc' }) }),
+  useSceneStore: () => ({ scriptData: [{ scene: '开场', dia: [{ txt: '潮声' }] }],
+    _currentStoryIdentity: () => ({ key: 'a/b.arc', projectName: 'a', filePath: 'b.arc' }) }),
 }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }));
 
@@ -45,5 +48,41 @@ it('按当前访问试算并定位缺失输入，重填后丢弃旧响应', asyn
   await flushPromises();
   expect(request.mock.calls[1][1].signal.aborted).toBe(true);
   expect(view.text()).not.toContain('stone');
+  view.unmount();
+});
+
+it('命名路线恢复输入和访问，不覆盖同名路线或自动发送，按稿件版本隔离', async () => {
+  localStorage.clear();
+  request.mockReset();
+  const mountAt = (revision: string) => mount(RouteSandbox, { props: {
+    revision, steps: [null], index: 0, cursors: [{ scene: 0, frames: [{ index: 0 }] }],
+  } });
+  let view = mountAt('a');
+  const click = async (label: string) => {
+    await view.findAll('button').find(button => button.text().includes(label))!.trigger('click');
+    await flushPromises();
+  };
+  request.mockResolvedValueOnce(Response.json({
+    revision: 'a', state: 'end', stops: [{ step: 0, address: [0, 0],
+      sandbox: { status: 'ready', consumed: 0, before: {}, after: {} } }],
+  }));
+  await view.findAll('textarea')[0].setValue('{"a":2}');
+  await click('sandbox.run');
+  await view.get('input').setValue('潮声');
+  await click('sandbox.save');
+  await view.get('input').setValue('潮声');
+  await click('sandbox.save');
+  expect(view.text()).toContain('sandbox.duplicate');
+  view.unmount();
+  view = mountAt('b');
+  expect(view.text()).not.toContain('潮声');
+  view.unmount();
+  view = mountAt('a');
+  await click('潮声');
+  expect(view.emitted('resume')).toEqual([[[null], 0]]);
+  expect(view.findAll('textarea')[0].element.value).toBe('{"a":2}');
+  expect(request).toHaveBeenCalledTimes(1);
+  await click('routeKnowledge.remove');
+  expect(view.text()).not.toContain('潮声');
   view.unmount();
 });

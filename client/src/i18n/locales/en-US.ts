@@ -131,6 +131,9 @@ const enUS = {
     unassigned: "Choose a target for each jump.",
   },
   sandbox: {
+    name: "Name these inputs and route",
+    save: "Save a local variant",
+    duplicate: "Choose a new name. Keep up to 12 variants per revision.",
     title: "Variable and event sandbox",
     tip: "Simulate through the current step, including its recorded exit. Inputs never change saves.",
     values: "Initial variables (JSON object)",
