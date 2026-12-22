@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from core.json_state import json_state_lock, save_json_file_atomic
+from core.manuscript_lock import manuscript_lock
 from core.text_patch import exact_patch
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from core.utils import get_project_path, get_user_projects_root
@@ -51,7 +52,7 @@ class ChangeBook:
     @contextmanager
     def _locked_project(self):
         # 排队等待审批期间同名目录可能已重建，旧授权与提案不随名称迁移。
-        with json_state_lock(str(self.grant)):
+        with json_state_lock(str(self.grant)), manuscript_lock(str(self.grant), "review"):
             if self._project_identity() != self.identity:
                 raise ChangeConflict("项目已变化，请重新授权")
             yield

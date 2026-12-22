@@ -2,11 +2,9 @@
 import hashlib
 import os
 import tempfile
-import threading
 from dataclasses import dataclass
 
-# 固定数量的进程内锁，避免随用户文件数长期增长。
-_LOCKS = tuple(threading.RLock() for _ in range(128))
+from core.manuscript_lock import manuscript_lock
 
 
 @dataclass(frozen=True)
@@ -34,8 +32,12 @@ def read_text_snapshot(path: str) -> TextSnapshot:
 
 def commit_text(path: str, content: str, *, expected: str | None) -> TextSnapshot:
     """空字符串限定新建，None 兼容没有版本的旧客户端。"""
-    lock = _LOCKS[hash(os.path.normcase(os.path.realpath(path))) % len(_LOCKS)]
-    with lock:
+    directory = os.path.dirname(os.path.abspath(path))
+    if expected in ("", None):
+        os.makedirs(directory, exist_ok=True)
+    elif not os.path.isdir(directory):
+        raise RevisionConflict(None)
+    with manuscript_lock(path, "text"):
         if expected is not None:
             try:
                 current = read_text_snapshot(path)
@@ -43,8 +45,6 @@ def commit_text(path: str, content: str, *, expected: str | None) -> TextSnapsho
                 current = None
             if expected != (current.revision if current else ""):
                 raise RevisionConflict(current)
-        directory = os.path.dirname(os.path.abspath(path))
-        os.makedirs(directory, exist_ok=True)
         handle = tempfile.NamedTemporaryFile(dir=directory, delete=False, suffix=".tmp")
         temporary = handle.name
         try:
