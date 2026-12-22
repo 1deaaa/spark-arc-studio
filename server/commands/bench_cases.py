@@ -1,0 +1,115 @@
+"""固定虚构输入的离线业务探针，不使用真实账号、提示词或模型。"""
+import hashlib
+import json
+from pathlib import Path
+
+from core.text_patch import plan_patch
+from llm.external_session import ExternalSession, Grant
+from story.arc_replay import Recording, replay
+from story.game_check import Manifest, Save, inspect_package
+from story.game_package import GamePackage, PackageError, compile_package
+from story.manuscript import Layout, plan
+from story.route_knowledge import Knowledge, Note
+
+
+def _long_novel() -> bool:
+    phrase = "那封信还没到。"
+    paragraph = "搪瓷杯搁在桌角。窗外的车灯绕过雨棚。\r\n" * 180
+    chapters = [f"第{n}章 旧城\r\n{paragraph}{phrase}\r\n" for n in range(1, 81)]
+    text = "".join(chapters)
+    raw = text.encode("utf-16")
+    preview, parts = plan(raw, ".txt", Layout())
+    if len(preview.chapters) != len(chapters) or parts != chapters:
+        return False
+    target = sum(map(len, parts[:63])) + parts[63].index(phrase)
+    replacement = "信其实早就到了。"
+    result = plan_patch(text, [(phrase, replacement)], offsets=[target])
+    expected = chapters.copy()
+    expected[63] = expected[63].replace(phrase, replacement)
+    undo = plan_patch(result.content, [(replacement, phrase)], offsets=result.result_starts)
+    return result.content == "".join(expected) and undo.content.encode("utf-16") == raw
+
+
+def _revelation() -> bool:
+    # 同名人物有独立身份，别名由样例作者绑定。倒叙仍按读者实际遇到的顺序检查。
+    names = {"小乔": "乔-南", "南站的乔": "乔-南", "北站的乔": "乔-北"}
+    def note(index, name, kind, basis=""):
+        return Note(address=[index, 0], character=names[name], fact="投信者", kind=kind, basis=basis)
+    knowledge = Knowledge([
+        note(0, "小乔", "denied", "未见寄件人"), note(1, "北站的乔", "learns"),
+        note(2, "南站的乔", "requires"), note(2, "小乔", "learns"), note(3, "小乔", "requires"),
+    ])
+    values = [item for i in range(4) for item in knowledge.visit((i, 0), i, [None] * i)]
+    return [(v.result, v.evidence_step) for v in values] == [("conflict", 0), ("valid", 2)]
+
+
+def _revisit(source: str) -> bool:
+    steps = [None] * 3 + [1, None, 1, None, None, None, 0, None]
+    recording = Recording(format="sparkarc.route.v1", revision="v1", steps=steps)
+    report = replay(source, "v1", recording, 0, 50)
+    visits = [s.visit for s in report.stops if s.address == (1, 0)]
+    return report.state == "line" and visits == [1, 2] and replay(source, "v2", recording, 0, 50).state == "stale"
+
+
+def _game_save() -> bool:
+    source = "# 站台\n[乔]\n进站。\n@act gate:2\n@next 站外\n# 站外\n[旁白]\n雨停了。"
+    package, receipt = compile_package(source)
+    copy = GamePackage.model_validate_json(package.model_dump_json())
+    actions = [{"act_name": "gate", "parameters": [{"type": "int"}]}]
+    manifest = Manifest.model_validate({"schema": "sparkarc.game.actions@1", "actions": actions})
+    save = Save(revision=receipt.revision, at=copy.entry, marks=[])
+    report = inspect_package(copy, manifest, save)
+    stale = inspect_package(copy, manifest, save.model_copy(update={"revision": "previous"}))
+    return (report.calls == 1 and report.save_checked and not report.issues
+            and [item.code for item in stale.issues] == ["stale_save"])
+
+
+def _unknown_arc() -> bool:
+    try:
+        compile_package("# 站台\n[乔]\n进站。\n@unrecognized 雨")
+    except PackageError:
+        return True
+    return False
+
+
+def _session(fault: str) -> bool:
+    # 仅驱动外部执行器的协议状态机，型号为本地协议占位符。
+    grant = Grant("actor", "fiction", frozenset({"work.search"}), True)
+    session = ExternalSession(grant, signed_in=True, quota="available", models=frozenset({"fixture"}))
+    session.begin("actor", "fiction", "fixture", "turn")
+    session.accept("turn", "tool", tool="work.search", call_id="first")
+    session.accept("turn", "result", call_id="first")
+    if fault == "authorization_changed":
+        session.revoke()
+    elif fault == "quota_unavailable":
+        session.quota = "exhausted"
+    elif fault == "invalid_tool_history":
+        session.accept("turn", "result", call_id="first")
+    else:
+        session.accept("turn", fault)
+    session.accept("turn", "completed")
+    session.accept("turn", "delta", text="迟到的正文")
+    return session.state == fault and session.finished == {"first"} and not session.pending and not session.parts
+
+
+def extra_cases(source: str):
+    yield "novel.long_edit", "tool", _long_novel
+    yield "novel.revelation", "observation", _revelation
+    yield "arc.revisit", "runtime", lambda: _revisit(source)
+    yield "arc.unknown", "runtime", _unknown_arc
+    yield "game.save", "persistence", _game_save
+    for fault in ("authorization_changed", "quota_unavailable", "disconnected", "invalid_tool_history", "failed", "cancelled"):
+        yield "session." + fault, "model", lambda mode=fault: _session(mode)
+
+
+def implementation_revision() -> str:
+    """以实际参与检查的源码标识本地实现，换行格式与安装目录不影响摘要。"""
+    root = Path(__file__).resolve().parents[1]
+    modules = (
+        "commands/bench", "commands/bench_cases", "core/text_revision", "core/text_patch",
+        "story/route_check", "story/route_knowledge", "story/arc_parser", "story/arc_replay",
+        "story/arc_compatibility", "story/manuscript", "story/game_package", "story/game_check",
+        "llm/external_session",
+    )
+    files = [(root / (name + ".py")).read_text(encoding="utf8") for name in modules]
+    return hashlib.sha256(json.dumps(files).encode()).hexdigest()

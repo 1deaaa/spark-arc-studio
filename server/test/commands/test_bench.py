@@ -16,7 +16,13 @@ def test_bench_without_secrets_or_upstream(monkeypatch, capsys):
     assert data["true_positive"] == sum(not r["expected"]["nanxing"] for r in routes)
     assert data["precision"] == data["recall"] == 1
     assert data["usage"] is data["model"] is None
-    assert len(data["cases"]) == 3 * len(routes) + 4
+    assert len(data["cases"]) == 3 * len(routes) + 15
+    assert data["simulated"] and data["comparison"] is None
+    assert {c["stage"] for c in data["cases"]} == {"tool", "persistence", "observation", "model", "runtime"}
+    assert len(data["implementation"]) == 64
+    assert {"arc.revisit", "game.save", "novel.long_edit", "session.disconnected"} <= {
+        c["case"] for c in data["cases"]
+    }
 
 
 def test_bench_localizes_failure_without_dropping_remaining_cases(monkeypatch, capsys):
@@ -47,3 +53,39 @@ def test_extra_route_uses_declared_visits(tmp_path, monkeypatch, capsys):
     assert {item["case"] for item in cases if item["case"].startswith("fog.extra.")} == {
         "fog.extra.source", "fog.extra.broken", "fog.extra.fixed"
     }
+
+
+def test_compare_local_reports_and_redact_prior_inputs(tmp_path, capsys, monkeypatch):
+    assert main(["bench", "run", "--json"]) == 0
+    baseline = json.loads(capsys.readouterr().out)
+    data = baseline["data"]
+    data["prompt"] = "private-prompt-marker"
+    data["tools"] = ["private-tool-marker"]
+    for case in data["cases"]:
+        if case["case"] in ("arc.unknown", "session.disconnected"):
+            case["passed"] = False
+            case["reason"] = "private-reason-marker"
+    path = tmp_path / "prior.json"
+    path.write_text(json.dumps(baseline), encoding="utf-8-sig")
+    monkeypatch.setattr("commands.bench_cases._session", lambda fault: fault not in ("disconnected", "cancelled"))
+    assert main(["bench", "run", "--baseline", str(path), "--json"]) == 5
+    output = capsys.readouterr().out
+    assert "private-" not in output and str(tmp_path) not in output
+    comparison = json.loads(output)["data"]["comparison"]
+    assert comparison == dict(changed_fields=["prompt", "tools"], regressed=["session.cancelled"],
+                              recovered=["arc.unknown"], still_failing=["session.disconnected"])
+
+
+def test_comparison_rejects_mismatched_fixtures_duplicates_and_oversize(tmp_path, capsys):
+    assert main(["bench", "run", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)["data"]
+    path = tmp_path / "private-report.json"
+    args = ["bench", "run", "--baseline", str(path), "--json"]
+    for payload in [dict(data, corpus="different"), dict(data, cases=data["cases"] + data["cases"][:1]),
+                    dict(data, cases=data["cases"][1:]), {"command": "novel.preview", "data": data}]:
+        path.write_text(json.dumps(payload), encoding="utf8")
+        assert main(args) == 2
+        output = capsys.readouterr()
+        assert "private-report" not in output.err + output.out
+    path.write_bytes(b" " * 2_097_153)
+    assert main(args) == 2

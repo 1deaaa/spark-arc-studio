@@ -26,6 +26,10 @@ class Arguments(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class BenchInput(Arguments):
+    baseline: str | None = Field(default=None, min_length=1, description="离线对照的同版 bench run 报告路径，最大 2 MiB")
+
+
 class WorkspaceCheckInput(Arguments):
     revision: str = Field(min_length=1, max_length=80, description="客户端预期的示例版本，例如 fog-1")
 
@@ -138,7 +142,7 @@ VERIFY_ARCHIVE = Command("novel.verify", "本地校验小说作者存档和导�
 
 MANUSCRIPT = Command("novel.preview", "离线预览原稿的章节边界", ManuscriptInput, False, Preview, local=True)
 
-BENCH = Command("bench.run", "在临时目录与仓库虚构样例上运行确定性对照", Arguments, False, BenchReport, local=True)
+BENCH = Command("bench.run", "在临时目录与仓库虚构样例上运行确定性对照", BenchInput, False, BenchReport, local=True)
 
 GUIDE = Command("skill.read", "阅读内置创作指南，不访问账户或项目", GuideInput, False, str, local=True)
 

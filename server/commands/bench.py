@@ -13,6 +13,7 @@ from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from story.manuscript import Layout, plan
 from story.route_check import Scenario, Route, check_route
 from story.sample import ROOT
+from . import bench_cases
 
 
 class Check(BaseModel):
@@ -23,7 +24,17 @@ class Check(BaseModel):
     elapsed_ms: float
 
 
+class Comparison(BaseModel):
+    changed_fields: list[str]
+    regressed: list[str]
+    recovered: list[str]
+    still_failing: list[str]
+
+
 class BenchReport(BaseModel):
+    implementation: str
+    comparison: Comparison | None = None
+    simulated: bool = True
     suite: str
     runtime: str
     work_revision: str
@@ -38,6 +49,33 @@ class BenchReport(BaseModel):
     false_negative: int
     precision: float | None
     recall: float | None
+
+
+def _compare(report: BenchReport, path: Path) -> Comparison:
+    if not path.is_file():
+        raise ValueError("对照报告不可用")
+    with path.open("rb") as stream:
+        raw = stream.read(2_097_153)
+    if len(raw) > 2_097_152:
+        raise ValueError("对照报告过大")
+    payload = json.loads(raw.decode("utf-8-sig"))
+    if isinstance(payload, dict) and "command" in payload:
+        if payload.get("command") != "bench.run" or payload.get("schema_version") != "1":
+            raise ValueError("报告类型不符")
+        payload = payload.get("data")
+    baseline = BenchReport.model_validate(payload, strict=True)
+    previous = {case.case: case for case in baseline.cases}
+    if (baseline.suite != report.suite or baseline.corpus != report.corpus
+            or len(previous) != len(baseline.cases) or len(previous) != len(report.cases)
+            or any(c.case not in previous or previous[c.case].stage != c.stage for c in report.cases)):
+        raise ValueError("套件、样本或用例集合不同")
+    dimensions = ("work_revision", "runtime", "implementation", "model", "prompt", "tools", "simulated")
+    return Comparison(
+        changed_fields=[name for name in dimensions if getattr(report, name) != getattr(baseline, name)],
+        regressed=[c.case for c in report.cases if previous[c.case].passed and not c.passed],
+        recovered=[c.case for c in report.cases if not previous[c.case].passed and c.passed],
+        still_failing=[c.case for c in report.cases if not previous[c.case].passed and not c.passed],
+    )
 
 
 def _revision_probe():
@@ -107,10 +145,20 @@ def run_bench(args) -> BenchReport:
     record("fog.no_evidence", "observation", lambda: check_route(
         source, scenario.model_copy(update={"evidence": {}}), routes["C"],
         revision=scenario.revision, variant="broken").findings[0].result == "unknown")
-    return BenchReport(
-        suite="offline-1", runtime="Python " + platform.python_version(),
-        work_revision=scenario.revision, corpus=hashlib.sha256(json.dumps(files).encode()).hexdigest(),
-        tools=["check.route", "novel.preview", "core.text_revision"], cases=cases,
+    for name, stage, probe in bench_cases.extra_cases(source):
+        record(name, stage, probe)
+    report = BenchReport(
+        implementation=bench_cases.implementation_revision(),
+        suite="offline-2", runtime="Python " + platform.python_version(),
+        work_revision=scenario.revision,
+        corpus=hashlib.sha256(json.dumps([
+            *files, Path(bench_cases.__file__).read_text(encoding="utf8"),
+        ]).encode()).hexdigest(),
+        tools=["check.route", "novel.preview", "core.text_revision", "core.text_patch", "work.replay",
+               "game.build", "game.check", "llm.external_session"], cases=cases,
         true_positive=tp, false_positive=fp, false_negative=fn,
         precision=tp / (tp + fp) if tp + fp else None, recall=tp / (tp + fn) if tp + fn else None,
     )
+    if args.baseline:
+        report.comparison = _compare(report, Path(args.baseline))
+    return report

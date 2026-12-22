@@ -113,7 +113,18 @@ python -m commands novel verify --file novel-archive.zip --json
 
 从源码仓库的 server 目录运行 `python -m commands bench run --json`。无需启动服务，使用仓库虚构样例和临时文件。退出码 5 表示有未通过的检查。按 cases 中的 case 和 stage 定位失败，再用针对性测试复现。例如 `python -m pytest test/commands/test_bench.py -k localizes` 模拟落盘异常，确认报告只有 save.stale 失败且后续用例继续运行。
 
-比较两份报告时先核对 suite、corpus、work_revision 和 runtime，再对照同名用例与耗时。模型、提示、用量为 null 表示未提供。本套件不评价真实模型。知情冲突统计以路线和稿本的组合为单位，重复访问单独验证，不重复计入准确率分母。分母为空时指标返回 null。请勿把本地一次运行的耗时当作性能承诺。
+保存一份基线后，可在修改实现后重新运行。以下命令在 server 目录执行，将基线写入自选的本地临时目录，路径以示例表示。
+
+```sh
+python -m commands bench run --json > /tmp/sparkarc-baseline.json
+python -m commands bench run --baseline /tmp/sparkarc-baseline.json --json
+```
+
+Windows PowerShell 7 可用 `$env:TEMP/sparkarc-baseline.json`。基线只从本机显式指定的文件加载，最大 2 MiB。offline-2 要求同版套件、相同样例和相同用例集合。样例摘要覆盖雾港三份输入与固定扩展探针，修改样例或探针需要重建基线。旧版报告、重复或缺失的用例返回 2。当前用例失败返回 5，正常通过返回 0。
+
+`comparison.regressed` 为新增失败，`recovered` 为恢复通过，`still_failing` 为仍失败。`changed_fields` 只列变化维度，包含本地实现摘要、Python 版本、工具集合、作品版本及模型相关字段，不回显基线输入值。耗时为单次观测，不参与通过判定。
+
+27 项检查包含雾港路线、80 章稿件定点改动和逆向还原、作者声明的别名和知情前提、ARC 重复访问与过期记录、游戏包编译和旧存档识别。model 阶段使用合成外部会话事件，检查撤权、断连、额度耗尽、取消、错误及工具历史。别名来自样例声明，未执行自动抽取。模型、提示、用量为 null 表示未提供。本套件不评价真实模型。知情冲突统计以路线和稿本的组合为单位，重复访问单独验证，不重复计入准确率分母。分母为空时指标返回 null。请勿把本地一次运行的耗时当作性能承诺。
 
 ## 生成 Unity 与 Godot 共用的剧情包
 
