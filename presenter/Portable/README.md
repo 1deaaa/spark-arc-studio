@@ -1,0 +1,43 @@
+# 一份《雾港来信》，两个游戏引擎
+
+这是可运行的跨引擎样例，目标是让游戏只需处理输入、显示、保存和动作。编剧继续编辑[同一份 ARC](../../client/src/examples/fog-harbor/story.arc)。编译器统一决定嵌套选择如何返回、显式跳转到哪里、哪些动作会发生、何时标记场景完成。引擎适配器不解析 ARC，不需要 Python 服务、网络或模型。
+
+## 生成一次
+
+在仓库的 server 目录使用项目解释器运行以下命令。工作目录选一个新的空目录作为输出，已存在的文件会被拒绝覆盖。
+
+```text
+python -m commands game build --file ../client/src/examples/fog-harbor/story.arc --output ../.tmp/game-demo/story.json --json
+```
+
+把生成的 story.json 和[验收用 routes.json](../../client/src/examples/fog-harbor/routes.json) 放到下列各自的位置。routes.json 包含答案，仅用于开发测试，发行时移除。样例只有一份原稿和一份路线清单，两端不要分别手改 JSON。
+
+| 环境 | 两份文件的位置 | 启动办法 |
+|---|---|---|
+| Godot 标准版 | 复制本目录下的 Godot 文件夹到独立工程，两份 JSON 放在 project.godot 旁边 | 用 Godot 打开工程并运行主场景，或在该目录运行 godot --path . |
+| Unity | 把 Unity 目录下的文件连同 Editor 子目录复制到空工程 Assets/SparkArcPortable，两份 JSON 放在 Assets 根目录 | 在场景空物体上挂载 FogHarborSample，拖入 story.json，可选绑定 Light，按 Play |
+
+Godot 侧使用标准 GDScript，导出游戏时在非资源文件过滤器里包含 story.json。Unity 使用 TextAsset、JsonUtility 和 IMGUI。使用精简工程时启用 com.unity.modules.jsonserialize 和 com.unity.modules.imgui。该示例不依赖原有 SQLite SDK。中文显示需要有相应字形的字体。
+
+## 一致性验收
+
+- 在 Godot 示例目录运行 `godot --headless --path . --script verify.gd`，失败退出 1。程序读取每个选择的文本，检查结局、终态标记和开灯次数。
+- Unity 编辑器菜单选择 **SparkArc → Verify Fog Harbor**。批处理可用 `Unity -batchmode -nographics -projectPath <工程> -executeMethod SparkArc.Portable.FogHarborVerification.Run -quit -logFile <日志>`。检查进程退出码和四条结果。
+- 两端每句都序列化并恢复游标，尝试过期存档与无效选项。恢复不派发动作。A、B1 各开灯一次，B2、C 不开灯，B2 返回塔门后仍可离开，四条路线都有 fog_final 标记。游戏自己保存灯和道具等世界状态，按同一检查点与剧情存档一起还原。
+- 实测环境为 Godot 4.8 stable 标准版无界面回放及主场景启动，Unity 7000.0.0b2 编辑器批处理回放。此处的动作是测试监听器，实际游戏的灯、配音和镜头要在目标工程复核。没有进行移动端或 Web 构建验证。
+
+## 扩展一个引擎
+
+1. 使用 [game_package.py](../../server/story/game_package.py) 的 GamePackage 为唯一编译输出定义。format 必须为 sparkarc.game.v1。revision 绑定该次编译的可运行内容，用于检查存档兼容，不代表授权。entry 是首句在 lines 里的编号，不能假设为零。
+2. 进入一句时显示 scene、speaker 和 text，把 actions 的 name、args 发往游戏显式绑定的处理器。不要通过字符串执行任意脚本。重绘、恢复和无效输入都不再次派发动作。
+3. 有 choices 时等待玩家选择一个合法下标，否则走 advance。沿边先记录非空 mark，再进入 to。-1 表示结束。标记只是完成记录，不推导重复进入权限。不要自己猜后继场景。循环必须由输入推进。
+4. 游戏存档带 revision、at 和 marks。目标版本或编号无效时返回失败并保持现状。游戏需要自行管理玩家身份、存档真实性和跨版本迁移。接收可信构建产物，禁止直接执行网络上传的未审核作品。
+5. 接受同一 routes.json，并验证新增特性可在各适配器运行。增加内容类型前优先判断能否在编译期转成已有的对白、出口和动作。只有引擎确实需要新行为时才协商新能力或格式版本。
+
+## v1 适用范围
+
+输入限 4 MiB、单个 UTF-8 ARC 文件。支持对白、旁白、选择、分支返回、显式跳转、文本参数动作和 once_key 完成标记。未指定跳转的场景完成即结束。省略网页独有的演出、导语和创作笔记。输出摘要列出动作名及略过演出的节点数。重名场景、缺失目标、条件、效果和暂不支持的元数据阻止编译。原始 ARC 解析器仍有容错行为，建议使用工作台已确认的稿件。此子集用于跨引擎验证；需要任务条件、变量效果、全局注册表或正式动作清单时，继续使用 [Unity SQLite SDK](../UnitySDK/README.md)。
+
+## 技术选型依据
+
+[Godot 官方 C# 说明](https://docs.godotengine.org/en/stable/tutorials/scripting/c_sharp/index.html)说明标准版没有内置 C# 支持，Godot 4 的 C# 还有网页导出限制。因此先用标准版和[原生 JSON 接口](https://docs.godotengine.org/en/stable/classes/class_json.html)做轻量适配。[Yarn Spinner 的 Godot 集成](https://github.com/YarnSpinnerTool/YarnSpinner-Godot)和 [Godot Ink](https://github.com/paulloz/godot-ink)保留为已有工程的互操作参照。Unity 使用 TextAsset 便于拖放和打包，避开[不同平台直接访问 StreamingAssets 的差异](https://docs.unity3d.com/6000.0/Documentation/Manual/StreamingAssets.html)。

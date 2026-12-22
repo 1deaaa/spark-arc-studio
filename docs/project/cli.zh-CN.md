@@ -50,6 +50,10 @@ python -m commands novel preview --file ../client/src/examples/fog-harbor/novel.
 
 比较两份报告时先核对 suite、corpus、work_revision 和 runtime，再对照同名用例与耗时。模型、提示、用量为 null 表示未提供。本套件不评价真实模型。知情冲突统计以路线和稿本的组合为单位，重复访问单独验证，不重复计入准确率分母。分母为空时指标返回 null。请勿把本地一次运行的耗时当作性能承诺。
 
+## 生成 Unity 与 Godot 共用的剧情包
+
+在 server 目录运行 `python -m commands game build --file ../client/src/examples/fog-harbor/story.arc --output ../.tmp/game-demo/story.json --json`。命令只在本地新建文件，拒绝覆盖。输出摘要列出格式版本、修订、句数、动作和未导出的网页演出数。使用范围与两个引擎的复测步骤见[跨引擎示例](../../presenter/Portable/README.md)。
+
 ## 自动化
 
 ### 使用同一份官方创作指南

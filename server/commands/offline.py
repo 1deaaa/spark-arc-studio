@@ -5,7 +5,7 @@ from pathlib import Path
 from pydantic import TypeAdapter
 
 from story.route_check import Route, Scenario, check_route
-from .catalog import BENCH, CHECK_ROUTE, MANUSCRIPT, GUIDE, CheckRouteInput, ManuscriptInput
+from .catalog import BENCH, CHECK_ROUTE, MANUSCRIPT, GUIDE, GAME_BUILD, CheckRouteInput, ManuscriptInput, GameInput
 from .guides import read_guide
 from .bench import run_bench
 
@@ -42,10 +42,31 @@ def run_manuscript(args: ManuscriptInput):
     return plan(raw, path.suffix.lower(), layout)[0]
 
 
+def build_game(args: GameInput):
+    from core.text_revision import commit_text, RevisionConflict
+    from story.game_package import compile_package, PackageError
+
+    path, output = Path(args.file), Path(args.output)
+    if not path.is_file() or path.suffix.lower() != ".arc" or output.suffix.lower() != ".json":
+        raise PackageError("输入应为 ARC，输出应为 JSON")
+    if output.exists() or output.is_symlink():
+        raise PackageError("输出已存在，请指定新文件")
+    with path.open("rb") as handle:
+        raw = handle.read(4_194_305)
+    if len(raw) > 4_194_304:
+        raise PackageError("单个剧情包的输入上限为 4 MiB")
+    package, receipt = compile_package(raw.decode("utf-8-sig"))
+    try:
+        commit_text(str(output), package.model_dump_json(indent=2) + "\n", expected="")
+    except RevisionConflict as exc:
+        raise PackageError("输出已存在，请指定新文件") from exc
+    return receipt
+
+
 def execute_local(command, args):
     if command == GUIDE:
         return read_guide(args.topic), 0
-    report = {CHECK_ROUTE: run_route, MANUSCRIPT: run_manuscript, BENCH: run_bench}[command](args)
+    report = {CHECK_ROUTE: run_route, MANUSCRIPT: run_manuscript, BENCH: run_bench, GAME_BUILD: build_game}[command](args)
     failed = False
     if command == CHECK_ROUTE:
         failed = bool(report.errors) or any(f.result != "valid" for f in report.findings)

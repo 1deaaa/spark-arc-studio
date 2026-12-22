@@ -71,9 +71,12 @@ def main(argv=None, *, transport=None) -> int:
         })
         if command.local:
             from .offline import execute_local
+            from story.game_package import PackageError
 
             try:
                 report, exit_code = execute_local(command, args)
+            except PackageError as error:
+                return fail(2, "invalid_game_package", str(error))
             except (ValueError, OSError, RecursionError):
                 return fail(2, "invalid_bundle", "请检查本地文件、编码和输入参数")
             payload = {"schema_version": "1", "command": command.name, "status": "completed",

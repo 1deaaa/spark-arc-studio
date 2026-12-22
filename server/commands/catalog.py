@@ -6,6 +6,7 @@ from typing import Literal
 
 from story.route_check import Report
 from story.manuscript import Preview
+from story.game_package import PackageReceipt
 from .bench import BenchReport
 from .guides import Topic
 
@@ -27,6 +28,11 @@ class ReadChapterOutlineRawInput(Arguments):
 
 class GuideInput(Arguments):
     topic: Topic = Field(default="start", description="入门 start、小说 novel、互动 interactive、游戏 unity、接入 access")
+
+
+class GameInput(Arguments):
+    file: str = Field(min_length=1, description="本机 ARC 稿件")
+    output: str = Field(min_length=1, description="新建 JSON 数据包，拒绝覆盖已有文件")
 
 
 class ManuscriptInput(Arguments):
@@ -51,13 +57,14 @@ class Command:
     project: bool
     result_type: type
     local: bool = False
+    effect: str = "read"
 
     def describe(self) -> dict:
         from pydantic import TypeAdapter
 
         return {
             "command": self.name, "description": self.description,
-            "project_required": self.project, "local": self.local, "effect": "read",
+            "project_required": self.project, "local": self.local, "effect": self.effect,
             "input": self.arguments.model_json_schema(),
             "output": TypeAdapter(self.result_type).json_schema(),
         }
@@ -76,4 +83,7 @@ BENCH = Command("bench.run", "在临时目录与仓库虚构样例上运行确�
 
 GUIDE = Command("skill.read", "阅读内置创作指南，不访问账户或项目", GuideInput, False, str, local=True)
 
-COMMANDS = {cmd.name: cmd for cmd in (PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH, GUIDE)}
+GAME_BUILD = Command("game.build", "编译跨引擎剧情包", GameInput, False, PackageReceipt,
+                     local=True, effect="create_local_file")
+
+COMMANDS = {cmd.name: cmd for cmd in (PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH, GUIDE, GAME_BUILD)}
