@@ -1,5 +1,6 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { diagnose } from '@/services/workspaceCheck';
 import SampleCopy from '../SampleCopy.vue';
 import { revision } from '@/examples/fog-harbor/manifest.json';
 
@@ -80,4 +81,14 @@ it.each([
   expect(view.text()).toContain('sampleCopy.' + reason);
   expect(view.text()).not.toContain('sampleCopy.create');
   view.unmount();
+});
+
+it('诊断只保留枚举字段，无效字段值和异常不会进入剪贴板报告', async () => {
+  const good = { sample: 'ready', model: 'missing', storage: 'new' };
+  mocks.fetch.mockResolvedValueOnce(Response.json({ ...good, name: '私人作品', url: '私人地址' }));
+  expect(await diagnose('demo')).toEqual({ service: 'ready', ...good });
+  mocks.fetch.mockResolvedValueOnce(Response.json({ ...good, model: '私人配置' }));
+  expect(await diagnose('demo')).toEqual({ service: 'unavailable' });
+  mocks.fetch.mockRejectedValueOnce(new TypeError('连接失败，含私人地址'));
+  expect(await diagnose('demo')).toEqual({ service: 'offline' });
 });

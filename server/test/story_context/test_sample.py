@@ -75,3 +75,30 @@ def test_existing_display_title_remains_intact(sample_api):
     assert preview["duplicate"]
     assert sample_api.post("/api/sample/demo", json={"approval": preview["approval"]}).status_code == 409
     assert list(target.parent.iterdir()) == [target]
+
+
+def test_workspace_check_redacts_data_and_tolerates_missing_model(sample_api, monkeypatch, tmp_path):
+    from story.sample import read_sample
+    from types import SimpleNamespace
+
+    root = Path(ensure_project_directory("7", "private-story"))
+    revision, _ = read_sample("script")
+    url = "/api/workspace-check/private-story"
+    models = [{"api_key_set": True, "output_modalities": ["image"], "base_url": "not-for-feedback"}]
+    fake = SimpleNamespace(get_platform_models=lambda user: models)
+    monkeypatch.setattr("llm.agen_matchbox.matchbox", lambda **_: fake)
+
+    def check(version=revision):
+        return sample_api.get(url, params={"revision": version}).json()
+
+    assert check() == {"storage": "new", "model": "missing", "sample": "ready"}
+    assert not (root / "stories").exists()
+    models.append({"api_key_set": True, "output_modalities": ["text"], "model_name": "private"})
+    assert check("old") == {"storage": "new", "model": "configured", "sample": "mismatch"}
+    monkeypatch.setattr("story.sample.ROOT", tmp_path)
+    monkeypatch.setattr("llm.agen_matchbox.matchbox", lambda **_: None)
+    (root / "stories").write_text("不可覆盖", encoding="utf-8")
+    assert check() == {"storage": "invalid", "model": "unknown", "sample": "missing"}
+    (tmp_path / "manifest.json").write_text("{")
+    assert check()["sample"] == "invalid"
+    assert (root / "stories").read_text(encoding="utf-8") == "不可覆盖"

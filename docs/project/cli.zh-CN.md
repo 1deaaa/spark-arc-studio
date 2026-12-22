@@ -15,6 +15,7 @@ python -m commands scene read --help
 
 ```text
 python -m commands project list --json
+python -m commands workspace check --project 示例 --revision fog-1 --json
 python -m commands sample preview --project 示例 --json
 python -m commands work list --project 示例 --offset 0 --limit 50 --json
 python -m commands work inspect --project 示例 --path 开端.arc --limit 10 --json
@@ -22,6 +23,8 @@ python -m commands chapter list --project 示例
 python -m commands scene read --project 示例 --chapter-index 0 --scene-index 0 --json
 python -m commands outline read --project 示例 --chapter-index 0
 ```
+
+workspace.check 使用本客户端示例清单中的 revision，检查服务端两类稿件资源版本、当前作品目录与可选文本模型配置。storage 为 new 表示保存首稿时才会创建目录，readonly 或 invalid 需要先检查权限或目录类型。sample 为 missing、invalid 或 mismatch 时检查安装包与客户端版本。model 为 missing 时仍可手动创作，unknown 表示配置服务不可用，configured 只说明有已配置凭证的文本模型。自检不会请求模型、验证额度或尝试创建文件。命令成功表示自检已执行，具体诊断见 data。
 
 sample.preview 检查当前项目工作区、内置样例版本、同名稿件和目录写权限。writable 为系统权限预检，实际创建结果由保存回执确认。在桌面作品管理器选择「复制示例」并确认后才会创建小说或剧本自由稿。外部命令凭证仅能预览。
 

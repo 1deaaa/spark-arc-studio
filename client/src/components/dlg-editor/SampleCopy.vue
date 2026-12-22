@@ -5,6 +5,7 @@
       <p>{{ t(mode === 'novel' ? 'sampleCopy.novel' : 'sampleCopy.script') }}</p>
       <p v-if="preview">{{ preview.display_path }} · {{ preview.revision }} · CC0-1.0</p>
       <p v-if="notice" role="status">{{ t(`sampleCopy.${notice}`) }}</p>
+      <WorkspaceCheck :key="project" :project="project" />
       <template #footer>
         <n-space justify="end">
           <n-button :disabled="busy" @click="visible = false">{{ t('manuscript.close') }}</n-button>
@@ -17,6 +18,7 @@
 </template>
 
 <script setup lang="ts">
+import WorkspaceCheck from './WorkspaceCheck.vue';
 import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NButton, NCard, NModal, NSpace } from 'naive-ui';

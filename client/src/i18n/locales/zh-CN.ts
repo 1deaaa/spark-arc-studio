@@ -1,4 +1,10 @@
 const zhCN = {
+  workspaceCheck: {
+    run: '工作区自检', copy: '复制脱敏报告', auth: '请重新登录后检查工作区权限。', offline: '服务不可达，请核对实例地址与网络。', unavailable: '工作区或诊断接口不可用，请检查项目及服务版本。',
+    storage: { ready: '正文目录权限预检通过。', new: '保存首稿时将创建正文目录。', readonly: '请检查作品目录读写权限。', invalid: '正文目录异常，请先备份并检查存储。' },
+    sample: { ready: '小说和剧本样例版本一致。', missing: '缺少示例，请更新安装包。', invalid: '示例损坏，请重新安装同版资源。', mismatch: '请统一客户端和服务端的示例版本。' },
+    model: { configured: '已配置文本模型，未请求上游。', missing: '未配置文本模型，可继续写作和试玩。', unknown: '模型配置暂不可查，不影响手动写作。' },
+  },
   sampleCopy: {
     open: '复制示例',
     novel: '将《雾港来信》作为独立小说章节添加到当前作品。无需配置模型。',

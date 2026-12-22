@@ -2,12 +2,15 @@
 
 from pathlib import Path
 
+from pydantic import BaseModel
+
 from agents import reading_service
 from core.character_store import CHARACTER_STORE_FILENAME
 from core.utils import get_user_projects_root, get_project_path, validate_project_name
-from story.sample import SamplePreview, preview_sample
-from story.work_inventory import Inventory, ManuscriptSummary, inspect_manuscript, inventory
-from .catalog import Command, MANUSCRIPTS, SUMMARY, SAMPLE, PROJECTS, CHAPTERS, SCENE, OUTLINE
+from story.workspace_check import check_workspace
+from story.sample import preview_sample
+from story.work_inventory import inspect_manuscript, inventory
+from .catalog import Command, MANUSCRIPTS, SUMMARY, SAMPLE, DOCTOR, PROJECTS, CHAPTERS, SCENE, OUTLINE
 
 
 def list_projects(user_id: str) -> list[str]:
@@ -21,6 +24,7 @@ def list_projects(user_id: str) -> list[str]:
 
 
 _HANDLERS = {
+    DOCTOR: check_workspace,
     SAMPLE: preview_sample,
     MANUSCRIPTS: inventory,
     SUMMARY: inspect_manuscript,
@@ -30,7 +34,7 @@ _HANDLERS = {
 }
 
 
-def execute(command: Command, user_id: str, project: str | None, args: dict) -> str | list[str] | Inventory | ManuscriptSummary | SamplePreview:
+def execute(command: Command, user_id: str, project: str | None, args: dict) -> str | list[str] | BaseModel:
     if not user_id:
         raise PermissionError("缺少用户身份")
     values = command.arguments.model_validate(args)

@@ -239,3 +239,21 @@ def test_sample_cli_only_previews(api, capsys):
     assert preview["mode"] == "script" and not preview["duplicate"]
     assert api.post("/api/commands/v1/sample.copy", headers={"Authorization": "test-only"},
                     json={"project": "demo", "args": preview}).status_code == 404
+
+
+def test_workspace_command_checks_only_current_account(api, monkeypatch, capsys):
+    from story.sample import read_sample
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    checked = []
+    monkeypatch.setattr("story.workspace_check._model_state", lambda user: checked.append(user) or "missing")
+    revision, _ = read_sample("novel")
+    args = ["workspace", "check", "--project", "demo", "--revision", revision, "--json"]
+    assert main(args, transport=httpx.MockTransport(dispatch)) == 0
+    assert checked == ["7"]
+    assert json.loads(capsys.readouterr().out)["data"] == {
+        "storage": "ready", "sample": "ready", "model": "missing",
+    }

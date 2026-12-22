@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from story.work_inventory import Inventory, ManuscriptSummary
+from story.workspace_check import WorkspaceCheck
 from story.sample import SamplePreview
 from story.route_check import Report
 from story.manuscript import Preview
@@ -20,6 +21,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class Arguments(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class WorkspaceCheckInput(Arguments):
+    revision: str = Field(min_length=1, max_length=80, description="客户端预期的示例版本，例如 fog-1")
 
 
 class InventoryInput(Arguments):
@@ -103,6 +108,7 @@ class Command:
         }
 
 
+DOCTOR = Command("workspace.check", "检查工作区目录、样例和可选模型配置", WorkspaceCheckInput, True, WorkspaceCheck)
 SAMPLE = Command("sample.preview", "检查当前工作区示例版本、重名和目录权限", Arguments, True, SamplePreview)
 SUMMARY = Command("work.inspect", "按清单路径检查单份稿件的结构与演出引用", SummaryInput, True, ManuscriptSummary)
 MANUSCRIPTS = Command("work.list", "列出作品中的小说和剧本稿件", InventoryInput, True, Inventory)
@@ -132,5 +138,5 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH, GUIDE, GAME_BUILD, GAME_CHECK,
-    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, SUMMARY, SAMPLE,
+    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, SUMMARY, SAMPLE, DOCTOR,
 )}

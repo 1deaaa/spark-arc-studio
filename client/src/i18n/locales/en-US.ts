@@ -1,4 +1,10 @@
 const enUS = {
+  workspaceCheck: {
+    run: 'Check workspace', copy: 'Copy sanitized report', auth: 'Sign in again and check permissions.', offline: 'Check server address and network.', unavailable: 'Check project and server version.',
+    storage: { ready: 'Draft folder permission check passed.', new: 'Saving the first draft will create a folder.', readonly: 'Check project read and write access.', invalid: 'Back up and check draft storage.' },
+    sample: { ready: 'Both samples match this app version.', missing: 'Update the package to restore missing samples.', invalid: 'Reinstall matching sample resources.', mismatch: 'Align client and server sample versions.' },
+    model: { configured: 'Text model configured. No upstream request sent.', missing: 'No text model configured. Writing and playback are available.', unknown: 'Model configuration unavailable. Manual editing is available.' },
+  },
   sampleCopy: {
     open: 'Copy sample',
     novel: 'Add Fog Harbor as a standalone novel chapter. No model required.',

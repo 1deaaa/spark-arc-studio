@@ -24,6 +24,20 @@ class SampleRequest(BaseModel):
     approval: str
 
 
+def read_sample(mode: str) -> tuple[str, str]:
+    manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("id") != "fog-harbor" or manifest.get("license") != "CC0-1.0":
+        raise ValueError("内置示例不匹配")
+    name = "novel.md" if mode == "novel" else "story.arc"
+    text = (ROOT / name).read_text(encoding="utf-8")
+    if not text.strip():
+        raise ValueError("缺少示例正文")
+    revision = manifest.get("revision")
+    if not isinstance(revision, str) or not revision.strip():
+        raise ValueError("示例版本无效")
+    return revision, text
+
+
 def _plan(user_id: str, project: str):
     from core.project_settings import get_workspace_mode
     from core.utils import get_project_path, get_project_stories_path
@@ -36,21 +50,15 @@ def _plan(user_id: str, project: str):
     if stories.resolve() != stories.absolute() or (stories.exists() and not stories.is_dir()):
         raise PermissionError("正文目录不可用")
     mode = get_workspace_mode(user_id, project)
-    manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
-    if manifest.get("id") != "fog-harbor" or manifest.get("license") != "CC0-1.0":
-        raise ValueError("内置示例不匹配")
-    name = "novel.md" if mode == "novel" else "story.arc"
-    text = (ROOT / name).read_text(encoding="utf-8")
-    if not text.strip():
-        raise ValueError("缺少示例正文")
+    revision, text = read_sample(mode)
     filename = build_story_filename("雾港来信", file_format="novel" if mode == "novel" else "arc", free=True)
     target = stories / filename
     display = build_display_story_path("", filename)
     existing, _, _ = resolve_story_file_path(str(stories), display)
     info = root.stat()
     binding = [user_id, project, info.st_dev, info.st_ino, getattr(info, "st_birthtime_ns", None),
-               mode, manifest["revision"], filename, text]
-    preview = SamplePreview(mode=mode, revision=manifest["revision"], display_path=display,
+               mode, revision, filename, text]
+    preview = SamplePreview(mode=mode, revision=revision, display_path=display,
                             duplicate=bool(existing or os.path.lexists(target)),
                             writable=os.access(stories if stories.exists() else root, os.W_OK),
                             approval=hashlib.sha256(json.dumps(binding).encode()).hexdigest())

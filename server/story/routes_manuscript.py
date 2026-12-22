@@ -1,9 +1,10 @@
 """仅限已登录作者向自己的项目导入稿件。"""
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile
 
 from core.auth import get_current_user
+from story.workspace_check import WorkspaceCheck, check_workspace
 from story.sample import SamplePreview, SampleRequest, copy_sample, preview_sample
 from story.manuscript import MAX_BYTES, Layout, Preview, import_manuscript
 
@@ -48,3 +49,12 @@ def _sample(user_id: str, project: str, data: SampleRequest | None = None):
         raise HTTPException(404, "未找到项目") from None
     except (OSError, ValueError):
         raise HTTPException(500, "请检查内置示例与存储状态") from None
+
+
+@router.get("/api/workspace-check/{project}", response_model=WorkspaceCheck)
+def workspace_check(project: str, revision: str = Query(min_length=1, max_length=80),
+                    user: dict = Depends(get_current_user)):
+    try:
+        return check_workspace(str(user["user_id"]), project, revision=revision)
+    except (LookupError, ValueError, OSError):
+        raise HTTPException(404, "工作区不可用") from None
