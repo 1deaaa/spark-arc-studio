@@ -6,6 +6,7 @@ from pathlib import Path
 from core.prompt_text import build_chat_prompt_layout
 from core.text_patch import plan_patch
 from llm.external_session import ExternalSession, Grant
+from story.adaptation import AdaptationInput, compare_adaptation
 from story.arc_replay import Recording, replay
 from story.game_check import Manifest, Save, inspect_package
 from story.game_package import GamePackage, PackageError, compile_package
@@ -129,9 +130,28 @@ def _adaptation(source: str, novel: str, exercise: Exercise) -> bool:
             and updated.revision != original.revision)
 
 
+def _parallel_edit(mode: str) -> bool:
+    targets = [
+        dict(target="line", kind="dialogue", base="请进", current="请稍等" if mode == "parallel" else "请进",
+             proposed="进来吧"),
+        dict(target="frame", kind="camera", base="中景", current="近景"),
+        dict(target="audio", kind="voice", base="旧录音", current="旧录音", locked=True,
+             proposed="新录音", depends_on=["line"]),
+    ]
+    unit = dict(source_id="段落", source_base="她请人进门。", source=None if mode == "deleted" else "她推开了门。", targets=targets)
+    plan = compare_adaptation(AdaptationInput.model_validate({"units": [unit]}))
+    line, camera, voice = plan.decisions
+    if mode == "deleted":
+        return plan.needs_review and all(row.action == "orphan" for row in plan.decisions)
+    return (plan.needs_review and line.action == ("conflict" if mode == "parallel" else "preview")
+            and camera.action == "preserve" and voice.action == "locked" and voice.review_after == ["line"])
+
+
 def extra_cases(source: str, novel: str, exercise: Exercise):
     yield "context.tail", "observation", _context_tail
     yield "fog.adaptation", "runtime", lambda: _adaptation(source, novel, exercise)
+    for mode in ("parallel", "locked_voice", "deleted"):
+        yield "adapt." + mode, "tool", lambda value=mode: _parallel_edit(value)
     yield "novel.long_edit", "tool", _long_novel
     yield "novel.revelation", "observation", _revelation
     yield "arc.revisit", "runtime", lambda: _revisit(source)
@@ -146,7 +166,7 @@ def implementation_revision() -> str:
     root = Path(__file__).resolve().parents[1]
     modules = (
         "commands/bench", "commands/bench_cases", "core/prompt_text", "core/text_revision", "core/text_patch",
-        "story/route_check", "story/route_knowledge", "story/route_sandbox", "story/arc_parser", "story/arc_replay",
+        "story/adaptation", "story/route_check", "story/route_knowledge", "story/route_sandbox", "story/arc_parser", "story/arc_replay",
         "story/arc_references", "story/conception", "story/arc_compatibility", "story/manuscript", "story/game_package", "story/game_check",
         "llm/external_session",
     )

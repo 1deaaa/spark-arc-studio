@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from story.adaptation import AdaptationInput, AdaptationReport
 from story.arc_references import ReferenceInput, ReferencePage
 from story.work_search import SearchInput, SearchPage
 from story.work_inventory import Inventory, ManuscriptSummary, PublicationCheck
@@ -73,6 +74,10 @@ class StatusInput(Arguments):
 class ProposeInput(StatusInput):
     input: Proposal = Field(description="包含 path、base 和 edits 的对象，CLI 传 JSON 文件路径或 - 从标准输入读取")
     dry_run: bool = Field(default=False, description="预览且不保存提案")
+
+
+class AdaptationArgs(Arguments):
+    input: AdaptationInput = Field(description="本机改编对照 JSON 文件或 -，含关联来源、目标基线、当前值和候选")
 
 
 class GameInput(Arguments):
@@ -182,6 +187,9 @@ BENCH = Command("bench.run", "在临时目录与仓库虚构样例上运行确�
 
 GUIDE = Command("skill.read", "阅读内置创作指南，不访问账户或项目", GuideInput, False, str, local=True)
 
+ADAPTATION = Command("adapt.compare", "离线核对原稿、手改演出和改编候选", AdaptationArgs, False,
+                     AdaptationReport, local=True, example_args=("--input", "client/src/examples/fog-harbor/adaptation.json"))
+
 GAME_BUILD = Command("game.build", "编译跨引擎剧情包", GameInput, False, PackageReceipt,
                      local=True, effect="create_local_file",
                      example_args=("--file", "client/src/examples/fog-harbor/story.arc", "--output", "fog.json"))
@@ -199,6 +207,6 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
                  example_args=("--request-id", "draft-01"))
 
 COMMANDS = {cmd.name: cmd for cmd in (
-    PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, GAME_BUILD, GAME_CHECK,
+    PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION, GAME_BUILD, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, PREFLIGHT, REFERENCES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

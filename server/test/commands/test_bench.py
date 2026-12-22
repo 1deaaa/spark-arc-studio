@@ -16,11 +16,11 @@ def test_bench_without_secrets_or_upstream(monkeypatch, capsys):
     assert data["true_positive"] == sum(not r["expected"]["nanxing"] for r in routes)
     assert data["precision"] == data["recall"] == 1
     assert data["usage"] is data["model"] is None
-    assert len(data["cases"]) == 3 * len(routes) + 17
+    assert len(data["cases"]) == 3 * len(routes) + 20
     assert data["simulated"] and data["comparison"] is None
     assert {c["stage"] for c in data["cases"]} == {"tool", "persistence", "observation", "model", "runtime"}
     assert len(data["implementation"]) == 64
-    assert {"context.tail", "fog.adaptation", "arc.revisit", "game.save", "novel.long_edit", "session.disconnected"} <= {
+    assert {"adapt.parallel", "adapt.locked_voice", "adapt.deleted", "context.tail", "fog.adaptation", "arc.revisit", "game.save", "novel.long_edit", "session.disconnected"} <= {
         c["case"] for c in data["cases"]
     }
 

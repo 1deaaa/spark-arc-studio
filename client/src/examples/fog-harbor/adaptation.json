@@ -1,0 +1,32 @@
+{
+  "units": [
+    {
+      "source_id": "gate.paragraph",
+      "source_base": "她问我，口令是不是潮汐。",
+      "source": "船影穿过白雾。她问我靠岸后要去哪里。",
+      "targets": [
+        {
+          "target": "gate.nanxing.line",
+          "kind": "dialogue",
+          "base": "口令是潮汐，对吗？",
+          "current": "口令是潮汐，对吗？",
+          "proposed": "等船靠岸，你要带我去找她吗？"
+        },
+        {
+          "target": "gate.camera",
+          "kind": "camera",
+          "base": "中景",
+          "current": "近景"
+        },
+        {
+          "target": "gate.voice",
+          "kind": "voice",
+          "base": "gate-take-02",
+          "current": "gate-take-02",
+          "locked": true,
+          "depends_on": ["gate.nanxing.line"]
+        }
+      ]
+    }
+  ]
+}

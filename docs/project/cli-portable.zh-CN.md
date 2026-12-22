@@ -22,6 +22,10 @@ python3.13 -m venv .venv
 
 将 reference 换成 capabilities 可查看 JSON 结构及 example_argv 参数数组。用 workspace capabilities --project 示例 --json 核对指定项目的服务端授权。
 
+## 试一次改编核对
+
+将上面的 `bench run --json` 替换成 `adapt compare --input client/src/examples/fog-harbor/adaptation.json --json`。样例会返回退出码 5。核对报告中的三个单元，南星对白可以预览，手动近景保留，锁定配音需在改词后复听。此步骤不改稿、不合成语音。
+
 ## 交给外部助手
 
 将启动前缀换成虚拟环境解释器绝对路径、`-I` 和解压目录绝对路径，例如 `/opt/sparkarc-cli/.venv/bin/python -I /opt/sparkarc-cli`。这样可从作品目录直接运行，输入文件相对于当前工作目录。技能提到的 `python -m commands` 可以用该前缀替换。使用 `-X utf8` 可在采用旧编码的终端显式指定 UTF-8，放在 `-I` 前面。

@@ -39,6 +39,9 @@ def test_portable_distribution(tmp_path):
     assert invoke("project", "list", "--json", code=3)["error"]["code"] == "auth_required"
     assert invoke("skill", "read", "--topic", "novel", "--json")["data"]
     assert invoke("bench", "run", "--json")["data"]["cases"]
+    rows = invoke("adapt", "compare", "--input", str(sample / "adaptation.json"), "--json", code=5)["data"]["decisions"]
+    assert [row["action"] for row in rows] == ["preview", "preserve", "preserve"]
+    assert rows[-1]["locked"] and rows[-1]["review_after"] == [rows[0]["target"]]
     assert invoke("novel", "preview", "--file", str(sample / "novel.md"), "--json")["data"]["chapters"]
     args = ("check", "route", "--bundle", str(sample), "--route", "B2", "--revision", "fog-1", "--json")
     assert invoke(*args, "--variant", "broken", code=5)["data"]["findings"]
