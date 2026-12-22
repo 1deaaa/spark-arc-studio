@@ -353,6 +353,67 @@ def test_read_beat_sheet_empty_file_returns_explicit_state(monkeypatch, tmp_path
     assert result == "节拍表文件为空。"
 
 
+def test_repeat_director_request_reuses_one_task_and_survives_restart(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from mcp_server.spark_control import director_tasks as tasks
+
+    started = []
+    monkeypatch.setattr(tasks, "_run_task", lambda entry: started.append(entry.task_id))
+    params = dict(user_id="owner", project_name="demo", instruction="修订灯塔对白", request_id="draft-1")
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        submissions = list(pool.map(lambda _: tasks.submit_director_task(**params), range(12)))
+    task_id = submissions[0]["task_id"]
+    assert all(row["task_id"] == task_id and row["last_seq"] == 1 for row in submissions)
+    assert started == [task_id]
+    with tasks._lock:
+        tasks._tasks.clear()
+        tasks._loaded_users.clear()
+    restored = tasks.submit_director_task(**params)
+    assert restored["task_id"] == task_id and restored["phase"] == "interrupted"
+    assert restored["request_id"] == "draft-1"
+    for change in (dict(instruction="不同"), dict(intent="plan"), dict(return_style="report"),
+                   dict(project_name="另一项目")):
+        result = tasks.submit_director_task(**{**params, **change})
+        assert result["code"] == "request_conflict" and "task_id" not in result
+    assert started == [task_id]
+    other = tasks.submit_director_task(**{**params, "user_id": "other"})
+    assert other["task_id"] != task_id
+
+
+@pytest.mark.parametrize("bad", ["{", "{}", '{"tasks":[{"user_id":"other"}]}'])
+def test_corrupt_task_snapshot_cannot_be_overwritten_by_retry(monkeypatch, bad):
+    from pathlib import Path
+    from mcp_server.spark_control import director_tasks as tasks
+
+    path = Path(tasks._task_state_path("owner"))
+    path.parent.mkdir()
+    path.write_text(bad, encoding="utf8")
+    monkeypatch.setattr(tasks.threading.Thread, "start", lambda _: pytest.fail("不应启动"))
+    result = tasks.submit_director_task(user_id="owner", project_name="demo", instruction="写稿", request_id="retry")
+    assert result["code"] == "snapshot_unavailable"
+    assert path.read_text(encoding="utf8") == bad
+
+
+def test_control_rejects_ambiguous_retries(monkeypatch):
+    import json
+    from core.request_context import current_user_id
+    from mcp_server.spark_control import director_tasks as tasks, server
+
+    monkeypatch.setattr(tasks, "_run_task", lambda _: None)
+    token = current_user_id.set("owner")
+    try:
+        def send(text, key):
+            return json.loads(server.submit_director_task("demo", text, request_id=key))
+
+        assert send("开场", "../bad")["code"] == "invalid_request_id"
+        initial = send("开场", "intro")
+        assert send("开场", "intro")["task_id"] == initial["task_id"]
+        conflict = send("续写", "intro")
+        assert conflict["code"] == "request_conflict" and "next" not in conflict
+    finally:
+        current_user_id.reset(token)
+
+
 @pytest.mark.parametrize("failure", ["submit", "write", "complete", "cancel", "error"])
 def test_task_snapshot_failure_is_visible_and_has_one_terminal(monkeypatch, failure):
     from agents.tools.stream_events import build_tool_stream_event

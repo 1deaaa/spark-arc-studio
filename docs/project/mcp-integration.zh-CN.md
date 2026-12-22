@@ -90,11 +90,18 @@ SparkArc 提供一个统一的 Streamable HTTP MCP 服务。灵感与控制能�
 
 1. 调用 `control_list_projects` 确认项目名。
 2. 调用 `control_get_project_overview` 获取当前项目状态。
-3. 调用 `control_submit_director_task`，保存返回的 `task_id`。
+3. 在客户端保存本次请求编号与参数，调用 `control_submit_director_task` 并保存返回的 `task_id`。
 4. 用 `control_get_task_status` 或 `control_read_task_events` 轮询。
 5. 完成后调用 `control_read_task_result`，再用只读查询工具验证项目内容。
 
 以上是统一入口的工具名；通过 `/api/mcp/control/` 兼容入口时，去掉工具名中的 `control_` 前缀即可。
+
+建议首次提交就传入 `request_id`，例如 `intro-rewrite-01`。编号在同一账号下唯一，限 1 到 64 位英文字母、数字、下划线和连字符。兼容旧客户端，省略编号时每次调用都会新建工单。
+
+- 断线后原样重发请求。即使任务已结束，也只返回原任务的当前状态。用 task_id 查询事件与已写入内容。
+- 同号更改项目、指令、意图或返回样式会收到 `request_conflict`。需要再次执行时先核对原任务的写入记录，再用新编号。
+- `snapshot_unavailable` 表示无法核对原记录，需先恢复工单快照。不要换号重试。
+- 去重依赖同一服务进程和该账号的持久化快照。部署时让同一账号的工单由一个进程处理，多实例间没有分布式互斥。
 
 工单按用户持久化。服务重启后，已完成任务仍可读取；重启时尚未完成的任务会恢复为 `error/interrupted`，不会被错误标记为仍在运行。
 

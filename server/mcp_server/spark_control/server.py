@@ -204,10 +204,12 @@ def submit_director_task(
     instruction: str,
     intent: Literal["discuss", "plan", "execute"] = "execute",
     return_style: Literal["brief", "report"] = "brief",
+    request_id: str | None = None,
 ) -> str:
     """提交非阻塞导演工单。
 
     适用场景：生成、修改、评审、规划、多 Agent 流水线编排。
+    重试时复用原 request_id 与所有参数。编号在账号内唯一，允许 1 到 64 位英文字母、数字、下划线和连字符。
     本工具立即返回 task_id，不等待导演长流程结束。
     Returns:
         JSON 文本，包含 task_id、初始状态和轮询建议。
@@ -222,9 +224,12 @@ def submit_director_task(
             instruction=instruction,
             intent=intent,
             return_style=return_style,
+            request_id=request_id,
         )
     except ValueError as exc:
         return _json_dumps({"error": f"非法项目名称：{exc}"})
+    if not payload.get("task_id"):
+        return _json_dumps(payload)
     payload["next"] = {
         "status": f"调用 get_task_status(task_id='{payload.get('task_id')}') 查询当前进度",
         "events": f"调用 read_task_events(task_id='{payload.get('task_id')}', after_seq=0) 读取事件",

@@ -8,6 +8,7 @@ MCP 导演任务管理器。
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 import uuid
@@ -26,6 +27,11 @@ TERMINAL_STATUSES = {"completed", "cancelled", "error"}
 logger = logging.getLogger(__name__)
 
 
+class SnapshotUnavailable(RuntimeError):
+    def __init__(self):
+        super().__init__("导演工单快照无法核对，请先修复或恢复备份")
+
+
 @dataclass
 class DirectorTaskEntry:
     """一个 MCP 导演远程工单的运行态。"""
@@ -37,6 +43,7 @@ class DirectorTaskEntry:
     intent: str
     return_style: str
     stop_event: threading.Event
+    request_id: str | None = None
     status: str = "queued"
     phase: str = "queued"
     current_agent: str = ""
@@ -179,6 +186,8 @@ class DirectorTaskEntry:
                 "persistence_error": self.persistence_error,
                 "result_available": self.status in TERMINAL_STATUSES,
             }
+            if self.request_id:
+                payload["request_id"] = self.request_id
             if include_latest_events:
                 payload["latest_events"] = [dict(evt) for evt in self.event_log[-10:]]
             return payload
@@ -206,7 +215,7 @@ class DirectorTaskEntry:
 _tasks: dict[str, DirectorTaskEntry] = {}
 _lock = threading.RLock()
 # 同一用户的快照从取值到替换文件必须串行，避免较慢的旧快照覆盖终态。
-_snapshot_locks = tuple(threading.Lock() for _ in range(32))
+_snapshot_locks = tuple(threading.RLock() for _ in range(32))
 _loaded_users: set[str] = set()
 
 
@@ -217,28 +226,47 @@ def submit_director_task(
     instruction: str,
     intent: str = "execute",
     return_style: str = "brief",
+    request_id: str | None = None,
 ) -> dict[str, Any]:
     """提交导演远程工单，立即返回任务状态。"""
-    _ensure_user_tasks_loaded(user_id)
+    if request_id is not None and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", request_id):
+        return {"code": "invalid_request_id", "error": "请求编号须为 1 到 64 位字母、数字、下划线或连字符"}
     safe_project_name = validate_project_name(project_name)
     task_id = f"dt_{uuid.uuid4().hex}"
     entry = DirectorTaskEntry(
         task_id=task_id,
         user_id=str(user_id),
+        request_id=request_id,
         project_name=safe_project_name,
         instruction=str(instruction or "").strip(),
         intent=_normalize_intent(intent),
         return_style=_normalize_return_style(return_style),
         stop_event=threading.Event(),
     )
-    with _lock:
-        _tasks[task_id] = entry
-    if not entry.append_event({
-        "event": "task_submitted",
-        "status": "queued",
-        "message": "导演任务已提交。",
-    }):
-        return entry.status_payload(include_latest_events=False)
+    # 编号复用与首份快照必须串行。先释放全局表锁，再读取条目，保持快照的锁顺序。
+    with _snapshot_locks[hash(entry.user_id) % len(_snapshot_locks)]:
+        try:
+            _ensure_user_tasks_loaded(entry.user_id)
+        except SnapshotUnavailable as exc:
+            return {"code": "snapshot_unavailable", "error": str(exc)}
+        with _lock:
+            previous = None
+            if request_id:
+                previous = next((task for task in _tasks.values()
+                                 if task.user_id == entry.user_id and task.request_id == request_id), None)
+            if previous is None:
+                _tasks[task_id] = entry
+        if previous:
+            if (previous.project_name != entry.project_name or previous.instruction != entry.instruction
+                    or previous.intent != entry.intent or previous.return_style != entry.return_style):
+                return {"code": "request_conflict", "error": "此请求编号已对应其他工单参数，请核对原始请求"}
+            return previous.status_payload(include_latest_events=False)
+        if not entry.append_event({
+            "event": "task_submitted",
+            "status": "queued",
+            "message": "导演任务已提交。",
+        }):
+            return entry.status_payload(include_latest_events=False)
     thread = threading.Thread(
         target=_run_task,
         args=(entry,),
@@ -421,6 +449,7 @@ def _entry_state_payload(entry: DirectorTaskEntry) -> dict[str, Any]:
             "user_id": entry.user_id,
             "project_name": entry.project_name,
             "instruction": entry.instruction,
+            "request_id": entry.request_id,
             "intent": entry.intent,
             "return_style": entry.return_style,
             "status": entry.status,
@@ -459,6 +488,7 @@ def _entry_from_state(payload: dict[str, Any], user_id: str) -> DirectorTaskEntr
     try:
         entry = DirectorTaskEntry(
             task_id=str(payload["task_id"]),
+            request_id=payload.get("request_id"),
             user_id=str(user_id),
             project_name=validate_project_name(payload["project_name"]),
             instruction=str(payload.get("instruction") or ""),
@@ -493,18 +523,29 @@ def _ensure_user_tasks_loaded(user_id: str) -> None:
     with _lock:
         if normalized_user_id in _loaded_users:
             return
-        state = load_json_file(_task_state_path(normalized_user_id), dict)
+        path = _task_state_path(normalized_user_id)
+        state = load_json_file(path, lambda: None) if Path(path).exists() else {"tasks": []}
+        if not isinstance(state, dict) or state.get("version", 1) != 1 or not isinstance(state.get("tasks"), list):
+            raise SnapshotUnavailable()
         restored = []
-        for payload in state.get("tasks", []) if isinstance(state, dict) else []:
-            if isinstance(payload, dict):
+        seen_tasks, seen_requests = set(), set()
+        for payload in state["tasks"]:
+            if not isinstance(payload, dict) or str(payload.get("user_id", normalized_user_id)) != normalized_user_id:
+                raise SnapshotUnavailable()
+            try:
                 entry = _entry_from_state(payload, normalized_user_id)
-                if entry is not None:
-                    restored.append(entry)
+            except (ValueError, TypeError, KeyError):
+                raise SnapshotUnavailable() from None
+            if (not entry or entry.task_id in seen_tasks or entry.task_id in _tasks
+                    or (entry.request_id is not None and (not isinstance(entry.request_id, str)
+                                                          or entry.request_id in seen_requests))):
+                raise SnapshotUnavailable()
+            seen_tasks.add(entry.task_id)
+            seen_requests.add(entry.request_id)
+            restored.append(entry)
 
         interrupted = []
         for entry in restored:
-            if entry.task_id in _tasks:
-                continue
             _tasks[entry.task_id] = entry
             if entry.status not in TERMINAL_STATUSES:
                 interrupted.append(entry)
