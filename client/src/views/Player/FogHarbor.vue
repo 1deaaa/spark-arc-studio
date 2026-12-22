@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { examine, exercise, isExercise, readCopy, revision, storageKey, traceRoute } from '@/examples/fog-harbor/workshop';
 import { background, follow } from '@/examples/fog-harbor/playback';
+import FogHarborEditions from './FogHarborEditions.vue';
 import FogHarborTrace from './FogHarborTrace.vue';
 import FogHarborStage from './FogHarborStage.vue';
 import routes from '@/examples/fog-harbor/routes.json';
@@ -77,6 +78,7 @@ async function copy() {
         <button @click="draft = exercise.replacement">{{ t('fogHarbor.exercise') }}</button>
         <button @click="draft = exercise.original">{{ t('fogHarbor.restore') }}</button>
       </div>
+      <FogHarborEditions :draft="draft" />
       <div aria-live="polite">
         <div v-for="report in reports" :key="report.id + report.visit" class="report">
           <strong>{{ report.id }} · {{ report.ending }}</strong>

@@ -33,10 +33,12 @@ python3.13 -m venv .venv
 | 查本机样书目录 | `novel preview --file client/src/examples/fog-harbor/novel.md --json` |
 | 复现知情冲突 | `check route --bundle client/src/examples/fog-harbor --route B2 --revision fog-1 --variant broken --json` |
 | 确认修复 | 上一条改为 `--variant fixed` |
+| 编译教学页导出的对白 | `game build --file fog.arc --output story.json --json` |
+| 核对样例动作 | `game check --package story.json --manifest presenter/Portable/actions.json --json` |
 | 查看本人项目 | `project list --json` |
 | 读取游戏交付方法 | `skill read --topic unity` |
 
-样书命令假设从解压目录执行。broken 的预期退出码为 5，fixed 为 0。以上离线操作无需登录或模型。技能在 server/skills/sparkarc 中，复制到宿主项目的技能目录前先核对同名文件。单个助手也可以按指南逐步执行。
+样书命令假设从解压目录执行。游戏练习先将网页导出的 fog.arc 放到这里，已存在的输出文件不会被覆盖。内附的动作清单只描述示例。自己的项目需要换成实际绑定清单。broken 的预期退出码为 5，fixed 为 0。以上离线操作无需登录或模型。技能在 server/skills/sparkarc 中，复制到宿主项目的技能目录前先核对同名文件。单个助手也可以按指南逐步执行。
 
 项目读写需另行连接同版服务。通过本机凭证管理工具为客户端进程提供 SPARKARC_MCP_KEY 和 SPARKARC_URL，默认地址为 http://127.0.0.1:6688。远程连接使用 HTTPS。不要在命令参数、技能或聊天中放入密钥。改稿提案需要作者在工作台授权和审阅。客户端不会自行配置模型或请求订阅上游。
 

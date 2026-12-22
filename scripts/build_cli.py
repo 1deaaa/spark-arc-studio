@@ -45,6 +45,8 @@ def _members() -> dict[str, bytes]:
     for name in ("core", "llm"):
         result[f"server/{name}/__init__.py"] = b""
     paths = {"LICENSE": "LICENSE", "README.md": "docs/project/cli-portable.zh-CN.md"}
+    actions = "presenter/Portable/actions.json"
+    paths[actions] = actions
     for package, names in MODULES.items():
         for name in names.split():
             path = f"server/{package}/{name}.py"

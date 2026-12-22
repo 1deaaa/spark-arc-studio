@@ -183,7 +183,7 @@ GAME_BUILD = Command("game.build", "编译跨引擎剧情包", GameInput, False,
 
 GAME_CHECK = Command("game.check", "核对剧情包、游戏动作清单与存档", GameCheckInput, False, CheckReport,
                      local=True,
-                     example_args=("--package", "fog.json", "--manifest", "动作清单.json"))
+                     example_args=("--package", "fog.json", "--manifest", "presenter/Portable/actions.json"))
 
 INSPECT = Command("change.inspect", "读取有改稿授权的正文与基线版本", InspectInput, True, TextSnapshot, mcp_name="inspect_change_base",
                   example_args=("--path", "正文.arc"))

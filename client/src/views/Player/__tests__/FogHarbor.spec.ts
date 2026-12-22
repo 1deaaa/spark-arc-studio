@@ -1,3 +1,6 @@
+import { renderEditions } from '@/examples/fog-harbor/adaptation';
+import source from '@/examples/fog-harbor/story.arc?raw';
+import prose from '@/examples/fog-harbor/novel.md?raw';
 import { mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import { exercise, storageKey, readCopy, revision, examine, inspectTrace, traceRoute } from '@/examples/fog-harbor/workshop';
@@ -96,4 +99,33 @@ it('从首页直接试写，切换到试玩保留草稿且不自动保存', asyn
   expect(view.get('textarea').element.value).toBe('尚未保存的台词');
   expect(localStorage.getItem(storageKey)).toBeNull();
   view.unmount();
+});
+
+
+it('小说、互动路线与游戏导出共用一句对白，操作不会保存副本', async () => {
+  expect(renderEditions(exercise.original)).toMatchObject({ script: source, novel: prose });
+  const view = mount(FogHarbor, { props: { startEditing: true }, global: { stubs: { RouterLink: true } } });
+  const draft = '你听见海浪了吗？🌊 $&';
+  await view.get('textarea').setValue(draft);
+  await view.get('input[value="novel"]').setValue();
+  expect(view.get('mark').text()).toBe(draft);
+  const read = (name: string) => decodeURIComponent(view.get('a[download="' + name + '"]').element.getAttribute('href')!.split(',')[1]);
+  expect(read('fog.md').replace(draft, exercise.original)).toBe(prose);
+  await view.get('input[value="game"]').setValue();
+  expect(read('fog.arc').replace(draft, exercise.original)).toBe(source);
+  const cues = view.findAll('li');
+  expect(cues).toHaveLength(routes.length);
+  routes.forEach((route, i) => {
+    expect(cues[i].text().split('light(main)').length - 1).toBe(route.lights);
+  });
+  expect(localStorage.getItem(storageKey)).toBeNull();
+  await view.get('textarea').setValue('台词\n@next 结局');
+  expect(view.find('a[download]').exists()).toBe(false);
+  view.unmount();
+});
+
+it('演示对白不能引入结构指令或破坏导出编码', () => {
+  for (const line of ['@act light:side', '[南星]', '# 结局', 'a\u2028@next 结局', '<choice>', '\ud800', '']) {
+    expect(renderEditions(line)).toBeNull();
+  }
 });
