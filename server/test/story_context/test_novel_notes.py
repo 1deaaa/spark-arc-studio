@@ -80,3 +80,28 @@ def test_storage_failure_does_not_replace_notes(author, monkeypatch):
     assert client.get(URL).status_code == 500
     assert client.put(url, json=data).status_code == 500
     assert path.read_bytes() == b"{"
+
+
+def test_excerpt_retains_source_across_edits_and_rejects_stale_writes(author):
+    client, owner, note, chapter = author
+    url = "/api/manuscript/demo/excerpts"
+    endpoint = f"{url}/{uuid4()}"
+    anchor = dict(note["anchor"], offset=0, matched="雨\n🌧灯塔")
+    script = dict(version=0, anchor=anchor, speaker="阿青", text="风停了", fork=False,
+                  branches=[dict(label="去", outcome="见到灯塔"), dict(label="留", outcome="等雨停")])
+    original = chapter.read_bytes()
+    assert client.put(endpoint, json=dict(script, anchor=dict(anchor, offset=1))).status_code == 409
+    saved = client.put(endpoint, json=script)
+    assert saved.status_code == 200 and saved.json()["hit"]["matched"] == anchor["matched"]
+    assert chapter.read_bytes() == original and client.get(URL).json()["items"] == []
+    owner["user_id"] = "8"
+    assert client.get(url).json()["items"] == []
+    owner["user_id"] = "7"
+    chapter.write_text("雪", encoding="utf8")
+    assert client.put(f"{url}/{uuid4()}", json=script).status_code == 409
+    update = dict(script, anchor=None, version=1, fork=True)
+    changed = client.put(endpoint, json=update).json()
+    assert changed["version"] == 2 and changed["hit"] == saved.json()["hit"]
+    assert client.put(endpoint, json=update).status_code == 409
+    assert client.get(url).json()["items"] == [changed]
+    assert chapter.read_text(encoding="utf8") == "雪"

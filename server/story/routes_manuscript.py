@@ -9,6 +9,7 @@ from fastapi import APIRouter, Response, Depends, Form, HTTPException, Query, Up
 from core.auth import get_current_user
 from story.workspace_check import WorkspaceCheck, check_workspace
 from story.sample import SamplePreview, SampleRequest, copy_sample, preview_sample
+from story.novel_excerpts import Excerpt, Excerpts, ExcerptWrite, read_excerpts, save_excerpt
 from story.novel_notes import Note, Notebook, NoteConflict, NoteWrite, read_notes, save_note
 from story.novel_archive import ArchiveConflict, create_archive
 from story.manuscript import MAX_BYTES, Layout, Preview, import_manuscript
@@ -107,3 +108,28 @@ def put_note(project: str, key: UUID, data: NoteWrite, user: dict = Depends(get_
         raise HTTPException(422, "请核对定位及批注数量") from None
     except OSError:
         raise HTTPException(500, "保存批注失败") from None
+
+
+@router.get("/api/manuscript/{project}/excerpts", response_model=Excerpts)
+def excerpts(project: str, response: Response, user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return read_excerpts(str(user["user_id"]), project)
+    except (ValueError, LookupError):
+        raise HTTPException(404, "未找到项目") from None
+    except OSError:
+        raise HTTPException(500, "读取选段草稿失败") from None
+
+
+@router.put("/api/manuscript/{project}/excerpts/{key}", response_model=Excerpt)
+def put_excerpt(project: str, key: UUID, data: ExcerptWrite, user: dict = Depends(get_current_user)):
+    try:
+        return save_excerpt(str(user["user_id"]), project, key, data)
+    except NoteConflict:
+        raise HTTPException(409, "原稿或改编有更新，请重新核对") from None
+    except LookupError:
+        raise HTTPException(404, "项目或章节不存在") from None
+    except ValueError:
+        raise HTTPException(422, "请核对选段及草稿数量") from None
+    except OSError:
+        raise HTTPException(500, "保存选段草稿失败") from None
