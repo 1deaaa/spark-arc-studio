@@ -5,6 +5,31 @@ from story.change_contract import ChangeImpact, DialogueChange, Edit, ReplayEdit
 from story.conception import strip_conception_blocks
 
 
+def find_change_targets(user: str, project: str, path: str, search: str, start: int) -> dict:
+    """给正文提案提供原文件码点位置，避免混用检索视图中已去掉构思和演出后的坐标。"""
+    from core.text_revision import read_text_snapshot
+    from story.file_naming import resolve_manuscript
+
+    if not search.strip() or "\n" in search or "\r" in search:
+        raise ValueError("请输入一行原文")
+    snapshot = read_text_snapshot(resolve_manuscript(user, project, path))
+    source = snapshot.content
+    visible = strip_conception_blocks(source, preserve_lines=True, strict=True)
+    hits = []
+    offset = 0
+    for number, (raw, line) in enumerate(zip(source.split("\n"), visible.split("\n"), strict=True), 1):
+        if raw == line:
+            pos = line.find(search, max(0, start - offset))
+            while pos >= 0:
+                if len(hits) == 10:
+                    return {"base": snapshot.revision, "hits": hits, "next": offset + pos}
+                hits.append({"line": number, "offset": offset + pos,
+                             "before": line[max(0, pos - 32):pos], "after": line[pos + len(search):pos + len(search) + 32]})
+                pos = line.find(search, pos + 1)
+        offset += len(raw) + 1
+    return {"base": snapshot.revision, "hits": hits, "next": None}
+
+
 def _visible_changes(original: str, candidate: str):
     visible = strip_conception_blocks(original, preserve_lines=True, strict=True).split("\n")
     updated = strip_conception_blocks(candidate, preserve_lines=True, strict=True).split("\n")

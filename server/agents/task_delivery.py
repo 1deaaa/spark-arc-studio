@@ -4,12 +4,27 @@ import re
 from copy import deepcopy
 
 
-def parse_saved_payload(value) -> dict | None:
+def _payload(value) -> dict | None:
     try:
         payload = value if isinstance(value, dict) else json.loads(str(value or ""))
     except (TypeError, ValueError, RecursionError):
         return None
-    return payload if isinstance(payload, dict) and payload.get("status") == "saved" else None
+    return payload if isinstance(payload, dict) else None
+
+
+def parse_saved_payload(value) -> dict | None:
+    payload = _payload(value)
+    return payload if payload and payload.get("status") == "saved" else None
+
+
+def _is_proposal_id(key) -> bool:
+    return isinstance(key, str) and re.fullmatch(r"native-[0-9a-f]{32}", key) is not None
+
+
+def pending_proposal(value) -> str:
+    payload = _payload(value)
+    key = payload.get("request_id") if payload and payload.get("status") == "pending" else None
+    return key if _is_proposal_id(key) else ""
 
 
 def _valid_revision(value) -> bool:
@@ -25,6 +40,7 @@ def saved_revision(value) -> str:
 
 class TaskDelivery:
     def __init__(self):
+        self._proposals = {}
         self._writes = {}
         self._children = {}
         self._versions = {}
@@ -33,6 +49,10 @@ class TaskDelivery:
     @property
     def has_writes(self) -> bool:
         return bool(self._writes)
+
+    @property
+    def has_delivery(self) -> bool:
+        return self.handed_off or self.has_writes or bool(self._proposals)
 
     def observe(self, event, seq: int):
         if not isinstance(event, dict):
@@ -48,6 +68,11 @@ class TaskDelivery:
         from agents.tools.registry import CONTENT_WRITE_TOOL_NAMES
 
         name = event.get("tool_name")
+        if name == "submit_manuscript_review":
+            key = event.get("proposal_id")
+            if _is_proposal_id(key):
+                self._proposals.setdefault(key, {"request_id": key, "seq": seq})
+            return
         if name not in CONTENT_WRITE_TOOL_NAMES:
             return
         scope = str(event.get("ui_scope") or "").strip()
@@ -77,19 +102,22 @@ class TaskDelivery:
     def report(self, status: str, *, answered: bool) -> dict:
         # 工具终态只能证明写工具报告成功。具体文件版本应由业务写入服务另行提供。
         if status in {"error", "cancelled"}:
-            kind = "partial" if self.has_writes or self.handed_off else "none"
+            kind = "partial" if self.has_delivery else "none"
         elif self.handed_off:
             kind = "background_started"
         elif self._versions:
             kind = "committed"
         elif self.has_writes:
             kind = "write_reported"
+        elif self._proposals:
+            kind = "review_pending"
         elif status == "completed" and answered:
             kind = "answered"
         else:
             kind = "none"
         return {
             "kind": kind,
+            **({"proposals": deepcopy(list(self._proposals.values()))} if self._proposals else {}),
             "versions": deepcopy(list(self._versions.values())),
             "children": deepcopy(list(self._children.values())),
             "writes": deepcopy(list(self._writes.values())),

@@ -1,7 +1,7 @@
 import json
 import re
 from copy import deepcopy
-from agents.task_delivery import saved_revision
+from agents.task_delivery import pending_proposal, saved_revision
 from typing import Any, Dict
 
 
@@ -52,6 +52,8 @@ TOOL_DETAIL_POLICIES: Dict[str, tuple[str, ...]] = {
         "scene_name", "scene_file_path", "scene_guidance", "scene_characters",
     ),
     "replace_from_search": ("indices", "replacement"),
+    "find_review_text": ("path", "start"),
+    "submit_manuscript_review": ("path", "group"),
     "patch_script": ("search_text", "replace_text"),
     "patch_worldview": ("search_text", "replace_text"),
     "patch_synopsis": ("search_text", "replace_text"),
@@ -282,6 +284,8 @@ def is_tool_result_failure(tool_name: str, result: Any) -> bool:
     if not isinstance(result, str):
         return False
     normalized = normalize_tool_name(tool_name)
+    if normalized in {"find_review_text", "submit_manuscript_review"}:
+        return result.startswith("执行失败")
     if "执行失败" in result:
         return True
     stripped = result.strip()
@@ -316,6 +320,8 @@ def get_tool_result_failure_message(tool_name: str, result: Any) -> str:
     """为前端事件生成与实际失败类型一致的简短说明。"""
     normalized = normalize_tool_name(tool_name)
     text = result if isinstance(result, str) else ""
+    if normalized in {"find_review_text", "submit_manuscript_review"}:
+        return text.splitlines()[0][:200] if text else "送审失败，请核对原文和版本。"
     if normalized == "web_search":
         if text.startswith(("联网搜索当前不可用", "联网搜索暂时不可用")):
             return "联网搜索上游暂不可用，AI 将基于失败状态继续回应"
@@ -452,8 +458,12 @@ def build_tool_stream_event(
     payload.update({
         key: value
         for key, value in extra.items()
-        if key not in {"tool_input", "tool_result", "tool_error", "saved_revision"}
+        if key not in {"tool_input", "tool_result", "tool_error", "saved_revision", "proposal_id"}
     })
+    if normalized_tool_name == "submit_manuscript_review" and event_name == "tool_exec_finished":
+        proposal = pending_proposal(tool_result)
+        if proposal:
+            payload["proposal_id"] = proposal
     if normalized_tool_name == "create_or_rewrite_script" and event_name == "tool_exec_finished":
         revision = saved_revision(tool_result)
         if revision:

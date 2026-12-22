@@ -140,6 +140,12 @@ class ChangeBook:
                 return self._propose(proposal, args["request_id"], args["dry_run"], channel)
             raise ValueError("无效操作")
 
+    def propose_native(self, proposal: Proposal):
+        """同一版本的相同建议重试沿用原提案；审批始终由作者完成。"""
+        key = "native-" + _digest(proposal.model_dump(exclude_none=True))[:32]
+        with self._locked_project():
+            return self._propose(proposal, key, False, "native")
+
     def propose_replay_edit(self, data: ReplayEdit):
         with self._locked_project():
             path = resolve_manuscript(self.user, self.project, data.path)

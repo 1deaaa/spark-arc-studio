@@ -1,0 +1,81 @@
+"""原生导演提交提案，审批、版本和写入由改稿服务处理。"""
+import json
+from pathlib import Path
+
+import pytest
+
+from agents.agent_tools import find_review_text, submit_manuscript_review, get_tools_for_agent
+from agents.task_delivery import TaskDelivery
+from agents.tools.registry import CONTENT_WRITE_TOOL_NAMES, MCP_EXPOSED_QUERY_TOOL_NAMES
+from agents.tools.stream_events import build_tool_stream_event, is_tool_result_failure
+from core.request_context import current_project_name, current_user_id
+from core.utils import ensure_project_directory
+from story.change_contract import Decision
+from story.changes import ChangeBook
+
+
+@pytest.fixture
+def author(monkeypatch, tmp_path):
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    user = current_user_id.set("7")
+    project = current_project_name.set("海")
+    try:
+        folder = Path(ensure_project_directory("7", "海")) / "stories"
+        folder.mkdir()
+        yield folder
+    finally:
+        current_project_name.reset(project)
+        current_user_id.reset(user)
+
+
+def test_director_proposal_and_receipt(author):
+    tools = {tool.name for tool in get_tools_for_agent("agent_director")}
+    assert {"find_review_text", "submit_manuscript_review"} <= tools
+    assert "submit_manuscript_review" not in CONTENT_WRITE_TOOL_NAMES | MCP_EXPOSED_QUERY_TOOL_NAMES
+    assert "submit_manuscript_review" not in {tool.name for tool in get_tools_for_agent("agent_critic")}
+    path = author / "夜.arc"
+    original = "# 夜\n<conception>秘密等我</conception>\n[旁白]\n🌧等我\n[旁白]\n执行失败，等我\n@act light:main"
+    path.write_text(original, encoding="utf8")
+    query = {"path": path.name, "search": "等我"}
+    result = find_review_text.invoke(query)
+    assert not is_tool_result_failure(find_review_text.name, result)
+    page = json.loads(result)
+    assert "秘密" not in result and len(page["hits"]) == 2
+    pos = page["hits"][1]["offset"]
+    assert pos == original.rindex("等我")
+    request = {"path": path.name, "base": page["base"],
+               "edits": [{"search": "等我", "replacement": "再等一天", "offset": pos}]}
+    response = submit_manuscript_review.invoke(request)
+    assert submit_manuscript_review.invoke(request) == response
+    book = ChangeBook("7", "海")
+    item, = book.inbox()["items"]
+    assert item["source"] == "native" and item["status"] == "pending"
+    assert path.read_text(encoding="utf8") == original
+    event = build_tool_stream_event("tool_exec_finished", submit_manuscript_review.name,
+                                    tool_input=request, tool_result=response, proposal_id="spoof")
+    delivery = TaskDelivery()
+    delivery.observe(event, 2)
+    delivery.observe(event, 3)
+    receipt = delivery.report("completed", answered=True)
+    assert receipt["kind"] == "review_pending" and not delivery.has_writes
+    assert receipt["proposals"] == [{"request_id": item["request_id"], "seq": 2}]
+    assert "再等一天" not in str(receipt)
+    assert delivery.report("cancelled", answered=False)["kind"] == "partial"
+    book.decide(Decision(request_id=item["request_id"], digest=item["digest"], action="apply", selected=[0]))
+    assert path.read_text(encoding="utf8") == original.replace("执行失败，等我", "执行失败，再等一天")
+    request["edits"][0]["replacement"] = "另一条"
+    assert is_tool_result_failure(submit_manuscript_review.name, submit_manuscript_review.invoke(request))
+
+
+def test_novel_paging_and_non_owner(author):
+    path = author / "海.md"
+    path.write_text("等" * 11, encoding="utf8")
+    args = {"path": path.name, "search": "等"}
+    page = json.loads(find_review_text.invoke(args))
+    last = json.loads(find_review_text.invoke(dict(args, start=page["next"])))
+    assert len(page["hits"]) == 10 and last["hits"][0]["offset"] == 10
+    user = current_user_id.set("8")
+    try:
+        assert is_tool_result_failure(find_review_text.name, find_review_text.invoke(args))
+    finally:
+        current_user_id.reset(user)

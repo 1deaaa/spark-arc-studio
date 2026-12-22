@@ -66,6 +66,7 @@ from agents.tools.muse import (
     read_inspiration,
     rewrite_inspiration,
 )
+from agents.tools.manuscript_review import find_review_text, submit_manuscript_review
 from agents.tools.pipeline import (
     CompletePipelineStepInput,
     complete_pipeline_step,
@@ -276,6 +277,8 @@ __all__ = [
     "patch_beat_sheet",
     "patch_outline",
     "patch_script",
+    "find_review_text",
+    "submit_manuscript_review",
     "prepare_script_creation",
     "patch_synopsis",
     "patch_worldview",

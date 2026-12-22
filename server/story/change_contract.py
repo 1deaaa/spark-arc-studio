@@ -76,7 +76,7 @@ class ChangeReceipt(BaseModel):
     proposal: Proposal
     impact: ChangeImpact | None = None
     locations: list[EditLocation] = Field(default_factory=list)
-    source: Literal["cli", "mcp", "reverse", "author"]
+    source: Literal["cli", "mcp", "reverse", "author", "native"]
     status: Literal["preview", "pending", "applying", "verify", "committed", "rejected", "conflict"]
     selected: list[int] = Field(default_factory=list)
     revision: str | None = None

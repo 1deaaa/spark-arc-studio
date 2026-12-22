@@ -978,3 +978,19 @@ def test_chat_delivery_after_retry_matches_done_snapshot_and_checkpoint(monkeypa
     assert receipt["kind"] == kind
     assert [item["revision"] for item in receipt["versions"]] == ["a" * 64]
     assert [item["tool_name"] for item in receipt["writes"]] == ["create_or_rewrite_script"]
+
+
+def test_review_only_task_preserves_proposal_without_reporting_a_write():
+    from agents.tools.stream_events import build_tool_stream_event
+
+    entry = make_entry()
+    key = "native-" + "a" * 32
+    entry.append_event(build_tool_stream_event(
+        "tool_exec_finished", "submit_manuscript_review", tool_result={"status": "pending", "request_id": key}
+    ))
+    assert entry.accumulator.has_result and not entry.accumulator.delivery.has_writes
+    entry.reset_for_retry()
+    result = entry.accumulator.delivery.report("completed", answered=False)
+    assert result["kind"] == "review_pending"
+    assert result["proposals"][0]["request_id"] == key
+    assert not result["writes"] and not result["versions"]

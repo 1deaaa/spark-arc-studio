@@ -1558,6 +1558,8 @@ class SparkBaseAgent:
             "create_chapter": "正在创建章节...",
             "prepare_script_creation": "编剧调研",
             "create_or_rewrite_script": "正在新建/重写剧本文本...",
+            "find_review_text": "正在定位送审原句...",
+            "submit_manuscript_review": "正在提交改稿建议...",
             "patch_script": "正在局部更新剧本文本...",
             "list_chapters": "正在查阅章节结构...",
             "read_chapter_scene": "正在读取章节内容...",

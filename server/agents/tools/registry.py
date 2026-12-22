@@ -29,6 +29,7 @@ from agents.tools.muse import (
     read_inspiration,
     rewrite_inspiration,
 )
+from agents.tools.manuscript_review import find_review_text, submit_manuscript_review
 from agents.tools.pipeline import complete_pipeline_step
 from agents.tools.research import graph_rag_tool
 from agents.tools.scriptwriter import (
@@ -146,7 +147,9 @@ SCRIPTWRITER_BASE_TOOLS = [
     *OPTIONAL_RESEARCH_TOOLS,
 ]
 SHARED_READ_TOOLS = [list_chapters, read_chapter_scene, read_chapter_outline_raw]
+REVIEW_TOOLS = [find_review_text, submit_manuscript_review]
 DIRECTOR_BASE_TOOLS = SHARED_READ_TOOLS + [
+    *REVIEW_TOOLS,
     delegate_task,
     organize_scenes_to_chapter,
     work_tracker,
@@ -246,6 +249,7 @@ ALL_TOOLS = (
     + LOREBOOK_TOOLS
     + SHOWRUNNER_TOOLS
     + SCRIPTWRITER_TOOLS
+    + REVIEW_TOOLS
     + SHARED_READ_TOOLS
     + [
         delegate_task,
