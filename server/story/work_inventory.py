@@ -94,6 +94,7 @@ def inspect_manuscript(user_id: str, project: str, *, path: str, offset: int, li
     from core.text_revision import read_text_snapshot
     from story.arc_parser import parse_arc
     from story.file_naming import parse_story_filename, resolve_manuscript
+    from story.novel_parser import strip_conception_blocks
     from story.presentation_manifest import get_project_background_catalog
     from story.text_metrics import count_story_body_chars
 
@@ -101,7 +102,7 @@ def inspect_manuscript(user_id: str, project: str, *, path: str, offset: int, li
     snapshot = read_text_snapshot(target)
     kind = parse_story_filename(Path(target).name)["format"]
     try:
-        scenes = parse_arc(snapshot.content) if kind == "arc" else []
+        scenes = parse_arc(strip_conception_blocks(snapshot.content)) if kind == "arc" else []
     except RecursionError as exc:
         raise ValueError("正文嵌套过深") from exc
     summaries = [_scene_summary(scene) for scene in scenes[offset:offset + limit]]
@@ -109,7 +110,7 @@ def inspect_manuscript(user_id: str, project: str, *, path: str, offset: int, li
     available = get_project_background_catalog(user_id, project) if referenced else []
     return ManuscriptSummary(
         path=path, format=kind, revision=snapshot.revision,
-        edit_issue=first_arc_issue(snapshot.content) if kind == "arc" else None,
+        edit_issue=first_arc_issue(strip_conception_blocks(snapshot.content, preserve_lines=True)) if kind == "arc" else None,
         body_chars=count_story_body_chars(snapshot.content, kind, arc_scenes=scenes), scenes=summaries,
         scene_count=len(scenes), next_offset=offset + limit if offset + limit < len(scenes) else None,
         catalog_backgrounds=sorted({entry["id"] for entry in available} & referenced),

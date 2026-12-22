@@ -22,7 +22,7 @@ from typing import Literal
 from fastmcp import FastMCP
 
 from commands.catalog import (
-    DISCOVER, INSPECT, MANUSCRIPTS, PROPOSE, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
+    DISCOVER, INSPECT, MANUSCRIPTS, PROPOSE, REFERENCES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
 )
 from story.changes import ChangeConflict
 from story.arc_replay import Recording
@@ -111,6 +111,12 @@ def list_projects() -> str:
 def list_manuscripts(project_name: str, offset: int = 0, limit: int = 50) -> str:
     """分页读取作品内小说和剧本清单。使用 next_offset 继续，文件序号不代表改编关系。"""
     return _work_query(MANUSCRIPTS, project_name, offset=offset, limit=limit)
+
+
+@mcp.tool(name=REFERENCES.mcp_name)
+def list_scene_references(project_name: str, scene: str, cursor: str = "0:0", limit: int = 50) -> str:
+    """查找已保存的同名场景与跳转声明，核对 skipped 和 next_cursor。同名不代表跨文件绑定。"""
+    return _work_query(REFERENCES, project_name, scene=scene, cursor=cursor, limit=limit)
 
 
 @mcp.tool(name=SEARCH.mcp_name)

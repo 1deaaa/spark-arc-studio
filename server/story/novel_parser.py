@@ -99,9 +99,12 @@ _CONCEPTION_BLOCK_RE = re.compile(
 )
 
 
-def strip_conception_blocks(raw: str) -> str:
+def strip_conception_blocks(raw: str, *, preserve_lines: bool = False) -> str:
     """读取可见正文时，未闭合的构思块保守隐藏到文末。"""
-    return re.sub(r"<conception\s*/>\s*", "", _CONCEPTION_BLOCK_RE.sub("", raw), flags=re.IGNORECASE)
+    def mask(match: re.Match) -> str:
+        return "\n" * match[0].count("\n") if preserve_lines else ""
+
+    return re.sub(r"<conception\s*/>\s*", mask, _CONCEPTION_BLOCK_RE.sub(mask, raw), flags=re.IGNORECASE)
 
 
 def parse_novel_document(text: Any) -> Dict[str, str]:

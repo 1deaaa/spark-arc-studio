@@ -17,6 +17,7 @@ from core.utils import (
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from story.rename_service import RenameRequest, folder_revision, rename_story
 from story.rename_recovery import RecoveryConflict, pending_rename, recover_rename
+from story.arc_references import ReferenceInput, ReferencePage, scene_references
 from story.work_search import SearchInput, SearchPage, search_manuscripts
 from story.arc_replay import Recording, ReplayReport, replay_manuscript
 from story.arc_compatibility import first_arc_issue
@@ -268,6 +269,16 @@ def recover_story_paths(project_name: str, receipt: str, user: dict = Depends(ge
         return JSONResponse(status_code=409, content={"error": "rename_conflict"})
     except OSError:
         return JSONResponse(status_code=503, content={"error": "rename_unavailable"})
+
+
+@files_router.post("/api/story-references/{project_name}", response_model=ReferencePage)
+def saved_references(project_name: str, data: ReferenceInput, user: dict = Depends(get_current_user)):
+    try:
+        return scene_references(str(user["user_id"]), project_name, **data.model_dump())
+    except (LookupError, OSError):
+        return JSONResponse(status_code=404, content={"error": "稿件不可用"})
+    except ValueError:
+        return JSONResponse(status_code=400, content={"error": "请检查场景名和项目名称"})
 
 
 @files_router.post("/api/story-search/{project_name}", response_model=SearchPage)

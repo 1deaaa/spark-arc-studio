@@ -12,7 +12,7 @@ MODULES = {
     "commands": "__init__ __main__ catalog guides bench bench_cases offline",
     "core": "json_state manuscript_lock text_patch text_revision text_source utils",
     "llm": "external_session",
-    "story": ("__init__ arc_compatibility arc_parser arc_replay change_contract file_naming game_check "
+    "story": ("__init__ arc_compatibility arc_parser arc_references arc_replay change_contract file_naming game_check "
               "game_package manuscript novel_archive route_check route_knowledge sample work_inventory "
               "work_search workspace_check"),
 }

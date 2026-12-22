@@ -4,6 +4,7 @@
       <p>{{ plan.index + 1 }}. {{ plan.original }}</p>
       <n-input v-model:value="draft" :placeholder="t('sceneRename.name')" autofocus />
       <p>{{ t('sceneRename.references', { count: plan.jumps.length }) }}</p>
+      <SceneReferences v-if="project" :project="project" :scene="plan.original" />
       <p v-if="plan.ambiguous">{{ t('sceneRename.ambiguous') }}</p>
       <ol>
         <li v-for="(jump, i) in plan.jumps" :key="i">
@@ -29,13 +30,14 @@
 </template>
 
 <script setup lang="ts">
+import SceneReferences from './SceneReferences.vue';
 import { computed, ref } from 'vue';
 import { NModal, NCard, NInput, NRadio, NRadioGroup, NButton, NSpace, NText } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import { renameProblem, type RenamePlan } from '@/services/sceneRename';
 import type { ArcScene } from '@/services/arcParser';
 
-const props = defineProps<{ plan: RenamePlan; scenes: ArcScene[] }>();
+const props = defineProps<{ plan: RenamePlan; scenes: ArcScene[]; project?: string }>();
 const emit = defineEmits<{ cancel: []; apply: [name: string, move: boolean[]] }>();
 const { t } = useI18n();
 const draft = ref(props.plan.original);

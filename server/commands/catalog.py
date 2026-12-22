@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from story.arc_references import ReferenceInput, ReferencePage
 from story.work_search import SearchInput, SearchPage
 from story.work_inventory import Inventory, ManuscriptSummary
 from story.workspace_check import WorkspaceCheck
@@ -151,6 +152,8 @@ DOCTOR = Command("workspace.check", "检查工作区目录、样例和可选模�
 SAMPLE = Command("sample.preview", "检查当前工作区示例版本、重名和目录权限", Arguments, True, SamplePreview)
 REPLAY = Command("work.replay", "按稿件版本复现 Web 选择与结构跳转，不触发动作", ReplayInput, True, ReplayReport, mcp_name="replay_manuscript",
                  example_args=("--path", "正文.arc", "--input", "路线.json"))
+REFERENCES = Command("work.references", "查找项目内同名场景和跳转声明", ReferenceInput, True,
+                     ReferencePage, mcp_name="list_scene_references", example_args=("--scene", "塔门"))
 SEARCH = Command("work.search", "分页检索小说与剧本可见正文，返回定位与版本", SearchInput, True, SearchPage, mcp_name="search_manuscripts",
                  example_args=("--query", "灯塔"))
 SUMMARY = Command("work.inspect", "按清单路径检查单份稿件的结构与演出引用", SummaryInput, True, ManuscriptSummary, mcp_name="inspect_manuscript",
@@ -195,5 +198,5 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, GAME_BUILD, GAME_CHECK,
-    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
+    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, REFERENCES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

@@ -10,6 +10,7 @@
 | 查询作者决定 | change status | control_get_change_status |
 | 确认项目 | project list | control_list_projects |
 | 盘点小说与剧本 | work list | control_list_manuscripts |
+| 核对同名标题与跳转声明 | work references --scene 塔门 | control_list_scene_references |
 | 查看场景、跳转、动作与背景 | work inspect | control_inspect_manuscript |
 | 核对章节 | chapter list | control_list_chapters |
 | 读大纲 | outline read | control_read_chapter_outline_raw |
@@ -17,6 +18,8 @@
 | 读取本指南 | skill read --topic novel | control_read_creation_guide |
 
 旧控制服务使用不带 control_ 的名称。按 next_offset 翻页，使用 items 中的 path 精确定位。小说与剧本可能同名，不能凭名称推断改编关系。章节索引从 0 开始。先核对大纲与实际章节是否一致，勿把规划稿当成已保存正文。
+
+场景改名前检查原名和新名的引用。按 next_cursor 翻页，检查 skipped 和每份文件的 revision。local_titles 表示同稿重名数量，0 或多个都需要作者核对。跨稿同名不等于存在跳转绑定。
 
 查前文用 `python -m commands work search --project 示例 --query 灯塔 --scope novel --json` 或 control_search_manuscripts。核对 skipped，沿 next_cursor 翻页。台词命中需要回到对应场景核对路线和听众。可见正文坐标不能直接用作原文件改稿偏移。
 

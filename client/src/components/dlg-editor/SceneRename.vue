@@ -3,6 +3,7 @@
     <n-ellipsis>{{ store.currentScene.scene }}</n-ellipsis> · {{ t('sceneRename.title') }}
   </n-button>
   <SceneRenameDialog v-if="plan && Array.isArray(store.scriptData)" :plan="plan" :scenes="store.scriptData"
+    :project="store._currentStoryIdentity()?.projectName"
     @cancel="plan = null" @apply="confirm" />
 </template>
 

@@ -12,6 +12,8 @@ from typing import List, Dict, Any, Optional, Tuple
 SYSTEM_SPEAKER_ID_TO_NAME = {-1: "旁白", -2: "?"}
 SYSTEM_SPEAKER_NAME_TO_ID = {name: cid for cid, name in SYSTEM_SPEAKER_ID_TO_NAME.items()}
 _SPEAKER_MARKER_RE = re.compile(r'^\[([^\]\r\n]+)\]$')
+SCENE_TITLE_PATTERN = re.compile(r'^#\s+(.+)$', re.MULTILINE)
+NEXT_TARGET_PATTERN = re.compile(r'^@next\s+([^\s<]+)')
 _NUMERIC_MARKER_RE = re.compile(r'^-?\d+$')
 
 
@@ -187,7 +189,7 @@ def _split_by_scenes(text: str) -> List[str]:
 def _parse_scene_block(block_text: str, id_counter: List[int], chr_map: Optional[Dict[Any, Any]] = None) -> Optional[Dict[str, Any]]:
     """解析单个场景块"""
     # 提取场景名（# 标题）
-    title_match = re.search(r'^#\s+(.+)$', block_text, re.MULTILINE)
+    title_match = SCENE_TITLE_PATTERN.search(block_text)
     if not title_match:
         return None
     
@@ -385,7 +387,7 @@ def _parse_dialogue_content(
                     continue
 
                 # 检查 @next (允许后面跟标签并忽略)
-                next_match = re.match(r'^@next\s+([^\s<]+)', next_line)
+                next_match = NEXT_TARGET_PATTERN.match(next_line)
                 if next_match:
                     next_target = next_match.group(1).strip()
                     i += 1

@@ -110,6 +110,12 @@ const zhCN = {
     failed: '请检查文件（TXT 或 Markdown，最大 16 MiB）、编码、行号和连接后重新预览。',
   },
   sceneRename: {
+    scan: "查作品中已保存的同名引用",
+    scope: "本页扫描 {count} 份剧本，列出场景标题和跳转声明的原文行号。其他稿件不会跟随改名。",
+    matches: "所在稿件有 {count} 个同名场景，请核对目标。",
+    failed: "未能完成查询，请重试。",
+    skipped: "未检查",
+    next: "检查下一页",
     layout: "稿件已改名，蓝图尚未就绪，请核对画布连线。",
     title: "重命名场景",
     name: "新场景名",

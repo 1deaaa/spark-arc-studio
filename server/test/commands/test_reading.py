@@ -436,3 +436,57 @@ def test_review_permissions_and_retries_across_transports(api, capsys):
             assert cli("change.status", request_id="cross").json()["data"]["status"] == "committed"
 
     asyncio.run(check())
+
+
+def test_scene_declarations_use_visible_source_and_keep_original_line_numbers(api, capsys):
+    from pathlib import Path
+
+    from core.auth import get_current_user
+    from core.utils import get_project_path
+    from mcp_server.spark_control.server import list_scene_references
+    from story.routes_files import files_router
+
+    root = Path(get_project_path("7", "demo")) / "stories"
+    content = ("# 邮局\n<Conception>\n# 私人\n@next 塔门\n</Conception>\n[旁白]\n正文\n"
+               "<choice>\n<opt text=\"前行\">\n[旁白]\n雾\n   @next 塔门\n</opt>\n</choice>\n"
+               "# 塔门\n[旁白]\n雨\n# 塔门\n[旁白]\n雾\n@next 塔门外\n<conception>\n# 秘密\n@next 塔门")
+    (root / "引用.arc").write_text(content, encoding="utf8")
+    (root / "外部.arc").write_text("# 海面\n[旁白]\n风\n@next 塔门", encoding="utf8")
+    (root / "小说.md").write_text("# 塔门\n@next 塔门", encoding="utf8")
+    (root / "损坏.arc").write_bytes(b"\xff")
+    api.app.include_router(files_router)
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def mcp(owner, cursor):
+        current_user_id.set(owner)
+        return json.loads(list_scene_references("demo", "塔门", cursor=cursor, limit=1))
+
+    assert contextvars.Context().run(mcp, "8", "0:0")["items"] == []
+    hits = []
+    skipped = set()
+    cursor = "0:0"
+    while cursor:
+        assert main(["work", "references", "--project", "demo", "--scene", "塔门", "--limit", "1",
+                     "--cursor", cursor, "--json"], transport=httpx.MockTransport(dispatch)) == 0
+        data = json.loads(capsys.readouterr().out)["data"]
+        desk = api.post("/api/story-references/demo", json={"scene": "塔门", "cursor": cursor, "limit": 1})
+        assert data == desk.json() == contextvars.Context().run(mcp, "7", cursor)
+        hits.extend(data["items"])
+        skipped.update(data["skipped"])
+        cursor = data["next_cursor"]
+        assert len(hits) <= 4
+
+    assert skipped == {"损坏.arc"}
+    assert sorted((hit["line"], hit["kind"], hit["local_titles"]) for hit in hits) == [
+        (4, "jump", 0), (12, "jump", 2), (15, "title", 2), (18, "title", 2),
+    ]
+    assert all(len(hit["revision"]) == 64 for hit in hits)
+    assert (root / "引用.arc").read_text(encoding="utf8") == content
+    report = api.post("/api/commands/v1/work.inspect", headers={"Authorization": "test-only"},
+                      json={"project": "demo", "args": {"path": "引用.arc"}}).json()["data"]
+    assert report["scene_count"] == 3 and "秘密" not in str(report) and "私人" not in str(report)
+    assert api.post("/api/story-references/demo", json={"scene": "塔门", "cursor": "-1:0"}).status_code == 422

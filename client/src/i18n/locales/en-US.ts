@@ -110,6 +110,12 @@ const enUS = {
     failed: 'Check the file (TXT or Markdown, up to 16 MiB), encoding, lines and connection. Preview again.',
   },
   sceneRename: {
+    scan: "Find matching names in saved files",
+    scope: "Scanned {count} scripts on this page. Line numbers refer to saved titles and jumps. Other files stay unchanged.",
+    matches: "This file has {count} matching scenes. Check the target.",
+    failed: "Could not complete the scan. Try again.",
+    skipped: "Skipped",
+    next: "Check next page",
     layout: "Scene saved. The blueprint was unavailable. Check its links.",
     title: "Rename scene",
     name: "New scene name",
