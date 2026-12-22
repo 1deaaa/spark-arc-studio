@@ -67,6 +67,17 @@ const jaJP = {
     stale: "原稿が変更されました。もう一度確認してください。",
     unassigned: "すべての移動先を指定してください。",
   },
+  routeReplay: {
+    title: "ルート試遊",
+    locate: "原文に移動",
+    local: "下書きの試遊はこの画面内で有効です。保存後に再現できます。",
+    limit: "記録が上限に達しました。前の手順に戻ってください。",
+    missing: "移動先がありません",
+    ambiguous: "同名の移動先があります",
+    choice: "無効な選択肢",
+    cursor: "無効な位置",
+    import: "再現情報の読込",
+  },
   storyConflict: {
     protected: '{line} 行目の ARC 命令を安全に保存できません。読み取り専用です。原稿を確認して開き直してください。',
     title: 'ファイルが変更されました',

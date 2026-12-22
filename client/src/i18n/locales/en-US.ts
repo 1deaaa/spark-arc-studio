@@ -67,6 +67,17 @@ const enUS = {
     stale: "The draft changed. Open the preview again.",
     unassigned: "Choose a target for each jump.",
   },
+  routeReplay: {
+    title: "Play route",
+    locate: "Locate line",
+    local: "Unsaved previews last until this window closes. Save to reproduce.",
+    limit: "History is full. Return to an earlier step.",
+    missing: "Target not found",
+    ambiguous: "Ambiguous target",
+    choice: "Invalid choice",
+    cursor: "Invalid position",
+    import: "Import replay",
+  },
   storyConflict: {
     protected: 'The ARC directive on line {line} cannot be saved safely. This draft is read-only. Check the source file and reopen it.',
     title: 'File changed',

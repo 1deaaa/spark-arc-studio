@@ -67,6 +67,17 @@ const koKR = {
     stale: "원고가 변경되었습니다. 다시 미리 보세요.",
     unassigned: "모든 이동 대상을 선택하세요.",
   },
+  routeReplay: {
+    title: "경로 미리보기",
+    locate: "원문으로 이동",
+    local: "초안 미리보기는 창을 닫으면 사라집니다. 저장 후 재현할 수 있습니다.",
+    limit: "기록이 가득 찼습니다. 이전 단계로 돌아가세요.",
+    missing: "이동 대상 없음",
+    ambiguous: "이동 대상 이름 중복",
+    choice: "잘못된 선택",
+    cursor: "잘못된 위치",
+    import: "재현 정보 가져오기",
+  },
   storyConflict: {
     protected: '{line}행의 ARC 명령을 안전하게 저장할 수 없어 읽기 전용으로 열었습니다. 원본 파일을 확인하고 다시 여세요.',
     title: '파일이 변경되었습니다',

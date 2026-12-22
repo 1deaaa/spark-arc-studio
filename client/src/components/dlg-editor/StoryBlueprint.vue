@@ -6,6 +6,7 @@
          当前文件: {{ currentFileId }}
        </span>
        <div class="toolbar-right-group">
+         <RouteReplay v-if="viewMode === 'scenes' && currentFileId === sceneStore.currentFilePath" @focus="focusReplay" />
          <n-button v-if="viewMode === 'scenes'" @click="addSceneNode" type="primary" strong>添加场景</n-button>
        </div>
     </div>
@@ -108,6 +109,7 @@
 </template>
 
 <script setup lang="ts">
+import RouteReplay from './RouteReplay.vue';
 import SceneRename from './SceneRename.vue';
 import { ref, onMounted, onBeforeUnmount, watch, h, onActivated, computed, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -427,6 +429,14 @@ async function saveBlueprint() {
 }
 
 // --- Event Handlers ---
+function focusReplay(index: number) {
+  const node = nodes.value.find(item => item.sceneIndex === index);
+  if (node) {
+    selectNode(node);
+    nodeEls.value.get(node.id)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
+}
+
 function selectNode(node: BlueprintCanvasNode) {
   selectedNode.value = node.id;
 }
@@ -552,7 +562,7 @@ watch(() => props.projectId, async (newId) => {
 });
 
 function handleKeyDown(event: KeyboardEvent) {
-  if (rename.value?.plan) return;
+  if (rename.value?.plan || (event.target instanceof Element && event.target.closest('[role="dialog"]'))) return;
   if (event.key === 'Escape') {
     if (connectState.value.isConnecting) {
       cancelConnect();

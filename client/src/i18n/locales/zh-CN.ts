@@ -67,6 +67,17 @@ const zhCN = {
     stale: "稿件已变化，请重新预览。",
     unassigned: "请为每条跳转选择目标。",
   },
+  routeReplay: {
+    title: "路线试玩",
+    locate: "定位原句",
+    local: "草稿试玩仅在本次窗口有效。保存后可复现。",
+    limit: "记录已满，请回到较早步骤。",
+    missing: "找不到跳转目标",
+    ambiguous: "跳转目标重名",
+    choice: "选项无效",
+    cursor: "位置无效",
+    import: "导入复现信息",
+  },
   storyConflict: {
     protected: '第 {line} 行的 ARC 指令无法安全回写。已只读打开原稿，请在源文件中核对后重新打开。',
     title: '文件已变更',

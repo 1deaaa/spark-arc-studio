@@ -336,6 +336,12 @@ export const useSceneStore = defineStore('scene', {
       if (!projectName || !filePath) return null;
       return { projectName, filePath, key: storyPersistKey(projectName, filePath) };
     },
+    replayRevision() {
+      const identity = this._currentStoryIdentity();
+      if (!identity || this.fileFormat !== 'arc' || this.conflict?.key === identity.key) return '';
+      const content = serializeStoryDataForSave(identity.filePath, this.scriptData, this.novelConception);
+      return content === lastPersistedStoryPayload.get(identity.key) ? storyBases.get(identity.key)?.revision ?? '' : '';
+    },
     _resetStoryHistory() {
       const identity = this._currentStoryIdentity();
       this.canUndo = false;

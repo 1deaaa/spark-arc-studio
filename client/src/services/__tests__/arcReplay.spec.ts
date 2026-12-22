@@ -3,7 +3,7 @@ import source from '@/examples/fog-harbor/story.arc?raw';
 import manifest from '@/examples/fog-harbor/manifest.json';
 import routes from '@/examples/fog-harbor/routes.json';
 import { parseArc, serializeToArc } from '../arcParser';
-import { advanceReplay, startReplay } from '../arcReplay';
+import { advanceReplay, startReplay, inspectReplay, restoreReplay } from '../arcReplay';
 
 describe('雾港来信的跨端路线契约', () => {
   it.each(routes)('按实际选择次序重放 $id', route => {
@@ -50,4 +50,24 @@ describe('雾港来信的跨端路线契约', () => {
       expect(advanceReplay(scenes, pos)).toEqual({ kind: 'invalid', reason });
     },
   );
+});
+
+describe('稿件路线复现', () => {
+  const scenes = parseArc('# 门\n[旁白]\n再次到访\n@next 门');
+
+  it('自环按访问次序定位，复制的记录与运行中数组分离', () => {
+    const record = { format: 'sparkarc.route.v1', revision: 'one', steps: [null, null] };
+    const restored = restoreReplay(scenes, 'one', record);
+    record.steps.pop();
+    expect(inspectReplay(scenes, restored!)?.history.map(entry => entry.visit)).toEqual([1, 2, 3]);
+    expect(restoreReplay(scenes, 'two', record)).toBeNull();
+    expect(restoreReplay(scenes, '', { ...record, revision: '' })).toBeNull();
+  });
+
+  it('不接受伪造选项、旧协议和超长记录', () => {
+    for (const steps of [[0], ['1'], [false], [null, -1], Array(4097).fill(null)]) {
+      expect(restoreReplay(scenes, 'one', { format: 'sparkarc.route.v1', revision: 'one', steps })).toBeNull();
+    }
+    expect(restoreReplay(scenes, 'one', { revision: 'one', steps: [] })).toBeNull();
+  });
 });

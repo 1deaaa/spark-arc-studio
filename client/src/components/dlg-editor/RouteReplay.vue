@@ -1,0 +1,165 @@
+<template>
+  <n-button v-if="scenes.length" size="small" secondary @click="open">{{ t('routeReplay.title') }}</n-button>
+  <n-modal v-model:show="visible" :auto-focus="false">
+    <n-card v-if="run" class="replay" role="dialog" aria-modal="true" :title="t('routeReplay.title')" closable @close="visible = false">
+      <n-text v-if="notice" type="warning">{{ t(notice) }}</n-text>
+      <n-space vertical>
+        <n-select v-if="options.length" :value="index" :options="options" @update:value="seek" />
+        <template v-if="current">
+          <n-text depth="3">{{ current.node.speaker || current.node.chr }}</n-text>
+          <p>{{ current.node.txt }}</p>
+          <n-text v-if="current.node.next">→ {{ current.node.next }}</n-text>
+          <div v-if="pending">{{ t('fogHarbor.wait') }} · {{ pending }}</div>
+          <div v-if="details">{{ t('fogHarbor.simulated') }} · {{ details }}</div>
+          <n-text v-if="failure" type="error">{{ t(`routeReplay.${failure}`) }}</n-text>
+          <n-space v-if="index < maxReplaySteps">
+            <template v-if="current.node.opt?.length">
+              <n-button v-for="(option, i) in current.node.opt" :key="i" :type="steps[index] === i ? 'primary' : 'default'"
+                @click="advance(i)">{{ option.optn }}</n-button>
+            </template>
+            <n-button v-else type="primary" @click="advance(null)">{{ t('fogHarbor.next') }}</n-button>
+          </n-space>
+          <n-text v-else type="warning">{{ t('routeReplay.limit') }}</n-text>
+        </template>
+        <n-text v-else>{{ t('fogHarbor.end') }}</n-text>
+        <n-space>
+          <n-button :disabled="previous < 0" @click="seek(previous)">{{ t('fogHarbor.previousChoice') }}</n-button>
+          <n-button :disabled="!current" @click="visible = false">{{ t('routeReplay.locate') }}</n-button>
+          <n-button @click="reset">{{ t('fogHarbor.restart') }}</n-button>
+        </n-space>
+        <template v-if="revision">
+          <n-space>
+            <n-button @click="copy">{{ t('fogHarbor.copy') }}</n-button>
+            <n-button @click="importing = !importing">{{ t('routeReplay.import') }}</n-button>
+          </n-space>
+          <template v-if="importing">
+            <n-input v-model:value="raw" type="textarea" :maxlength="65536" />
+            <n-button @click="restore(raw)">{{ t('fogHarbor.replay') }}</n-button>
+          </template>
+        </template>
+        <n-text v-else depth="3">{{ t('routeReplay.local') }}</n-text>
+      </n-space>
+    </n-card>
+  </n-modal>
+</template>
+
+<script setup lang="ts">
+import { computed, onDeactivated, ref, watch } from 'vue';
+import { NButton, NCard, NInput, NModal, NSelect, NSpace, NText } from 'naive-ui';
+import { useI18n } from 'vue-i18n';
+import { useSceneStore } from '../stores/sceneStore';
+import { buildCreativeCacheKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
+import { advanceReplay, inspectReplay, maxReplaySteps, restoreReplay, type ReplayStep, type ReplayRecord } from '@/services/arcReplay';
+
+const emit = defineEmits<{ focus: [sceneIndex: number] }>();
+const { t } = useI18n();
+const store = useSceneStore();
+const scenes = computed(() => Array.isArray(store.scriptData) ? store.scriptData : []);
+const visible = ref(false);
+const revision = ref('');
+const steps = ref<ReplayStep[]>([]);
+const index = ref(0);
+const notice = ref('');
+const failure = ref('');
+const raw = ref('');
+const importing = ref(false);
+const key = computed(() => buildCreativeCacheKey('route', encodeURIComponent(store._currentStoryIdentity()?.key ?? '')));
+const run = computed(() => visible.value ? inspectReplay(scenes.value, steps.value) : null);
+const current = computed(() => run.value?.history[index.value]?.position);
+const options = computed(() => run.value?.history.map(({ position, visit, choice }, value) => ({
+  value, label: [value + 1, scenes.value[position.cursor.scene].scene, t('fogHarbor.visit', { n: visit }), choice].filter(Boolean).join(' · '),
+})) ?? []);
+const previous = computed(() => {
+  for (let i = index.value - 1; i >= 0; i--) if (steps.value[i] !== null) return i;
+  return -1;
+});
+const details = computed(() => {
+  const node = current.value?.node;
+  return [node?.act, node?.presentation ?? node?.show].filter(Boolean).map(data => JSON.stringify(data)).join(' · ');
+});
+const pending = computed(() => {
+  if (!current.value) return '';
+  const { conditions, trigger_event, effects } = scenes.value[current.value.cursor.scene];
+  return [trigger_event, conditions, effects].filter(Boolean).map(item => JSON.stringify(item)).join(' · ');
+});
+
+watch(key, () => { visible.value = false; });
+watch(() => visible.value ? scenes.value : null, (value, old) => {
+  if (value && old) visible.value = false;
+}, { deep: true });
+onDeactivated(() => { visible.value = false; });
+
+function seek(at: number) {
+  index.value = at;
+  failure.value = '';
+  const pos = current.value;
+  if (!pos) return;
+  const scene = scenes.value[pos.cursor.scene];
+  store.selectScene(scene);
+  store.selectDialogue(pos.node, pos.parent ?? null);
+  emit('focus', pos.cursor.scene);
+}
+
+function record(): ReplayRecord {
+  return { format: 'sparkarc.route.v1', revision: revision.value, steps: steps.value };
+}
+
+function replace(next: ReplayStep[]) {
+  steps.value = next;
+  notice.value = '';
+  seek(next.length);
+  if (revision.value) saveCreativeCache(key.value, record());
+}
+
+function reset() { replace([]); }
+
+function open() {
+  revision.value = store.replayRevision();
+  raw.value = notice.value = '';
+  importing.value = false;
+  visible.value = true;
+  const saved = revision.value ? loadCreativeCache(key.value) : null;
+  const loaded = restoreReplay(scenes.value, revision.value, saved);
+  if (saved && !loaded) notice.value = 'fogHarbor.stale';
+  steps.value = loaded ?? [];
+  seek(steps.value.length);
+}
+
+function advance(step: ReplayStep) {
+  if (!current.value || index.value >= maxReplaySteps) return;
+  const result = advanceReplay(scenes.value, current.value, step ?? undefined);
+  if (result.kind === 'invalid') {
+    failure.value = result.reason;
+    return;
+  }
+  replace([...steps.value.slice(0, index.value), step]);
+}
+
+async function copy() {
+  const text = JSON.stringify(record());
+  try {
+    await navigator.clipboard.writeText(text);
+    notice.value = 'fogHarbor.copied';
+  } catch {
+    raw.value = text;
+    importing.value = true;
+  }
+}
+
+function restore(text: string) {
+  let data: unknown;
+  try { data = JSON.parse(text); } catch { data = null; }
+  const restored = restoreReplay(scenes.value, revision.value, data);
+  if (!restored) {
+    notice.value = 'fogHarbor.error';
+    return;
+  }
+  replace(restored);
+  importing.value = false;
+}
+</script>
+
+<style scoped>
+.replay { width: min(94vw, 600px); max-height: 88dvh; overflow: auto; overflow-wrap: anywhere; }
+p { margin: 0; white-space: pre-wrap; font-size: 1.1em; line-height: 1.75; }
+</style>

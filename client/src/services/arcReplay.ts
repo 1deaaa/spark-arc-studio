@@ -1,4 +1,4 @@
-import type { ArcDialogueNode, ArcScene } from './arcParser';
+import type { ArcDialogueNode, ArcOptionNode, ArcScene } from './arcParser';
 
 export interface ReplayCursor {
   scene: number;
@@ -9,7 +9,7 @@ export interface ReplayCursor {
 export type ReplayPosition =
   | { kind: 'end' }
   | { kind: 'invalid'; reason: 'missing' | 'ambiguous' | 'choice' | 'cursor' }
-  | { kind: 'line'; cursor: ReplayCursor; node: ArcDialogueNode };
+  | { kind: 'line'; cursor: ReplayCursor; node: ArcDialogueNode; parent?: ArcOptionNode };
 
 export function startReplay(scenes: ArcScene[], scene = 0): ReplayPosition {
   return locate(scenes, { scene, frames: [{ index: 0 }] });
@@ -21,14 +21,16 @@ function locate(scenes: ArcScene[], cursor: ReplayCursor): ReplayPosition {
   const frames = cursor.frames.map(frame => ({ ...frame }));
   while (scene < scenes.length) {
     if (!scenes[scene] || !frames.length) return { kind: 'invalid', reason: 'cursor' };
+    let parent: ArcOptionNode | undefined;
     let list: ArcDialogueNode[] = scenes[scene].dia;
     for (let depth = 1; depth < frames.length; depth++) {
       const option = list[frames[depth - 1].index]?.opt?.[frames[depth].via ?? -1];
       if (!option) return { kind: 'invalid', reason: 'cursor' };
+      parent = option;
       list = option.dia;
     }
     const frame = frames[frames.length - 1];
-    if (list[frame.index]) return { kind: 'line', cursor: { scene, frames }, node: list[frame.index] };
+    if (list[frame.index]) return { kind: 'line', cursor: { scene, frames }, node: list[frame.index], parent };
     if (frame.index !== list.length) return { kind: 'invalid', reason: 'cursor' };
     frames.pop();
     if (frames.length) frames[frames.length - 1].index++;
@@ -61,4 +63,45 @@ export function advanceReplay(
     frames[frames.length - 1].index++;
   }
   return locate(scenes, { scene: cursor.scene, frames });
+}
+
+export type ReplayLine = Extract<ReplayPosition, { kind: 'line' }>;
+export type ReplayStep = number | null;
+export const maxReplaySteps = 4096;
+
+export function followReplay(scenes: ArcScene[], steps: ReplayStep[], onVisit?: (position: ReplayLine, choice?: string) => void) {
+  if (!Array.isArray(steps) || steps.length > maxReplaySteps) return null;
+  let position = startReplay(scenes);
+  const choices: string[] = [];
+  for (const step of steps) {
+    if (position.kind !== 'line' || (step !== null && !Number.isSafeInteger(step))) return null;
+    const choice = step === null ? undefined : position.node.opt?.[step];
+    onVisit?.(position, choice?.optn);
+    if (choice) choices.push(choice.optn);
+    position = advanceReplay(scenes, position, step ?? undefined);
+    if (position.kind === 'invalid') return null;
+  }
+  if (position.kind === 'line') onVisit?.(position);
+  return { position, choices };
+}
+
+export type ReplayRecord = { format: 'sparkarc.route.v1'; revision: string; steps: ReplayStep[] };
+
+export function restoreReplay(scenes: ArcScene[], revision: string, saved: unknown): ReplayStep[] | null {
+  const record = saved as Partial<ReplayRecord> | null;
+  if (!revision || record?.format !== 'sparkarc.route.v1' || record.revision !== revision ||
+      !Array.isArray(record.steps) || !followReplay(scenes, record.steps)) return null;
+  return [...record.steps];
+}
+
+export function inspectReplay(scenes: ArcScene[], steps: ReplayStep[]) {
+  const visits = new Map<string, number>();
+  const history: { position: ReplayLine; visit: number; choice?: string }[] = [];
+  const run = followReplay(scenes, steps, (position, choice) => {
+    const key = JSON.stringify(position.cursor);
+    const visit = (visits.get(key) ?? 0) + 1;
+    visits.set(key, visit);
+    history.push({ position, visit, choice });
+  });
+  return run ? { ...run, history } : null;
 }

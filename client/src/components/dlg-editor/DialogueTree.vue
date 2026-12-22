@@ -79,6 +79,7 @@
       </div>
     </div>
     <template v-else>
+      <RouteReplay />
       <Draggable
         v-model="sceneStore.currentScene.dia"
         item-key="id"
@@ -114,6 +115,7 @@ import Draggable from 'vuedraggable';
 import { useProjectStore } from '@/components/stores/projectStore';
 import { useFileStore } from '@/components/stores/fileStore';
 import { useCharacterStore } from '@/components/stores/characterStore';
+import RouteReplay from './RouteReplay.vue';
 import DialogueNode from './DialogueNode.vue';
 import bus from '@/eventBus';
 
