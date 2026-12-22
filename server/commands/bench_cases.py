@@ -3,12 +3,14 @@ import hashlib
 import json
 from pathlib import Path
 
+from core.prompt_text import build_chat_prompt_layout
 from core.text_patch import plan_patch
 from llm.external_session import ExternalSession, Grant
 from story.arc_replay import Recording, replay
 from story.game_check import Manifest, Save, inspect_package
 from story.game_package import GamePackage, PackageError, compile_package
 from story.manuscript import Layout, plan
+from story.route_check import Exercise
 from story.route_knowledge import Knowledge, Note
 
 
@@ -92,7 +94,44 @@ def _session(fault: str) -> bool:
     return session.state == fault and session.finished == {"first"} and not session.pending and not session.parts
 
 
-def extra_cases(source: str):
+def _context_tail() -> bool:
+    previous = None
+    for version in ("旧稿", "新稿"):
+        context, request, tail = (version + label for label in ("现场", "请求", "状态"))
+        layout = build_chat_prompt_layout(
+            system_instruction="保留对白顺序", user_message=request,
+            active_context=context, runtime_tail=tail,
+        )
+        text = layout.user_message
+        if (layout.system_instruction != "保留对白顺序" or layout.active_context != context
+                or not text.endswith(tail) or not 0 <= text.find(context) < text.find(request) < text.find(tail)
+                or any(text.count(part) != 1 for part in (context, request, tail))
+                or (previous and previous in text)):
+            return False
+        previous = version
+    return True
+
+
+def _adaptation(source: str, novel: str, exercise: Exercise) -> bool:
+    edits = [(exercise.original, exercise.replacement)]
+    prose = plan_patch(novel, edits).content
+    script = plan_patch(source, edits).content
+    original, _ = compile_package(source)
+    updated, _ = compile_package(script)
+    targets = [line for line in original.lines if (line.scene, line.speaker, line.text)
+               == (exercise.scene, exercise.speaker, exercise.original)]
+    if len(targets) != 1:
+        return False
+    targets[0].text = exercise.replacement
+    # 整包对照，避免对白同步意外改动了动作、选项或跳转。
+    return (prose.count(exercise.replacement) == 1 and exercise.original not in prose
+            and updated.lines == original.lines and updated.entry == original.entry
+            and updated.revision != original.revision)
+
+
+def extra_cases(source: str, novel: str, exercise: Exercise):
+    yield "context.tail", "observation", _context_tail
+    yield "fog.adaptation", "runtime", lambda: _adaptation(source, novel, exercise)
     yield "novel.long_edit", "tool", _long_novel
     yield "novel.revelation", "observation", _revelation
     yield "arc.revisit", "runtime", lambda: _revisit(source)
@@ -106,7 +145,7 @@ def implementation_revision() -> str:
     """以实际参与检查的源码标识本地实现，换行格式与安装目录不影响摘要。"""
     root = Path(__file__).resolve().parents[1]
     modules = (
-        "commands/bench", "commands/bench_cases", "core/text_revision", "core/text_patch",
+        "commands/bench", "commands/bench_cases", "core/prompt_text", "core/text_revision", "core/text_patch",
         "story/route_check", "story/route_knowledge", "story/route_sandbox", "story/arc_parser", "story/arc_replay",
         "story/arc_references", "story/conception", "story/arc_compatibility", "story/manuscript", "story/game_package", "story/game_check",
         "llm/external_session",

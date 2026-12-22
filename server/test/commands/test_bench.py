@@ -16,11 +16,11 @@ def test_bench_without_secrets_or_upstream(monkeypatch, capsys):
     assert data["true_positive"] == sum(not r["expected"]["nanxing"] for r in routes)
     assert data["precision"] == data["recall"] == 1
     assert data["usage"] is data["model"] is None
-    assert len(data["cases"]) == 3 * len(routes) + 15
+    assert len(data["cases"]) == 3 * len(routes) + 17
     assert data["simulated"] and data["comparison"] is None
     assert {c["stage"] for c in data["cases"]} == {"tool", "persistence", "observation", "model", "runtime"}
     assert len(data["implementation"]) == 64
-    assert {"arc.revisit", "game.save", "novel.long_edit", "session.disconnected"} <= {
+    assert {"context.tail", "fog.adaptation", "arc.revisit", "game.save", "novel.long_edit", "session.disconnected"} <= {
         c["case"] for c in data["cases"]
     }
 
@@ -40,7 +40,7 @@ def test_bench_localizes_failure_without_dropping_remaining_cases(monkeypatch, c
 
 
 def test_extra_route_uses_declared_visits(tmp_path, monkeypatch, capsys):
-    for name in ("manifest.json", "story.arc"):
+    for name in ("manifest.json", "story.arc", "novel.md"):
         (tmp_path / name).write_bytes((ROOT / name).read_bytes())
     routes = json.loads((ROOT / "routes.json").read_text(encoding="utf-8"))
     loop = next(r for r in routes if r["id"] == "B2")
@@ -89,3 +89,27 @@ def test_comparison_rejects_mismatched_fixtures_duplicates_and_oversize(tmp_path
         assert "private-report" not in output.err + output.out
     path.write_bytes(b" " * 2_097_153)
     assert main(args) == 2
+
+
+def test_adaptation_drift_and_context_leak_are_independent(tmp_path, monkeypatch, capsys):
+    from commands import bench_cases
+
+    for name in ("manifest.json", "routes.json", "story.arc"):
+        (tmp_path / name).write_bytes((ROOT / name).read_bytes())
+    (tmp_path / "novel.md").write_text("已另行改写的小说", encoding="utf-8")
+    monkeypatch.setattr("commands.bench.ROOT", tmp_path)
+    build = bench_cases.build_chat_prompt_layout
+
+    def leak(**kwargs):
+        layout = build(**kwargs)
+        layout.system_instruction += layout.active_context
+        return layout
+
+    monkeypatch.setattr(bench_cases, "build_chat_prompt_layout", leak)
+    assert main(["bench", "run", "--json"]) == 5
+    output = capsys.readouterr().out
+    assert "已另行改写" not in output
+    cases = json.loads(output)["data"]["cases"]
+    assert {case["case"]: case["stage"] for case in cases if not case["passed"]} == {
+        "context.tail": "observation", "fog.adaptation": "runtime",
+    }

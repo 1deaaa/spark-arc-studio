@@ -98,7 +98,7 @@ def _novel_probe():
 
 def run_bench(args) -> BenchReport:
     files = [(ROOT / filename).read_text(encoding="utf-8")
-             for filename in ("manifest.json", "routes.json", "story.arc")]
+             for filename in ("manifest.json", "routes.json", "story.arc", "novel.md")]
     scenario = Scenario.model_validate_json(files[0])
     routes = {}
     for item in json.loads(files[1]):
@@ -145,17 +145,17 @@ def run_bench(args) -> BenchReport:
     record("fog.no_evidence", "observation", lambda: check_route(
         source, scenario.model_copy(update={"evidence": {}}), routes["C"],
         revision=scenario.revision, variant="broken").findings[0].result == "unknown")
-    for name, stage, probe in bench_cases.extra_cases(source):
+    for name, stage, probe in bench_cases.extra_cases(source, files[3], scenario.exercise):
         record(name, stage, probe)
     report = BenchReport(
         implementation=bench_cases.implementation_revision(),
-        suite="offline-2", runtime="Python " + platform.python_version(),
+        suite="offline-3", runtime="Python " + platform.python_version(),
         work_revision=scenario.revision,
         corpus=hashlib.sha256(json.dumps([
             *files, Path(bench_cases.__file__).read_text(encoding="utf8"),
         ]).encode()).hexdigest(),
         tools=["check.route", "novel.preview", "core.text_revision", "core.text_patch", "work.replay",
-               "game.build", "game.check", "llm.external_session"], cases=cases,
+               "core.prompt_text", "game.build", "game.check", "llm.external_session"], cases=cases,
         true_positive=tp, false_positive=fp, false_negative=fn,
         precision=tp / (tp + fp) if tp + fp else None, recall=tp / (tp + fn) if tp + fn else None,
     )
