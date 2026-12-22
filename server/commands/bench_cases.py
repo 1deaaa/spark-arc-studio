@@ -107,7 +107,7 @@ def implementation_revision() -> str:
     root = Path(__file__).resolve().parents[1]
     modules = (
         "commands/bench", "commands/bench_cases", "core/text_revision", "core/text_patch",
-        "story/route_check", "story/route_knowledge", "story/arc_parser", "story/arc_replay",
+        "story/route_check", "story/route_knowledge", "story/route_sandbox", "story/arc_parser", "story/arc_replay",
         "story/arc_references", "story/conception", "story/arc_compatibility", "story/manuscript", "story/game_package", "story/game_check",
         "llm/external_session",
     )

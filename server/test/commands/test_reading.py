@@ -344,12 +344,35 @@ def test_saved_route_cli_mcp_and_web_share_addresses(api, capsys, tmp_path):
     assert "error" in call(via_mcp, "8")
     page = call(via_mcp, "7", offset=11, limit=1)
     assert page["stops"] == result["stops"][11:12] and page["next_offset"] == 12
+    from core.auth import get_current_user
+    from story.routes_files import files_router
+    from story.route_sandbox import SandboxInput
+
+    api.app.include_router(files_router)
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    record.sandbox = SandboxInput(variables={"score": 5}, events=["bell"])
+    local.write_text(record.model_dump_json(), encoding="utf-8")
+    assert main(args, transport=httpx.MockTransport(dispatch)) == 0
+    simulated = json.loads(capsys.readouterr().out)["data"]
+    desk = api.post("/api/story-replay/demo/example.arc", json=record.model_dump())
+    assert simulated == call(via_mcp, "7") == desk.json()
+    assert simulated["stops"][0]["sandbox"]["before"] == {"score": 5}
+    assert read_text_snapshot(path).revision == record.revision
+    record.sandbox = None
     record.steps[3] = 99
     assert call(via_mcp, "7")["error"] == "invalid_choice"
     path.write_text("# 新版\n[旁白]\n秘密", encoding="utf-8")
     assert main(args, transport=httpx.MockTransport(dispatch)) == 5
     stale = json.loads(capsys.readouterr().out)["data"]
     assert stale["state"] == "stale" and not stale["stops"]
+    path.write_bytes("# 门口\n@meta trigger_event:bell\n[旁白]\n夜深".encode())
+    record = Recording(format="sparkarc.route.v1", revision=read_text_snapshot(path).revision, steps=[None],
+                       sandbox=SandboxInput())
+    local.write_text(record.model_dump_json(), encoding="utf-8")
+    assert main(args, transport=httpx.MockTransport(dispatch)) == 5
+    paused = json.loads(capsys.readouterr().out)["data"]
+    assert paused["paused_at"] == 0 and paused["pause"]["status"] == "event"
+    assert call(via_mcp, "7") == paused
 
 def test_review_permissions_and_retries_across_transports(api, capsys):
     """同一 MCP 会话即时响应授权变化，CLI 重试沿用首次提交回执。"""

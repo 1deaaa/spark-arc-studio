@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from story.arc_compatibility import inspect_arc
+from story.route_sandbox import Frame, Sandbox, SandboxInput
 from story.route_knowledge import Index, Knowledge, Note, Observation
 
 
@@ -83,6 +84,7 @@ class Recording(BaseModel):
     format: Literal["sparkarc.route.v1"]
     revision: str = Field(min_length=1, max_length=128)
     steps: list[Index | None] = Field(max_length=4096)
+    sandbox: SandboxInput | None = None
     notes: list[Note] = Field(default_factory=list, max_length=128)
 
     @model_validator(mode="after")
@@ -103,6 +105,7 @@ class Stop(BaseModel):
     exit: Literal["choice", "jump", "advance"]
     waiting: bool
     observations: list[Observation]
+    sandbox: Frame | None = None
 
 
 class ReplayReport(BaseModel):
@@ -113,6 +116,8 @@ class ReplayReport(BaseModel):
     unknowns: int = 0
     stops: list[Stop] = Field(default_factory=list)
     next_offset: int | None = None
+    paused_at: int | None = None
+    pause: Frame | None = None
 
 
 def replay(source: str, revision: str, recording: Recording, offset: int, limit: int) -> ReplayReport:
@@ -124,11 +129,15 @@ def replay(source: str, revision: str, recording: Recording, offset: int, limit:
         return ReplayReport(revision=revision, state="invalid", error=f"arc_{issue.code}:{issue.line}")
     try:
         scenes = result.scenes
+        if recording.sandbox and any(not scene["dia"] for scene in scenes):
+            return ReplayReport(revision=revision, state="invalid", error="empty_sandbox_scene")
         walker = Walker(scenes)
     except (ValueError, RecursionError):
         return ReplayReport(revision=revision, state="invalid", error="parse_failed")
     report = ReplayReport(revision=revision, state="line")
     knowledge = Knowledge(recording.notes)
+    sandbox = Sandbox(recording.sandbox) if recording.sandbox else None
+    entering = True
     visits = defaultdict(int)
     for step in range(len(recording.steps) + 1):
         node = walker.node
@@ -139,29 +148,41 @@ def replay(source: str, revision: str, recording: Recording, offset: int, limit:
             break
         address = walker.address()
         visits[address] += 1
-        observations = knowledge.visit(address, step, recording.steps)
+        scene = scenes[walker.scene]
+        frame = sandbox.enter(scene, entering) if sandbox else None
+        ready = frame is None or frame.status == "ready"
+        observations = knowledge.visit(address, step, recording.steps) if ready else []
         for item in observations:
             if item.result == "conflict":
                 report.conflicts += 1
             elif item.result == "unknown":
                 report.unknowns += 1
-        if offset <= step < offset + limit:
-            scene = scenes[walker.scene]
-            count = len(node.get("opt") or [])
-            report.stops.append(Stop(
-                observations=observations, step=step, address=address, visit=visits[address], choices=count,
-                exit="choice" if count else "jump" if node.get("next") else "advance",
-                waiting=any(scene.get(key) for key in ("conditions", "effects", "trigger_event")),
-            ))
-        elif step == offset + limit:
-            report.next_offset = step
-        if step < len(recording.steps):
+        if ready and step < len(recording.steps):
+            previous = len(walker.entered)
             try:
                 walker.advance(recording.steps[step])
             except ReplayError as exc:
                 report.state = "invalid"
                 report.error = str(exc).split(":", 1)[0]
-                break
+            else:
+                entering = walker.node is None or previous != len(walker.entered)
+                if sandbox and frame and entering:
+                    sandbox.leave(scene, frame)
+        if frame and frame.status != "ready":
+            report.paused_at = step
+            report.pause = frame
+        if offset <= step < offset + limit:
+            count = len(node.get("opt") or [])
+            report.stops.append(Stop(
+                observations=observations, step=step, address=address, visit=visits[address], choices=count,
+                exit="choice" if count else "jump" if node.get("next") else "advance",
+                sandbox=frame,
+                waiting=frame.status != "ready" if frame else any(scene.get(key) for key in ("conditions", "effects", "trigger_event")),
+            ))
+        elif step == offset + limit:
+            report.next_offset = step
+        if report.state == "invalid" or report.pause:
+            break
     return report
 
 

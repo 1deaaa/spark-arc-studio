@@ -21,13 +21,23 @@ export type Evidence = {
   exception: string;
 };
 
+export type SandboxFrame = {
+  before: Record<string, string | number | boolean>;
+  after: Record<string, string | number | boolean>;
+  status: 'ready' | 'missing' | 'blocked' | 'event' | 'unsupported';
+  key: string;
+  consumed: number;
+};
+
 export type KnowledgePage = {
   revision: string;
   state: 'line' | 'end' | 'invalid' | 'stale';
   conflicts: number;
   unknowns: number;
   next_offset: number | null;
-  stops: { step: number; address: number[]; observations: Evidence[] }[];
+  paused_at?: number | null;
+  pause?: SandboxFrame | null;
+  stops: { sandbox?: SandboxFrame | null; step: number; address: number[]; observations: Evidence[] }[];
 };
 
 export function addressOf(cursor: ReplayCursor) {
@@ -42,11 +52,17 @@ export function noteKey(note: KnowledgeNote) {
 
 export async function diagnoseKnowledge(project: string, path: string, recording: ReplayRecord,
   notes: KnowledgeNote[], offset: number, signal: AbortSignal): Promise<KnowledgePage> {
+  return requestReplay(project, path, { ...recording, notes }, offset, 50, signal);
+}
+
+export async function requestReplay(project: string, path: string,
+  recording: ReplayRecord & { notes?: KnowledgeNote[]; sandbox?: { variables: unknown; events: string[] } },
+  offset: number, limit: number, signal: AbortSignal): Promise<KnowledgePage> {
   const file = path.split('/').map(encodeURIComponent).join('/');
-  const url = `/api/story-replay/${encodeURIComponent(project)}/${file}?offset=${offset}&limit=50`;
+  const url = `/api/story-replay/${encodeURIComponent(project)}/${file}?offset=${offset}&limit=${limit}`;
   const response = await fetchWithAuth(url, {
     method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...recording, notes }),
+    body: JSON.stringify(recording),
   });
   if (!response.ok) throw new Error('无法检查路线');
   return await response.json() as KnowledgePage;

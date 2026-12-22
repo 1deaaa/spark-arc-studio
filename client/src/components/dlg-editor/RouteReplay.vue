@@ -29,6 +29,7 @@
           <n-button @click="reset">{{ t('fogHarbor.restart') }}</n-button>
         </n-space>
         <template v-if="revision">
+          <RouteSandbox :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
           <RouteKnowledge :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
           <n-space>
             <n-button @click="copy">{{ t('fogHarbor.copy') }}</n-button>
@@ -46,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import RouteSandbox from './RouteSandbox.vue';
 import RouteKnowledge from './RouteKnowledge.vue';
 import { computed, onDeactivated, ref, watch } from 'vue';
 import { NButton, NCard, NInput, NModal, NSelect, NSpace, NText } from 'naive-ui';

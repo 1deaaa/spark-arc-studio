@@ -13,7 +13,7 @@ MODULES = {
     "core": "json_state manuscript_lock text_patch text_revision text_source utils",
     "llm": "external_session",
     "story": ("__init__ arc_compatibility arc_parser arc_references arc_replay change_contract conception file_naming game_check "
-              "game_package manuscript novel_archive route_check route_knowledge sample work_inventory "
+              "game_package manuscript novel_archive route_check route_knowledge route_sandbox sample work_inventory "
               "work_search workspace_check"),
 }
 DEPENDENCIES = ("charset-normalizer", "filelock", "httpx", "pydantic")
