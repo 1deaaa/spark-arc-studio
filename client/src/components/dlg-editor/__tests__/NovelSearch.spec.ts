@@ -15,7 +15,7 @@ vi.mock('vue-i18n', async () => ({
   ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'), useI18n: () => ({ t: (k: string) => k }),
 }));
 
-const hit = { display_path: '卷二/开头.md', revision: 'v2', line: 3, column: 2,
+const hit = { path: '卷二/开头.md', offset: 4, display_path: '卷二/开头.md', revision: 'v2', line: 3, column: 2,
   before: '灯\n\n🌧', matched: '灯塔', after: '。' };
 const body = '灯\n\n🌧灯塔。';
 beforeEach(() => {
@@ -59,5 +59,46 @@ it('草稿未保存时保留查找面板，不跳转。项目变化后清除旧�
   useProjectStore()._currentProject = 'other';
   await flushPromises();
   expect(view.find('mark').exists()).toBe(false);
+  view.unmount();
+});
+
+it('批注冲突后保留内容，重新选句仅上传新定位与作者输入', async () => {
+  const view = mount(NovelSearch, { props: { editor: null, frame: null }, global: { stubs: { teleport: true } } });
+  const click = async (label: string) => {
+    await view.findAll('button').find(b => b.text() === label)!.trigger('click');
+    await flushPromises();
+  };
+  const find = async (revision: string) => {
+    send.mockResolvedValueOnce(Response.json({ items: [{ ...hit, revision }], scanned: 1, skipped: [] }));
+    await view.get('input').setValue('灯塔');
+    await view.get('form').trigger('submit');
+    await flushPromises();
+  };
+  await click('novelSearch.open');
+  await find('v2');
+  await click('notes.add');
+  await view.get('textarea').setValue('谁点的灯');
+  send.mockResolvedValueOnce(new Response(null, { status: 409 }));
+  await click('notes.save');
+  expect(view.get('[role="alert"]').text()).toBe('notes.conflict');
+  await click('notes.rebind');
+  await find('v3');
+  await click('notes.choose');
+  expect(view.get('textarea').element.value).toBe('谁点的灯');
+  const note = { id: 'demo', text: '谁点的灯', kind: 'comment', resolved: false, version: 1, hit: { ...hit, revision: 'v3' } };
+  send.mockResolvedValueOnce(Response.json(note)).mockResolvedValueOnce(Response.json({ items: [note] }));
+  await click('notes.save');
+  const writes = send.mock.calls.filter(([, init]) => init.method === 'PUT');
+  expect(writes[1][0]).toBe(writes[0][0]);
+  expect(JSON.parse(writes[1][1].body)).toEqual({
+    version: 0, text: note.text, kind: 'comment', resolved: false,
+    anchor: { path: hit.path, matched: '灯塔', offset: 4, revision: 'v3' },
+  });
+  expect(view.get('article').text()).toContain(note.text);
+  await click('notes.edit');
+  await view.get('[role="checkbox"]').trigger('click');
+  send.mockResolvedValueOnce(Response.json(note)).mockResolvedValueOnce(Response.json({ items: [note] }));
+  await click('notes.save');
+  expect(JSON.parse(send.mock.calls.at(-2)![1].body)).toMatchObject({ version: 1, resolved: true, anchor: null });
   view.unmount();
 });

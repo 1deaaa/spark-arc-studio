@@ -16,6 +16,7 @@ class SearchInput(BaseModel):
 
 
 class SearchHit(Manuscript):
+    offset: int
     display_path: str
     revision: str
     line: int
@@ -23,6 +24,17 @@ class SearchHit(Manuscript):
     before: str
     matched: str
     after: str
+
+
+def build_hit(item: Manuscript, revision: str, body: str, left: int, end: int) -> SearchHit:
+    from story.file_naming import build_display_story_path
+
+    return SearchHit(
+        **item.model_dump(), revision=revision, offset=left,
+        display_path=build_display_story_path(*posixpath.split(item.path)),
+        line=body.count("\n", 0, left) + 1, column=left - body.rfind("\n", 0, left),
+        before=body[max(0, left - 48):left], matched=body[left:end], after=body[end:end + 48],
+    )
 
 
 class SearchPage(BaseModel):
@@ -47,7 +59,7 @@ def _visible_text(content: str, kind: str) -> str:
 def search_manuscripts(user_id: str, project: str, *, query: str, scope: str, cursor: str, limit: int) -> SearchPage:
     from agents.text_search import compile_search_pattern, escape_search_literal, search_first_match
     from core.text_revision import read_text_snapshot
-    from story.file_naming import build_display_story_path, resolve_manuscript
+    from story.file_naming import resolve_manuscript
 
     if not query.strip() or "\n" in query or "\r" in query:
         raise ValueError("请输入单行检索词")
@@ -69,12 +81,7 @@ def search_manuscripts(user_id: str, project: str, *, query: str, scope: str, cu
                     page.next_cursor = f"{index}:{match.start()}"
                     return page
                 left, pos = match.span()
-                page.items.append(SearchHit(
-                    **item.model_dump(), revision=snapshot.revision,
-                    display_path=build_display_story_path(*posixpath.split(item.path)),
-                    line=body.count("\n", 0, left) + 1, column=left - body.rfind("\n", 0, left),
-                    before=body[max(0, left - 48):left], matched=match.group(), after=body[pos:pos + 48],
-                ))
+                page.items.append(build_hit(item, snapshot.revision, body, left, pos))
         except (ValueError, LookupError, OSError, RecursionError):
             page.skipped.append(item.path)
     if batch.next_offset is not None:

@@ -1,0 +1,155 @@
+<template>
+  <n-space align="center" class="controls">
+    <n-button v-if="!draft && !listing" size="small" :disabled="disabled" @click="list">
+      {{ t('notes.title') }}
+    </n-button>
+    <n-button v-if="listing || draft" size="small" :disabled="saving" @click="back">
+      {{ t(draft ? 'notes.cancel' : 'notes.search') }}
+    </n-button>
+    <template v-if="listing && !draft">
+      <n-select v-model:value="kind" class="kind" clearable :options="options" :placeholder="t('notes.all')" />
+      <n-checkbox v-model:checked="chapterOnly">{{ t('notes.chapter') }}</n-checkbox>
+      <n-checkbox v-model:checked="pending">{{ t('notes.pending') }}</n-checkbox>
+    </template>
+  </n-space>
+  <p v-if="error" role="alert">{{ t(error) }}</p>
+  <p v-if="picking">{{ t('notes.pick') }}</p>
+  <section v-else-if="draft" class="edit">
+    <small>{{ draft.hit.display_path }} · {{ t('reviewDesk.location', draft.hit) }}</small>
+    <div>{{ draft.hit.before }}<mark>{{ draft.hit.matched }}</mark>{{ draft.hit.after }}</div>
+    <n-space align="center">
+      <n-select v-model:value="draft.kind" class="kind" :options="options" :disabled="saving" />
+      <n-checkbox v-model:checked="draft.resolved" :disabled="saving">{{ t('notes.resolved') }}</n-checkbox>
+    </n-space>
+    <n-input v-model:value="draft.text" type="textarea" :placeholder="t('notes.hint')" :maxlength="1000"
+      :disabled="saving" show-count />
+    <n-space justify="end">
+      <n-button :disabled="saving" @click="picking = true">{{ t('notes.rebind') }}</n-button>
+      <n-button type="primary" :loading="saving" :disabled="!draft.text.trim()" @click="save">{{ t('notes.save') }}</n-button>
+    </n-space>
+  </section>
+  <section v-else-if="listing" :aria-busy="loading">
+    <p v-if="!filtered.length && !loading && !error">{{ t('notes.empty') }}</p>
+    <article v-for="note in filtered" :key="note.id">
+      <button type="button" :disabled="disabled" @click="emit('open', note.hit)">
+        <small>{{ labels[note.kind] }} · {{ note.hit.display_path }} ·
+          {{ t('reviewDesk.location', note.hit) }} {{ note.resolved ? t('notes.resolved') : '' }}</small>
+        <span>{{ note.hit.before }}<mark>{{ note.hit.matched }}</mark>{{ note.hit.after }}</span>
+        <strong>{{ note.text }}</strong>
+      </button>
+      <n-button size="tiny" :disabled="disabled" @click="edit(note)">{{ t('notes.edit') }}</n-button>
+    </article>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { NButton, NCheckbox, NInput, NSelect, NSpace } from 'naive-ui';
+import { readNotes, writeNote, type NovelHit, type NovelNote, type NoteKind } from '@/services/novelSearch';
+
+const props = defineProps<{ project: string; chapter: string | null; disabled: boolean }>();
+const emit = defineEmits<{ open: [hit: NovelHit]; mode: [mode: 'search' | 'pick' | 'list' | 'edit'] }>();
+const { t } = useI18n();
+const listing = ref(false);
+const loading = ref(false);
+const saving = ref(false);
+const picking = ref(false);
+const kind = ref<NoteKind | null>(null);
+const chapterOnly = ref(false);
+const pending = ref(false);
+const notes = ref<NovelNote[]>([]);
+const draft = ref<NovelNote>();
+const error = ref('');
+const labels = computed<Record<NoteKind, string>>(() => ({
+  character: t('notes.character'), clue: t('notes.clue'), comment: t('notes.comment'),
+}));
+const options = computed(() => Object.entries(labels.value).map(([value, label]) => ({ value, label })));
+const filtered = computed(() => notes.value.filter(note => (!kind.value || note.kind === kind.value)
+  && (!chapterOnly.value || note.hit.display_path === props.chapter) && (!pending.value || !note.resolved)));
+let controller = new AbortController();
+let bind = false;
+
+watch([listing, draft, picking], () => {
+  emit('mode', picking.value ? 'pick' : draft.value ? 'edit' : listing.value ? 'list' : 'search');
+});
+onBeforeUnmount(() => controller.abort());
+
+function back() {
+  error.value = '';
+  if (picking.value) picking.value = false;
+  else if (draft.value) draft.value = undefined;
+  else {
+    controller.abort();
+    listing.value = false;
+  }
+}
+
+function edit(note: NovelNote) {
+  bind = false;
+  draft.value = { ...note };
+}
+
+function select(hit: NovelHit) {
+  if (picking.value && draft.value) {
+    draft.value.hit = hit;
+    picking.value = false;
+  } else {
+    // 局域网 HTTP 下也可生成随机编号，同一草稿重试保留编号。
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    draft.value = { id, version: 0, hit, kind: 'comment', text: '', resolved: false };
+  }
+  bind = true;
+  error.value = '';
+}
+defineExpose({ select });
+
+async function list() {
+  controller.abort();
+  controller = new AbortController();
+  const { signal } = controller;
+  listing.value = true;
+  loading.value = true;
+  notes.value = [];
+  error.value = '';
+  try {
+    const result = await readNotes(props.project, signal);
+    if (!signal.aborted) notes.value = result;
+  } catch {
+    if (!signal.aborted) error.value = 'notes.failed';
+  } finally {
+    if (!signal.aborted) loading.value = false;
+  }
+}
+
+async function save() {
+  if (!draft.value || saving.value) return;
+  controller = new AbortController();
+  const { signal } = controller;
+  saving.value = true;
+  error.value = '';
+  try {
+    await writeNote(props.project, draft.value, bind, signal);
+    if (signal.aborted) return;
+    draft.value = undefined;
+    kind.value = null;
+    pending.value = chapterOnly.value = false;
+    await list();
+  } catch (e) {
+    if (!signal.aborted) error.value = e instanceof Error && ['404', '409'].includes(e.message)
+      ? 'notes.conflict' : 'notes.failed';
+  } finally {
+    saving.value = false;
+  }
+}
+</script>
+
+<style scoped>
+.controls { margin-bottom: 12px; }
+.kind { width: 9em; }
+.edit, article button:first-child { display: grid; gap: 10px; text-align: start; white-space: pre-wrap; }
+article { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--spark-border); }
+article button:first-child { border: none; background: transparent; color: inherit; cursor: pointer; flex: 1; min-width: 0; }
+small { opacity: .75; }
+mark { background: #f6d979; color: #352605; }
+</style>

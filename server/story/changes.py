@@ -9,7 +9,7 @@ from core.json_state import json_state_lock, save_json_file_atomic
 from core.manuscript_lock import manuscript_lock
 from core.text_patch import PatchPlan, plan_patch
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
-from core.utils import get_project_path, get_user_projects_root
+from core.project_private import private_folder
 from story.change_contract import REQUEST, Decision, Edit, Proposal
 from story.file_naming import resolve_manuscript
 
@@ -38,22 +38,14 @@ def _candidate(path: str, original: str, edits: list[Edit]) -> PatchPlan:
 class ChangeBook:
     def __init__(self, user: str, project: str):
         self.user, self.project = user, project
-        self.identity = self._project_identity()
-        self.folder = Path(get_user_projects_root(user)).parent / ".sparkarc" / "changes" / self.identity
+        self.folder = private_folder(user, project, "changes")
         self.grant = self.folder / "access.json"
-
-    def _project_identity(self) -> str:
-        root = Path(get_project_path(self.user, self.project))
-        if not root.is_dir() or root.resolve() != root.absolute():
-            raise LookupError("项目不存在")
-        info = root.stat()
-        return _digest([self.user, str(root), info.st_dev, info.st_ino, getattr(info, "st_birthtime_ns", None)])
 
     @contextmanager
     def _locked_project(self):
         # 排队等待审批期间同名目录可能已重建，旧授权与提案不随名称迁移。
         with json_state_lock(str(self.grant)), manuscript_lock(str(self.grant), "review"):
-            if self._project_identity() != self.identity:
+            if private_folder(self.user, self.project, "changes") != self.folder:
                 raise ChangeConflict("项目已变化，请重新授权")
             yield
 

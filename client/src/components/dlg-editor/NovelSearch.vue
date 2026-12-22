@@ -3,30 +3,39 @@
     <template #icon><n-icon :component="Search" /></template>
     {{ t('novelSearch.open') }}
   </n-button>
-  <n-modal v-model:show="visible" :mask-closable="!opening" :close-on-esc="!opening"
+  <n-modal :show="visible" @update:show="show => { if (!editing && !opening) visible = show; }"
     :auto-focus="false" @after-leave="focusMatch">
     <n-card class="lookup" :title="t('novelSearch.open')" role="dialog" aria-modal="true">
-      <form @submit.prevent="search()">
-        <n-input v-model:value="query" :placeholder="t('novelSearch.hint')" :maxlength="128" :disabled="opening" clearable />
-        <n-button type="primary" attr-type="submit" :disabled="!query.trim() || opening" :loading="busy">
-          {{ t('novelSearch.find') }}
-        </n-button>
-      </form>
+      <NovelNotes v-if="visible && project" ref="notes" :key="project" :project="project" :chapter="scene.currentFilePath"
+        :disabled="opening || busy" @open="openHit" @mode="mode = $event; error = ''" />
       <p v-if="error" role="alert">{{ t(error) }}</p>
-      <template v-if="page">
-        <p aria-live="polite">{{ t('novelSearch.count', { scanned: page.scanned, found: page.items.length }) }}</p>
-        <p v-if="page.skipped.length">{{ t('novelSearch.skipped') }} {{ page.skipped.join(' · ') }}</p>
-        <button v-for="(hit, index) in page.items" :key="index" type="button" class="hit"
-          :disabled="opening || busy" @click="openHit(hit)">
-          <small>{{ hit.display_path }} · {{ t('reviewDesk.location', { line: hit.line, column: hit.column }) }}</small>
-          <span>{{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}</span>
-        </button>
+      <template v-if="searching">
+        <form @submit.prevent="search()">
+          <n-input v-model:value="query" :placeholder="t('novelSearch.hint')" :maxlength="128" :disabled="opening" clearable />
+          <n-button type="primary" attr-type="submit" :disabled="!query.trim() || opening" :loading="busy">
+            {{ t('novelSearch.find') }}
+          </n-button>
+        </form>
+        <template v-if="page">
+          <p aria-live="polite">{{ t('novelSearch.count', { scanned: page.scanned, found: page.items.length }) }}</p>
+          <p v-if="page.skipped.length">{{ t('novelSearch.skipped') }} {{ page.skipped.join(' · ') }}</p>
+          <section v-for="(hit, index) in page.items" :key="index" class="result">
+            <button type="button" class="hit"
+              :disabled="opening || busy" @click="mode === 'pick' ? notes?.select(hit) : openHit(hit)">
+              <small>{{ hit.display_path }} · {{ t('reviewDesk.location', { line: hit.line, column: hit.column }) }}</small>
+              <span>{{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}</span>
+            </button>
+            <n-button size="tiny" :disabled="opening || busy" @click="notes?.select(hit)">
+              {{ t(mode === 'pick' ? 'notes.choose' : 'notes.add') }}
+            </n-button>
+          </section>
+        </template>
       </template>
       <template #footer>
         <n-space justify="end">
-          <n-button v-if="history.length" :disabled="opening || busy" @click="search('previous')">{{ t('novelSearch.previous') }}</n-button>
-          <n-button v-if="page?.next_cursor" :disabled="opening || busy" @click="search('next')">{{ t('novelSearch.more') }}</n-button>
-          <n-button :disabled="opening" @click="visible = false">{{ t('manuscript.close') }}</n-button>
+          <n-button v-if="searching && history.length" :disabled="opening || busy" @click="search('previous')">{{ t('novelSearch.previous') }}</n-button>
+          <n-button v-if="searching && page?.next_cursor" :disabled="opening || busy" @click="search('next')">{{ t('novelSearch.more') }}</n-button>
+          <n-button v-if="!editing" :disabled="opening" @click="visible = false">{{ t('manuscript.close') }}</n-button>
         </n-space>
       </template>
     </n-card>
@@ -38,6 +47,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Search } from '@lucide/vue';
 import { NButton, NCard, NIcon, NInput, NModal, NSpace } from 'naive-ui';
+import NovelNotes from './NovelNotes.vue';
 import { useProjectStore } from '../stores/projectStore';
 import { useSceneStore } from '../stores/sceneStore';
 import { useFileStore } from '../stores/fileStore';
@@ -50,6 +60,10 @@ const files = useFileStore();
 const scene = useSceneStore();
 const project = computed(() => projects.currentProject);
 const visible = ref(false);
+const notes = ref<InstanceType<typeof NovelNotes>>();
+const mode = ref<'search' | 'pick' | 'edit' | 'list'>('search');
+const searching = computed(() => mode.value === 'search' || mode.value === 'pick');
+const editing = computed(() => mode.value === 'edit' || mode.value === 'pick');
 const query = ref('');
 const error = ref('');
 const page = ref<NovelPage>();
@@ -69,7 +83,7 @@ function reset() {
   cursor.value = '0:0';
 }
 watch(query, reset);
-watch(visible, show => { if (!show) reset(); });
+watch(visible, show => { if (!show) { reset(); mode.value = 'search'; } });
 watch(project, () => {
   reset();
   query.value = '';
@@ -150,8 +164,9 @@ function focusMatch() {
 <style scoped>
 .lookup { width: min(94vw, 640px); max-height: 86dvh; overflow: auto; overflow-wrap: anywhere; }
 form { display: flex; gap: 8px; }
-.hit { display: grid; gap: 6px; width: 100%; text-align: left; padding: 12px 4px; border: 0;
-  border-top: 1px solid var(--spark-border); color: inherit; background: transparent; cursor: pointer; }
+.result { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--spark-border); }
+.hit { min-width: 0; display: grid; gap: 6px; width: 100%; text-align: left; padding: 12px 4px; border: 0;
+  color: inherit; background: transparent; cursor: pointer; }
 .hit:hover, .hit:focus-visible { background: color-mix(in srgb, currentColor 6%, transparent); }
 .hit small { opacity: .75; }
 .hit span { white-space: pre-wrap; line-height: 1.65; }

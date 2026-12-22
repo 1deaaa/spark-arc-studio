@@ -1,6 +1,8 @@
 import { fetchWithAuth } from './apiClient';
 
 export type NovelHit = {
+  path: string;
+  offset: number;
   display_path: string;
   revision: string;
   line: number;
@@ -47,4 +49,34 @@ export function locateNovelHit(editor: HTMLElement, body: string, hit: NovelHit)
     }
   }
   return null;
+}
+
+export type NoteKind = 'character' | 'clue' | 'comment';
+export type NovelNote = {
+  id: string;
+  version: number;
+  hit: NovelHit;
+  text: string;
+  kind: NoteKind;
+  resolved: boolean;
+};
+
+function notesUrl(project: string) {
+  return '/api/manuscript/' + encodeURIComponent(project) + '/notes';
+}
+
+export async function readNotes(project: string, signal: AbortSignal): Promise<NovelNote[]> {
+  const res = await fetchWithAuth(notesUrl(project), { signal });
+  if (!res.ok) throw new Error(String(res.status));
+  return (await res.json()).items;
+}
+
+export async function writeNote(project: string, note: NovelNote, bind: boolean, signal: AbortSignal): Promise<NovelNote> {
+  const { id, version, text, resolved, kind, hit: { path, offset, revision, matched } } = note;
+  const res = await fetchWithAuth(notesUrl(project) + '/' + id, {
+    method: 'PUT', signal, headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ version, text, resolved, kind, anchor: bind ? { path, offset, revision, matched } : null }),
+  });
+  if (!res.ok) throw new Error(String(res.status));
+  return res.json();
 }
