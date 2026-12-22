@@ -37,6 +37,8 @@ from story.file_naming import (
     strip_story_filename_meta,
 )
 from story.importer import import_project_stories_to_db
+from story.runtime_response import source_problem
+from story.scene_loader import RuntimeSourceError
 from story.novel_parser import aggregate_novel, get_novel_chapter_list
 from story.novel_submission_export import (
     NovelSubmissionExportError,
@@ -659,6 +661,8 @@ async def export_to_sqlite(data: ExportRequest, user: dict = Depends(get_current
             
         result = import_project_stories_to_db(user_id, project_name, reset=reset)
         return {"success": True, "message": "导出成功", "result": result}
+    except RuntimeSourceError as exc:
+        return source_problem(exc)
     except Exception as exc:
         return JSONResponse(status_code=500, content={"success": False, "message": f"导出失败: {exc}"})
 
@@ -693,6 +697,8 @@ async def export_and_download_sqlite(data: ExportRequest, user: dict = Depends(g
                 "X-Scenes": str(result.get('scenes', 0)),
             }
         )
+    except RuntimeSourceError as exc:
+        return source_problem(exc)
     except Exception as exc:
         return JSONResponse(status_code=500, content={"success": False, "message": f"导出失败: {exc}"})
 

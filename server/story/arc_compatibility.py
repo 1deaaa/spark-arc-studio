@@ -6,7 +6,9 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from story.arc_parser import SCENE_METADATA_PARSERS, SCENE_METADATA_PATTERN, iter_arc_declarations, parse_arc
+from story.arc_parser import (
+    OPTION_TAG_PATTERN, SCENE_METADATA_PARSERS, SCENE_METADATA_PATTERN, iter_arc_declarations, parse_arc,
+)
 from story.conception import InvalidConception, strip_conception_blocks
 
 
@@ -79,8 +81,40 @@ def _parsed_keys(scenes):
         yield from dialogue_keys(scene["scene"], scene["dia"])
 
 
+_BRANCH_TAG = re.compile(r'</?choice>|' + OPTION_TAG_PATTERN.pattern + r'|</opt>|</?(?:choice|opt)\b', re.ASCII)
+_EXTENSION_TAG = re.compile(r'</?[a-zA-Z][\w.:-]*(?:\s+[^<>]*)?/?>')
+
+
+def _branch_structure(nodes):
+    """按序读回解析结果的分支边界，保留空选项和同名选项。"""
+    for node in nodes:
+        if node.get("opt"):
+            yield "<choice>"
+            for option in node["opt"]:
+                yield ("option", option["optn"])
+                yield from _branch_structure(option["dia"])
+                yield "</opt>"
+            yield "</choice>"
+
+
+def _branch_issue(visible: str, scenes: list[dict]) -> ArcIssue | None:
+    expected = (event for scene in scenes for event in _branch_structure(scene["dia"]))
+    last = 1
+    for last, raw in enumerate(visible.split("\n"), 1):
+        token = raw.strip()
+        if token.startswith("__CHOICE_"):
+            return ArcIssue(line=last, code="invalid")
+        if _EXTENSION_TAG.fullmatch(token) and not _BRANCH_TAG.fullmatch(token):
+            return ArcIssue(line=last, code="unknown")
+        for tag in _BRANCH_TAG.finditer(token):
+            event = ("option", tag[1]) if tag[1] is not None else tag[0]
+            if event != next(expected, None):
+                return ArcIssue(line=last, code="invalid")
+    return ArcIssue(line=last, code="invalid") if next(expected, None) is not None else None
+
+
 def inspect_arc(source: str, *, allowed_metadata: frozenset[str] | None = None,
-                require_local_targets: bool = False) -> ArcInspection:
+                require_local_targets: bool = False, chr_map: dict | None = None) -> ArcInspection:
     """读取、回放和发布共用一次解析。原文声明与解析结果比对，防止重复键被覆盖。"""
     malformed = None
     try:
@@ -90,7 +124,7 @@ def inspect_arc(source: str, *, allowed_metadata: frozenset[str] | None = None,
         malformed = ArcIssue(line=exc.line, code="invalid")
         visible = strip_conception_blocks("\n".join(source.split("\n")[:exc.line - 1]), preserve_lines=True)
     try:
-        scenes = parse_arc(visible)
+        scenes = parse_arc(visible, chr_map=chr_map)
         parsed = Counter(_parsed_keys(scenes))
     except (ValueError, RecursionError):
         return ArcInspection([], ArcIssue(line=1, code="invalid"), "无法解析场景或选项嵌套过深")
@@ -108,6 +142,9 @@ def inspect_arc(source: str, *, allowed_metadata: frozenset[str] | None = None,
                     code = "unknown"
             if code:
                 return ArcInspection(scenes, ArcIssue(line=line, code=code), "含不支持的指令或场景元数据")
+
+    if issue := _branch_issue(visible, scenes):
+        return ArcInspection(scenes, issue, "标签无法完整保留，请检查扩展、选项文本、分支层级和配对")
 
     headers = {}
     expected = {}

@@ -19,6 +19,8 @@ from story.public_share_review import (
     ensure_public_share_allowed,
 )
 from story.importer import import_project_stories_to_db
+from story.runtime_response import source_problem
+from story.scene_loader import RuntimeSourceError
 from story.novel_parser import aggregate_novel
 from story.presentation_manifest import (
     copy_presentation_snapshot,
@@ -103,7 +105,10 @@ def _create_snapshot_for_format(user_id: str, project_name: str, content_format:
             raise
         return snapshot_path, None
 
-    import_project_stories_to_db(user_id, project_name, reset=True)
+    try:
+        import_project_stories_to_db(user_id, project_name, reset=True)
+    except RuntimeSourceError as exc:
+        return None, source_problem(exc)
 
     project_path = get_project_path(user_id, project_name)
     db_path = os.path.join(project_path, 'stories.db')
@@ -301,6 +306,8 @@ async def update_version(version_id: str, data: VersionUpdate, user: dict = Depe
                             },
                         },
                     )
+                except RuntimeSourceError as exc:
+                    return source_problem(exc)
                 except Exception as exc:
                     return JSONResponse(status_code=503, content={'error': f'公开前审核失败：{exc}'})
             version.is_shared = data.is_shared

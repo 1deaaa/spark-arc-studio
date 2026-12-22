@@ -456,16 +456,29 @@ def list_story_files(
     *,
     file_format: str | None = None,
     sort_key: Callable[[str], tuple] = story_sort_key,
+    strict: bool = False,
 ) -> list[tuple[str, str, Optional[Dict[str, Any]]]]:
     """递归列出作品正文文件，返回相对路径、绝对路径和文件名元数据。"""
-    if not os.path.isdir(stories_path):
+    def fail(error: OSError):
+        raise error
+
+    if strict and os.path.realpath(stories_path) != os.path.abspath(stories_path):
+        raise ValueError("正文目录路径无效")
+    if not strict and not os.path.isdir(stories_path):
         return []
 
     target_ext = story_extension(file_format) if file_format else None
     entries: list[tuple[tuple, str, str, Optional[Dict[str, Any]]]] = []
-    for root, dirs, files in os.walk(stories_path):
+    for root, dirs, files in os.walk(stories_path, onerror=fail if strict else None):
+        if strict:
+            dirs[:] = [name for name in dirs if not name.startswith(".")]
+            if any(os.path.realpath(os.path.join(root, name)) != os.path.abspath(os.path.join(root, name))
+                   for name in dirs):
+                raise ValueError("正文子目录路径无效")
         dirs.sort()
         for filename in files:
+            if strict and filename.startswith("."):
+                continue
             ext = os.path.splitext(filename)[1].lower()
             if ext not in {".arc", ".md"}:
                 continue

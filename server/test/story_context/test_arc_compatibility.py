@@ -6,12 +6,16 @@ from fastapi.testclient import TestClient
 
 from core.auth import get_current_user, get_optional_user
 from core.utils import ensure_project_stories_directory
-from story.arc_compatibility import first_arc_issue
+from story.arc_compatibility import first_arc_issue, inspect_arc
 from story.routes_files import files_router
 from story.work_inventory import inspect_manuscript
 
 
 @pytest.mark.parametrize("directive,code", [
+    ("<plugin mood=\"quiet\"/>", "unknown"), ("__CHOICE_0__", "invalid"),
+    ("<choice>\n<opt text=\"出发\">\n</opt>", "invalid"),
+    ("<choice>\n<opt label=\"出发\">\n</opt>\n</choice>", "invalid"),
+    ("</opt>", "invalid"), ("<choice></choice>", "invalid"),
     ("@meta plugin:1", "unknown"), ("@progress clue", "unknown"),
     ("@meta conditions:{bad}", "invalid"), ("@next 两个 名字", "invalid"),
     ("@meta hidden:maybe", "invalid"), ("@meta effects:false", "invalid"),
@@ -85,3 +89,15 @@ def test_empty_conception_keeps_novel_body():
     from story.novel_parser import parse_novel_document
 
     assert parse_novel_document("<conception />\n雾中") == {"body": "雾中", "conception": ""}
+
+
+def test_nested_choice_roundtrip_and_partial_loss():
+    from story.arc_parser import serialize_to_arc
+
+    source = ('# 港口\n[旁白]\n往哪里走？\n<choice>\n<opt text="东">\n[旁白]\n靠岸。\n'
+              '<choice><opt text="东"></opt></choice>\n</opt>\n<opt text="西"></opt>\n</choice>')
+    result = inspect_arc(source)
+    assert result.issue is None
+    assert inspect_arc(serialize_to_arc(result.scenes)).issue is None
+    assert first_arc_issue(source.replace('<opt text="西">', '<opt text="西" plugin="x">')).line == 10
+    assert first_arc_issue(source.replace('往哪里走？', 'a < b，c > d。')) is None

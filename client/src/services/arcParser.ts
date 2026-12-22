@@ -276,7 +276,7 @@ function extractIntroBlock(text: string) {
   const isNextElementStart = (trimmed) => {
     if (!trimmed) return false;
     if (trimmed.startsWith('#')) return true;
-    if (trimmed.startsWith('@guide')) return true;
+    if (trimmed.startsWith('@guide') || /^@meta\s/.test(trimmed)) return true;
     if (trimmed.startsWith('<choice')) return true;
     if (trimmed.startsWith('<conception>')) return true;
     if (isSpeakerMarkerLine(trimmed)) return true;

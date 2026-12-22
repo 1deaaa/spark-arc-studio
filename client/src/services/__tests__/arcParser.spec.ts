@@ -56,3 +56,9 @@ describe('ARC 演出提示协议', () => {
     expect(serializeToArc(scenes)).toContain('@show pending:true');
   });
 });
+
+it('场景引言遇到元数据结束，保留互动按钮与一次性标记', () => {
+  const scenes = parseArc('# 站台\n@intro 欢迎\n第二行\n@meta button_text:进站\n@meta once_key:first\n[旁白]\n灯亮');
+  expect(scenes[0]).toMatchObject({ intro: '欢迎\n第二行', button_text: '进站', once_key: 'first' });
+  expect(parseArc(serializeToArc(scenes))[0]).toMatchObject({ intro: '欢迎\n第二行', button_text: '进站', once_key: 'first' });
+});

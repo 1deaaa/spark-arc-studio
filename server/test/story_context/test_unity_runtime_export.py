@@ -83,7 +83,11 @@ def test_import_project_stories_keeps_presentation_and_ignores_legacy_visual_dir
 
     result = importer.import_project_stories_to_db(user_id, project_name)
 
+    assert result["ignored_visuals"] == [{"path": "001_测试.arc", "lines": [12, 13, 14, 15]}]
     with sqlite3.connect(result["db_path"]) as connection:
+        assert connection.execute("select intro, button_text from stories").fetchone() == (
+            "欢迎来到 {place}", "按 F 与 {npc_name} 对话"
+        )
         action_rows = [
             _decode_row(r)
             for r in connection.execute(

@@ -18,6 +18,8 @@ from story.public_share_review import (
     ensure_public_share_allowed,
 )
 from story.importer import import_project_stories_to_db
+from story.runtime_response import source_problem
+from story.scene_loader import RuntimeSourceError
 from story.routes_version import (
     _decode_version_description,
     _decode_version_show_full_directory,
@@ -153,11 +155,15 @@ async def create_share(data: ShareCreate, user: dict = Depends(get_current_user)
                     },
                 },
             )
+        except RuntimeSourceError as exc:
+            return source_problem(exc)
         except Exception as exc:
             return JSONResponse(status_code=503, content={'error': f'公开前审核失败：{exc}'})
 
     try:
         import_project_stories_to_db(user_id, project_name, reset=True)
+    except RuntimeSourceError as exc:
+        return source_problem(exc)
     except Exception as exc:
         return JSONResponse(status_code=500, content={'error': f'同步项目失败: {exc}'})
 
@@ -235,6 +241,8 @@ async def update_share(share_id: str, data: ShareUpdate, user: dict = Depends(ge
                             },
                         },
                     )
+                except RuntimeSourceError as exc:
+                    return source_problem(exc)
                 except Exception as exc:
                     return JSONResponse(status_code=503, content={'error': f'公开前审核失败：{exc}'})
             share.is_shared = data.is_shared

@@ -240,7 +240,7 @@ def _extract_intro_block(text: str) -> Tuple[str, str]:
             return False
         if trimmed.startswith('#'):
             return True
-        if trimmed.startswith('@guide'):
+        if trimmed.startswith('@guide') or re.match(r'^@meta\s', trimmed):
             return True
         if trimmed.startswith('<choice'):
             return True
@@ -276,6 +276,7 @@ def _extract_intro_block(text: str) -> Tuple[str, str]:
     return ('\n'.join(intro_lines).strip(), '\n'.join(output_lines))
 
 
+OPTION_TAG_PATTERN = re.compile(r'<opt\s+text="([^"]+)">')
 SHOW_PATTERN = re.compile(r'^@show\s+(\w+):([^<]+)', re.IGNORECASE)
 ACTION_PATTERN = re.compile(r'^@act\s+(\w+):([^<]+)')
 SCENE_METADATA_PATTERN = re.compile(r'^@meta\s+(\w+)\s*:\s*(.+)$')
@@ -589,7 +590,7 @@ def _parse_choice_block(
 def _extract_opt_blocks(content: str) -> List[Dict[str, str]]:
     """提取顶层 <opt> 块，忽略嵌套在 <choice> 中的 <opt>"""
     blocks = []
-    opt_start_regex = re.compile(r'<opt\s+text="([^"]+)">')
+    opt_start_regex = OPTION_TAG_PATTERN
     
     for match in opt_start_regex.finditer(content):
         start_index = match.start()
@@ -620,7 +621,7 @@ def _extract_opt_blocks(content: str) -> List[Dict[str, str]]:
             # 如果在下一个 </opt> 之前发现了另一个 <opt>，说明有嵌套
             if next_open != -1 and next_open < next_close:
                 # 确认是一个完整的 <opt ...> 标签
-                full_open_match = re.match(r'<opt\s+text="[^"]+">', content[next_open:])
+                full_open_match = OPTION_TAG_PATTERN.match(content, next_open)
                 if full_open_match:
                     depth += 1
                     search_pos = next_open + len(full_open_match.group(0))

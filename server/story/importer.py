@@ -15,9 +15,8 @@ from core.utils import (
     ensure_project_directory,
     ensure_project_stories_directory,
 )
-from .file_naming import parse_story_filename, story_sort_key
 from .presentation_manifest import filter_act_for_target, get_ignored_node_keys, load_manifest_from_root, runtime_lock
-from .scene_loader import load_story_file
+from .scene_loader import runtime_files
 
 
 def _collect_char_ids_from_dialogues(dialogues: list, collected: set):
@@ -110,20 +109,7 @@ def _import_runtime(user_id: str, project_name: str, reset: bool, target: str) -
     StoryData.metadata.create_all(engine)
     Session = sessionmaker(bind=engine, expire_on_commit=False, future=True)
 
-    story_files = []
-    for root, _, files in os.walk(stories_dir):
-        for file_name in files:
-            if not file_name.endswith('.arc'):
-                continue
-            full_path = os.path.join(root, file_name)
-            rel_path = os.path.relpath(full_path, stories_dir)
-            parsed = parse_story_filename(file_name)
-            if not parsed:
-                continue
-            story_files.append((story_sort_key(rel_path), rel_path, parsed))
-
-    story_files.sort(key=lambda item: item[0])
-
+    ignored_visuals = []
     session = Session()
     imported = 0
     seen_chapters = set()
@@ -144,11 +130,11 @@ def _import_runtime(user_id: str, project_name: str, reset: bool, target: str) -
             if max_progress is not None:
                 progress_counter = float(max_progress)
 
-        for _, rel_path, parsed in story_files:
-            file_path = os.path.join(stories_dir, rel_path)
-            scene_models = load_story_file(file_path, chr_map=chr_map_for_parse)
-            if not scene_models:
-                continue
+        existing = () if reset else session.scalars(select(Story.scene_name)).all()
+        for file in runtime_files(stories_dir, chr_map_for_parse, existing=existing):
+            rel_path, parsed, scene_models = file.path, file.metadata, file.scenes
+            if file.ignored_lines:
+                ignored_visuals.append({"path": rel_path, "lines": file.ignored_lines})
             chapter_num = parsed.get('chapter_num') or 999
             
             # 收集角色ID
@@ -278,4 +264,5 @@ def _import_runtime(user_id: str, project_name: str, reset: bool, target: str) -
         'db_path': db_path,
         'chapters': len(seen_chapters),
         'scenes': imported,
+        'ignored_visuals': ignored_visuals,
     }
