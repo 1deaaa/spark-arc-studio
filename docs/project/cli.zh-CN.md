@@ -15,12 +15,15 @@ python -m commands scene read --help
 
 ```text
 python -m commands project list --json
+python -m commands sample preview --project 示例 --json
 python -m commands work list --project 示例 --offset 0 --limit 50 --json
 python -m commands work inspect --project 示例 --path 开端.arc --limit 10 --json
 python -m commands chapter list --project 示例
 python -m commands scene read --project 示例 --chapter-index 0 --scene-index 0 --json
 python -m commands outline read --project 示例 --chapter-index 0
 ```
+
+sample.preview 检查当前项目工作区、内置样例版本、同名稿件和目录写权限。writable 为系统权限预检，实际创建结果由保存回执确认。在桌面作品管理器选择「复制示例」并确认后才会创建小说或剧本自由稿。外部命令凭证仅能预览。
 
 work.list 仅列出作品 stories 目录中的正文元数据，不返回内容。workspace_mode 是原工作区模式，novel_count 和 arc_count 是两类稿件数量。用 next_offset 继续翻页，值为空时停止。文件清单按文件元数据排序，变动时重新查询。将 items 中的 path 原样传给 change inspect。不可按文件标题和章号自动关联两种稿件。
 

@@ -226,3 +226,16 @@ def test_inspect_manuscript_returns_references_not_private_notes(api):
         return json.loads(inspect_manuscript("demo", "example.arc", limit=1))
 
     assert contextvars.Context().run(via_mcp) == first
+
+
+def test_sample_cli_only_previews(api, capsys):
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    result = main(["sample", "preview", "--project", "demo", "--json"], transport=httpx.MockTransport(dispatch))
+    assert result == 0
+    preview = json.loads(capsys.readouterr().out)["data"]
+    assert preview["mode"] == "script" and not preview["duplicate"]
+    assert api.post("/api/commands/v1/sample.copy", headers={"Authorization": "test-only"},
+                    json={"project": "demo", "args": preview}).status_code == 404

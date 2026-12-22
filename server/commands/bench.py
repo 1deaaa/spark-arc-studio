@@ -12,8 +12,7 @@ from pydantic import BaseModel
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from story.manuscript import Layout, plan
 from story.route_check import Scenario, Route, check_route
-
-ROOT = Path(__file__).resolve().parents[2] / "client/src/examples/fog-harbor"
+from story.sample import ROOT
 
 
 class Check(BaseModel):

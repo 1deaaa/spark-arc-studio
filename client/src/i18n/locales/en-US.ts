@@ -1,4 +1,19 @@
 const enUS = {
+  sampleCopy: {
+    open: 'Copy sample',
+    novel: 'Add Fog Harbor as a standalone novel chapter. No model required.',
+    script: 'Add Fog Harbor as a script with nested choices and a lighthouse event. Bind the background and game callback separately.',
+    create: 'Add to project',
+    duplicate: 'A draft with this title exists. Open or rename it first.',
+    done: 'Added to the project. Your current draft stays open.',
+    refresh: 'Saved. Refresh the file tree to open the sample.',
+    access: 'Check your sign-in and project write permissions.',
+    missing: 'Check the project and server version.',
+    changed: 'Preview expired or name taken. Refresh to check.',
+    storage: 'Check sample files and server storage, then refresh to verify.',
+    version: 'Sample version or workspace mismatch. Update the app and reopen the project.',
+    offline: 'Check the server address and connection.',
+  },
   reviewDesk: {
     title: 'Review edits',
     scope: 'For one hour, MCP keys for this account can read this project’s text and proposals and submit edits via CLI. Applying your selection discards the remaining edits.',

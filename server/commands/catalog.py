@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from story.work_inventory import Inventory, ManuscriptSummary
+from story.sample import SamplePreview
 from story.route_check import Report
 from story.manuscript import Preview
 from story.change_contract import REQUEST, ChangeReceipt, Proposal
@@ -102,6 +103,7 @@ class Command:
         }
 
 
+SAMPLE = Command("sample.preview", "检查当前工作区示例版本、重名和目录权限", Arguments, True, SamplePreview)
 SUMMARY = Command("work.inspect", "按清单路径检查单份稿件的结构与演出引用", SummaryInput, True, ManuscriptSummary)
 MANUSCRIPTS = Command("work.list", "列出作品中的小说和剧本稿件", InventoryInput, True, Inventory)
 PROJECTS = Command("project.list", "列出当前身份可访问的项目", Arguments, False, list[str])
@@ -130,5 +132,5 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, BENCH, GUIDE, GAME_BUILD, GAME_CHECK,
-    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, SUMMARY,
+    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, SUMMARY, SAMPLE,
 )}

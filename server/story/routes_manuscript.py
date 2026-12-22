@@ -1,9 +1,10 @@
-"""仅限已登录作者导入到自己的小说项目。"""
+"""仅限已登录作者向自己的项目导入稿件。"""
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 
 from core.auth import get_current_user
+from story.sample import SamplePreview, SampleRequest, copy_sample, preview_sample
 from story.manuscript import MAX_BYTES, Layout, Preview, import_manuscript
 
 router = APIRouter()
@@ -24,3 +25,26 @@ def manuscript(project: str, file: UploadFile, layout: str = Form("{}"),
         raise HTTPException(409, "稿件重复或预览已过期") from None
     except OSError:
         raise HTTPException(500, "导入失败，请检查存储空间与权限") from None
+
+
+@router.get("/api/sample/{project}", response_model=SamplePreview)
+def sample_preview(project: str, user: dict = Depends(get_current_user)):
+    return _sample(str(user["user_id"]), project)
+
+
+@router.post("/api/sample/{project}", response_model=SamplePreview)
+def sample_copy(project: str, data: SampleRequest, user: dict = Depends(get_current_user)):
+    return _sample(str(user["user_id"]), project, data)
+
+
+def _sample(user_id: str, project: str, data: SampleRequest | None = None):
+    try:
+        return copy_sample(user_id, project, data.approval) if data else preview_sample(user_id, project)
+    except FileExistsError:
+        raise HTTPException(409, "同名稿件已存在或预览已失效") from None
+    except PermissionError:
+        raise HTTPException(403, "请检查正文目录权限") from None
+    except LookupError:
+        raise HTTPException(404, "未找到项目") from None
+    except (OSError, ValueError):
+        raise HTTPException(500, "请检查内置示例与存储状态") from None

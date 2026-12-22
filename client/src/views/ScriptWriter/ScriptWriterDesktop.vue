@@ -25,6 +25,7 @@
                 <div class="sidebar-section file-section">
                   <div class="file-section-header">
                     <span class="file-section-title">{{ t('views.scriptWriter.desktop.workspaceManager') }}</span>
+                    <SampleCopy :project="projectStore.currentProject || ''" :mode="workspaceMode" />
                     <ChangeReview :project="projectStore.currentProject || ''" />
                     <ManuscriptImport v-if="isNovelWorkspace" :project="projectStore.currentProject || ''" />
                     <n-dropdown
@@ -365,6 +366,7 @@ import HeaderToolbar from '../../components/layouts/desktop/HeaderToolbar.vue';
 import FileTree from '../../components/file-explorer/FileTree.vue';
 import BlueprintView from '../Blueprint/BlueprintIndex.vue';
 import DialogueTree from '../../components/dlg-editor/DialogueTree.vue';
+import SampleCopy from '../../components/dlg-editor/SampleCopy.vue';
 import ChangeReview from '../../components/dlg-editor/ChangeReview.vue';
 import ManuscriptImport from '../../components/dlg-editor/ManuscriptImport.vue';
 import NovelReader from '../../components/dlg-editor/NovelReader.vue';

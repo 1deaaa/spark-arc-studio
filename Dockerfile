@@ -59,6 +59,7 @@ COPY sparkarc.json ./sparkarc.json
 
 # 从构建阶段复制编译好的前端静态资源
 COPY --from=frontend-builder /app/client/dist ./client/dist
+COPY client/src/examples/fog-harbor/manifest.json client/src/examples/fog-harbor/routes.json client/src/examples/fog-harbor/story.arc client/src/examples/fog-harbor/novel.md ./client/src/examples/fog-harbor/
 
 # 备份会被 Volume/Bind Mount 挂载覆盖的受管目录（用于启动时同步）
 # 每次启动时由 docker-entrypoint.sh 把受管文件覆盖回挂载目录，确保 Git 更新生效。
