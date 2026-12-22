@@ -57,6 +57,7 @@ jobs:
         run: |
           npm run build:demo
           npm run build:demo -- --text-only
+          npm run build:demo -- --reader
 
       - name: Build launcher
         run: npm run build:launcher

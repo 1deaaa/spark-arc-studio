@@ -1,28 +1,13 @@
-import source from './story.arc?raw';
+import { follow, scenes } from './playback';
 import manifest from './manifest.json';
-import { parseArc } from '@/services/arcParser';
 import { startReplay, advanceReplay, type ReplayPosition } from '@/services/arcReplay';
 
-export const scenes = parseArc(source, manifest.characters);
 export const { exercise, revision } = manifest;
 export const storageKey = 'sparkarc.demo.' + manifest.id;
 
 export function isExercise(pos: ReplayPosition) {
   return pos.kind === 'line' && scenes[pos.cursor.scene].scene === exercise.scene &&
     pos.node.speaker === exercise.speaker && pos.node.txt === exercise.original;
-}
-
-export function follow(steps: (number | null)[]) {
-  let position = startReplay(scenes);
-  const choices: string[] = [];
-  for (const step of steps) {
-    if (position.kind !== 'line') return null;
-    const choice = step === null ? undefined : position.node.opt?.[step];
-    if (choice) choices.push(choice.optn);
-    position = advanceReplay(scenes, position, step ?? undefined);
-    if (position.kind === 'invalid') return null;
-  }
-  return { position, choices };
 }
 
 export function readCopy(raw: string | null) {

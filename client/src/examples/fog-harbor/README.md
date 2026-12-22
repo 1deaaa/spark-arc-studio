@@ -16,6 +16,8 @@ npm ci
 npm run build:demo
 ```
 
+给读者发送短篇时，运行 `npm run build:demo -- --reader`，使用 `dist-demo/fog-harbor-reader.html`。读者版不加载教师答案、改句入口和本地编辑副本，关页后从头开始。构建时会逐条点击路线并检查结局。剧情文本仍然嵌入文件，适用于已审核的公开短篇。
+
 可选执行 `npm run build:demo -- --text-only` 输出无插图版 `fog-harbor-text.html`。双击 `client/dist-demo/fog-harbor.html`，也可单独复制给读者离线体验。这个教学预览包包含参考答案，四语切换影响界面，故事正文为中文。浏览器禁用本地存储时仍可试玩，关页后副本可能丢失。原稿独立于浏览器保存。
 
 1. 点「编辑示例副本」和「试放一句需要口令的台词」。A 与 B1 通过，B2 与 C 出现知情冲突。
