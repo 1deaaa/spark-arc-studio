@@ -77,7 +77,7 @@ const enUS = {
     prerequisite: "Accept in full first",
     batchTip: "Files are applied in dependency order. On failure, earlier writes remain and later files stop. Recheck routes and indexes separately.",
     batch: "Apply {n} selected proposals",
-    original: "View original before batch",
+    original: "View original before edits",
     verify: "Refresh to verify the write",
     skipped: "Not attempted",
     undoSource: 'Reverse proposal',

@@ -248,7 +248,11 @@ class ChangeBook:
                 return self._propose(reverse, "undo-" + _digest(decision.request_id)[:32], False, "reverse")
             if decision.action == "apply":
                 change = self._prepare(decision, item, proposal)
-                return self._commit(change) if change else item
+                if not change:
+                    return item
+                self._check_dependencies(proposal, {})
+                self._save_original(change)
+                return self._commit(change)
             if decision.action != "reject" or item["status"] not in {"pending", "rejected"}:
                 raise ChangeConflict("提案已处理或需要核对")
             if item["status"] == "pending":
@@ -258,6 +262,13 @@ class ChangeBook:
 
     def _backup(self, key: str) -> Path:
         return self.folder / ("base-" + _digest(key) + ".json")
+
+    def _save_original(self, change: _Prepared):
+        item = change.item
+        save_json_file_atomic(str(self._backup(item["request_id"])), {
+            "digest": item["digest"], "checksum": _digest(change.original), "content": change.original,
+        })
+        item["has_backup"] = True
 
     def original(self, key: str):
         with self._locked_project():
@@ -294,11 +305,8 @@ class ChangeBook:
                 self._check_dependencies(proposal, prepared)
                 prepared[key] = change
 
-            for key, change in prepared.items():
-                save_json_file_atomic(str(self._backup(key)), {
-                    "digest": change.item["digest"], "checksum": _digest(change.original), "content": change.original,
-                })
-                change.item["has_backup"] = True
+            for change in prepared.values():
+                self._save_original(change)
 
             results = []
             halted = False

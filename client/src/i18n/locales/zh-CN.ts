@@ -77,7 +77,7 @@ const zhCN = {
     prerequisite: "需要先完整采纳",
     batchTip: "按依赖顺序逐稿提交。中途失败会保留已写入内容，后续稿件暂停。请另行复测路线和索引。",
     batch: "采纳所选 {n} 份提案",
-    original: "查看批量修改前的原稿",
+    original: "查看修改前的原稿",
     verify: "请刷新核对写入结果",
     skipped: "尚未执行",
     undoSource: '逆向提案',

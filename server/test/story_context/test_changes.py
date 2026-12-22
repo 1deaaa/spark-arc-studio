@@ -244,6 +244,34 @@ def test_batch_cannot_skip_part_of_a_prerequisite_or_duplicate_target(draft):
     assert second.read_text(encoding="utf-8") == "夜还长"
 
 
+def test_single_recovery_precedes_write_and_survives_restart(draft, monkeypatch):
+    book, proposal, path = draft
+    before = path.read_bytes()
+    item = book.external("propose", input=proposal, request_id="solo", dry_run=False)
+    decision = Decision(request_id="solo", digest=item["digest"], action="apply", selected=[0])
+    save = changes.save_json_file_atomic
+
+    def fail_backup(target, data):
+        if Path(target).name.startswith("base-"):
+            raise OSError("恢复点空间不足")
+        save(target, data)
+
+    with monkeypatch.context() as m:
+        m.setattr(changes, "save_json_file_atomic", fail_backup)
+        with pytest.raises(OSError):
+            book.decide(decision)
+    assert path.read_bytes() == before
+    assert book.inbox()["items"][0]["status"] == "pending"
+    result = book.decide(decision)
+    assert result["has_backup"] is True
+    reopened = changes.ChangeBook("1", "故事")
+    assert reopened.decide(decision) == result
+    assert reopened.original("solo") == {
+        "path": path.name, "content": before.decode("utf8").replace("\r\n", "\n")
+    }
+    assert "破晓了" in path.read_text(encoding="utf8")
+
+
 def test_unavailable_target_does_not_block_inbox(draft, monkeypatch):
     book, _, _ = draft
     batch, second = _group(draft)

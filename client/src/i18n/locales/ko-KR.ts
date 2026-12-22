@@ -77,7 +77,7 @@ const koKR = {
     prerequisite: "먼저 모두 적용해야 함",
     batchTip: "의존 순서대로 적용합니다. 실패 시 앞서 저장한 내용은 유지하고 이후 작업을 멈춥니다. 경로와 색인을 별도로 확인하세요.",
     batch: "선택한 제안 {n}개 적용",
-    original: "일괄 수정 전 원고 보기",
+    original: "수정 전 원고 보기",
     verify: "새로고침 후 저장 확인",
     skipped: "미실행",
     undoSource: '되돌리기 제안',

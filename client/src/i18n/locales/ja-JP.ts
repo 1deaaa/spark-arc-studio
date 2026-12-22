@@ -77,7 +77,7 @@ const jaJP = {
     prerequisite: "先に全件採用が必要",
     batchTip: "依存順に適用します。失敗時は適用済みの原稿を残し、後続を停止します。ルートと索引を再確認してください。",
     batch: "選択した {n} 件を適用",
-    original: "一括変更前の原稿を表示",
+    original: "変更前の原稿を表示",
     verify: "再読み込みして書き込みを確認",
     skipped: "未実行",
     undoSource: '取り消し案',
