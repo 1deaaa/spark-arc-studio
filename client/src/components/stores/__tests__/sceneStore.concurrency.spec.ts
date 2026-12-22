@@ -38,6 +38,21 @@ describe('sceneStore 并发契约', () => {
     useProjectStore()._currentProject = 'demo';
   });
 
+  it('审批后只刷新对应基线，保留作者并行修改', async () => {
+    const store = useSceneStore();
+    mocks.fetchStoryFile.mockResolvedValueOnce({ content: '开头', revision: 'start' });
+    await store.loadStory('review.md');
+    await store.refreshReviewedStory('other');
+    expect(mocks.fetchStoryFile).toHaveBeenCalledTimes(1);
+    mocks.fetchStoryFile.mockResolvedValueOnce({ content: '已采纳', revision: 'next' });
+    await store.refreshReviewedStory('start');
+    expect(store.scriptData).toBe('已采纳');
+    store.scriptData = '作者新稿';
+    mocks.fetchStoryFile.mockResolvedValueOnce({ content: '再次采纳', revision: 'last' });
+    await store.refreshReviewedStory('next');
+    expect(store.scriptData).toBe('作者新稿');
+  });
+
   it('快速切换文件时忽略较早请求的迟到响应', async () => {
     const first = deferred<string>();
     const second = deferred<string>();

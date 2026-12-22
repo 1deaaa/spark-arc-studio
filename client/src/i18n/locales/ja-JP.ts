@@ -1,4 +1,21 @@
 const jaJP = {
+  reviewDesk: {
+    title: '修正案の確認',
+    scope: '許可すると、このアカウントの MCP キーで 1 時間、CLI からこの作品の本文と提案を読み、修正案を送信できます。選択した修正を適用すると残りは破棄されます。',
+    enable: '1 時間許可',
+    disable: '許可を解除',
+    refresh: '更新',
+    empty: '修正案はありません',
+    apply: '選択した修正を適用',
+    reject: 'すべて却下',
+    reverse: '取り消し案を作成',
+    pending: '確認待ち',
+    committed: '保存済み',
+    rejected: '却下済み',
+    conflict: '競合',
+    stale: '本文または提案が変更されました。更新して確認してください。',
+    failed: '結果を確認できません。更新して本文と提案を確認してください。',
+  },
   manuscript: {
     open: '原稿を取り込む',
     encoding: '文字コード',

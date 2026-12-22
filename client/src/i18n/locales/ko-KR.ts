@@ -1,4 +1,21 @@
 const koKR = {
+  reviewDesk: {
+    title: '수정안 검토',
+    scope: '허용하면 한 시간 동안 이 계정의 MCP 키로 CLI에서 이 작품의 본문과 제안을 읽고 수정안을 제출할 수 있습니다. 선택한 수정을 적용하면 나머지는 폐기됩니다.',
+    enable: '한 시간 허용',
+    disable: '권한 해제',
+    refresh: '새로 고침',
+    empty: '수정안이 없습니다',
+    apply: '선택 항목 적용',
+    reject: '전체 거절',
+    reverse: '되돌리기 제안 생성',
+    pending: '검토 대기',
+    committed: '저장됨',
+    rejected: '거절됨',
+    conflict: '충돌',
+    stale: '본문 또는 제안이 변경되었습니다. 새로 고침 후 확인하세요.',
+    failed: '결과를 확인할 수 없습니다. 새로 고침 후 본문과 제안을 확인하세요.',
+  },
   manuscript: {
     open: '원고 가져오기',
     encoding: '인코딩',

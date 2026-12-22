@@ -512,6 +512,13 @@ export const useSceneStore = defineStore('scene', {
       this.conflict = null;
       await this.flushStorySave();
     },
+    async refreshReviewedStory(base: string) {
+      const current = this._currentStoryIdentity();
+      // 版本包含真实路径，兼容提案使用展示名。loadStory 在请求前后检查本地草稿。
+      if (current && !this.conflict && storyBases.get(current.key)?.revision === base) {
+        await this.loadStory(current.filePath);
+      }
+    },
     async loadStory(filePath: string | null | undefined) {
       if (this.currentFilePath && this.currentFilePath !== filePath && !await this.flushStorySave()) return;
       const requestId = ++storyLoadRequestSeq;

@@ -1,4 +1,21 @@
 const enUS = {
+  reviewDesk: {
+    title: 'Review edits',
+    scope: 'For one hour, MCP keys for this account can read this project’s text and proposals and submit edits via CLI. Applying your selection discards the remaining edits.',
+    enable: 'Allow for one hour',
+    disable: 'Revoke access',
+    refresh: 'Refresh',
+    empty: 'No proposals yet',
+    apply: 'Apply selected',
+    reject: 'Reject all',
+    reverse: 'Propose reversal',
+    pending: 'Pending',
+    committed: 'Saved',
+    rejected: 'Rejected',
+    conflict: 'Conflict',
+    stale: 'Text or proposal changed. Refresh to compare.',
+    failed: 'Could not confirm the result. Refresh and check the proposal and text.',
+  },
   manuscript: {
     open: 'Import manuscript',
     encoding: 'Encoding',

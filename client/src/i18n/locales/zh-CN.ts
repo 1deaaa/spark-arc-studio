@@ -1,4 +1,21 @@
 const zhCN = {
+  reviewDesk: {
+    title: '改稿审阅',
+    scope: '开启后，本账号的 MCP 凭证可在一小时内通过 CLI 读取本项目正文和提案、提交改稿。采纳所选后，其余修改作废。',
+    enable: '授权一小时',
+    disable: '关闭授权',
+    refresh: '刷新',
+    empty: '暂无改稿提案',
+    apply: '采纳所选',
+    reject: '拒绝整份',
+    reverse: '创建逆向提案',
+    pending: '待审阅',
+    committed: '已写入',
+    rejected: '已拒绝',
+    conflict: '有冲突',
+    stale: '正文或提案已变化，请刷新核对。',
+    failed: '操作未能确认，请刷新并核对提案和原文。',
+  },
   manuscript: {
     open: '导入原稿',
     encoding: '文件编码',
