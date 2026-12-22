@@ -1,0 +1,24 @@
+# SparkArc 的选择与同类开源项目对照
+
+[返回路线图](sparkarc-roadmap.zh-CN.md) · [查看验收进度](roadmap-progress.zh-CN.md)
+
+同一套人物、设定和素材，写完可以交稿，改成戏可以网页试玩，接入游戏可以验证玩家选择的后果。衡量优势时，给不同工具同一份原稿、同样的变更与验收标准。以下基于项目公开说明，列出值得借鉴的能力和待验证假设。未对竞品做本机计时，表中没有实测排名。
+
+## 值得用户切换或组合使用的原因
+
+| 参照物及一手资料 | 用户已经能得到什么 | SparkArc 要赢的具体任务 | 优先级和验证方法 |
+|---|---|---|---|
+| [ink](https://github.com/inkle/ink) 和 [Unity 集成](https://github.com/inkle/ink-unity-integration) | 成熟的互动叙事语言，在编辑器里编译、播放和调试 | 小说作者不学习新语法也能找到合流后角色提前知情的原因，并定位原稿 | P0-03 至 P0-06。给出同一处错误，记录首次定位所需步骤、误报和修后复现结果 |
+| [Yarn Spinner Unity 命令与函数](https://docs.yarnspinner.dev/yarn-spinner-for-unity/creating-commands-functions) 和 [Godot C# 集成](https://github.com/YarnSpinnerTool/YarnSpinner-Godot) | 将对白与游戏代码连接，已有多引擎集成经验 | 开发者改一个方法参数，编剧在交付前就能找到受影响台词和手工绑定 | P0-03、P1-08。模拟移除、改参、重名和恢复，测漏检、错误定位和重新绑定次数 |
+| [Dialogic](https://github.com/dialogic-godot/dialogic) 和 [Godot Dialogue Manager](https://github.com/nathanhoad/godot_dialogue_manager) | 在 Godot 内制作角色、对白、视觉小说或非线性对话 | 复用已有作品与回归样例，把游戏专属逻辑保留在 Godot；有现成运行时优先试桥接 | P1-08、P2-17、P3-06。用同一条开灯事件对照条件、选择、读档与参数类型，报告无法映射项 |
+| [Unity MCP](https://github.com/CoplayDev/unity-mcp) | 通用 Agent 能操作 Unity 编辑器中的场景和资产 | Agent 能拿到精确剧情上下文、受影响路线和待验证的动作。编辑器控制交给用户选择的工具 | P0-13、P1-12。禁用多 Agent 和内部模型后，完成查询、提案和复测。拒绝编辑器权限时仍能离线核对 |
+| [WebGAL](https://github.com/OpenWebGAL/WebGAL) 与 [Terre](https://github.com/OpenWebGAL/WebGAL_Terre)、[Ren’Py](https://github.com/renpy/renpy) | 成熟的视觉小说创作、编辑或发布体验 | 从一段原稿开始分享可玩片段，玩家反馈带回具体选择，作者只更新一处对白且不破坏手调演出 | P1-06、P1-07、P1-09。测首次可玩、反馈定位、手工演出保留和旧存档兼容。保留纯网页作品的完整发布路径 |
+| [MuMuAINovel](https://github.com/xiamuceer-j/MuMuAINovel)、[Novel Codex Writer](https://github.com/damingishere-coder/novel-codex-writer) | AI 小说工作台，以及基于 Codex Skill 的章节审查、长期记忆与多作品管理 | 纯小说作者能无损导入、查带出处的前文、保留个人文风，想改编时才增加场景与游戏映射 | P0-09、P1-05。盲测同名章节、别名、伏笔和未来剧透。记录交稿差异、采纳率和下次续写成功率 |
+
+## 如何决定投入
+
+1. 用同一套虚构样本，先分别测试纯小说、纯剧本、纯游戏任务。允许使用各工具推荐工作方式，记录工具版本、宿主、人工介入和学习步骤。跨工具组合也参与比较。没有覆盖的任务记为不适用。
+2. 再做跨媒介改稿。修改口令、重排章节、保留一条游戏专属结局和一段配音。统计需要人工重录的事实、复制的资料、未按意图改动的资产、从报错到定位的操作数。任何静默丢稿、越权泄露、重复发奖都阻断发布。
+3. 实验记录包含任务成功数与总数、参与者背景、失败样例、模型与计费来源、时间中位数及样本量。分开看小说作者、视觉小说作者和开发者。自托管默认不采集，参测者主动提供脱敏报告。
+4. 如果纯写作者因游戏选项而更难完成第一章，收起无关控件。如果编剧必须复制项目才能改编，优先修引用模型。如果绑定失败无法追溯到原句，先补诊断。如果原有引擎工具完成得更好，输出兼容清单、测试和回执，保留用户的原工具。
+5. 发布故事案例时同时给出源稿、可玩版、复现指令和真实引擎报告。以成功交稿、再次续写、有效试玩反馈、重复导出和用户复用为目标。用户选择一直写小说也算成功，不以向游戏转化作为唯一留存指标。

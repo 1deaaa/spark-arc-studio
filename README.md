@@ -2,9 +2,9 @@
 
 [简体中文](README.md) | [English](README.en.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-**引火AI创作台（SparkArc Studio）** 是一条**多 Agent 自主创作流水线**：把星星灵感之火**编译**为完整、可运行的故事世界——创作小说与剧本，并驱动 WEB 演出 / Unity 引擎演出。
+**引火 AI 创作台（SparkArc Studio）** 是开源的叙事创作工作台。你可以写长篇小说、编排互动剧本、在网页上试玩，也可以通过 [Unity SDK](presenter/UnitySDK/README.md) 把剧情带进游戏。
 
-它打通了**灵感——设定——节奏——大纲——写文——校验——发布——分享——演出**的全链路：你负责灵感与决策，Agent 集群负责把它们变成可交付的作品资产。
+**一部作品，三种表达。** 我们希望作者积累的人物、世界观和素材能在小说、剧本与游戏间持续复用。当前提供原生多 Agent 创作、[CLI](docs/project/cli.zh-CN.md) 和 MCP 接入。跨稿件同步与 Godot 适配的进展见[路线图](docs/project/sparkarc-roadmap.zh-CN.md)和[验收记录](docs/project/roadmap-progress.zh-CN.md)。
 
 > 📊 **工程概览**：9 个注册 Agent（7 位可委派专家 + 2 个系统内服务）· 56 个统一收口工具 · 三模态提示词协议 · 稳定前缀缓存工程 · 170+ 自动化测试文件 · 5 平台客户端 · 四语 UI · MCP 远程接入
 >
