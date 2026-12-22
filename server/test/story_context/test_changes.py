@@ -68,3 +68,29 @@ def test_stale_baseline_and_expiry(draft, monkeypatch):
     with pytest.raises(PermissionError):
         book.external("inspect", path=path.name)
     assert book.decide(Decision(request_id="one", digest=item["digest"], action="reject"))["status"] == "rejected"
+
+
+def test_recreated_project_rejects_old_access_and_decisions(draft, tmp_path):
+    book, proposal, path = draft
+    item = book.external("propose", input=proposal, request_id="one", dry_run=False)
+    decision = Decision(request_id="one", digest=item["digest"], action="apply", selected=[0])
+    root = path.parent.parent.resolve()
+    previous = root.with_name("旧稿")
+    assert root.is_relative_to(tmp_path.resolve()) and previous.is_relative_to(tmp_path.resolve())
+    root.rename(previous)
+    path.parent.mkdir(parents=True)
+    path.write_text("新项目正文", encoding="utf-8")
+
+    new_book = changes.ChangeBook("1", "故事")
+    assert new_book.inbox() == {"enabled": False, "items": [], "total": 0}
+    with pytest.raises(PermissionError):
+        new_book.external("inspect", path=path.name)
+    with pytest.raises(LookupError):
+        new_book.decide(decision)
+    with pytest.raises(changes.ChangeConflict):
+        book.external("inspect", path=path.name)
+    with pytest.raises(changes.ChangeConflict):
+        book.decide(decision)
+    with pytest.raises(changes.ChangeConflict):
+        book.authorize(True)
+    assert path.read_text(encoding="utf-8") == "新项目正文"

@@ -2,6 +2,7 @@
 import hashlib
 import json
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from core.json_state import json_state_lock, save_json_file_atomic
@@ -35,14 +36,25 @@ def _candidate(path: str, original: str, edits: list[Edit]) -> str:
 
 class ChangeBook:
     def __init__(self, user: str, project: str):
-        root = Path(get_project_path(user, project))
+        self.user, self.project = user, project
+        self.identity = self._project_identity()
+        self.folder = Path(get_user_projects_root(user)).parent / ".sparkarc" / "changes" / self.identity
+        self.grant = self.folder / "access.json"
+
+    def _project_identity(self) -> str:
+        root = Path(get_project_path(self.user, self.project))
         if not root.is_dir() or root.resolve() != root.absolute():
             raise LookupError("项目不存在")
         info = root.stat()
-        self.user, self.project = user, project
-        identity = [user, str(root), info.st_dev, info.st_ino, getattr(info, "st_birthtime_ns", None)]
-        self.folder = Path(get_user_projects_root(user)).parent / ".sparkarc" / "changes" / _digest(identity)
-        self.grant = self.folder / "access.json"
+        return _digest([self.user, str(root), info.st_dev, info.st_ino, getattr(info, "st_birthtime_ns", None)])
+
+    @contextmanager
+    def _locked_project(self):
+        # 排队等待审批期间同名目录可能已重建，旧授权与提案不随名称迁移。
+        with json_state_lock(str(self.grant)):
+            if self._project_identity() != self.identity:
+                raise ChangeConflict("项目已变化，请重新授权")
+            yield
 
     def _record(self, key: str) -> Path:
         import re
@@ -73,11 +85,11 @@ class ChangeBook:
         return self.grant.exists() and json.loads(self.grant.read_text(encoding="utf-8"))["until"] > time.time()
 
     def authorize(self, enabled: bool):
-        with json_state_lock(str(self.grant)):
+        with self._locked_project():
             save_json_file_atomic(str(self.grant), {"until": time.time() + 3600 if enabled else 0})
 
     def external(self, operation: str, **args):
-        with json_state_lock(str(self.grant)):
+        with self._locked_project():
             if not self._enabled():
                 raise PermissionError("项目未授权")
             if operation == "inspect":
@@ -112,7 +124,7 @@ class ChangeBook:
         return item
 
     def inbox(self, offset: int = 0):
-        with json_state_lock(str(self.grant)):
+        with self._locked_project():
             paths = sorted(self.folder.glob("change-*.json"), key=lambda f: f.stat().st_mtime_ns, reverse=True)
             items = []
             for path in paths[offset:offset + 10]:
@@ -123,7 +135,7 @@ class ChangeBook:
             return {"enabled": self._enabled(), "items": items, "total": len(paths)}
 
     def decide(self, decision: Decision):
-        with json_state_lock(str(self.grant)):
+        with self._locked_project():
             item = self._load(decision.request_id)
             proposal = Proposal.model_validate(item["proposal"])
             if decision.digest != item["digest"] or decision.digest != _digest([proposal.model_dump(), item["source"]]):
