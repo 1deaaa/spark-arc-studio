@@ -119,6 +119,13 @@ const zhCN = {
     stale: '稿件已变化或无法定位，请刷新后重新查找。',
   },
   reviewDesk: {
+    duplicate: '「{path}」有多份提案，本批只能选择其中一份。',
+    selectionCount: '跨页已选 {count} / {limit} 份',
+    clear: '清空选择',
+    goPage: '前往第 {page} 页',
+    limit: '本批已满。取消一份后可继续选择。',
+    partial: '仅部分采纳',
+    unavailable: '暂时无法核对',
     selectedPreview: '预演已勾选的 {count} 处修改，尚未写入',
     retest: '复测改动',
     routeScope: '从本稿开头沿一条最短路线抵达改句。仅模拟选项与跳转，不执行游戏动作。',

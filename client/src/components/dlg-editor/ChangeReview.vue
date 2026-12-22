@@ -21,10 +21,42 @@
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-else-if="inbox?.total === 0">{{ t('reviewDesk.empty') }}</p>
       <div v-if="summary.length" role="status">
-        <p v-for="row in summary" :key="row.request_id">{{ row.request_id }} · {{ t(`reviewDesk.${row.status}`) }}</p>
+        <p v-for="row in summary" :key="row.request_id">{{ row.request_id }} · {{ t(`reviewDesk.${row.status}`) }}
+          <n-button v-if="otherPage(row.request_id)" size="tiny" :disabled="busy" @click="run(undefined, otherPage(row.request_id))">
+            {{ t('reviewDesk.goPage', { page: otherPage(row.request_id) }) }}
+          </n-button>
+        </p>
       </div>
+      <section v-if="chosen.length" class="selection-panel">
+        <div class="selection-head">
+          <strong>{{ t('reviewDesk.selectionCount', { count: chosen.length, limit: batchLimit }) }}</strong>
+          <n-button size="small" :disabled="busy" @click="clearSelection">{{ t('reviewDesk.clear') }}</n-button>
+        </div>
+        <div v-for="item in chosen" :key="item.request_id" class="selection-row">
+          <span>{{ item.proposal.path }} · {{ item.request_id }} · {{ selection[item.request_id].length }}/{{ item.proposal.edits.length }}</span>
+          <n-button v-if="otherPage(item.request_id)" size="tiny" :disabled="busy"
+            @click="run(undefined, otherPage(item.request_id))">
+            {{ t('reviewDesk.goPage', { page: otherPage(item.request_id) }) }}
+          </n-button>
+        </div>
+        <p v-for="row in missing" :key="row.dependent + ':' + row.key" role="alert">
+          {{ row.path }} · {{ row.dependent }} → {{ t('reviewDesk.prerequisite') }} {{ row.key }}
+          · {{ t(`reviewDesk.${row.status}`) }}
+          <n-button v-if="otherPage(row.key)" size="tiny" :disabled="busy" @click="run(undefined, otherPage(row.key))">
+            {{ t('reviewDesk.goPage', { page: otherPage(row.key) }) }}
+          </n-button>
+        </p>
+        <p v-for="path in duplicatePaths" :key="path" role="alert">{{ t('reviewDesk.duplicate', { path }) }}</p>
+        <p v-if="chosen.length === batchLimit">{{ t('reviewDesk.limit') }}</p>
+        <template v-if="chosen.length > 1">
+          <p>{{ t('reviewDesk.batchTip') }}</p>
+          <n-button type="primary" :disabled="busy || !!missing.length || !!duplicatePaths.length" @click="applyChosen">
+            {{ t('reviewDesk.batch', { n: chosen.length }) }}
+          </n-button>
+        </template>
+      </section>
       <n-space v-if="groups.length">
-        <n-button v-for="name in groups" :key="name" size="small" :disabled="busy" @click="selectNamed(name)">
+        <n-button v-for="name in groups" :key="name" size="small" :disabled="busy || exceedsLimit(name)" @click="selectNamed(name)">
           {{ t('reviewDesk.selectNamed', { name }) }}
         </n-button>
       </n-space>
@@ -68,14 +100,14 @@
           {{ t('reviewDesk.written', { count: item.selected?.length ?? 0, total: item.proposal.edits.length }) }}
         </p>
         <label v-if="item.status === 'pending' && item.proposal.edits.length > 1">
-          <input type="checkbox" :disabled="busy" :checked="selection[item.request_id]?.length === item.proposal.edits.length"
+          <input type="checkbox" :disabled="cannotSelect(item)" :checked="selection[item.request_id]?.length === item.proposal.edits.length"
             :indeterminate="!!selection[item.request_id]?.length && selection[item.request_id].length < item.proposal.edits.length"
             @change="selectGroup(item, $event)">
           {{ t('reviewDesk.selectGroup') }}
         </label>
         <label v-for="(edit, i) in item.proposal.edits" :key="i">
           <input v-if="item.status === 'pending'" v-model="selection[item.request_id]" type="checkbox"
-            :value="i" :disabled="busy">
+            :value="i" :disabled="cannotSelect(item)">
           <span v-else>{{ item.selected?.includes(i) ? '✓' : '–' }}</span>
           <span>
             <small v-if="item.locations?.[i]">{{ t('reviewDesk.location', item.locations[i]) }}</small>
@@ -90,13 +122,6 @@
         <n-button v-if="item.status === 'committed'" :disabled="busy"
           @click="review(item, 'reverse')">{{ t('reviewDesk.reverse') }}</n-button>
       </article>
-      <p v-if="missing.length" role="alert">{{ t('reviewDesk.prerequisite') }} · {{ missing.join(' · ') }}</p>
-      <template v-if="chosen.length > 1">
-        <p>{{ t('reviewDesk.batchTip') }}</p>
-        <n-button type="primary" :disabled="busy || !!missing.length" @click="applyChosen">
-          {{ t('reviewDesk.batch', { n: chosen.length }) }}
-        </n-button>
-      </template>
       <template #footer>
         <n-space justify="space-between">
           <n-pagination v-if="inbox && inbox.total > 10" :page="page" :page-count="Math.ceil(inbox.total / 10)"
@@ -114,6 +139,7 @@ import { useI18n } from 'vue-i18n';
 import { NButton, NCard, NModal, NPagination, NSpace } from 'naive-ui';
 import { fetchSemanticSearchSingleStatus, semanticIndexStatus } from '@/services/semanticSearchService';
 import { useSceneStore } from '@/components/stores/sceneStore';
+import { batchLimit, dependencyStatus, restoreSelection, reviewBlockers, reviewItems } from '@/services/reviewSelection';
 import ChangeReplay from './ChangeReplay.vue';
 import ChangeComparison from './ChangeComparison.vue';
 import { compareChange, type Comparison, applyBatch, getOriginal, type BatchRow, decide, getInbox, setAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
@@ -155,10 +181,31 @@ const original = ref<{ id: string; content: string }>();
 const summary = ref<BatchRow[]>([]);
 const pending = computed(() => inbox.value?.items.filter(item => item.status === 'pending') ?? []);
 const groups = computed(() => [...new Set(pending.value.flatMap(item => item.proposal.group ? [item.proposal.group] : []))]);
-const chosen = computed(() => pending.value.filter(item => selection.value[item.request_id]?.length));
-const missing = computed(() => [...new Set(chosen.value.flatMap(item => item.proposal.requires ?? []))]
-  .filter(key => pending.value.some(item => item.request_id === key &&
-    selection.value[key]?.length !== item.proposal.edits.length)));
+const chosen = computed(() => reviewItems(inbox.value).filter(item => selection.value[item.request_id]?.length));
+const duplicatePaths = computed(() => {
+  const paths = chosen.value.map(item => item.proposal.path);
+  return [...new Set(paths.filter((path, i) => paths.indexOf(path) !== i))];
+});
+const missing = computed(() => inbox.value ? reviewBlockers(inbox.value, chosen.value, selection.value) : []);
+
+function otherPage(key: string) {
+  const target = inbox.value?.pages?.[key];
+  return typeof target === 'number' && target !== page.value ? target : undefined;
+}
+
+function clearSelection() {
+  for (const item of chosen.value) selection.value[item.request_id] = [];
+}
+
+function cannotSelect(item: ChangeItem) {
+  return busy.value || (chosen.value.length >= batchLimit && !selection.value[item.request_id]?.length);
+}
+
+function exceedsLimit(name: string) {
+  return (inbox.value?.pinned?.filter(item => selection.value[item.request_id]?.length).length ?? 0) +
+    pending.value.filter(item => item.proposal.group === name).length > batchLimit;
+}
+
 // 改变勾选范围后收起旧复测，避免把前一次的路线当成当前选择。
 watch(() => comparison.value?.replay ? selection.value[comparison.value.id]?.join(',') : undefined,
   (next, before) => {
@@ -166,7 +213,7 @@ watch(() => comparison.value?.replay ? selection.value[comparison.value.id]?.joi
   });
 
 function needsBatch(item: ChangeItem) {
-  return item.proposal.requires?.some(key => pending.value.some(parent => parent.request_id === key));
+  return item.proposal.requires?.some(key => !inbox.value || dependencyStatus(inbox.value, key) !== 'committed');
 }
 let generation = 0;
 
@@ -176,6 +223,8 @@ watch(() => props.project, () => {
   generation++;
   original.value = undefined;
   summary.value = [];
+  selection.value = Object.create(null);
+  page.value = 1;
   visible.value = busy.value = false;
   inbox.value = undefined;
 });
@@ -185,8 +234,7 @@ defineExpose({ open });
 function open() {
   if (!props.project || busy.value) return;
   visible.value = true;
-  inbox.value = undefined;
-  void run(undefined, 1);
+  void run();
 }
 
 async function run(operation?: (project: string) => Promise<unknown>, target = page.value, onConflict?: ChangeItem) {
@@ -197,17 +245,17 @@ async function run(operation?: (project: string) => Promise<unknown>, target = p
   comparison.value = undefined;
   resetIndex();
   error.value = '';
-  summary.value = [];
+  if (operation) summary.value = [];
   original.value = undefined;
   try {
     if (operation) await operation(project);
     if (id !== generation) return;
-    const data = await getInbox(project, target);
+    const previous = chosen.value;
+    const tracked = [...new Set([...previous.map(item => item.request_id), ...summary.value.map(row => row.request_id)])];
+    const data = await getInbox(project, target, tracked.slice(0, batchLimit));
     if (id !== generation) return;
     page.value = target;
-    const checked: Record<string, number[]> = Object.create(null);
-    for (const item of data.items) checked[item.request_id] = [];
-    selection.value = checked;
+    selection.value = restoreSelection(data, previous, selection.value);
     inbox.value = data;
   } catch (cause) {
     if (id !== generation) return;
@@ -269,6 +317,7 @@ async function showOriginal(item: ChangeItem) {
 }
 
 function applyChosen() {
+  if (missing.value.length || duplicatePaths.value.length || chosen.value.length > batchLimit) return;
   const items = chosen.value;
   void run(async project => {
     const id = generation;
@@ -307,6 +356,10 @@ function review(item: ChangeItem, action: ReviewAction) {
 <style scoped>
 .sheet { width: min(94vw, 720px); max-height: 92dvh; overflow: auto; overflow-wrap: anywhere; }
 textarea { display: block; width: 100%; box-sizing: border-box; }
+.selection-panel { border-inline-start: 3px solid var(--spark-primary); padding: 12px; margin: 14px 0; background: #468a980d; }
+.selection-head, .selection-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+.selection-row { margin-top: 8px; }
+.selection-panel [role=alert] { border-inline-start: 2px solid #df9034; padding-inline-start: 10px; }
 article { margin-top: 20px; border-top: 1px solid var(--spark-border); padding-top: 16px; }
 label { display: flex; align-items: start; gap: 10px; margin-bottom: 12px; }
 del, ins { display: block; white-space: pre-wrap; padding: 5px 10px; }

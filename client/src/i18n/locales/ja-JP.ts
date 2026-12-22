@@ -119,6 +119,13 @@ const jaJP = {
     stale: '原稿が変更されたか位置を特定できません。更新して再検索してください。',
   },
   reviewDesk: {
+    duplicate: '「{path}」の提案は一度に一件だけ選択できます。',
+    selectionCount: '全ページの選択数 {count} / {limit} 件',
+    clear: '選択解除',
+    goPage: '{page} ページへ',
+    limit: '上限に達しました。追加するには選択を解除してください。',
+    partial: '一部のみ承認済み',
+    unavailable: '確認できません',
     selectedPreview: '選択した {count} 件の変更を保存前に再生',
     retest: '変更箇所を再生',
     routeScope: 'この原稿の先頭から最短経路で変更箇所へ進みます。選択肢とジャンプのみを再現し、ゲームの処理は実行しません。',

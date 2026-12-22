@@ -119,6 +119,13 @@ const koKR = {
     stale: '원고가 변경되었거나 위치를 찾을 수 없습니다. 새로 고친 후 다시 검색하세요.',
   },
   reviewDesk: {
+    duplicate: '한 번에 {path}의 제안을 하나만 선택하세요.',
+    selectionCount: '전체 페이지에서 {count} / {limit}건 선택',
+    clear: '선택 해제',
+    goPage: '{page}페이지로 이동',
+    limit: '한도에 도달했습니다. 다른 제안을 추가하려면 하나를 해제하세요.',
+    partial: '일부만 반영됨',
+    unavailable: '확인할 수 없음',
     selectedPreview: '선택한 수정 {count}건을 저장 전에 재생합니다',
     retest: '수정 구간 재생',
     routeScope: '이 원고의 시작부터 최단 경로로 수정한 대사에 도달합니다. 선택지와 이동만 재현하며 게임 동작은 실행하지 않습니다.',

@@ -79,6 +79,54 @@ it('重复台词按位置展示，组内取消一项后仅提交保留项', asyn
   view.unmount();
 });
 
+it('同一份正文的不同提案不可跨组批量写入', async () => {
+  const items = ['x', 'y'].map(request_id => ({
+    request_id, digest: request_id, source: 'cli', status: 'pending',
+    proposal: { path: '同稿.md', edits: [{ search: '夜', replacement: '昼' }] },
+  }));
+  api.getInbox.mockResolvedValueOnce({ items, total: 2 });
+  const view = mount(ChangeReview, { props: { project: '海' } });
+  await view.get('button').trigger('click');
+  await flushPromises();
+  for (const box of view.findAll('input')) await box.setValue(true);
+  expect(view.get('[role="alert"]').text()).toContain('同稿.md');
+  const apply = view.findAll('button').find(b => b.text().startsWith('reviewDesk.batch'))!;
+  expect(apply.attributes('disabled')).toBeDefined();
+  view.unmount();
+});
+
+it('跨页查看依赖、恢复已选项，刷新后丢弃被替换的记录', async () => {
+  const [parent, child] = ['a', 'b'].map((request_id, i) => ({
+    request_id, digest: 'v1', source: 'cli', status: 'pending',
+    proposal: { path: request_id + '.md', requires: i ? ['a'] : [], edits: [{ search: '夜', replacement: '昼' }] },
+  }));
+  const common = { total: 11, dependencies: { a: 'pending' }, pages: { a: 2, b: 1 } };
+  api.getInbox.mockResolvedValueOnce({ ...common, items: [child] })
+    .mockResolvedValueOnce({ ...common, items: [parent], pinned: [child] })
+    .mockResolvedValueOnce({ ...common, items: [child], pinned: [parent] })
+    .mockResolvedValueOnce({ ...common, items: [child], pinned: [{ ...parent, digest: 'v2' }] });
+  const view = mount(ChangeReview, { props: { project: '海' } });
+  const click = async (key: string) => {
+    await view.findAll('button').find(b => b.text().startsWith('reviewDesk.' + key))!.trigger('click');
+    await flushPromises();
+  };
+  await click('title');
+  await view.get('input').setValue(true);
+  expect(view.get('[role="alert"]').text()).toContain('b.md');
+  await click('goPage');
+  expect(api.getInbox).toHaveBeenLastCalledWith('海', 2, ['b']);
+  await view.get('input').setValue(true);
+  expect(view.find('[role="alert"]').exists()).toBe(false);
+  await click('goPage');
+  expect(view.get('input').element.checked).toBe(true);
+  expect(view.text()).toContain('reviewDesk.batch{');
+  await click('refresh');
+  expect(view.get('[role="alert"]').text()).toContain('reviewDesk.prerequisite');
+  await click('clear');
+  expect(view.get('input').element.checked).toBe(false);
+  view.unmount();
+});
+
 it('过期后自动读取三份稿件，重新比较与切换项目不写入', async () => {
   const item = { request_id: 'title', digest: 'd', status: 'pending', source: 'cli',
     proposal: { path: '港口.md', base: 'old', edits: [{ search: '等船', replacement: '上岸' }] } };

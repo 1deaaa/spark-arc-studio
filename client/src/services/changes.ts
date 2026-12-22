@@ -20,7 +20,16 @@ export type ChangeItem = {
   proposal: { group?: string; requires?: string[]; path: string; base: string; edits: { search: string; replacement: string; offset?: number }[] };
   selected?: number[];
 };
-type Inbox = { enabled: boolean; mcp_enabled: boolean; items: ChangeItem[]; total: number };
+export type DependencyStatus = ChangeItem['status'] | 'partial' | 'stale' | 'unavailable';
+export type Inbox = {
+  enabled: boolean;
+  mcp_enabled: boolean;
+  items: ChangeItem[];
+  total: number;
+  pinned?: ChangeItem[];
+  pages?: Record<string, number>;
+  dependencies?: Record<string, DependencyStatus>;
+};
 export type ReviewAction = 'apply' | 'reverse' | 'reject';
 
 async function request<T>(project: string, route: string, body?: object): Promise<T> {
@@ -31,7 +40,11 @@ async function request<T>(project: string, route: string, body?: object): Promis
   return response.json();
 }
 
-export const getInbox = (project: string, page: number) => request<Inbox>(project, '?offset=' + (page - 1) * 10);
+export function getInbox(project: string, page: number, pinned: string[] = []) {
+  const query = new URLSearchParams({ offset: String((page - 1) * 10) });
+  for (const key of pinned) query.append('pinned', key);
+  return request<Inbox>(project, '?' + query);
+}
 export const setAccess = (project: string, enabled: boolean, channel: Channel) => request(project, '/access', { enabled, channel });
 export const decide = (project: string, item: ChangeItem, action: ReviewAction, selected: number[]) =>
   request<ChangeItem>(project, '/decision', { request_id: item.request_id, digest: item.digest, action, selected });

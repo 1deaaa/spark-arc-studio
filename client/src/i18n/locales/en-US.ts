@@ -119,6 +119,13 @@ const enUS = {
     stale: 'The text changed or could not be located. Refresh and search again.',
   },
   reviewDesk: {
+    duplicate: 'Select just one proposal for {path} per batch.',
+    selectionCount: 'Selected across pages · {count} / {limit}',
+    clear: 'Clear selection',
+    goPage: 'Go to page {page}',
+    limit: 'Batch full. Deselect a proposal to add another.',
+    partial: 'Partially accepted',
+    unavailable: 'Unable to verify',
     selectedPreview: 'Previewing {count} selected edits before saving',
     retest: 'Replay edits',
     routeScope: 'Follow a shortest path from the start of this file. Only choices and jumps are simulated. Game actions stay off.',
