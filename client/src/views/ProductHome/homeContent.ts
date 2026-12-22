@@ -11,6 +11,12 @@
 
 import { SPARKARC_GITHUB_URL } from '@/config';
 
+export const homeActions = [
+  { label: 'fogHarbor.startDraft', to: '/demo/fog-harbor?edit=1', primary: true },
+  { label: 'fogHarbor.try', to: '/demo/fog-harbor', primary: false },
+  { label: 'fogHarbor.openWork', to: '/', primary: false },
+];
+
 export const brand = {
   name: 'SparkArc',
   zhName: '引火AI创作台',
@@ -36,7 +42,6 @@ export const hero = {
   chapterMark: 'Ch. 00 · Spark',
   titleLines: ['让一粒星火', '成为一整个', '可以被阅读的世界'],
   subtitle: '你不必独自写作——一整支编剧部，已经就位。',
-  helper: '多智能体创作流水线 · 从灵感 · 到剧本 · 到游戏资产',
   typingWords: [
     '一整支好莱坞编剧部',
     '一本严谨的世界圣经',
@@ -45,8 +50,6 @@ export const hero = {
     '一位 24 小时的审稿编辑',
     '一枚即插即用的游戏资产',
   ],
-  ctaPrimary: { label: '开始写下第一句', to: '/login' },
-  ctaSecondary: { label: '先看完这部短片', to: '#act-pipeline' },
   bindingEye: '装订眼 · 仅做装饰',
 };
 

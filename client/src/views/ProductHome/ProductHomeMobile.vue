@@ -16,18 +16,15 @@
 
     <main class="landing-main">
       <section class="hero-section">
-        <span class="eyebrow">SparkArc · 2025</span>
+        <span class="eyebrow">SparkArc</span>
         <h1>{{ t('productHomeMobile.hero.title') }}</h1>
         <p class="hero-desc">{{ t('productHomeMobile.hero.desc') }}</p>
         <div class="hero-actions">
-          <router-link class="text-cta" to="/demo/fog-harbor">{{ t('fogHarbor.try') }}</router-link>
-          <button type="button" class="primary-cta" @click="router.push('/login')">
-            {{ t('productHomeMobile.hero.start') }}
-            <ArrowRight :size="17" />
-          </button>
-          <a class="text-cta" href="#mobile-features">
-            {{ t('productHomeDesktop.nav.features') }}
-          </a>
+          <router-link v-for="action in homeActions" :key="action.label" :to="action.to"
+            :class="action.primary ? 'primary-cta' : 'text-cta'">
+            {{ t(action.label) }}
+            <ArrowRight v-if="action.primary" :size="17" aria-hidden="true" />
+          </router-link>
         </div>
 
         <div class="hero-blueprint" aria-hidden="true">
@@ -137,6 +134,7 @@
 </template>
 
 <script setup lang="ts">
+import { homeActions } from './homeContent';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { ArrowRight, Boxes, Globe2, Lightbulb, SquarePen, Users } from '@lucide/vue';
@@ -279,6 +277,7 @@ const { t } = useI18n();
 }
 
 .primary-cta {
+  text-decoration: none;
   min-height: 45px;
   padding: 0 17px;
   color: #fff;
@@ -296,7 +295,30 @@ const { t } = useI18n();
   border-bottom: 1px solid currentColor;
 }
 
+@media (max-width: 480px) {
+  .hero-actions {
+    align-self: stretch;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: center;
+    gap: 8px 16px;
+  }
+  .hero-actions .primary-cta {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: stretch;
+  }
+  .hero-actions .text-cta {
+    padding: 12px 0;
+    text-align: center;
+    border: 0;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
 .hero-blueprint {
+  box-sizing: border-box;
   width: 100%;
   margin-top: 34px;
   padding: 15px 14px 12px;

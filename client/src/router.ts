@@ -12,6 +12,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/demo/fog-harbor',
     name: 'FogHarbor',
+    props: route => ({ startEditing: route.query.edit === '1' }),
     component: () => import('./views/Player/FogHarbor.vue'),
     meta: { requiresAuth: false },
   },

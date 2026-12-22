@@ -192,6 +192,8 @@ const zhCN = {
     apply: '用草稿覆盖当前稿',
   },
   fogHarbor: {
+    startDraft: '用示例开始创作',
+    openWork: '打开我的作品',
     trace: '查看路线现场',
     visit: '第 {n} 次经过',
     wait: '等待输入',
@@ -2063,7 +2065,7 @@ const zhCN = {
     },
     hero: {
       title: '点燃你的世界',
-      desc: '多智能体编剧工作流，只需一个火花，为你构建世界、角色与剧本。',
+      desc: '同一套人物和世界，写成小说、互动剧本，或带进 Unity 和 Godot。先改一句台词，看看哪些剧情分支会受影响。',
       start: '开始创作',
     },
     features: {

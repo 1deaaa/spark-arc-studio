@@ -192,6 +192,8 @@ const enUS = {
     apply: 'Replace server copy with draft',
   },
   fogHarbor: {
+    startDraft: 'Edit the sample',
+    openWork: 'Open my work',
     trace: 'Inspect route',
     visit: 'Visit {n}',
     wait: 'Awaiting input',
@@ -2065,7 +2067,7 @@ const enUS = {
     },
     hero: {
       title: 'Ignite Your World',
-      desc: 'A multi-agent scriptwriting workflow. Start with one spark and build worlds, characters, and scripts.',
+      desc: 'Use the same cast and world for a novel, an interactive script, or a Unity or Godot game. Change a line and see which branches it affects.',
       start: 'Start Creating',
     },
     features: {

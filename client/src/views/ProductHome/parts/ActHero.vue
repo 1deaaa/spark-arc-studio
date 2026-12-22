@@ -5,7 +5,7 @@
   - FZYaoTi 大标（墨滴进场动画）
   - 手写体副标
   - 打字机（循环 6 条）
-  - 双 CTA 印章按钮
+  - 试玩、试写与工作台入口
 -->
 <template>
   <section id="act-hero" class="act act-hero">
@@ -39,7 +39,7 @@
 
       <div class="hero-sub-wrap">
         <p class="hero-subtitle">{{ hero.subtitle }}</p>
-        <p class="hero-helper">{{ hero.helper }}</p>
+        <p class="hero-helper">{{ $t('productHomeMobile.hero.desc') }}</p>
       </div>
 
       <!-- 打字机 -->
@@ -50,15 +50,11 @@
 
       <!-- CTA -->
       <div class="hero-cta">
-        <router-link class="ghost-btn" to="/demo/fog-harbor">{{ $t('fogHarbor.try') }}</router-link>
-        <a class="stamp-btn" :href="`#${hero.ctaPrimary.to}`" @click.prevent="onPrimary">
-          {{ hero.ctaPrimary.label }}
-          <span class="arrow">→</span>
-        </a>
-        <a class="ghost-btn" :href="hero.ctaSecondary.to" @click.prevent="onSecondary">
-          {{ hero.ctaSecondary.label }}
-          <span class="arrow-down">↓</span>
-        </a>
+        <router-link v-for="action in homeActions" :key="action.label" :to="action.to"
+          :class="action.primary ? 'stamp-btn' : 'ghost-btn'">
+          {{ $t(action.label) }}
+          <span v-if="action.primary" class="arrow" aria-hidden="true">→</span>
+        </router-link>
       </div>
     </div>
 
@@ -73,11 +69,8 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue';
-import { useRouter } from 'vue-router';
-import { hero, brand } from '../homeContent';
+import { hero, brand, homeActions } from '../homeContent';
 import { SPARKARC_GITHUB_URL } from '@/config';
-
-const router = useRouter();
 
 /* ---------- 打字机（6 条循环，逐字显示 + 停留 + 清除） ---------- */
 const typingText = ref('');
@@ -117,25 +110,10 @@ onBeforeUnmount(() => {
   if (typingTimer) clearTimeout(typingTimer);
 });
 
-/* ---------- CTA ---------- */
-function onPrimary() {
-  router.push(hero.ctaPrimary.to);
-}
-function onSecondary() {
-  const el = document.getElementById(hero.ctaSecondary.to.replace('#', ''));
-  const scrollTarget = document.querySelector<HTMLElement>('.product-home');
-  if (!el || !scrollTarget) return;
-  const elRect = el.getBoundingClientRect();
-  const rootRect = scrollTarget.getBoundingClientRect();
-  const topPos = elRect.top - rootRect.top + scrollTarget.scrollTop;
-  const topbar = document.querySelector<HTMLElement>('.site-top');
-  const topbarH = topbar ? topbar.offsetHeight : 72;
-  scrollTarget.scrollTo({ top: topPos - topbarH - 4, behavior: 'smooth' });
-}
 </script>
 
 <style scoped>
-.act-hero {
+.act.act-hero {
   position: relative;
   min-height: calc(100vh - 64px);
   padding: 2.5rem 6vw 3.5rem;
@@ -324,16 +302,12 @@ a.hero-chapter-link:hover {
   display: flex;
   gap: 1.2rem;
   flex-wrap: wrap;
-  opacity: 0;
-  animation: fade-in 800ms ease 2s forwards;
 }
-.hero-cta .arrow,
-.hero-cta .arrow-down {
+.hero-cta .arrow {
   font-family: var(--font-mono);
   transition: transform 160ms ease;
 }
 .hero-cta .stamp-btn:hover .arrow { transform: translateX(4px); }
-.hero-cta .ghost-btn:hover .arrow-down { transform: translateY(3px); }
 
 /* 底部滚动提示 */
 .scroll-hint {
@@ -369,6 +343,24 @@ a.hero-chapter-link:hover {
 @keyframes hop {
   0%, 100% { transform: translateY(0); opacity: 1; }
   50% { transform: translateY(6px); opacity: 0.4; }
+}
+
+/* 笔记本短屏优先露出首屏操作。 */
+@media (max-height: 820px) {
+  .act.act-hero { padding-block: 1.5rem 2rem; }
+  .hero-title { font-size: clamp(2rem, 7.5vh, 3.8rem); margin-bottom: 1rem; }
+  .hero-chapter, .hero-sub-wrap, .hero-typing { margin-bottom: 1rem; }
+  .scroll-hint { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-chapter, .title-line, .hero-sub-wrap, .hero-typing, .scroll-hint {
+    animation: none;
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+  .cursor, .eye, .scroll-hint-dot { animation: none; }
 }
 
 /* 响应式 */

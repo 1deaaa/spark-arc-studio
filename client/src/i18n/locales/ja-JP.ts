@@ -192,6 +192,8 @@ const jaJP = {
     apply: '下書きで最新版を上書き',
   },
   fogHarbor: {
+    startDraft: 'サンプルで創作',
+    openWork: '自分の作品を開く',
     trace: '経路の詳細',
     visit: '{n} 回目',
     wait: '入力待ち',
@@ -2065,7 +2067,7 @@ const jaJP = {
     },
     hero: {
       title: 'あなたの世界を点火する',
-      desc: 'マルチ Agent 脚本ワークフロー。ひとつの火花から世界、キャラクター、脚本を構築します。',
+      desc: '同じ登場人物と世界設定で小説や分岐シナリオを書き、Unity や Godot へ。まずは台詞を一つ変えて、どの分岐に影響するか試せます。',
       start: '創作を開始',
     },
     features: {

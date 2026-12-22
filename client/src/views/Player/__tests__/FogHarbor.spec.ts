@@ -84,3 +84,16 @@ it('每次访问单独记录选择前后状态，回放入口保留已有路径'
   expect(traceRoute(['独自读信', '保守秘密', '收好船票'], 2)).toBeNull();
   expect(inspectTrace([1], exercise.original)).toEqual([]);
 });
+
+it('从首页直接试写，切换到试玩保留草稿且不自动保存', async () => {
+  const view = mount(FogHarbor, {
+    props: { startEditing: true }, global: { stubs: { RouterLink: true } },
+  });
+  await view.get('textarea').setValue('尚未保存的台词');
+  await view.setProps({ startEditing: false });
+  expect(view.find('article').exists()).toBe(true);
+  await view.setProps({ startEditing: true });
+  expect(view.get('textarea').element.value).toBe('尚未保存的台词');
+  expect(localStorage.getItem(storageKey)).toBeNull();
+  view.unmount();
+});
