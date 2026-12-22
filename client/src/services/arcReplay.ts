@@ -107,7 +107,7 @@ export function inspectReplay(scenes: ArcScene[], steps: ReplayStep[]) {
 }
 
 // 只在本机保留路线结构。剪贴板和服务端仍接收原有 ReplayRecord。
-export type LocalReplay = ReplayRecord & { index: number; trace: string };
+export type LocalReplay = ReplayRecord & { index: number; trace: string; retestedFrom?: string };
 
 export function replayTrace(scenes: ArcScene[], run: NonNullable<ReturnType<typeof inspectReplay>>): string {
   const seen = new Map<string, number>();

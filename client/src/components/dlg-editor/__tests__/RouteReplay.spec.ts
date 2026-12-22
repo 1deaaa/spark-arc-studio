@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { useSceneStore } from '../../stores/sceneStore';
 import { useProjectStore } from '../../stores/projectStore';
+import RouteKnowledge from '../RouteKnowledge.vue';
 import RouteReplay from '../RouteReplay.vue';
 
 const api = vi.hoisted(() => ({ fetchStoryFile: vi.fn(), saveStory: vi.fn() }));
@@ -60,6 +61,7 @@ it('回到选择改走分支，跨入口恢复且不会保存正文或执行动�
   await click('routeReplay.title');
   await click('routeReplay.retest');
   expect(view.text()).toContain('routeReplay.changed');
+  expect(view.getComponent(RouteKnowledge).props('retestedFrom')).toBe('');
   expect(store.currentNode?.txt).toBe('出发吗');
   view.unmount();
   api.fetchStoryFile.mockResolvedValue({ content: content.replace('等待', '等到天亮'), revision: 'two' });
@@ -70,12 +72,16 @@ it('回到选择改走分支，跨入口恢复且不会保存正文或执行动�
   expect(view.text()).toContain('fogHarbor.stale');
   await click('routeReplay.retest');
   expect(view.text()).toContain('routeReplay.retested');
+  expect(view.getComponent(RouteKnowledge).props('retestedFrom')).toBe('one');
   expect(store.currentNode?.txt).toBe('等到天亮');
   await click('fogHarbor.previousChoice');
   view.unmount();
   view = open();
   await click('routeReplay.title');
   expect(store.currentNode?.txt).toBe('出发吗');
+  expect(view.getComponent(RouteKnowledge).props('retestedFrom')).toBe('one');
+  await click('出发');
+  expect(view.getComponent(RouteKnowledge).props('retestedFrom')).toBe('');
   expect(api.saveStory).not.toHaveBeenCalled();
   view.unmount();
 });

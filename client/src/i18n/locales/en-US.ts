@@ -182,6 +182,9 @@ const enUS = {
     import: "Import replay",
   },
   routeKnowledge: {
+    recheck: "Review prior notes",
+    recheckTip: "Select a step to read the new line. Fill in the form, verify the note, then add it and run the check again. Exceptions stay with the old draft.",
+    prefill: "Fill in for this line",
     tracked: "Conflicts tracked locally",
     reviewTip: "Replay the same choices in a new revision. Add the requirement and evidence again and check that page before closing.",
     track: "Track across revisions",

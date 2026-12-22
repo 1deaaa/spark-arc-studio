@@ -182,6 +182,9 @@ const zhCN = {
     import: "导入复现信息",
   },
   routeKnowledge: {
+    recheck: "核对上一稿标注",
+    recheckTip: "先点编号查看新台词，再填入表单。核实后添加并重新检查。旧稿例外不会沿用。",
+    prefill: "填入本句表单",
     tracked: "本机跟踪的冲突",
     reviewTip: "在新版复现原选择，重新标注前提和获知依据，再检查对应页。核实证据后可关闭问题。",
     track: "跟踪到下一稿",

@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { useSceneStore } from '../../stores/sceneStore';
 import { useProjectStore } from '../../stores/projectStore';
+import { buildCreativeCacheKey, saveCreativeCache } from '@/utils/creativeLocalCache';
 import RouteKnowledge from '../RouteKnowledge.vue';
 
 const send = vi.hoisted(() => vi.fn());
@@ -104,4 +105,37 @@ it('手动跟踪上一版冲突，只有同一路线的新证据才允许确认�
   expect(history.text()).toContain('信里写着');
   expect(history.text()).toContain('没有听到');
   history.unmount();
+});
+
+it('旧稿仅作逐句参考，例外和其他分支不迁移，确认后才使用新版标注', async () => {
+  const identity = useSceneStore()._currentStoryIdentity()!;
+  const key = buildCreativeCacheKey('route-notes', encodeURIComponent(identity.key), 'one');
+  const note = { character: '南星', fact: '口令', kind: 'denied', address: [0, 1], basis: '独自拆信' };
+  saveCreativeCache(key, [
+    note, { ...note, kind: 'exception', prefix: [null], basis: '梦境' },
+    { ...note, address: [2, 1], basis: '其他路线' },
+  ]);
+  const view = mount(RouteKnowledge, { props: { ...props, revision: 'two', retestedFrom: 'one', index: 0 } });
+  const button = (label: string) => view.findAll('button').find(b => b.text().includes(label))!;
+  expect(view.text()).toContain('独自拆信');
+  expect(view.text()).not.toContain('梦境');
+  expect(view.text()).not.toContain('其他路线');
+  expect(button('routeKnowledge.prefill').attributes('disabled')).toBeDefined();
+  await button('#2').trigger('click');
+  expect(view.emitted('seek')).toEqual([[1]]);
+  await view.setProps({ index: 1 });
+  await button('routeKnowledge.prefill').trigger('click');
+  expect(button('routeKnowledge.run').attributes('disabled')).toBeDefined();
+  expect(send).not.toHaveBeenCalled();
+  const basis = view.findAll('input').find(field => field.element.value === '独自拆信')!;
+  await basis.setValue('南星一直留在岸上');
+  await button('routeKnowledge.add').trigger('click');
+  expect(view.text()).not.toContain('routeKnowledge.prefill');
+  send.mockResolvedValueOnce(Response.json({ revision: 'two', state: 'line', stops: [], conflicts: 0, unknowns: 0 }));
+  await button('routeKnowledge.run').trigger('click');
+  await flushPromises();
+  expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({
+    revision: 'two', notes: [{ ...note, basis: '南星一直留在岸上' }],
+  });
+  view.unmount();
 });

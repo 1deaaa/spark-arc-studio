@@ -30,7 +30,7 @@
         </n-space>
         <template v-if="revision">
           <RouteSandbox :key="revision" @resume="replace" :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
-          <RouteKnowledge :key="revision" :trace="trace" :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
+          <RouteKnowledge :key="revision" :retested-from="retestedFrom" :trace="trace" :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
           <n-space>
             <n-button @click="copy">{{ t('fogHarbor.copy') }}</n-button>
             <n-button @click="importing = !importing">{{ t('routeReplay.import') }}</n-button>
@@ -63,6 +63,7 @@ const scenes = computed(() => Array.isArray(store.scriptData) ? store.scriptData
 const visible = ref(false);
 const revision = ref('');
 const prior = ref<LocalReplay | null>(null);
+const retestedFrom = ref('');
 const steps = ref<ReplayStep[]>([]);
 const index = ref(0);
 const notice = ref('');
@@ -118,12 +119,14 @@ function record(): ReplayRecord {
 
 function persist() {
   if (!revision.value || !run.value) return;
-  const local: LocalReplay = { ...record(), index: index.value, trace: trace.value };
+  const local: LocalReplay = { ...record(), index: index.value, trace: trace.value,
+    retestedFrom: retestedFrom.value || undefined };
   if (!saveCreativeCache(key.value, local)) notice.value = 'fogHarbor.unavailable';
 }
 
-function replace(next: ReplayStep[], at = next.length, message = '') {
+function replace(next: ReplayStep[], at = next.length, message = '', from = '') {
   prior.value = null;
+  retestedFrom.value = from;
   steps.value = next;
   notice.value = message;
   focusStep(at);
@@ -137,7 +140,7 @@ function retest() {
     notice.value = 'routeReplay.changed';
     return;
   }
-  replace(result.steps, result.index, 'routeReplay.retested');
+  replace(result.steps, result.index, 'routeReplay.retested', prior.value.revision);
 }
 
 function reset() { replace([]); }
@@ -152,6 +155,8 @@ function open() {
   if (saved && !loaded) notice.value = 'fogHarbor.stale';
   prior.value = !loaded && saved?.trace && saved.revision !== revision.value ? saved : null;
   steps.value = loaded ?? [];
+  retestedFrom.value = loaded && saved?.trace === trace.value && typeof saved.retestedFrom === 'string'
+    ? saved.retestedFrom : '';
   focusStep(loaded && saved ? replayIndex(saved, loaded.length) : 0);
 }
 

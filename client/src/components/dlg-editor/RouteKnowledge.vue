@@ -25,6 +25,17 @@
           <n-button text @click="forget(issue)">{{ t('routeKnowledge.forget') }}</n-button>
         </section>
       </details>
+      <details v-if="candidates.length">
+        <summary>{{ t('routeKnowledge.recheck') }} · {{ candidates.length }}</summary>
+        <p>{{ t('routeKnowledge.recheckTip') }} · {{ retestedFrom?.slice(0, 10) }}</p>
+        <section v-for="{ step, note } in candidates" :key="noteKey(note)">
+          <n-button text @click="emit('seek', step)">#{{ step + 1 }} · {{ note.character }} · {{ note.fact }}</n-button>
+          <div>{{ t(`routeKnowledge.${note.kind}`) }} · {{ note.basis }}</div>
+          <n-button size="tiny" :disabled="step !== index" @click="prefill(note)">
+            {{ t('routeKnowledge.prefill') }}
+          </n-button>
+        </section>
+      </details>
       <template v-if="cursor">
         <n-input v-model:value="character" :placeholder="t('routeKnowledge.character')" :maxlength="64" />
         <n-input v-model:value="fact" :placeholder="t('routeKnowledge.fact')" :maxlength="128" />
@@ -75,17 +86,48 @@ import { matchesReview, readReviews, resolutionFor, sameFinding, type Review } f
 import { type Evidence, addressOf, diagnoseKnowledge, kinds, noteKey, type KnowledgeNote, type KnowledgePage } from '@/services/routeKnowledge';
 import { buildCreativeCacheKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
 
-const props = defineProps<{ trace?: string; revision: string; steps: ReplayStep[]; index: number; cursors: ReplayCursor[] }>();
+const props = defineProps<{ retestedFrom?: string; trace?: string; revision: string; steps: ReplayStep[]; index: number; cursors: ReplayCursor[] }>();
 const emit = defineEmits<{ seek: [step: number] }>();
 const { t } = useI18n();
 const store = useSceneStore();
 const identity = store._currentStoryIdentity()!;
-const key = buildCreativeCacheKey('route-notes', encodeURIComponent(identity.key), props.revision);
+function noteCache(revision: string) {
+  return buildCreativeCacheKey('route-notes', encodeURIComponent(identity.key), revision);
+}
+function readNotes(revision: string): KnowledgeNote[] {
+  const saved = loadCreativeCache<KnowledgeNote[]>(noteCache(revision));
+  return Array.isArray(saved) ? saved.filter(note =>
+    note && kinds.includes(note.kind) && Array.isArray(note.address) && typeof note.character === 'string' &&
+    typeof note.fact === 'string' && typeof note.basis === 'string') : [];
+}
+const key = noteCache(props.revision);
 const stored = ref(true);
-const saved = loadCreativeCache<KnowledgeNote[]>(key);
-const notes = ref<KnowledgeNote[]>(Array.isArray(saved) ? saved.filter(note =>
-  note && kinds.includes(note.kind) && Array.isArray(note.address) && typeof note.character === 'string' &&
-  typeof note.fact === 'string' && typeof note.basis === 'string') : []);
+const notes = ref(readNotes(props.revision));
+const priorNotes = computed(() => props.retestedFrom && props.retestedFrom !== props.revision
+  ? readNotes(props.retestedFrom) : []);
+const candidates = computed(() => {
+  if (!priorNotes.value.length) return [];
+  const existing = new Set(notes.value.map(noteKey));
+  const visits = new Map<string, number>();
+  props.cursors.forEach((cursor, index) => {
+    const address = JSON.stringify(addressOf(cursor));
+    if (!visits.has(address)) visits.set(address, index);
+  });
+  // 例外只属于原稿的特定访问。其余标注需作者对照新版台词逐一确认。
+  return priorNotes.value.flatMap(note => {
+    const step = visits.get(JSON.stringify(note.address));
+    if (step === undefined || note.kind === 'exception' || note.prefix || existing.has(noteKey(note))) return [];
+    existing.add(noteKey(note));
+    return [{ step, note }];
+  });
+});
+function prefill(note: KnowledgeNote) {
+  character.value = note.character;
+  fact.value = note.fact;
+  kind.value = note.kind;
+  basis.value = note.basis;
+}
+
 const character = ref('');
 const fact = ref('');
 const basis = ref('');
