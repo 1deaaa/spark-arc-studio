@@ -83,3 +83,19 @@ describe('useStoryFileOptions', () => {
     ]);
   });
 });
+
+it('服务端确认的分卷、嵌套目录和章内顺序在分组与扁平选择器中一致', () => {
+  setActivePinia(createPinia());
+  const files = useFileStore();
+  files.confirmedTree = { owner: '1', project: '雾港', format: 'novel' };
+  files.fileTree = [
+    folder('卷二', [
+      folder('外传', [story('雨', '卷二/外传/雨.md')]),
+      story('灯', '卷二/灯.md', 2), story('风', '卷二/风.md', 1),
+    ]),
+    folder('卷一', [story('雨', '卷一/雨.md')]),
+  ];
+  const { flatOptions, groupedOptions } = useStoryFileOptions(() => '根目录');
+  expect(flatOptions.value.map(item => item.value)).toEqual(['卷二/外传/雨.md', '卷二/灯.md', '卷二/风.md', '卷一/雨.md']);
+  expect(groupedOptions.value.flatMap(row => 'children' in row ? row.children : [row])).toEqual(flatOptions.value);
+});

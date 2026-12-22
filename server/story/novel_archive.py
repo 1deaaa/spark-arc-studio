@@ -10,7 +10,7 @@ from typing import BinaryIO, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from core.utils import get_project_stories_path
-from story.file_naming import story_sort_key
+from story.reading_order import ReadingOrder
 from story.manuscript import MAX_BYTES, Layout, Preview, plan
 
 MAX_TOTAL = 128 * 1024 * 1024
@@ -71,7 +71,7 @@ def _raise_io(error: OSError):
     raise error
 
 
-def _files(root: Path) -> dict[str, os.stat_result]:
+def _files(root: Path, order: ReadingOrder) -> dict[str, os.stat_result]:
     if not root.is_dir() or root.resolve() != root.absolute():
         raise LookupError("小说目录不存在")
     chapters, originals = [], []
@@ -82,7 +82,7 @@ def _files(root: Path) -> dict[str, os.stat_result]:
                         if not name.startswith(".") and name.lower().endswith(".md"))
         if ".import.json" in files or ".original.bin" in files:
             originals.extend((relative / leaf).as_posix() for leaf in (".import.json", ".original.bin"))
-    paths = sorted(chapters, key=lambda name: (story_sort_key(name), name.lower(), name)) + originals
+    paths = sorted(chapters, key=order.manuscript) + originals
     if not paths:
         raise LookupError("没有可归档的小说")
     if len(paths) > MAX_ENTRIES:
@@ -111,8 +111,8 @@ def _signature(files):
             for key, info in files.items()]
 
 
-def _write(root: Path, output: BinaryIO):
-    files = _files(root)
+def _write(root: Path, output: BinaryIO, user: str, project: str):
+    files = _files(root, ReadingOrder(user, project))
     manifest = Manifest(format=FORMAT, chapters=[], sources=[])
     remaining = MAX_TOTAL
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_STORED) as archive:
@@ -140,7 +140,7 @@ def _write(root: Path, output: BinaryIO):
         if len(payload) > MAX_MANIFEST:
             raise ValueError("存档清单过大")
         archive.writestr("manifest.json", payload)
-    if _signature(files) != _signature(_files(root)):
+    if _signature(files) != _signature(_files(root, ReadingOrder(user, project))):
         raise ArchiveConflict
 
 
@@ -148,7 +148,7 @@ def create_archive(user_id: str, project: str) -> BinaryIO:
     root = Path(get_project_stories_path(user_id, project))
     output = tempfile.SpooledTemporaryFile(max_size=4 * 1024 * 1024)
     try:
-        _write(root, output)
+        _write(root, output, user_id, project)
         verify_archive(output)
         output.seek(0)
         return output

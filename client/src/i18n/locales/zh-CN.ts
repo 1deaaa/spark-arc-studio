@@ -224,6 +224,7 @@ const zhCN = {
     committed: '已核对提交，新名称已保留。',
   },
   storyRename: {
+    treeUnavailable: "无法核对作品目录，请刷新重试。若仍失败，请检查项目排序清单。",
     title: '稿件改名',
     name: '给「{name}」输入新名称',
     check: '请核对草稿、目录和同名文件。若改名已经完成，请重新打开新文件。',

@@ -154,6 +154,7 @@ export const useFileStore = defineStore('file', {
           return;
         }
 
+        if (!Array.isArray(files)) throw new Error('目录响应格式错误');
         this.confirmedTree = { owner, project: projectName, format: normalizedFormat };
         this.recovery = null;
 
@@ -180,6 +181,7 @@ export const useFileStore = defineStore('file', {
           this.clearSelection();
           return;
         }
+        bus.emit('toast', { type: 'error', message: i18n.global.t('storyRename.treeUnavailable') });
         console.error('加载文件树失败:', error);
       }
     },

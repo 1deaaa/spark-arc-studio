@@ -99,10 +99,6 @@ function compareStoryNodes(left: StoryFileTreeNode, right: StoryFileTreeNode): n
     return naturalCollator.compare(left.path || left.name || '', right.path || right.name || '');
 }
 
-function sortedStoryNodes(list: StoryFileTreeNode[] = []): StoryFileTreeNode[] {
-    return [...list].sort(compareStoryNodes);
-}
-
 /**
  * 剧本文件下拉选项（移动端创作页 / 蓝图页共用）
  *
@@ -114,6 +110,10 @@ function sortedStoryNodes(list: StoryFileTreeNode[] = []): StoryFileTreeNode[] {
  */
 export function useStoryFileOptions(rootGroupLabel: Ref<string> | (() => string)) {
     const fileStore = useFileStore();
+
+    // 已确认的目录包含作者手工顺序。旧缓存和离线构造的目录才需要自然序兜底。
+    const sortedStoryNodes = (list: StoryFileTreeNode[] = []) =>
+        fileStore.confirmedTree ? list : [...list].sort(compareStoryNodes);
 
     const resolveRootLabel = () =>
         typeof rootGroupLabel === 'function' ? rootGroupLabel() : rootGroupLabel.value;
@@ -149,6 +149,7 @@ export function useStoryFileOptions(rootGroupLabel: Ref<string> | (() => string)
             sortedStoryNodes(list).forEach(item => {
                 if (item.type === 'folder' && Array.isArray(item.children)) {
                     const folderLabel = item.name || resolveRootLabel();
+                    walkFolder(item.children, false);
                     const children = sortedStoryNodes(item.children)
                         .filter(child => child.type === 'story')
                         .map(toOption);
@@ -160,7 +161,6 @@ export function useStoryFileOptions(rootGroupLabel: Ref<string> | (() => string)
                             children,
                         });
                     }
-                    walkFolder(item.children, false);
                 } else if (isRootLevel && item.type === 'story') {
                     rootChildren.push(toOption(item));
                 }

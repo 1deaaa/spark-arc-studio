@@ -89,3 +89,54 @@ def test_concurrent_edit_stops_export(book, monkeypatch):
     monkeypatch.setattr(novel_archive, "_read", read_then_edit)
     with pytest.raises(ArchiveConflict):
         create_archive("1", "demo")
+
+
+def test_two_imported_volumes_keep_author_order_on_reopen_search_and_export(book):
+    import asyncio
+
+    from story.file_naming import parse_story_filename, set_story_order
+    from story.routes_files import get_story_files
+    from story.work_search import search_manuscripts
+
+    raw = BOOK.replace("重逢", "重逢 · 次卷").encode("utf-8-sig")
+    args = ("1", "demo", raw, ".md", Layout(starts=[1, 6, 8, 10]))
+    preview = import_manuscript(*args)
+    import_manuscript(*args, approval=preview.approval)
+    root = book.parent
+    order = str(root.parent / "stories_order.json")
+    second = root / preview.folder
+    folders = [second.name, book.name]
+    set_story_order(str(root), order, "", folders)
+    names = [parse_story_filename(item.name)["display_name"] for item in sorted(second.glob("*.md"))]
+    names[1], names[2] = names[2], names[1]
+    set_story_order(str(root), order, second.name, names)
+
+    tree = asyncio.run(get_story_files("demo", "novel", {"user_id": "1"}))
+    assert [item["name"] for item in tree] == folders
+    assert [item["name"] for item in tree[0]["children"]] == names
+    hits = search_manuscripts("1", "demo", query="重逢", scope="novel", cursor="0:0", limit=10)
+    assert [hit.display_path for hit in hits.items] == [
+        chapter["path"] for folder in tree for chapter in folder["children"] if "重逢" in chapter["name"]
+    ]
+    assert len(hits.items) == 4
+    with create_archive("1", "demo") as stream, zipfile.ZipFile(stream) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        assert [entry["path"].split("/")[0] for entry in manifest["chapters"]] == [
+            second.name, second.name, second.name, second.name, book.name, book.name, book.name, book.name,
+        ]
+        assert archive.read("chapters/00002.md") == "第一章 重逢 · 次卷\r\n乙\r\n".encode()
+        assert archive.read("chapters/00003.md") == "第一章 重逢 · 次卷\r\n甲\r\n".encode()
+        assert {archive.read(f"originals/{i:05d}." + entry["suffix"].lstrip("."))
+                for i, entry in enumerate(manifest["sources"], 1)} == {raw, BOOK.encode("utf-16")}
+
+
+def test_broken_volume_order_is_not_an_empty_book(book):
+    import asyncio
+    from story.routes_files import get_story_files
+
+    (book.parent.parent / "stories_order.json").write_text('{"":{}}', encoding="utf-8")
+    result = asyncio.run(get_story_files("demo", "novel", {"user_id": "1"}))
+    assert result.status_code == 503
+    assert json.loads(result.body)["error"] == "order_unavailable"
+    with pytest.raises(ValueError):
+        create_archive("1", "demo")

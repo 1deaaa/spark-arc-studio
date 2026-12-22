@@ -5,7 +5,7 @@ import re
 import shutil
 import uuid
 from contextlib import contextmanager
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any, Dict, Optional, Tuple
 
 
@@ -455,6 +455,7 @@ def list_story_files(
     stories_path: str,
     *,
     file_format: str | None = None,
+    sort_key: Callable[[str], tuple] = story_sort_key,
 ) -> list[tuple[str, str, Optional[Dict[str, Any]]]]:
     """递归列出作品正文文件，返回相对路径、绝对路径和文件名元数据。"""
     if not os.path.isdir(stories_path):
@@ -473,7 +474,7 @@ def list_story_files(
             abs_path = os.path.join(root, filename)
             rel_path = os.path.relpath(abs_path, stories_path).replace(os.sep, "/")
             parsed = parse_story_filename(filename)
-            entries.append((story_sort_key(rel_path), rel_path, abs_path, parsed))
+            entries.append((sort_key(rel_path), rel_path, abs_path, parsed))
 
     entries.sort(key=lambda item: (item[0], item[1].lower()))
     return [(rel_path, abs_path, parsed) for _, rel_path, abs_path, parsed in entries]

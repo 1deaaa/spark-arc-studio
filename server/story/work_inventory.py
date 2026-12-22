@@ -27,13 +27,16 @@ def inventory(user_id: str, project: str, *, offset: int, limit: int) -> Invento
     from core.project_settings import get_workspace_mode
     from core.utils import get_project_stories_path
     from story.file_naming import list_story_files
+    from story.reading_order import ReadingOrder
 
     root = Path(get_project_stories_path(user_id, project))
     if root.resolve() != root.absolute():
         raise PermissionError("作品目录不可用")
     entries = []
     counts = {"novel": 0, "arc": 0}
-    for relative, absolute, meta in list_story_files(str(root)):
+    order = ReadingOrder(user_id, project)
+    files = list_story_files(str(root), sort_key=order.manuscript)
+    for relative, absolute, meta in files:
         path = Path(absolute)
         if not meta or any(part.startswith(".") for part in relative.split("/")):
             continue

@@ -22,13 +22,13 @@ from story.work_search import SearchInput, SearchPage, search_manuscripts
 from story.arc_replay import Recording, ReplayReport, replay_manuscript
 from story.arc_compatibility import first_arc_issue
 from story.arc_parser import serialize_to_arc
+from story.reading_order import ReadingOrder
 from story.file_naming import (
     StoryRenameConflictError,
     build_display_story_path,
     build_story_filename,
     set_story_order,
     next_story_order,
-    parse_chapter_identity_from_title,
     parse_story_filename,
     rebuild_story_filename,
     resolve_story_file_path,
@@ -138,65 +138,10 @@ async def get_story_files(
         if blocked := _recovery_required(stories_path):
             return blocked
 
-        order_file = os.path.join(get_project_path(user_id, project_name), 'stories_order.json')
-        order_map = {}
-        if os.path.exists(order_file):
-            try:
-                with open(order_file, 'r', encoding='utf-8') as f:
-                    order_map = json.load(f) or {}
-            except Exception:
-                order_map = {}
-
-        def _extract_chapter_num(folder_name: str) -> int:
-            """从文件夹名中提取章节号，支持多种格式：
-            - '一 · 开端' -> 1, '二 · 相遇' -> 2（中文数字）
-            - '第1章_开端' -> 1, '第02章_相遇' -> 2（第X章格式）
-            - '01_开端' -> 1（纯数字开头）
-            """
-            # 统一解析器覆盖完整中文章号；后续逻辑仅保留历史宽松命名兼容。
-            chapter_num = parse_chapter_identity_from_title(folder_name)
-            if chapter_num is not None:
-                return chapter_num
-
-            import re
-            # 中文数字映射
-            cn_num_map = {
-                '一': 1, '二': 2, '三': 3, '四': 4, '五': 5,
-                '六': 6, '七': 7, '八': 8, '九': 9, '十': 10,
-                '十一': 11, '十二': 12, '十三': 13, '十四': 14, '十五': 15,
-                '十六': 16, '十七': 17, '十八': 18, '十九': 19, '二十': 20,
-            }
-            # 匹配「中文数字 · 标题」格式，如「一 · 开端」
-            match = re.match(r'^([一二三四五六七八九十]+)\s*[·•]\s*', folder_name)
-            if match:
-                cn_num = match.group(1)
-                if cn_num in cn_num_map:
-                    return cn_num_map[cn_num]
-            # 匹配 "第X章" 或 "第XX章" 格式
-            match = re.search(r'第(\d+)章', folder_name)
-            if match:
-                return int(match.group(1))
-            # 匹配纯数字开头的格式，如 "01_开端"
-            match = re.match(r'^(\d+)', folder_name)
-            if match:
-                return int(match.group(1))
-            return 999999  # 无法识别的放最后
-
-        def reorder_by_user_order(items_list, dir_rel_path):
-            order = order_map.get(dir_rel_path.replace(os.sep, '/'), order_map.get(dir_rel_path or ''))
-            if not order or not isinstance(order, list):
-                # 没有用户自定义顺序时，按章节号排序文件夹
-                def default_key_fn(entry):
-                    if entry.get('type') == 'folder':
-                        return (_extract_chapter_num(entry.get('name', '')), entry.get('name', '').lower())
-                    return (999999, entry.get('name', '').lower())
-                return sorted(items_list, key=default_key_fn)
-            index_map = {name: idx for idx, name in enumerate(order)}
-            def key_fn(entry):
-                name = entry.get('name', '')
-                return (0 if name in index_map else 1, index_map.get(name, 0))
-            return sorted(items_list, key=key_fn)
-
+        try:
+            reading_order = ReadingOrder(user_id, project_name)
+        except (OSError, ValueError):
+            return JSONResponse(status_code=503, content={"error": "order_unavailable"})
         normalized_filter = (format or '').strip().lower()
         if normalized_filter not in {'arc', 'novel'}:
             normalized_filter = ''
@@ -250,7 +195,8 @@ async def get_story_files(
                         'sortKey': story_sort_key(os.path.join(relative_path, item) if relative_path else item),
                     })
 
-            folders_sorted = reorder_by_user_order(folders, relative_path)
+            parent = relative_path.replace(os.sep, '/')
+            folders_sorted = sorted(folders, key=lambda item: reading_order.folder(parent, item['name']))
             files_sorted = sorted(files, key=lambda entry: entry.get('sortKey') or story_sort_key(entry.get('filename', '')))
             return folders_sorted + files_sorted
 

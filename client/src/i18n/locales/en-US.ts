@@ -224,6 +224,7 @@ const enUS = {
     committed: 'Rename verified. New names retained.',
   },
   storyRename: {
+    treeUnavailable: "Could not verify the file list. Refresh and try again. If this persists, check the project order file.",
     title: 'Rename',
     name: 'Enter a new name for “{name}”',
     check: 'Check your draft, folder and any name conflicts. If the rename succeeded, reopen the renamed file.',
