@@ -255,8 +255,9 @@ def begin_auto_write_run(
     total_chapters: int = 0,
     total_scenes: int = 0,
     from_director: bool = False,
+    run_id: str | None = None,
 ) -> Dict[str, Any]:
-    run_id = str(uuid.uuid4())
+    run_id = run_id or str(uuid.uuid4())
     return save_auto_write_state(
         user_id,
         project_name,

@@ -327,6 +327,7 @@ def trigger_auto_write(
 
     side_band_meta = json.dumps(
         {
+            "runId": start_result.entry.run_id,
             "project_name": project_name,
             "start_chapter_index": start_chapter_index,
             "start_scene_index": start_scene_index,

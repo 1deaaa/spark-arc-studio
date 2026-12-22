@@ -67,11 +67,13 @@ def test_auto_write_completed_task_can_restart_and_replay_progress(monkeypatch) 
     ]
     assert [item["status"] for item in payloads] == ["started", "complete"]
     assert [item["streamSeq"] for item in payloads] == [1, 2]
+    assert {item["runId"] for item in payloads} == {first.entry.run_id}
 
     restarted = _start(service, "u-auto-3", "可重启项目")
     restarted.entry.thread.join(timeout=2)
     assert restarted.started is True
     assert restarted.entry is not first.entry
+    assert restarted.entry.run_id != first.entry.run_id
 
 
 def test_auto_write_start_fails_cleanly_before_runner_registration(monkeypatch) -> None:
@@ -114,5 +116,28 @@ def test_unhandled_runner_failure_persists_error_and_replays_terminal_event(monk
 
     assert started.entry.done is True
     assert state_updates[-1]["status"] == "error"
+    assert state_updates[-1]["runId"] == started.entry.run_id
     assert "模型调用被迫停止" in state_updates[-1]["lastError"]
     assert [item["status"] for item in payloads] == ["started", "error"]
+
+
+def test_runner_receives_same_id_as_persisted_state(tmp_path, monkeypatch):
+    from agents import auto_write_service as service
+    from agents.auto_write_state import begin_auto_write_run
+    from core.utils import ensure_project_directory
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    ensure_project_directory("7", "sample")
+
+    async def runner(**kwargs):
+        begin_auto_write_run(
+            kwargs["user_id"], kwargs["project_name"], mode=kwargs["mode"],
+            start_chapter_index=0, export_format="arc", run_id=kwargs["run_id"],
+        )
+        yield 'data: {"status":"started"}\n\n'
+
+    monkeypatch.setattr(service, "_AUTO_WRITE_RUNNER", runner)
+    result = _start(service, "7", "sample")
+    result.entry.thread.join(timeout=3)
+    state = service.load_auto_write_status("7", "sample")
+    assert state["runId"] == result.entry.run_id and state["status"] == "running"

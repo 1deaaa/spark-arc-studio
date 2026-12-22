@@ -187,6 +187,7 @@ async def generate_script_stream(
     from_director: bool = False,
     stop_event: threading.Event | None = None,
     prewrite_tool_callback: Callable[[Dict[str, Any]], None] | None = None,
+    run_id: str | None = None,
 ):
     """
     Generator function for SSE streaming of script generation progress.
@@ -223,6 +224,7 @@ async def generate_script_stream(
         total_chapters=len(chapter_nodes),
         total_scenes=total_scenes_count,
         from_director=from_director,
+        run_id=run_id,
     )
 
     def update_state(status: str, **extra: Any) -> Dict[str, Any]:
@@ -1018,7 +1020,7 @@ async def auto_write_start(
     if not result.started:
         return {"success": False, "error": result.error}
 
-    return {"success": True, "export_format": export_format}
+    return {"success": True, "export_format": export_format, "runId": result.entry.run_id}
 
 
 @auto_write_router.get("/api/outline/{project_name}/auto-write-progress-stream")

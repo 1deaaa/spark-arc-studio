@@ -42,6 +42,29 @@ describe('directorAutoWriteStore SSE 恢复契约', () => {
     vi.unstubAllGlobals();
   });
 
+  it('旧任务的终态、重复帧和重复启动通知不会污染新任务', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(async () => Response.json({
+      runId: 'old', status: 'complete', streamingPreview: '旧稿',
+    }));
+    const streamFetch = vi.fn().mockResolvedValueOnce(sseResponse([
+      { runId: 'old', status: 'complete', streamSeq: 99 },
+      { runId: 'next', status: 'streaming', streamSeq: 2, preview: '新稿' },
+      { runId: 'next', status: 'error', streamSeq: 2 },
+    ])).mockResolvedValueOnce(sseResponse([{ runId: 'next', status: 'complete', streamSeq: 3 }]));
+    vi.stubGlobal('fetch', streamFetch);
+    const store = useDirectorAutoWriteStore();
+    const start = { project_name: '双轮', runId: 'next', start_chapter_index: 0,
+      mode: 'continuous_write', export_format: 'arc', total_chapters: 1, total_scenes: 2 };
+    store.onDirectorStarted(start);
+    await flushAsyncWork();
+    store.onDirectorStarted(start);
+    expect(store.tasks['双轮'].snapshot).toMatchObject({ runId: 'next', status: 'running', streamingPreview: '新稿' });
+    await vi.advanceTimersByTimeAsync(750);
+    await flushAsyncWork();
+    expect(streamFetch.mock.calls[1][0]).toContain('afterSeq=2');
+    expect(store.tasks['双轮'].snapshot.status).toBe('complete');
+  });
+
   it('断线后携带最后 streamSeq 自动续接，终态不再重连', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({
       success: true,

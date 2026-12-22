@@ -4,6 +4,8 @@ from copy import deepcopy
 from typing import Any, Dict, List, Tuple
 import time
 
+from agents.task_delivery import TaskDelivery
+
 
 def _extract_visible_text(delta) -> str:
     if isinstance(delta, str):
@@ -579,6 +581,7 @@ class ChatStreamAccumulator:
     """Single source of truth for one running chat assistant reply."""
 
     def __init__(self, *, channel: str, task_id: str = "") -> None:
+        self.delivery = TaskDelivery()
         self.channel = channel
         self.task_id = task_id
         self.started_at = time.time()
@@ -612,6 +615,7 @@ class ChatStreamAccumulator:
         if seq is not None:
             self.last_seq = max(self.last_seq, int(seq))
 
+        self.delivery.observe(delta, self.last_seq)
         _collect_tool_trace_from_event(self.tool_trace_map, delta, now_ts=now_ts)
         _collect_segment_from_event(self.segments, self._seg_invocation_counter, delta, now_ts=now_ts)
         context_window_stats = _extract_context_window_stats_from_event(delta)
@@ -648,6 +652,7 @@ class ChatStreamAccumulator:
             segments=deepcopy(self.segments),
             stream_status=stream_status,
         )
+        metadata["delivery"] = self.delivery.report(stream_status, answered=bool(self.content))
         metadata["stream_seq"] = self.last_seq
         if self.task_id:
             metadata["task_id"] = self.task_id

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
+import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict
 
@@ -21,6 +22,7 @@ AutoWriteTaskKey = tuple[str, str]
 class AutoWriteTaskEntry:
     user_id: str
     project_name: str
+    run_id: str = field(default_factory=lambda: str(uuid.uuid4()), init=False)
     stop_event: threading.Event = field(default_factory=threading.Event)
     events: list[tuple[int, str]] = field(default_factory=list)
     next_seq: int = 1
@@ -156,6 +158,7 @@ def _run_auto_write(
     async def _drain() -> None:
         try:
             async for event in runner(
+                run_id=entry.run_id,
                 user_id=entry.user_id,
                 project_name=entry.project_name,
                 outline=outline,
@@ -183,6 +186,7 @@ def _run_auto_write(
             patch_auto_write_state(
                 entry.user_id,
                 entry.project_name,
+                runId=entry.run_id,
                 status="error",
                 phase="",
                 phaseEvent="failed",
@@ -268,14 +272,14 @@ async def observe_auto_write_progress(user_id: str, project_name: str, after_seq
         if events:
             for seq, event in events:
                 cursor = seq
-                yield _with_stream_seq(event, seq)
+                yield _with_stream_seq(event, seq, entry.run_id)
             continue
         if done:
             return
         yield ": heartbeat\n\n"
 
 
-def _with_stream_seq(event: str, seq: int) -> str:
+def _with_stream_seq(event: str, seq: int, run_id: str) -> str:
     """给标准单帧 SSE 数据补充可恢复游标。"""
     data_lines = [line[5:].lstrip() for line in event.splitlines() if line.startswith("data:")]
     if not data_lines:
@@ -286,6 +290,7 @@ def _with_stream_seq(event: str, seq: int) -> str:
         return event
     if not isinstance(payload, dict):
         return event
+    payload["runId"] = run_id
     payload["streamSeq"] = seq
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 

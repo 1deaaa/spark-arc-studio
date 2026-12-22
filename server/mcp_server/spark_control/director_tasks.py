@@ -152,7 +152,7 @@ class DirectorTaskEntry:
     def result_payload(self) -> dict[str, Any]:
         with self.lock:
             metadata = self.accumulator.build_metadata(stream_status=self.status)
-            changed_artifacts = _collect_changed_artifacts(self.event_log)
+            changed_artifacts = self.accumulator.delivery.changed_artifacts()
             return {
                 "task_id": self.task_id,
                 "project_name": self.project_name,
@@ -160,6 +160,7 @@ class DirectorTaskEntry:
                 "user_summary": self.accumulator.content,
                 "operator_summary": self.summary,
                 "changed_artifacts": changed_artifacts,
+                "delivery": metadata["delivery"],
                 "tool_calls": metadata.get("tool_traces", []),
                 "warnings": _collect_warnings(self.event_log, self.error_message),
                 "last_seq": self.next_seq,
@@ -294,7 +295,6 @@ def _run_task(entry: DirectorTaskEntry) -> None:
             return
         ensure_query_context(entry.user_id, entry.project_name)
         director = create_agent_instance("agent_director", entry.user_id, entry.project_name)
-        background_started = False
         for event in director.chat_stream(
             user_message=_build_director_instruction(entry),
             history=None,
@@ -306,20 +306,18 @@ def _run_task(entry: DirectorTaskEntry) -> None:
                 if event.get("event") == "error":
                     entry.append_event(event, terminal="error")
                     return
-                if event.get("event") == "director_auto_write_started":
-                    background_started = True
             if entry.append_event(event) is None:
                 return
 
         if entry.stop_event.is_set():
             entry.append_event({"event": "task_cancelled"}, terminal="cancelled")
-        elif background_started:
+        elif entry.accumulator.delivery.handed_off:
             entry.append_event({
                 "event": "task_done",
                 "phase": "background_auto_write_started",
                 "message": "已启动后台自动写作，请单独查看写作进度。",
             }, terminal="completed")
-        elif entry.accumulator.content.strip() or _collect_changed_artifacts(entry.event_log):
+        elif entry.accumulator.content.strip() or entry.accumulator.delivery.has_writes:
             entry.append_event({"event": "task_done"}, terminal="completed")
         else:
             entry.append_event({"event": "error", "data": "导演未返回有效结果。"}, terminal="error")
@@ -487,34 +485,6 @@ def _ensure_user_tasks_loaded(user_id: str) -> None:
             "message": "服务重启，导演任务已中断。",
             "data": "服务重启导致运行中的导演任务中断。",
         }, terminal="error")
-
-
-def _collect_changed_artifacts(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    from agents.tools.registry import CONTENT_WRITE_TOOL_NAMES
-
-    artifacts: list[dict[str, Any]] = []
-    seen: set[tuple[str, str]] = set()
-    for event in events:
-        if str(event.get("event") or "") != "tool_exec_finished":
-            continue
-        if event.get("tool_name") not in CONTENT_WRITE_TOOL_NAMES:
-            continue
-        scope = str(event.get("ui_scope") or "").strip()
-        target = str(event.get("ui_target") or "").strip()
-        refresh_events = event.get("ui_refresh_events") or []
-        if not scope and not refresh_events:
-            continue
-        key = (scope, target)
-        if key in seen:
-            continue
-        seen.add(key)
-        artifacts.append({
-            "scope": scope,
-            "target": target,
-            "refresh_events": list(refresh_events) if isinstance(refresh_events, list) else [],
-            "tool_name": event.get("tool_name", ""),
-        })
-    return artifacts
 
 
 def _collect_warnings(events: list[dict[str, Any]], error_message: str = "") -> list[str]:

@@ -184,3 +184,23 @@ def test_tool_details_are_retained_in_trace_segment_and_snapshot() -> None:
     assert trace["tool_error"] == "参数校验失败"
     assert segment["tool_input"]["task_description"] == "找灵感"
     assert segment["tool_error"] == "参数校验失败"
+
+
+def test_delivery_survives_retry_and_records_only_finished_write_tools():
+    from agents.tools.stream_events import build_tool_stream_event
+
+    stream = ChatStreamAccumulator(channel="chat", task_id="parent")
+    stream.append_event(build_tool_stream_event("tool_exec_started", "patch_outline"), seq=1)
+    stream.append_event(build_tool_stream_event("tool_exec_failed", "patch_outline"), seq=2)
+    stream.append_event(build_tool_stream_event("tool_exec_finished", "read_chapter_outline_raw"), seq=3)
+    assert stream.build_metadata()["delivery"]["writes"] == []
+    stream.append_event(build_tool_stream_event("tool_exec_finished", "patch_outline"), seq=4)
+    stream.append_event({"event": "director_auto_write_started", "runId": "child"}, seq=5)
+    stream.reset_for_retry()
+    snapshot = stream.build_snapshot(status="cancelled")
+    receipt = snapshot["metadata"]["delivery"]
+    assert receipt["kind"] == "partial"
+    assert receipt["writes"][0]["first_seq"] == 4
+    assert receipt["children"] == [{"kind": "auto_write", "runId": "child", "seq": 5}]
+    receipt["writes"].clear()
+    assert stream.build_metadata(stream_status="error")["delivery"]["writes"]

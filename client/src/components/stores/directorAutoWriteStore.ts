@@ -31,6 +31,7 @@ export type AutoWriteStatus =
   | 'error';
 
 export interface AutoWriteSnapshot {
+  runId?: string;
   status: AutoWriteStatus;
   mode: string;
   exportFormat: string;
@@ -143,54 +144,14 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
   // 内部：轮询
   // ──────────────────────────────────────────────
 
-  async function _pollSnapshot(projectName: string): Promise<void> {
-    try {
-      const res = await fetchWithAuth(
-        `/api/outline/${encodeURIComponent(projectName)}/auto-write-state`,
-      );
-      if (!res.ok) return;
-      const data = await res.json();
-      if (tasks.value[projectName]) {
-        // 启动宽限期 + running 不降级保护：
-        // 导演刚触发后，后端后台线程落盘 running 状态存在延迟，此时轮询可能返回 idle。
-        // 若放任 idle 覆盖前端乐观设置的 running，遮罩会瞬间消失（"需要切换项目才弹出"的根因）。
-        // 对策：宽限期内或 local 仍为 running 而 remote 为 idle 时，保留 local 的 running 状态，
-        //       仅合并非 status 字段；待后端真正进入 running/complete/error 后再正常同步。
-        const localStatus = tasks.value[projectName].snapshot.status;
-        const remoteStatus = data?.status;
-        const startedAt = directorStartedAtMap[projectName] || 0;
-        const inGrace = startedAt > 0 && (Date.now() - startedAt) < DIRECTOR_STARTUP_GRACE_MS;
-        if (
-          (inGrace || localStatus === 'running')
-          && remoteStatus === 'idle'
-        ) {
-          const { status: _dropped, ...safeData } = data;
-          tasks.value[projectName].snapshot = {
-            ...tasks.value[projectName].snapshot,
-            ...safeData,
-          };
-        } else {
-          tasks.value[projectName].snapshot = {
-            ...tasks.value[projectName].snapshot,
-            ...data,
-          };
-          // 后端已进入非 idle 的稳定态，清除宽限期标记
-          if (remoteStatus && remoteStatus !== 'idle' && remoteStatus !== 'running') {
-            delete directorStartedAtMap[projectName];
-          }
-        }
-        tasks.value[projectName].lastPolledAt = Date.now();
-      }
-    } catch {
-      // 网络错误静默忽略，不中断轮询
-    }
-  }
+  // 启动通知可能先于后台线程落盘。按运行编号隔离上一次任务的终态和游标。
+  const latestSnapshot = new Map<string, symbol>();
 
   function _startPolling(): void {
     if (pollTimer !== null) return;
     pollTimer = setInterval(() => {
       for (const proj of activeProjects.value) {
-        _pollSnapshot(proj);
+        refreshSnapshot(proj);
       }
       // 若没有活跃任务，停止轮询
       if (activeProjects.value.length === 0) {
@@ -216,6 +177,7 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
    */
   function onDirectorStarted(payload: {
     project_name: string;
+    runId?: string;
     start_chapter_index: number;
     start_scene_index?: number;
     mode: string;
@@ -225,6 +187,8 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
     total_scenes: number;
   }): void {
     const { project_name, mode, export_format, auto_review, total_chapters, total_scenes } = payload;
+    if (payload.runId && tasks.value[project_name]?.snapshot.runId === payload.runId) return;
+    _disconnectProgressSSE(project_name);
     tasks.value[project_name] = {
       projectName: project_name,
       fromDirector: true,
@@ -232,6 +196,7 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
       sseConnected: false,
       snapshot: {
         status: 'running',
+        runId: payload.runId,
         mode,
         exportFormat: export_format,
         currentChapterIndex: null,
@@ -268,7 +233,7 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
     directorStartedAtMap[project_name] = Date.now();
     _sseAfterSeq[project_name] = 0;
     // 立即拉一次最新状态
-    _pollSnapshot(project_name);
+    refreshSnapshot(project_name);
     _connectProgressSSE(project_name);
     _startPolling();
   }
@@ -278,13 +243,30 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
    * 如果 Store 里不存在但服务器正在运行/暂停，会予以恢复重建。
    */
   async function refreshSnapshot(projectName: string): Promise<void> {
+    const request = Symbol();
+    latestSnapshot.set(projectName, request);
+    const requested = tasks.value[projectName];
+    const initialStatus = requested?.snapshot.status;
     try {
       const res = await fetchWithAuth(
         `/api/outline/${encodeURIComponent(projectName)}/auto-write-state`,
       );
       if (!res.ok) return;
       const data = await res.json();
-      
+      if (latestSnapshot.get(projectName) !== request || requested !== tasks.value[projectName]) return;
+      if (requested && initialStatus !== requested.snapshot.status) return;
+      const current = requested?.snapshot;
+      if (current?.runId && data.runId && current.runId !== data.runId) {
+        const startedAt = directorStartedAtMap[projectName];
+        if (startedAt && Date.now() - startedAt < DIRECTOR_STARTUP_GRACE_MS) return;
+        _disconnectProgressSSE(projectName);
+        delete tasks.value[projectName];
+        delete _sseAfterSeq[projectName];
+        delete directorStartedAtMap[projectName];
+      } else if (current?.runId && !data.runId) {
+        return;
+      }
+
       // 如果 Store 里没有该项目记录
       if (!tasks.value[projectName]) {
         // idle 状态且毫无痕迹时静默，不予打扰
@@ -329,9 +311,6 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
           }
         };
 
-        if (data.status === 'running') {
-          _connectProgressSSE(projectName);
-        }
       } else {
         // 已有记录正常更新（同样施加 running 不降级保护，避免切换项目回来时被旧 idle 覆盖）
         const localStatus = tasks.value[projectName].snapshot.status;
@@ -366,7 +345,7 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
       if (activeProjects.value.length > 0) {
         _startPolling();
       }
-      if (data.status === 'running' && tasks.value[projectName] && !tasks.value[projectName].sseConnected) {
+      if (data.status === 'running' && tasks.value[projectName] && !_sseControllers[projectName] && !_sseReconnectTimers[projectName]) {
         _connectProgressSSE(projectName);
       }
     } catch {
@@ -394,6 +373,7 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
    */
   async function dismissTask(projectName: string): Promise<void> {
     _disconnectProgressSSE(projectName);
+    latestSnapshot.delete(projectName);
     delete directorStartedAtMap[projectName];
     delete _sseAfterSeq[projectName];
     delete tasks.value[projectName];
@@ -463,7 +443,7 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
     const startSceneIndex = config.startSceneIndex ?? 0;
     const autoReview = config.autoReview === true;
     let exportFormat = 'arc';
-    _sseAfterSeq[projectName] = 0;
+    let runId: string | undefined;
 
     try {
       const res = await fetchWithAuth(
@@ -483,12 +463,16 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
       if (!data.success) {
         return { success: false, error: data.error || '启动失败' };
       }
+      runId = data.runId;
       exportFormat = data.export_format || data.exportFormat || exportFormat;
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e || '网络错误');
       return { success: false, error: msg };
     }
 
+    _disconnectProgressSSE(projectName);
+    _sseAfterSeq[projectName] = 0;
+    directorStartedAtMap[projectName] = Date.now();
     // 注册任务（fromDirector = false，表示手动触发）
     tasks.value[projectName] = {
       projectName,
@@ -497,6 +481,7 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
       sseConnected: false,
       snapshot: {
         status: 'running',
+        runId,
         mode,
         exportFormat,
         currentChapterIndex: null,
@@ -531,7 +516,7 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
     // 同时启动轮询作为兜底
     _startPolling();
     // 立即拉一次状态
-    _pollSnapshot(projectName);
+    refreshSnapshot(projectName);
 
     return { success: true };
   }
@@ -561,6 +546,7 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
       signal: controller.signal,
     })
       .then((response) => {
+        if (_sseControllers[projectName] !== controller) return;
         if (!response.ok || !response.body) {
           throw new Error(`自动写作进度流连接失败: ${response.status}`);
         }
@@ -570,11 +556,15 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
         return consumeSSEReader(response.body.getReader(), {
           signal: controller.signal,
           onEvent: ({ data }) => {
-            _sseReconnectAttempts[projectName] = 0;
+            if (!task || _sseControllers[projectName] !== controller || task !== tasks.value[projectName]) return;
             const parsed = parseSSEEventPayload(data);
+            if (task.snapshot.runId && parsed.runId && task.snapshot.runId !== parsed.runId) return;
+            if (!task.snapshot.runId && typeof parsed.runId === 'string') task.snapshot.runId = parsed.runId;
+            _sseReconnectAttempts[projectName] = 0;
             const seq = Number(parsed.streamSeq || 0);
             if (Number.isInteger(seq) && seq > 0) {
-              _sseAfterSeq[projectName] = Math.max(_sseAfterSeq[projectName] || 0, seq);
+              if (seq <= (_sseAfterSeq[projectName] || 0)) return;
+              _sseAfterSeq[projectName] = seq;
             }
             _handleProgressEvent(projectName, parsed);
           },

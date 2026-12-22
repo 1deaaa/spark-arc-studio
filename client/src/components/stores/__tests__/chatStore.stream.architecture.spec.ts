@@ -834,6 +834,7 @@ describe('chatStore NDJSON 消费契约', () => {
     const reader = readerFromEvents([
       {
         event: 'director_auto_write_started',
+        runId: 'run-director',
         seq: 1,
         project_name: '测试项目',
         start_chapter_index: 0,
@@ -855,6 +856,7 @@ describe('chatStore NDJSON 消费契约', () => {
     const task = useDirectorAutoWriteStore().tasks['测试项目'];
     expect(task?.snapshot.status).toBe('running');
     expect(task?.fromDirector).toBe(true);
+    expect(task?.snapshot.runId).toBe('run-director');
     expect(statusWhenNotified).toBe('running');
     expect(emitSpy).toHaveBeenCalledWith('director-auto-write-started', expect.objectContaining({
       project_name: '测试项目',

@@ -2705,6 +2705,7 @@ export const useChatStore = defineStore('chat', {
 
           useDirectorAutoWriteStore().onDirectorStarted({
             project_name:        targetProjectName,
+            runId:               typeof evt.runId === 'string' ? evt.runId : undefined,
             start_chapter_index: Number(evt.start_chapter_index ?? 0),
             start_scene_index:   Number(evt.start_scene_index ?? 0),
             mode:                String(evt.mode || 'chapter_by_chapter'),

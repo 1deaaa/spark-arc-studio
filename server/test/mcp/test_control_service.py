@@ -388,7 +388,7 @@ def test_director_task_manager_is_non_blocking_entry(monkeypatch):
 
 @pytest.mark.parametrize("outcome", [
     "error", "exception", "empty", "completed", "cancelled", "running_cancel", "background",
-    "read_only", "write",
+    "read_only", "write", "saved_error", "saved_cancel",
 ])
 def test_director_terminal_state_survives_reload(monkeypatch, outcome):
     from mcp_server.spark_control import director_tasks as tasks
@@ -396,19 +396,19 @@ def test_director_terminal_state_survives_reload(monkeypatch, outcome):
     class Director:
         def chat_stream(self, **kwargs):
             yield {"event": "agent_turn_started"}
-            if outcome in {"read_only", "write"}:
+            if outcome in {"read_only", "write", "saved_error", "saved_cancel"}:
                 from agents.tools.stream_events import build_tool_stream_event
 
                 name = "read_chapter_outline_raw" if outcome == "read_only" else "patch_outline"
                 yield build_tool_stream_event("tool_exec_finished", name)
-            if outcome == "running_cancel":
+            if outcome in {"running_cancel", "saved_cancel"}:
                 tasks.cancel_director_task(task_id, user_id="u1")
                 yield {"event": "assistant_delta", "text": "迟到的输出"}
             if outcome == "background":
-                yield {"event": "director_auto_write_started"}
+                yield {"event": "director_auto_write_started", "runId": "child-run"}
             if outcome == "exception":
                 raise RuntimeError("生成失败")
-            if outcome == "error":
+            if outcome in {"error", "saved_error"}:
                 yield {"event": "error", "data": {"message": "生成失败"}, "retryable": False}
             if outcome == "completed":
                 yield {"event": "assistant_delta", "text": "已给出方案"}
@@ -428,11 +428,22 @@ def test_director_terminal_state_survives_reload(monkeypatch, outcome):
     result = tasks.read_director_task_result(task_id, user_id="u1")
     expected = {
         "completed": "completed", "background": "completed",
-        "write": "completed",
+        "write": "completed", "saved_cancel": "cancelled",
         "cancelled": "cancelled", "running_cancel": "cancelled",
     }.get(outcome, "error")
     assert result["status"] == expected
-    assert bool(result["changed_artifacts"]) == (outcome == "write")
+    written = outcome in {"write", "saved_error", "saved_cancel"}
+    assert bool(result["changed_artifacts"]) == written
+    delivery = result["delivery"]
+    assert bool(delivery["writes"]) == written
+    if written:
+        assert delivery["writes"][0]["tool_name"] == "patch_outline"
+        assert delivery["kind"] == ("write_reported" if outcome == "write" else "partial")
+    if outcome == "background":
+        assert delivery["kind"] == "background_started"
+        assert delivery["children"][0]["runId"] == "child-run"
+    if outcome == "completed":
+        assert delivery["kind"] == "answered"
     if outcome in {"exception", "error"}:
         assert result["error"] == "生成失败"
     events = tasks.read_director_task_events(task_id, user_id="u1")["events"]
