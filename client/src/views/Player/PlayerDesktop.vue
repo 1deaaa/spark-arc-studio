@@ -193,6 +193,7 @@ import { resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
 import { ensureAppFontReadyForText, warmupAppFontInBackground } from '@/utils/fontWarmup';
 import { SPARKARC_GITHUB_URL } from '@/config';
 
+import { resolveSceneTarget } from '@/services/arcReplay';
 import { readScriptProgress, restoreBranch, type StoryChoice, type StoryDialogue, type StoryScene,
   type DialogueStackItem, type ScriptProgressState } from '@/utils/scriptProgress';
 
@@ -329,16 +330,7 @@ const sceneNavCurrentId = computed(() => `scene-${currentSceneIndex.value}`);
 
 function handleSceneNavSelect(item: NavItem) {
   const idx = Number(String(item.id).replace('scene-', ''));
-  if (Number.isFinite(idx) && idx >= 0 && idx < storyData.value.length) {
-    markSceneVisited(idx);
-    currentSceneIndex.value = idx;
-    currentDialogueIndex.value = 0;
-    dialogueStack.value = [];
-    resetPresentationBackground();
-    resetPresentationSprite();
-    showSceneTitle();
-    processCurrentNode();
-  }
+  if (Number.isSafeInteger(idx) && idx >= 0 && idx < storyData.value.length) enterScene(idx);
 }
 
 const currentDialogue = computed(() => {
@@ -884,7 +876,7 @@ function skipTyping() {
 }
 
 function handleStageClick() {
-  if (loading.value || error.value || waitingForChoice.value) return;
+  if (loading.value || error.value) return;
 
   if (showTitle.value) {
     clearTitleTimer();
@@ -892,6 +884,7 @@ function handleStageClick() {
     return;
   }
 
+  if (waitingForChoice.value) return;
   if (isTyping.value) {
     skipTyping();
     return;
@@ -931,16 +924,20 @@ function handleChoice(opt: StoryChoice, via: number) {
   }
 }
 
+function enterScene(index: number) {
+  currentSceneIndex.value = index;
+  markSceneVisited(index);
+  currentDialogueIndex.value = 0;
+  dialogueStack.value = [];
+  resetPresentationBackground();
+  resetPresentationSprite();
+  showSceneTitle();
+  processCurrentNode();
+}
+
 function nextScene() {
   if (currentSceneIndex.value < storyData.value.length - 1) {
-    currentSceneIndex.value++;
-    markSceneVisited(currentSceneIndex.value);
-    currentDialogueIndex.value = 0;
-    dialogueStack.value = [];
-    resetPresentationBackground();
-    resetPresentationSprite();
-    showSceneTitle();
-    processCurrentNode();
+    enterScene(currentSceneIndex.value + 1);
   } else {
     gameEnded.value = true;
     persistScriptProgress();
@@ -948,21 +945,14 @@ function nextScene() {
 }
 
 function jumpToScene(sceneName: string) {
-  const idx = storyData.value.findIndex(s => s.scene_name === sceneName);
-  if (idx !== -1) {
-    currentSceneIndex.value = idx;
-    markSceneVisited(idx);
-    currentDialogueIndex.value = 0;
-    dialogueStack.value = [];
-    resetPresentationBackground();
-    resetPresentationSprite();
-    showSceneTitle();
-    processCurrentNode();
-  } else {
-    console.warn(`Scene ${sceneName} not found`);
-    advanceIndex();
-    processCurrentNode();
+  const target = resolveSceneTarget(storyData.value, sceneName, scene => scene.scene_name);
+  if (typeof target !== 'number') {
+    const source = currentScene.value?.scene_name || String(currentSceneIndex.value + 1);
+    const message = target === 'missing' ? t('routeReplay.missing') : t('routeReplay.ambiguous');
+    error.value = `${message} · ${source} → ${sceneName}`;
+    return;
   }
+  enterScene(target);
 }
 
 watch(

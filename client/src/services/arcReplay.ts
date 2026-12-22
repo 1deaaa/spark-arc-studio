@@ -42,6 +42,17 @@ function locate(scenes: ArcScene[], cursor: ReplayCursor): ReplayPosition {
   return scene === scenes.length ? { kind: 'end' } : { kind: 'invalid', reason: 'cursor' };
 }
 
+// 公开播放器使用 scene_name，编辑器使用 scene。两端都要求跳转目标唯一。
+export function resolveSceneTarget<T>(scenes: T[], name: string, label: (scene: T) => string | undefined) {
+  let target = -1;
+  for (const [index, scene] of scenes.entries()) {
+    if (label(scene) !== name) continue;
+    if (target !== -1) return 'ambiguous' as const;
+    target = index;
+  }
+  return target === -1 ? 'missing' as const : target;
+}
+
 export function advanceReplay(
   scenes: ArcScene[], position: Extract<ReplayPosition, { kind: 'line' }>, choice?: number,
 ): ReplayPosition {
@@ -53,11 +64,8 @@ export function advanceReplay(
   } else if (choice !== undefined) {
     return { kind: 'invalid', reason: 'choice' };
   } else if (node.next) {
-    const target = scenes.findIndex(scene => scene.scene === node.next);
-    if (target < 0) return { kind: 'invalid', reason: 'missing' };
-    if (scenes.some((scene, index) => index !== target && scene.scene === node.next)) {
-      return { kind: 'invalid', reason: 'ambiguous' };
-    }
+    const target = resolveSceneTarget(scenes, node.next, scene => scene.scene);
+    if (typeof target !== 'number') return { kind: 'invalid', reason: target };
     return startReplay(scenes, target);
   } else {
     frames[frames.length - 1].index++;

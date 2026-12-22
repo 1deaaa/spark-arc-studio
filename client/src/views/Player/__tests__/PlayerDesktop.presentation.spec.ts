@@ -173,3 +173,39 @@ it('嵌套分支重开后停在原对白，不再触发动作，选项结束返�
   restored.unmount();
   localStorage.clear();
 });
+
+it.each([['missing', 0], ['ambiguous', 2]] as const)('显式跳转 %s 停在源位置，禁止默认推进', async (reason, count) => {
+  localStorage.clear();
+  mocks.routerReplace.mockReset().mockResolvedValue(undefined);
+  const wrapper = await mountPlayer('1', { ...playerData, script_revision: 'jump', stories: [
+    { scene_name: '港口', dlg: [{ next: '塔门' }] },
+    { scene_name: '误入的下一幕', dlg: [{ opt: [{ optn: '意外结局' }] }] },
+    ...Array.from({ length: count }, () => ({ scene_name: '塔门', dlg: [{ txt: '开门' }] })),
+  ] });
+  await wrapper.get('.game-stage').trigger('click');
+  await wrapper.get('.game-stage').trigger('click');
+  expect(wrapper.get('.error-content').text()).toContain('routeReplay.' + reason);
+  expect(wrapper.text()).toContain('港口 → 塔门');
+  expect(wrapper.text()).not.toContain('意外结局');
+  expect(mocks.routerReplace).not.toHaveBeenCalled();
+  wrapper.unmount();
+});
+
+it('分支中的显式跳转清空嵌套栈，跳过默认下一幕与父级剩余对白', async () => {
+  localStorage.clear();
+  mocks.routerReplace.mockReset().mockResolvedValue(undefined);
+  const wrapper = await mountPlayer('1', { ...playerData, script_revision: 'direct', stories: [
+    { scene_name: '港口', dlg: [
+      { opt: [{ optn: '出发', dia: [{ next: '塔门' }] }] },
+      { opt: [{ optn: '留在港口' }] },
+    ] },
+    { scene_name: '石桥', dlg: [{ opt: [{ optn: '过桥' }] }] },
+    { scene_name: '塔门', dlg: [{ opt: [{ optn: '开门' }] }] },
+  ] });
+  await wrapper.get('.game-stage').trigger('click');
+  await wrapper.get('.choice-btn').trigger('click');
+  await wrapper.get('.game-stage').trigger('click');
+  expect(wrapper.get('.choice-btn').text()).toBe('开门');
+  expect(mocks.routerReplace).toHaveBeenCalledWith({ query: { scene: '3', dia: '1' } });
+  wrapper.unmount();
+});
