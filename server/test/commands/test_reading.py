@@ -126,6 +126,9 @@ def test_change_review_flow(api, tmp_path, capsys):
     comparison = base + "/compare/abc?digest=" + pending["digest"]
     assert "current" not in pending and "original" not in pending
     assert "新版对白" in api.get(comparison).json()["candidate"]
+    preview = api.get(comparison + "&selected=1").json()
+    assert preview["selected"] == [1] and "样例对白" in preview["candidate"]
+    assert preview["impact"]["lines"] == 1 and preview["current"] == snapshot["content"]
     api.app.dependency_overrides.clear()
     assert api.get(comparison, headers={"Authorization": "test-only"}).status_code == 401
     api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}

@@ -63,6 +63,7 @@ def original(project: str, request_id: str, user: dict = Depends(get_current_use
 
 
 @router.get("/compare/{request_id}")
-def compare(project: str, request_id: str, digest: str, user: dict = Depends(get_current_user)):
+def compare(project: str, request_id: str, digest: str,
+            selected: list[int] | None = Query(default=None, max_length=32), user: dict = Depends(get_current_user)):
     with review(user, project) as book:
-        return book.compare(request_id, digest)
+        return book.compare(request_id, digest, selected)

@@ -291,7 +291,14 @@ def test_approval_impact_tracks_selected_branch_and_preserves_other_routes(draft
                     edits=[dict(search=word, replacement="新" + word) for word in ("甲路", "乙路")])
     item = book.external("propose", input=proposal, request_id="branch", dry_run=False)
     assert [row["choices"] for row in item["impact"]["dialogues"]] == [["A"], ["B"]]
+    preview = book.compare("branch", item["digest"], [1])
+    assert preview["candidate"] == original.replace("乙路", "新乙路")
+    assert path.read_text(encoding="utf8") == original
+    for invalid in ([], [-1], [2], [1, 1]):
+        with pytest.raises(ValueError):
+            book.compare("branch", item["digest"], invalid)
     result = book.decide(Decision(request_id="branch", digest=item["digest"], action="apply", selected=[1]))
+    assert preview["impact"] == result["impact"]
     assert result["impact"] == {
         "kind": "arc", "lines": 1, "options": 3, "jumps": 1, "actions": 1, "visuals": 1,
         "dialogues": [{"line": 11, "scene": "开头", "choices": ["B"]}],

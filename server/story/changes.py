@@ -28,6 +28,13 @@ def _digest(data) -> str:
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
+def _selected_edits(proposal: Proposal, selected: list[int]) -> list[Edit]:
+    if (not selected or len(set(selected)) != len(selected)
+            or min(selected) < 0 or max(selected) >= len(proposal.edits)):
+        raise ValueError("请选择有效修改")
+    return [proposal.edits[i] for i in sorted(selected)]
+
+
 def _candidate(path: str, original: str, edits: list[Edit]) -> tuple[PatchPlan, ChangeImpact]:
     for edit in edits:
         if edit.search == edit.replacement or any(c in edit.search + edit.replacement for c in "\r\n\0\v\f\x1c\x1d\x1e\x85\u2028\u2029"):
@@ -206,14 +213,12 @@ class ChangeBook:
             return None
         if item["status"] != "pending":
             raise ChangeConflict("提案已处理或需要核对")
-        if (not selected or len(set(selected)) != len(selected)
-                or selected[0] < 0 or selected[-1] >= len(proposal.edits)):
-            raise ValueError("请选择有效修改")
+        edits = _selected_edits(proposal, selected)
         path = resolve_manuscript(self.user, self.project, proposal.path)
         current = read_text_snapshot(path)
         if current.revision != proposal.base:
             raise ChangeConflict("基线已变更")
-        plan, impact = _candidate(path, current.content, [proposal.edits[i] for i in selected])
+        plan, impact = _candidate(path, current.content, edits)
         if "impact" in item and len(selected) != len(proposal.edits):
             item["proposal_impact"] = item["impact"]
         item.update(status="applying", impact=impact.model_dump(), selected=selected, candidate_digest=_digest(plan.content),
@@ -290,7 +295,7 @@ class ChangeBook:
             item = self._load(key)
             return {"content": self._read_baseline(item), "path": item["proposal"]["path"]}
 
-    def compare(self, key: str, digest: str):
+    def compare(self, key: str, digest: str, selected: list[int] | None = None):
         """作者按需读取三份文本。旧记录只有当前版本仍等于基线时才能补出原文。"""
         with self._locked_project():
             item, proposal = self._verified(key, digest)
@@ -307,9 +312,16 @@ class ChangeBook:
             if item["status"] == "committed":
                 edits = [edits[i] for i in item["selected"]]
                 stale = current.revision != item["revision"]
-            plan, _ = _candidate(target, original, edits)
-            return {"original": original, "current": current.content, "candidate": plan.content,
-                    "stale": stale, "status": item["status"]}
+            if selected is not None:
+                if item["status"] != "pending":
+                    raise ChangeConflict("提案状态已变化，请重新核对")
+                edits = _selected_edits(proposal, selected)
+            plan, impact = _candidate(target, original, edits)
+            result = {"original": original, "current": current.content, "candidate": plan.content,
+                      "stale": stale, "status": item["status"]}
+            if selected is not None:
+                result.update(impact=impact.model_dump(), selected=sorted(selected))
+            return result
 
     def apply_batch(self, batch: BatchDecision):
         """按依赖预检全部稿件，先存恢复点，再逐份提交；遇到中断保留各自回执。"""
