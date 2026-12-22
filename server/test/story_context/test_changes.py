@@ -193,6 +193,30 @@ def _group(draft):
     return BatchDecision(items=decisions), second
 
 
+def test_cross_page_review_tracks_selected_and_dependency_state(draft):
+    book, proposal, path = draft
+    batch, _ = _group(draft)
+    for i in range(10):
+        book.external("propose", input=proposal, request_id=f"other-{i}", dry_run=False)
+    # 固定分页顺序，避免依赖文件系统的时间戳精度。
+    import os
+    os.utime(book._record("first"), (1, 1))
+    os.utime(book._record("next"), (2, 2))
+    page = book.inbox(0, ["next", "not-found"])
+    assert [item["request_id"] for item in page["pinned"]] == ["next"]
+    assert page["dependencies"] == {"first": "pending"}
+    assert page["pages"] == {"first": 2, "next": 2}
+    assert not book.inbox(10, ["next"])["pinned"]
+    with pytest.raises(ValueError):
+        book.inbox(0, ["first"] * 11)
+    book.decide(batch.items[1])
+    page = book.inbox(0, ["first", "next"])
+    assert page["dependencies"] == {"first": "committed"}
+    assert [item["request_id"] for item in page["pinned"]] == ["next"]
+    path.write_text("再次编辑", encoding="utf-8")
+    assert book.inbox(0, ["next"])["dependencies"] == {"first": "stale"}
+
+
 def test_batch_dependencies_check_all_before_writing(draft):
     book, _, path = draft
     batch, second = _group(draft)

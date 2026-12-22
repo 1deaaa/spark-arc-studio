@@ -123,6 +123,8 @@ def test_change_review_flow(api, tmp_path, capsys):
     assert api.get(base).json()["total"] == 0
     pending = run(*submit)
     assert pending["status"] == "pending"
+    other_page = api.get(base + "?offset=10&pinned=abc").json()
+    assert other_page["pages"] == {"abc": 1} and other_page["pinned"][0]["digest"] == pending["digest"]
     comparison = base + "/compare/abc?digest=" + pending["digest"]
     assert "current" not in pending and "original" not in pending
     assert "新版对白" in api.get(comparison).json()["candidate"]

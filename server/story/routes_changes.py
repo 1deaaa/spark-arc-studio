@@ -32,9 +32,10 @@ def review(user: dict, project: str):
 
 
 @router.get("")
-def inbox(project: str, offset: int = Query(0, ge=0), user: dict = Depends(get_current_user)):
+def inbox(project: str, offset: int = Query(0, ge=0),
+          pinned: list[str] | None = Query(default=None, max_length=10), user: dict = Depends(get_current_user)):
     with review(user, project) as book:
-        return book.inbox(offset)
+        return book.inbox(offset, pinned)
 
 
 @router.post("/access")

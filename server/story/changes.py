@@ -174,7 +174,7 @@ class ChangeBook:
             save_json_file_atomic(str(record), item)
         return item
 
-    def inbox(self, offset: int = 0):
+    def inbox(self, offset: int = 0, pinned: list[str] | None = None):
         with self._locked_project():
             paths = sorted(self.folder.glob("change-*.json"), key=lambda f: f.stat().st_mtime_ns, reverse=True)
             items = []
@@ -183,8 +183,29 @@ class ChangeBook:
                 if item["status"] in {"applying", "verify"}:
                     item = self._load(item["request_id"])
                 items.append(item)
-            return {"enabled": self._enabled("cli"), "mcp_enabled": self._enabled("mcp"),
-                    "items": items, "total": len(paths)}
+            result = {"enabled": self._enabled("cli"), "mcp_enabled": self._enabled("mcp"),
+                      "items": items, "total": len(paths)}
+            # 跨页只跟踪作者已勾选的编号。排序会随审批变化，每次返回本次快照中的页码。
+            if pinned and len(pinned) > 10:
+                raise ValueError("单批最多十份提案")
+            pages = {path: index // 10 + 1 for index, path in enumerate(paths)}
+            visible = {item["request_id"] for item in items}
+            retained = []
+            for key in dict.fromkeys(pinned or []):
+                if key not in visible and self._record(key) in pages:
+                    item = self._load(key)
+                    if item["status"] == "pending":
+                        retained.append(item)
+            if pinned:
+                result["pinned"] = retained
+            parents = dict.fromkeys(key for item in [*items, *retained] if item["status"] == "pending"
+                                    for key in item["proposal"].get("requires") or [])
+            if parents:
+                result["dependencies"] = {key: self._dependency_status(key) for key in parents}
+            if pinned or parents:
+                result["pages"] = {key: pages[path] for key in {*parents, *(pinned or [])}
+                                   if (path := self._record(key)) in pages}
+            return result
 
     def _verified(self, key: str, digest: str):
         item = self._load(key)
@@ -193,19 +214,34 @@ class ChangeBook:
             raise ChangeConflict("提案已变化")
         return item, proposal
 
-    def _check_dependencies(self, proposal: Proposal, prepared: dict[str, _Prepared]):
-        for key in proposal.requires or []:
-            if key in prepared:
+    def _dependency_status(self, key: str, prepared: dict[str, _Prepared] | None = None) -> str:
+        try:
+            if prepared and key in prepared:
                 parent = prepared[key].item
             else:
                 parent = self._load(key)
                 if parent["status"] != "committed":
-                    raise ChangeConflict("请先完整采纳先行提案")
+                    return parent["status"]
                 path = resolve_manuscript(self.user, self.project, parent["proposal"]["path"])
                 if read_text_snapshot(path).revision != parent["revision"]:
-                    raise ChangeConflict("先行提案的正文已变化")
+                    return "stale"
             if len(parent["selected"]) != len(parent["proposal"]["edits"]):
+                return "partial"
+            return "committed"
+        except (LookupError, OSError, ValueError):
+            if prepared is not None:
+                raise
+            return "unavailable"
+
+    def _check_dependencies(self, proposal: Proposal, prepared: dict[str, _Prepared]):
+        for key in proposal.requires or []:
+            status = self._dependency_status(key, prepared)
+            if status == "stale":
+                raise ChangeConflict("先行提案的正文已变化")
+            if status == "partial":
                 raise ChangeConflict("先行提案只采纳了一部分")
+            if status != "committed":
+                raise ChangeConflict("请先完整采纳先行提案")
 
     def _prepare(self, decision: Decision, item: dict, proposal: Proposal):
         selected = sorted(decision.selected)
