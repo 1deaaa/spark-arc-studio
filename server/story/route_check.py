@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, StrictBool
 
+from story.route_knowledge import assess
 from story.arc_replay import ReplayError, Walker
 from story.arc_parser import parse_arc
 
@@ -81,8 +82,7 @@ def check_route(source: str, scenario: Scenario, route: Route, *, revision: str,
                     line = rule.replacement if variant == "broken" else rule.original
                 known = report.facts.get(rule.requires)
                 basis = scenario.evidence.get(evidence, "").strip()
-                result = ("valid" if line == rule.original or known is True else
-                          "conflict" if known is False and basis else "unknown")
+                result = "valid" if line == rule.original else assess(known, basis)
                 report.findings.append(Finding(
                     id=f"{rule.rule}/{route.id}/{visits[rule.rule]}", scene=rule.scene,
                     visit=visits[rule.rule], evidence=evidence, basis=basis, result=result,

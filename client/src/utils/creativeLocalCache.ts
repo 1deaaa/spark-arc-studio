@@ -46,13 +46,13 @@ export function loadCreativeCache<T>(cacheKey: string): T | null {
   return cloneJson(raw as T);
 }
 
-export function saveCreativeCache<T>(cacheKey: string, data: T): void {
+export function saveCreativeCache<T>(cacheKey: string, data: T): boolean {
   const envelope: CacheEnvelope<T> = {
     version: CREATIVE_CACHE_VERSION,
     updatedAt: Date.now(),
     data: cloneJson(data),
   };
-  cache.save(cacheKey, envelope);
+  return cache.save(cacheKey, envelope);
 }
 
 export function clearCreativeCache(cacheKey: string): void {

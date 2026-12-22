@@ -46,6 +46,22 @@ python -m commands work replay --project 示例 --path 开端.arc --input route.
 
 state 为 line 表示停在当前句，end 表示已到稿件末尾。invalid 或 stale 时 CLI 返回 5，检查 error 并从对应版本重新导出，不要手改版本号。waiting 标记需要外部输入的场景。此命令沿 Web 结构回放，顺序经过下一场，不验证宿主条件、奖励结算或引擎回调，不返回正文和构思。
 
+### 角色知情检查
+
+在「路线试玩」展开「角色知情检查」，选择角色和事实，给台词添加前提、变更或当前访问的例外。在本机同一稿件版本中可切换路线验证同一标注，点击结果中的来源序号回看原句。浏览器复制复现信息时省略标注，避免把私人构思带给外部工具。需要通过 CLI 或 MCP 检查时，可以在路线对象中显式传入 notes 数组。以下是《雾港来信》的片段示例，address 取自同版 work.replay 的 stops。
+
+```json
+[
+  {"address":[0,3,1,0],"character":"南星","fact":"口令","kind":"denied","basis":"南星在栈桥，未通过其他渠道获知"},
+  {"address":[0,3,1,1,0,0],"character":"南星","fact":"口令","kind":"learns"},
+  {"address":[1,0],"character":"南星","fact":"口令","kind":"requires"}
+]
+```
+
+每句先检查 requires，再应用 learns、denied、unknown。明确不知情且有依据才报冲突，缺失依据时待确认。exception 须包含意图 basis 和从开头到本句之前的完整 steps 前缀 prefix。重复访问、改走其他分支或稿件换版后需重新判断。单版至多 128 条标注，每句至多 8 个前提。
+
+conflicts 和 unknowns 按整条已回放轨迹计数，任一非零时退出码为 5。每页 stops 中的 observations 列出实际命中的前提和最近证据 evidence_step，从零开始。未到达标注位置时不会产生结论。
+
 ## 离线路线检查
 
 在 server 目录使用项目解释器运行。命令只读取指定目录的 manifest.json、story.arc 和 routes.json。每个文件上限 4 MiB。无需服务、密钥或模型。能力清单中的 local 为 true 时，服务端拒绝调用。

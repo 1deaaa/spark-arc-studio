@@ -1,0 +1,80 @@
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from core.auth import get_current_user
+from core.text_revision import read_text_snapshot
+from core.utils import ensure_project_stories_directory
+from story.arc_replay import Recording, replay
+from story.routes_files import files_router
+
+
+SOURCE = (Path(__file__).resolve().parents[3] / "client/src/examples/fog-harbor/story.arc").read_text(encoding="utf8")
+RULE = {"character": "南星", "fact": "口令"}
+NOTES = [
+    {**RULE, "address": [0, 3, 0, 0], "kind": "learns"},
+    {**RULE, "address": [0, 3, 1, 0], "kind": "denied", "basis": "在栈桥，未通过其他渠道知晓"},
+    {**RULE, "address": [0, 3, 1, 1, 0, 0], "kind": "learns"},
+    {**RULE, "address": [0, 3, 2, 0], "kind": "denied", "basis": "信未拆封且无人告知"},
+    {**RULE, "address": [1, 0], "kind": "requires"},
+]
+A = [None] * 3 + [0, None, None, None]
+B = [None] * 3 + [1, None, 1, None, None]
+C = [None] * 3 + [2, None, None, None]
+
+
+def record(steps, notes=NOTES):
+    return Recording.model_validate({"format": "sparkarc.route.v1", "revision": "v1", "steps": steps, "notes": notes})
+
+
+@pytest.mark.parametrize("steps,result,evidence", [
+    (A, "valid", 4), (B, "conflict", 4), (C, "conflict", 4),
+    (B[:5] + [0, None, None], "valid", 6),
+])
+def test_diagnose_reached_lines(steps, result, evidence):
+    report = replay(SOURCE, "v1", record(steps), len(steps), 1)
+    item = report.stops[0].observations[0]
+    assert item.result == result and item.evidence_step == evidence
+    assert report.conflicts == int(result == "conflict")
+
+
+def test_exception_scope_and_missing_basis():
+    exception = {**RULE, "address": [1, 0], "kind": "exception", "prefix": B, "basis": "猜测"}
+    notes = NOTES + [exception]
+    route = record(B + [None, 0, None], notes)
+    report = replay(SOURCE, "v1", route, 0, 50)
+    assert report.stops[8].observations[0].exception == "猜测"
+    assert report.stops[11].observations[0].result == "conflict"
+    assert report.conflicts == 1
+    assert replay(SOURCE, "v2", route, 0, 50).state == "stale"
+    assert replay(SOURCE, "v1", record(C, notes), 0, 50).conflicts == 1
+    missing = [{**note, "basis": ""} for note in NOTES]
+    assert replay(SOURCE, "v1", record(B, missing), 0, 50).unknowns == 1
+    with pytest.raises(ValidationError):
+        record(A, NOTES + [NOTES[0]])
+    with pytest.raises(ValidationError):
+        record(A, [{**exception, "basis": ""}])
+
+
+def test_author_session_uses_same_analysis_without_editing(tmp_path, monkeypatch):
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    folder = Path(ensure_project_stories_directory("7", "demo"))
+    file = folder / "示例.arc"
+    file.write_text(SOURCE, encoding="utf8")
+    saved = read_text_snapshot(file)
+    data = record(B).model_dump()
+    data["revision"] = saved.revision
+    app = FastAPI()
+    app.include_router(files_router)
+    app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    with TestClient(app) as api:
+        url = "/api/story-replay/demo/示例"
+        report = api.post(url, json=data).json()
+        assert report["conflicts"] == 1 and report["stops"][8]["observations"][0]["evidence_step"] == 4
+        assert api.post(url, json=data, params={"limit": 201}).status_code == 422
+        app.dependency_overrides[get_current_user] = lambda: {"user_id": "8"}
+        assert api.post(url, json=data).status_code == 404
+    assert read_text_snapshot(file) == saved

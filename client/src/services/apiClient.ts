@@ -229,9 +229,13 @@ export const cache = {
       return json ? (JSON.parse(json) as T) : null;
     } catch { return null; }
   },
-  save: <T>(key: string, data: T): void => {
-    try { localStorage.setItem(getCacheKey(key), JSON.stringify(data)); } 
-    catch {}
+  save: <T>(key: string, data: T): boolean => {
+    try {
+      localStorage.setItem(getCacheKey(key), JSON.stringify(data));
+      return true;
+    } catch {
+      return false;
+    }
   },
   clear: (key: string): void => localStorage.removeItem(getCacheKey(key))
 };

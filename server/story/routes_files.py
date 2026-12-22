@@ -15,6 +15,7 @@ from core.utils import (
     get_project_path,
 )
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
+from story.arc_replay import Recording, ReplayReport, replay_manuscript
 from story.arc_compatibility import first_arc_issue
 from story.arc_parser import serialize_to_arc
 from story.file_naming import (
@@ -245,6 +246,19 @@ async def get_story_files(
     except Exception as exc:
         print(f"Failed to get JSON file list: {exc}")
         return []
+
+
+@files_router.post("/api/story-replay/{project_name}/{path:path}", response_model=ReplayReport)
+def diagnose_route(project_name: str, path: str, recording: Recording,
+                   offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200),
+                   user: dict = Depends(get_current_user)):
+    try:
+        return replay_manuscript(str(user["user_id"]), project_name, path=path, input=recording.model_dump(),
+                                 offset=offset, limit=limit, exact=False)
+    except (LookupError, OSError):
+        return JSONResponse(status_code=404, content={"error": "稿件不可用"})
+    except ValueError:
+        return JSONResponse(status_code=400, content={"error": "请检查稿件和路线记录"})
 
 
 @files_router.get('/api/file-content/{project_name}/{path:path}')

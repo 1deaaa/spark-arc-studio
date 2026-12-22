@@ -1,11 +1,12 @@
 """按 Web 结构规则重放 ARC。遍历不会执行动作、条件或写入存档。"""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from story.arc_compatibility import first_arc_issue
 from story.arc_parser import parse_arc
+from story.route_knowledge import Index, Knowledge, Note, Observation
 
 
 class ReplayError(ValueError):
@@ -82,7 +83,17 @@ class Recording(BaseModel):
     model_config = ConfigDict(extra="forbid")
     format: Literal["sparkarc.route.v1"]
     revision: str = Field(min_length=1, max_length=128)
-    steps: list[StrictInt | None] = Field(max_length=4096)
+    steps: list[Index | None] = Field(max_length=4096)
+    notes: list[Note] = Field(default_factory=list, max_length=128)
+
+    @model_validator(mode="after")
+    def check_notes(self):
+        if len({item.identity() for item in self.notes}) != len(self.notes):
+            raise ValueError("同一位置的事实或例外重复")
+        counts = Counter(tuple(item.address) for item in self.notes if item.kind == "requires")
+        if any(count > 8 for count in counts.values()):
+            raise ValueError("单句最多检查八个知情前提")
+        return self
 
 
 class Stop(BaseModel):
@@ -92,12 +103,15 @@ class Stop(BaseModel):
     choices: int
     exit: Literal["choice", "jump", "advance"]
     waiting: bool
+    observations: list[Observation]
 
 
 class ReplayReport(BaseModel):
     revision: str
     state: Literal["line", "end", "invalid", "stale"]
     error: str | None = None
+    conflicts: int = 0
+    unknowns: int = 0
     stops: list[Stop] = Field(default_factory=list)
     next_offset: int | None = None
 
@@ -114,6 +128,7 @@ def replay(source: str, revision: str, recording: Recording, offset: int, limit:
     except (ValueError, RecursionError):
         return ReplayReport(revision=revision, state="invalid", error="parse_failed")
     report = ReplayReport(revision=revision, state="line")
+    knowledge = Knowledge(recording.notes)
     visits = defaultdict(int)
     for step in range(len(recording.steps) + 1):
         node = walker.node
@@ -124,11 +139,17 @@ def replay(source: str, revision: str, recording: Recording, offset: int, limit:
             break
         address = walker.address()
         visits[address] += 1
+        observations = knowledge.visit(address, step, recording.steps)
+        for item in observations:
+            if item.result == "conflict":
+                report.conflicts += 1
+            elif item.result == "unknown":
+                report.unknowns += 1
         if offset <= step < offset + limit:
             scene = scenes[walker.scene]
             count = len(node.get("opt") or [])
             report.stops.append(Stop(
-                step=step, address=address, visit=visits[address], choices=count,
+                observations=observations, step=step, address=address, visit=visits[address], choices=count,
                 exit="choice" if count else "jump" if node.get("next") else "advance",
                 waiting=any(scene.get(key) for key in ("conditions", "effects", "trigger_event")),
             ))
@@ -144,11 +165,12 @@ def replay(source: str, revision: str, recording: Recording, offset: int, limit:
     return report
 
 
-def replay_manuscript(user_id: str, project: str, *, path: str, input: dict, offset: int, limit: int):
+def replay_manuscript(user_id: str, project: str, *, path: str, input: dict, offset: int, limit: int,
+                      exact: bool = True):
     from core.text_revision import read_text_snapshot
     from story.file_naming import resolve_manuscript
 
-    target = resolve_manuscript(user_id, project, path, exact=True)
+    target = resolve_manuscript(user_id, project, path, exact=exact)
     if not target.lower().endswith(".arc"):
         raise ValueError("需要 ARC 稿件")
     snapshot = read_text_snapshot(target)

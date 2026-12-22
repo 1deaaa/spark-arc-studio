@@ -128,7 +128,9 @@ def main(argv=None, *, transport=None) -> int:
         return fail(6, "invalid_response", "返回内容与命令契约不匹配")
     print(json.dumps(payload, ensure_ascii=False) if options.json else
           "\n".join(data) if isinstance(data, list) else data if isinstance(data, str) else json.dumps(payload["data"], ensure_ascii=False, indent=2))
-    return 5 if command == REPLAY and data.state in {"invalid", "stale"} else 0
+    if command == REPLAY and (data.state in {"invalid", "stale"} or data.conflicts or data.unknowns):
+        return 5
+    return 0
 
 
 if __name__ == "__main__":

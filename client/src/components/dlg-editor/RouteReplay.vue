@@ -28,6 +28,7 @@
           <n-button @click="reset">{{ t('fogHarbor.restart') }}</n-button>
         </n-space>
         <template v-if="revision">
+          <RouteKnowledge :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
           <n-space>
             <n-button @click="copy">{{ t('fogHarbor.copy') }}</n-button>
             <n-button @click="importing = !importing">{{ t('routeReplay.import') }}</n-button>
@@ -44,6 +45,7 @@
 </template>
 
 <script setup lang="ts">
+import RouteKnowledge from './RouteKnowledge.vue';
 import { computed, onDeactivated, ref, watch } from 'vue';
 import { NButton, NCard, NInput, NModal, NSelect, NSpace, NText } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
@@ -108,7 +110,7 @@ function replace(next: ReplayStep[]) {
   steps.value = next;
   notice.value = '';
   seek(next.length);
-  if (revision.value) saveCreativeCache(key.value, record());
+  if (revision.value && !saveCreativeCache(key.value, record())) notice.value = 'fogHarbor.unavailable';
 }
 
 function reset() { replace([]); }
