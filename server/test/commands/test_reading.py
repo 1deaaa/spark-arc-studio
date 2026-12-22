@@ -90,6 +90,26 @@ def test_local_bundle_never_exposed_to_http(api):
     assert result.status_code == 404
 
 
+def test_replay_edit_is_author_only_and_revision_bound(api):
+    from core.auth import get_current_user
+    from core.text_revision import read_text_snapshot
+    from story.file_naming import resolve_manuscript
+    from story.routes_changes import router as review_router
+
+    api.app.include_router(review_router)
+    url = "/api/changes/demo"
+    snapshot = read_text_snapshot(resolve_manuscript("7", "demo", "开端.arc"))
+    payload = {"request_id": "manual-1", "path": "开端.arc", "base": snapshot.revision,
+               "steps": [], "address": [0, 0], "search": "样例正文 7", "replacement": "天黑了"}
+    assert api.post(url + "/replay-edit", json=payload, headers={"Authorization": "test-only"}).status_code == 401
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "8"}
+    assert api.post(url + "/replay-edit", json=payload).status_code == 409
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    item = api.post(url + "/replay-edit", json=payload).json()
+    assert item["source"] == "author" and item["status"] == "pending"
+    assert api.get(url).json()["items"] == [item]
+
+
 def test_change_review_flow(api, tmp_path, capsys):
     from core.auth import get_current_user
     from story.routes_changes import router as review_router

@@ -1,6 +1,7 @@
 """核对正文提案的实际变化，按解析出的选项路径向作者说明影响。"""
 from story.arc_compatibility import inspect_arc
-from story.change_contract import ChangeImpact, DialogueChange
+from story.arc_replay import Walker
+from story.change_contract import ChangeImpact, DialogueChange, Edit, ReplayEdit
 from story.conception import strip_conception_blocks
 
 
@@ -21,7 +22,34 @@ def _dialogues(nodes, choices=()):
             yield from _dialogues(option["dia"], (*choices, option["optn"]))
 
 
-def check_impact(path: str, original: str, candidate: str) -> ChangeImpact:
+def replay_edit(source: str, request: ReplayEdit) -> Edit:
+    """用实际路线定位解析节点，再按正文顺序核对同句的出现次数。"""
+    parsed = inspect_arc(source)
+    if parsed.issue:
+        raise ValueError("请先核对剧本结构")
+    walker = Walker(parsed.scenes)
+    for step in request.steps:
+        walker.advance(step)
+    if (not walker.node or list(walker.address()) != request.address
+            or walker.node.get("txt") != request.search):
+        raise ValueError("回放位置与原句不一致")
+
+    matching = [node for scene in parsed.scenes for node, _ in _dialogues(scene["dia"])
+                if node.get("txt") == request.search]
+    ordinal = next(i for i, node in enumerate(matching) if node is walker.node)
+    visible = strip_conception_blocks(source, preserve_lines=True, strict=True)
+    offsets = []
+    offset = 0
+    for raw, line in zip(source.split("\n"), visible.split("\n"), strict=True):
+        if raw == line and line.strip() == request.search:
+            offsets.append(offset + line.index(request.search))
+        offset += len(raw) + 1
+    if len(offsets) != len(matching):
+        raise ValueError("无法唯一定位对应的原句")
+    return Edit(search=request.search, replacement=request.replacement, offset=offsets[ordinal])
+
+
+def check_impact(path: str, original: str, candidate: str, *, replay: ReplayEdit | None = None) -> ChangeImpact:
     changed = list(_visible_changes(original, candidate))
     if not changed:
         raise ValueError("提案未改变正文")
@@ -34,6 +62,14 @@ def check_impact(path: str, original: str, candidate: str) -> ChangeImpact:
     before, after = inspect_arc(original), inspect_arc(candidate)
     if before.issue or after.issue:
         raise ValueError("剧本含无法无损修改的结构，请先核对原稿与提案")
+
+    if replay:
+        walker = Walker(after.scenes)
+        for step in replay.steps:
+            walker.advance(step)
+        if (not walker.node or list(walker.address()) != replay.address
+                or walker.node.get("txt") != replay.replacement):
+            raise ValueError("候选稿回放未抵达指定改句")
 
     report = ChangeImpact(kind="arc", lines=len(changed))
     pending = iter(changed)

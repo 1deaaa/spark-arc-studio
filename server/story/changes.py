@@ -12,8 +12,8 @@ from core.manuscript_lock import manuscript_lock
 from core.text_patch import PatchPlan, plan_patch
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from core.project_private import private_folder
-from story.change_impact import check_impact
-from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, Proposal
+from story.change_impact import check_impact, replay_edit
+from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, Proposal, ReplayEdit
 from story.file_naming import resolve_manuscript
 
 
@@ -35,12 +35,12 @@ def _selected_edits(proposal: Proposal, selected: list[int]) -> list[Edit]:
     return [proposal.edits[i] for i in sorted(selected)]
 
 
-def _candidate(path: str, original: str, edits: list[Edit]) -> tuple[PatchPlan, ChangeImpact]:
+def _candidate(path: str, original: str, edits: list[Edit], *, replay: ReplayEdit | None = None) -> tuple[PatchPlan, ChangeImpact]:
     for edit in edits:
         if edit.search == edit.replacement or any(c in edit.search + edit.replacement for c in "\r\n\0\v\f\x1c\x1d\x1e\x85\u2028\u2029"):
             raise ValueError("仅允许单行正文修改")
     plan = plan_patch(original, [(e.search, e.replacement) for e in edits], offsets=[e.offset for e in edits])
-    return plan, check_impact(path, original, plan.content)
+    return plan, check_impact(path, original, plan.content, replay=replay)
 
 
 @dataclass
@@ -140,14 +140,26 @@ class ChangeBook:
                 return self._propose(proposal, args["request_id"], args["dry_run"], channel)
             raise ValueError("无效操作")
 
-    def _propose(self, proposal: Proposal, key: str, preview: bool, source: str):
+    def propose_replay_edit(self, data: ReplayEdit):
+        with self._locked_project():
+            path = resolve_manuscript(self.user, self.project, data.path)
+            if not path.lower().endswith(".arc"):
+                raise ValueError("仅支持剧本对白")
+            snapshot = read_text_snapshot(path)
+            if snapshot.revision != data.base:
+                raise ChangeConflict("原稿已变化")
+            edit = replay_edit(snapshot.content, data)
+            proposal = Proposal(path=data.path, base=data.base, edits=[edit])
+            return self._propose(proposal, data.request_id, False, "author", replay=data)
+
+    def _propose(self, proposal: Proposal, key: str, preview: bool, source: str, *, replay: ReplayEdit | None = None):
         record = self._record(key)
         fingerprint = _digest([proposal.model_dump(exclude_none=True), source])
         if not preview and record.exists():
             previous = self._load(key)
             # 两个外部入口重试共享回执，并保留首次提交来源。逆向提案仅允许作者流程复用。
             origin = previous["source"]
-            if ((origin == "reverse") != (source == "reverse")
+            if ((origin != source and {origin, source} != {"cli", "mcp"})
                     or previous["digest"] != _digest([proposal.model_dump(exclude_none=True), origin])):
                 raise ChangeConflict("请求编号已被使用")
             return previous
@@ -161,7 +173,7 @@ class ChangeBook:
         current = read_text_snapshot(path)
         if current.revision != proposal.base:
             raise ChangeConflict("基线已变更")
-        plan, impact = _candidate(path, current.content, proposal.edits)
+        plan, impact = _candidate(path, current.content, proposal.edits, replay=replay)
         locations = [{"line": current.content.count("\n", 0, pos) + 1,
                       "column": pos - current.content.rfind("\n", 0, pos)} for pos in plan.starts]
         item = {"request_id": key, "digest": fingerprint, "proposal": proposal.model_dump(exclude_none=True),

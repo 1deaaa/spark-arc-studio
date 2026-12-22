@@ -25,6 +25,17 @@ class Proposal(BaseModel):
     )
 
 
+class ReplayEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    request_id: str = Field(pattern=REQUEST)
+    path: str = Field(min_length=1, max_length=512)
+    base: str = Field(pattern=r"^[a-f0-9]{64}$")
+    steps: list[Annotated[int, Field(ge=0)] | None] = Field(max_length=4096)
+    address: list[Annotated[int, Field(ge=0)]] = Field(min_length=2, max_length=256)
+    search: str = Field(min_length=1, max_length=4096)
+    replacement: str = Field(min_length=1, max_length=4096)
+
+
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     request_id: str = Field(pattern=REQUEST)
@@ -65,7 +76,7 @@ class ChangeReceipt(BaseModel):
     proposal: Proposal
     impact: ChangeImpact | None = None
     locations: list[EditLocation] = Field(default_factory=list)
-    source: Literal["cli", "mcp", "reverse"]
+    source: Literal["cli", "mcp", "reverse", "author"]
     status: Literal["preview", "pending", "applying", "verify", "committed", "rejected", "conflict"]
     selected: list[int] = Field(default_factory=list)
     revision: str | None = None

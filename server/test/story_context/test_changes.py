@@ -5,7 +5,7 @@ import pytest
 
 from core.utils import ensure_project_directory
 from story import changes
-from story.change_contract import BatchDecision, Decision
+from story.change_contract import BatchDecision, Decision, ReplayEdit
 
 
 @pytest.fixture
@@ -33,6 +33,46 @@ def test_preserve_arc_controls(draft, search, replacement):
     with pytest.raises(ValueError):
         book.external("propose", input=proposal, request_id="one", dry_run=False)
     assert book.inbox()["total"] == 0
+
+
+def test_replay_edit_uses_actual_branch_and_shared_approval(draft):
+    book, _, path = draft
+    original = """# 开头
+[旁白]
+<conception>
+等我
+</conception>
+去哪？
+<choice>
+<opt text="左">
+[旁白]
+等我
+</opt>
+<opt text="右">
+[旁白]
+等我
+@act light:main
+</opt>
+</choice>"""
+    path.write_text(original, encoding="utf-8")
+    book.authorize(False)
+    request = ReplayEdit(request_id="author1", path="开头.arc", base=changes.read_text_snapshot(str(path)).revision,
+                         steps=[1], address=[0, 0, 1, 0], search="等我", replacement="🌧先走")
+    with pytest.raises(ValueError):
+        book.propose_replay_edit(request.model_copy(update={"steps": [0]}))
+    item = book.propose_replay_edit(request)
+    assert item["source"] == "author" and item["impact"]["dialogues"][0]["choices"] == ["右"]
+    assert item == book.propose_replay_edit(request)
+    assert path.read_text(encoding="utf-8") == original
+    decision = Decision(request_id="author1", digest=item["digest"], action="apply", selected=[0])
+    result = book.decide(decision)
+    assert result == book.decide(decision)
+    assert path.read_text(encoding="utf-8") == original.replace("等我\n@act", "🌧先走\n@act")
+    with pytest.raises(changes.ChangeConflict):
+        book.propose_replay_edit(request)
+    reverse = book.decide(decision.model_copy(update={"action": "reverse"}))
+    book.decide(Decision(request_id=reverse["request_id"], digest=reverse["digest"], action="apply", selected=[0]))
+    assert path.read_text(encoding="utf-8") == original
 
 
 def test_interrupted_receipt_reconciles_without_rewriting(draft, monkeypatch):

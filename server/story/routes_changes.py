@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 
 from core.auth import get_current_user
-from story.change_contract import BatchDecision, Channel, Decision
+from story.change_contract import BatchDecision, Channel, Decision, ReplayEdit
 from story.changes import ChangeBook, ChangeConflict
 
 router = APIRouter(prefix="/api/changes/{project}")
@@ -43,6 +43,12 @@ def access(project: str, grant: Access, user: dict = Depends(get_current_user)):
     with review(user, project) as book:
         book.authorize(grant.enabled, grant.channel)
         return {"enabled": grant.enabled}
+
+
+@router.post("/replay-edit")
+def propose_replay_edit(project: str, data: ReplayEdit, user: dict = Depends(get_current_user)):
+    with review(user, project) as book:
+        return book.propose_replay_edit(data)
 
 
 @router.post("/decision")
