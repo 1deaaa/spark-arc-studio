@@ -1,0 +1,67 @@
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from core.auth import get_current_user, get_optional_user
+from core.utils import ensure_project_stories_directory
+from story.arc_compatibility import first_arc_issue
+from story.routes_files import files_router
+from story.work_inventory import inspect_manuscript
+
+
+@pytest.mark.parametrize("directive,code", [
+    ("@meta plugin:1", "unknown"), ("@progress clue", "unknown"),
+    ("@meta conditions:{bad}", "invalid"), ("@next 两个 名字", "invalid"),
+    ("@meta hidden:maybe", "invalid"), ("@meta effects:false", "invalid"),
+    ("@act sprite:old", "legacy"), ("@presentation bg:old", "legacy"),
+])
+def test_protected_file_readable_but_not_overwritten(tmp_path, monkeypatch, directive, code):
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    folder = Path(ensure_project_stories_directory("7", "demo"))
+    path = folder / "序幕.arc"
+    original = f"# 序幕\r\n[旁白]\r\n开场\r\n  {directive}".encode()
+    path.write_bytes(original)
+    app = FastAPI()
+    app.include_router(files_router)
+    app.dependency_overrides[get_current_user] = app.dependency_overrides[get_optional_user] = lambda: {"user_id": "7"}
+    with TestClient(app) as api:
+        opened = api.get("/api/file-content/demo/序幕").json()
+        assert opened["edit_issue"] == {"line": 4, "code": code}
+        assert inspect_manuscript("7", "demo", path=path.name, offset=0, limit=10).edit_issue.line == 4
+        body = {"projectName": "demo", "filename": "序幕", "data": "# 序幕\n[旁白]\n新稿"}
+        for extra in ({}, {"expectedRevision": opened["revision"]}):
+            response = api.post("/api/save-story", json={**body, **extra})
+            assert response.status_code == 422 and response.json()["code"] == "arc_read_only"
+        stale = api.post("/api/save-story", json={**body, "expectedRevision": "old"})
+        assert stale.status_code == 409 and stale.json()["current"]["edit_issue"] == opened["edit_issue"]
+        assert api.post("/api/save-story", json={**body, "data": opened["content"]}).is_success
+    assert path.read_bytes() == original
+
+
+def test_supported_directives_remain_editable():
+    source = """# 港口
+@meta hidden:true
+@meta effects:[]
+@meta once_key:fog
+@intro
+雾中
+[旁白]
+灯亮了
+@act progress:main
+@show bg:fog
+@next 塔门"""
+    assert first_arc_issue(source) is None
+
+
+def test_notes_are_skipped_without_changing_line_numbers():
+    from story.game_package import PackageError, compile_package
+
+    source = "# 港口\n<conception>\n@custom 笔记\n</conception>\n[旁白]\n雾中"
+    assert first_arc_issue(source) is None
+    assert "笔记" not in compile_package(source)[0].model_dump_json()
+    unsupported = source + "\n@presentation bg:old"
+    assert first_arc_issue(unsupported).line == 7
+    with pytest.raises(PackageError, match="第 7 行"):
+        compile_package(unsupported)

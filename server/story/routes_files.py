@@ -15,6 +15,7 @@ from core.utils import (
     get_project_path,
 )
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
+from story.arc_compatibility import first_arc_issue
 from story.arc_parser import serialize_to_arc
 from story.file_naming import (
     StoryRenameConflictError,
@@ -262,6 +263,7 @@ async def get_file_content(project_name: str, path: str, user: Optional[dict] = 
             return {
                 "content": snapshot.content,
                 "revision": snapshot.revision,
+                "edit_issue": first_arc_issue(snapshot.content) if file_format == "arc" else None,
                 "format": file_format,
                 "path": build_display_story_path('' if rel_dir == '.' else rel_dir, os.path.basename(resolved_path)),
             }
@@ -335,14 +337,35 @@ async def save_story(data: StoryData, user: dict = Depends(get_current_user)):
                 # 已经是字符串
                 content = str(story_data)
             
-        saved = commit_text(file_path, content, expected=data.expectedRevision)
+        expected = data.expectedRevision
+        if file_ext == ".arc" and resolved_existing_path:
+            original = read_text_snapshot(file_path)
+            if expected is not None and expected != original.revision:
+                raise RevisionConflict(original)
+            issue = first_arc_issue(original.content)
+            if issue and content == original.content:
+                return {"success": True, "message": "原稿未变化", "revision": original.revision}
+            if issue:
+                return JSONResponse(status_code=422, content={
+                    "success": False, "code": "arc_read_only", "edit_issue": issue.model_dump(),
+                    "message": f"第 {issue.line} 行含无法安全回写的指令，已保留原稿",
+                })
+            expected = original.revision
+        elif file_ext == ".arc" and expected is None:
+            expected = ""
+        saved = commit_text(file_path, content, expected=expected)
         return {"success": True, "message": "保存成功", "revision": saved.revision}
     except StoryRenameConflictError:
         return JSONResponse(status_code=400, content={"success": False, "message": "无效的故事路径"})
     except RevisionConflict as exc:
+        current = vars(exc.current).copy() if exc.current else None
+        if current and file_ext == ".arc":
+            issue = first_arc_issue(current["content"])
+            if issue:
+                current["edit_issue"] = issue.model_dump()
         return JSONResponse(status_code=409, content={
             "success": False, "code": "revision_conflict", "message": str(exc),
-            "current": vars(exc.current) if exc.current else None,
+            "current": current,
         })
     except Exception as exc:
         return JSONResponse(status_code=500, content={"success": False, "message": f"保存失败: {exc}"})

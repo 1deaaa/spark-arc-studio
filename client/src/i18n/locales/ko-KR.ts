@@ -53,6 +53,7 @@ const koKR = {
     failed: '파일(TXT 또는 Markdown, 최대 16 MiB), 인코딩, 줄 번호, 연결을 확인하고 다시 미리 보세요.',
   },
   storyConflict: {
+    protected: '{line}행의 ARC 명령을 안전하게 저장할 수 없어 읽기 전용으로 열었습니다. 원본 파일을 확인하고 다시 여세요.',
     title: '파일이 변경되었습니다',
     base: '원본',
     current: '서버 최신본',

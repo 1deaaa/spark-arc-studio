@@ -1,3 +1,4 @@
+import type { ArcIssue } from '@/services/aiContracts';
 import { getUserId } from '@/services/apiClient';
 import { defineStore } from 'pinia';
 import { fetchStoryFile, saveStory, getProjectWorkspaceMode } from '@/services/api';
@@ -35,10 +36,11 @@ type SceneParentNode = {
   [key: string]: unknown;
 };
 
-type SavedText = { content: string; revision: string };
+type SavedText = { edit_issue?: ArcIssue | null; content: string; revision: string };
 type StoryConflict = { key: string; filePath: string; base: string; draft: string; current: SavedText | null };
 
 type SceneStoreState = {
+  protectedArc: { key: string; filePath: string; content: string; issue: ArcIssue } | null;
   conflict: StoryConflict | null;
   scriptData: SceneWithClientId[] | string;
   currentFilePath: string | null;
@@ -249,6 +251,7 @@ function buildStorySnapshot(filePath: string, store: SceneStoreState): StoryCach
 
 export const useSceneStore = defineStore('scene', {
   state: (): SceneStoreState => ({
+    protectedArc: null,
     conflict: null,
     scriptData: [],
     currentFilePath: null,
@@ -460,6 +463,7 @@ export const useSceneStore = defineStore('scene', {
     },
     resetForWorkspaceMode(mode: string) {
       const normalized = mode === 'novel' ? 'novel' : 'script';
+      this.protectedArc = null;
       this.workspaceMode = normalized;
       this.currentFilePath = null;
       this.currentScene = null;
@@ -487,14 +491,17 @@ export const useSceneStore = defineStore('scene', {
       if (action === 'compare') {
         const latest = await fetchStoryFile(identity.projectName, filePath);
         if (this.conflict === conflict && latest.revision) {
-          conflict.current = { content: latest.content, revision: latest.revision };
+          conflict.current = { content: latest.content, revision: latest.revision, edit_issue: latest.edit_issue };
         }
         return;
       }
       storySaveSchedulers.get(key)?.cancel();
       if (action === 'discard') {
         saveCreativeCache(draftKey(key), null);
-        if (current) {
+        if (current?.edit_issue) {
+          this.resetForWorkspaceMode(this.workspaceMode);
+          this.protectedArc = { key, filePath, content: current.content, issue: current.edit_issue };
+        } else if (current) {
           this._applyStorySnapshot(normalizeStoryResponse(filePath, current.content));
           storyBases.set(key, current);
           lastPersistedStoryPayload.set(key, serializeStoryDataForSave(filePath, this.scriptData, this.novelConception));
@@ -506,11 +513,17 @@ export const useSceneStore = defineStore('scene', {
         this.conflict = null;
         return;
       }
-      if (!current || draft !== serializeStoryDataForSave(filePath, this.scriptData, this.novelConception)) return;
+      if (!current || current.edit_issue || draft !== serializeStoryDataForSave(filePath, this.scriptData, this.novelConception)) return;
       storyBases.set(key, current);
       lastPersistedStoryPayload.delete(key);
       this.conflict = null;
       await this.flushStorySave();
+    },
+    visibleProtectedArc() {
+      const doc = this.protectedArc;
+      if (!doc) return null;
+      const project = useProjectStore().currentProject;
+      return project && doc.key === storyPersistKey(project, doc.filePath) ? doc : null;
     },
     async refreshReviewedStory(base: string) {
       const current = this._currentStoryIdentity();
@@ -522,6 +535,7 @@ export const useSceneStore = defineStore('scene', {
     async loadStory(filePath: string | null | undefined) {
       if (this.currentFilePath && this.currentFilePath !== filePath && !await this.flushStorySave()) return;
       const requestId = ++storyLoadRequestSeq;
+      this.protectedArc = null;
         if (!filePath) {
           this.scriptData = [];
           this.currentFilePath = null;
@@ -547,7 +561,7 @@ export const useSceneStore = defineStore('scene', {
         if (recovering && pending) {
           storyBases.set(key, pending.base);
           this._applyStorySnapshot(normalizeStoryResponse(filePath, pending.content));
-        } else if (cached?.currentFilePath === filePath && this.currentFilePath !== filePath && storyBases.has(key)) {
+        } else if (filePath.endsWith('.md') && cached?.currentFilePath === filePath && this.currentFilePath !== filePath && storyBases.has(key)) {
           this._applyStorySnapshot(cached);
         }
 
@@ -558,6 +572,23 @@ export const useSceneStore = defineStore('scene', {
           return;
         }
         if (key !== storyPersistKey(requestedProject, filePath)) return;
+        if (data.edit_issue) {
+          const base = storyBases.get(key);
+          const dirty = this.currentFilePath === filePath && (
+            recovering || storySaveSchedulers.get(key)?.hasPending() ||
+            serializeStoryDataForSave(filePath, this.scriptData, this.novelConception) !== lastPersistedStoryPayload.get(key)
+          );
+          if (dirty && data.revision) {
+            storySaveSchedulers.get(key)?.cancel();
+            this.conflict = { key, filePath, base: base?.content ?? '',
+              draft: serializeStoryDataForSave(filePath, this.scriptData, this.novelConception),
+              current: { content: data.content, revision: data.revision, edit_issue: data.edit_issue } };
+          } else {
+            this.resetForWorkspaceMode(this.workspaceMode);
+            this.protectedArc = { key, filePath, content: data.content, issue: data.edit_issue };
+          }
+          return;
+        }
         const remoteSnapshot = normalizeStoryResponse(filePath, data);
         const remote = serializeStoryDataForSave(filePath, remoteSnapshot.scriptData, remoteSnapshot.novelConception);
         const now = serializeStoryDataForSave(filePath, this.scriptData, this.novelConception);

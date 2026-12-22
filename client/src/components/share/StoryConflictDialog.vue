@@ -1,4 +1,11 @@
 <template>
+  <n-modal :show="!!protectedArc" @update:show="open => { if (!open) store.protectedArc = null; }">
+    <n-card v-if="protectedArc" class="compare" role="dialog" aria-modal="true" :title="protectedArc.filePath">
+      <p>{{ t('storyConflict.protected', { line: protectedArc.issue.line }) }}</p>
+      <pre>{{ protectedArc.content }}</pre>
+      <n-button @click="store.protectedArc = null">{{ t('manuscript.close') }}</n-button>
+    </n-card>
+  </n-modal>
   <n-modal :show="!!conflict" :mask-closable="false" :close-on-esc="false">
     <n-card v-if="conflict" class="compare" role="dialog" aria-modal="true"
       :title="t('storyConflict.title') + ' · ' + conflict.filePath">
@@ -8,13 +15,14 @@
           <pre>{{ column === 'current' ? conflict.current?.content ?? t('storyConflict.missing') : conflict[column] }}</pre>
         </section>
       </div>
+      <p v-if="conflict.current?.edit_issue">{{ t('storyConflict.protected', { line: conflict.current.edit_issue.line }) }}</p>
       <p v-if="failed" role="alert">{{ t('storyConflict.failed') }}</p>
       <template #footer>
         <n-space>
           <n-button @click="download">{{ t('storyConflict.copy') }}</n-button>
           <n-button :disabled="busy" @click="resolve('compare')">{{ t('storyConflict.compare') }}</n-button>
           <n-button :disabled="busy" @click="resolve('discard')">{{ t('storyConflict.discard') }}</n-button>
-          <n-button type="warning" :disabled="busy || !conflict.current" @click="resolve('apply')">{{ t('storyConflict.apply') }}</n-button>
+          <n-button type="warning" :disabled="busy || !conflict.current || !!conflict.current.edit_issue" @click="resolve('apply')">{{ t('storyConflict.apply') }}</n-button>
         </n-space>
       </template>
     </n-card>
@@ -29,6 +37,7 @@ import { useSceneStore } from '@/components/stores/sceneStore';
 
 const { t } = useI18n();
 const store = useSceneStore();
+const protectedArc = computed(() => store.visibleProtectedArc());
 const columns = ['base', 'current', 'draft'] as const;
 const conflict = computed(() => store.conflict?.key === store._currentStoryIdentity()?.key ? store.conflict : null);
 const labels = computed(() => ({

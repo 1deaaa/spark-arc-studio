@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from story.arc_compatibility import ArcIssue, first_arc_issue
+
 
 class Manuscript(BaseModel):
     path: str
@@ -57,6 +59,7 @@ class SceneSummary(BaseModel):
 
 
 class ManuscriptSummary(BaseModel):
+    edit_issue: ArcIssue | None = None
     path: str
     format: Literal["novel", "arc"]
     revision: str
@@ -106,6 +109,7 @@ def inspect_manuscript(user_id: str, project: str, *, path: str, offset: int, li
     available = get_project_background_catalog(user_id, project) if referenced else []
     return ManuscriptSummary(
         path=path, format=kind, revision=snapshot.revision,
+        edit_issue=first_arc_issue(snapshot.content) if kind == "arc" else None,
         body_chars=count_story_body_chars(snapshot.content, kind, arc_scenes=scenes), scenes=summaries,
         scene_count=len(scenes), next_offset=offset + limit if offset + limit < len(scenes) else None,
         catalog_backgrounds=sorted({entry["id"] for entry in available} & referenced),

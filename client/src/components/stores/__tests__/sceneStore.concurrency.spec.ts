@@ -53,6 +53,19 @@ describe('sceneStore 并发契约', () => {
     expect(store.scriptData).toBe('作者新稿');
   });
 
+  it('不兼容指令保留在只读原稿，切换作品后不再展示', async () => {
+    const store = useSceneStore();
+    const content = '# 序幕\n[旁白]\n开场\n@custom 旧格式';
+    mocks.fetchStoryFile.mockResolvedValueOnce({ content, revision: 'base', edit_issue: { line: 4, code: 'unknown' } });
+    await store.loadStory('扩展.arc');
+    expect(store.visibleProtectedArc()?.content).toBe(content);
+    expect(store.currentFilePath).toBeNull();
+    await store.flushStorySave();
+    expect(mocks.saveStory).not.toHaveBeenCalled();
+    useProjectStore()._currentProject = 'other';
+    expect(store.visibleProtectedArc()).toBeNull();
+  });
+
   it('快速切换文件时忽略较早请求的迟到响应', async () => {
     const first = deferred<string>();
     const second = deferred<string>();

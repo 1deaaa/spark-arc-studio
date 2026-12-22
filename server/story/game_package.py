@@ -4,7 +4,8 @@ import json
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from story.arc_parser import SCENE_METADATA_PATTERN, parse_arc
+from story.arc_compatibility import first_arc_issue
+from story.arc_parser import parse_arc
 
 
 class PackageError(ValueError):
@@ -55,16 +56,9 @@ class PackageReceipt(BaseModel):
 
 
 def compile_package(source: str) -> tuple[GamePackage, PackageReceipt]:
-    for number, raw in enumerate(source.splitlines(), 1):
-        token = raw.strip()
-        if token.startswith("@meta"):
-            match = SCENE_METADATA_PATTERN.match(token)
-            if not match or match[1] != "once_key" or not match[2].strip():
-                raise PackageError(f"第 {number} 行含跨引擎 v1 不支持的场景元数据")
-        elif token.startswith("@") and token.split()[0] not in {
-            "@next", "@act", "@guide", "@intro", "@show", "@presentation"
-        }:
-            raise PackageError(f"第 {number} 行含未支持的指令")
+    issue = first_arc_issue(source, allowed_metadata=frozenset({"once_key"}))
+    if issue:
+        raise PackageError(f"第 {issue.line} 行含跨引擎 v1 不支持的指令或场景元数据")
     scenes = parse_arc(source)
     if not scenes:
         raise PackageError("没有可导出的场景")

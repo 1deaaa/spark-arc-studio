@@ -53,6 +53,7 @@ const enUS = {
     failed: 'Check the file (TXT or Markdown, up to 16 MiB), encoding, lines and connection. Preview again.',
   },
   storyConflict: {
+    protected: 'The ARC directive on line {line} cannot be saved safely. This draft is read-only. Check the source file and reopen it.',
     title: 'File changed',
     base: 'Original',
     current: 'On server',

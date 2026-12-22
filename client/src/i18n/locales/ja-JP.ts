@@ -53,6 +53,7 @@ const jaJP = {
     failed: 'ファイル（TXT または Markdown、最大 16 MiB）、文字コード、行番号、接続を確認し、再度プレビューしてください。',
   },
   storyConflict: {
+    protected: '{line} 行目の ARC 命令を安全に保存できません。読み取り専用です。原稿を確認して開き直してください。',
     title: 'ファイルが変更されました',
     base: '元の原稿',
     current: 'サーバーの最新版',

@@ -16,7 +16,10 @@ export type StoryFileTreeNode = {
   sortKey?: string | number | Array<string | number | null> | null;
 };
 
+export type ArcIssue = { line: number; code: 'unknown' | 'invalid' | 'legacy' };
+
 export type StoryFileContentResponse = {
+  edit_issue?: ArcIssue | null;
   revision?: string;
   content: string;
   format: StoryFormat;

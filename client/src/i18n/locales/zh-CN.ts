@@ -53,6 +53,7 @@ const zhCN = {
     failed: '请检查文件（TXT 或 Markdown，最大 16 MiB）、编码、行号和连接后重新预览。',
   },
   storyConflict: {
+    protected: '第 {line} 行的 ARC 指令无法安全回写。已只读打开原稿，请在源文件中核对后重新打开。',
     title: '文件已变更',
     base: '原稿',
     current: '服务器当前稿',
