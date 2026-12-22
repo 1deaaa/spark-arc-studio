@@ -23,7 +23,7 @@ from story.file_naming import (
     StoryRenameConflictError,
     build_display_story_path,
     build_story_filename,
-    batch_rename_story_files,
+    set_story_order,
     batch_rename_story_directories_with_order,
     next_story_order,
     parse_chapter_identity_from_title,
@@ -56,12 +56,6 @@ def _resolve_story_file_path(stories_path: str, path: str) -> tuple[Optional[str
     """根据路径解析真实故事文件，兼容 .arc / .md。"""
     resolved_path, file_format, _ = resolve_story_file_path(stories_path, path)
     return resolved_path, file_format
-
-
-def _batch_story_renames(rename_pairs: list[tuple[str, str]]) -> None:
-    """兼容旧路由入口，统一复用故事文件事务层。"""
-    batch_rename_story_files(rename_pairs)
-
 
 
 def _record_story_memory_after_story_save(
@@ -173,7 +167,7 @@ async def get_story_files(
             return 999999  # 无法识别的放最后
 
         def reorder_by_user_order(items_list, dir_rel_path):
-            order = order_map.get(dir_rel_path or '')
+            order = order_map.get(dir_rel_path.replace(os.sep, '/'), order_map.get(dir_rel_path or ''))
             if not order or not isinstance(order, list):
                 # 没有用户自定义顺序时，按章节号排序文件夹
                 def default_key_fn(entry):
@@ -689,52 +683,12 @@ async def save_stories_order(data: SaveOrder, user: dict = Depends(get_current_u
         project_path = get_project_path(user_id, project_name)
         order_file = os.path.join(project_path, 'stories_order.json')
         stories_path = ensure_project_stories_directory(user_id, project_name)
-        dir_abs_path = os.path.join(stories_path, dir_path)
-
-        folder_names = []
-        rename_pairs: list[tuple[str, str]] = []
-        if os.path.isdir(dir_abs_path):
-            story_map = {}
-            for item in os.listdir(dir_abs_path):
-                item_abs = os.path.join(dir_abs_path, item)
-                if os.path.isdir(item_abs):
-                    folder_names.append(item)
-                    continue
-                parsed = parse_story_filename(item)
-                if parsed:
-                    story_map[parsed['display_name']] = item_abs
-
-            next_order_value = 1
-            for display_name in order:
-                source_abs_path = story_map.get(display_name)
-                if not source_abs_path:
-                    continue
-                target_abs_path = os.path.join(
-                    dir_abs_path,
-                    rebuild_story_filename(os.path.basename(source_abs_path), order=next_order_value),
-                )
-                rename_pairs.append((source_abs_path, target_abs_path))
-                next_order_value += 1
-
-            _batch_story_renames(rename_pairs)
-
-        orders = {}
-        if os.path.exists(order_file):
-            try:
-                with open(order_file, 'r', encoding='utf-8') as f:
-                    orders = json.load(f) or {}
-            except Exception:
-                orders = {}
-        folder_order = [name for name in order if name in folder_names]
-        if folder_order:
-            orders[dir_path or ''] = folder_order
-        else:
-            orders.pop(dir_path or '', None)
-        with open(order_file, 'w', encoding='utf-8') as f:
-            json.dump(orders, f, ensure_ascii=False, indent=2)
+        set_story_order(stories_path, order_file, dir_path, order)
         return {"success": True, "message": "排序保存成功"}
-    except Exception as exc:
-        return JSONResponse(status_code=500, content={"success": False, "message": f"保存排序失败: {exc}"})
+    except StoryRenameConflictError:
+        return JSONResponse(status_code=409, content={"success": False, "message": "目录或顺序清单冲突，请刷新核对"})
+    except Exception:
+        return JSONResponse(status_code=500, content={"success": False, "message": "保存排序失败，请核对目录和存储状态"})
 
 
 @files_router.post('/api/export-to-sqlite')

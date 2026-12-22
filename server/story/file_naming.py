@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import uuid
+from contextlib import contextmanager
 from collections.abc import Iterable, Mapping
 from typing import Any, Dict, Optional, Tuple
 
@@ -548,18 +549,27 @@ def make_temp_story_filename(filename: str) -> str:
     return f"{stem}.__tmp__{uuid.uuid4().hex}{ext}"
 
 
-def load_stories_order(order_path: str) -> dict:
-    """读取章节/分卷显示顺序清单；文件不存在或损坏时返回空对象。"""
+@contextmanager
+def locked_story_order(order_path: str):
+    """写前严格读回顺序清单，持锁到配套文件与清单都提交或回滚。"""
     import json
 
-    if not os.path.exists(order_path):
-        return {}
-    try:
-        with open(order_path, "r", encoding="utf-8") as handle:
-            data = json.load(handle)
-        return data if isinstance(data, dict) else {}
-    except Exception:
-        return {}
+    from core.json_state import json_state_lock
+    from core.manuscript_lock import manuscript_lock
+
+    if os.path.realpath(order_path) != os.path.abspath(order_path):
+        raise StoryRenameConflictError("顺序清单路径无效")
+    with json_state_lock(order_path), manuscript_lock(order_path, "order"):
+        try:
+            with open(order_path, encoding="utf-8") as handle:
+                data = json.load(handle)
+        except FileNotFoundError:
+            data = {}
+        except ValueError as exc:
+            raise StoryRenameConflictError("顺序清单损坏，请先恢复") from exc
+        if not isinstance(data, dict):
+            raise StoryRenameConflictError("顺序清单格式错误")
+        yield data
 
 
 def rewrite_stories_order_names(value: object, rename_map: dict[str, str]) -> object:
@@ -577,25 +587,9 @@ def rewrite_stories_order_names(value: object, rename_map: dict[str, str]) -> ob
 
 
 def write_stories_order_atomic(order_path: str, data: dict) -> None:
-    """以临时文件原子替换章节/分卷显示顺序清单。"""
-    import json
+    from core.json_state import save_json_file_atomic
 
-    order_directory = os.path.dirname(os.path.abspath(order_path))
-    temporary_path = os.path.join(
-        order_directory,
-        make_temp_story_filename(os.path.basename(order_path)),
-    )
-    os.makedirs(order_directory, exist_ok=True)
-    try:
-        with open(temporary_path, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2)
-        os.replace(temporary_path, order_path)
-    finally:
-        if os.path.exists(temporary_path):
-            try:
-                os.remove(temporary_path)
-            except OSError:
-                pass
+    save_json_file_atomic(order_path, data)
 
 
 def _absolute_story_path(stories_path: str, path: str, *, allow_missing: bool = False) -> str:
@@ -649,8 +643,6 @@ def _normalize_rename_pairs(
         target = _absolute_story_path(root, target_raw, allow_missing=True) if root else os.path.abspath(os.path.normpath(os.fspath(target_raw)))
         source_key = os.path.normcase(source)
         target_key = os.path.normcase(target)
-        if source_key == target_key:
-            continue
         if source_key in source_keys:
             raise StoryRenameConflictError(f"同一源文件被重复重命名：{source}")
         if target_key in target_keys:
@@ -662,13 +654,14 @@ def _normalize_rename_pairs(
                 raise StoryRenameConflictError(f"源路径不是章节目录：{source}")
         elif not os.path.isfile(source):
             raise StoryRenameConflictError(f"源路径不是故事文件：{source}")
-        if os.path.exists(target) and target_key not in source_path_keys:
+        if os.path.lexists(target) and target_key not in source_path_keys:
             raise StoryRenameConflictError(f"目标路径已存在：{target}")
         if expect_directory and os.path.dirname(target) != os.path.dirname(source):
             raise StoryRenameConflictError("章节目录重命名只能在同一父目录内进行。")
         source_keys.add(source_key)
         target_keys.add(target_key)
-        normalized.append((source, target))
+        if source_key != target_key:
+            normalized.append((source, target))
 
     return normalized
 
@@ -757,11 +750,9 @@ def _transactional_rename_paths(
     rename_pairs: list[tuple[str, str]],
     *,
     expect_directory: bool,
+    order_update: tuple[str, dict] | None = None,
 ) -> list[tuple[str, str]]:
     """以临时路径完成两阶段重命名，并在异常时尽力恢复原路径。"""
-    if not rename_pairs:
-        return []
-
     staged: list[tuple[str, str, str]] = []
     finalized: list[tuple[str, str, str]] = []
     try:
@@ -781,19 +772,27 @@ def _transactional_rename_paths(
 
         for source, target, temporary in staged:
             os.makedirs(os.path.dirname(target), exist_ok=True)
+            if os.path.lexists(target):
+                raise StoryRenameConflictError("目标在重命名期间已被占用")
             os.replace(temporary, target)
             finalized.append((source, target, temporary))
+        if order_update is not None:
+            write_stories_order_atomic(*order_update)
     except Exception as exc:
         rollback_errors: list[str] = []
-        for source, target, _ in reversed(finalized):
+        # 交换和循环中，某个原名可能仍保存另一份稿件。先退回各自暂存位，再统一还原。
+        for _, target, temporary in reversed(finalized):
             try:
-                if os.path.exists(target):
-                    os.replace(target, source)
+                if os.path.lexists(temporary) or not os.path.lexists(target):
+                    raise StoryRenameConflictError("回滚时暂存位被占用或目标已消失")
+                os.replace(target, temporary)
             except Exception as rollback_exc:
                 rollback_errors.append(str(rollback_exc))
         for source, _, temporary in reversed(staged):
             try:
-                if os.path.exists(temporary):
+                if os.path.lexists(temporary):
+                    if os.path.lexists(source):
+                        raise StoryRenameConflictError("原名已被占用，保留暂存稿件")
                     os.replace(temporary, source)
             except Exception as rollback_exc:
                 rollback_errors.append(str(rollback_exc))
@@ -824,6 +823,8 @@ def batch_copy_story_files(
 ) -> list[tuple[str, str]]:
     """预校验并批量复制故事文件，失败时删除本次已创建的副本。"""
     normalized = _normalize_rename_pairs(copy_pairs, root_path=stories_path)
+    if any(os.path.lexists(target) for _, target in normalized):
+        raise StoryRenameConflictError("复制目标不能占用其他源文件")
     if stories_path and ensure_unique_identity:
         validate_story_identity_plan(stories_path, normalized, preserve_sources=True)
     created: list[str] = []
@@ -865,27 +866,53 @@ def batch_rename_story_directories_with_order(
     order_rename_map: dict[str, str],
 ) -> list[tuple[str, str]]:
     """事务性重命名章节/分卷目录并同步 stories_order.json。"""
-    order_data = rewrite_stories_order_names(
-        load_stories_order(order_path),
-        order_rename_map,
-    )
-    renamed: list[tuple[str, str]] = []
-    try:
-        renamed = batch_rename_story_directories(rename_pairs, stories_path=stories_path)
-        write_stories_order_atomic(order_path, order_data)
-    except Exception:
-        if renamed:
-            try:
-                batch_rename_story_directories(
-                    [(target, source) for source, target in reversed(renamed)],
-                    stories_path=stories_path,
-                )
-            except Exception as rollback_exc:
-                raise StoryRenameTransactionError(
-                    f"章节目录与顺序清单操作失败，且回滚失败：{rollback_exc}"
-                ) from rollback_exc
-        raise
-    return renamed
+    with locked_story_order(order_path) as current:
+        order_data = rewrite_stories_order_names(current, order_rename_map)
+        normalized = _normalize_rename_pairs(rename_pairs, root_path=stories_path, expect_directory=True)
+        return _transactional_rename_paths(normalized, expect_directory=True, order_update=(order_path, order_data))
+
+
+def set_story_order(stories_path: str, order_path: str, relative: str, order: list[str]) -> None:
+    """同级重排在一条失败恢复链路内更新正文序号和目录顺序。"""
+    relative = relative.replace("\\", "/")
+    if relative and (":" in relative or any(not part or part.startswith(".") for part in relative.split("/"))):
+        raise StoryRenameConflictError("目录无效")
+    with locked_story_order(order_path) as orders:
+        directory = _absolute_story_path(stories_path, relative) if relative else os.path.abspath(stories_path)
+        if not os.path.isdir(directory) or os.path.realpath(directory) != directory:
+            raise StoryRenameConflictError("目录不可用")
+        if len(order) != len(set(order)):
+            raise StoryRenameConflictError("顺序中存在同名项")
+        names = set(order)
+        folders = set()
+        files = {}
+        for entry in os.scandir(directory):
+            if entry.name.startswith(".") or entry.is_symlink():
+                continue
+            if entry.is_dir():
+                folders.add(entry.name)
+                continue
+            meta = parse_story_filename(entry.name)
+            if not meta or meta["display_name"] not in names:
+                continue
+            if meta["display_name"] in files:
+                raise StoryRenameConflictError("正文展示名重复")
+            files[meta["display_name"]] = entry.path
+        if names - files.keys() - folders or folders.intersection(files):
+            raise StoryRenameConflictError("目录已变化，请刷新重试")
+        pairs = []
+        for name in order:
+            if name in files:
+                source = files[name]
+                target = rebuild_story_filename(os.path.basename(source), order=len(pairs) + 1)
+                pairs.append((source, os.path.join(directory, target)))
+        folder_order = [name for name in order if name in folders]
+        if folder_order:
+            orders[relative] = folder_order
+        else:
+            orders.pop(relative, None)
+        normalized = _normalize_rename_pairs(pairs, root_path=stories_path)
+        _transactional_rename_paths(normalized, expect_directory=False, order_update=(order_path, orders))
 
 
 def batch_update_story_file_metadata(

@@ -377,3 +377,110 @@ def test_batch_chapter_rename_rolls_back_when_order_write_fails(monkeypatch, tmp
     assert source.is_dir()
     assert not (stories / "一 · 新开端").exists()
     assert json.loads(order_path.read_text(encoding="utf-8"))[""] == ["一 · 开端"]
+
+
+def test_partial_cycle_failure_keeps_every_original(monkeypatch, tmp_path):
+    from story import file_naming
+
+    files = [tmp_path / name for name in ("甲.md", "乙.md", "丙.md")]
+    for path in files:
+        path.write_text(path.stem, encoding="utf8")
+    replace = file_naming.os.replace
+    failed = False
+
+    def interrupt(source, target):
+        nonlocal failed
+        if not failed and Path(target) == files[0]:
+            failed = True
+            raise OSError("模拟循环最后一步失败")
+        replace(source, target)
+
+    monkeypatch.setattr(file_naming.os, "replace", interrupt)
+    pairs = [(str(files[i]), str(files[(i + 1) % 3])) for i in range(3)]
+    with pytest.raises(file_naming.StoryRenameTransactionError):
+        file_naming.batch_rename_story_files(pairs, stories_path=str(tmp_path))
+    assert failed
+    assert {p.name: p.read_text(encoding="utf8") for p in tmp_path.iterdir()} == {p.name: p.stem for p in files}
+
+
+def test_stationary_file_remains_reserved(tmp_path):
+    from story import file_naming
+
+    first, second = tmp_path / "甲.md", tmp_path / "乙.md"
+    first.write_bytes(b"A")
+    second.write_bytes(b"B")
+    with pytest.raises(file_naming.StoryRenameConflictError):
+        file_naming.batch_rename_story_files([(str(first), str(second)), (str(second), str(second))],
+                                            stories_path=str(tmp_path))
+    assert (first.read_bytes(), second.read_bytes()) == (b"A", b"B")
+
+
+def test_copy_chain_never_replaces_existing_source(tmp_path):
+    from story import file_naming
+
+    first, second, third = (tmp_path / name for name in ("甲.md", "乙.md", "丙.md"))
+    first.write_bytes(b"A")
+    second.write_bytes(b"B")
+    with pytest.raises(file_naming.StoryRenameConflictError):
+        file_naming.batch_copy_story_files([(str(first), str(second)), (str(second), str(third))],
+                                          stories_path=str(tmp_path))
+    assert (first.read_bytes(), second.read_bytes()) == (b"A", b"B")
+    assert not third.exists()
+
+
+def test_reorder_endpoint_commits_manifest_and_filenames_together(monkeypatch, tmp_path):
+    import asyncio
+    from core.utils import ensure_project_directory
+    from story import file_naming
+    from story.routes_files import SaveOrder, save_stories_order
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    project = Path(ensure_project_directory("7", "demo"))
+    root = project / "stories"
+    (root / "下卷").mkdir(parents=True)
+    (root / "上卷").mkdir()
+    _story_path(root, "甲", chapter=1, scene=1, order=1)
+    _story_path(root, "乙", chapter=1, scene=2, order=2)
+    manifest = project / "stories_order.json"
+    old = {"": ["上卷", "下卷"], "上卷": ["旧事"]}
+    manifest.write_text(json.dumps(old), encoding="utf8")
+    original = {p.name: p.read_bytes() for p in root.glob("*.arc")}
+    data = SaveOrder(projectName="demo", order=["下卷", "上卷", "乙", "甲"])
+
+    def submit():
+        return asyncio.run(save_stories_order(data, {"user_id": 7}))
+
+    def interrupt(*args):
+        raise OSError("模拟清单提交失败")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(file_naming, "write_stories_order_atomic", interrupt)
+        assert submit().status_code == 500
+    assert {p.name: p.read_bytes() for p in root.glob("*.arc")} == original
+    assert json.loads(manifest.read_text(encoding="utf8")) == old
+    assert submit()["success"]
+    assert json.loads(manifest.read_text(encoding="utf8")) == {"": ["下卷", "上卷"], "上卷": ["旧事"]}
+    for name, content in original.items():
+        expected = file_naming.rebuild_story_filename(name, order=2 if name.startswith("甲") else 1)
+        assert (root / expected).read_bytes() == content
+
+
+def test_corrupt_manifest_blocks_order_and_rename(monkeypatch, tmp_path):
+    from story import file_naming
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    root = tmp_path / "stories"
+    source = root / "旧卷"
+    source.mkdir(parents=True)
+    chapter = _story_path(root, "甲", chapter=1, scene=1, order=9)
+    manifest = tmp_path / "stories_order.json"
+    manifest.write_bytes(b"{")
+    with pytest.raises(file_naming.StoryRenameConflictError):
+        file_naming.set_story_order(str(root), str(manifest), "", ["旧卷", "甲"])
+    with pytest.raises(file_naming.StoryRenameConflictError):
+        file_naming.batch_rename_story_directories_with_order(
+            [(str(source), str(root / "新卷"))], stories_path=str(root), order_path=str(manifest),
+            order_rename_map={"旧卷": "新卷"},
+        )
+    assert manifest.read_bytes() == b"{"
+    assert chapter.exists() and source.is_dir()

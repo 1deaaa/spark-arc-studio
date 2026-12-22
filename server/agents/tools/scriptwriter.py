@@ -894,7 +894,7 @@ def reorder_chapters(chapter_paths: list[str]) -> str:
     文件夹名、正文文件的历史 chap/scene/order、显示名和逻辑相对路径都保持不变。
     """
     from core.utils import get_project_path, get_project_stories_path
-    from story.file_naming import load_stories_order, write_stories_order_atomic
+    from story.file_naming import locked_story_order, write_stories_order_atomic
 
     user_id, project_name = ToolExecutionContext.get_context()
     terms = _current_story_terminology()
@@ -925,9 +925,11 @@ def reorder_chapters(chapter_paths: list[str]) -> str:
             raise ValueError("chapter_paths 必须包含 stories 根目录下全部已有 story_group 文件夹，避免未列出的分组发生身份冲突。")
 
         order_path = os.path.join(get_project_path(user_id, project_name), "stories_order.json")
-        order_data = load_stories_order(order_path)
-        order_data[""] = [os.path.basename(os.path.normpath(path)) for path in resolved_dirs]
-        write_stories_order_atomic(order_path, order_data)
+        with locked_story_order(order_path) as order_data:
+            if not all(os.path.isdir(path) for path in resolved_dirs):
+                raise ValueError("目录已变化，请刷新后重试")
+            order_data[""] = [os.path.basename(os.path.normpath(path)) for path in resolved_dirs]
+            write_stories_order_atomic(order_path, order_data)
     except Exception as exc:
         return f"重排{terms['group']}失败：{exc}"
 

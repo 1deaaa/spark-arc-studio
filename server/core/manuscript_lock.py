@@ -11,7 +11,7 @@ from core import utils
 
 
 @contextmanager
-def manuscript_lock(path: str, domain: Literal["text", "review", "notes"]) -> Iterator[None]:
+def manuscript_lock(path: str, domain: Literal["text", "review", "notes", "order"]) -> Iterator[None]:
     """审批可以嵌套正文提交，正文提交不反向取得审批锁。"""
     target = Path(path).resolve()
     root = Path(utils.USERDATA_ROOT).resolve()
