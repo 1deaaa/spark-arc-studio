@@ -24,8 +24,8 @@ beforeEach(() => {
   useSceneStore().currentFilePath = 'story.arc';
 });
 
-async function annotate() {
-  const view = mount(RouteKnowledge, { props });
+async function annotate(revision = 'one') {
+  const view = mount(RouteKnowledge, { props: { ...props, revision, trace: 'same' } });
   const fields = view.findAll('input');
   await fields[0].setValue('南星');
   await fields[1].setValue('口令');
@@ -69,4 +69,39 @@ it('存储写入失败仍保留本次标注并明确提示', async () => {
   } finally {
     quota.mockRestore();
   }
+});
+
+it('手动跟踪上一版冲突，只有同一路线的新证据才允许确认关闭', async () => {
+  function reply(revision: string, result: string, basis: string) {
+    send.mockResolvedValueOnce(Response.json({
+      revision, state: 'line', next_offset: null, conflicts: Number(result === 'conflict'), unknowns: 0,
+      stops: [{ step: 1, address: [0, 1], observations: [
+        { character: '南星', fact: '口令', result, evidence_step: 0, basis },
+      ] }],
+    }));
+  }
+  const first = await annotate();
+  reply('one', 'conflict', '没有听到');
+  await first.click('routeKnowledge.run');
+  await flushPromises();
+  await first.click('routeKnowledge.track');
+  first.view.unmount();
+  const next = await annotate('two');
+  expect(next.view.text()).toContain('没有听到');
+  for (const [result, basis] of [['exception', '作者故意'], ['valid', ''], ['valid', '信里写着']]) {
+    reply('two', result, basis);
+    await next.click('routeKnowledge.run');
+    await flushPromises();
+    expect(next.view.text().includes('routeKnowledge.resolve')).toBe(basis === '信里写着');
+  }
+  await next.view.setProps({ trace: 'different' });
+  expect(next.view.text()).not.toContain('routeKnowledge.resolve');
+  await next.view.setProps({ trace: 'same' });
+  await next.click('routeKnowledge.resolve');
+  next.view.unmount();
+  const history = mount(RouteKnowledge, { props: { ...props, revision: 'three', trace: 'same' } });
+  expect(history.text()).toContain('routeKnowledge.closed');
+  expect(history.text()).toContain('信里写着');
+  expect(history.text()).toContain('没有听到');
+  history.unmount();
 });

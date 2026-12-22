@@ -30,7 +30,7 @@
         </n-space>
         <template v-if="revision">
           <RouteSandbox :key="revision" @resume="replace" :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
-          <RouteKnowledge :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
+          <RouteKnowledge :key="revision" :trace="trace" :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
           <n-space>
             <n-button @click="copy">{{ t('fogHarbor.copy') }}</n-button>
             <n-button @click="importing = !importing">{{ t('routeReplay.import') }}</n-button>
@@ -71,6 +71,7 @@ const raw = ref('');
 const importing = ref(false);
 const key = computed(() => buildCreativeCacheKey('route', encodeURIComponent(store._currentStoryIdentity()?.key ?? '')));
 const run = computed(() => visible.value ? inspectReplay(scenes.value, steps.value) : null);
+const trace = computed(() => run.value && revision.value ? replayTrace(scenes.value, run.value) : '');
 const current = computed(() => run.value?.history[index.value]?.position);
 const options = computed(() => run.value?.history.map(({ position, visit, choice }, value) => ({
   value, label: [value + 1, scenes.value[position.cursor.scene].scene, t('fogHarbor.visit', { n: visit }), choice].filter(Boolean).join(' · '),
@@ -117,7 +118,7 @@ function record(): ReplayRecord {
 
 function persist() {
   if (!revision.value || !run.value) return;
-  const local: LocalReplay = { ...record(), index: index.value, trace: replayTrace(scenes.value, run.value) };
+  const local: LocalReplay = { ...record(), index: index.value, trace: trace.value };
   if (!saveCreativeCache(key.value, local)) notice.value = 'fogHarbor.unavailable';
 }
 

@@ -4,6 +4,27 @@
     <n-space vertical>
       <n-text depth="3">{{ t('routeKnowledge.local') }}</n-text>
       <n-text v-if="!stored" type="warning">{{ t('fogHarbor.unavailable') }}</n-text>
+      <details v-if="tracked.length">
+        <summary>{{ t('routeKnowledge.tracked') }} · {{ tracked.length }}</summary>
+        <p>{{ t('routeKnowledge.reviewTip') }}</p>
+        <section v-for="{ issue, matching, candidate } in tracked" :key="JSON.stringify([issue.revision, issue.step, issue.evidence, issue.trace])">
+          <strong>{{ issue.evidence.character }} · {{ issue.evidence.fact }}</strong>
+          <div :title="issue.revision">
+            {{ issue.revision.slice(0, 10) }} · #{{ issue.step + 1 }} · {{ issue.evidence.basis }}
+          </div>
+          <n-button v-if="matching" size="tiny" @click="emit('seek', issue.step)">{{ t('routeReplay.locate') }}</n-button>
+          <n-text v-else depth="3">{{ t('routeReplay.changed') }}</n-text>
+          <div v-if="issue.resolution" :title="issue.resolution.revision">
+            {{ t('routeKnowledge.closed') }} · {{ issue.resolution.revision.slice(0, 10) }}
+            · #{{ (issue.resolution.evidence.evidence_step ?? 0) + 1 }} · {{ issue.resolution.evidence.basis }}
+          </div>
+          <div v-else-if="candidate">
+            {{ candidate.evidence.basis }}
+            <n-button size="tiny" @click="closeIssue(issue)">{{ t('routeKnowledge.resolve') }}</n-button>
+          </div>
+          <n-button text @click="forget(issue)">{{ t('routeKnowledge.forget') }}</n-button>
+        </section>
+      </details>
       <template v-if="cursor">
         <n-input v-model:value="character" :placeholder="t('routeKnowledge.character')" :maxlength="64" />
         <n-input v-model:value="fact" :placeholder="t('routeKnowledge.fact')" :maxlength="128" />
@@ -31,7 +52,10 @@
               {{ t('routeKnowledge.source') }} #{{ item.evidence_step + 1 }}
             </n-button> {{ item.basis }}
           </div>
-          <p v-if="item.result === 'conflict'">{{ t('routeKnowledge.fix') }}</p>
+          <template v-if="item.result === 'conflict'">
+            <p>{{ t('routeKnowledge.fix') }}</p>
+            <n-button v-if="trace" size="small" @click="track(step, item)">{{ t('routeKnowledge.track') }}</n-button>
+          </template>
         </div>
         <n-button v-if="page.next_offset !== null" :loading="busy" @click="check(page.next_offset)">
           {{ t('routeKnowledge.next') }}
@@ -47,10 +71,11 @@ import { useI18n } from 'vue-i18n';
 import { NButton, NInput, NSelect, NSpace, NText } from 'naive-ui';
 import { useSceneStore } from '../stores/sceneStore';
 import type { ReplayCursor, ReplayStep } from '@/services/arcReplay';
-import { addressOf, diagnoseKnowledge, kinds, noteKey, type KnowledgeNote, type KnowledgePage } from '@/services/routeKnowledge';
+import { matchesReview, readReviews, resolutionFor, sameFinding, type Review } from '@/services/routeReview';
+import { type Evidence, addressOf, diagnoseKnowledge, kinds, noteKey, type KnowledgeNote, type KnowledgePage } from '@/services/routeKnowledge';
 import { buildCreativeCacheKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
 
-const props = defineProps<{ revision: string; steps: ReplayStep[]; index: number; cursors: ReplayCursor[] }>();
+const props = defineProps<{ trace?: string; revision: string; steps: ReplayStep[]; index: number; cursors: ReplayCursor[] }>();
 const emit = defineEmits<{ seek: [step: number] }>();
 const { t } = useI18n();
 const store = useSceneStore();
@@ -78,6 +103,41 @@ const busy = ref(false);
 const page = ref<KnowledgePage | null>(null);
 const findings = computed(() => page.value?.stops.flatMap(stop =>
   stop.observations.map(item => ({ step: stop.step, item }))) ?? []);
+const reviewKey = buildCreativeCacheKey('route-reviews', encodeURIComponent(identity.key));
+const reviews = ref(readReviews(loadCreativeCache(reviewKey)));
+const route = computed(() => ({ revision: props.revision, steps: props.steps, trace: props.trace ?? '' }));
+const tracked = computed(() => reviews.value.map(issue => ({
+  issue, matching: matchesReview(issue, route.value), candidate: resolutionFor(issue, route.value, page.value),
+})));
+
+function updateReviews(next: Review[]) {
+  if (!saveCreativeCache(reviewKey, next)) {
+    error.value = 'fogHarbor.unavailable';
+    return;
+  }
+  reviews.value = next;
+  error.value = '';
+}
+
+function track(step: number, evidence: Evidence) {
+  const issue = { ...route.value, step, evidence };
+  if (reviews.value.some(item => sameFinding(item, issue))) return;
+  if (reviews.value.length >= 16) {
+    error.value = 'routeKnowledge.full';
+    return;
+  }
+  updateReviews([...reviews.value, issue]);
+}
+
+function closeIssue(issue: Review) {
+  const resolution = resolutionFor(issue, route.value, page.value);
+  if (resolution) updateReviews(reviews.value.map(item => item === issue ? { ...item, resolution } : item));
+}
+
+function forget(issue: Review) {
+  updateReviews(reviews.value.filter(item => item !== issue));
+}
+
 let controller: AbortController | undefined;
 
 function invalidate() {
@@ -143,5 +203,6 @@ async function check(offset: number) {
 
 <style scoped>
 summary { cursor: pointer; padding-block: 8px; }
+section { margin-block: 12px; overflow-wrap: anywhere; }
 p { margin: 4px 0; }
 </style>

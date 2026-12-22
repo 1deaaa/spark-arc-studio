@@ -163,6 +163,13 @@ const enUS = {
     import: "Import replay",
   },
   routeKnowledge: {
+    tracked: "Conflicts tracked locally",
+    reviewTip: "Replay the same choices in a new revision. Add the requirement and evidence again and check that page before closing.",
+    track: "Track across revisions",
+    resolve: "Confirm evidence and close",
+    closed: "Verified",
+    forget: "Remove local record",
+    full: "Remove an old record before tracking more than 16 per file.",
     title: "Character knowledge",
     local: "Notes stay on this device per revision. Checks send them to this workspace. Copied routes omit notes.",
     character: "Character",
