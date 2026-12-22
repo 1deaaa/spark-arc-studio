@@ -1432,6 +1432,7 @@ const jaJP = {
       },
     },
     directorAutoWrite: {
+      controlFailed: '操作を確認できませんでした。執筆の進捗を確認して再試行してください。',
       ariaLabel: '自動執筆中',
       writingTitle: '自動執筆中',
       setupTitle: '自動執筆設定',

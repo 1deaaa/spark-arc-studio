@@ -236,9 +236,9 @@ def _prewrite_tool_event(payload: dict[str, Any]) -> str:
     )
 
 
-def stop_auto_write(user_id: str, project_name: str) -> bool:
+def stop_auto_write(user_id: str, project_name: str, *, expected_run_id: str) -> bool:
     entry = get_auto_write_task(user_id, project_name)
-    if not entry or entry.done:
+    if not entry or entry.done or entry.run_id != expected_run_id:
         return False
     entry.stop_event.set()
     return True

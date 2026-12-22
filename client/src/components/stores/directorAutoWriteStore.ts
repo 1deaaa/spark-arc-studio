@@ -87,6 +87,7 @@ export interface AutoWriteSnapshot {
 interface DirectorAutoWriteTask {
   projectName: string;
   snapshot: AutoWriteSnapshot;
+  controlFailed?: boolean;
   /** 是否在当前会话由导演触发（区别于用户手动触发） */
   fromDirector: boolean;
   /** 最近一次轮询的时间戳 */
@@ -353,25 +354,27 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
     }
   }
 
-  /**
-   * 请求暂停（发送中断信号到后端）
-   */
-  async function requestPause(projectName: string): Promise<void> {
+  async function controlTask(projectName: string, action: 'pause' | 'acknowledge'): Promise<void> {
+    const task = tasks.value[projectName];
+    if (!task || (task.snapshot.status === 'running') !== (action === 'pause')) return;
+    const runId = task.snapshot.runId ?? '';
+    const stillCurrent = () => tasks.value[projectName] === task && (task.snapshot.runId ?? '') === runId;
+    task.controlFailed = false;
     try {
-      await fetchWithAuth(
-        `/api/outline/${encodeURIComponent(projectName)}/auto-write-pause`,
+      const res = await fetchWithAuth(
+        `/api/outline/${encodeURIComponent(projectName)}/auto-write-${action}?runId=${encodeURIComponent(runId)}`,
         { method: 'POST' },
       );
-      await refreshSnapshot(projectName);
+      if (!stillCurrent()) return;
+      task.controlFailed = !res.ok;
     } catch {
-      // 静默处理
+      if (!stillCurrent()) return;
+      task.controlFailed = true;
     }
-  }
-
-  /**
-   * 删除任务记录（用户明确关闭面板后），同时通知后端标记 acknowledged
-   */
-  async function dismissTask(projectName: string): Promise<void> {
+    if (task.controlFailed || action === 'pause') {
+      await refreshSnapshot(projectName);
+      return;
+    }
     _disconnectProgressSSE(projectName);
     latestSnapshot.delete(projectName);
     delete directorStartedAtMap[projectName];
@@ -380,16 +383,10 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
     if (activeProjects.value.length === 0) {
       _stopPolling();
     }
-    // 通知后端标记 acknowledged=True，下次不再弹出
-    try {
-      await fetchWithAuth(
-        `/api/outline/${encodeURIComponent(projectName)}/auto-write-acknowledge`,
-        { method: 'POST' },
-      );
-    } catch {
-      // 网络错误静默忽略
-    }
   }
+
+  const requestPause = (projectName: string) => controlTask(projectName, 'pause');
+  const dismissTask = (projectName: string) => controlTask(projectName, 'acknowledge');
 
   // ──────────────────────────────────────────────
   // 手动触发（后台线程 + SSE 观察者）

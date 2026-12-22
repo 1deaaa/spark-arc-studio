@@ -37,7 +37,7 @@ import asyncio
 import time
 import threading
 from typing import Optional, List, Dict, Any, Callable
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from core.auth import get_current_user
@@ -69,6 +69,8 @@ from agents.auto_write_state import (
     begin_auto_write_run,
     build_auto_write_state_payload,
     build_scene_output_filename,
+    AutoWriteRunConflict,
+    acknowledge_auto_write,
     patch_auto_write_state,
 )
 from story.file_naming import (
@@ -1037,35 +1039,23 @@ async def get_auto_write_state(
 
 @auto_write_router.post("/api/outline/{project_name}/auto-write-pause")
 async def auto_write_pause(
-    project_name: str, user: dict = Depends(get_current_user)
+    project_name: str, runId: str = "", user: dict = Depends(get_current_user)
 ):
-    """
-    前端点击终止/暂停触发，向正在运行的该项目生成引擎发送停止信号。
-    """
-    user_id = str(user["user_id"])
-    
+    """仅请求停止。后台在完成当前保存步骤后发布真实终态。"""
     from agents.auto_write_service import stop_auto_write
 
-    stop_auto_write(user_id, project_name)
-    
-    # 兜底：修改状态为中断（防止孤儿线程无法更新或早已消失）
-    patch_auto_write_state(
-        user_id, project_name, 
-        status="interrupted", 
-        lastError="用户已中断写作",
-        acknowledged=True,  # 用户手动中断，下次不再弹出提示
-    )
-
-    return {"success": True}
+    if not stop_auto_write(str(user["user_id"]), project_name, expected_run_id=runId):
+        raise HTTPException(status_code=409, detail="任务已结束或轮次已变化，请刷新进度。")
+    return {"success": True, "runId": runId}
 
 
 @auto_write_router.post("/api/outline/{project_name}/auto-write-acknowledge")
 async def auto_write_acknowledge(
-    project_name: str, user: dict = Depends(get_current_user)
+    project_name: str, runId: str = "", user: dict = Depends(get_current_user)
 ):
-    """
-    前端关闭遮罩时调用，标记 acknowledged=True，下次进入页面不再弹出提示。
-    """
-    user_id = str(user["user_id"])
-    patch_auto_write_state(user_id, project_name, acknowledged=True)
-    return {"success": True}
+    """空编号仅兼容没有运行编号的历史快照。"""
+    try:
+        acknowledge_auto_write(str(user["user_id"]), project_name, runId)
+    except AutoWriteRunConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"success": True, "runId": runId}

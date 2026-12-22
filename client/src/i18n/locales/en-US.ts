@@ -1432,6 +1432,7 @@ const enUS = {
       },
     },
     directorAutoWrite: {
+      controlFailed: 'Action unconfirmed. Check the current writing progress and try again.',
       ariaLabel: 'Auto-writing script',
       writingTitle: 'Auto-writing in progress',
       setupTitle: 'Auto-Write Settings',

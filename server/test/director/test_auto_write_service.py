@@ -34,7 +34,9 @@ def test_auto_write_tasks_are_isolated_by_user_and_stop_target_only(monkeypatch)
     assert first.started is True
     assert second.started is True
     assert duplicate.started is False
-    assert service.stop_auto_write("u-auto-1", "同名项目") is True
+    assert not service.stop_auto_write("u-auto-1", "同名项目", expected_run_id=second.entry.run_id)
+    assert not first.entry.stop_event.is_set()
+    assert service.stop_auto_write("u-auto-1", "同名项目", expected_run_id=first.entry.run_id)
     first.entry.thread.join(timeout=2)
     assert first.entry.done is True
     assert service.is_auto_write_running("u-auto-2", "同名项目") is True
@@ -162,3 +164,30 @@ def test_state_failure_still_reports_original_error(monkeypatch):
     assert [frame["status"] for frame in events] == ["started", "error"]
     assert "生成意外停止" in events[-1]["message"]
     assert "状态未能保存" in events[-1]["message"]
+
+
+def test_controls_reject_stale_or_active_acknowledgement(tmp_path, monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from agents import auto_write_state as state
+    from agents.routes.auto_write import auto_write_acknowledge, auto_write_pause
+    from core.utils import ensure_project_directory
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    ensure_project_directory("7", "sample")
+    user = {"user_id": "7"}
+    state.begin_auto_write_run("7", "sample", mode="continuous_write", export_format="arc",
+                               start_chapter_index=0, run_id="new")
+    with pytest.raises(HTTPException) as active:
+        asyncio.run(auto_write_acknowledge("sample", "new", user))
+    assert active.value.status_code == 409
+    state.patch_auto_write_state("7", "sample", status="complete")
+    for handler, run_id in [(auto_write_acknowledge, "old"), (auto_write_acknowledge, ""),
+                            (auto_write_pause, "new")]:
+        with pytest.raises(HTTPException) as stale:
+            asyncio.run(handler("sample", run_id, user))
+        assert stale.value.status_code == 409
+    saved = state.load_auto_write_state("7", "sample")
+    assert saved["status"] == "complete" and not saved["acknowledged"]
+    asyncio.run(auto_write_acknowledge("sample", "new", user))
+    assert state.load_auto_write_state("7", "sample")["acknowledged"]

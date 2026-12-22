@@ -225,6 +225,15 @@ def patch_auto_write_state(
         return save_auto_write_state(user_id, project_name, state)
 
 
+def acknowledge_auto_write(user_id: str, project_name: str, run_id: str) -> None:
+    with json_state_lock(get_auto_write_state_path(user_id, project_name)):
+        state = load_auto_write_state(user_id, project_name)
+        if state["runId"] != run_id or state["status"] in {"idle", "running"}:
+            raise AutoWriteRunConflict("任务仍在运行或轮次已变化，请刷新进度。")
+        state["acknowledged"] = True
+        save_auto_write_state(user_id, project_name, state)
+
+
 def repair_stale_auto_write_states(userdata_root: str | None = None) -> int:
     """把进程退出遗留的活跃状态原子修正为可恢复的中断状态。"""
     if userdata_root is None:

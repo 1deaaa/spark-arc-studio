@@ -1430,6 +1430,7 @@ const koKR = {
       },
     },
     directorAutoWrite: {
+      controlFailed: '작업을 확인할 수 없습니다. 현재 집필 진행 상황을 확인한 후 다시 시도하세요.',
       ariaLabel: '시나리오 자동 연속 집필 모듈',
       writingTitle: '시나리오 자동 연속 집필 중',
       setupTitle: '연속 집필 매개변수 설정',

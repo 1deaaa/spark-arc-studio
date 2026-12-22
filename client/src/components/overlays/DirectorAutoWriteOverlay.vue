@@ -207,7 +207,7 @@
 
           <!-- 最近写入文件 -->
           <Transition name="daw-row-fade" mode="out-in">
-            <div v-if="snapshot?.lastSavedFilename && snapshot?.status !== 'error'" class="daw-saved-row">
+            <div v-if="snapshot?.lastSavedFilename" class="daw-saved-row">
               <n-icon :component="CircleCheck" :size="13" class="daw-row-icon daw-icon--success" />
               <span class="daw-saved-text">{{ snapshot.lastSavedFilename }}</span>
             </div>
@@ -215,6 +215,9 @@
 
           <!-- 错误提示 -->
           <Transition name="daw-row-fade" mode="out-in">
+            <div v-if="store.currentTask?.controlFailed" class="daw-error-row" role="alert">
+              <span class="daw-error-text">{{ t('components.directorAutoWrite.controlFailed') }}</span>
+            </div>
             <div v-if="snapshot?.lastError" class="daw-error-row">
               <n-icon :component="CircleAlert" :size="13" class="daw-row-icon daw-icon--danger" />
               <span class="daw-error-text">{{ snapshot.lastError }}</span>
@@ -647,23 +650,16 @@ function handleDismiss(): void {
 }
 
 // ── 完成时自动关闭面板 ──
-let autoCloseTimer: ReturnType<typeof setTimeout> | null = null;
-
 watch(
-  () => snapshot.value?.status,
-  (status) => {
-    if (autoCloseTimer) {
-      clearTimeout(autoCloseTimer);
-      autoCloseTimer = null;
-    }
-    if (status === 'complete') {
-      // 延迟 2 秒后自动关闭，给用户看到完成状态的时间
-      autoCloseTimer = setTimeout(() => {
-        const proj = store.currentTask?.projectName;
-        if (proj) store.dismissTask(proj);
-        autoCloseTimer = null;
-      }, 2000);
-    }
+  [() => store.currentTask, () => snapshot.value?.status, () => snapshot.value?.runId],
+  ([task, status, runId], _, onCleanup) => {
+    if (!task || status !== 'complete') return;
+    const timer = setTimeout(() => {
+      if (store.currentTask === task && task.snapshot.runId === runId && task.snapshot.status === 'complete') {
+        void store.dismissTask(task.projectName);
+      }
+    }, 2000);
+    onCleanup(() => clearTimeout(timer));
   },
 );
 
@@ -678,10 +674,6 @@ onMounted(() => {
 });
 onUnmounted(() => {
   bus.off('open-auto-write-setup');
-  if (autoCloseTimer) {
-    clearTimeout(autoCloseTimer);
-    autoCloseTimer = null;
-  }
 });
 </script>
 

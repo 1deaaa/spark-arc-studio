@@ -42,6 +42,41 @@ describe('directorAutoWriteStore SSE 恢复契约', () => {
     vi.unstubAllGlobals();
   });
 
+  it('确认失败保留面板，旧确认迟到不会移除新轮次', async () => {
+    const store = useDirectorAutoWriteStore();
+    const api = vi.mocked(fetchWithAuth);
+    api.mockImplementation(async () => Response.json({ runId: 'a', status: 'complete' }));
+    await store.refreshSnapshot('稿件');
+    api.mockResolvedValueOnce(new Response(null, { status: 409 }));
+    await store.dismissTask('稿件');
+    expect(api.mock.calls[1][0]).toContain('auto-write-acknowledge?runId=a');
+    expect(store.tasks['稿件'].controlFailed).toBe(true);
+
+    let resolve!: (res: Response) => void;
+    api.mockReturnValueOnce(new Promise<Response>(finish => { resolve = finish; }));
+    const late = store.dismissTask('稿件');
+    api.mockResolvedValueOnce(Response.json({ runId: 'b', status: 'complete' }));
+    await store.refreshSnapshot('稿件');
+    resolve(Response.json({ success: true }));
+    await late;
+    expect(store.tasks['稿件'].snapshot.runId).toBe('b');
+    await store.dismissTask('稿件');
+    expect(store.tasks['稿件']).toBeUndefined();
+  });
+
+  it('暂停只发送当前轮次，等待后台发布中断状态', async () => {
+    const store = useDirectorAutoWriteStore();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(sseResponse([])));
+    const api = vi.mocked(fetchWithAuth);
+    api.mockImplementation(async () => Response.json({ runId: 'r', status: 'running' }));
+    await store.refreshSnapshot('暂停');
+    await store.requestPause('暂停');
+    expect(api.mock.calls[1][0]).toContain('auto-write-pause?runId=r');
+    expect(store.tasks['暂停'].snapshot.status).toBe('running');
+    await store.dismissTask('暂停');
+    expect(store.tasks['暂停']).toBeDefined();
+  });
+
   it('旧任务的终态、重复帧和重复启动通知不会污染新任务', async () => {
     vi.mocked(fetchWithAuth).mockImplementation(async () => Response.json({
       runId: 'old', status: 'complete', streamingPreview: '旧稿',
