@@ -28,3 +28,10 @@ def script_snapshot(session) -> dict:
         "characters": {c.chr_id: c.chr_name for c in session.query(BindChr).all()},
         "registry": {r.name: r.value for r in session.query(Registry).all()},
     }
+
+
+def playtest_snapshot(session, *, source: str, owner: bool) -> dict:
+    """反馈只携带快照指纹，分享链接和版本私有标识不随反馈流转。"""
+    data = script_snapshot(session)
+    key = f"{source}:{data['script_revision']}"
+    return {**data, "playtest": {"snapshot": hashlib.sha256(key.encode()).hexdigest(), "owner": owner}}

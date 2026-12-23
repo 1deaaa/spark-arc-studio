@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from typing import Optional
@@ -10,7 +10,7 @@ from core.auth import get_current_user, user_db
 from core.compliance_features import is_force_public_share_review_effective
 from core.request_context import normalize_project_name
 from core.models import UserInfoSession, Share, ProjectVersion
-from story.player_snapshot import script_snapshot
+from story.player_snapshot import playtest_snapshot
 from core.utils import get_project_path
 from core.system_settings import get_disable_public_share
 from story.public_share_review import (
@@ -304,7 +304,8 @@ async def get_share_info(share_id: str, request: Request):
 
 
 @share_router.get('/api/play/{share_id}/data')
-async def get_share_data(share_id: str, request: Request):
+async def get_share_data(share_id: str, request: Request, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
     session = UserInfoSession()
     try:
         current_user = _get_optional_current_user(request)
@@ -324,7 +325,7 @@ async def get_share_data(share_id: str, request: Request):
     snapshot_session = SnapshotSession()
     try:
         return {
-            **script_snapshot(snapshot_session),
+            **playtest_snapshot(snapshot_session, source=f"share:{share.id}", owner=_is_owner(share.user_id, current_user)),
             'presentation': _presentation_payload(
                 share.snapshot_path,
                 f'/api/play/{share_id}/presentation/assets',
@@ -369,8 +370,9 @@ async def get_version_share_info(share_id: str, request: Request):
 
 
 @share_router.get('/api/play/v/{share_id}/data')
-async def get_version_share_data(share_id: str, request: Request):
+async def get_version_share_data(share_id: str, request: Request, response: Response):
     """获取分享版本的数据内容"""
+    response.headers["Cache-Control"] = "private, no-store"
     session = UserInfoSession()
     try:
         current_user = _get_optional_current_user(request)
@@ -391,6 +393,8 @@ async def get_version_share_data(share_id: str, request: Request):
             return JSONResponse(status_code=404, content={'error': '分享数据不存在'})
 
         snapshot_path = version.snapshot_path
+        source = f"version:{version.id}"
+        owner = _is_owner(version.user_id, current_user)
         _, content_format = _decode_version_description(version.description)
         show_full_directory = _decode_version_show_full_directory(version.description)
     finally:
@@ -414,7 +418,7 @@ async def get_version_share_data(share_id: str, request: Request):
     try:
         return {
             'format': 'script',
-            **script_snapshot(snapshot_session),
+            **playtest_snapshot(snapshot_session, source=source, owner=owner),
             'show_full_directory': show_full_directory,
             'presentation': _presentation_payload(
                 snapshot_path,

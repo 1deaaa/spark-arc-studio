@@ -66,6 +66,9 @@
           />
         </div>
 
+        <PlaytestCard v-if="playtest && currentDialogue && !showTitle && !isTyping" :key="playtest.snapshot"
+          :snapshot="playtest" :stories="storyData" :point="feedbackPoint" @jump="jumpToFeedback" />
+
         <!-- 角色层 (预留) -->
         <div class="layer characters">
            <transition name="fade">
@@ -184,6 +187,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { fetchWithAuth } from '@/services/apiClient';
 import type { PresentationAsset, PresentationManifest, PresentationPayload } from '@/services/presentationService';
+import PlaytestCard from './PlaytestCard.vue';
+import type { PlaytestPoint, PlaytestSnapshot } from '@/services/playtestCard';
 import PlayerAmbient from './PlayerAmbient.vue';
 import ZhOnlyTag from '@/components/player/shared/ZhOnlyTag.vue';
 import BookNavButton from '@/components/player/shared/BookNavButton.vue';
@@ -199,6 +204,7 @@ import { readScriptProgress, restoreBranch, type StoryChoice, type StoryDialogue
 
 type PlayerDataResponse = {
   script_revision?: string;
+  playtest?: PlaytestSnapshot;
   format?: string;
   content?: string;
   stories?: StoryScene[];
@@ -273,6 +279,7 @@ const gameEnded = ref(false);
 const stageRef = ref<HTMLElement | null>(null);
 const storyData = ref<StoryScene[]>([]);
 let scriptRevision = '';
+const playtest = ref<PlaytestSnapshot>();
 let loadSequence = 0;
 const charMap = ref<Record<string, string>>({});
 const registry = ref<Record<string, unknown>>({});
@@ -684,6 +691,17 @@ function syncScriptProgressToQuery(progress: ScriptProgressState) {
   });
 }
 
+const feedbackPoint = computed<PlaytestPoint>(() => ({
+  sceneIndex: currentSceneIndex.value,
+  dialogueIndex: currentDialogueIndex.value,
+  branch: dialogueStack.value.map(({ via, index }) => ({ via, index })),
+}));
+
+function jumpToFeedback(point: PlaytestPoint) {
+  if (!playtest.value?.owner) return;
+  startGame({ ...point, visitedSceneIndexes: visitedSceneIndexes.value, updatedAt: Date.now() });
+}
+
 function persistScriptProgress() {
   if (loading.value || error.value || contentFormat.value !== 'script' || storyData.value.length === 0) {
     return;
@@ -693,7 +711,7 @@ function persistScriptProgress() {
     dialogueIndex: currentDialogueIndex.value,
     updatedAt: Date.now(),
     visitedSceneIndexes: visitedSceneIndexes.value,
-    branch: scriptRevision ? dialogueStack.value.map(({ via, index }) => ({ via, index })) : undefined,
+    branch: scriptRevision ? feedbackPoint.value.branch : undefined,
   });
   writeScriptProgressToStorage(progress);
   syncScriptProgressToQuery(progress);
@@ -719,6 +737,7 @@ async function loadGame() {
     const data = await res.json() as PlayerDataResponse;
     if (sequence !== loadSequence) return;
     scriptRevision = data.script_revision || '';
+    playtest.value = data.playtest;
     contentFormat.value = data.format || 'script';
     showFullDirectory.value = data.show_full_directory !== false;
     const presentation = data.presentation || {};
