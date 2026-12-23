@@ -8,7 +8,7 @@ from langchain.tools import tool
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from agents.auto_write_service import load_auto_write_status, start_auto_write_background
-from core.utils import get_project_path
+from core.utils import get_project_path, project_instance_key
 from core.project_settings import STORY_TAG_VALUE_UNSET, get_project_story_tags, get_workspace_mode, set_project_story_tags
 from agents.story_terminology import get_story_terminology
 
@@ -281,6 +281,7 @@ def trigger_auto_write(
     start_scene_index = max(0, start_scene - 1)
 
     user_id, project_name = ToolExecutionContext.get_context()
+    instance = project_instance_key(str(user_id), project_name)
     workspace_mode = get_workspace_mode(str(user_id), project_name)
     terms = get_story_terminology(workspace_mode)
     export_format = "novel" if workspace_mode == "novel" else "arc"
@@ -309,6 +310,7 @@ def trigger_auto_write(
     total_scenes = sum(len(ch.get("children") or []) for ch in chapter_nodes[start_chapter_index:])
 
     start_result = start_auto_write_background(
+        project_instance=instance,
         user_id=str(user_id),
         project_name=project_name,
         outline=outline,

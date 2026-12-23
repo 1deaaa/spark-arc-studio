@@ -42,7 +42,7 @@ from fastapi.responses import StreamingResponse
 
 from core.auth import get_current_user
 from core.text_revision import read_text_snapshot
-from core.utils import get_project_path
+from core.utils import get_project_path, project_instance_key
 from core.project_settings import get_project_story_tags, get_workspace_mode
 from agents.story_terminology import get_story_terminology
 from agents.agent_scriptwriter import ScriptwriterAgent
@@ -965,6 +965,10 @@ async def auto_write_start(
 
     # 加载大纲
     from story.outline_parser import parse_outline_markup
+    try:
+        instance = project_instance_key(user_id, project_name)
+    except (LookupError, OSError):
+        return {"success": False, "error": "项目不可用，请核对当前作品。"}
     outline_path = os.path.join(get_project_path(user_id, project_name), "大纲.txt")
     if not os.path.exists(outline_path):
         return {"success": False, "error": "Outline not found"}
@@ -975,6 +979,7 @@ async def auto_write_start(
     from agents.auto_write_service import start_auto_write_background
 
     result = start_auto_write_background(
+        project_instance=instance,
         user_id=user_id,
         project_name=project_name,
         outline=outline,

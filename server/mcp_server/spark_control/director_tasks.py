@@ -19,7 +19,7 @@ from typing import Any
 from agents.routes.chat_persistence import ChatStreamAccumulator
 from agents.stream_semantics import coerce_stream_error_text
 from core.json_state import load_json_file, save_json_file_atomic
-from core.utils import USERDATA_ROOT, validate_project_name
+from core.utils import USERDATA_ROOT, bind_project_instance, project_instance_key, validate_project_name
 from mcp_server.shared.tool_adapter import ensure_query_context
 
 
@@ -43,6 +43,7 @@ class DirectorTaskEntry:
     intent: str
     return_style: str
     stop_event: threading.Event
+    project_instance: str
     request_id: str | None = None
     status: str = "queued"
     phase: str = "queued"
@@ -232,12 +233,17 @@ def submit_director_task(
     if request_id is not None and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", request_id):
         return {"code": "invalid_request_id", "error": "请求编号须为 1 到 64 位字母、数字、下划线或连字符"}
     safe_project_name = validate_project_name(project_name)
+    try:
+        instance = project_instance_key(str(user_id), safe_project_name)
+    except (LookupError, OSError):
+        return {"code": "project_unavailable", "error": "项目不可用，请核对作品后重新提交"}
     task_id = f"dt_{uuid.uuid4().hex}"
     entry = DirectorTaskEntry(
         task_id=task_id,
         user_id=str(user_id),
         request_id=request_id,
         project_name=safe_project_name,
+        project_instance=instance,
         instruction=str(instruction or "").strip(),
         intent=_normalize_intent(intent),
         return_style=_normalize_return_style(return_style),
@@ -257,7 +263,8 @@ def submit_director_task(
             if previous is None:
                 _tasks[task_id] = entry
         if previous:
-            if (previous.project_name != entry.project_name or previous.instruction != entry.instruction
+            if (previous.project_instance != instance or previous.project_name != entry.project_name
+                    or previous.instruction != entry.instruction
                     or previous.intent != entry.intent or previous.return_style != entry.return_style):
                 return {"code": "request_conflict", "error": "此请求编号已对应其他工单参数，请核对原始请求"}
             return previous.status_payload(include_latest_events=False)
@@ -362,21 +369,22 @@ def _run_task(entry: DirectorTaskEntry) -> None:
             "return_style": entry.return_style,
         }):
             return
-        ensure_query_context(entry.user_id, entry.project_name)
-        director = create_agent_instance("agent_director", entry.user_id, entry.project_name)
-        for event in director.chat_stream(
-            user_message=_build_director_instruction(entry),
-            history=None,
-            active_context="",
-            skip_tool_confirmation=entry.intent == "execute",
-            stop_event=entry.stop_event,
-        ):
-            if isinstance(event, dict):
-                if event.get("event") == "error":
-                    entry.append_event(event, terminal="error")
+        with bind_project_instance(entry.user_id, entry.project_name, entry.project_instance):
+            ensure_query_context(entry.user_id, entry.project_name)
+            director = create_agent_instance("agent_director", entry.user_id, entry.project_name)
+            for event in director.chat_stream(
+                user_message=_build_director_instruction(entry),
+                history=None,
+                active_context="",
+                skip_tool_confirmation=entry.intent == "execute",
+                stop_event=entry.stop_event,
+            ):
+                if isinstance(event, dict):
+                    if event.get("event") == "error":
+                        entry.append_event(event, terminal="error")
+                        return
+                if entry.append_event(event) is None:
                     return
-            if entry.append_event(event) is None:
-                return
 
         if entry.stop_event.is_set():
             entry.append_event({"event": "task_cancelled"}, terminal="cancelled")
@@ -448,6 +456,7 @@ def _entry_state_payload(entry: DirectorTaskEntry) -> dict[str, Any]:
             "task_id": entry.task_id,
             "user_id": entry.user_id,
             "project_name": entry.project_name,
+            "project_instance": entry.project_instance,
             "instruction": entry.instruction,
             "request_id": entry.request_id,
             "intent": entry.intent,
@@ -491,6 +500,7 @@ def _entry_from_state(payload: dict[str, Any], user_id: str) -> DirectorTaskEntr
             request_id=payload.get("request_id"),
             user_id=str(user_id),
             project_name=validate_project_name(payload["project_name"]),
+            project_instance=str(payload.get("project_instance") or ""),
             instruction=str(payload.get("instruction") or ""),
             intent=_normalize_intent(payload.get("intent", "execute")),
             return_style=_normalize_return_style(payload.get("return_style", "brief")),

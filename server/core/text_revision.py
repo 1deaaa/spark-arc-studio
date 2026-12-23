@@ -5,6 +5,7 @@ import tempfile
 from dataclasses import dataclass
 
 from core.manuscript_lock import manuscript_lock
+from core.utils import verify_bound_project
 
 
 @dataclass(frozen=True)
@@ -38,12 +39,14 @@ def read_text_source(path: str) -> tuple[TextSnapshot, str]:
 
 def commit_text(path: str, content: str, *, expected: str | None) -> TextSnapshot:
     """空字符串限定新建。旧客户端缺少版本时允许新建或确认相同内容。"""
+    verify_bound_project()
     directory = os.path.dirname(os.path.abspath(path))
     if expected in ("", None):
         os.makedirs(directory, exist_ok=True)
     elif not os.path.isdir(directory):
         raise RevisionConflict(None)
     with manuscript_lock(path, "text"):
+        verify_bound_project()
         try:
             current = read_text_snapshot(path)
         except FileNotFoundError:
@@ -62,6 +65,7 @@ def commit_text(path: str, content: str, *, expected: str | None) -> TextSnapsho
                 handle.write(content.encode("utf-8"))
                 handle.flush()
                 os.fsync(handle.fileno())
+            verify_bound_project()
             if expected == "":
                 # 原子发布新文件，其他进程抢先创建时保留对方的结果。
                 try:

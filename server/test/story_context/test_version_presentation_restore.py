@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import shutil
 import sqlite3
 from contextlib import closing
@@ -25,9 +26,7 @@ def test_restore_version_restores_database_and_presentation_sidecar(
     monkeypatch.setattr(utils, "USERDATA_ROOT", str(tmp_path))
     project_root = Path(utils.ensure_project_directory("1", "demo"))
     original = Path(utils.ensure_project_stories_directory("1", "demo")) / "001_测试.arc"
-    original.write_text("# 港口\n[旁白]\n见面", encoding="utf-8")
     write_character_records("1", "demo", {"1": {"name": "信使", "content": "# 信使"}})
-    importer.import_project_stories_to_db("1", "demo")
 
     snapshot_asset = pm.upload_background_asset(
         user_id="1",
@@ -36,6 +35,13 @@ def test_restore_version_restores_database_and_presentation_sidecar(
         filename="snapshot.png",
         title="快照背景",
     )
+    original.write_text(
+        f"# 港口\n[旁白]\n见面\n@act progress:main\n@show bg:{snapshot_asset['id']}", encoding="utf8",
+    )
+    (project_root / "action_bindings.json").write_text(
+        json.dumps([{"act_name": "progress", "func_name": "RecordArrival"}]), encoding="utf8",
+    )
+    importer.import_project_stories_to_db("1", "demo")
     snapshot_path = tmp_path / "version.db"
     shutil.copy2(project_root / "stories.db", snapshot_path)
     pm.copy_presentation_snapshot("1", "demo", str(snapshot_path))
@@ -89,7 +95,15 @@ def test_restore_version_restores_database_and_presentation_sidecar(
     assert not Path(pm.get_project_asset_path("1", "demo", current_asset["path"])).exists()
 
     with closing(sqlite3.connect(project_root / "stories.db")) as db:
-        assert db.execute("SELECT scene_name FROM stories").fetchone() == ("港口",)
+        scene, dialogue = db.execute("SELECT scene_name, dlg_json FROM stories").fetchone()
+        line = json.loads(dialogue)[0]
+        assert scene == "港口" and line["txt"] == "见面"
+        assert line["act"] == {"progress": "main"}
+        assert db.execute("SELECT act_name, func_name FROM binding_act").fetchall() == [("progress", "RecordArrival")]
+        asset_id = line.get("show", line.get("presentation"))["bg"]
+        assert asset_id == snapshot_asset["id"]
+        asset = restored_manifest["assets"][asset_id]
+        assert Path(pm.get_project_asset_path("1", "demo", asset["path"])).read_bytes() == PNG_BYTES
     assert original.read_text(encoding="utf-8") == "# 后续新稿"
     point = routes_version.restore_point("demo", user)
     assert point["id"] == result["id"]

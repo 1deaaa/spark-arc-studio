@@ -2,10 +2,21 @@ from __future__ import annotations
 
 import asyncio
 import json
+from pathlib import Path
+
+import pytest
+from core import utils
+
+
+@pytest.fixture(autouse=True)
+def isolate_projects(tmp_path, monkeypatch):
+    monkeypatch.setattr(utils, "USERDATA_ROOT", str(tmp_path))
 
 
 def _start(service, user_id: str, project_name: str):
+    utils.ensure_project_directory(user_id, project_name)
     return service.start_auto_write_background(
+        project_instance=utils.project_instance_key(user_id, project_name),
         user_id=user_id,
         project_name=project_name,
         outline={"nodes": []},
@@ -14,6 +25,26 @@ def _start(service, user_id: str, project_name: str):
         start_scene_index=0,
         export_format="arc",
     )
+
+
+def test_replaced_project_cannot_receive_cached_write_or_replay_old_progress(monkeypatch):
+    from agents import auto_write_service as service
+    from core.text_revision import commit_text
+
+    async def runner(**kwargs):
+        path = Path(utils.get_project_worldview_path("7", "港口"))
+        yield 'data: {"status":"started"}\n\n'
+        path.parent.rename(path.parent.with_name("旧作品"))
+        path.parent.mkdir()
+        commit_text(str(path), "旧任务", expected="")
+        yield 'data: {"status":"complete"}\n\n'
+
+    monkeypatch.setattr(service, "_AUTO_WRITE_RUNNER", runner)
+    entry = _start(service, "7", "港口").entry
+    entry.thread.join(timeout=3)
+    assert entry.done and json.loads(entry.events[-1][1].removeprefix("data: "))["status"] == "error"
+    assert not list(Path(utils.get_project_path("7", "港口")).iterdir())
+    assert service.get_auto_write_task("7", "港口") is None
 
 
 def test_auto_write_tasks_are_isolated_by_user_and_stop_target_only(monkeypatch) -> None:

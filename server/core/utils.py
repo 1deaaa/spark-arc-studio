@@ -1,4 +1,12 @@
+import hashlib
+import json
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
+from pathlib import Path
+
+
+_project_binding: ContextVar[tuple[str, str, str] | None] = ContextVar("project_binding", default=None)
 
 
 class UnsafePathError(ValueError):
@@ -65,7 +73,43 @@ def get_project_path(user_id, project_name):
     """获取用户特定项目的路径"""
     projects_root = os.path.abspath(get_user_projects_root(user_id))
     normalized_name = validate_project_name(project_name)
-    return safe_join(projects_root, normalized_name)
+    path = safe_join(projects_root, normalized_name)
+    verify_bound_project()
+    return path
+
+
+def _instance_key(user: str, root: Path) -> str:
+    if not root.is_dir() or root.resolve() != root.absolute():
+        raise LookupError("项目不存在")
+    info = root.stat()
+    # 保持旧审批记录的键算法，避免升级后丢失未处理提案。
+    identity = [user, str(root), info.st_dev, info.st_ino, getattr(info, "st_birthtime_ns", None)]
+    return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+
+
+def project_instance_key(user: str, project: str) -> str:
+    return _instance_key(user, Path(get_project_path(user, project)))
+
+
+def verify_bound_project() -> None:
+    """仅在长任务已绑定项目时校验，避免排队或模型等待期间同名目录被替换。"""
+    binding = _project_binding.get()
+    if binding is None:
+        return
+    user, path, expected = binding
+    if _instance_key(user, Path(path)) != expected:
+        raise LookupError("项目已更换，请核对当前作品后重新提交")
+
+
+@contextmanager
+def bind_project_instance(user: str, project: str, expected: str):
+    path = get_project_path(user, project)
+    token = _project_binding.set((user, path, expected))
+    try:
+        verify_bound_project()
+        yield
+    finally:
+        _project_binding.reset(token)
 
 def get_project_worldview_path(user_id, project_name):
     """获取用户特定项目的世界观文件路径"""

@@ -23,6 +23,12 @@ import pytest
 def isolate_mcp_director_task_state(monkeypatch, tmp_path):
     """MCP 工单测试统一使用临时状态目录，禁止污染用户数据。"""
     from mcp_server.spark_control import director_tasks
+    from core import utils
+
+    monkeypatch.setattr(utils, "USERDATA_ROOT", str(tmp_path / "projects-data"))
+    for owner in ("owner", "other", "u1", "u2"):
+        utils.ensure_project_directory(owner, "demo")
+    utils.ensure_project_directory("owner", "另一项目")
 
     monkeypatch.setattr(
         director_tasks,
@@ -392,6 +398,43 @@ def test_corrupt_task_snapshot_cannot_be_overwritten_by_retry(monkeypatch, bad):
     result = tasks.submit_director_task(user_id="owner", project_name="demo", instruction="写稿", request_id="retry")
     assert result["code"] == "snapshot_unavailable"
     assert path.read_text(encoding="utf8") == bad
+
+
+@pytest.mark.parametrize("queued", [True, False])
+def test_director_rejects_recreated_project_before_execution_and_write(monkeypatch, queued):
+    from pathlib import Path
+    from core import utils
+    from mcp_server.spark_control import director_tasks as tasks
+
+    root = Path(utils.get_project_path("owner", "demo"))
+
+    def recreate():
+        root.rename(root.with_name("原作品"))
+        root.mkdir()
+
+    class Director:
+        def chat_stream(self, **kwargs):
+            if not queued:
+                recreate()
+            target = Path(utils.get_project_worldview_path("owner", "demo"))
+            target.write_text("不应写入", encoding="utf8")
+            yield {"event": "assistant_delta", "text": "完成"}
+
+    monkeypatch.setattr(tasks.threading.Thread, "start", lambda _: None)
+    monkeypatch.setattr(tasks, "ensure_query_context", lambda *_: None)
+    monkeypatch.setattr("agents.agent_factory.create_agent_instance", lambda *_: Director())
+    params = dict(user_id="owner", project_name="demo", instruction="更新世界观", request_id="edit")
+    task_id = tasks.submit_director_task(**params)["task_id"]
+    if queued:
+        recreate()
+    tasks._run_task(tasks._tasks[task_id])
+    assert not list(root.iterdir())
+    assert utils.get_project_path("owner", "demo") == str(root)
+    tasks._tasks.clear()
+    tasks._loaded_users.clear()
+    assert tasks.read_director_task_result(task_id, user_id="owner")["status"] == "error"
+    assert tasks.submit_director_task(**params)["code"] == "request_conflict"
+    assert tasks.submit_director_task(**{**params, "request_id": "new"})["status"] == "queued"
 
 
 def test_control_rejects_ambiguous_retries(monkeypatch):

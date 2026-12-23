@@ -6,6 +6,7 @@ import threading
 import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict
+from core.utils import bind_project_instance, project_instance_key
 
 from core.request_context import (
     current_project_name,
@@ -22,6 +23,7 @@ AutoWriteTaskKey = tuple[str, str]
 class AutoWriteTaskEntry:
     user_id: str
     project_name: str
+    project_instance: str
     run_id: str = field(default_factory=lambda: str(uuid.uuid4()), init=False)
     stop_event: threading.Event = field(default_factory=threading.Event)
     events: list[tuple[int, str]] = field(default_factory=list)
@@ -74,7 +76,13 @@ def _task_key(user_id: str, project_name: str) -> AutoWriteTaskKey:
 
 def get_auto_write_task(user_id: str, project_name: str) -> AutoWriteTaskEntry | None:
     with _TASKS_LOCK:
-        return _TASKS.get(_task_key(user_id, project_name))
+        entry = _TASKS.get(_task_key(user_id, project_name))
+    try:
+        if entry and project_instance_key(str(user_id), project_name) == entry.project_instance:
+            return entry
+    except (LookupError, OSError):
+        pass
+    return None
 
 
 def is_auto_write_running(user_id: str, project_name: str) -> bool:
@@ -95,6 +103,7 @@ def start_auto_write_background(
     *,
     user_id: str,
     project_name: str,
+    project_instance: str,
     outline: Dict[str, Any],
     mode: str,
     start_chapter_index: int,
@@ -117,7 +126,7 @@ def start_auto_write_background(
         if existing and not existing.done and existing.thread and existing.thread.is_alive():
             return AutoWriteStartResult(started=False, entry=existing, error="该项目已有自动撰写任务正在运行")
 
-        entry = AutoWriteTaskEntry(user_id=str(user_id), project_name=project_name)
+        entry = AutoWriteTaskEntry(user_id=str(user_id), project_name=project_name, project_instance=project_instance)
         _TASKS[key] = entry
 
         thread = threading.Thread(
@@ -211,7 +220,14 @@ def _run_auto_write(
         finally:
             entry.finish()
 
-    asyncio.run(_drain())
+    try:
+        with bind_project_instance(entry.user_id, entry.project_name, entry.project_instance):
+            asyncio.run(_drain())
+    except (LookupError, OSError):
+        # 启动前原项目已不存在，禁止把旧任务的失败状态写入同名新项目。
+        from agents.stream_semantics import on_error, semantic_sse_data
+        message = "项目已更换或不可用，请重新核对大纲。"
+        entry.append(semantic_sse_data("error", message=message, **on_error(message)), terminal=True)
 
 
 def _prewrite_tool_event(payload: dict[str, Any]) -> str:
