@@ -55,7 +55,7 @@
         <details><summary>{{ t('excerpt.source') }}</summary><blockquote>{{ source }}</blockquote></details>
         <label>{{ t('excerpt.speaker') }}<input v-model="speaker" :placeholder="t('excerpt.narrator')" /></label>
         <label>{{ t('excerpt.dialogue') }}<textarea :value="text" rows="3" :readonly="lockText" @input="rewrite(($event.target as HTMLTextAreaElement).value)" /></label>
-        <ExcerptShots ref="trackEditor" @upload="upload" :current="currentLine" :rows="rows" :shots="shots" :payload="payload" :error="assetError"
+        <ExcerptShots :fork="fork" ref="trackEditor" @upload="upload" :current="currentLine" :rows="rows" :shots="shots" :payload="payload" :error="assetError"
           :busy="busy" @change="shots = $event" @seek="stage?.showLine($event)" />
         <details v-if="rows.length" class="locks">
           <summary>{{ t('excerpt.lockLines') }} · {{ locked.length }}</summary>
@@ -160,7 +160,7 @@ watch(() => projects.currentProject, () => {
   payload.value = undefined;
 });
 
-async function upload(file: File, row: number) {
+async function upload(file: File, row: number, candidate: boolean) {
   const project = projects.currentProject;
   if (!project || busy.value) return;
   const editor = trackEditor.value;
@@ -175,8 +175,13 @@ async function upload(file: File, row: number) {
     await refreshAssets();
     if (projects.currentProject !== project) return;
     if (editor && editor === trackEditor.value && before === text.value && rows.value[currentLine.value]?.id === row) {
-      editor.setBackground(result.asset.id);
-      status.value = 'shots.added';
+      if (candidate) {
+        editor.selectCandidate(result.asset.id);
+        status.value = 'frameBoard.ready';
+      } else {
+        editor.setBackground(result.asset.id);
+        status.value = 'shots.added';
+      }
     } else status.value = 'shots.library';
   } catch {
     if (projects.currentProject === project) status.value = 'nodeEditor.presentation.uploadFailed';

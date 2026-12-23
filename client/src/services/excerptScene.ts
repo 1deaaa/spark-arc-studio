@@ -6,6 +6,50 @@ export const shotTracks = { bg: 'background', sprite: 'character_sprite', illust
 export type ShotKey = keyof typeof shotTracks;
 export type ExcerptShot = { line: number | null; caption: string } & Partial<Record<ShotKey, string | null>>;
 
+type Frame = { bg?: string; illustration?: string };
+
+export function advanceFrame(previous: Frame, cue?: { bg?: unknown; illustration?: unknown }): Frame {
+  const next = typeof cue?.bg === 'string' && cue.bg ? { bg: cue.bg } : previous;
+  if (typeof cue?.illustration !== 'string' || !cue.illustration) return next;
+  return { ...next, illustration: cue.illustration === 'clear' ? undefined : cue.illustration };
+}
+
+// 仅改选中轨道。下一句有自己的切换时尊重原挂点，否则尽量补回原先继承的画面。
+export function planExcerptImage(rows: ReturnType<typeof excerptRows>, shots: ExcerptShot[],
+  current: number, track: 'bg' | 'illustration', id: string) {
+  const bound = new Map(shots.map(shot => [shot.line, shot]));
+  const row = rows[current];
+  if (!row) return;
+  let before: Frame = {};
+  for (let i = 0; i <= current; i++) before = advanceFrame(before, bound.get(rows[i].id));
+  const replacements = new Map<number, ExcerptShot>();
+  function set(index: number, changes: Frame) {
+    const { id: line, text: caption } = rows[index];
+    replacements.set(line, { line, caption, ...bound.get(line), ...changes });
+  }
+  set(current, { [track]: id });
+  const after = advanceFrame(before, replacements.get(row.id));
+  const next = rows[current + 1];
+  const cue = next && bound.get(next.id);
+  let end = current;
+  if (next && !cue?.bg) {
+    if (track === 'bg' && before.bg !== id) {
+      if (before.bg) {
+        set(current + 1, { bg: before.bg, ...(!cue?.illustration && before.illustration
+          ? { illustration: before.illustration } : {}) });
+      } else {
+        // 背景没有清空指令，第一次设背景会延续到下个背景切换点。
+        while (rows[end + 1] && !bound.get(rows[end + 1].id)?.bg) end++;
+      }
+    } else if (!cue?.illustration && before.illustration !== after.illustration) {
+      set(current + 1, { illustration: before.illustration ?? 'clear' });
+    }
+  }
+  const result = shots.filter(shot => shot.line === null || !replacements.has(shot.line));
+  result.push(...replacements.values());
+  return { before, after, end, shots: result, restores: replacements.size > 1 };
+}
+
 export function describeShot(item: ExcerptShot, resolve: ReturnType<typeof import('@/utils/playerPresentation').indexPresentationAssets>) {
   return (Object.keys(shotTracks) as ShotKey[]).flatMap(key => {
     const id = item[key];

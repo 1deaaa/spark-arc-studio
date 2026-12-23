@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compileExcerpt } from '../excerptScene';
+import { advanceFrame, compileExcerpt, excerptRows, planExcerptImage } from '../excerptScene';
 import { advanceReplay, startReplay } from '../arcReplay';
 
 describe('选段改编', () => {
@@ -53,4 +53,36 @@ it('只在明确绑定的分支首句触发一次主灯事件', () => {
   const routes = preview.scenes[0].dia[0].opt!;
   expect(routes[0].dia.map(line => line.act)).toEqual([{ light: 'main' }, undefined]);
   expect(routes[1].dia[0].act).toBeUndefined();
+});
+
+describe('选段画面局部采用', () => {
+  const rows = excerptRows('靠岸\n\n开门\n回头\n关灯');
+  const dock = { line: 0, caption: '靠岸', bg: 'dock', illustration: 'old' };
+  const actor = { line: 3, caption: '回头', sprite: 'keeper' };
+  const orphan = { line: null, caption: '删去的旧句', bg: 'rain' };
+
+  it('跳过空行，下一句恢复继承的背景和插图，不动立绘、待重连项与原稿', () => {
+    const original = [dock, actor, orphan];
+    const plan = planExcerptImage(rows, original, 1, 'bg', 'night')!;
+    expect(plan.end).toBe(1);
+    expect(plan.shots).toContain(orphan);
+    expect(original).toHaveLength(3);
+    const scene = compileExcerpt('夜', '', '靠岸\n\n开门\n回头\n关灯', [], undefined, plan.shots)!;
+    const lines = scene.scenes[0].dia;
+    expect(lines[2].presentation?.sprite).toBe('keeper');
+    const frames = lines.map((_, at) => lines.slice(0, at + 1)
+      .reduce((frame, line) => advanceFrame(frame, line.presentation), {}));
+    expect(frames).toEqual([plan.before, { bg: 'night' }, plan.before, plan.before]);
+  });
+
+  it('无原背景时只算到下一次切换，单句插图可主动收起', () => {
+    const next = { line: 4, caption: '关灯', bg: 'home' };
+    expect(planExcerptImage(rows, [next], 0, 'bg', 'dock')!.end).toBe(2);
+    expect(planExcerptImage(rows, [next], 1, 'illustration', 'lamp')!.shots)
+      .toContainEqual({ line: 3, caption: '回头', illustration: 'clear' });
+    const manual = { ...actor, illustration: 'portrait' };
+    const plan = planExcerptImage(rows, [manual], 1, 'illustration', 'lamp')!;
+    expect(plan.shots).toContain(manual);
+    expect(plan.restores).toBe(false);
+  });
 });

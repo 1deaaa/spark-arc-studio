@@ -80,6 +80,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { advanceFrame } from '@/services/excerptScene';
 import HarborLight from './HarborLight.vue';
 import { ChevronLeft, ChevronRight, Columns2, GitFork, RotateCcw, Play, Pause } from '@lucide/vue';
 import { indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
@@ -119,17 +120,12 @@ const art = computed(() => {
     return '';
   }
   // 从开场重建背景，回跳时不沿用后一句的插图。选段分支仅有旁白。
-  let bg: unknown;
-  let illustration: unknown;
+  let frame: ReturnType<typeof advanceFrame> = {};
   for (let i = 0; i <= mainIndex.value; i++) {
     const node = trunk.value[i];
-    const cue = node?.show ?? node?.presentation;
-    if (cue?.bg) {
-      bg = cue.bg;
-      illustration = undefined;
-    }
-    if (cue?.illustration) illustration = cue.illustration;
+    frame = advanceFrame(frame, node?.show ?? node?.presentation);
   }
+  const { bg, illustration } = frame;
   const current = line.value;
   const sprite = (current?.show ?? current?.presentation)?.sprite ??
     resolveDefaultCharacterSprite(current, {}, assets.value)?.id;

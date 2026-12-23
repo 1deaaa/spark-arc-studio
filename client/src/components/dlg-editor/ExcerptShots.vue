@@ -16,6 +16,11 @@
       {{ t('shots.was') }} {{ shot.caption }}
       <button :disabled="busy" @click="update({ ...shot, caption: row!.text })">{{ t('shots.accept') }}</button>
     </p>
+    <ExcerptImageBoard v-if="row" ref="board" :rows="rows" :current="current" :shots="shots" :busy="busy"
+      :fork="fork" :assets="images" :base="payload?.assetBaseUrl" @change="applyBoard">
+      <button class="upload" :disabled="busy" @click="candidatePicker?.click()">{{ t('frameBoard.upload') }}</button>
+      <input ref="candidatePicker" hidden type="file" accept="image/png,image/jpeg,image/webp" @change="pick(true)" />
+    </ExcerptImageBoard>
     <div v-if="row" class="tracks">
       <label v-for="key in tracks" :key="key">
         <span :class="key">{{ t(`shots.${key}`) }}</span>
@@ -28,7 +33,7 @@
         </select>
       </label>
     </div>
-    <input ref="picker" hidden type="file" accept="image/png,image/jpeg,image/webp" @change="pick" />
+    <input ref="picker" hidden type="file" accept="image/png,image/jpeg,image/webp" @change="pick(false)" />
     <button v-if="row" class="upload" :disabled="busy || (!shot && shots.length >= 128)" @click="picker?.click()">{{ t('shots.upload') }}</button>
     <p v-if="error" role="alert">{{ t('shots.failed') }}</p>
     <p v-else-if="payload && !tracks.some(k => choices[k].length)">{{ t('shots.empty') }}</p>
@@ -46,21 +51,28 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { describeShot, shotTracks, type ExcerptShot, type ShotKey } from '@/services/excerptScene';
-import { indexPresentationAssets } from '@/utils/playerPresentation';
+import ExcerptImageBoard from './ExcerptImageBoard.vue';
+import { indexPresentationAssets, presentationAssetUrl } from '@/utils/playerPresentation';
 import type { PresentationPayload } from '@/services/presentationService';
 
 const props = defineProps<{
   shots: ExcerptShot[]; rows: { id: number; text: string }[]; current: number;
-  busy: boolean; payload?: PresentationPayload; error: boolean;
+  busy: boolean; fork: boolean; payload?: PresentationPayload; error: boolean;
 }>();
-const emit = defineEmits<{ seek: [index: number]; change: [shots: ExcerptShot[]]; upload: [file: File, row: number] }>();
+const emit = defineEmits<{ seek: [index: number]; change: [shots: ExcerptShot[]]; upload: [file: File, row: number, candidate: boolean] }>();
 const { t } = useI18n();
 const picker = ref<HTMLInputElement>();
-function pick() {
-  const input = picker.value;
+const board = ref<InstanceType<typeof ExcerptImageBoard>>();
+const candidatePicker = ref<HTMLInputElement>();
+function applyBoard(shots: ExcerptShot[]) {
+  emit('change', shots);
+  emit('seek', props.current);
+}
+function pick(candidate: boolean) {
+  const input = candidate ? candidatePicker.value : picker.value;
   const file = input?.files?.[0];
   if (input) input.value = '';
-  if (file && row.value && !props.busy) emit('upload', file, row.value.id);
+  if (file && row.value && !props.busy) emit('upload', file, row.value.id, candidate);
 }
 const tracks = Object.keys(shotTracks) as ShotKey[];
 const assets = computed(() => props.payload?.manifest?.assets ?? {});
@@ -71,6 +83,8 @@ const choices = computed(() => {
     && resolve.value(a.id, shotTracks[key]) === a);
   return { bg: options('bg'), sprite: options('sprite'), illustration: options('illustration') };
 });
+const images = computed(() => [...choices.value.bg, ...choices.value.illustration]
+  .filter(asset => asset.id !== 'clear' && presentationAssetUrl(asset, props.payload?.assetBaseUrl)));
 const bound = computed(() => new Map(props.shots.map(item => [item.line, item])));
 const orphans = computed(() => props.shots.filter(item => item.line === null));
 const needsReview = computed(() => props.rows.filter(item => {
@@ -98,7 +112,7 @@ function setCue(key: ShotKey, value: string) {
   update({ ...next, [key]: value || null });
   emit('seek', props.current);
 }
-defineExpose({ setBackground: (id: string) => setCue('bg', id) });
+defineExpose({ selectCandidate: (id: string) => board.value?.select(id), setBackground: (id: string) => setCue('bg', id) });
 function bind(item: ExcerptShot) {
   if (!row.value || shot.value) return;
   const line = row.value.id;

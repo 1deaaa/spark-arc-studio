@@ -109,11 +109,18 @@ class UpdatePresentationSettingsRequest(BaseModel):
 REFERENCE_ASSET_TYPES = {"style_reference", "scene_reference"}
 
 
-def _presentation_project_error(user_id: str, project_name: str) -> JSONResponse | None:
-    """统一校验 Web 视觉演出项目边界；管理员与普通用户遵循相同规则。"""
+def _asset_project_error(user_id: str, project_name: str) -> JSONResponse | None:
+    """小说选段和剧本共用当前用户的项目素材库。"""
     project_root = get_project_path(user_id, project_name)
     if not os.path.isdir(project_root):
         return JSONResponse(status_code=404, content={"success": False, "error": "项目不存在"})
+    return None
+
+
+def _presentation_project_error(user_id: str, project_name: str) -> JSONResponse | None:
+    """完整演出设置与生成仍限剧本项目。"""
+    if error := _asset_project_error(user_id, project_name):
+        return error
     if get_workspace_mode(user_id, project_name) != "script":
         return JSONResponse(
             status_code=409,
@@ -511,12 +518,12 @@ async def list_presentation_image_models(user: dict = Depends(get_current_user))
 
 @presentation_router.get("/api/presentation/{project_name}")
 async def get_presentation_manifest(project_name: str, user: dict = Depends(get_current_user)):
-    """读取当前剧本项目的 Web 专用演出资源 manifest。"""
+    """读取当前项目的演出素材清单。"""
     user_id = str(user["user_id"])
     normalized_project = normalize_project_name(project_name)
     if not normalized_project:
         return JSONResponse(status_code=400, content={"error": "缺少项目名称"})
-    if error := _presentation_project_error(user_id, normalized_project):
+    if error := _asset_project_error(user_id, normalized_project):
         return error
 
     manifest = load_project_manifest(user_id, normalized_project)
@@ -596,7 +603,8 @@ async def upload_presentation_background(
     normalized_project = normalize_project_name(project_name)
     if not normalized_project:
         return JSONResponse(status_code=400, content={"error": "缺少项目名称"})
-    if error := _presentation_project_error(user_id, normalized_project):
+    check = _asset_project_error if library else _presentation_project_error
+    if error := check(user_id, normalized_project):
         return error
 
     try:
@@ -965,7 +973,7 @@ async def get_presentation_asset(project_name: str, asset_path: str, user: dict 
     normalized_project = normalize_project_name(project_name)
     if not normalized_project:
         return JSONResponse(status_code=400, content={"error": "缺少项目名称"})
-    if error := _presentation_project_error(user_id, normalized_project):
+    if error := _asset_project_error(user_id, normalized_project):
         return error
 
     try:

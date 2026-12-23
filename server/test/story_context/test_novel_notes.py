@@ -387,3 +387,38 @@ def test_idea_is_private_versioned_and_keeps_manual_dialogue_and_game_events(aut
     owner["user_id"] = "8"
     assert client.get(url).json()["items"] == []
     assert client.put(uri, json=edited).status_code == 409
+
+def test_novel_excerpt_can_save_library_background_without_enabling_script_settings(author):
+    from io import BytesIO
+
+    from PIL import Image
+
+    from core.project_settings import initialize_project_workspace_mode
+    from story.routes_presentation import presentation_router
+
+    client, owner, note, _ = author
+    client.app.include_router(presentation_router)
+    initialize_project_workspace_mode("7", "demo", "novel")
+    base = "/api/presentation/demo"
+    image = BytesIO()
+    Image.new("RGB", (64, 48), "#20314b").save(image, "PNG")
+    files = {"file": ("night.png", image.getvalue(), "image/png")}
+    url = base + "/backgrounds/upload"
+    assert client.post(url, files=files).status_code == 409
+    assert client.put(base + "/settings", json={"visualIllustrationEnabled": True}).status_code == 409
+    response = client.post(url, files=files, data={"library": "true"})
+    assert response.status_code == 200, response.text
+    asset = response.json()["asset"]
+    manifest = client.get(base).json()["manifest"]
+    assert manifest["assets"][asset["id"]]["library"]
+    assert client.get(asset["url"]).content == image.getvalue()
+
+    drafts = "/api/manuscript/demo/excerpts"
+    shot = {"line": 0, "caption": "灯塔", "bg": asset["id"]}
+    script = dict(version=0, anchor=note["anchor"], speaker="", text="灯塔", fork=False,
+                  branches=[dict(label="", outcome="")] * 2, shots=[shot])
+    assert client.put(f"{drafts}/{uuid4()}", json=script).status_code == 200
+    assert client.get(drafts).json()["items"][0]["shots"][0]["bg"] == asset["id"]
+    owner["user_id"] = "8"
+    assert client.get(asset["url"]).status_code == 404
+    assert not client.get(drafts).json()["items"]
