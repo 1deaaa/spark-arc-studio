@@ -18,6 +18,7 @@ def test_project_copy_keeps_verified_sources_after_name_collision(monkeypatch, t
     from story.manuscript import Layout, import_manuscript
     from story.work_inventory import inventory, inspect_manuscript
     from story.passage import locate_passage, text_digest
+    from core.project_private import rename_project_directory
 
     monkeypatch.setattr(utils, "USERDATA_ROOT", str(tmp_path))
     monkeypatch.setattr("core.project_settings.get_workspace_mode", lambda *_: "novel")
@@ -28,7 +29,8 @@ def test_project_copy_keeps_verified_sources_after_name_collision(monkeypatch, t
     import_manuscript(*args, approval=import_manuscript(*args).approval)
     (root / "stories" / "剧本.arc").write_text("# 夜\n[旁白]\n潮汐", encoding="utf8")
     original = inventory("1", "原作", offset=0, limit=10)
-    payload = asyncio.run(routes_project.export_project("原作", {"user_id": "1"})).body
+    rename_project_directory("1", "原作", "原作新版")
+    payload = asyncio.run(routes_project.export_project("原作新版", {"user_id": "1"})).body
     rename = os.rename
     def collide_once(source, target):
         if str(target).endswith("新作"):

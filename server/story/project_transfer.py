@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from core.json_state import save_json_file_atomic
 from core.manuscript_identity import ManuscriptIdentities, manuscript_file_key
+from core.project_private import WORK_MARKER
 from core.utils import safe_join, staged_project_instance_key
 from story.manuscript import MAX_MANIFEST, Identifier
 from story.novel_restore import ChapterCopy, PROJECT_RECEIPT, RestoreRecord
@@ -48,7 +49,7 @@ class ProjectExport:
         self.files = {}
 
     def add(self, archive: ZipFile, path: Path, name: str):
-        if name in {TRANSFER, "stories/" + PROJECT_RECEIPT}:
+        if name in {TRANSFER, "stories/" + PROJECT_RECEIPT, WORK_MARKER}:
             return
         if path.resolve() != path.absolute():
             raise ValueError("无法确认项目文件路径")
@@ -78,6 +79,8 @@ class ProjectCopy:
         self.stage = stage
         self.files = {}
         self.records = {}
+        # 本地改名关联不随项目副本转移。
+        (stage / WORK_MARKER).unlink(missing_ok=True)
         source = stage / TRANSFER
         if not source.exists():
             return

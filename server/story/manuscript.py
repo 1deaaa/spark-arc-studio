@@ -198,7 +198,7 @@ def publish_volume(user: str, project: str, target: Path, instance: str):
     stories.mkdir(exist_ok=True)
     with manuscript_lock(str(target), "units"):
         identities = ManuscriptIdentities(user, project)
-        if identities.instance != instance or os.path.lexists(target):
+        if project_instance_key(user, project) != instance or os.path.lexists(target):
             raise FileExistsError("项目或目标已变化")
         stage = Path(tempfile.mkdtemp(dir=root, prefix=".manuscript-"))
         try:

@@ -17,6 +17,7 @@ from datetime import datetime
 from urllib.parse import quote
 
 from core.auth import get_current_user, get_optional_user
+from core.project_private import rename_project_directory
 from commands.reading import list_projects
 from core.request_context import normalize_project_name
 from core.utils import (
@@ -264,7 +265,7 @@ async def rename_project(project_name: str, data: ProjectRename, user: dict = De
                 content={"success": False, "message": "项目仍有后台任务未停止", "details": cancel_warnings},
             )
 
-        os.rename(old_path, new_path)
+        rename_project_directory(user_id, project_name, new_name)
 
         # 更新版本记录中的项目名
         try:

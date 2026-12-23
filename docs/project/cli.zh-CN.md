@@ -46,6 +46,7 @@ python -m commands work inspect --project 示例 --unit-id <稿件标识> --json
 ```
 
 - work list 使用 --unit-id 时，计数和分页只包含匹配稿件。结果为空时请重新盘点，勿按同名文件继续写入。work inspect 可单独传路径或标识，两者同时传时会检查是否一致。MCP 的 list_manuscripts 与 inspect_manuscript 使用相同参数 unit_id。
+- 从项目管理改名后，使用新项目名查询，project_instance、稿件标识、批注与选段仍可沿用。写入确认、提案和运行恢复依旧按项目路径与实例隔离，改名后重新预览。首次改名会生成本地 .sparkarc-work.json 及账号私有 .sparkarc/lineage 记录，备份请连同 .sparkarc/units、.sparkarc/notes 保留。关联依赖实际目录实体，直接搬目录到新机器无法保证沿用。跨账号或机器请使用 .spark 建立副本。
 - 文件实体在同一项目和卷内改名、重排、移动时保持身份。通过统一正文保存入口替换文件也延续身份。复制件独立，硬链接或无法取得文件号时 unit_id 为空。标识不授予访问权限，也不能代替提交时要核对的 revision。
 - 编辑器的小说续写位置使用同一标识。旧记录先按完整路径恢复，成功读取后升级。已有标识找不到时不会回退到旧路径。外部程序直接重写、跨卷搬迁、从备份还原到新目录都可能改变身份，需重新核对。备份用户数据时连同个人目录下的 .sparkarc/units 一并保存，单独带走该索引不能跨项目恢复绑定。
 

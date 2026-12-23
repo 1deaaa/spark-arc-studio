@@ -34,6 +34,38 @@ def author(tmp_path, monkeypatch):
 URL = "/api/manuscript/demo/notes"
 
 
+def test_project_rename_preserves_work_without_transferring_approvals(author, monkeypatch):
+    from core.project_private import rename_project_directory
+    from core.text_revision import commit_text
+    from story.manuscript import Layout, import_manuscript
+    from story.work_inventory import inventory
+
+    client, _, data, chapter = author
+    monkeypatch.setattr("core.project_settings.get_workspace_mode", lambda *_: "novel")
+    note = client.put(f"{URL}/{uuid4()}", json=data).json()
+    commit_text(str(chapter), "灯塔在北岸", expected=note["hit"]["revision"])
+    original = inventory("7", "demo", offset=0, limit=1)
+    pending = private_folder("7", "demo", "changes")
+    args = ("新章".encode(), ".txt", Layout(starts=[1]))
+    preview = import_manuscript("7", "demo", *args)
+    old = "demo"
+    for new in ("重命名", "定稿"):
+        rename_project_directory("7", old, new)
+        old = new
+        current = inventory("7", new, offset=0, limit=1)
+        assert current.project_instance == original.project_instance
+        assert current.items[0].unit_id == note["hit"]["unit_id"]
+        assert client.get(f"/api/manuscript/{new}/notes").json()["items"] == [note]
+        assert private_folder("7", new, "changes") != pending
+    with pytest.raises(FileExistsError):
+        import_manuscript("7", old, *args, approval=preview.approval)
+    fresh = import_manuscript("7", old, *args)
+    assert import_manuscript("7", old, *args, approval=fresh.approval).committed
+    ensure_project_directory("7", "demo")
+    assert client.get(URL).json()["items"] == []
+    assert inventory("7", "demo", offset=0, limit=1).project_instance != original.project_instance
+
+
 def test_excerpt_and_note_share_location_without_rebinding(author):
     import json
 
