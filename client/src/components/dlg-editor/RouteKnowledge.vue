@@ -12,6 +12,15 @@
       </n-space>
       <n-text v-if="baseline" depth="3">{{ t('routeFacts.hint') }}</n-text>
       <n-text v-if="!stored" type="warning">{{ t('fogHarbor.unavailable') }}</n-text>
+      <details v-if="staleNotes.length">
+        <summary>{{ t('routeFacts.stale') }} · {{ staleNotes.length }}</summary>
+        <p>{{ t('routeFacts.staleTip') }} · {{ previousVersion?.slice(0, 10) }}</p>
+        <section v-for="note in staleNotes" :key="noteKey(note)">
+          <strong>{{ note.character }} · {{ note.fact }}</strong>
+          <div>{{ t(`routeFacts.${note.perspective ?? 'belief'}`) }} · {{ t(`routeKnowledge.${note.kind}`) }} · {{ note.basis }}</div>
+          <code>{{ note.address.join(' / ') }}</code>
+        </section>
+      </details>
       <details v-if="tracked.length">
         <summary>{{ t('routeKnowledge.tracked') }} · {{ tracked.length }}</summary>
         <p>{{ t('routeKnowledge.reviewTip') }}</p>
@@ -58,9 +67,21 @@
           {{ t(`routeFacts.${note.perspective ?? 'belief'}`) }} · {{ note.character }} · {{ note.fact }} · {{ t(`routeKnowledge.${note.kind}`) }} {{ note.basis }}
           <n-text v-if="note.prefix" depth="3">{{ t('routeFacts.scoped') }}</n-text>
           <n-button size="tiny" @click="prefill(note, true)">{{ t('common.edit') }}</n-button>
+          <n-button size="tiny" :disabled="busy" @click="check(0, note)">{{ t('routeFacts.preview') }}</n-button>
           <n-button size="tiny" @click="change(notes.filter(item => item !== note))">{{ t('routeKnowledge.remove') }}</n-button>
         </div>
       </template>
+      <section v-if="removal">
+        <strong>{{ t('routeFacts.preview') }} · {{ removal.note.character }} · {{ removal.note.fact }}</strong>
+        <p>{{ t('routeFacts.previewTip') }}</p>
+        <RouteImpacts :items="removal.items" :baseline="removal.source" :steps="steps" @seek="emit('seek', $event)" />
+        <n-space>
+          <n-button size="small" type="error" @click="change(notes.filter(item => item !== removal?.note))">
+            {{ t('routeKnowledge.remove') }}
+          </n-button>
+          <n-button size="small" @click="invalidate">{{ t('common.cancel') }}</n-button>
+        </n-space>
+      </section>
       <n-button :loading="busy" :disabled="!notes.length && !baseline" @click="check(0)">{{ t(baseline ? 'routeFacts.compare' : 'routeKnowledge.run') }}</n-button>
       <template v-if="notes.length">
         <n-text depth="3">{{ t('routeFacts.packTip') }}</n-text>
@@ -108,14 +129,14 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NButton, NCheckbox, NInput, NSelect, NSpace, NText } from 'naive-ui';
 import RouteImpacts from './RouteImpacts.vue';
-import type { WritingScope } from '@/services/routeKnowledge';
+import type { Impact, WritingScope } from '@/services/routeKnowledge';
 import { useSceneStore } from '../stores/sceneStore';
 import type { ReplayCursor, ReplayStep } from '@/services/arcReplay';
 import { matchesReview, readReviews, resolutionFor, sameFinding, type Review } from '@/services/routeReview';
 import { type Evidence, addressOf, requestReplay, kinds, noteCache, noteKey, readNotes, perspectives, type Perspective, type RouteSample, type KnowledgeNote, type KnowledgePage } from '@/services/routeKnowledge';
 import { buildCreativeCacheKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
 
-const props = defineProps<{ retestedFrom?: string; trace?: string; revision: string; steps: ReplayStep[]; index: number; cursors: ReplayCursor[] }>();
+const props = defineProps<{ previousVersion?: string; retestedFrom?: string; trace?: string; revision: string; steps: ReplayStep[]; index: number; cursors: ReplayCursor[] }>();
 const emit = defineEmits<{ seek: [step: number] }>();
 const { t } = useI18n();
 const store = useSceneStore();
@@ -123,6 +144,9 @@ const identity = store._currentStoryIdentity()!;
 const key = noteCache(identity.key, props.revision);
 const stored = ref(true);
 const notes = ref(readNotes(identity.key, props.revision));
+const staleNotes = computed(() => props.previousVersion && props.previousVersion !== props.revision && !props.retestedFrom
+  ? readNotes(identity.key, props.previousVersion) : []);
+const removal = ref<{ note: KnowledgeNote; source: RouteSample; items: Impact[] } | null>(null);
 const pinKey = buildCreativeCacheKey('route-baseline', encodeURIComponent(identity.key), props.revision);
 const saved = loadCreativeCache<RouteSample>(pinKey);
 const baseline = ref<RouteSample | null>(saved?.revision === props.revision && Array.isArray(saved.steps) &&
@@ -235,6 +259,7 @@ let controller: AbortController | undefined;
 
 function invalidate() {
   controller?.abort();
+  removal.value = null;
   copied.value = 0;
   page.value = null;
   error.value = '';
@@ -315,20 +340,29 @@ async function copyFacts(scope: WritingScope) {
   }
 }
 
-async function check(offset: number) {
+async function check(offset: number, omit?: KnowledgeNote) {
   invalidate();
   controller = new AbortController();
   const { signal } = controller;
   busy.value = true;
   try {
+    const source: RouteSample = {
+      format: 'sparkarc.route.v1', revision: props.revision, steps: props.steps, notes: notes.value,
+    };
     const report = await requestReplay(identity.projectName, identity.filePath, {
-      format: 'sparkarc.route.v1', revision: props.revision, steps: props.steps,
-      notes: notes.value, baseline: baseline.value ?? undefined,
+      ...source, notes: omit ? notes.value.filter(note => note !== omit) : notes.value,
+      baseline: omit ? source : baseline.value ?? undefined,
     }, offset, 50, signal);
     if (signal.aborted) return;
     if (report.revision !== props.revision || report.state === 'invalid' || report.state === 'stale' ||
         report.stops.some(stop => !props.cursors[stop.step] ||
           JSON.stringify(stop.address) !== JSON.stringify(addressOf(props.cursors[stop.step])))) {
+      error.value = 'routeKnowledge.mismatch';
+    } else if (omit && report.impacts) {
+      const items = report.impacts.filter(item => item.character === omit.character && item.fact === omit.fact &&
+        item.perspective === (omit.perspective ?? 'belief'));
+      removal.value = { note: omit, source, items };
+    } else if (omit) {
       error.value = 'routeKnowledge.mismatch';
     } else {
       page.value = report;

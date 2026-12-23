@@ -424,6 +424,11 @@ const enUS = {
     import: "Import replay",
   },
   routeFacts: {
+    changes: '{n} changed checks on B, {lost} requirements only on A',
+    stale: 'Earlier notes need review',
+    staleTip: 'Replay not verified. Addresses and evidence below belong to the earlier version only.',
+    preview: 'Preview deletion',
+    previewTip: 'A uses the current notes. B omits this note on the recorded path. Nothing has been deleted.',
     packTip: 'Checks through the current line. Review notes and evidence for spoilers before sharing with an agent.',
     copyCurrent: 'Copy current route facts',
     copyCommon: 'Copy shared canon only',

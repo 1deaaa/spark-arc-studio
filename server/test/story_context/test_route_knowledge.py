@@ -76,10 +76,22 @@ def test_compare_merge_deletion_and_scoped_override_are_independent():
     deleted.baseline = record(A)
     impact, = replay(SOURCE, "v1", deleted, 0, 1).impacts
     assert impact.group == "unknown" and impact.current_step == len(A)
+    assert impact.affected_count == 1 and impact.affected_steps == [len(A)]
     assert impact.baseline.first_step == 4 and impact.current.evidence_step is None
     deleted.baseline.revision = "older"
     result = replay(SOURCE, "v1", deleted, 0, 1)
     assert result.state == "stale" and result.impacts is None
+
+
+def test_source_removed_lists_each_dependent_visit_until_new_evidence():
+    steps = B + [None, 0, None]
+    candidate = record(steps, [NOTES[-1]])
+    candidate.baseline = record(steps)
+    item, = replay(SOURCE, "v1", candidate, 0, 1).impacts
+    assert item.affected_steps == [8, 11] and item.removed_uses == 0
+    candidate.notes = []
+    item, = replay(SOURCE, "v1", candidate, 0, 1).impacts
+    assert item.affected_steps == [] and item.removed_uses == 2
 
 
 def test_separate_perspectives_and_common_canon_require_shared_evidence():

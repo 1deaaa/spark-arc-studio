@@ -75,6 +75,9 @@ class Impact(BaseModel):
     baseline_step: int | None
     current_step: int | None
     shared: bool
+    affected_count: int
+    affected_steps: list[int] = Field(max_length=24)
+    removed_uses: int
 
 
 class WritingFact(BaseModel):
@@ -163,11 +166,13 @@ def compare_knowledge(before: Knowledge, after: Knowledge, common_steps: int) ->
         left, right = before.state.get(key), after.state.get(key)
         a, b = before.dependencies.get(key, {}), after.dependencies.get(key, {})
         # 优先展示当前路线仍可到达的冲突，再定位来源变动或已消失的前提。
-        target = next((v for v in b if b[v][1] == "conflict"), None)
+        affected = [v for v in b if v not in a or b[v][1:] != a[v][1:]]
+        missing = [v for v in a if v not in b]
+        target = next((v for v in affected if b[v][1] == "conflict"), None)
         if target is None:
-            target = next((v for v in b if v not in a or b[v][1:] != a[v][1:]), None)
+            target = next(iter(affected or missing), None)
         if target is None:
-            target = next((v for v in a if v not in b), None)
+            target = next((v for v in b if b[v][1] == "conflict"), None)
         changed = (not left or not right or left.known != right.known or left.basis != right.basis
                    or before.sources.get(key) != after.sources.get(key) or target is not None)
         if right and right.conflicts:
@@ -181,6 +186,8 @@ def compare_knowledge(before: Knowledge, after: Knowledge, common_steps: int) ->
                       and right.evidence_step is not None and right.evidence_step <= common_steps
                       and not (left.conflicts or right.conflicts or left.unknowns or right.unknowns))
         result.append(Impact(perspective=key[0], character=key[1], fact=key[2], group=group, shared=shared,
+                             affected_count=len(affected), affected_steps=[b[v][0] for v in affected[:24]],
+                             removed_uses=len(missing),
                              baseline=left, current=right, baseline_step=a[target][0] if target in a else None,
                              current_step=b[target][0] if target in b else None))
     return result

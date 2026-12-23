@@ -28,6 +28,13 @@
             <span v-else>{{ t('routeFacts.absent') }}</span>
           </div>
         </div>
+        <div v-if="item.affected_count || item.removed_uses" class="links">
+          <small>{{ t('routeFacts.changes', { n: item.affected_count, lost: item.removed_uses }) }}</small>
+          <n-button v-for="step in item.affected_steps" :key="step" size="tiny" secondary @click="emit('seek', step)">
+            #{{ step + 1 }}
+          </n-button>
+          <small v-if="item.affected_count > item.affected_steps.length">…</small>
+        </div>
       </article>
     </details>
   </div>
@@ -75,5 +82,6 @@ summary { cursor: pointer; padding-block: 8px; font-weight: 600; }
 article { border-block-start: 1px solid #8884; padding-block: 10px; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 8px; margin-top: 6px; }
 .trail { padding: 10px; background: #8881; border-radius: 8px; }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 6px; }
 .quote { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; opacity: .8; }
 </style>

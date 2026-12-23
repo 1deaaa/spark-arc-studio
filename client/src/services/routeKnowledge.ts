@@ -59,6 +59,9 @@ export type Impact = {
   baseline_step: number | null;
   current_step: number | null;
   shared: boolean;
+  affected_steps: number[];
+  affected_count: number;
+  removed_uses: number;
 };
 
 export type RouteSample = ReplayRecord & { notes: KnowledgeNote[] };

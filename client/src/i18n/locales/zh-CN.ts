@@ -424,6 +424,11 @@ const zhCN = {
     import: "导入复现信息",
   },
   routeFacts: {
+    changes: 'B 中 {n} 处依据或结论改变，A 独有 {lost} 处前提',
+    stale: '旧版标注待复核',
+    staleTip: '未复测通过，不按旧地址绑定新稿。以下地址与依据只属于旧版。',
+    preview: '预览删除影响',
+    previewTip: 'A 为当前标注，B 模拟移除这条标注。仅核对已录路线，尚未删除。',
     packTip: '写前核对到当前台词为止。复制的标注和依据可能包含剧透，请核对后再交给 Agent。',
     copyCurrent: '复制当前路线事实包',
     copyCommon: '只复制两线共有正史',

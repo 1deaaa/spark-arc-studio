@@ -424,6 +424,11 @@ const koKR = {
     import: "재현 정보 가져오기",
   },
   routeFacts: {
+    changes: 'B에서 변경된 검사 {n}개, A에만 있는 전제 {lost}개',
+    stale: '이전 버전 주석 검토 필요',
+    staleTip: '재생이 확인되지 않았습니다. 아래 위치와 근거는 이전 버전에만 해당합니다.',
+    preview: '삭제 영향 미리 보기',
+    previewTip: 'A는 현재 주석, B는 이 주석을 제외한 기록 경로입니다. 아직 삭제되지 않았습니다.',
     packTip: '현재 대사까지 확인합니다. 복사한 주석과 근거에 스포일러가 없는지 확인한 후 Agent에 전달하세요.',
     copyCurrent: '현재 경로 사실 복사',
     copyCommon: '공통 공식 설정만 복사',

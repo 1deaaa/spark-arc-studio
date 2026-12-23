@@ -80,6 +80,25 @@ it('只复制当前时点的共有事实，不复制其他路线或报告内容'
   }
 });
 
+it('删除预览不会改写标注，改稿后旧证据只读且不参与检查', async () => {
+  const { view, click } = await annotate();
+  send.mockResolvedValueOnce(Response.json({ revision: 'one', state: 'line', stops: [], impacts: [] }));
+  await click('routeFacts.preview');
+  await flushPromises();
+  const data = JSON.parse(send.mock.calls[0][1].body);
+  expect(data.notes).toEqual([]);
+  expect(data.baseline.notes).toHaveLength(1);
+  await click('common.cancel');
+  expect(view.text()).toContain('口令');
+  view.unmount();
+  const revised = mount(RouteKnowledge, { props: { ...props, previousVersion: 'one', revision: 'two' } });
+  expect(revised.text()).toContain('routeFacts.staleTip');
+  expect(revised.text()).toContain('口令');
+  expect(revised.text()).not.toContain('routeKnowledge.prefill');
+  expect(revised.findAll('button').find(b => b.text() === 'routeKnowledge.run')?.attributes('disabled')).toBeDefined();
+  revised.unmount();
+});
+
 it('显式检查后才发送标注，结果可定位证据且跨版本隔离', async () => {
   const { view, click } = await annotate();
   expect(send).not.toHaveBeenCalled();

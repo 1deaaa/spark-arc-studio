@@ -45,7 +45,8 @@
         </n-space>
         <template v-if="revision">
           <RouteSandbox :key="revision" @resume="replace" :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
-          <RouteKnowledge :key="revision" :retested-from="retestedFrom" :trace="trace" :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
+          <RouteKnowledge :key="revision" :previous-version="previousVersion" :retested-from="retestedFrom" :trace="trace"
+            :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
           <n-space>
             <n-button @click="copy">{{ t('fogHarbor.copy') }}</n-button>
             <n-button @click="importing = !importing">{{ t('routeReplay.import') }}</n-button>
@@ -81,6 +82,7 @@ const scenes = computed(() => Array.isArray(store.scriptData) ? store.scriptData
 const visible = ref(false);
 const revision = ref('');
 const prior = ref<LocalReplay | null>(null);
+const previousVersion = ref('');
 const retestedFrom = ref('');
 const steps = ref<ReplayStep[]>([]);
 const index = ref(0);
@@ -214,6 +216,7 @@ function open() {
   const loaded = restoreReplay(scenes.value, revision.value, saved);
   if (saved && !loaded) notice.value = 'fogHarbor.stale';
   prior.value = !loaded && saved?.trace && saved.revision !== revision.value ? saved : null;
+  previousVersion.value = prior.value?.revision ?? '';
   steps.value = loaded ?? [];
   retestedFrom.value = loaded && saved?.trace === trace.value && typeof saved.retestedFrom === 'string'
     ? saved.retestedFrom : '';
