@@ -62,6 +62,16 @@ export type Impact = {
 };
 
 export type RouteSample = ReplayRecord & { notes: KnowledgeNote[] };
+export type WritingScope = 'current' | 'common';
+export type WritingFacts = {
+  scope: WritingScope;
+  revision: string;
+  through_step: number;
+  shared: unknown[];
+  current: unknown[];
+  uncertain: unknown[];
+  needs_route: boolean;
+};
 
 type Variables = Record<string, string | number | boolean | null>;
 export type SandboxFrame = {
@@ -75,6 +85,7 @@ export type SandboxFrame = {
 };
 
 export type KnowledgePage = {
+  writing?: WritingFacts | null;
   impacts?: Impact[] | null;
   revision: string;
   state: 'line' | 'end' | 'invalid' | 'stale';
@@ -97,7 +108,8 @@ export function noteKey(note: KnowledgeNote) {
 }
 
 export async function requestReplay(project: string, path: string,
-  recording: ReplayRecord & { notes?: KnowledgeNote[]; baseline?: RouteSample; sandbox?: { variables: unknown; events: string[]; played?: string[] } },
+  recording: ReplayRecord & { notes?: KnowledgeNote[]; baseline?: RouteSample; writing_scope?: WritingScope;
+    sandbox?: { variables: unknown; events: string[]; played?: string[] } },
   offset: number, limit: number, signal: AbortSignal): Promise<KnowledgePage> {
   const file = path.split('/').map(encodeURIComponent).join('/');
   const url = `/api/story-replay/${encodeURIComponent(project)}/${file}?offset=${offset}&limit=${limit}`;

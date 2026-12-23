@@ -17,6 +17,10 @@ class StoryMemoryToolInput(BaseModel):
     question: str | None = Field(default=None, description="query 时填写要核对的问题；scene_task_pack 时可填写当前场景目标。")
     scene_title: str | None = Field(default=None, description="scene_task_pack 时填写当前场景名。")
     characters: list[str] | None = Field(default=None, description="scene_task_pack 时填写当前场景登场角色名列表。")
+    route: dict | None = Field(default=None, description=(
+        "仅 scene_task_pack。传入 path 和作者提供的 work.replay 录制对象 recording。"
+        "默认只给两线共同正史，作者指定路线后可将 recording.writing_scope 设为 current。不得编造标注。"
+    ))
 
 
 @tool(args_schema=StoryMemoryToolInput)
@@ -25,6 +29,7 @@ def story_memory_tool(
     question: str | None = None,
     scene_title: str | None = None,
     characters: list[str] | None = None,
+    route: dict | None = None,
 ) -> str:
     """读取项目的实时故事记忆。
 
@@ -44,8 +49,11 @@ def story_memory_tool(
                 scene_title=scene_title or "",
                 scene_characters=characters or [],
                 guidance=question or "",
+                route=route,
             )
             return payload.get("text") or "StoryMemory 尚未整理出可用事实包。"
         return facade.query_text(question or "")
     except Exception as e:
+        if route is not None:
+            return "路线事实包不可用，请核对当前稿件、版本与路线输入。"
         return f"StoryMemory 查询失败：{e}"

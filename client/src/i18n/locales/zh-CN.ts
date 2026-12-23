@@ -424,6 +424,12 @@ const zhCN = {
     import: "导入复现信息",
   },
   routeFacts: {
+    packTip: '写前核对到当前台词为止。复制的标注和依据可能包含剧透，请核对后再交给 Agent。',
+    copyCurrent: '复制当前路线事实包',
+    copyCommon: '只复制两线共有正史',
+    copied: '已复制 {n} 条',
+    noFacts: '此处没有符合范围的事实，请检查路线和依据。',
+    copyFailed: '无法生成或复制事实包，请检查连接和剪贴板权限。',
     duplicate: '目标标注已存在，请直接编辑该标注。',
     pin: '固定为路线 A',
     replace: '用当前路线替换 A',

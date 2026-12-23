@@ -77,6 +77,25 @@ class Impact(BaseModel):
     shared: bool
 
 
+class WritingFact(BaseModel):
+    perspective: Perspective
+    character: str
+    fact: str
+    source_step: int | None
+    basis: str
+    known: bool | None
+
+
+class WritingFacts(BaseModel):
+    revision: str
+    scope: Literal["current", "common"]
+    through_step: int
+    shared: list[WritingFact]
+    current: list[WritingFact]
+    uncertain: list[WritingFact]
+    needs_route: bool
+
+
 class Knowledge:
     def __init__(self, notes: list[Note]):
         self.requirements = defaultdict(list)
@@ -165,3 +184,23 @@ def compare_knowledge(before: Knowledge, after: Knowledge, common_steps: int) ->
                              baseline=left, current=right, baseline_step=a[target][0] if target in a else None,
                              current_step=b[target][0] if target in b else None))
     return result
+
+
+def writing_facts(revision: str, scope: Literal["current", "common"], through: int,
+                  knowledge: Knowledge, impacts: list[Impact] | None) -> WritingFacts:
+    """只使用本次回放经过的证据。共同模式连分支专有的事实名称也不返回。"""
+    shared = {(i.perspective, i.character, i.fact) for i in impacts or () if i.shared}
+    pack = WritingFacts(revision=revision, scope=scope, through_step=through, shared=[], current=[],
+                        uncertain=[], needs_route=scope == "common" and (
+                            impacts is None or len(shared) != len(impacts)))
+    for key, trail in sorted(knowledge.state.items()):
+        item = WritingFact(perspective=key[0], character=key[1], fact=key[2], basis=trail.basis,
+                           source_step=trail.evidence_step, known=trail.known)
+        if key in shared:
+            pack.shared.append(item)
+        elif scope == "current":
+            if trail.known is None or not trail.basis or trail.conflicts or trail.unknowns:
+                pack.uncertain.append(item)
+            else:
+                pack.current.append(item)
+    return pack

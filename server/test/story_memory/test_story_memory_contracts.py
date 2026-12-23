@@ -74,6 +74,28 @@ def test_story_memory_serializes_same_project_updates(monkeypatch, tmp_path: Pat
     assert not list((tmp_path / "uid_31" / "projects" / "demo" / ".story_memory").glob("*.tmp"))
 
 
+def test_route_pack_rechecks_source_and_does_not_mix_project_memory(monkeypatch, tmp_path):
+    from agents.tools.story_memory import story_memory_tool, ToolExecutionContext
+    from core.text_revision import read_text_snapshot
+    from core.utils import ensure_project_stories_directory
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    monkeypatch.setattr(ToolExecutionContext, "get_context", lambda: ("7", "demo"))
+    path = Path(ensure_project_stories_directory("7", "demo")) / "塔.arc"
+    path.write_text("# 门口\n[南星]\n来了", encoding="utf8")
+    record = dict(format="sparkarc.route.v1", revision=read_text_snapshot(path).revision, steps=[],
+                  notes=[dict(character="南星", fact="暗号", address=[0, 0], kind="learns", basis="看见密信")])
+    payload = dict(action="scene_task_pack", route=dict(path=path.name, recording=record))
+    schema = story_memory_tool.args_schema.model_json_schema()
+    assert "看见密信" not in story_memory_tool.invoke(payload)
+    record["writing_scope"] = "current"
+    assert "看见密信" in story_memory_tool.invoke(payload)
+    assert schema == story_memory_tool.args_schema.model_json_schema()
+    path.write_text("# 门口\n[南星]\n改稿", encoding="utf8")
+    assert "看见密信" not in story_memory_tool.invoke(payload)
+    assert not (path.parent.parent / ".story_memory").exists()
+
+
 def test_story_memory_records_scene_and_builds_task_pack(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
     project_path = tmp_path / "uid_7" / "projects" / "demo"

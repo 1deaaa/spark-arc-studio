@@ -424,6 +424,12 @@ const enUS = {
     import: "Import replay",
   },
   routeFacts: {
+    packTip: 'Checks through the current line. Review notes and evidence for spoilers before sharing with an agent.',
+    copyCurrent: 'Copy current route facts',
+    copyCommon: 'Copy shared canon only',
+    copied: 'Copied {n} items',
+    noFacts: 'No facts in scope. Check the route and evidence.',
+    copyFailed: 'Could not generate or copy facts. Check your connection and clipboard access.',
     duplicate: 'This note already exists. Edit it directly.',
     pin: 'Pin as route A',
     replace: 'Replace A with current route',

@@ -424,6 +424,12 @@ const koKR = {
     import: "재현 정보 가져오기",
   },
   routeFacts: {
+    packTip: '현재 대사까지 확인합니다. 복사한 주석과 근거에 스포일러가 없는지 확인한 후 Agent에 전달하세요.',
+    copyCurrent: '현재 경로 사실 복사',
+    copyCommon: '공통 공식 설정만 복사',
+    copied: '{n}개 복사됨',
+    noFacts: '범위에 해당하는 사실이 없습니다. 경로와 근거를 확인하세요.',
+    copyFailed: '생성 또는 복사 실패. 연결과 클립보드 권한을 확인하세요.',
     duplicate: '같은 주석이 이미 있습니다. 기존 주석을 편집하세요.',
     pin: '경로 A로 고정',
     replace: '현재 경로로 A 교체',

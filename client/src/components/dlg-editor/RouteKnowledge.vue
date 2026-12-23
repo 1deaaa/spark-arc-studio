@@ -62,6 +62,14 @@
         </div>
       </template>
       <n-button :loading="busy" :disabled="!notes.length && !baseline" @click="check(0)">{{ t(baseline ? 'routeFacts.compare' : 'routeKnowledge.run') }}</n-button>
+      <template v-if="notes.length">
+        <n-text depth="3">{{ t('routeFacts.packTip') }}</n-text>
+        <n-space>
+          <n-button size="small" :disabled="busy" @click="copyFacts('current')">{{ t('routeFacts.copyCurrent') }}</n-button>
+          <n-button v-if="baseline" size="small" :disabled="busy" @click="copyFacts('common')">{{ t('routeFacts.copyCommon') }}</n-button>
+        </n-space>
+        <n-text v-if="copied" type="success" role="status">{{ t('routeFacts.copied', { n: copied }) }}</n-text>
+      </template>
       <n-text v-if="error" type="error">{{ t(error) }}</n-text>
       <template v-if="page">
         <RouteImpacts v-if="page.impacts && baseline" :items="page.impacts" :baseline="baseline"
@@ -100,6 +108,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NButton, NCheckbox, NInput, NSelect, NSpace, NText } from 'naive-ui';
 import RouteImpacts from './RouteImpacts.vue';
+import type { WritingScope } from '@/services/routeKnowledge';
 import { useSceneStore } from '../stores/sceneStore';
 import type { ReplayCursor, ReplayStep } from '@/services/arcReplay';
 import { matchesReview, readReviews, resolutionFor, sameFinding, type Review } from '@/services/routeReview';
@@ -182,6 +191,7 @@ const here = computed(() => {
     (!note.prefix || JSON.stringify(note.prefix) === JSON.stringify(props.steps.slice(0, props.index))));
 });
 const error = ref('');
+const copied = ref(0);
 const busy = ref(false);
 const page = ref<KnowledgePage | null>(null);
 const findings = computed(() => page.value?.stops.flatMap(stop =>
@@ -225,12 +235,15 @@ let controller: AbortController | undefined;
 
 function invalidate() {
   controller?.abort();
+  copied.value = 0;
   page.value = null;
   error.value = '';
   busy.value = false;
 }
 watch(() => props.steps, invalidate);
 watch([() => props.index, () => props.steps], () => {
+  copied.value = 0;
+  if (busy.value) invalidate();
   if (editing.value) cancelEdit();
   else basis.value = '';
 });
@@ -266,6 +279,40 @@ function add() {
     return;
   }
   change([...retained, note]);
+}
+
+async function copyFacts(scope: WritingScope) {
+  if (busy.value) return;
+  copied.value = 0;
+  error.value = '';
+  controller = new AbortController();
+  const { signal } = controller;
+  busy.value = true;
+  try {
+    // 仅截至作者当前看到的台词，不让录制中尚未回看的后文进入写作上下文。
+    const report = await requestReplay(identity.projectName, identity.filePath, {
+      format: 'sparkarc.route.v1', revision: props.revision, steps: props.steps.slice(0, props.index),
+      notes: notes.value, baseline: baseline.value ?? undefined, writing_scope: scope,
+    }, 0, 1, signal);
+    if (signal.aborted) return;
+    const pack = report.writing;
+    if (!pack || pack.scope !== scope || pack.revision !== props.revision || pack.through_step > props.index ||
+      (scope === 'common' && (pack.current.length || pack.uncertain.length))) {
+      error.value = 'routeKnowledge.mismatch';
+      return;
+    }
+    const count = pack.current.length + pack.shared.length + pack.uncertain.length;
+    if (!count) {
+      error.value = 'routeFacts.noFacts';
+      return;
+    }
+    await navigator.clipboard.writeText(JSON.stringify(pack, null, 2));
+    if (!signal.aborted) copied.value = count;
+  } catch {
+    if (!signal.aborted) error.value = 'routeFacts.copyFailed';
+  } finally {
+    if (!signal.aborted) busy.value = false;
+  }
 }
 
 async function check(offset: number) {

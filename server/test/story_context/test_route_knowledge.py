@@ -98,6 +98,29 @@ def test_separate_perspectives_and_common_canon_require_shared_evidence():
     assert replay(SOURCE, "v1", current, 0, 20).error == "baseline_incomplete"
 
 
+def test_prewrite_only_returns_scoped_evidence_and_excludes_future_changes():
+    notes = [
+        {**RULE, "perspective": "canon", "address": [0, 0], "kind": "learns", "basis": "开场"},
+        {**NOTES[0], "basis": "信件独有"},
+        {**NOTES[0], "perspective": "hypothesis", "basis": "猜测"},
+    ]
+    current = record(A, notes)
+    current.writing_scope = "common"
+    empty = replay(SOURCE, "v1", current, 0, 1).writing
+    assert empty.needs_route and not empty.current and not empty.shared
+    current.baseline = record(B, notes)
+    common = replay(SOURCE, "v1", current, 0, 1).writing
+    assert common.through_step == 3 and common.needs_route
+    assert [item.basis for item in common.shared] == ["开场"]
+    assert "信件独有" not in common.model_dump_json()
+    current.writing_scope = "current"
+    pack = replay(SOURCE, "v1", current, 0, 1).writing
+    assert [item.basis for item in pack.current] == ["信件独有"]
+    assert [item.basis for item in pack.uncertain] == ["猜测"]
+    current.steps = A[:3]
+    assert "信件独有" not in replay(SOURCE, "v1", current, 0, 1).writing.model_dump_json()
+
+
 def test_author_session_uses_same_analysis_without_editing(tmp_path, monkeypatch):
     monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
     folder = Path(ensure_project_stories_directory("7", "demo"))

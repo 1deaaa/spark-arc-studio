@@ -60,6 +60,26 @@ it('固定路线独立保留原标注，删除后的影响可以定位到当前�
   view.unmount();
 });
 
+it('只复制当前时点的共有事实，不复制其他路线或报告内容', async () => {
+  const { view, click } = await annotate();
+  const writeText = vi.fn();
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
+  try {
+    await click('routeFacts.pin');
+    await view.setProps({ index: 0 });
+    const writing = { scope: 'common', through_step: 0, revision: 'one', shared: [{ fact: '雾港' }],
+      current: [], uncertain: [], needs_route: true };
+    send.mockResolvedValueOnce(Response.json({ writing, impacts: ['其他路线的秘密'] }));
+    await click('routeFacts.copyCommon');
+    await flushPromises();
+    expect(JSON.parse(send.mock.calls[0][1].body).steps).toEqual([]);
+    expect(JSON.parse(writeText.mock.calls[0][0])).toEqual(writing);
+  } finally {
+    vi.unstubAllGlobals();
+    view.unmount();
+  }
+});
+
 it('显式检查后才发送标注，结果可定位证据且跨版本隔离', async () => {
   const { view, click } = await annotate();
   expect(send).not.toHaveBeenCalled();

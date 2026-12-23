@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from story.arc_compatibility import inspect_arc
 from story.route_sandbox import Frame, Sandbox, SandboxInput
-from story.route_knowledge import Index, Knowledge, Note, Observation, Impact, compare_knowledge
+from story.route_knowledge import Index, Knowledge, Note, Observation, Impact, WritingFacts, compare_knowledge, writing_facts
 
 
 class ReplayError(ValueError):
@@ -99,6 +99,7 @@ class RouteSample(BaseModel):
 
 class Recording(RouteSample):
     baseline: RouteSample | None = Field(default=None, description="同版对照路线，独立重放标注和沙盒输入")
+    writing_scope: Literal["current", "common"] | None = None
 
 
 class Stop(BaseModel):
@@ -123,6 +124,7 @@ class ReplayReport(BaseModel):
     paused_at: int | None = None
     pause: Frame | None = None
     impacts: list[Impact] | None = None
+    writing: WritingFacts | None = None
 
 
 def replay(source: str, revision: str, recording: Recording, offset: int, limit: int) -> ReplayReport:
@@ -135,18 +137,23 @@ def replay(source: str, revision: str, recording: Recording, offset: int, limit:
         return ReplayReport(revision=revision, state="invalid", error=f"arc_{issue.code}:{issue.line}")
     current = Knowledge(recording.notes)
     report = _walk(result.scenes, recording, current, offset, limit)
-    if not baseline or report.state == "invalid" or report.pause:
+    if report.state == "invalid" or report.pause:
         return report
-    previous = Knowledge(baseline.notes)
-    reference = _walk(result.scenes, baseline, previous, 0, 0)
-    if reference.state == "invalid" or reference.pause:
-        return ReplayReport(revision=revision, state="invalid", error="baseline_incomplete")
     common = 0
-    for first, second in zip(baseline.steps, recording.steps):
-        if first != second:
-            break
-        common += 1
-    report.impacts = compare_knowledge(previous, current, common)
+    if baseline:
+        previous = Knowledge(baseline.notes)
+        reference = _walk(result.scenes, baseline, previous, 0, 0)
+        if reference.state == "invalid" or reference.pause:
+            return ReplayReport(revision=revision, state="invalid", error="baseline_incomplete")
+        for first, second in zip(baseline.steps, recording.steps):
+            if first != second:
+                break
+            common += 1
+        report.impacts = compare_knowledge(previous, current, common)
+    if recording.writing_scope:
+        last = len(recording.steps) - int(report.state == "end")
+        through = last if recording.writing_scope == "current" else min(last, common)
+        report.writing = writing_facts(revision, recording.writing_scope, through, current, report.impacts)
     return report
 
 
