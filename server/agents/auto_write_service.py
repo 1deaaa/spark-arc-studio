@@ -30,8 +30,12 @@ class AutoWriteTaskEntry:
     thread: threading.Thread | None = None
     condition: threading.Condition = field(default_factory=threading.Condition)
 
-    def append(self, event: str) -> None:
+    def append(self, event: str, *, terminal: bool = False) -> None:
         with self.condition:
+            if self.done:
+                return
+            # 封存和发布同处一个临界区，迟到的工具回调不能出现在终态之后。
+            self.done = terminal
             self.events.append((self.next_seq, event))
             self.next_seq += 1
             if len(self.events) > AUTO_WRITE_EVENT_LOG_LIMIT:
@@ -175,8 +179,14 @@ def _run_auto_write(
                     _prewrite_tool_event(payload)
                 ),
             ):
-                if not event.lstrip().startswith(":"):
-                    entry.append(event)
+                if event.lstrip().startswith(":"):
+                    continue
+                payload = _event_payload(event)
+                if payload.get("status") in {"complete", "paused", "cancelled", "error"}:
+                    entry.append(event, terminal=True)
+                    return
+                entry.append(event)
+            raise RuntimeError("自动写作未收到终态，请核对已保存场景后继续。")
         except Exception as exc:
             from agents.error_formatting import format_ai_error
             from agents.stream_semantics import on_error, semantic_sse_data
@@ -197,7 +207,7 @@ def _run_auto_write(
                 )
             except Exception:
                 friendly += "；任务状态未能保存，请核对正文和恢复位置。"
-            entry.append(semantic_sse_data("error", message=friendly, **on_error(friendly)))
+            entry.append(semantic_sse_data("error", message=friendly, **on_error(friendly)), terminal=True)
         finally:
             entry.finish()
 
@@ -283,16 +293,19 @@ async def observe_auto_write_progress(user_id: str, project_name: str, after_seq
         yield ": heartbeat\n\n"
 
 
-def _with_stream_seq(event: str, seq: int, run_id: str) -> str:
-    """给标准单帧 SSE 数据补充可恢复游标。"""
+def _event_payload(event: str) -> dict[str, Any]:
     data_lines = [line[5:].lstrip() for line in event.splitlines() if line.startswith("data:")]
-    if not data_lines:
-        return event
     try:
         payload = json.loads("\n".join(data_lines))
-    except Exception:
-        return event
-    if not isinstance(payload, dict):
+    except ValueError:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _with_stream_seq(event: str, seq: int, run_id: str) -> str:
+    """给标准单帧 SSE 数据补充可恢复游标。"""
+    payload = _event_payload(event)
+    if not payload:
         return event
     payload["runId"] = run_id
     payload["streamSeq"] = seq

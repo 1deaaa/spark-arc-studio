@@ -123,7 +123,7 @@ def test_unhandled_runner_failure_persists_error_and_replays_terminal_event(monk
     assert [item["status"] for item in payloads] == ["started", "error"]
 
 
-def test_runner_receives_same_id_as_persisted_state(tmp_path, monkeypatch):
+def test_runner_without_terminal_preserves_run_id_and_fails_after_progress(tmp_path, monkeypatch):
     from agents import auto_write_service as service
     from agents.auto_write_state import begin_auto_write_run
     from core.utils import ensure_project_directory
@@ -142,7 +142,36 @@ def test_runner_receives_same_id_as_persisted_state(tmp_path, monkeypatch):
     result = _start(service, "7", "sample")
     result.entry.thread.join(timeout=3)
     state = service.load_auto_write_status("7", "sample")
-    assert state["runId"] == result.entry.run_id and state["status"] == "running"
+    assert state["runId"] == result.entry.run_id and state["status"] == "error"
+    assert "终态" in state["lastError"]
+    events = [json.loads(raw.removeprefix("data: ")) for _, raw in result.entry.events]
+    assert [row["status"] for row in events] == ["started", "error"]
+    assert events[-1]["message"] == state["lastError"]
+
+
+def test_first_terminal_ends_runner_and_replay_ignores_late_callbacks(monkeypatch):
+    from agents import auto_write_service as service
+
+    callbacks = []
+
+    async def runner(**kwargs):
+        callbacks.append(kwargs["prewrite_tool_callback"])
+        yield 'data: {"status":"error","message":"正文保存失败"}\n\n'
+        yield 'data: {"status":"complete"}\n\n'
+
+    monkeypatch.setattr(service, "_AUTO_WRITE_RUNNER", runner)
+    entry = _start(service, "7", "重放").entry
+    entry.thread.join(timeout=3)
+    callbacks[0]({"event": "model_request_started"})
+
+    async def replay():
+        return [json.loads(raw.removeprefix("data: ")) async for raw in
+                service.observe_auto_write_progress("7", "重放")]
+
+    assert entry.done
+    assert asyncio.run(replay()) == asyncio.run(replay()) == [{
+        "status": "error", "message": "正文保存失败", "runId": entry.run_id, "streamSeq": 1,
+    }]
 
 
 def test_state_failure_still_reports_original_error(monkeypatch):
