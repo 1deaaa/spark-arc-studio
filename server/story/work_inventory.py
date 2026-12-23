@@ -44,7 +44,8 @@ def _manuscripts(user_id: str, project: str, identities):
             continue
         if path.resolve() != path.absolute() or not path.is_file():
             continue
-        yield relative, meta, identities.identify(path.stat())
+        info = path.stat()
+        yield relative, meta, identities.identify(info), info
     identities.verify_current()
 
 
@@ -56,7 +57,7 @@ def inventory(user_id: str, project: str, *, offset: int, limit: int,
     identities = ManuscriptIdentities(user_id, project)
     entries = []
     counts = {"novel": 0, "arc": 0}
-    for relative, meta, identity in _manuscripts(user_id, project, identities):
+    for relative, meta, identity, _ in _manuscripts(user_id, project, identities):
         if unit_id and unit_id != identity:
             continue
         index = counts["novel"] + counts["arc"]
@@ -72,6 +73,18 @@ def inventory(user_id: str, project: str, *, offset: int, limit: int,
                      next_offset=offset + limit if offset + limit < sum(counts.values()) else None)
 
 
+def manuscript_versions(user_id: str, project: str) -> dict[str, str | None]:
+    """仅盘点文件实体，不批量读取原文。身份重复的稿件不能证明某条记忆仍有效。"""
+    from core.manuscript_identity import ManuscriptIdentities, manuscript_file_key
+
+    identities = ManuscriptIdentities(user_id, project)
+    versions = {}
+    for _, _, unit, info in _manuscripts(user_id, project, identities):
+        if unit:
+            versions[unit] = None if unit in versions else manuscript_file_key(identities.instance, info)
+    return versions
+
+
 def manuscript_paths(user_id: str, project: str, units: list[str], kind: Literal["novel", "arc"]) -> list[str]:
     """一次扫描按调用方明确选择的身份返回路径，不从同名章节补齐。"""
     from core.manuscript_identity import ManuscriptIdentities
@@ -80,7 +93,7 @@ def manuscript_paths(user_id: str, project: str, units: list[str], kind: Literal
     if len(selected) != len(units):
         raise ValueError("不能重复选择稿件")
     found = {}
-    for path, meta, identity in _manuscripts(user_id, project, ManuscriptIdentities(user_id, project)):
+    for path, meta, identity, _ in _manuscripts(user_id, project, ManuscriptIdentities(user_id, project)):
         if identity in selected and meta["format"] == kind:
             if identity in found:
                 raise ValueError("稿件身份有歧义")

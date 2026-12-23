@@ -233,6 +233,17 @@ export interface StoryMemorySceneBrief {
 }
 
 export interface StoryMemoryOverview {
+  stale_count?: number;
+  unverified_sources?: number;
+  stale_sources?: {
+    reason: 'changed' | 'missing' | 'unavailable';
+    scene_title: string;
+    source_path: string;
+    claims: string[];
+    claim_count: number;
+    characters: string[];
+    events: number;
+  }[];
   updated_at: string;
   counts: StoryMemoryCounts;
   recent_scenes: StoryMemorySceneBrief[];

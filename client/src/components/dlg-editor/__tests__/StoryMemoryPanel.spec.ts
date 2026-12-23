@@ -153,6 +153,18 @@ function setupStore(overview: StoryMemoryOverview | null, error = ''): Pinia {
 }
 
 describe('故事记忆面板', () => {
+  it('有效场景归零后仍能核对已隔离来源和派生事实', () => {
+    const overview = buildOverview({ stale_count: 1, stale_sources: [{
+      scene_title: '港口', source_path: '港口.arc', characters: ['南星'], reason: 'missing',
+      claim_count: 1, claims: ['钥匙留在港口'], events: 2,
+    }] });
+    overview.counts.scenes = 0;
+    const pinia = setupStore(overview);
+    const wrapper = shallowMount(StoryMemoryPanel, { global: { plugins: [i18n, pinia] } });
+    expect(wrapper.text()).toContain(i18n.global.t('components.storyMemoryPanel.source_missing'));
+    expect(wrapper.text()).toContain('钥匙留在港口');
+    wrapper.unmount();
+  });
   it('渲染总览统计与角色状态、关系记录', () => {
     const pinia = setupStore(buildOverview());
 

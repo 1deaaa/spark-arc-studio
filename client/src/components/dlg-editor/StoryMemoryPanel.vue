@@ -44,6 +44,24 @@
       </button>
     </div>
 
+    <details v-if="overview?.stale_count" class="memory-audit">
+      <summary>{{ t('components.storyMemoryPanel.excluded', { n: overview.stale_count }) }}</summary>
+      <p>{{ t('components.storyMemoryPanel.excludedTip') }}</p>
+      <article v-for="(source, i) in overview.stale_sources" :key="i" class="memory-card compact">
+        <strong>{{ source.scene_title }} · {{ t(`components.storyMemoryPanel.source_${source.reason}`) }}</strong>
+        <div>{{ source.source_path }}</div>
+        <div v-if="source.characters.length">{{ source.characters.join(' · ') }}</div>
+        <small>{{ t('components.storyMemoryPanel.derived', { n: source.claim_count, events: source.events }) }}</small>
+        <p v-for="(claim, j) in source.claims" :key="j">{{ claim }}</p>
+        <div v-if="source.claim_count > source.claims.length">…</div>
+      </article>
+      <p v-if="overview.stale_count > (overview.stale_sources?.length ?? 0)">
+        {{ t('components.storyMemoryPanel.showingCapped', { total: overview.stale_count, shown: overview.stale_sources?.length }) }}
+      </p>
+    </details>
+    <div v-if="overview?.unverified_sources" class="memory-audit">
+      {{ t('components.storyMemoryPanel.legacy', { n: overview.unverified_sources }) }}
+    </div>
     <div v-if="firstLoading" class="memory-loading">
       <n-skeleton :repeat="4" text :sharp="false" class="memory-skeleton" />
     </div>
@@ -209,6 +227,7 @@
         </template>
 
         <template v-else-if="activeTab === 'facts'">
+          <p class="memory-capped-hint">{{ t('components.storyMemoryPanel.claimHint') }}</p>
           <p
             v-if="overview.counts.fact_claims > overview.fact_claims.length"
             class="memory-capped-hint"
@@ -528,6 +547,20 @@ watch(
   opacity: 0.6;
 }
 
+.memory-audit {
+  flex: none;
+  margin: 6px 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #c9902018;
+  max-height: 28dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.memory-audit summary { cursor: pointer; font-weight: 600; }
+.memory-audit p { margin: 5px 0; }
+.memory-audit article { margin-top: 8px; }
 .memory-empty-title {
   margin: 0;
   font-size: var(--spark-fs-md, 14px);

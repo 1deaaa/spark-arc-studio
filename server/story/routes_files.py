@@ -489,6 +489,10 @@ async def absorb_story_memory(data: StoryMemoryAbsorbData, user: dict = Depends(
         }
     except UnsafePathError as exc:
         return JSONResponse(status_code=400, content={"success": False, "message": str(exc)})
+    except (LookupError, ValueError, FileNotFoundError):
+        return JSONResponse(status_code=409, content={
+            "success": False, "queued": False, "code": "revision_conflict", "message": "请重新读取稿件后再更新记忆",
+        })
     except Exception as exc:
         return JSONResponse(status_code=500, content={"success": False, "message": f"提交记忆吸收失败: {exc}"})
 

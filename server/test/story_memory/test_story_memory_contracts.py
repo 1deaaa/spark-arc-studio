@@ -96,6 +96,42 @@ def test_route_pack_rechecks_source_and_does_not_mix_project_memory(monkeypatch,
     assert not (path.parent.parent / ".story_memory").exists()
 
 
+def test_memory_source_move_edit_delete_and_recreate(monkeypatch, tmp_path):
+    from core.utils import ensure_project_stories_directory
+    from core.text_revision import commit_text, read_text_snapshot
+    from agents.story_memory.jobs import enqueue_scene_memory_write
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    root = Path(ensure_project_stories_directory("7", "demo"))
+    path = root / "门口.arc"
+    content = "# 门口\n[林烬]\n旧钥匙在这里"
+    path.write_text(content, encoding="utf8")
+    facade = StoryMemoryFacade("7", "demo")
+    monkeypatch.setattr(StoryMemoryFacade, "extract_state_delta", lambda *_args, **_kwargs: {
+        "source": "llm", "summary": "旧钥匙在这里", "events": [],
+        "fact_claims": [{"claim": "旧钥匙在门口", "entities": ["林烬"], "evidence": "旧钥匙"}],
+    })
+    enqueue_scene_memory_write(user_id="7", project_name="demo", scene_text=content, scene_title="门口",
+                               source_path=path.name, scene_characters=["林烬"], use_llm_extractor=False)
+    saved = Path(facade.state_path).read_bytes()
+    moved = path.rename(root / "港口.arc")
+    assert facade.compose_state_overview()["counts"]["fact_claims"] == 1
+    commit_text(str(moved), "# 港口\n[林烬]\n已离开", expected=read_text_snapshot(str(moved)).revision)
+    report = facade.compose_state_overview()
+    assert report["stale_sources"][0]["claims"] == ["旧钥匙在门口"]
+    assert report["stale_sources"][0]["reason"] == "changed"
+    assert report["counts"]["scenes"] == report["counts"]["fact_claims"] == report["counts"]["characters"] == 0
+    assert "旧钥匙" not in facade.compose_scene_task_pack(scene_characters=["林烬"])["text"]
+    assert "旧钥匙在门口" not in facade.query_text("林烬")
+    late = facade.record_scene_write(scene_text=content, source_path=moved.name,
+                                     source_binding=facade.load_state()["scenes"][0]["source_binding"])
+    assert late["delta"]["source"] == "stale_enrichment_skipped"
+    moved.unlink()
+    path.write_text(content, encoding="utf8")
+    assert facade.compose_state_overview()["stale_sources"][0]["reason"] == "missing"
+    assert Path(facade.state_path).read_bytes() == saved
+
+
 def test_story_memory_records_scene_and_builds_task_pack(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
     project_path = tmp_path / "uid_7" / "projects" / "demo"

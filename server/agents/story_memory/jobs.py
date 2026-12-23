@@ -154,6 +154,13 @@ def enqueue_scene_memory_write(
         return None
 
     requested_llm = payload.get("use_llm_extractor")
+    if payload.get("source_path"):
+        from .sources import capture_source
+        try:
+            payload["source_binding"] = capture_source(str(user_id), str(project_name), payload["source_path"], scene_text)
+        except (ValueError, OSError, LookupError):
+            print(f"[StoryMemory] {label} 稿件版本无法核对，跳过本次吸收")
+            return None
     snapshot_payload = _copy_payload(payload)
     snapshot_payload["use_llm_extractor"] = False
     snapshot_payload.pop("require_current_source_hash", None)
@@ -214,6 +221,8 @@ def _record_story_file_job(
                 scene_text = file_text
 
         source_rel_path = os.path.relpath(file_path, stories_path).replace("\\", "/")
+        from .sources import capture_source
+        source_binding = capture_source(user_id, project_name, source_rel_path, file_text)
         chapter_title = os.path.basename(os.path.dirname(file_path))
         if chapter_title == os.path.basename(stories_path):
             chapter_title = ""
@@ -228,6 +237,7 @@ def _record_story_file_job(
             scene_title=scene_name or ((parsed or {}).get("display_name") or ""),
             guidance=guidance,
             source_path=source_rel_path,
+            source_binding=source_binding,
             export_format=file_format or "arc",
             chr_map=chr_map,
         )
@@ -270,6 +280,7 @@ def _record_story_content_job(
     content: str,
     file_format: str,
     label: str,
+    source_binding: dict,
 ) -> None:
     try:
         from story.arc_parser import parse_arc, serialize_to_arc
@@ -302,6 +313,7 @@ def _record_story_content_job(
                 chapter_title=chapter_title,
                 scene_title=display_name,
                 source_path=source_path,
+                source_binding=source_binding,
                 export_format="novel",
             )
             return
@@ -315,6 +327,7 @@ def _record_story_content_job(
                 chapter_title=chapter_title,
                 scene_title=display_name,
                 source_path=source_path,
+                source_binding=source_binding,
                 export_format="arc",
                 chr_map=chr_map,
             )
@@ -334,6 +347,7 @@ def _record_story_content_job(
                 scene_description=intro,
                 guidance=guidance,
                 source_path=source_path,
+                source_binding=source_binding,
                 export_format="arc",
                 chr_map=chr_map,
             )
@@ -354,6 +368,9 @@ def enqueue_story_content_memory_write(
     """提交手动吸收用的后台任务；普通保存接口默认不调用它。"""
     if not user_id or not project_name or not file_path:
         return None
+    from .sources import capture_source
+    relative = os.path.relpath(file_path, stories_path).replace("\\", "/")
+    source_binding = capture_source(str(user_id), str(project_name), relative, content)
     return _submit(
         label,
         _record_story_content_job,
@@ -364,4 +381,5 @@ def enqueue_story_content_memory_write(
         str(content or ""),
         str(file_format or "arc"),
         label,
+        source_binding,
     )

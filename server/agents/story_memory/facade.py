@@ -306,6 +306,7 @@ class StoryMemoryFacade:
         clean_payload.pop("use_llm_extractor", None)
         clean_payload.pop("require_current_source_hash", None)
         clean_payload.pop("precomputed_delta", None)
+        clean_payload.pop("source_binding", None)
         _scene_id_value, _source_hash, characters, scene_card = self._prepare_scene_write(**clean_payload)
         return self.extract_state_delta(
             scene_text=str(clean_payload.get("scene_text") or ""),
@@ -333,6 +334,7 @@ class StoryMemoryFacade:
         use_llm_extractor: Optional[bool] = None,
         require_current_source_hash: bool = False,
         precomputed_delta: Optional[Dict[str, Any]] = None,
+        source_binding: Optional[dict] = None,
     ) -> Dict[str, Any]:
         """在场景保存成功后固定尝试吸收一次轻量叙事状态。"""
         scene_id, source_hash, characters, scene_card = self._prepare_scene_write(
@@ -348,6 +350,8 @@ class StoryMemoryFacade:
             chr_map=chr_map,
             scene_characters=scene_characters,
         )
+        if source_binding:
+            scene_card["source_binding"] = source_binding
         if require_current_source_hash:
             current = next(
                 (
@@ -357,7 +361,8 @@ class StoryMemoryFacade:
                 ),
                 None,
             )
-            if current is not None and current.get("source_hash") != source_hash:
+            if current is not None and (current.get("source_hash") != source_hash
+                                        or current.get("source_binding") != source_binding):
                 return {
                     "scene": current,
                     "characters": current.get("characters") or [],
@@ -378,8 +383,14 @@ class StoryMemoryFacade:
         scene_card["events"] = delta.get("events") or []
         scene_card["state_delta_source"] = delta.get("source") or "heuristic"
 
+        if source_binding:
+            from .sources import source_current
+            if not source_current(self.user_id, self.project_name, source_path, source_binding):
+                return {"scene": {}, "characters": [], "thread": None,
+                        "delta": {"source": "stale_enrichment_skipped"}}
+
         state = self.load_state()
-        self._remove_scene_contributions(state, scene_id)
+        self._remove_scene_contributions(state, {scene_id})
         scenes = [item for item in state["scenes"] if item.get("scene_id") != scene_id]
         scenes.append(scene_card)
         state["scenes"] = sorted(scenes, key=_scene_sort_key)
@@ -459,9 +470,54 @@ class StoryMemoryFacade:
             "delta": delta,
         }
 
-    def _remove_scene_contributions(self, state: Dict[str, Any], scene_id: str) -> None:
+    def _active_state(self) -> Dict[str, Any]:
+        """只过滤本次读取的副本。保留原始快照，供作者核对失效依据和派生结果。"""
+        from agents.story_memory.sources import stale_sources
+
+        state = self.load_state()
+        scenes = [row for row in state["scenes"] if isinstance(row, dict) and row.get("scene_id")]
+        stale = stale_sources(self.user_id, self.project_name, scenes)
+        state["unverified_sources"] = sum(not row.get("source_binding") for row in scenes)
+        state["stale_sources"] = []
+        if not stale:
+            return state
+        claims = {}
+        for item in state["fact_claims"]:
+            if not isinstance(item, dict):
+                continue
+            sid = item.get("scene_id")
+            if sid in stale:
+                claims.setdefault(sid, []).append(item.get("claim", ""))
+        for row in scenes:
+            sid = row.get("scene_id")
+            if sid not in stale:
+                continue
+            state["stale_sources"].append({
+                "scene_title": row.get("scene_title", ""),
+                "source_path": row.get("source_path", ""),
+                "reason": stale[sid],
+                "claims": claims.get(sid, [])[:5],
+                "claim_count": len(claims.get(sid, [])),
+                "characters": row.get("characters", []),
+                "events": len(row.get("events") or []),
+            })
+        state["scenes"] = [row for row in scenes if row.get("scene_id") not in stale]
+        state["threads"] = [row for row in state["threads"]
+                            if isinstance(row, dict) and row.get("last_touched_scene") not in stale]
+        stale_paths = {row["source_path"] for row in state["stale_sources"] if row["source_path"]}
+        state["quality_memory"] = [row for row in state["quality_memory"]
+                                   if isinstance(row, dict) and row.get("source_path") not in stale_paths]
+        for rel in state["relationships"].values():
+            if isinstance(rel, dict) and any(isinstance(item, dict) and item.get("scene_id") in stale
+                                             for item in rel.get("recent_evidence", [])):
+                rel["relation_hint"] = ""
+                rel["why"] = ""
+        self._remove_scene_contributions(state, set(stale))
+        return state
+
+    def _remove_scene_contributions(self, state: Dict[str, Any], excluded: set[str]) -> None:
         """重新吸收同一场景前，移除旧版本留下的可替换状态。"""
-        if not scene_id:
+        if not excluded:
             return
 
         next_character_states: dict[str, Dict[str, Any]] = {}
@@ -470,18 +526,18 @@ class StoryMemoryFacade:
                 continue
             recent_scene_ids = [
                 sid for sid in card.get("recent_scene_ids", [])
-                if sid != scene_id
+                if sid not in excluded
             ]
             recent_evidence = [
                 item for item in card.get("recent_evidence", [])
-                if isinstance(item, dict) and item.get("scene_id") != scene_id
+                if isinstance(item, dict) and item.get("scene_id") not in excluded
             ]
             if not recent_scene_ids and not recent_evidence:
                 continue
             updated = dict(card)
             updated["recent_scene_ids"] = recent_scene_ids[-MAX_RECENT_SCENES:]
             updated["recent_evidence"] = recent_evidence[-MAX_RECENT_EVIDENCE:]
-            if updated.get("last_seen_scene") == scene_id:
+            if updated.get("last_seen_scene") in excluded:
                 fallback = recent_evidence[-1] if recent_evidence else {}
                 updated["last_seen_scene"] = fallback.get("scene_id") or (recent_scene_ids[-1] if recent_scene_ids else "")
                 updated["last_seen_title"] = fallback.get("scene_title") or updated.get("last_seen_scene") or ""
@@ -497,18 +553,18 @@ class StoryMemoryFacade:
                 item for item in rel.get("recent_evidence", [])
                 if isinstance(item, dict)
             ]
-            had_scene = any(item.get("scene_id") == scene_id for item in old_evidence)
+            removed = sum(item.get("scene_id") in excluded for item in old_evidence)
             recent_evidence = [
                 item for item in old_evidence
-                if item.get("scene_id") != scene_id
+                if item.get("scene_id") not in excluded
             ]
-            co_presence_count = max(0, int(rel.get("co_presence_count") or 0) - (1 if had_scene else 0))
+            co_presence_count = max(0, int(rel.get("co_presence_count") or 0) - removed)
             if co_presence_count <= 0 and not recent_evidence:
                 continue
             updated = dict(rel)
             updated["co_presence_count"] = co_presence_count
             updated["recent_evidence"] = recent_evidence[-MAX_RECENT_EVIDENCE:]
-            if updated.get("last_scene") == scene_id:
+            if updated.get("last_scene") in excluded:
                 fallback = recent_evidence[-1] if recent_evidence else {}
                 updated["last_scene"] = fallback.get("scene_id") or ""
             next_relationships[str(key)] = updated
@@ -517,23 +573,23 @@ class StoryMemoryFacade:
         for key in ("events", "fact_claims", "conflict_risks"):
             state[key] = [
                 item for item in state.get(key) or []
-                if not isinstance(item, dict) or item.get("scene_id") != scene_id
+                if not isinstance(item, dict) or item.get("scene_id") not in excluded
             ]
 
         next_threads: list[Dict[str, Any]] = []
         for thread in state.get("threads") or []:
             if not isinstance(thread, dict):
                 continue
-            if thread.get("introduced_scene") == scene_id:
+            if thread.get("introduced_scene") in excluded:
                 continue
             history = [
                 item for item in thread.get("history") or []
-                if isinstance(item, dict) and item.get("scene_id") != scene_id
+                if isinstance(item, dict) and item.get("scene_id") not in excluded
             ]
             updated = dict(thread)
             if history != (thread.get("history") or []):
                 updated["history"] = history[-MAX_RECENT_EVIDENCE:]
-                if updated.get("last_touched_scene") == scene_id:
+                if updated.get("last_touched_scene") in excluded:
                     fallback = history[-1] if history else {}
                     updated["last_touched_scene"] = fallback.get("scene_id") or updated.get("introduced_scene") or ""
                     updated["last_touched_title"] = fallback.get("scene_title") or updated.get("scene_title") or ""
@@ -742,7 +798,7 @@ class StoryMemoryFacade:
         characters: list[str],
     ) -> str:
         """检索与当前场景相关的既有状态，避免把完整历史重新塞回抽取请求。"""
-        state = self.load_state()
+        state = self._active_state()
         scene_id = str(scene_card.get("scene_id") or "")
         target_position = _scene_position(scene_card)
         prior_scenes = [
@@ -876,7 +932,7 @@ class StoryMemoryFacade:
             scene_rank_by_id=scene_rank_by_id,
         )
         for item in relevant_facts:
-            lines.append(f"- 已确立事实：{_compact_text(item.get('claim', ''), 200)}")
+            lines.append(f"- 自动提取的待核对事实：{_compact_text(item.get('claim', ''), 200)}")
 
         if len(lines) == 2:
             return ""
@@ -1372,7 +1428,7 @@ class StoryMemoryFacade:
             ),
             limit=SCENE_TASK_PACK_MAX_CHARACTERS,
         )
-        state = self.load_state()
+        state = self._active_state()
         scene_id = _scene_id(
             chapter_index=chapter_index,
             scene_index=scene_index,
@@ -1580,7 +1636,8 @@ class StoryMemoryFacade:
         else:
             lines.append("- 暂无命中的结构化历史事件。")
 
-        lines.append("\n【已确立事实】")
+        lines.append("\n【自动提取的待核对事实】")
+        lines.append("- 涉及分支知情时，请先确认路线。未指定路线时仅采用已核实的共同信息。")
         if relevant_facts:
             for item in relevant_facts:
                 lines.append(f"- {item.get('claim')}（证据：{_compact_text(item.get('evidence', ''), 160)}）")
@@ -1618,7 +1675,7 @@ class StoryMemoryFacade:
             lines.append("- 尚无已吸收的场景状态。")
 
         lines.append("\n【使用边界】")
-        lines.append("- 以上内容是已保存正文整理出的事实和证据，不是剧情方案。")
+        lines.append("- 以上内容从已保存正文自动整理，需核对原文与路线，不能直接视作作者正史。")
         lines.append("- 写作时核对角色状态、关系状态、开放线索和最近场景事实；具体表达和回收方式由执笔编剧根据大纲与用户意图决定。")
         lines.append("- 若当前任务涉及旧线索、秘密、人物关系或世界规则，写作前优先调用只读工具补查，不要凭空补设定。")
         lines.append("- 写完后系统会在后台吸收本场状态；正文内不要输出状态解释、工具说明或元话语。")
@@ -1701,7 +1758,7 @@ class StoryMemoryFacade:
 
     def compose_state_overview(self) -> Dict[str, Any]:
         """为前端状态面板组装有界只读总览，不导出全量状态文件。"""
-        state = self.load_state()
+        state = self._active_state()
         ordered_scenes = sorted(
             [item for item in state["scenes"] if isinstance(item, dict)],
             key=_scene_sort_key,
@@ -1853,6 +1910,9 @@ class StoryMemoryFacade:
 
         return {
             "updated_at": state.get("updated_at") or "",
+            "stale_sources": state["stale_sources"][:60],
+            "stale_count": len(state["stale_sources"]),
+            "unverified_sources": state["unverified_sources"],
             "counts": {
                 "scenes": len(ordered_scenes),
                 "characters": len(state.get("character_states") or {}),
@@ -1879,13 +1939,14 @@ class StoryMemoryFacade:
         }
 
     def format_status(self) -> str:
-        state = self.load_state()
+        state = self._active_state()
         open_quality_tickets = [
             item for item in state.get("quality_memory") or []
             if isinstance(item, dict) and item.get("status") == "open"
         ]
         return (
             "StoryMemory 状态\n"
+            f"- 来源失效已隔离: {len(state['stale_sources'])}，无版本记录: {state['unverified_sources']}\n"
             f"- 已吸收场景数: {len(state.get('scenes') or [])}\n"
             f"- 已抽取事件数: {len(state.get('events') or [])}\n"
             f"- 已抽取事实数: {len(state.get('fact_claims') or [])}\n"
@@ -1899,7 +1960,7 @@ class StoryMemoryFacade:
 
     def query_text(self, question: str = "", max_items: int = 8) -> str:
         """给 Agent 使用的轻量只读查询。"""
-        state = self.load_state()
+        state = self._active_state()
         question = str(question or "").strip()
         if not question:
             return self.format_status()
