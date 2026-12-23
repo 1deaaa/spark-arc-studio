@@ -256,6 +256,29 @@ describe('directorAutoWriteStore SSE 恢复契约', () => {
     expect(snapshot.phaseMaxAttempts).toBe(4);
   });
 
+  it.each(['error', 'cancelled'])('重复观察后遇到 %s 仍能核对本轮成果', async status => {
+    const receipt = { chapterIndex: 0, sceneIndex: 2, filename: '潮汐.arc', revision: 'e'.repeat(64), chars: 317 };
+    const api = vi.mocked(fetchWithAuth);
+    api.mockResolvedValueOnce(Response.json({ success: true, runId: 'a' }));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sseResponse([
+      { status: 'scene_saved', receipt, streamSeq: 1 },
+      { status: 'scene_saved', receipt, streamSeq: 2 },
+      { status, streamSeq: 3 },
+    ])));
+    const store = useDirectorAutoWriteStore();
+    await store.startManualWrite('潮汐');
+    await flushAsyncWork();
+    await flushAsyncWork();
+    const terminal = status === 'error' ? 'error' : 'interrupted';
+    expect(store.tasks['潮汐'].snapshot).toMatchObject({ status: terminal, savedScenes: [receipt] });
+    api.mockResolvedValueOnce(Response.json({ runId: 'a', status: terminal, savedScenes: [] }));
+    await store.refreshSnapshot('潮汐');
+    expect(store.tasks['潮汐'].snapshot.savedScenes).toEqual([receipt]);
+    api.mockResolvedValueOnce(Response.json({ runId: 'b', status: 'complete', savedScenes: [] }));
+    await store.refreshSnapshot('潮汐');
+    expect(store.tasks['潮汐'].snapshot.savedScenes).toEqual([]);
+  });
+
   it('落盘完成后保留本场事后统计（非流式测速）', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({
       success: true,

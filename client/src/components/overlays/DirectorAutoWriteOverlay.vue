@@ -44,6 +44,19 @@
           </button>
         </div>
 
+        <details v-if="receipts.length" :key="String((showSetup ? autoWriteState : snapshot)?.runId)" class="daw-receipts">
+          <summary class="daw-saved-text">
+            {{ t('components.directorAutoWrite.receipts', { count: receipts.length, chars: savedChars }) }}
+          </summary>
+          <ol>
+            <li v-for="row in receipts" :key="row.chapterIndex + '/' + row.sceneIndex + '/' + row.revision">
+              <span>{{ row.chapterIndex + 1 }}.{{ row.sceneIndex + 1 }}</span>
+              <span>{{ row.filename }}</span>
+              <span>{{ row.chars.toLocaleString() }}</span>
+            </li>
+          </ol>
+        </details>
+
         <!-- ===== Setup 阶段 ===== -->
         <div v-if="showSetup" class="daw-setup">
           <!-- 项目名 -->
@@ -128,7 +141,7 @@
           <div class="daw-start-row">
             <button
               class="daw-action-btn daw-action-btn--primary daw-action-btn--large"
-              :disabled="starting"
+              :disabled="starting || !autoWriteState"
               @click="handleStart"
             >
               <n-icon v-if="starting" :component="RotateCw" :size="16" class="daw-spin" />
@@ -205,9 +218,9 @@
             </div>
           </Transition>
 
-          <!-- 最近写入文件 -->
+          <!-- 旧服务端只有最后写入的文件名。 -->
           <Transition name="daw-row-fade" mode="out-in">
-            <div v-if="snapshot?.lastSavedFilename" class="daw-saved-row">
+            <div v-if="!receipts.length && snapshot?.lastSavedFilename" class="daw-saved-row">
               <n-icon :component="CircleCheck" :size="13" class="daw-row-icon daw-icon--success" />
               <span class="daw-saved-text">{{ snapshot.lastSavedFilename }}</span>
             </div>
@@ -218,6 +231,8 @@
             <div v-if="store.currentTask?.controlFailed" class="daw-error-row" role="alert">
               <span class="daw-error-text">{{ t('components.directorAutoWrite.controlFailed') }}</span>
             </div>
+          </Transition>
+          <Transition name="daw-row-fade" mode="out-in">
             <div v-if="snapshot?.lastError" class="daw-error-row">
               <n-icon :component="CircleAlert" :size="13" class="daw-row-icon daw-icon--danger" />
               <span class="daw-error-text">{{ snapshot.lastError }}</span>
@@ -286,7 +301,7 @@ import { computed, ref, reactive, watch, onMounted, onUnmounted } from 'vue';
 import { NIcon } from 'naive-ui';
 import { CircleAlert, CircleCheck, CircleX, FileText, FolderOpen, Info, Play, RotateCw, Search, Square, SquarePen, TriangleAlert, X } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
-import { useDirectorAutoWriteStore } from '@/components/stores/directorAutoWriteStore';
+import { mergeSavedScenes, useDirectorAutoWriteStore } from '@/components/stores/directorAutoWriteStore';
 import { getToolNameLabelKey } from '@/components/stores/chat/toolUi';
 import { useProjectStore } from '@/components/stores/projectStore';
 import { fetchWithAuth } from '@/services/apiClient';
@@ -318,17 +333,14 @@ const config = reactive({
 });
 
 /** 大纲数据（setup 阶段加载） */
-const outlineData = ref<Record<string, unknown> | null>(null);
 const autoWriteState = ref<Record<string, unknown> | null>(null);
 
 /** 章节选项列表 */
 const chapterOptions = computed(() => {
-  const nodes = (outlineData.value?.nodes as Array<Record<string, unknown>> | undefined) ?? [];
-  const chapters = nodes.filter(n => n.type === 'chapter');
-  if (chapters.length <= 1) return [];
-  return chapters.map((ch, i) => ({
-    value: i,
-    label: `#${i + 1} ${ch.title || ''}`,
+  const chapters = (autoWriteState.value?.chapterFiles as Array<{ chapterIndex: number; chapterTitle: string }>) ?? [];
+  return chapters.map(ch => ({
+    value: ch.chapterIndex,
+    label: `#${ch.chapterIndex + 1} ${ch.chapterTitle}`,
   }));
 });
 
@@ -467,6 +479,11 @@ const showSceneStats = computed(() => {
 });
 
 const snapshot = computed(() => store.currentTask?.snapshot ?? null);
+const receipts = computed(() => showSetup.value
+  ? mergeSavedScenes([], autoWriteState.value?.savedScenes)
+  : snapshot.value?.savedScenes ?? []);
+const savedChars = computed(() => receipts.value
+  .reduce((sum, row) => sum + row.chars, 0).toLocaleString());
 
 const prewriteToolLabel = computed(() => {
   const toolName = String(snapshot.value?.phaseToolName || '').trim();
@@ -544,40 +561,37 @@ const progressPercent = computed(() => {
 
 /** 打开 setup 面板（由 OutlineEditor 调用） */
 async function openSetup(): Promise<void> {
+  autoWriteState.value = null;
+  startError.value = '';
   setupVisible.value = true;
   // 加载大纲和状态
   const proj = projectStore.currentProject;
   if (!proj) return;
   try {
-    const [outlineRes, stateRes] = await Promise.all([
-      fetchWithAuth(`/api/outline/${encodeURIComponent(proj)}`),
-      fetchWithAuth(`/api/outline/${encodeURIComponent(proj)}/auto-write-state`),
-    ]);
-    if (outlineRes.ok) outlineData.value = await outlineRes.json();
-    if (stateRes.ok) autoWriteState.value = await stateRes.json();
+    const response = await fetchWithAuth(`/api/outline/${encodeURIComponent(proj)}/auto-write-state`);
+    if (!response.ok) throw new Error('读取自动写作进度失败');
+    const state = await response.json();
+    if (!setupVisible.value || proj !== projectStore.currentProject) return;
+    autoWriteState.value = state;
   } catch {
-    // 静默
+    if (setupVisible.value && proj === projectStore.currentProject) {
+      startError.value = t('components.directorAutoWrite.setupFailed');
+    }
   }
 }
 
-async function refreshSetupState(): Promise<void> {
-  if (!setupVisible.value) return;
-  const proj = projectStore.currentProject;
-  if (!proj) return;
-  try {
-    const stateRes = await fetchWithAuth(`/api/outline/${encodeURIComponent(proj)}/auto-write-state`);
-    if (stateRes.ok) autoWriteState.value = await stateRes.json();
-  } catch {
-    // 静默
-  }
-}
+watch(() => projectStore.currentProject, () => {
+  setupVisible.value = false;
+  autoWriteState.value = null;
+  startError.value = '';
+});
 
 /** 手动启动失败信息（startManualWrite 返回 success:false 时展示，不静默） */
 const startError = ref('');
 
 async function handleStart(): Promise<void> {
   const proj = projectStore.currentProject;
-  if (!proj) return;
+  if (!proj || !autoWriteState.value || starting.value) return;
   starting.value = true;
   startError.value = '';
   try {
@@ -714,7 +728,8 @@ onUnmounted(() => {
     var(--spark-shadow-lg),
     0 0 0 1px color-mix(in srgb, var(--spark-primary), transparent 86%),
     inset 0 1px 0 color-mix(in srgb, white, transparent 92%);
-  overflow: hidden;
+  max-height: 94dvh;
+  overflow-y: auto;
 }
 
 /* ── 角落动画装饰 ── */
@@ -960,6 +975,25 @@ onUnmounted(() => {
 }
 
 /* 保存行 */
+.daw-receipts {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--spark-success), transparent 90%);
+}
+
+.daw-receipts summary { cursor: pointer; }
+.daw-receipts ol { margin: 6px 0 0; padding: 0; max-height: min(18vh, 144px); overflow: auto; }
+.daw-receipts li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
 .daw-saved-row {
   background: color-mix(in srgb, var(--spark-success), transparent 90%);
 }

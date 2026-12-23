@@ -1697,6 +1697,8 @@ const enUS = {
       },
     },
     directorAutoWrite: {
+      setupFailed: 'Could not load the outline or saved progress. Reopen the panel to retry.',
+      receipts: 'Saved this run · {count} scenes · {chars} characters',
       controlFailed: 'Action unconfirmed. Check the current writing progress and try again.',
       ariaLabel: 'Auto-writing script',
       writingTitle: 'Auto-writing in progress',

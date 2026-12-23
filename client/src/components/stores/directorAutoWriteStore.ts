@@ -30,7 +30,30 @@ export type AutoWriteStatus =
   | 'complete'
   | 'error';
 
+interface SavedScene {
+  chapterIndex: number;
+  sceneIndex: number;
+  filename: string;
+  revision: string;
+  chars: number;
+}
+
+// 同一轮的状态快照可能早于刚收到的保存事件。按逻辑位置和实际版本合并。
+export function mergeSavedScenes(previous: SavedScene[] = [], incoming: unknown): SavedScene[] {
+  if (!Array.isArray(incoming)) return previous;
+  const scenes = new Map<string, SavedScene>();
+  for (const row of [...previous, ...incoming]) {
+    if (!row || !Number.isSafeInteger(row.chapterIndex) || row.chapterIndex < 0 ||
+        !Number.isSafeInteger(row.sceneIndex) || row.sceneIndex < 0 ||
+        !Number.isSafeInteger(row.chars) || row.chars < 0 || typeof row.filename !== 'string' ||
+        typeof row.revision !== 'string' || !/^[a-f0-9]{64}$/.test(row.revision)) continue;
+    scenes.set([row.chapterIndex, row.sceneIndex, row.revision].join('/'), row);
+  }
+  return [...scenes.values()].sort((a, b) => a.chapterIndex - b.chapterIndex || a.sceneIndex - b.sceneIndex);
+}
+
 export interface AutoWriteSnapshot {
+  savedScenes?: SavedScene[];
   runId?: string;
   status: AutoWriteStatus;
   mode: string;
@@ -268,6 +291,9 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
         return;
       }
 
+      data.savedScenes = mergeSavedScenes(
+        current?.runId && current.runId === data.runId ? current.savedScenes : undefined, data.savedScenes,
+      );
       // 如果 Store 里没有该项目记录
       if (!tasks.value[projectName]) {
         // idle 状态且毫无痕迹时静默，不予打扰
@@ -722,6 +748,7 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
       if (data.elapsed != null) snap.lastSceneElapsed = data.elapsed as number;
       if (typeof data.preview === 'string') snap.lastScenePreview = data.preview;
     } else if (data.status === 'scene_saved') {
+      if (data.receipt) snap.savedScenes = mergeSavedScenes(snap.savedScenes, [data.receipt]);
       snap.lastSavedFilename = (data.filename as string) ?? snap.lastSavedFilename;
       // 后端 SSE 事件携带精确的 completedScenes / totalScenes，实时更新进度条
       if (data.completedScenes != null) snap.completedScenes = data.completedScenes as number;

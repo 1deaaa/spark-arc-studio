@@ -1697,6 +1697,8 @@ const jaJP = {
       },
     },
     directorAutoWrite: {
+      setupFailed: '大綱または保存済みの進捗を読み込めません。パネルを開き直してください。',
+      receipts: '今回の保存分 · {count} シーン · 計 {chars} 文字',
       controlFailed: '操作を確認できませんでした。執筆の進捗を確認して再試行してください。',
       ariaLabel: '自動執筆中',
       writingTitle: '自動執筆中',

@@ -1695,6 +1695,8 @@ const zhCN = {
       },
     },
     directorAutoWrite: {
+      setupFailed: '无法读取大纲或保存进度，请重新打开面板后再启动。',
+      receipts: '本轮已保存 {count} 场 · 共 {chars} 字',
       controlFailed: '操作未确认，请核对当前写作进度后重试。',
       ariaLabel: '自动撰写剧本',
       writingTitle: '正在自动写作',
