@@ -35,14 +35,32 @@ class Line(PackageRecord):
     advance: Edge | None = None
 
 
+class SourceLocation(PackageRecord):
+    line: int = Field(ge=1)
+    choices: list[int]
+    actions: list[int]
+
+
+class SourceMap(PackageRecord):
+    source_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+    locations: list[SourceLocation]
+    checksum: str = ""
+
+    def fingerprint(self, revision: str) -> str:
+        payload = self.model_dump_json(exclude={"checksum"})
+        return hashlib.sha256((revision + payload).encode()).hexdigest()
+
+
 class GamePackage(PackageRecord):
     format: str = "sparkarc.game.v1"
     revision: str = ""
     entry: int
     lines: list[Line]
+    source_map: SourceMap | None = Field(default=None, exclude_if=lambda value: value is None)
 
     def content_revision(self) -> str:
-        canonical = json.dumps(self.model_dump(exclude={"revision"}), sort_keys=True, ensure_ascii=False)
+        # 原稿行号随排版和构思变化，不应让同一套游戏游标的存档失效。
+        canonical = json.dumps(self.model_dump(exclude={"revision", "source_map"}), sort_keys=True, ensure_ascii=False)
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -52,10 +70,12 @@ class PackageReceipt(BaseModel):
     lines: int
     actions: list[str]
     omitted_visuals: int
+    source_revision: str
 
 
 def compile_package(source: str) -> tuple[GamePackage, PackageReceipt]:
-    result = inspect_arc(source, allowed_metadata=frozenset({"once_key"}), require_local_targets=True)
+    result = inspect_arc(source, allowed_metadata=frozenset({"once_key"}), require_local_targets=True,
+                         track_lines=True)
     if result.issue:
         raise PackageError(f"第 {result.issue.line} 行{result.reason}")
     scenes = result.scenes
@@ -63,6 +83,7 @@ def compile_package(source: str) -> tuple[GamePackage, PackageReceipt]:
         raise PackageError("没有可导出的场景")
     entries = {}
     lines = []
+    locations = []
     jumps = []
     omitted = 0
 
@@ -92,6 +113,11 @@ def compile_package(source: str) -> tuple[GamePackage, PackageReceipt]:
                 line.advance = resume
             resume = Edge(to=len(lines))
             lines.append(line)
+            locations.append(SourceLocation(
+                line=node["source_line"],
+                choices=[option["source_line"] for option in node.get("opt", [])],
+                actions=[node["action_lines"][action.name] for action in line.actions],
+            ))
         return resume
 
     for index, scene in enumerate(scenes, 1):
@@ -105,7 +131,10 @@ def compile_package(source: str) -> tuple[GamePackage, PackageReceipt]:
         edge.to = entries[name]
     package = GamePackage(entry=entries[scenes[0]["scene"]], lines=lines)
     package.revision = package.content_revision()
+    source_revision = hashlib.sha256(source.encode("utf-8")).hexdigest()
+    package.source_map = SourceMap(source_revision=source_revision, locations=locations)
+    package.source_map.checksum = package.source_map.fingerprint(package.revision)
     receipt = PackageReceipt(format=package.format, revision=package.revision, lines=len(lines),
                              actions=sorted({act.name for line in lines for act in line.actions}),
-                             omitted_visuals=omitted)
+                             omitted_visuals=omitted, source_revision=source_revision)
     return package, receipt

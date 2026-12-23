@@ -124,7 +124,8 @@ def rename_speaker_markers_in_arc_text(arc_text: str, old_name: str, new_name: s
     return "".join(output_lines), changed
 
 
-def parse_arc(arc_text: str, chr_map: Optional[Dict[Any, Any]] = None) -> List[Dict[str, Any]]:
+def parse_arc(arc_text: str, chr_map: Optional[Dict[Any, Any]] = None, *,
+              track_lines: bool = False) -> List[Dict[str, Any]]:
     """
     解析 .arc 文本为场景数组
     
@@ -140,8 +141,11 @@ def parse_arc(arc_text: str, chr_map: Optional[Dict[Any, Any]] = None) -> List[D
     # 按场景标题分割（# 开头的行）
     scene_blocks = _split_by_scenes(arc_text)
     
+    first_line = 1 if track_lines else None
     for block in scene_blocks:
-        scene = _parse_scene_block(block, id_counter, chr_map=chr_map)
+        scene = _parse_scene_block(block, id_counter, chr_map=chr_map, first_line=first_line)
+        if first_line is not None:
+            first_line += block.count('\n') + 1
         if scene:
             scenes.append(scene)
     
@@ -187,7 +191,8 @@ def _split_by_scenes(text: str) -> List[str]:
     return blocks
 
 
-def _parse_scene_block(block_text: str, id_counter: List[int], chr_map: Optional[Dict[Any, Any]] = None) -> Optional[Dict[str, Any]]:
+def _parse_scene_block(block_text: str, id_counter: List[int], chr_map: Optional[Dict[Any, Any]] = None,
+                       *, first_line: int | None = None) -> Optional[Dict[str, Any]]:
     """解析单个场景块"""
     # 提取场景名（# 标题）
     title_match = SCENE_TITLE_PATTERN.search(block_text)
@@ -207,7 +212,8 @@ def _parse_scene_block(block_text: str, id_counter: List[int], chr_map: Optional
     thought = thought_blocks[0].strip() if thought_blocks else ''
 
     # 移除 <conception> 块（AI构思，解析正文时移除）
-    cleaned_text = re.sub(r'<conception>[\s\S]*?</conception>', '', block_text)
+    cleaned_text = re.sub(r'<conception>[\s\S]*?</conception>',
+                          lambda match: '\n' * match[0].count('\n') if first_line else '', block_text)
 
     # 提取 @intro（场景引言）并从正文中移除
     intro, cleaned_text = _extract_intro_block(cleaned_text)
@@ -215,7 +221,7 @@ def _parse_scene_block(block_text: str, id_counter: List[int], chr_map: Optional
     metadata, cleaned_text = _extract_scene_metadata(cleaned_text)
     
     # 解析对话内容
-    dia = _parse_dialogue_content(cleaned_text, id_counter, chr_map=chr_map)
+    dia = _parse_dialogue_content(cleaned_text, id_counter, chr_map=chr_map, first_line=first_line)
 
     scene_payload = {
         'scene': scene_name,
@@ -255,6 +261,8 @@ def _extract_intro_block(text: str) -> Tuple[str, str]:
         trimmed = raw.strip()
 
         if not in_intro and trimmed.startswith('@intro'):
+            # 保留引言和元数据占用的行，避免后续对白的原稿位置前移。
+            output_lines.append('')
             in_intro = True
             rest = re.sub(r'^@intro\s*', '', trimmed)
             if rest:
@@ -264,11 +272,13 @@ def _extract_intro_block(text: str) -> Tuple[str, str]:
         if in_intro:
             if not trimmed:
                 in_intro = False
+                output_lines.append('')
                 continue
             if is_next_element_start(trimmed):
                 in_intro = False
                 output_lines.append(raw)
                 continue
+            output_lines.append('')
             intro_lines.append(raw.strip())
             continue
 
@@ -362,6 +372,7 @@ def _extract_scene_metadata(text: str) -> Tuple[Dict[str, Any], str]:
                 metadata['hiden'] = parsed
             else:
                 metadata[key] = parsed
+            output_lines.append('')
         except Exception:
             output_lines.append(raw)
 
@@ -372,6 +383,7 @@ def _parse_dialogue_content(
     text: str,
     id_counter: List[int] = None,
     chr_map: Optional[Dict[Any, Any]] = None,
+    *, first_line: int | None = None,
 ) -> List[Dict[str, Any]]:
     """解析对话内容（包括选项分支）"""
     if id_counter is None:
@@ -400,7 +412,11 @@ def _parse_dialogue_content(
             if choice_index < len(choice_blocks):
                 choice_block = choice_blocks[choice_index]
                 # 解析选项块并附加到上一个对话节点
-                options = _parse_choice_block(choice_block, id_counter, chr_map=chr_map)
+                options = _parse_choice_block(choice_block, id_counter, chr_map=chr_map,
+                                              first_line=first_line + i if first_line else None)
+                if first_line is not None:
+                    # 占位符只占一行，恢复被压缩的整个分支的换行数。
+                    first_line += choice_block.count('\n')
                 if dialogues:
                     dialogues[-1]['opt'] = options
             i += 1
@@ -412,9 +428,11 @@ def _parse_dialogue_content(
         if chr_match:
             chr_id, speaker = parse_speaker_marker(line, chr_map=chr_map)
             
+            speaker_line = i
             dialogue_lines = []
             next_target = None
             act_commands = {}
+            action_lines = {}
             presentation_commands = {}
             thought = ''
             i += 1
@@ -448,6 +466,8 @@ def _parse_dialogue_content(
                         value = [v.strip() for v in value.split(',')]
                     if key.lower() not in {"bg", "sprite"}:
                         act_commands[key] = value
+                        if first_line is not None:
+                            action_lines[key] = first_line + i
                     i += 1
                     continue
 
@@ -475,16 +495,18 @@ def _parse_dialogue_content(
                 # 过滤掉行内残留的标签
                 clean_line = re.sub(r'<\/?choice>|<\/?opt(\s+text="[^"]+")?>', '', next_line).strip()
                 if clean_line:
-                    dialogue_lines.append(clean_line)
+                    dialogue_lines.append((i, clean_line))
                 i += 1
             
             if dialogue_lines:
-                for idx, line_text in enumerate(dialogue_lines):
+                for idx, (row, line_text) in enumerate(dialogue_lines):
                     node = {
                         'id': id_counter[0],
                         'chr': chr_id,
                         'txt': line_text
                     }
+                    if first_line is not None:
+                        node['source_line'] = first_line + row
                     if speaker:
                         node['speaker'] = speaker
                     id_counter[0] += 1
@@ -495,6 +517,8 @@ def _parse_dialogue_content(
                             node['show'] = presentation_commands
                         if act_commands:
                             node['act'] = act_commands
+                            if action_lines:
+                                node['action_lines'] = action_lines
                         if thought:
                             node['thought'] = thought
                     
@@ -510,6 +534,8 @@ def _parse_dialogue_content(
                     'chr': chr_id,
                     'txt': ''
                 }
+                if first_line is not None:
+                    node['source_line'] = first_line + speaker_line
                 if speaker:
                     node['speaker'] = speaker
                 id_counter[0] += 1
@@ -518,6 +544,8 @@ def _parse_dialogue_content(
                     node['show'] = presentation_commands
                 if act_commands:
                     node['act'] = act_commands
+                    if action_lines:
+                        node['action_lines'] = action_lines
                 if next_target:
                     node['next'] = next_target
                 if thought:
@@ -587,6 +615,7 @@ def _parse_choice_block(
     choice_content: str,
     id_counter: List[int],
     chr_map: Optional[Dict[Any, Any]] = None,
+    *, first_line: int | None = None,
 ) -> List[Dict[str, Any]]:
     """解析选项块内容"""
     options = []
@@ -601,7 +630,11 @@ def _parse_choice_block(
         }
         
         # 递归解析选项内的内容
-        inner_dialogues = _parse_dialogue_content(opt['content'], id_counter, chr_map=chr_map)
+        opt_line = first_line + opt['line_offset'] if first_line else None
+        if opt_line is not None:
+            option_node['source_line'] = opt_line
+        inner_dialogues = _parse_dialogue_content(opt['content'], id_counter, chr_map=chr_map,
+                                                  first_line=opt_line + opt['tag_lines'] if opt_line else None)
         
         option_node['dia'] = inner_dialogues
         options.append(option_node)
@@ -609,7 +642,7 @@ def _parse_choice_block(
     return options
 
 
-def _extract_opt_blocks(content: str) -> List[Dict[str, str]]:
+def _extract_opt_blocks(content: str) -> List[Dict[str, Any]]:
     """提取顶层 <opt> 块，忽略嵌套在 <choice> 中的 <opt>"""
     blocks = []
     opt_start_regex = OPTION_TAG_PATTERN
@@ -657,7 +690,9 @@ def _extract_opt_blocks(content: str) -> List[Dict[str, str]]:
         
         blocks.append({
             'text': text,
-            'content': content[content_start:content_end].strip()
+            'line_offset': prefix.count('\n'),
+            'tag_lines': match[0].count('\n'),
+            'content': content[content_start:content_end]
         })
     
     return blocks

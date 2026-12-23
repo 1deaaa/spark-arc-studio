@@ -90,6 +90,7 @@ class GameInput(Arguments):
 
 
 class GameCheckInput(Arguments):
+    source: str | None = Field(default=None, min_length=1, description="可选的 ARC 原稿，重新编译核对版本与行号")
     routes: str | None = Field(default=None, min_length=1, description="可选的跨引擎验收路线 JSON")
     package: str = Field(min_length=1, description="由 game build 生成的本机 JSON")
     manifest: str = Field(min_length=1, description="游戏动作清单")

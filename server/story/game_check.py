@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, RootModel
 
-from story.game_package import Action, GamePackage, PackageError, PackageRecord
+from story.game_package import Action, GamePackage, PackageError, PackageRecord, SourceMap, compile_package
 from story.route_check import Route
 
 
@@ -60,6 +60,7 @@ class Save(PackageRecord):
 class Issue(BaseModel):
     code: str
     line_index: int | None = None
+    source_line: int | None = None
     action: str | None = None
     route_id: str | None = None
     step: int | None = None
@@ -87,13 +88,15 @@ class RouteReceipt(BaseModel):
 
 class CheckReport(BaseModel):
     revision: str
+    source_revision: str | None = None
+    source_check: Literal["not_checked", "verified", "runtime_only", "mismatch"] = "not_checked"
     calls: int
     save_checked: bool
     issues: list[Issue]
     routes: list[RouteReceipt] = Field(default_factory=list)
 
 
-def _replay(package: GamePackage, route: GameRoute, report: CheckReport):
+def _replay(package: GamePackage, route: GameRoute, report: CheckReport, mapping: SourceMap | None):
     """沿编译后的出口逐步核验，动作只比较声明，不执行宿主代码。"""
     result = RouteReceipt(id=route.id)
     report.routes.append(result)
@@ -101,16 +104,21 @@ def _replay(package: GamePackage, route: GameRoute, report: CheckReport):
     seen = False
     marks = set()
 
-    def fail(code: str, action: str | None = None):
-        report.issues.append(Issue(code=code, line_index=at, action=action, route_id=route.id, step=result.steps))
+    def fail(code: str, action: str | None = None, action_index: int | None = None):
+        source_line = None
+        if mapping:
+            location = mapping.locations[at]
+            source_line = location.line if action_index is None else location.actions[action_index]
+        report.issues.append(Issue(code=code, line_index=at, action=action, route_id=route.id,
+                                   step=result.steps, source_line=source_line))
 
     for step in range(1, 4097):
         result.steps = step
         line = package.lines[at]
         seen |= route.ending in line.text
-        for action in line.actions:
+        for action_index, action in enumerate(line.actions):
             if result.actions >= len(route.actions) or action != route.actions[result.actions]:
-                return fail("route_action_mismatch", action.name)
+                return fail("route_action_mismatch", action.name, action_index)
             result.actions += 1
         edge = line.advance
         if line.choices:
@@ -143,7 +151,7 @@ def _replay(package: GamePackage, route: GameRoute, report: CheckReport):
 
 
 def inspect_package(package: GamePackage, manifest: Manifest, save: Save | None,
-                    routes: GameRoutes | None = None) -> CheckReport:
+                    routes: GameRoutes | None = None, *, source: str | None = None) -> CheckReport:
     if package.format != "sparkarc.game.v1" or package.revision != package.content_revision():
         raise PackageError("剧情包格式或内容版本不符，请重新编译")
     size = len(package.lines)
@@ -155,8 +163,30 @@ def inspect_package(package: GamePackage, manifest: Manifest, save: Save | None,
             raise PackageError("清单存在重名动作，请消除歧义")
         bindings[binding.act_name] = binding
     report = CheckReport(revision=package.revision, calls=0, save_checked=save is not None, issues=[])
+    mapping = package.source_map
+    if mapping:
+        if len(mapping.locations) != size or mapping.checksum != mapping.fingerprint(package.revision):
+            raise PackageError("原稿映射与剧情包不匹配，请重新编译")
+        report.source_revision = mapping.source_revision
+    if source is not None:
+        rebuilt, _ = compile_package(source)
+        if rebuilt.revision != package.revision or (mapping and rebuilt.source_map != mapping):
+            report.source_check = "mismatch"
+            report.issues.append(Issue(code="source_mismatch"))
+            # 仍检查运行时问题，但不能把旧行号标到另一版原稿上。
+            mapping = None
+        elif mapping is None:
+            report.source_check = "runtime_only"
+            mapping = rebuilt.source_map
+        else:
+            report.source_check = "verified"
     marks = set()
     for index, line in enumerate(package.lines):
+        if package.source_map:
+            location = package.source_map.locations[index]
+            if (len(location.choices) != len(line.choices) or len(location.actions) != len(line.actions)
+                    or any(number < 1 for number in location.choices + location.actions)):
+                raise PackageError(f"节点 {index} 的原稿映射无效")
         if bool(line.choices) == bool(line.advance):
             raise PackageError(f"节点 {index} 出口不唯一或缺失")
         for edge in line.choices or [line.advance]:
@@ -164,12 +194,13 @@ def inspect_package(package: GamePackage, manifest: Manifest, save: Save | None,
                 raise PackageError(f"节点 {index} 跳转越界")
             if edge.mark:
                 marks.add(edge.mark)
-        for action in line.actions:
+        for action_index, action in enumerate(line.actions):
             report.calls += 1
             target = bindings.get(action.name)
             code = target.mismatch(action.args) if target else "missing_action"
             if code:
-                report.issues.append(Issue(code=code, line_index=index, action=action.name))
+                number = mapping.locations[index].actions[action_index] if mapping else None
+                report.issues.append(Issue(code=code, line_index=index, action=action.name, source_line=number))
     if save:
         if save.revision != package.revision:
             report.issues.append(Issue(code="stale_save"))
@@ -181,5 +212,5 @@ def inspect_package(package: GamePackage, manifest: Manifest, save: Save | None,
             if route.id in ids or len(set(route.marks)) != len(route.marks):
                 raise PackageError("路线编号或同一路线的完成标记重复")
             ids.add(route.id)
-            _replay(package, route, report)
+            _replay(package, route, report, mapping)
     return report

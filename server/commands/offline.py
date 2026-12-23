@@ -45,20 +45,28 @@ def run_manuscript(args: ManuscriptInput):
     return plan(raw, path.suffix.lower(), layout)[0]
 
 
+def _read_game_source(path: Path) -> str:
+    from story.game_package import PackageError
+
+    if not path.is_file() or path.suffix.lower() != ".arc":
+        raise PackageError("输入应为 ARC 稿件")
+    with path.open("rb") as handle:
+        raw = handle.read(4_194_305)
+    if len(raw) > 4_194_304:
+        raise PackageError("单个剧情包的输入上限为 4 MiB")
+    return raw.decode("utf-8-sig")
+
+
 def build_game(args: GameInput):
     from core.text_revision import commit_text, RevisionConflict
     from story.game_package import compile_package, PackageError
 
     path, output = Path(args.file), Path(args.output)
-    if not path.is_file() or path.suffix.lower() != ".arc" or output.suffix.lower() != ".json":
+    if output.suffix.lower() != ".json":
         raise PackageError("输入应为 ARC，输出应为 JSON")
     if output.exists() or output.is_symlink():
         raise PackageError("输出已存在，请指定新文件")
-    with path.open("rb") as handle:
-        raw = handle.read(4_194_305)
-    if len(raw) > 4_194_304:
-        raise PackageError("单个剧情包的输入上限为 4 MiB")
-    package, receipt = compile_package(raw.decode("utf-8-sig"))
+    package, receipt = compile_package(_read_game_source(path))
     try:
         commit_text(str(output), package.model_dump_json(indent=2) + "\n", expected="")
     except RevisionConflict as exc:
@@ -89,7 +97,8 @@ def check_game(args: GameCheckInput):
 
     return inspect_package(read(args.package, GamePackage), read(args.manifest, Manifest),
                            read(args.save, Save) if args.save else None,
-                           read(args.routes, GameRoutes) if args.routes else None)
+                           read(args.routes, GameRoutes) if args.routes else None,
+                           source=_read_game_source(Path(args.source)) if args.source else None)
 
 
 def execute_local(command, args):

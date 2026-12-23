@@ -186,3 +186,80 @@ def test_repeat_action_across_lines_is_preserved():
     assert first.actions[0].args == ["main"]
     assert last.actions[0].args == ["end"]
     assert last.advance.mark == "start"
+
+
+def test_source_map_tracks_nested_choices_and_actions_without_invalidating_saves(tmp_path, capsys):
+    source = """# 门
+@intro
+开场
+
+@meta once_key:door
+<conception>
+秘密
+</conception>
+[旁白]
+风
+风
+<choice>
+<opt text="左">
+[旁白]
+风
+<choice>
+<opt text="回">
+[旁白]
+@act unlock:1
+</opt>
+</choice>
+</opt>
+<opt text="右">
+[旁白]
+风
+</opt>
+</choice>
+[旁白]
+风
+# 外
+[旁白]
+风"""
+    package, receipt = compile_package(source)
+    shifted, other = compile_package(source.replace("秘密", "秘密\n笔记"))
+    assert receipt.revision == other.revision and receipt.source_revision != other.source_revision
+    assert "秘密" not in package.model_dump_json()
+    loc = package.source_map.locations
+    first = package.entry
+    fork = package.lines[first].advance.to
+    left, right = [edge.to for edge in package.lines[fork].choices]
+    action = package.lines[left].choices[0].to
+    resume = package.lines[action].advance.to
+    assert [loc[i].line for i in (first, fork, left, action, right, resume)] == [10, 11, 15, 18, 25, 29]
+    assert loc[fork].choices == [13, 23] and loc[left].choices == [17]
+    assert shifted.source_map.locations[action].actions == [20]
+    assert next(loc[i].line for i, line in enumerate(package.lines) if line.scene == "外") == 32
+
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"schema": "sparkarc.game.actions@1", "actions": []}))
+    path = tmp_path / "game.json"
+    args = ["game", "check", "--package", str(path), "--manifest", str(manifest), "--json"]
+    original = tmp_path / "story.arc"
+    original.write_bytes(source.encode())
+    for legacy in (False, True):
+        path.write_text(package.model_dump_json(exclude={"source_map"} if legacy else set()), encoding="utf-8")
+        assert main(args) == 5
+        report = json.loads(capsys.readouterr().out)["data"]
+        assert report["source_revision"] == (None if legacy else receipt.source_revision)
+        assert report["issues"][0]["source_line"] == (None if legacy else 19)
+        assert main([*args, "--source", str(original)]) == 5
+        checked = json.loads(capsys.readouterr().out)["data"]
+        assert checked["source_check"] == ("runtime_only" if legacy else "verified")
+        assert checked["issues"][0]["source_line"] == 19
+
+    path.write_text(package.model_dump_json(), encoding="utf-8")
+    original.write_bytes(source.replace("秘密", "新笔记").encode())
+    assert main([*args, "--source", str(original)]) == 5
+    stale = json.loads(capsys.readouterr().out)["data"]
+    assert stale["source_check"] == "mismatch"
+    assert {issue["code"] for issue in stale["issues"]} == {"source_mismatch", "missing_action"}
+    assert all(issue["source_line"] is None for issue in stale["issues"])
+    loc[action].actions[0] = 1
+    path.write_text(package.model_dump_json(), encoding="utf-8")
+    assert main(args) == 2

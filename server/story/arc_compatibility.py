@@ -115,7 +115,8 @@ def _branch_issue(visible: str, scenes: list[dict]) -> ArcIssue | None:
 
 
 def inspect_arc(source: str, *, allowed_metadata: frozenset[str] | None = None,
-                require_local_targets: bool = False, chr_map: dict | None = None) -> ArcInspection:
+                require_local_targets: bool = False, chr_map: dict | None = None,
+                track_lines: bool = False) -> ArcInspection:
     """读取、回放和发布共用一次解析。原文声明与解析结果比对，防止重复键被覆盖。"""
     malformed = None
     try:
@@ -125,7 +126,7 @@ def inspect_arc(source: str, *, allowed_metadata: frozenset[str] | None = None,
         malformed = ArcIssue(line=exc.line, code="invalid")
         visible = strip_conception_blocks("\n".join(source.split("\n")[:exc.line - 1]), preserve_lines=True)
     try:
-        scenes = parse_arc(visible, chr_map=chr_map)
+        scenes = parse_arc(visible, chr_map=chr_map, track_lines=track_lines)
         parsed = Counter(_parsed_keys(scenes))
     except (ValueError, RecursionError):
         return ArcInspection([], ArcIssue(line=1, code="invalid"), "无法解析场景或选项嵌套过深")

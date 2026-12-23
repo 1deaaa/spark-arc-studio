@@ -8,10 +8,23 @@
 
 ```text
 python -m commands game build --file ../client/src/examples/fog-harbor/story.arc --output ../.tmp/game-demo/story.json --json
-python -m commands game check --package ../.tmp/game-demo/story.json --manifest ../presenter/Portable/actions.json --routes ../client/src/examples/fog-harbor/routes.json --json
+python -m commands game check --source ../client/src/examples/fog-harbor/story.arc --package ../.tmp/game-demo/story.json --manifest ../presenter/Portable/actions.json --routes ../client/src/examples/fog-harbor/routes.json --json
 ```
 
 检查器复算内容版本，检查入口与出口、动作名、参数数量与类型。可替换成 Unity SDK 的 spark_actions.manifest.json，或提供同结构的跨引擎清单。清单以 act_name 匹配，重名需先处理。退出码 2 表示输入无效，5 表示完成检查且发现交付问题。line_index 是包内从零开始的节点位置。检查结果不涵盖场景对象是否实际注册，仍需运行引擎验证。
+
+### 从报错回到原稿
+
+例如检查器报告 missing_action 时，先看 source_check。若为 verified，打开传给 --source 的文件，跳到 source_line 对应的行（从 1 开始）。动作错误指向 @act 声明，路线问题通常指向台词。没有对白的节点指向说话人标记。遇到同名选项，可在包内查看 source_map.locations[line_index].choices，按选项顺序核对每个 <opt> 标签的行号。
+
+| source_check | 可以确认什么 |
+|---|---|
+| verified | 用指定原稿重编译后的运行内容、原稿摘要和位置映射都与交付包一致 |
+| runtime_only | 旧包没有原稿映射，只能确认运行内容一致。行号来自本次传入的稿件 |
+| mismatch | 交付包与指定原稿不符，报告 source_mismatch 并隐藏不可靠的行号 |
+| not_checked | 未传 --source。新包可显示构建时的行号，旧包只有节点编号 |
+
+source_revision 是去掉 UTF-8 BOM 后原稿的 SHA-256，包含原始换行和构思。包内只附摘要和位置，不附本机路径或构思正文。映射校验用于发现错配，不能证明来源可信。存档使用独立的运行内容 revision，改动空行或构思且播放内容不变时无需废弃存档。旧版严格检查器若拒绝新增的 source_map 字段，请升级检查器，运行时无需解析映射。
 
 加 `--save 存档.json` 可检查存档版本、位置和标记。两端统一使用字符串数组 marks，at 为整数，-1 表示结束。继续游戏使用 Unity 的 `OpenPackage(source, saved)` 或 Godot 的 `open_package(source, saved)`，跳过开场动作。
 

@@ -192,7 +192,7 @@ Windows PowerShell 7 可用 `$env:TEMP/sparkarc-baseline.json`。基线只从本
 
 ## 生成 Unity 与 Godot 共用的剧情包
 
-在 server 目录运行 `python -m commands game build --file ../client/src/examples/fog-harbor/story.arc --output ../.tmp/game-demo/story.json --json`。命令只在本地新建文件，拒绝覆盖。输出摘要列出格式版本、修订、句数、动作和未导出的网页演出数。使用范围与两个引擎的复测步骤见[跨引擎示例](../../presenter/Portable/README.md)。
+在 server 目录运行 `python -m commands game build --file ../client/src/examples/fog-harbor/story.arc --output ../.tmp/game-demo/story.json --json`。命令只在本地新建文件，拒绝覆盖。输出摘要列出格式版本、运行修订、原稿摘要、句数、动作和未导出的网页演出数。给 `game check` 加 `--source 原稿.arc` 可离线重编译核对来源。source_check 为 verified 时，按问题的 source_line 回到对应原稿。若出现 source_mismatch，请先找回打包原稿或重新构建。使用范围与两个引擎的复测步骤见[跨引擎示例](../../presenter/Portable/README.md)。
 
 ## 自动化
 
