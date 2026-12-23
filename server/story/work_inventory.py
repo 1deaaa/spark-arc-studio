@@ -168,7 +168,7 @@ def inspect_manuscript(user_id: str, project: str, *, path: str | None, offset: 
     referenced = {bg for scene in summaries for bg in scene.backgrounds}
     available = get_project_background_catalog(user_id, project) if referenced else []
     return ManuscriptSummary(
-        restored_from=restored_chapter(user_id, project, current) if kind == "novel" and current else None,
+        restored_from=restored_chapter(user_id, project, current) if current else None,
         origin=chapter_origin(user_id, project, current, snapshot.content) if kind == "novel" and current else None,
         path=path, format=kind, revision=snapshot.revision, unit_id=current,
         edit_issue=inspection.issue if inspection else None,

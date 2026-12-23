@@ -78,17 +78,25 @@ def get_project_path(user_id, project_name):
     return path
 
 
-def _instance_key(user: str, root: Path) -> str:
+def _instance_key(user: str, root: Path, *, destination: Path | None = None) -> str:
     if not root.is_dir() or root.resolve() != root.absolute():
         raise LookupError("项目不存在")
     info = root.stat()
     # 保持旧审批记录的键算法，避免升级后丢失未处理提案。
-    identity = [user, str(root), info.st_dev, info.st_ino, getattr(info, "st_birthtime_ns", None)]
+    identity = [user, str(destination or root), info.st_dev, info.st_ino, getattr(info, "st_birthtime_ns", None)]
     return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
 
 def project_instance_key(user: str, project: str) -> str:
     return _instance_key(user, Path(get_project_path(user, project)))
+
+
+def staged_project_instance_key(user: str, project: str, stage: Path) -> str:
+    """同目录重命名保留目录实体。发布前按最终名称计算，名称冲突时须重算。"""
+    target = Path(get_project_path(user, project))
+    if stage.parent != target.parent or not stage.name.startswith(".spark-import-"):
+        raise ValueError("项目暂存目录不可用")
+    return _instance_key(user, stage, destination=target)
 
 
 def verify_bound_project() -> None:

@@ -1,6 +1,7 @@
 import asyncio
 import errno
 import io
+import json
 import os
 import stat
 import zipfile
@@ -10,6 +11,59 @@ from fastapi import UploadFile
 
 from core import utils
 from story import routes_project
+
+
+def test_project_copy_keeps_verified_sources_after_name_collision(monkeypatch, tmp_path):
+    from pathlib import Path
+    from story.manuscript import Layout, import_manuscript
+    from story.work_inventory import inventory, inspect_manuscript
+    from story.passage import locate_passage, text_digest
+
+    monkeypatch.setattr(utils, "USERDATA_ROOT", str(tmp_path))
+    monkeypatch.setattr("core.project_settings.get_workspace_mode", lambda *_: "novel")
+    monkeypatch.setattr("story.importer.import_project_stories_to_db", lambda *_args, **_kwargs: {})
+    monkeypatch.setattr(routes_project, "_build_project_style_snapshot", lambda *_: None)
+    root = Path(utils.ensure_project_directory("1", "原作"))
+    args = ("1", "原作", "潮汐".encode(), ".txt", Layout(starts=[1]))
+    import_manuscript(*args, approval=import_manuscript(*args).approval)
+    (root / "stories" / "剧本.arc").write_text("# 夜\n[旁白]\n潮汐", encoding="utf8")
+    original = inventory("1", "原作", offset=0, limit=10)
+    payload = asyncio.run(routes_project.export_project("原作", {"user_id": "1"})).body
+    rename = os.rename
+    def collide_once(source, target):
+        if str(target).endswith("新作"):
+            os.mkdir(target)
+            raise FileExistsError(errno.EEXIST, "项目已存在")
+        rename(source, target)
+
+    monkeypatch.setattr(routes_project.os, "rename", collide_once)
+    upload = UploadFile(filename="新作.spark", file=io.BytesIO(payload))
+    result = asyncio.run(routes_project.import_project(upload, {"user_id": "2"}))
+    assert isinstance(result, dict), result.body
+    assert result["projectName"] == "新作_1"
+    copied = inventory("2", "新作_1", offset=0, limit=10)
+    assert copied.project_instance != original.project_instance
+    assert len(copied.items) == 2
+    for old, new in zip(original.items, copied.items, strict=True):
+        assert new.unit_id != old.unit_id
+        info = inspect_manuscript("2", "新作_1", path=new.path, offset=0, limit=1)
+        assert info.restored_from.previous_unit == old.unit_id
+        if new.format == "novel":
+            assert info.origin.start == 1 and not info.origin.edited
+            hit = locate_passage("2", "新作_1", unit_id=old.unit_id, archive=info.restored_from.archive,
+                                 body_digest=text_digest("潮汐"), offset=0, length=2)
+            assert hit.status == "verified" and hit.unit_id == new.unit_id
+
+
+def test_project_copy_rejects_mismatched_unit_before_publish(monkeypatch, tmp_path):
+    from story.project_transfer import TRANSFER
+    monkeypatch.setattr(utils, "USERDATA_ROOT", str(tmp_path))
+    name = "stories/章.md"
+    index = {"version": 1, "files": {name: {"unit": "0" * 64, "digest": "1" * 64}}}
+    upload = _upload("新作.spark", {name: "内容变动", TRANSFER: json.dumps(index)})
+    result = asyncio.run(routes_project.import_project(upload, {"user_id": "2"}))
+    assert result.status_code == 400
+    assert not os.listdir(utils.get_user_projects_root("2"))
 
 
 def _upload(filename, members=None):

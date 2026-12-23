@@ -38,6 +38,15 @@ class RestorePreview(ArchiveReport):
     titles: list[str] = Field(max_length=12)
 
 
+PROJECT_RECEIPT = ".project-copy.json"
+
+
+def _read_record(path: Path):
+    if not path.is_file() or path.resolve() != path.absolute() or path.stat().st_size > MAX_MANIFEST:
+        raise ValueError("恢复记录不可用")
+    return RestoreRecord.model_validate_json(path.read_bytes())
+
+
 def _records(root: Path):
     if not root.is_dir():
         return
@@ -46,15 +55,18 @@ def _records(root: Path):
         dirs[:] = [d for d in dirs if not d.startswith(".") and (base / d).resolve() == (base / d).absolute()]
         if ".restore.json" not in files:
             continue
-        path = base / ".restore.json"
-        if not path.is_file() or path.resolve() != path.absolute() or path.stat().st_size > MAX_MANIFEST:
-            raise ValueError("恢复记录不可用")
-        yield base, RestoreRecord.model_validate_json(path.read_bytes())
+        yield base, _read_record(base / ".restore.json")
 
 
 def restored_chapter(user: str, project: str, unit: str) -> RestoredChapter | None:
+    root = Path(get_project_stories_path(user, project))
+    receipt = root / PROJECT_RECEIPT
+    if receipt.exists():
+        record = _read_record(receipt)
+        if unit in record.chapters:
+            return RestoredChapter(archive=record.archive, **record.chapters[unit].model_dump())
     matches = [RestoredChapter(archive=r.archive, **r.chapters[unit].model_dump())
-               for _, r in _records(Path(get_project_stories_path(user, project))) if unit in r.chapters]
+               for _, r in _records(root) if unit in r.chapters]
     if len(matches) > 1:
         raise ValueError("恢复记录重复")
     return matches[0] if matches else None
@@ -65,6 +77,9 @@ def restored_unit(user: str, project: str, archive: str, previous_unit: str) -> 
     root = Path(get_project_stories_path(user, project))
     matches = [current for _, r in _records(root) if r.archive == archive
                for current, chapter in r.chapters.items() if chapter.previous_unit == previous_unit]
+    receipt = root / PROJECT_RECEIPT
+    if receipt.exists() and (record := _read_record(receipt)).archive == archive:
+        matches.extend(unit for unit, item in record.chapters.items() if item.previous_unit == previous_unit)
     if len(matches) != 1:
         raise LookupError("找不到唯一的恢复章节")
     return matches[0]

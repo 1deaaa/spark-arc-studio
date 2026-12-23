@@ -12,6 +12,7 @@ import stat
 import tempfile
 import time
 import zipfile
+from pathlib import Path
 from datetime import datetime
 from urllib.parse import quote
 
@@ -32,6 +33,7 @@ from core.models import UserInfoSession, ProjectVersion, Share
 from agents.chat_manager import ChatManager
 from agents.routes.chat_task import purge_project_tasks
 from agents.project_background_builds import cancel_project_background_builds
+from story.project_transfer import ProjectCopy, ProjectExport
 
 project_router = APIRouter()
 
@@ -425,11 +427,16 @@ async def export_project(project_name: str, user: dict = Depends(get_current_use
     # 在内存中创建 ZIP（排除派生/缓存文件）
     _EXPORT_SKIP_DIRS = {"exports", "__pycache__", ".vector_index_lancedb", ".graphrag", ".story_memory"}
     _EXPORT_SKIP_FILES = {"stories.db"}
+    try:
+        transfer = ProjectExport(user_id, project_name)
+    except (LookupError, ValueError, OSError):
+        return JSONResponse(status_code=409, content={"success": False, "message": "无法读取项目稿件索引"})
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for root, dirs, files in os.walk(project_path):
             # 跳过排除的目录（原地修改 dirs 影响 os.walk 后续遍历）
-            dirs[:] = [d for d in dirs if d not in _EXPORT_SKIP_DIRS]
+            dirs[:] = [d for d in dirs if d not in _EXPORT_SKIP_DIRS
+                       and not (root == project_path and d.startswith(".manuscript-"))]
             for fname in files:
                 if fname in _EXPORT_SKIP_FILES:
                     continue
@@ -437,8 +444,15 @@ async def export_project(project_name: str, user: dict = Depends(get_current_use
                 arcname = os.path.relpath(full_path, project_path).replace(os.sep, "/")
                 if arcname == _STYLE_EXPORT_SNAPSHOT_PATH:
                     continue
-                zf.write(full_path, arcname)
+                try:
+                    transfer.add(zf, Path(full_path), arcname)
+                except (LookupError, ValueError, OSError):
+                    return JSONResponse(status_code=409, content={"success": False, "message": "文件已变化或不可读，请核对后重试"})
 
+        try:
+            transfer.finish(zf)
+        except (LookupError, ValueError, OSError):
+            return JSONResponse(status_code=409, content={"success": False, "message": "无法核对稿件索引，请检查后重试"})
         style_snapshot = _build_project_style_snapshot(user_id, project_name)
         if style_snapshot:
             zf.writestr(
@@ -504,6 +518,10 @@ async def import_project(file: UploadFile = File(...), user: dict = Depends(get_
         buf = io.BytesIO(zip_bytes)
         with zipfile.ZipFile(buf, "r") as zf:
             _safe_extract_project_zip(zf, tmp_dir)
+        try:
+            project_copy = ProjectCopy(Path(tmp_dir))
+        except (ValueError, OSError, RecursionError):
+            raise ValueError("无法核对项目稿件索引与文件，请重新导出") from None
     except Exception as exc:
         shutil.rmtree(tmp_dir)
         return JSONResponse(status_code=400, content={"success": False, "message": f"解压失败: {exc}"})
@@ -516,6 +534,10 @@ async def import_project(file: UploadFile = File(...), user: dict = Depends(get_
             if os.path.lexists(target_path):
                 suffix += 1
                 continue
+            try:
+                project_copy.prepare(user_id, final_name)
+            except (LookupError, ValueError, RecursionError):
+                raise ValueError("无法恢复稿件来源，请核对项目文件") from None
             try:
                 # 同一文件系统内提交目录，不允许 shutil.move 将项目嵌入并发创建的目标。
                 os.rename(tmp_dir, target_path)

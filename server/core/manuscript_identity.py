@@ -39,7 +39,7 @@ class UnitIndex(BaseModel):
         return result
 
 
-def _file_key(instance: str, info: os.stat_result) -> str | None:
+def manuscript_file_key(instance: str, info: os.stat_result) -> str | None:
     if not info.st_ino or info.st_nlink != 1:
         return None
     # 移动会改变路径和 ctime。加入写入时间与长度，避免通常的文件号复用。
@@ -70,7 +70,7 @@ class ManuscriptIdentities:
             raise LookupError("稿件已变化，请重新读取清单")
 
     def identify(self, info: os.stat_result) -> str | None:
-        key = _file_key(self.instance, info)
+        key = manuscript_file_key(self.instance, info)
         return self.lookup.get(key, key) if key else None
 
 
@@ -85,8 +85,8 @@ def prepare_manuscript_replacement(path: Path, temporary: Path, original: os.sta
         identities = ManuscriptIdentities(*scope)
         if identities.instance != folder.name:
             raise LookupError("项目已更换")
-        previous = _file_key(identities.instance, original)
-        replacement = _file_key(identities.instance, temporary.stat())
+        previous = manuscript_file_key(identities.instance, original)
+        replacement = manuscript_file_key(identities.instance, temporary.stat())
         if not previous or not replacement:
             return
         unit = identities.lookup.get(previous, previous)
