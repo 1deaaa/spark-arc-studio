@@ -1,10 +1,13 @@
 <template>
-  <n-button size="small" quaternary :disabled="!project" @click="visible = true">
+  <n-button size="small" quaternary :disabled="!project" @pointerdown="capture" @click="showLookup(false)">
     <template #icon><n-icon :component="Search" /></template>
     {{ t('novelSearch.open') }}
   </n-button>
-  <n-button size="small" quaternary circle :disabled="!project" :aria-label="t('notes.overview')" @click="overview = true">
+  <n-button size="small" quaternary circle :disabled="!project" :aria-label="t('notes.overview')" @pointerdown="capture" @click="showLookup(true)">
     <template #icon><n-icon :component="Users" /></template>
+  </n-button>
+  <n-button v-if="origin" size="small" secondary :loading="opening" :title="origin.path" @click="returnToDraft">
+    {{ t('novelSearch.return') }}
   </n-button>
   <n-drawer :show="overview" width="min(92vw, 390px)" @update:show="show => { if (!opening) overview = show; }"
     @after-leave="focusMatch">
@@ -63,7 +66,7 @@ import NovelNotes from './NovelNotes.vue';
 import { useProjectStore } from '../stores/projectStore';
 import { useSceneStore } from '../stores/sceneStore';
 import { useFileStore } from '../stores/fileStore';
-import { focusNovelRange, locateNovelHit, resolveNovelHit, searchNovel, type NovelHit, type NovelPage } from '@/services/novelSearch';
+import { focusNovelRange, locateNovelHit, novelSelection, restoreNovelSelection, resolveNovelHit, type NovelSelection, searchNovel, type NovelHit, type NovelPage } from '@/services/novelSearch';
 import bus from '@/eventBus';
 
 const props = defineProps<{ editor: HTMLElement | null; frame: HTMLElement | null }>();
@@ -89,6 +92,66 @@ const busy = ref(false);
 let controller: AbortController | undefined;
 let target: NovelHit | undefined;
 
+type Bookmark = {
+  path: string; unit?: string; top: number; selection: NovelSelection | null; body: string;
+};
+let pendingBookmark: Bookmark | undefined;
+const origin = ref<Omit<Bookmark, 'body'> & { revision: string }>();
+
+function capture() {
+  pendingBookmark = undefined;
+  const path = scene.currentFilePath;
+  if (!path || !props.editor || !props.frame || typeof scene.scriptData !== 'string') return;
+  const unit = [...files.pathsByUnit].find(([, current]) => current === path)?.[0];
+  pendingBookmark = { path, unit, top: props.frame.scrollTop, body: scene.scriptData,
+    selection: novelSelection(props.editor, scene.scriptData) };
+}
+
+function showLookup(isOverview: boolean) {
+  if (!pendingBookmark || pendingBookmark.path !== scene.currentFilePath) capture();
+  if (isOverview) overview.value = true;
+  else visible.value = true;
+}
+
+function restorePosition(bookmark: Bookmark | NonNullable<typeof origin.value>) {
+  if (!props.editor || !props.frame || typeof scene.scriptData !== 'string') return false;
+  if (!bookmark.selection) {
+    props.frame.scrollTop = bookmark.top;
+    return true;
+  }
+  const range = restoreNovelSelection(props.editor, scene.scriptData, bookmark.selection);
+  if (!range) return false;
+  focusNovelRange(props.editor, props.frame, range, bookmark.top);
+  return true;
+}
+
+async function returnToDraft() {
+  const saved = origin.value;
+  const projectName = project.value;
+  if (!saved || !projectName || opening.value) return;
+  const start = scene.currentFilePath;
+  const active = () => !disposed && project.value === projectName && origin.value === saved;
+  const warn = (key: string) => {
+    if (active()) bus.emit('toast', { type: 'warning', message: t(key) });
+  };
+  opening.value = true;
+  try {
+    if (!await scene.flushStorySave()) return warn('novelSearch.unsaved');
+    if (!active() || scene.currentFilePath !== start) return;
+    const path = saved.unit ? files.pathsByUnit.get(saved.unit) : saved.path;
+    if (!path) return warn('novelSearch.stale');
+    if (path !== start) await files.setCurrentFile(projectName, path, true);
+    await nextTick();
+    if (!active() || scene.currentFilePath !== path) return;
+    if (scene.savedStoryRevision() !== saved.revision || !restorePosition(saved)) warn('novelSearch.changed');
+    origin.value = undefined;
+  } catch {
+    warn('novelSearch.stale');
+  } finally {
+    opening.value = false;
+  }
+}
+
 function reset() {
   controller?.abort();
   busy.value = false;
@@ -103,6 +166,7 @@ watch(project, () => {
   reset();
   query.value = '';
   target = undefined;
+  pendingBookmark = origin.value = undefined;
   overview.value = visible.value = false;
 });
 let disposed = false;
@@ -163,6 +227,13 @@ async function openHit(original: NovelHit, fromExcerpt = false) {
       if (!pending()) return;
       if (files.pathsByUnit.get(hit.unit_id) !== hit.display_path) return fail('novelSearch.stale');
     }
+    // 保存完成后再绑定版本，避免把未保存的选区套在旧稿上。
+    const revision = scene.savedStoryRevision();
+    if (!fromExcerpt && !origin.value && revision && pendingBookmark &&
+        pendingBookmark.path === startFile && pendingBookmark.body === scene.scriptData) {
+      const { path, unit, selection, top } = pendingBookmark;
+      origin.value = { path, unit, selection, top, revision };
+    }
     await files.setCurrentFile(name, hit.display_path, true);
     await nextTick();
     if (!active()) return;
@@ -180,6 +251,12 @@ async function openHit(original: NovelHit, fromExcerpt = false) {
 defineExpose({ openSource: (hit: NovelHit) => openHit(hit, true) });
 
 function focusMatch() {
+  const saved = pendingBookmark;
+  pendingBookmark = undefined;
+  if (!target && saved && saved.path === scene.currentFilePath && saved.body === scene.scriptData) {
+    restorePosition(saved);
+    return;
+  }
   const range = target && matchRange(target);
   target = undefined;
   if (!range || !props.editor || !props.frame) return;

@@ -134,6 +134,7 @@ const enUS = {
     scene: 'Excerpt',
   },
   novelSearch: {
+    return: 'Back to draft',
     changed: 'The chapter text changed. Compare the saved excerpt and select the passage again.',
     resume: "Continue writing",
     chooseChapter: "Choose or create a chapter to write, or search earlier chapters.",

@@ -54,10 +54,39 @@ export function locateNovelHit(editor: HTMLElement, body: string, hit: NovelHit)
   const prefix = Array.from(line).slice(0, hit.column - 1).join('');
   const lineStart = lines.slice(0, hit.line - 1).join('\n').length + (hit.line > 1 ? 1 : 0);
   if (!body.startsWith(hit.matched, lineStart + prefix.length)) return null;
-  const normalize = (value: string) => value.replace(/\n/g, '').replace(/\u00a0/g, ' ');
+  const normalize = flatText;
   if (normalize(editor.textContent ?? '') !== normalize(body)) return null;
   const start = lines.slice(0, hit.line - 1).join('').length + prefix.length;
   const end = start + normalize(hit.matched).length;
+  const range = textRange(editor, start, end);
+  return range && normalize(range.toString()) === normalize(hit.matched) ? range : null;
+}
+
+function flatText(value: string) {
+  return value.replace(/\n/g, '').replace(/\u00a0/g, ' ');
+}
+
+export type NovelSelection = { start: number; end: number; affinity: 'before' | 'after' };
+
+export function novelSelection(editor: HTMLElement, body: string): NovelSelection | null {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount) return null;
+  const range = selection.getRangeAt(0);
+  if (!editor.contains(range.commonAncestorContainer) || flatText(editor.textContent ?? '') !== flatText(body)) return null;
+  const prefix = document.createRange();
+  prefix.selectNodeContents(editor);
+  prefix.setEnd(range.startContainer, range.startOffset);
+  const start = flatText(prefix.toString()).length;
+  return { start, end: start + flatText(range.toString()).length,
+    affinity: range.startOffset === 0 ? 'before' : 'after' };
+}
+
+export function restoreNovelSelection(editor: HTMLElement, body: string, selection: NovelSelection) {
+  if (flatText(editor.textContent ?? '') !== flatText(body)) return null;
+  return textRange(editor, selection.start, selection.end, selection.affinity);
+}
+
+function textRange(editor: HTMLElement, start: number, end: number, affinity = 'before'): Range | null {
   const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   let offset = 0;
@@ -65,12 +94,27 @@ export function locateNovelHit(editor: HTMLElement, body: string, hit: NovelHit)
     const text = node.textContent ?? '';
     for (let i = 0; i < text.length; i++) {
       if (text[i] === '\n') continue;
-      if (offset === start) range.setStart(node, i);
+      if (offset === start) {
+        range.setStart(node, i);
+        if (start === end) {
+          range.collapse(true);
+          return range;
+        }
+      }
       if (++offset === end) {
-        range.setEnd(node, i + 1);
-        return normalize(range.toString()) === normalize(hit.matched) ? range : null;
+        if (start === end) {
+          if (affinity === 'before') continue;
+          range.setStart(node, i + 1);
+          range.collapse(true);
+        } else range.setEnd(node, i + 1);
+        return range;
       }
     }
+  }
+  if (offset === end && start === end) {
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    return range;
   }
   return null;
 }

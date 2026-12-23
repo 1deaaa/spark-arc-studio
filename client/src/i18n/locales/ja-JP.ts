@@ -134,6 +134,7 @@ const jaJP = {
     scene: '抜粋',
   },
   novelSearch: {
+    return: '執筆位置に戻る',
     changed: '本文が変更されました。保存した原文と照らし合わせ、範囲を選び直してください。',
     resume: "続きを書く",
     chooseChapter: "章を選ぶか新しく作成してください。先に前の章を検索することもできます。",

@@ -134,6 +134,7 @@ const zhCN = {
     scene: '选段',
   },
   novelSearch: {
+    return: '回到写作处',
     changed: '正文已改动，请对照保存的原句重新选择。',
     resume: "继续写",
     chooseChapter: "选择或新建一个章节开始写作，也可以先查前文。",

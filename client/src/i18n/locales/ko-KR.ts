@@ -134,6 +134,7 @@ const koKR = {
     scene: '발췌',
   },
   novelSearch: {
+    return: '작성 위치로 돌아가기',
     changed: '본문이 변경되었습니다. 저장된 원문과 대조하고 구간을 다시 선택하세요.',
     resume: "이어서 쓰기",
     chooseChapter: "장을 선택하거나 새로 만드세요. 이전 내용을 먼저 검색할 수도 있습니다.",
