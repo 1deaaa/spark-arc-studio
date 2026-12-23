@@ -370,6 +370,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { readComposeStream, type ComposeBinding, type ComposeStreamPayload } from '@/services/composeStream';
+import { newRequestId } from '@/utils/requestId';
 import { useI18n } from 'vue-i18n';
 import { NCard, NForm, NFormItem, NSelect, NInputNumber, NButton, NInput, NIcon, NSpace, NTag, NDivider, NText, NRadioButton, NRadioGroup, NCollapse, NCollapseItem, NTooltip, useDialog } from 'naive-ui';
 import SparkAlert from '@/components/share/SparkAlert.vue';
@@ -405,7 +407,7 @@ import {
   getPresentationErrorMessage,
 } from '@/services/presentationService';
 import { supportsImageInput } from '@/services/modelModalities';
-import { createStreamingTask, consumeSSEReader, isAbortLikeError, parseSSEEventPayload } from '@/utils/streamingRuntime';
+import { createStreamingTask, isAbortLikeError } from '@/utils/streamingRuntime';
 import {
   selectPresentationIllustrationCandidates,
   selectPresentationIllustrationConceptionCandidates,
@@ -423,6 +425,8 @@ type PanelProps = {
 };
 
 type ComposeRequestPayload = {
+  requestId?: string;
+  expectedRevision?: string;
   operation: string;
   mode: string;
   projectName: string;
@@ -495,20 +499,6 @@ function normalizeCriticEvidenceItem(value: unknown): CriticEvidenceItem | null 
   if (!quote && !reason) return null;
   return { quote, reason };
 }
-
-type ComposeStreamPayload = Record<string, unknown> & {
-  text?: string;
-  thought?: string;
-  error?: string;
-  message?: string;
-  dialogues?: ArcDialogueNode[];
-  onProgress?: { message?: string };
-  onStart?: { message?: string };
-  onDone?: { message?: string };
-  onCancelled?: { message?: string };
-  onError?: { message?: string };
-  onStats?: Record<string, unknown>;
-};
 
 type ConflictPayload = {
   error?: string;
@@ -1864,83 +1854,96 @@ type StreamComposeOptions = {
   loadingText?: string;
 };
 
-async function streamComposeRequest(payload: ComposeRequestPayload, { onChunk, onDone, loadingText = 'AI 正在创作中...' }: StreamComposeOptions = {}): Promise<StreamComposeResult> {
-  const response = await fetchWithAuth('/api/scriptwriter/compose/stream', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal: abortController?.signal,
-  });
-
-  if (response.status === 409) {
-    return { conflict: await response.json() };
-  }
-
-  if (!response.ok) {
-    const err = await response.json().catch(() => null);
-    throw new Error(err?.error || `HTTP ${response.status}`);
-  }
-
-  const reader = response.body?.getReader?.();
-  if (!reader) throw new Error('流式响应不可用');
-
-  const task = createStreamingTask('production', {
-    text: loadingText,
-    canCancel: true,
-    autoStart: true,
-    onCancel: () => {
-      try {
-        abortController?.abort?.('user_cancelled');
-      } catch {}
-    },
-  });
-
-  let donePayload: ComposeStreamPayload | null = null;
-  try {
-    await consumeSSEReader(reader, {
-      signal: abortController?.signal,
-      onEvent: async (evt) => {
-        const data = parseSSEEventPayload(evt?.data || '') as ComposeStreamPayload;
-        const progressText = data.onProgress?.message || data.onStart?.message || data.message || loadingText;
-        const statsPayload = (data.onStats || null) as Record<string, unknown> | null;
-
-        if (evt?.event === 'chunk') {
-          if (statsPayload) task.applyStats(statsPayload, loadingText, { progress: progressText });
-          else if (data.text) task.push(data.text, loadingText, { progress: progressText });
-          onChunk?.(data);
-          return;
-        }
-
-        if (evt?.event === 'progress') {
-          task.setProgress(progressText);
-          if (statsPayload) task.applyStats(statsPayload, loadingText, { progress: progressText });
-          return;
-        }
-
-        if (evt?.event === 'cancelled') {
-          task.setProgress(data.onCancelled?.message || '任务已取消');
-          throw new DOMException(data.onCancelled?.message || 'user_cancelled', 'AbortError');
-        }
-
-        if (evt?.event === 'done') {
-          if (statsPayload) task.applyStats(statsPayload, loadingText, { progress: data.onDone?.message || '已完成' });
-          task.setProgress(data.onDone?.message || '已完成');
-          onDone?.(data);
-          donePayload = data;
-          return;
-        }
-
-        if (evt?.event === 'error') {
-          task.setProgress(data.onError?.message || data.error || '生成失败');
-          throw new Error(data.error || data.message || data.onError?.message || '生成失败');
-        }
-      },
+async function streamComposeRequest(payload: ComposeRequestPayload, options: StreamComposeOptions = {}) {
+  const controller = abortController;
+  const key = sceneStore._currentStoryIdentity()?.key;
+  const first = await sendComposeRequest(payload, options);
+  if (first.done) return { done: first.done };
+  const proceed = await new Promise<boolean>(resolve => {
+    dialog.warning({
+      title: t('composeDelivery.missing'),
+      content: first.conflict?.message,
+      positiveText: t('composeDelivery.proceed'),
+      negativeText: t('composeDelivery.cancel'),
+      onPositiveClick: () => resolve(true),
+      onAfterLeave: () => resolve(false),
     });
+  });
+  if (!proceed || controller?.signal.aborted || controller !== abortController) {
+    throw new DOMException('user_cancelled', 'AbortError');
+  }
+  if (sceneStore._currentStoryIdentity()?.key !== key) throw new Error(t('composeDelivery.conflict'));
+  const retry = await sendComposeRequest({ ...payload, confirmContinue: true }, options);
+  if (!retry.done) throw new Error(t('composeDelivery.failed'));
+  return { done: retry.done };
+}
+
+async function sendComposeRequest(payload: ComposeRequestPayload, { onChunk, onDone, loadingText = 'AI 正在创作中...' }: StreamComposeOptions = {}): Promise<StreamComposeResult> {
+  const controller = abortController;
+  const identity = sceneStore._currentStoryIdentity();
+  const current = () => identity?.key === sceneStore._currentStoryIdentity()?.key &&
+    projectStore.currentProject === payload.projectName;
+  const messages = {
+    conflict: t('composeDelivery.conflict'),
+    interrupted: t('composeDelivery.interrupted'),
+    failed: t('composeDelivery.failed'),
+  };
+  let binding: ComposeBinding | undefined;
+  if (payload.operation !== 'bridge' && payload.mode !== 'single-node') {
+    if (!identity || identity.filePath !== payload.filePath || !current() ||
+        !await sceneStore.flushStorySave() || !current()) throw new Error(messages.conflict);
+    const revision = sceneStore.savedStoryRevision();
+    if (!revision || (payload.expectedRevision && payload.expectedRevision !== revision)) {
+      throw new Error(messages.conflict);
+    }
+    // 信息不足确认后沿用原请求号和基线，防止旧上下文覆盖新稿。
+    payload.requestId ??= newRequestId();
+    payload.expectedRevision = revision;
+    binding = { projectName: identity.projectName, requestId: payload.requestId, expectedRevision: revision };
+  }
+  const task = createStreamingTask('production', {
+    text: loadingText, canCancel: true, autoStart: true,
+    onCancel: () => controller?.abort('user_cancelled'),
+  });
+  try {
+    const response = await fetchWithAuth('/api/scriptwriter/compose/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller?.signal,
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => null);
+      if (response.status === 409 && err?.error === 'MISSING_INFO' &&
+          !payload.confirmContinue) {
+        return { conflict: err };
+      }
+      throw new Error(err?.code === 'revision_conflict' ? messages.conflict :
+        err?.message || err?.error || messages.failed);
+    }
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error(messages.interrupted);
+    const done = await readComposeStream(reader, controller?.signal, binding, (event, data) => {
+      const progress = data.onProgress?.message || data.onStart?.message || data.message || loadingText;
+      if (data.onStats) task.applyStats(data.onStats, loadingText, { progress });
+      if (event === 'chunk') {
+        if (!data.onStats && data.text) task.push(data.text, loadingText, { progress });
+        if (current()) onChunk?.(data);
+      } else task.setProgress(progress);
+    }, messages);
+    if (done.onStats) task.applyStats(done.onStats, loadingText, { progress: done.onDone?.message || loadingText });
+    if (!current() || (binding && sceneStore.savedStoryRevision() !== binding.expectedRevision)) {
+      if (binding) bus.emit('toast', { type: 'warning', message: t('composeDelivery.changed') });
+      throw new DOMException('selection_changed', 'AbortError');
+    }
+    if (done.recovered) bus.emit('toast', { type: 'warning', message: t('composeDelivery.recovered') });
+    if (done.receipt?.archiveFailed) bus.emit('toast', { type: 'warning', message: t('composeDelivery.archive') });
+    if (done.memory === 'failed') bus.emit('toast', { type: 'warning', message: t('composeDelivery.memory') });
+    onDone?.(done);
+    return { done };
   } finally {
     task.dispose();
   }
-
-  return { done: donePayload };
 }
 
 function buildCurrentSceneContextForCritic() {
@@ -2166,62 +2169,9 @@ async function handleMultiNode() {
       lastNodeText,
     };
 
-    let firstPass = await streamComposeRequest(payload, {
+    const { done: result } = await streamComposeRequest(payload, {
       loadingText: 'AI 正在构思剧情...',
-    }).catch(async (e) => {
-      throw e;
     });
-
-    if (firstPass?.conflict) {
-      const errorData = firstPass.conflict;
-
-      // 使用 Naive UI 的 Dialog
-      return new Promise<void>((resolve) => {
-        dialog.warning({
-          title: '信息缺失',
-          content: errorData.message || '检测到缺失信息，是否继续？',
-          positiveText: '继续生成',
-          negativeText: '取消',
-          onPositiveClick: async () => {
-            try {
-              // 用户确认继续，重新发送请求
-              payload.confirmContinue = true;
-              abortController = new AbortController();
-              
-              const currentSceneName = sceneStore.currentScene?.scene;
-              const currentNodeId = sceneStore.currentNode?.id;
-
-              const resultWrapper = await streamComposeRequest(payload, {
-                loadingText: 'AI 正在强制生成...',
-                onDone: (result) => {
-                  if (result.thought) {
-                    lastThought.value = result.thought;
-                    sceneStore.setLastScriptwriterThought(result.thought);
-                  }
-                }
-              });
-
-              const result = resultWrapper?.done || {};
-              bus.emit('toast', { type: 'success', message: 'AI 续写完成' });
-              await reloadCurrentStorySelection(currentSceneName, currentNodeId, true);
-            } catch (e: unknown) {
-              if (isAbortError(e)) return;
-              bus.emit('toast', { type: 'error', message: getErrorMessage(e, 'AI 多段续写失败') });
-            } finally {
-              generating.value = false;
-              abortController = null;
-              resolve();
-            }
-          },
-          onNegativeClick: () => {
-            generating.value = false;
-            resolve();
-          }
-        });
-      });
-    }
-
-    const result = firstPass?.done || {};
     if (result.thought) {
       lastThought.value = result.thought;
       sceneStore.setLastScriptwriterThought(result.thought);

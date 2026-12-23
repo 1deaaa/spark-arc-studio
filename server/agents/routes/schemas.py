@@ -20,6 +20,8 @@ from agents.structure_artifacts import (
 
 
 class ScriptwriterComposeRequest(BaseModel):
+    requestId: str | None = Field(default=None, pattern="^[a-f0-9]{32}$")
+    expectedRevision: str | None = Field(default=None, pattern="^(?:[a-f0-9]{64})?$")
     operation: str = "continue"
     mode: str = "multi-node"
     projectName: Optional[str] = None

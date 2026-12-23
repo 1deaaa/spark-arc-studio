@@ -35,6 +35,8 @@ import json
 import time
 
 from core.auth import get_current_user
+from core.text_revision import RevisionConflict
+from agents.compose_save import prepare_compose, read_receipt, render_nodes, render_novel, _clean_generated_nodes
 from core.request_context import get_current_project_name, resolve_project_name, set_agent_context
 from core.utils import (
     get_project_path,
@@ -97,6 +99,7 @@ def build_scriptwriter_context_pack(
     segment_count: int = 3,
     last_node_text: str = "",
     context: str = "",
+    source_arc: str | None = None,
 ) -> Dict[str, Any]:
     """
     ScriptWriter 上下文包组装器（生产端）。
@@ -158,14 +161,17 @@ def build_scriptwriter_context_pack(
     local_script = ""
     stories_path = get_project_stories_path(user_id, project_name)
     normalized_file_path = file_path or ""
-    if normalized_file_path:
+    if normalized_file_path and not normalized_file_path.lower().endswith(".md"):
+        from story.file_naming import resolve_story_file_path
         if not normalized_file_path.endswith(".arc"):
             normalized_file_path += ".arc"
-        absolute_file_path = os.path.join(stories_path, normalized_file_path)
-        if os.path.exists(absolute_file_path):
-            with open(absolute_file_path, "r", encoding="utf-8") as f:
-                arc_content = f.read()
-            story_data = parse_arc(arc_content, chr_map=chr_map)
+        if source_arc is None:
+            absolute_file_path, _, _ = resolve_story_file_path(stories_path, normalized_file_path)
+            if absolute_file_path:
+                with open(absolute_file_path, "r", encoding="utf-8") as f:
+                    source_arc = f.read()
+        if source_arc is not None:
+            story_data = parse_arc(source_arc, chr_map=chr_map)
             strip_private_fields(story_data)
             target_index = -1
             for i, s in enumerate(story_data):
@@ -300,45 +306,6 @@ def build_scriptwriter_context_pack(
     }
 
 
-def _persist_generated_text(
-    user_id: str,
-    project_name: str,
-    current_file: str,
-    generated_text: str,
-    rewrite: bool = False,
-) -> None:
-    """ScriptWriter 小说正文落盘函数。"""
-    from story.file_naming import resolve_story_file_path
-
-    stories_path = get_project_stories_path(user_id, project_name)
-    file_path, _, _ = resolve_story_file_path(stories_path, current_file or "")
-    if not file_path:
-        normalized_file = current_file or "新场景.md"
-        if not os.path.splitext(normalized_file)[1]:
-            normalized_file += ".md"
-        file_path = os.path.join(stories_path, normalized_file)
-
-    os.makedirs(os.path.dirname(file_path), exist_ok=True)
-    from story.novel_parser import parse_novel_document, serialize_novel_document
-
-    generated_document = parse_novel_document(generated_text)
-    new_text = generated_document["body"]
-    if not new_text:
-        return
-
-    if rewrite or not os.path.exists(file_path):
-        final_text = serialize_novel_document(new_text, generated_document["conception"])
-    else:
-        with open(file_path, "r", encoding="utf-8") as f:
-            existing_document = parse_novel_document(f.read())
-        body = f"{existing_document['body']}\n\n{new_text}" if existing_document["body"] else new_text
-        conception = generated_document["conception"] or existing_document["conception"]
-        final_text = serialize_novel_document(body, conception)
-
-    with open(file_path, "w", encoding="utf-8") as f:
-        f.write(final_text)
-
-
 def _record_story_memory_from_story_file(
     user_id: str,
     project_name: str,
@@ -351,7 +318,7 @@ def _record_story_memory_from_story_file(
     """手动创作落盘后，后台从实际文件回读并吸收故事状态。"""
     from agents.story_memory import enqueue_story_file_memory_write
 
-    enqueue_story_file_memory_write(
+    job = enqueue_story_file_memory_write(
         user_id=user_id,
         project_name=project_name,
         current_file=current_file,
@@ -360,72 +327,11 @@ def _record_story_memory_from_story_file(
         chr_map=chr_map,
         label="手动生产流",
     )
-
-
-def _clean_generated_nodes(
-    final_nodes: List[Dict[str, Any]],
-    *,
-    allow_visual_illustration: bool = False,
-    allowed_background_ids: set[str] | None = None,
-) -> List[Dict[str, Any]]:
-    """
-    清洗 AI 生成的节点列表，只保留叙事字段与受门禁控制的插图描述，
-    防止 AI 幻觉添加的额外字段污染落盘后的 .arc 文件。
-    """
-    from story.arc_safety import normalize_illustration_pending, normalize_illustration_prompt
-
-    allowed_backgrounds = {
-        str(value).strip() for value in (allowed_background_ids or set()) if str(value).strip()
-    }
-
-    allowed_fields = {"id", "chr", "speaker", "txt", "opt", "optn", "dia", "presentation"}
-
-    def clean_node(node):
-        if isinstance(node, dict):
-            strip_private_fields(node)
-            for key in list(node.keys()):
-                if key not in allowed_fields:
-                    del node[key]
-            presentation = node.get("show") or node.get("presentation")
-            prompt = ""
-            pending = ""
-            background_id = ""
-            if allow_visual_illustration and isinstance(presentation, dict):
-                prompt = normalize_illustration_prompt(presentation.get("img") or presentation.get("illustration_prompt"))
-                if not prompt:
-                    pending = normalize_illustration_pending(presentation.get("pending") or presentation.get("illustration_pending"))
-                raw_background = presentation.get("bg")
-                if isinstance(raw_background, list):
-                    raw_background = raw_background[0] if raw_background else ""
-                candidate_background = str(raw_background or "").strip()
-                if candidate_background in allowed_backgrounds:
-                    background_id = candidate_background
-            safe_presentation = {}
-            if prompt:
-                safe_presentation["img"] = prompt
-            elif pending:
-                safe_presentation["pending"] = pending
-            if background_id:
-                safe_presentation["bg"] = background_id
-            if safe_presentation:
-                node["show"] = safe_presentation
-                node["presentation"] = safe_presentation
-            else:
-                node.pop("presentation", None)
-                node.pop("show", None)
-            if "dia" in node:
-                clean_nodes_list(node["dia"])
-            if "opt" in node:
-                clean_nodes_list(node["opt"])
-        return node
-
-    def clean_nodes_list(nodes):
-        if isinstance(nodes, list):
-            for i in range(len(nodes)):
-                nodes[i] = clean_node(nodes[i])
-
-    clean_nodes_list(final_nodes)
-    return final_nodes
+    if job is None:
+        raise RuntimeError("故事记忆任务未入队")
+    # 队列在提交失败时也会返回已结束的 Future，不能等待正常后台任务。
+    if job.done():
+        job.result()
 
 
 def _ensure_generated_output_is_persistable(
@@ -443,104 +349,6 @@ def _ensure_generated_output_is_persistable(
 
     if not str(generated_text or "").strip() or not isinstance(final_nodes, list) or not final_nodes:
         raise RuntimeError(f"ScriptWriter 未生成可解析的 ARC {label}，原文件未修改。")
-
-
-def _persist_generated_nodes(
-    user_id: str,
-    project_name: str,
-    current_file: str,
-    scene_name: str,
-    after_node_id: int,
-    final_nodes: List[Dict[str, Any]],
-    rewrite: bool = False,
-    thought: str = "",
-    chr_map: Dict[int, str] | None = None,
-) -> None:
-    """
-    ScriptWriter 局部落盘函数：将生成的节点写回 .arc 文件。
-
-    【写入模式语义】
-    - rewrite=False（默认 - 插入模式）：
-        在 after_node_id 节点之后逐个插入 final_nodes，将后续节点顶下后移。
-        after_node_id=0 表示在场景内容最前面插入。
-        适用于：单段续写、多段续写、場景过渡生成（bridge）。
-    - rewrite=True（完全重写模式）：
-        将目标场景的对话数组直接替换为 final_nodes（清空原内容）。
-        适用于：重写整个场景 (rewrite_scene 模式)。
-    """
-    from story.arc_parser import parse_arc, serialize_to_arc
-
-    stories_path = get_project_stories_path(user_id, project_name)
-    normalized_file = (
-        current_file if current_file.endswith(".arc") else f"{current_file}.arc"
-    )
-    file_path = os.path.join(stories_path, normalized_file)
-    with open(file_path, "r", encoding="utf-8") as f:
-        arc_content = f.read()
-    story_data = parse_arc(arc_content, chr_map=chr_map)
-    strip_private_fields(story_data)
-
-    target_scene = None
-    for s in story_data:
-        if s.get("scene") == scene_name:
-            target_scene = s
-            break
-    if not target_scene:
-        raise FileNotFoundError(f"场景 '{scene_name}' 未找到")
-
-    from core.project_settings import (
-        get_visual_illustration_settings,
-        is_visual_illustration_enabled,
-    )
-    from story.arc_safety import validate_arc_visual_prompt_candidate
-    from story.presentation_manifest import get_project_background_catalog
-
-    visual_settings = get_visual_illustration_settings(user_id, project_name)
-    visual_enabled = is_visual_illustration_enabled(user_id, project_name)
-    allowed_background_ids = {
-        item["id"] for item in get_project_background_catalog(user_id, project_name)
-    }
-    final_nodes = _clean_generated_nodes(
-        final_nodes,
-        allow_visual_illustration=visual_enabled,
-        allowed_background_ids=allowed_background_ids,
-    )
-
-    def find_and_insert(nodes):
-        if after_node_id == 0:
-            for j, new_node in enumerate(final_nodes):
-                nodes.insert(j, new_node)
-            return True
-
-        for i, dia in enumerate(nodes):
-            if dia.get("id") == after_node_id:
-                for j, new_node in enumerate(final_nodes):
-                    nodes.insert(i + 1 + j, new_node)
-                return True
-            if "opt" in dia:
-                for opt in dia["opt"]:
-                    if "dia" in opt and find_and_insert(opt["dia"]):
-                        return True
-        return False
-
-    if rewrite:
-        target_scene["dia"] = final_nodes
-    else:
-        if not find_and_insert(target_scene.get("dia", [])):
-            raise FileNotFoundError(f"节点ID '{after_node_id}' 在场景中未找到")
-
-    if thought and not target_scene.get("thought"):
-        target_scene["thought"] = thought
-
-    new_arc_content = serialize_to_arc(story_data, chr_map=chr_map)
-    validate_arc_visual_prompt_candidate(
-        arc_content,
-        new_arc_content,
-        max_per_scene=visual_settings["max_per_scene"],
-        min_node_gap=visual_settings["min_node_gap"],
-    )
-    with open(file_path, "w", encoding="utf-8") as f:
-        f.write(new_arc_content)
 
 
 @production_router.post("/api/ai/critic")
@@ -604,6 +412,18 @@ async def run_critic_review(
 # ==================== 新版端点（SSE流式） ====================
 
 
+@production_router.get("/api/scriptwriter/compose/receipt/{request_id}")
+def compose_receipt(request_id: str, projectName: str, user: dict = Depends(get_current_user)):
+    """断线后只读回该账号与项目的已提交版本，不重新生成。"""
+    try:
+        receipt = read_receipt(str(user["user_id"]), projectName, request_id)
+    except (ValueError, LookupError):
+        receipt = None
+    if not receipt:
+        return JSONResponse(status_code=404, content={"code": "receipt_unavailable"})
+    return {"receipt": receipt}
+
+
 @production_router.post("/api/scriptwriter/compose/stream")
 async def scriptwriter_compose_stream(
     request: Request,
@@ -635,7 +455,25 @@ async def scriptwriter_compose_stream(
     from core.request_context import set_current_export_format
     set_current_export_format(effective_export_format)
 
+    target = None
+    if data.requestId and (not data.filePath or mode == "single-node" or operation == "bridge"):
+        return JSONResponse(status_code=422, content={"code": "invalid_manuscript"})
+    if data.filePath and mode != "single-node" and operation != "bridge":
+        try:
+            target = prepare_compose(user_id, project_name, effective_export_format, data.filePath,
+                                     data.requestId, data.expectedRevision, data.model_dump())
+        except RevisionConflict:
+            return JSONResponse(status_code=409, content={"code": "revision_conflict"})
+        except (OSError, ValueError, LookupError):
+            return JSONResponse(status_code=422, content={"code": "invalid_manuscript"})
+        if isinstance(target, dict):
+            async def replay_receipt():
+                yield semantic_event_data("done", mode=mode, operation=operation, receipt=target,
+                                          replayed=True, **on_done("已核对上次写入"))
+            return EventSourceResponse(replay_receipt())
+
     context_pack = build_scriptwriter_context_pack(
+        source_arc=target.base.content if target and target.kind == "arc" else None,
         user_id=user_id,
         project_name=project_name,
         operation=operation,
@@ -777,7 +615,10 @@ async def scriptwriter_compose_stream(
                                 ),
                             ),
                         )
-                return
+                        return
+                    elif chunk.get("type") == "error":
+                        raise RuntimeError(chunk.get("error") or "过渡生成失败")
+                raise RuntimeError("过渡生成中断，未收到完成结果")
 
             if mode == "single-node":
                 prompt = f'''我的世界观是：\n"{context_pack.get("worldview", "")}"\n\n你可能需要用到的角色设定：\n"{context_pack.get("roles", "")}"\n\n我当前的上下文是：\n"{data.context or ""}"\n\n请根据以上信息，续写一句纯文本内容，续写长度约为 {data.length} 字。'''
@@ -975,6 +816,8 @@ async def scriptwriter_compose_stream(
                             ),
                         ),
                     )
+                elif chunk.get("type") == "error":
+                    raise RuntimeError(chunk.get("error") or "编剧生成失败")
                 elif chunk.get("type") == "done":
                     full_arc_script = chunk.get("arc_script", "")
                     thought = chunk.get("thought", "")
@@ -998,61 +841,46 @@ async def scriptwriter_compose_stream(
                 generated_text=full_arc_script,
                 final_nodes=final_nodes,
             )
-            if mode != "single-node" and data.filePath:
-                if effective_export_format == "novel":
-                    _persist_generated_text(
-                        user_id=user_id,
-                        project_name=project_name,
-                        current_file=data.filePath,
-                        generated_text=full_arc_script,
-                        rewrite=(operation == "rewrite_scene" or data.rewrite),
-                    )
-                    _record_story_memory_from_story_file(
-                        user_id,
-                        project_name,
-                        data.filePath,
-                        scene_name=data.sceneName or "",
-                        guidance=data.guidance or "",
-                        chr_map=context_pack.get("chr_map") or None,
-                    )
-                elif data.sceneName:
-                    _persist_generated_nodes(
-                        user_id=user_id,
-                        project_name=project_name,
-                        current_file=data.filePath,
-                        scene_name=data.sceneName,
-                        after_node_id=data.nodeId,
-                        final_nodes=final_nodes,
-                        rewrite=(operation == "rewrite_scene" or data.rewrite),
-                        thought=thought,
-                        chr_map=context_pack.get("chr_map") or None,
-                    )
-                    _record_story_memory_from_story_file(
-                        user_id,
-                        project_name,
-                        data.filePath,
-                        scene_name=data.sceneName or "",
-                        guidance=data.guidance or "",
-                        chr_map=context_pack.get("chr_map") or None,
-                    )
+            delivery = {}
+            if target:
+                rewrite = operation == "rewrite_scene" or data.rewrite
+                if target.kind == "novel":
+                    content = render_novel(target.base.content, full_arc_script, rewrite)
+                else:
+                    content = render_nodes(user_id, project_name, target.base.content, data.sceneName,
+                                           data.nodeId, final_nodes, rewrite, thought, context_pack.get("chr_map") or None)
+                receipt, fresh = target.commit(content)
+                delivery = {"receipt": receipt, "replayed": not fresh}
+                if fresh:
+                    try:
+                        _record_story_memory_from_story_file(
+                            user_id, project_name, data.filePath, scene_name=data.sceneName or "",
+                            guidance=data.guidance or "", chr_map=context_pack.get("chr_map") or None,
+                        )
+                    except Exception:
+                        delivery["memory"] = "failed"
             elapsed = max(time.monotonic() - started_at, 0.001)
             final_speed = round(total_chars / elapsed, 2)
             yield semantic_event_data(
                 "done",
                 mode=mode,
                 operation=operation,
-                thought=thought,
-                text=full_arc_script,
+                thought=thought if not delivery.get("replayed") else "",
+                text=full_arc_script if not delivery.get("replayed") else "",
+                **delivery,
                 chars=total_chars,
                 elapsed=round(elapsed, 2),
                 speed=final_speed,
                 **merge_semantics(
-                    on_done("ScriptWriter 生成完成"),
+                    on_done("正文已保存" if target else "ScriptWriter 生成完成"),
                     on_stats(
                         chars=total_chars, elapsed=round(elapsed, 2), speed=final_speed
                     ),
                 ),
             )
+        except RevisionConflict:
+            message = "稿件已变化，请核对最新版本后再生成"
+            yield semantic_event_data("error", error=message, code="revision_conflict", **on_error(message))
         except Exception as e:
             if cancelled_event.is_set():
                 yield semantic_event_data(

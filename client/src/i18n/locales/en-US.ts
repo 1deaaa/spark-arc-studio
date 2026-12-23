@@ -118,6 +118,18 @@ const enUS = {
     unsaved: 'Save the current draft before opening another chapter.',
     stale: 'The text changed or could not be located. Refresh and search again.',
   },
+  composeDelivery: {
+    conflict: 'The draft changed or is unsaved. Review it before generating.',
+    interrupted: 'Connection lost. Check the draft before trying again.',
+    failed: 'Generation failed. Check the draft and project settings.',
+    changed: 'Saved to the original draft. Your current edits were kept without reloading.',
+    recovered: 'Save confirmed by receipt. No need to generate again.',
+    archive: 'Draft saved, but the receipt could not be archived.',
+    memory: 'Draft saved, but the story memory update could not be queued.',
+    missing: 'Missing story details',
+    proceed: 'Generate anyway',
+    cancel: 'Cancel',
+  },
   reviewDesk: {
     inspectReceipt: 'Review this draft',
     resumeRecording: 'Resume playtest at step {step}',

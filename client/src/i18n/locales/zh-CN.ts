@@ -118,6 +118,18 @@ const zhCN = {
     unsaved: '当前草稿尚未保存，请处理后再跳转。',
     stale: '稿件已变化或无法定位，请刷新后重新查找。',
   },
+  composeDelivery: {
+    conflict: '稿件已变化或尚未保存，请核对后再生成。',
+    interrupted: '连接中断，无法确认结果。请先核对原稿再重试。',
+    failed: '创作失败，请检查稿件和项目设置。',
+    changed: '已保存到原稿。当前编辑内容已变化，未自动重新加载。',
+    recovered: '已通过回执确认保存，无需重复生成。',
+    archive: '正文已保存，但回执归档失败。',
+    memory: '正文已保存，故事记忆未能加入更新队列。',
+    missing: '创作资料不完整',
+    proceed: '继续生成',
+    cancel: '取消',
+  },
   reviewDesk: {
     inspectReceipt: '核对这份稿件',
     resumeRecording: '回到上次试玩 · 第 {step} 步',
