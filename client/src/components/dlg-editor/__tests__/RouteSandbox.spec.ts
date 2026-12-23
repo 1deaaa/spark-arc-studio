@@ -64,10 +64,15 @@ it('命名路线恢复输入和访问，不覆盖同名路线或自动发送，�
   };
   request.mockResolvedValueOnce(Response.json({
     revision: 'a', state: 'end', stops: [{ step: 0, address: [0, 0],
-      sandbox: { status: 'ready', consumed: 0, before: {}, after: {} } }],
+      sandbox: { status: 'ready', consumed: 0, before: { a: 2 }, after: { b: null }, marked: 'intro' } }],
   }));
   await view.findAll('textarea')[0].setValue('{"a":2}');
+  await view.findAll('textarea')[2].setValue('gate');
   await click('sandbox.run');
+  expect(JSON.parse(request.mock.calls[0][1].body).sandbox.played).toEqual(['gate']);
+  expect(view.get('table').text()).toContain('sandbox.unset');
+  expect(view.get('table').text()).toContain('null');
+  expect(view.text()).toContain('intro');
   await view.get('input').setValue('潮声');
   await click('sandbox.save');
   await view.get('input').setValue('潮声');
@@ -81,6 +86,7 @@ it('命名路线恢复输入和访问，不覆盖同名路线或自动发送，�
   await click('潮声');
   expect(view.emitted('resume')).toEqual([[[null], 0]]);
   expect(view.findAll('textarea')[0].element.value).toBe('{"a":2}');
+  expect(view.findAll('textarea')[2].element.value).toBe('gate');
   expect(request).toHaveBeenCalledTimes(1);
   await click('routeKnowledge.remove');
   expect(view.text()).not.toContain('潮声');

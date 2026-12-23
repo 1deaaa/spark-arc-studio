@@ -13,17 +13,33 @@
       <label>{{ t('sandbox.events') }}
         <n-input v-model:value="events" type="textarea" :rows="2" :maxlength="16512" placeholder="bell" />
       </label>
+      <label>{{ t('sandbox.initialMarks') }}
+        <n-input v-model:value="played" type="textarea" :rows="1" :maxlength="16512" placeholder="intro.seen" />
+      </label>
       <n-button :loading="busy" @click="simulate">{{ t('sandbox.run') }}</n-button>
       <n-text v-if="error" type="error">{{ t(error) }}</n-text>
       <template v-if="frame">
         <n-text :type="frame.status === 'ready' ? 'success' : 'warning'">
           {{ t(`sandbox.${frame.status}`) }} {{ frame.key }}
         </n-text>
+        <code v-if="frame.field">{{ frame.field }}</code>
+        <n-text v-if="frame.marked" type="success">{{ t('sandbox.marked') }} · {{ frame.marked }}</n-text>
         <n-button v-if="pause != null && pause !== index" size="small" @click="emit('seek', pause)">
           {{ t('sandbox.seek', { n: pause + 1 }) }}
         </n-button>
         <div>{{ t('sandbox.used', { n: frame.consumed }) }}</div>
-        <pre>{{ JSON.stringify(frame.before) }} → {{ JSON.stringify(frame.after) }}</pre>
+        <table v-if="rows.length">
+          <thead>
+            <tr><th>{{ t('sandbox.variable') }}</th><th>{{ t('sandbox.before') }}</th><th>{{ t('sandbox.after') }}</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in rows" :key="row.key" :class="{ changed: row.changed }">
+              <th scope="row">{{ row.key }}</th>
+              <td>{{ row.before }}</td>
+              <td><n-text :type="row.changed ? 'success' : 'default'">{{ row.changed ? '→ ' : '' }}{{ row.after }}</n-text></td>
+            </tr>
+          </tbody>
+        </table>
         <n-input v-model:value="name" :maxlength="48" :placeholder="t('sandbox.name')" />
         <n-button :disabled="!name.trim()" @click="save">{{ t('sandbox.save') }}</n-button>
       </template>
@@ -32,7 +48,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NButton, NInput, NSpace, NText } from 'naive-ui';
 import { useSceneStore } from '../stores/sceneStore';
@@ -46,13 +62,29 @@ const { t } = useI18n();
 const store = useSceneStore();
 const values = ref('');
 const events = ref('');
+const played = ref('');
 const busy = ref(false);
 const error = ref('');
 const frame = ref<SandboxFrame | null>(null);
 const pause = ref<number | null>(null);
 let controller: AbortController | undefined;
 
-type Variant = ReplayRecord & { name: string; index: number; values: string; events: string };
+const rows = computed(() => {
+  if (!frame.value) return [];
+  const { before, after, key, status } = frame.value;
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  if (status === 'missing') keys.add(key);
+  function display(values: SandboxFrame['before'], k: string) {
+    return Object.prototype.hasOwnProperty.call(values, k) ? JSON.stringify(values[k]) : t('sandbox.unset');
+  }
+  return [...keys].map(k => {
+    const left = display(before, k);
+    const right = display(after, k);
+    return { key: k, before: left, after: right, changed: left !== right };
+  });
+});
+
+type Variant = ReplayRecord & { name: string; index: number; values: string; events: string; played?: string };
 const name = ref('');
 const identity = store._currentStoryIdentity()!;
 const key = buildCreativeCacheKey('route-sandbox', encodeURIComponent(identity.key), props.revision);
@@ -83,7 +115,7 @@ function save() {
   }
   update([...saved, {
     format: 'sparkarc.route.v1', name: name.value.trim(), revision: props.revision, steps: [...props.steps],
-    index: props.index, values: values.value, events: events.value,
+    index: props.index, values: values.value, events: events.value, played: played.value,
   }]);
 }
 
@@ -101,6 +133,7 @@ function resume(variant: Variant) {
   invalidate();
   values.value = variant.values;
   events.value = variant.events;
+  played.value = typeof variant.played === 'string' ? variant.played : '';
   emit('resume', steps, variant.index);
 }
 
@@ -112,7 +145,7 @@ function invalidate() {
   pause.value = null;
 }
 
-watch([values, events, () => props.index, () => props.steps, () => props.revision], invalidate);
+watch([values, events, played, () => props.index, () => props.steps, () => props.revision], invalidate);
 onBeforeUnmount(invalidate);
 
 async function simulate() {
@@ -123,9 +156,11 @@ async function simulate() {
   const { signal } = controller;
   busy.value = true;
   try {
+    const lines = (value: string) => value.split('\n').map(item => item.trim()).filter(Boolean);
     const sandbox = {
       variables: JSON.parse(values.value.trim() || '{}'),
-      events: events.value.split('\n').map(item => item.trim()).filter(Boolean),
+      events: lines(events.value),
+      ...(played.value.trim() && { played: lines(played.value) }),
     };
     const result = await requestReplay(identity.projectName, identity.filePath, {
       format: 'sparkarc.route.v1', revision: props.revision, steps: props.steps.slice(0, at + 1), sandbox,
@@ -150,5 +185,8 @@ async function simulate() {
 
 <style scoped>
 summary { cursor: pointer; padding-block: 8px; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
+th, td { padding: 5px 6px; overflow-wrap: anywhere; border-bottom: 1px solid #8883; }
+td, code { font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.changed { background: #42896914; }
 </style>

@@ -33,10 +33,13 @@ export type Evidence = {
   exception: string;
 };
 
+type Variables = Record<string, string | number | boolean | null>;
 export type SandboxFrame = {
-  before: Record<string, string | number | boolean>;
-  after: Record<string, string | number | boolean>;
-  status: 'ready' | 'missing' | 'blocked' | 'event' | 'unsupported';
+  before: Variables;
+  after: Variables;
+  status: 'ready' | 'missing' | 'blocked' | 'event' | 'unsupported' | 'played';
+  field?: string;
+  marked?: string;
   key: string;
   consumed: number;
 };
@@ -68,7 +71,7 @@ export async function diagnoseKnowledge(project: string, path: string, recording
 }
 
 export async function requestReplay(project: string, path: string,
-  recording: ReplayRecord & { notes?: KnowledgeNote[]; sandbox?: { variables: unknown; events: string[] } },
+  recording: ReplayRecord & { notes?: KnowledgeNote[]; sandbox?: { variables: unknown; events: string[]; played?: string[] } },
   offset: number, limit: number, signal: AbortSignal): Promise<KnowledgePage> {
   const file = path.split('/').map(encodeURIComponent).join('/');
   const url = `/api/story-replay/${encodeURIComponent(project)}/${file}?offset=${offset}&limit=${limit}`;

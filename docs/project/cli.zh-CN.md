@@ -143,11 +143,13 @@ state 为 line 表示停在当前句，end 表示已到稿件末尾。invalid �
 
 在路线试玩中展开「变量与事件沙盒」，填写初始变量，例如 `{"score":1}`，外部事件按发生顺序每行一个。试算从头重放至当前访问，包含已经录下的本步出口。更改初值后重新试算，原路线、游戏存档和正文均保持不变。试算后可以命名并「在本机另存路线」。同一稿件版本最多保存 12 条，包含完整选择、当前访问、初值和事件。恢复时不会自动请求服务端。默认剪贴板记录省略初值和事件。
 
-CLI 和 MCP 在复现对象中增加可选字段 `"sandbox":{"variables":{"score":1},"events":["bell"]}`。省略字段时沿用结构回放。启用后，进入场景先检查 conditions，再按顺序消费 trigger_event，离开场景时结算 effects。重入同一场景需要再提供一次事件。进入终点也会结算最后一场，尚未录下出口时保留原值。每步 sandbox.before 和 after 对应前后变量，consumed 是累计消费的事件数。
+CLI 和 MCP 在复现对象中增加可选字段 `"sandbox":{"variables":{"score":1,"key":null},"events":["bell"],"played":["intro"]}`。省略字段时沿用结构回放。启用后，进入场景先检查 once_key 是否已完成，再检查 conditions，再按顺序消费 trigger_event，离开场景时结算 effects。可重复进入的场景每次需要再提供一次事件。单次场景结算成功后本步 marked 返回完成键，下次进入先暂停，不再消费事件。played 为初始完成键列表，最多 128 个。进入终点也会结算最后一场，尚未录下出口时保留原值。每步 sandbox.before 和 after 对应前后变量，consumed 是累计消费的事件数。
 
-支持 32 个变量、128 个事件，变量值支持布尔、32 位有符号整数和短字符串。条件支持单个 `{"var":"score","op":">=","value":1}` 表达式，同类型可判等和不等，整数支持大小比较。每场最多 64 个效果，支持 set、unset、add、mark_played 和 unlock。算术超界或不支持的效果会中止整组结算。此沙盒按 Web 路线行走，不调用宿主动作，不复现 Unity 的选场策略或持久化标记。
+支持 32 个变量、128 个事件，变量值支持布尔、32 位有符号整数、短字符串和显式 null。未设置与 null 不同。可视化表格输入 null 表示空值，输入 "null" 保留字面字符串。条件支持单个 `{"var":"score","op":">=","value":1}` 和数组组合 all、any、not（均不命中）。每个组合只用一种运算，最多 64 项、8 层，空组不限制进入。缺变量且不能决定结果时暂停，规则格式错误优先报告。同类型可判等和不等，null 可与其他值判等和不等，整数支持大小比较。复杂组合请用 JSON 源码编辑。
 
-暂停时 CLI 返回 5。先看 paused_at（从零开始），再看 pause.status。missing 需要变量，event 需要下一个事件，blocked 表示条件不满足，unsupported 表示超出模拟范围。分页超出暂停点仍可取得暂停原因。
+每场最多 64 个效果。set 必须带 value，unset 移除键。add 加负数实现扣减，未设置时从 0 开始，显式 null 和布尔值不参与计算。mark_played 和 unlock 将变量设为 true，独立于 once_key 的完成记录。算术超界或不支持的效果会中止整组结算。界面显示本步前后差异。此沙盒按 Web 路线行走，不调用宿主动作、不读取游戏存档，也不复现 Unity 的宽松类型转换或选场策略。
+
+暂停时 CLI 返回 5。先看 paused_at（从零开始），再看 pause.status。pause.field 指向条件或效果，例如 conditions.all[1].value。played 表示单次场景已完成，missing 需要变量，event 需要下一个事件，blocked 表示条件不满足，unsupported 表示超出模拟范围。分页超出暂停点仍可取得暂停原因。
 
 ### 角色知情检查
 

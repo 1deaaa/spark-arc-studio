@@ -3,17 +3,21 @@
     <!-- 模式切换 -->
     <div class="ee-header">
       <SparkSegment
+        v-if="visual && !parseError"
         v-model="mode"
-        :options="[{value:'visual',label:'可视化'},{value:'json',label:'JSON 源码'}]"
+        :options="[{value:'visual',label:t('stateEditor.visual')},{value:'json',label:'JSON'}]"
         size="small"
       />
+      <n-text v-if="parseError" type="error">{{ t('stateEditor.error') }}</n-text>
+      <n-text v-if="!visual && !parseError" depth="3">{{ t('stateEditor.source') }}</n-text>
     </div>
 
     <!-- 可视化模式 -->
+    <n-text v-if="mode === 'visual'" depth="3">{{ t('stateEditor.hint') }}</n-text>
     <div v-if="mode === 'visual'" class="ee-visual">
       <!-- 空状态 -->
       <n-text v-if="effects.length === 0" depth="3" class="ee-hint">
-        场景完成后无状态写入 — 不影响任何游戏变量
+        {{ t('stateEditor.noEffects') }}
       </n-text>
 
       <!-- 效果行列表 -->
@@ -28,7 +32,7 @@
           />
           <n-input
             v-model:value="effect.key"
-            placeholder="状态键 (如 npc.venti.met)"
+            :placeholder="t('sandbox.variable')"
             size="small"
             class="ee-key"
             @input="emitChange"
@@ -36,7 +40,7 @@
           <n-input
             v-if="needsValue(effect.op)"
             v-model:value="effect.valueStr"
-            placeholder="值"
+            :placeholder="t('stateEditor.value')"
             size="small"
             class="ee-val"
             @input="emitChange"
@@ -57,7 +61,7 @@
 
       <n-button dashed block size="small" @click="addEffect" style="margin-top:6px">
         <template #icon><n-icon :component="Plus" /></template>
-        添加状态写入
+        {{ t('stateEditor.effect') }}
       </n-button>
     </div>
 
@@ -68,6 +72,7 @@
       type="textarea"
       :autosize="{ minRows: 4, maxRows: 10 }"
       placeholder='[{"op":"set","key":"npc.venti.met","value":true}]'
+      :status="parseError ? 'error' : undefined"
       class="ee-json"
       @blur="onJsonBlur"
     />
@@ -75,7 +80,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch } from 'vue';
+import { computed, ref, reactive, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { displayStateValue, isStateRow, parseStateValue } from '@/utils/sceneStateValue';
 import {
   NInput, NSelect, NButton, NIcon, NText,
 } from 'naive-ui';
@@ -107,18 +114,18 @@ const emit = defineEmits<{
   (e: 'update:modelValue', val: unknown[] | Record<string, unknown> | null): void;
 }>();
 
+const { t } = useI18n();
+const visual = ref(true);
 const mode = ref<'visual' | 'json'>('visual');
 const effects = reactive<EffectRow[]>([]);
 const jsonText = ref('');
 
 /** op 下拉选项（带说明） */
-const opOptions = [
-  { label: 'set — 设置变量', value: 'set' },
-  { label: 'unset — 删除变量', value: 'unset' },
-  { label: 'add — 数值累加', value: 'add' },
-  { label: 'mark_played — 标为已播', value: 'mark_played' },
-  { label: 'unlock — 解锁', value: 'unlock' },
-];
+const parseError = ref(false);
+const operations = ['set', 'unset', 'add', 'mark_played', 'unlock'];
+const opOptions = computed(() => operations.map(value => ({
+  value, label: value + ' · ' + t(`stateEditor.${value}`),
+})));
 
 /** set 和 add 需要 value 字段，其他操作不需要 */
 function needsValue(op: string) {
@@ -127,24 +134,19 @@ function needsValue(op: string) {
 
 /** 从外部 modelValue 同步到内部状态 */
 function loadFromValue(val: unknown[] | Record<string, unknown> | null | undefined) {
-  if (!val || !Array.isArray(val)) {
-    effects.splice(0, effects.length);
-    jsonText.value = '';
+  parseError.value = false;
+  jsonText.value = val == null ? '' : JSON.stringify(val, null, 2);
+  const list = Array.isArray(val) ? val : val == null ? [] : [val];
+  effects.splice(0);
+  if (!list.every(item => isStateRow(item, 'key', operations))) {
+    visual.value = false;
+    mode.value = 'json';
     return;
   }
-  effects.splice(
-    0,
-    effects.length,
-    ...val.map(item => {
-      const e = item as Record<string, unknown>;
-      return {
-        op: String(e.op ?? 'set'),
-        key: String(e.key ?? ''),
-        valueStr: e.value !== undefined ? String(e.value) : '',
-      };
-    }),
-  );
-  jsonText.value = JSON.stringify(val, null, 2);
+  visual.value = true;
+  for (const row of list) effects.push({
+    op: String(row.op ?? 'set'), key: String(row.key), valueStr: displayStateValue(row.value),
+  });
 }
 
 watch(() => props.modelValue, val => loadFromValue(val), { immediate: true, deep: true });
@@ -155,11 +157,7 @@ function toValue(): unknown[] | null {
   return effects.map(e => {
     const item: Record<string, unknown> = { op: e.op, key: e.key };
     if (needsValue(e.op)) {
-      let value: unknown = e.valueStr;
-      if (e.valueStr === 'true') value = true;
-      else if (e.valueStr === 'false') value = false;
-      else if (e.valueStr !== '' && !isNaN(Number(e.valueStr))) value = Number(e.valueStr);
-      item.value = value;
+      item.value = parseStateValue(e.valueStr);
     }
     return item;
   });
@@ -185,15 +183,17 @@ function removeEffect(idx: number) {
 function onJsonBlur() {
   const raw = jsonText.value.trim();
   if (!raw) {
+    loadFromValue(null);
     emit('update:modelValue', null);
     return;
   }
   try {
     const parsed = JSON.parse(raw) as unknown[];
+    if (parsed !== null && typeof parsed !== 'object') throw new Error();
     emit('update:modelValue', parsed);
     loadFromValue(parsed);
   } catch {
-    // 格式错误 - 不清空，等用户修正
+    parseError.value = true;
   }
 }
 </script>

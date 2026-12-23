@@ -45,7 +45,53 @@ def test_unsupported_effect_never_commits_a_partial_scene():
     source = SOURCE.replace('"key":"seen"', '"key":"seen","op":"external"')
     result = run({"variables": {"score": 2}, "events": ["bell"]}, source=source)
     assert result.paused_at == 1 and result.pause.status == "unsupported"
+    assert result.pause.field == "effects[1].op"
     assert result.pause.after == result.pause.before == {"score": 2}
+
+
+def test_once_is_committed_on_exit_and_blocks_before_next_event():
+    source = SOURCE.replace("# 门口", "# 门口\n@meta once_key:first")
+    inputs = {"variables": {"score": 1}, "events": ["bell", "bell"]}
+    report = run(inputs, source=source)
+    assert [s.sandbox.marked for s in report.stops] == ["", "first", ""]
+    assert report.paused_at == 2 and report.pause.status == "played"
+    assert report.pause.key == "first" and report.pause.consumed == 1
+    assert run({"played": ["first"]}, source=source).paused_at == 0
+    overflow = run(dict(inputs, variables={"score": 2147483647}), source=source)
+    assert overflow.pause.field == "effects[0].value" and not overflow.pause.marked
+    assert overflow.pause.before == overflow.pause.after
+
+
+def test_null_is_not_unset_and_subtract_is_strict():
+    source = '''# 夜
+@meta conditions:{"var":"a","value":null}
+@meta effects:[{"key":"a","op":"unset"},{"key":"b","value":null},{"key":"n","op":"add","value":-2}]
+[旁白]
+门开了'''
+    assert run({}, source=source).pause.field == "conditions.var"
+    assert run({"variables": {"a": False}}, source=source).pause.status == "blocked"
+    result = run({"variables": {"a": None}}, [None], source=source)
+    assert result.stops[0].sandbox.after == {"b": None, "n": -2}
+    for invalid in [True, None, -2147483648]:
+        failed = run({"variables": {"a": None, "n": invalid}}, [None], source=source)
+        assert failed.pause.field == "effects[2].value"
+        assert failed.pause.before == failed.pause.after
+    malformed = source.replace('"value":null}', '"op":"invalid"}', 1)
+    assert run({}, source=malformed).pause.field == "conditions.op"
+
+
+def test_visual_groups_report_the_failing_field_without_treating_missing_as_false():
+    source = '''# 夜
+@meta conditions:{"all":[{"var":"awake","value":true},{"any":[{"var":"a","value":1},{"var":"b","value":2}]}]}
+[旁白]
+再见'''
+    assert run({"variables": {"awake": True, "b": 2}}, [], source=source).pause is None
+    missing = run({"variables": {"awake": True, "b": 3}}, [], source=source).pause
+    assert missing.status == "missing" and missing.field == "conditions.all[1].any[0].var"
+    invalid = source.replace('"var":"a"', '"var":"a","op":"??"')
+    assert run({"variables": {"awake": True, "b": 2}}, [], source=invalid).pause.field == "conditions.all[1].any[0].op"
+    forbidden = source.replace('"any"', '"not"')
+    assert run({"variables": {"awake": True, "b": 2}}, [], source=forbidden).pause.status == "blocked"
 
 
 def test_terminal_scene_applies_only_when_leaving():

@@ -3,21 +3,24 @@
     <!-- 模式切换 -->
     <div class="ce-header">
       <SparkSegment
+        v-if="visual && !parseError"
         v-model="mode"
-        :options="[{value:'visual',label:'可视化'},{value:'json',label:'JSON 源码'}]"
+        :options="[{value:'visual',label:t('stateEditor.visual')},{value:'json',label:'JSON'}]"
         size="small"
       />
-      <n-tag v-if="parseError" type="error" size="small" style="margin-left:8px">格式错误</n-tag>
+      <n-tag v-if="parseError" type="error" size="small" style="margin-left:8px">{{ t('stateEditor.error') }}</n-tag>
+      <n-text v-if="!visual && !parseError" depth="3">{{ t('stateEditor.source') }}</n-text>
     </div>
 
     <!-- 可视化模式 -->
+    <n-text v-if="mode === 'visual'" depth="3">{{ t('stateEditor.hint') }}</n-text>
     <div v-if="mode === 'visual'" class="ce-visual">
       <!-- 逻辑类型 -->
       <div class="ce-logic-row">
-        <n-text depth="3" class="ce-logic-label">触发逻辑：</n-text>
+        <n-text depth="3" class="ce-logic-label">{{ t('stateEditor.logic') }}</n-text>
         <SparkSegment
           :model-value="logicType"
-          :options="[{value:'all',label:'全部满足 (AND)'},{value:'any',label:'任一满足 (OR)'}]"
+          :options="[{value:'all',label:t('stateEditor.all')},{value:'any',label:t('stateEditor.any')}]"
           size="small"
           @update:model-value="v => { logicType = v; emitChange() }"
         />
@@ -25,7 +28,7 @@
 
       <!-- 条件为空提示 -->
       <n-text v-if="conditions.length === 0" depth="3" class="ce-hint">
-        无条件限制 — 场景始终可见/可触发
+        {{ t('stateEditor.open') }}
       </n-text>
 
       <!-- 条件行列表 -->
@@ -33,7 +36,7 @@
         <div v-for="(cond, idx) in conditions" :key="idx" class="ce-row">
           <n-input
             v-model:value="cond.varName"
-            placeholder="变量名 (如 quest.main.step)"
+            :placeholder="t('sandbox.variable')"
             size="small"
             class="ce-var"
             @input="emitChange"
@@ -47,7 +50,7 @@
           />
           <n-input
             v-model:value="cond.valueStr"
-            placeholder="值"
+            :placeholder="t('stateEditor.value')"
             size="small"
             class="ce-val"
             @input="emitChange"
@@ -67,7 +70,7 @@
 
       <n-button dashed block size="small" @click="addCondition" style="margin-top:6px">
         <template #icon><n-icon :component="Plus" /></template>
-        添加条件
+        {{ t('stateEditor.condition') }}
       </n-button>
     </div>
 
@@ -87,6 +90,8 @@
 
 <script setup lang="ts">
 import { ref, reactive, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { displayStateValue, isStateRow, parseStateValue } from '@/utils/sceneStateValue';
 import {
   NInput, NSelect, NButton,
   NIcon, NText, NTag,
@@ -110,6 +115,8 @@ const emit = defineEmits<{
   (e: 'update:modelValue', val: Record<string, unknown> | Array<unknown> | null): void;
 }>();
 
+const { t } = useI18n();
+const visual = ref(true);
 const mode = ref<'visual' | 'json'>('visual');
 const logicType = ref<'all' | 'any'>('all');
 const conditions = reactive<ConditionRow[]>([]);
@@ -127,34 +134,22 @@ const opOptions = [
 
 /** 从外部 modelValue 同步到内部状态 */
 function loadFromValue(val: Record<string, unknown> | Array<unknown> | null | undefined) {
-  if (!val || typeof val !== 'object') {
-    conditions.splice(0, conditions.length);
-    jsonText.value = '';
+  parseError.value = false;
+  jsonText.value = val == null ? '' : JSON.stringify(val, null, 2);
+  const group = val && !Array.isArray(val) && Object.keys(val).length === 1
+    ? ('all' in val ? 'all' : 'any' in val ? 'any' : null) : null;
+  const list = group ? (val as Record<string, unknown>)[group] : val == null ? [] : [val];
+  conditions.splice(0);
+  if (!Array.isArray(list) || !list.every(item => isStateRow(item, 'var', opOptions.map(o => o.value)))) {
+    visual.value = false;
+    mode.value = 'json';
     return;
   }
-  jsonText.value = JSON.stringify(val, null, 2);
-
-  // 检测 all / any 格式
-  const key = 'all' in val ? 'all' : 'any' in val ? 'any' : null;
-  if (key) {
-    logicType.value = key as 'all' | 'any';
-    const list = (val[key] as unknown[]) ?? [];
-    conditions.splice(
-      0,
-      conditions.length,
-      ...list.map(item => {
-        const c = item as Record<string, unknown>;
-        return {
-          varName: String(c.var ?? ''),
-          op: String(c.op ?? '=='),
-          valueStr: c.value !== undefined ? String(c.value) : '',
-        };
-      }),
-    );
-  } else {
-    // 旧式 KV 或其他格式 - 无法在可视化模式表示，清空列表
-    conditions.splice(0, conditions.length);
-  }
+  visual.value = true;
+  logicType.value = group ?? 'all';
+  for (const row of list) conditions.push({
+    varName: String(row.var), op: String(row.op ?? '=='), valueStr: displayStateValue(row.value),
+  });
 }
 
 watch(() => props.modelValue, val => loadFromValue(val), { immediate: true, deep: true });
@@ -163,11 +158,7 @@ watch(() => props.modelValue, val => loadFromValue(val), { immediate: true, deep
 function toValue(): Record<string, unknown> | null {
   if (conditions.length === 0) return null;
   const list: Record<string, unknown>[] = conditions.map(c => {
-    let value: unknown = c.valueStr;
-    if (c.valueStr === 'true') value = true;
-    else if (c.valueStr === 'false') value = false;
-    else if (c.valueStr !== '' && !isNaN(Number(c.valueStr))) value = Number(c.valueStr);
-    return { var: c.varName, op: c.op, value };
+    return { var: c.varName, op: c.op, value: parseStateValue(c.valueStr) };
   });
   return { [logicType.value]: list };
 }
@@ -192,6 +183,7 @@ function removeCondition(idx: number) {
 function onJsonBlur() {
   const raw = jsonText.value.trim();
   if (!raw) {
+    loadFromValue(null);
     parseError.value = false;
     emit('update:modelValue', null);
     return;
@@ -199,6 +191,7 @@ function onJsonBlur() {
   try {
     const parsed = JSON.parse(raw) as Record<string, unknown> | Array<unknown>;
     parseError.value = false;
+    if (parsed !== null && typeof parsed !== 'object') throw new Error();
     emit('update:modelValue', parsed);
     loadFromValue(parsed);
   } catch {
