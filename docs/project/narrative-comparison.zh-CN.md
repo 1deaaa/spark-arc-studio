@@ -15,6 +15,10 @@
 | [WebGAL](https://github.com/OpenWebGAL/WebGAL) 与 [Terre](https://github.com/OpenWebGAL/WebGAL_Terre)、[Ren’Py](https://github.com/renpy/renpy) | 成熟的视觉小说创作、编辑或发布体验 | 从一段原稿开始分享可玩片段，玩家反馈带回具体选择，作者只更新一处对白且不破坏手调演出 | P1-06、P1-07、P1-09。测首次可玩、反馈定位、手工演出保留和旧存档兼容。保留纯网页作品的完整发布路径 |
 | [MuMuAINovel](https://github.com/xiamuceer-j/MuMuAINovel)、[Novel Codex Writer](https://github.com/damingishere-coder/novel-codex-writer) | AI 小说工作台，以及基于 Codex Skill 的章节审查、长期记忆与多作品管理 | 纯小说作者能无损导入、查带出处的前文、保留个人文风，想改编时才增加场景与游戏映射 | P0-09、P1-05。盲测同名章节、别名、伏笔和未来剧透。记录交稿差异、采纳率和下次续写成功率 |
 
+## Web 演出与 AI 美术对照
+
+[专题调研与验收](web-performance.zh-CN.md)对照 WebGAL 的动画、特效和预览版 UI 插件，NovelForge 与 STORYFORGE 的生成能力，Scrollama 的阅读定位，以及 Ink、Yarn Spinner 的宿主边界。比较时让每个工具完成同一处改动，记录从原文到第一次试演、换图影响确认、手工修正、跨端复测所需的步骤与损失。暂不以可生成特效数量或模型数量判断领先。
+
 ## 从竞品功能落到回归用例
 
 | 公开实现 | SparkArc 要补的用户动作 | 判定标准 |
