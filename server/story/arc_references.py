@@ -29,15 +29,73 @@ class ReferencePage(BaseModel):
     next_cursor: str | None = None
 
 
-def _declarations(source: str, scene: str):
+def _visible_links(source: str):
     from story.arc_parser import iter_arc_declarations
     from story.conception import strip_conception_blocks
 
     visible = strip_conception_blocks(source, preserve_lines=True)
+    for declaration in iter_arc_declarations(visible):
+        if declaration[1] in {"title", "jump"}:
+            yield declaration
+
+
+def _declarations(source: str, scene: str):
     matches = [(number, kind, current if len(current) <= 512 else None)
-               for number, kind, current, name in iter_arc_declarations(visible)
-               if kind in {"title", "jump"} and name == scene]
+               for number, kind, current, name in _visible_links(source) if name == scene]
     return sum(kind == "title" for _, kind, _ in matches), matches
+
+
+class LinkCandidate(BaseModel):
+    line: int
+    kind: Literal["title", "jump"]
+    name: str
+    status: Literal["unique", "ambiguous", "missing"]
+    local_titles: int
+    candidate_lines: list[int]
+
+
+class LinkPreview(BaseModel):
+    path: str
+    revision: str
+    basis: Literal["exact_local_title"] = "exact_local_title"
+    declarations: int
+    duplicate_names: int
+    missing_jumps: int
+    ambiguous_jumps: int
+    items: list[LinkCandidate]
+    next_offset: int | None
+
+
+def preview_links(user_id: str, project: str, *, path: str, offset: int, limit: int) -> LinkPreview:
+    """按单稿游戏包的作用域预览旧名称。候选行只在本次快照内有效。"""
+    from core.text_revision import read_text_snapshot
+    from story.file_naming import resolve_manuscript
+
+    target = resolve_manuscript(user_id, project, path, exact=True)
+    if not path.lower().endswith(".arc"):
+        raise ValueError("场景引用预览仅适用于 ARC 剧本")
+    snapshot = read_text_snapshot(target)
+    titles: dict[str, list[int]] = {}
+    links = [(line, kind, name) for line, kind, _, name in _visible_links(snapshot.content)]
+    for line, kind, name in links:
+        if kind == "title":
+            titles.setdefault(name, []).append(line)
+
+    missing = ambiguous = 0
+    items = []
+    for index, (line, kind, name) in enumerate(links):
+        candidates = titles.get(name, [])
+        if kind == "jump":
+            missing += not candidates
+            ambiguous += len(candidates) > 1
+        if offset <= index < offset + limit:
+            status = "missing" if not candidates else "unique" if len(candidates) == 1 else "ambiguous"
+            items.append(LinkCandidate(line=line, kind=kind, name=name, status=status,
+                                       local_titles=len(candidates), candidate_lines=candidates[:10]))
+    return LinkPreview(path=path, revision=snapshot.revision, declarations=len(links),
+                       duplicate_names=sum(len(lines) > 1 for lines in titles.values()),
+                       missing_jumps=missing, ambiguous_jumps=ambiguous, items=items,
+                       next_offset=offset + limit if offset + limit < len(links) else None)
 
 
 def scene_references(user_id: str, project: str, *, scene: str, cursor: str, limit: int) -> ReferencePage:

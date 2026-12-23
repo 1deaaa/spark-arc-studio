@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from story.adaptation import AdaptationInput, AdaptationReport
-from story.arc_references import ReferenceInput, ReferencePage
+from story.arc_references import LinkPreview, ReferenceInput, ReferencePage
 from story.work_search import SearchInput, SearchPage
 from story.work_inventory import Inventory, ManuscriptSummary, PublicationCheck
 from story.workspace_check import WorkspaceCheck
@@ -56,6 +56,10 @@ class GuideInput(Arguments):
 
 class InspectInput(Arguments):
     path: str = Field(min_length=1, max_length=512, description="正文相对路径")
+
+
+class LinkInput(InspectInput, InventoryInput):
+    limit: int = Field(default=50, ge=1, le=200, description="每页标题与跳转声明数，最多 200")
 
 
 class SummaryInput(InspectInput, InventoryInput):
@@ -160,6 +164,8 @@ REPLAY = Command("work.replay", "按稿件版本复现 Web 选择与结构跳转
                  example_args=("--path", "正文.arc", "--input", "路线.json"))
 PREFLIGHT = Command("work.preflight", "检查整部 ARC 剧本的发布条件和跨稿跳转", Arguments, True,
                     PublicationCheck, mcp_name="check_publication")
+LINKS = Command("work.links", "只读预览单稿场景引用的候选行、同名歧义和丢失跳转", LinkInput, True,
+                LinkPreview, mcp_name="preview_scene_links", example_args=("--path", "正文.arc"))
 REFERENCES = Command("work.references", "查找项目内同名场景和跳转声明", ReferenceInput, True,
                      ReferencePage, mcp_name="list_scene_references", example_args=("--scene", "塔门"))
 SEARCH = Command("work.search", "分页检索小说与剧本可见正文，返回定位与版本", SearchInput, True, SearchPage, mcp_name="search_manuscripts",
@@ -210,5 +216,5 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION, GAME_BUILD, GAME_CHECK,
-    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, PREFLIGHT, REFERENCES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
+    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, PREFLIGHT, LINKS, REFERENCES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

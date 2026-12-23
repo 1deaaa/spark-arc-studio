@@ -610,3 +610,38 @@ def test_preflight_shared_read_only_and_scoped(api, capsys):
         else:
             assert report["problem"] is None
             assert report["files_checked"] == report["scenes_checked"] == 3
+
+
+def test_link_preview_is_local_read_only_and_matches_mcp(api, capsys):
+    from pathlib import Path
+
+    from core.utils import get_project_path
+    from mcp_server.spark_control.server import preview_scene_links
+
+    root = Path(get_project_path("7", "demo")) / "stories"
+    original = ("# 起点\n<Conception>\n# 码头\n</Conception>\n@next 塔门\n"
+                "# 塔门\n@next 码头\n# 塔门\n@next 起点")
+    (root / "开端.arc").write_text(original, encoding="utf8")
+    (root / "别稿.arc").write_text("# 码头", encoding="utf8")
+    before = {p.name: p.read_bytes() for p in root.iterdir() if p.is_file()}
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def read(owner, offset):
+        current_user_id.set(owner)
+        return json.loads(preview_scene_links("demo", "开端.arc", offset, 3))
+
+    assert main(["work", "links", "--project", "demo", "--path", "开端.arc", "--limit", "3",
+                 "--json"], transport=httpx.MockTransport(dispatch)) == 0
+    page = json.loads(capsys.readouterr().out)["data"]
+    assert page == contextvars.Context().run(read, "7", 0)
+    assert "error" in contextvars.Context().run(read, "8", 0)
+    assert page["duplicate_names"] == page["ambiguous_jumps"] == page["missing_jumps"] == 1
+    end = contextvars.Context().run(read, "7", page["next_offset"])
+    assert end["revision"] == page["revision"] and end["next_offset"] is None
+    assert [(item["line"], item["status"], item["candidate_lines"])
+            for item in page["items"] + end["items"] if item["kind"] == "jump"] == [
+        (5, "ambiguous", [6, 8]), (7, "missing", []), (9, "unique", [1])]
+    assert before == {p.name: p.read_bytes() for p in root.iterdir() if p.is_file()}

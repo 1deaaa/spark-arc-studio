@@ -50,6 +50,16 @@ python -m commands work preflight --project 示例 --json
 
 退出码 0 表示本轮没有发现阻止发布的源文件问题。请同时核对 ignored_visuals，它按相对路径列出运行库忽略的旧视觉指令行号。命令不写入运行库，也不验证游戏动作绑定。正式发布会重新检查当前稿件。
 
+## 旧稿迁移前先查跳转
+
+```text
+python -m commands work links --project 示例 --path 开端.arc --json
+```
+
+从 work list 复制 ARC 路径。CLI 和 MCP 的 preview_scene_links 都只读已保存的原稿。按单稿游戏包的作用域，先统计全稿同名标题组数 duplicate_names、歧义跳转数 ambiguous_jumps 和缺失跳转数 missing_jumps，再按原稿行号分页。沿 next_offset 传入 --offset，若 revision 变化则从头读取。
+
+每条声明按本稿标题精确匹配。unique 表示名称唯一，ambiguous 表示需人工选择，missing 表示本稿找不到目标。candidate_lines 最多列出前 10 个候选行，完整数量见 local_titles。可用下方跨稿查询查找其他候选。预览不会自动绑定、分配永久编号或重写正文，声明匹配也不保证该行在游戏中可达。
+
 ## 核对场景引用
 
 ```text

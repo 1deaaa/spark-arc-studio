@@ -22,7 +22,7 @@ from typing import Literal
 from fastmcp import FastMCP
 
 from commands.catalog import (
-    DISCOVER, INSPECT, MANUSCRIPTS, PREFLIGHT, PROPOSE, REFERENCES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
+    DISCOVER, INSPECT, MANUSCRIPTS, PREFLIGHT, PROPOSE, LINKS, REFERENCES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
 )
 from story.changes import ChangeConflict
 from story.arc_replay import Recording
@@ -118,6 +118,12 @@ def list_manuscripts(project_name: str, offset: int = 0, limit: int = 50) -> str
 def check_publication(project_name: str) -> str:
     """检查全项目已保存的 ARC。先处理 problem 并复查，核对 ignored_visuals。不会发布或执行动作。"""
     return _work_query(PREFLIGHT, project_name)
+
+
+@mcp.tool(name=LINKS.mcp_name)
+def preview_scene_links(project_name: str, path: str, offset: int = 0, limit: int = 50) -> str:
+    """按单稿标题精确匹配预览场景引用，不写入身份或修复跳转。"""
+    return _work_query(LINKS, project_name, path=path, offset=offset, limit=limit)
 
 
 @mcp.tool(name=REFERENCES.mcp_name)
