@@ -83,6 +83,12 @@ const jaJP = {
     add: 'メモを追加',
   },
   excerpt: {
+    compareEndings: '結末を比較',
+    resumePlay: '試遊に戻る',
+    toChoice: '選択に戻る',
+    previousLine: '前の台詞',
+    playFrom: '台詞を選んでその場面から再生',
+    opening: '冒頭',
     attachSource: 'ダウンロードに原文の参照を含める（章 ID、本文のハッシュ、範囲のみ）',
     returnToSource: '原文に戻る',
     copySource: '選択範囲の参照をコピー',

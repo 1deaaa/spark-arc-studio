@@ -83,6 +83,12 @@ const koKR = {
     add: '메모 추가',
   },
   excerpt: {
+    compareEndings: '결말 비교',
+    resumePlay: '계속 플레이',
+    toChoice: '선택으로 돌아가기',
+    previousLine: '이전 대사',
+    playFrom: '대사를 선택해 그 지점부터 재생하세요',
+    opening: '도입',
     attachSource: '다운로드에 원문 참조 포함 (챕터 ID, 본문 해시, 선택 범위만 포함)',
     returnToSource: '원문으로 이동',
     copySource: '선택 구간 참조 복사',

@@ -83,6 +83,12 @@ const enUS = {
     add: 'Annotate',
   },
   excerpt: {
+    compareEndings: 'Compare endings',
+    resumePlay: 'Resume',
+    toChoice: 'Back to choice',
+    previousLine: 'Previous line',
+    playFrom: 'Select a line to play from there',
+    opening: 'Opening',
     attachSource: 'Include source reference in download (chapter ID, text hash and range only)',
     returnToSource: 'Go to source',
     copySource: 'Copy passage reference',

@@ -23,18 +23,7 @@
       </button>
     </section>
     <div v-else class="spread">
-      <section class="stage" aria-live="polite">
-        <template v-if="position?.kind === 'line'">
-          <strong>{{ position.node.chr === -1 ? t('excerpt.narrator') : position.node.speaker }}</strong>
-          <p :key="position.node.id">{{ position.node.txt }}</p>
-          <button v-for="(opt, index) in position.node.opt" :key="index" @click="advance(index)">
-            {{ opt.optn }}
-          </button>
-          <button v-if="!position.node.opt?.length && hasNext" @click="advance()">{{ t('excerpt.next') }} →</button>
-          <button v-if="position !== first" class="restart" @click="position = first">↺ {{ t('excerpt.replay') }}</button>
-        </template>
-        <p v-else>{{ t('excerpt.error') }}</p>
-      </section>
+      <ExcerptStage :key="source" :scenes="draft?.scenes" />
       <section class="script">
         <small v-if="saved">{{ saved.hit.display_path }} · {{ saved.hit.line }} · v{{ saved.version }}
           <b v-if="saved.hit.display_path !== scene.currentFilePath || currentRevision !== saved.hit.revision">
@@ -74,11 +63,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue';
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Clapperboard } from '@lucide/vue';
 import { compileExcerpt, type ExcerptBranch } from '@/services/excerptScene';
-import { advanceReplay, startReplay, type ReplayPosition } from '@/services/arcReplay';
+import ExcerptStage from './ExcerptStage.vue';
 import { downloadBlob } from '@/utils/downloadBlob';
 
 import { useSceneStore } from '@/components/stores/sceneStore';
@@ -99,7 +88,6 @@ const text = ref('');
 const speaker = ref('');
 const fork = ref(false);
 const branches = ref<ExcerptBranch[]>([]);
-const position = shallowRef<ReplayPosition>();
 let range: Range | undefined;
 let top: number | undefined;
 let pendingBody: string | undefined;
@@ -334,17 +322,6 @@ const attachSource = ref(false);
 watch(reference, () => { attachSource.value = false; });
 const draft = computed(() => compileExcerpt(t('excerpt.scene'), speaker.value, text.value, fork.value ? branches.value : [],
   attachSource.value ? reference.value ?? undefined : undefined));
-const first = computed(() => draft.value ? startReplay(draft.value.scenes) : undefined);
-watch(first, (start) => { position.value = start; });
-const hasNext = computed(() => draft.value && position.value?.kind === 'line' &&
-  advanceReplay(draft.value.scenes, position.value).kind === 'line');
-
-function advance(index?: number) {
-  if (draft.value && position.value?.kind === 'line') {
-    position.value = advanceReplay(draft.value.scenes, position.value, index);
-  }
-}
-
 function download() {
   if (draft.value) downloadBlob(new Blob([draft.value.arc], { type: 'text/plain;charset=utf-8' }), 'excerpt.arc');
 }
@@ -363,27 +340,18 @@ button:disabled { opacity: .5; cursor: default; }
   background: #f6f8fa; color: #24575e; border-radius: 6px; box-shadow: 0 4px 16px #0f293b30;
 }
 dialog {
-  padding: 0; margin: auto; width: min(920px, 94vw); max-height: 92dvh; border: none;
+  padding: 0; margin: auto; width: min(1080px, 94vw); max-height: 92dvh; border: none;
   border-radius: 14px; background: #f6f8fa; color: #183549; overflow: auto; overscroll-behavior: contain;
 }
 dialog::backdrop { background: #051727a6; }
-header { position: sticky; top: 0; background: inherit; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
+header { z-index: 2; position: sticky; top: 0; background: inherit; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
 h2 { font: bold 18px serif; margin: 0; }
 .library { padding: 12px 20px 24px; }
 .library button { display: grid; width: 100%; text-align: left; gap: 6px; border-bottom: 1px solid #ccd9df; }
 .library strong, .library small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.spread { display: grid; grid-template-columns: 1fr 1fr; }
-.stage, .script { display: flex; flex-direction: column; min-width: 0; gap: 12px; padding: clamp(16px, 3vw, 36px); overflow-wrap: anywhere; }
-.stage {
-  background: radial-gradient(ellipse at 80% 0, #356675, transparent 65%), #10253b;
-  color: #fff; justify-content: center; text-align: center; min-height: 180px;
-}
-.stage strong { color: #94dfd9; }
-.stage p { font: 20px/1.8 Georgia, 'Songti SC', serif; white-space: pre-wrap; max-height: 34dvh; overflow: auto; }
-.stage button { border: 1px solid #ffffff66; }
-.stage button:hover { background: #ffffff18; text-decoration: none; }
-.stage .restart { border: none; }
-.script { max-height: 72dvh; overflow: auto; }
+.spread { display: grid; grid-template-columns: 1.3fr 1fr; }
+.script { display: flex; flex-direction: column; min-width: 0; gap: 12px; padding: clamp(16px, 3vw, 36px); overflow-wrap: anywhere;
+  box-sizing: border-box; max-height: 72dvh; overflow: auto; }
 summary, .toggle { cursor: pointer; }
 blockquote { margin: 8px 0; white-space: pre-wrap; }
 label, .branch { display: grid; gap: 6px; }
@@ -395,6 +363,5 @@ small { color: #486478; }
 @media (max-width: 680px) {
   .spread { display: block; }
   .script { max-height: none; overflow: visible; }
-  .stage p { margin: 4px 0; }
 }
 </style>

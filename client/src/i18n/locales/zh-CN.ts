@@ -83,6 +83,12 @@ const zhCN = {
     add: '标注',
   },
   excerpt: {
+    compareEndings: '对照结局',
+    resumePlay: '继续试玩',
+    toChoice: '回到选择',
+    previousLine: '上一句',
+    playFrom: '点任一句，从这里继续演',
+    opening: '开场',
     attachSource: '下载时附带原文引用（含稿件标识、正文摘要和选段范围，不含原文）',
     returnToSource: '回到原文',
     copySource: '复制选段引用',

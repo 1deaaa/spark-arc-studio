@@ -1,0 +1,146 @@
+<template>
+  <section class="stage" :data-route="route" :class="{ split: comparing }">
+    <div v-if="line" class="toolbar">
+      <button :aria-label="t('excerpt.replay')" :title="t('excerpt.replay')" @click="go(-1, 0)">
+        <RotateCcw :size="16" />
+      </button>
+      <span v-if="!comparing">{{ route < 0 ? t('excerpt.opening') : letter(route) }}　{{ index + 1 }} / {{ track.length }}</span>
+      <button v-if="forks.length" class="compare" :aria-pressed="comparing" @click="comparing = !comparing">
+        <Columns2 :size="15" /> {{ t(comparing ? 'excerpt.resumePlay' : 'excerpt.compareEndings') }}
+      </button>
+    </div>
+    <svg class="horizon" viewBox="0 0 500 142" aria-hidden="true">
+      <circle cx="250" cy="61" r="36" fill="#fff3cb" />
+      <path fill="#467387" d="M0 40Q42 43 80 64T164 71L196 80Q241 89 306 67T411 62L500 21V120H0Z" />
+      <path fill="#294960" d="M0 52L63 60 124 87 207 97 291 94 367 73 425 75 500 45V122H0Z" />
+      <path fill="#162c43" d="M0 68Q68 78 92 91T221 106Q309 111 408 83L500 71V142H0Z" />
+      <path d="M218 96h68m-81 4h41m17 0h32m-70 4h48" stroke="#ffebbd" opacity=".62" />
+      <g v-if="forks.length" fill="none" stroke-width="2">
+        <path v-for="(fork, i) in forks" :key="i" class="trail" :class="{ lit: comparing || i === route }"
+          :stroke="i ? '#ffce99' : '#93eade'" :d="i ? 'M250 102 C288 92 334 111 422 52' : 'M250 102 C212 92 166 111 78 52'" />
+        <circle cx="250" cy="102" r="3" fill="#fff3cb" />
+        <circle v-for="(_, i) in forks" :key="'end' + i" :cx="i ? 422 : 78" cy="52"
+          :r="comparing || i === route ? 4 : 2.5" :fill="i ? '#ffce99' : '#93eade'" />
+      </g>
+    </svg>
+    <template v-if="line">
+      <nav v-if="forks.length" :aria-label="t('excerpt.choice')">
+        <button v-for="(fork, i) in forks" :key="i" :aria-pressed="route === i && !comparing" @click="go(i, 0)">
+          <b>{{ letter(i) }}</b> {{ fork.optn }}
+        </button>
+      </nav>
+      <template v-if="comparing">
+        <small>{{ t('excerpt.playFrom') }}</small>
+        <div class="columns">
+          <div v-for="(fork, i) in forks" :key="i">
+            <button v-for="(node, j) in fork.dia" :key="j" @click="go(i, j)">{{ node.txt }}</button>
+          </div>
+        </div>
+      </template>
+      <template v-else>
+        <div class="dialogue" aria-live="polite" aria-atomic="true">
+          <strong>{{ line.chr === -1 ? t('excerpt.narrator') : line.speaker }}</strong>
+          <p :key="route + ':' + index">{{ line.txt }}</p>
+        </div>
+        <div class="controls">
+          <button v-if="route >= 0" @click="go(-1, trunk.length - 1)"><GitFork :size="16" />{{ t('excerpt.toChoice') }}</button>
+          <button v-if="index" :aria-label="t('excerpt.previousLine')" @click="go(route, index - 1)"><ChevronLeft :size="18" /></button>
+          <button v-if="index + 1 < track.length" class="next" @click="go(route, index + 1)">
+            {{ t('excerpt.next') }}<ChevronRight :size="17" />
+          </button>
+          <button v-else-if="route < 0 && !forks.length && index" @click="go(-1, 0)">{{ t('excerpt.replay') }}</button>
+        </div>
+      </template>
+    </template>
+    <p v-else role="status">{{ t('excerpt.error') }}</p>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { ChevronLeft, ChevronRight, Columns2, GitFork, RotateCcw } from '@lucide/vue';
+import type { ArcScene } from '@/services/arcParser';
+
+// 选段编译器只生成一场戏，且仅在末句分岔。按编译后的台词定位，编辑时不持有旧节点。
+const props = defineProps<{ scenes?: ArcScene[] }>();
+const { t } = useI18n();
+const trunk = computed(() => props.scenes?.[0]?.dia ?? []);
+const forks = computed(() => trunk.value.at(-1)?.opt ?? []);
+const comparing = ref(false);
+const route = ref(-1);
+const index = ref(0);
+const track = computed(() => forks.value[route.value]?.dia ?? trunk.value);
+const line = computed(() => track.value[index.value]);
+const letter = (i: number) => String.fromCharCode(65 + i);
+
+function go(branch: number, at: number) {
+  comparing.value = false;
+  route.value = branch;
+  index.value = at;
+}
+
+watch(() => props.scenes, scenes => {
+  // 编辑中的空字段会暂时无法编译，等内容恢复后再校准位置。
+  if (!scenes) return;
+  if (!forks.value.length) comparing.value = false;
+  if (route.value >= forks.value.length) go(-1, trunk.value.length - 1);
+  index.value = Math.max(0, Math.min(index.value, track.value.length - 1));
+});
+</script>
+
+<style scoped>
+.stage {
+  --ink: #162c43;
+  --mint: #93eade;
+  --gold: #ffce99;
+  --light: #f3f9fa;
+  --tone: var(--mint);
+  --gutter: clamp(16px, 3vw, 32px);
+  background: radial-gradient(ellipse 65% 135px at 50% 65px, #467387, transparent 100%), var(--ink);
+  color: var(--light); padding: 16px 0 22px; display: flex; flex-direction: column;
+  min-width: 0; min-height: 360px; max-height: 72dvh; overflow: auto; box-sizing: border-box;
+  overflow-wrap: anywhere; text-align: center;
+}
+.stage > :not(svg) { margin-inline: var(--gutter); }
+.stage[data-route="1"] { --tone: var(--gold); }
+button {
+  color: inherit; font: inherit; background: transparent; border: 1px solid transparent;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer;
+  padding: 7px 10px; border-radius: 7px; min-height: 36px; overflow-wrap: anywhere;
+}
+button:hover { background: #ffffff14; }
+button:focus-visible { outline: 2px solid var(--light); outline-offset: 2px; }
+.toolbar, .controls { display: flex; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }
+.compare { margin-inline-start: auto; border-color: #ffffff40; }
+.horizon { width: 100%; align-self: center; flex: none; margin: -5px 0 -12px; pointer-events: none; }
+.trail { opacity: .32; stroke-dasharray: 3 6; }
+.lit { opacity: 1; stroke-dasharray: 200; animation: trace .45s ease-out; }
+nav, .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+nav button { justify-content: flex-start; text-align: left; border-color: #ffffff40; font-size: 14px; --accent: var(--mint); }
+nav button + button { --accent: var(--gold); }
+nav b { color: var(--accent); }
+nav button[aria-pressed=true], .split nav button { border-color: var(--accent); }
+small { margin: 15px 0 6px; color: #c1d6e3; }
+.columns { overflow: auto; text-align: left; }
+.columns button { display: block; width: 100%; font: 16px/1.8 Georgia, 'Songti SC', serif; text-align: left; }
+.dialogue { margin: auto 0; padding: 24px 0 12px; }
+strong { color: var(--tone); font-size: 14px; }
+p { font: 21px/1.8 Georgia, 'Songti SC', serif; margin: 8px 0; white-space: pre-wrap; animation: reveal .22s ease-out; }
+.controls { justify-content: center; }
+.next { background: var(--tone); color: var(--ink); }
+.next:hover { background: var(--light); }
+@keyframes trace { from { stroke-dashoffset: 200; } }
+@keyframes reveal { from { opacity: .35; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .lit, p { animation: none; } }
+@media (max-width: 680px) {
+  .stage {
+    min-height: 290px; max-height: 62dvh; padding-block: 10px;
+    background-image: radial-gradient(ellipse 65% 83px at 50% 52px, #467387, transparent 100%);
+  }
+  .dialogue { padding: 12px 0; }
+  .horizon { margin-bottom: -4px; }
+  p { font-size: 18px; }
+  nav, .columns { gap: 6px; }
+}
+</style>
