@@ -179,7 +179,7 @@
             <template #header-extra>
               <SparkTag v-if="currentActCount > 0" type="info" size="small">{{ currentActCount }}</SparkTag>
             </template>
-            <ActEditor :model-value="currentDialogueAct" @update:model-value="onActChange" />
+            <ActEditor :node="currentNode" @change="sceneStore.updateCurrentDialogue" />
           </n-collapse-item>
         </n-collapse>
 
@@ -403,25 +403,10 @@ function applyDialogue() {
 }
 
 // ── 行为绑定 ──
-const currentDialogueAct = computed(() => {
-  if (!isDialogueNode(sceneStore.currentNode) || sceneStore.selectionType !== 'dialogue') return null;
-  return sceneStore.currentNode.act ?? null;
-});
-
 const currentActCount = computed(() => {
   if (!isDialogueNode(sceneStore.currentNode) || sceneStore.selectionType !== 'dialogue') return 0;
   return Object.keys(sceneStore.currentNode.act || {}).length;
 });
-
-function onActChange(val: Record<string, string | string[]> | null) {
-  if (!isDialogueNode(sceneStore.currentNode) || sceneStore.selectionType !== 'dialogue') return;
-  if (!val || Object.keys(val).length === 0) {
-    delete (sceneStore.currentNode as any).act;
-  } else {
-    sceneStore.currentNode.act = val;
-  }
-  debouncedAutoSave();
-}
 
 // ── 选项草稿 ──
 const optionDraft = reactive({ optn: '' });

@@ -247,7 +247,8 @@ import {
   getPresentationErrorMessage,
 } from '@/services/presentationService';
 import { createStreamingTask, isAbortLikeError } from '@/utils/streamingRuntime';
-import { type ArcDialogueNode, type ArcScene, type PresentationCue } from '@/services/arcParser';
+import { type ArcDialogueNode, type ArcScene } from '@/services/arcParser';
+import { updateCues, illustrationPromptChange, type EditablePresentationKey, type EditablePresentationValue } from '@/services/dialogueCues';
 
 const { t } = useI18n();
 const sceneStore = useSceneStore();
@@ -487,22 +488,15 @@ async function savePresentationBinding() {
   }
 }
 
-type EditablePresentationKey = 'bg' | 'sprite' | 'img' | 'pending' | 'illustration_prompt' | 'illustration' | 'illustration_pending' | 'characters';
-type EditablePresentationValue = string | string[] | null;
-
 function setNodePresentationValue(
   node: ArcDialogueNode | null,
   key: EditablePresentationKey,
   value: EditablePresentationValue,
 ) {
   if (!node) return;
-  const nextPresentation: PresentationCue = { ...(node.presentation || {}) };
-  const isEmpty = value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
-  if (isEmpty) delete nextPresentation[key];
-  else nextPresentation[key] = value as any;
-  const presentation = Object.keys(nextPresentation).length > 0 ? nextPresentation : undefined;
-  if (node === currentDialogueNode.value) sceneStore.updateCurrentDialogue({ presentation });
-  else node.presentation = presentation;
+  const update = updateCues(node, { [key]: value });
+  if (node === currentDialogueNode.value) sceneStore.updateCurrentDialogue(update);
+  else Object.assign(node, update);
 }
 
 function setDialoguePresentationValue(key: EditablePresentationKey, value: EditablePresentationValue) {
@@ -599,19 +593,7 @@ function saveIllustrationPrompt() {
   const prompt = illustrationPrompt.value.trim();
   const node = currentDialogueNode.value;
   if (!node) return;
-  const nextPresentation: PresentationCue = { ...(node.show || node.presentation || {}) };
-  if (prompt) {
-    nextPresentation.img = prompt;
-    delete nextPresentation.pending;
-    delete nextPresentation.illustration_prompt;
-    delete nextPresentation.illustration_pending;
-  } else {
-    delete nextPresentation.img;
-    delete nextPresentation.illustration_prompt;
-  }
-  node.presentation = Object.keys(nextPresentation).length > 0 ? nextPresentation : undefined;
-  node.show = node.presentation;
-  sceneStore.updateCurrentDialogue({ presentation: node.presentation });
+  sceneStore.updateCurrentDialogue(updateCues(node, illustrationPromptChange(prompt)));
   void savePresentationBinding();
 }
 

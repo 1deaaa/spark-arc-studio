@@ -1,271 +1,154 @@
 <template>
   <div class="act-editor">
-    <!-- 顶部说明 -->
-    <n-text depth="3" style="font-size: var(--spark-fs-2xs); display: block; margin-bottom: 10px; line-height: 1.6;">
-      act 在对话节点执行时调用宿主函数（如播 BGM / 切镜头），不写入剧情状态。<br />
-      写剧情状态请使用场景的「状态写入 (effects)」字段。
-    </n-text>
-
-    <!-- 模式切换 -->
+    <n-text depth="3" class="ae-hint">{{ t('actEditor.hint') }}</n-text>
     <div class="ae-header">
-      <SparkSegment
-        :model-value="mode"
-        :options="[{value:'visual',label:'可视化'},{value:'json',label:'JSON 源码'}]"
-        size="small"
-        @update:model-value="v => v === 'json' ? switchToJson() : mode = v"
-      />
-      <n-tag v-if="parseError" type="error" size="small" style="margin-left: 8px;">格式错误</n-tag>
+      <SparkSegment :model-value="mode" :options="modes" size="small" @update:model-value="switchMode" />
+      <n-button v-if="error" size="tiny" text @click="reset">{{ t('actEditor.reset') }}</n-button>
     </div>
-
-    <!-- 可视化模式 -->
+    <p v-if="error" role="alert" class="ae-error">{{ t(`actEditor.${error}`) }}</p>
     <div v-if="mode === 'visual'" class="ae-visual">
-      <!-- 空状态 -->
-      <n-text v-if="entries.length === 0" depth="3" class="ae-hint">
-        无行为指令 — 节点执行时不触发任何宿主回调
-      </n-text>
-
-      <!-- 条目列表 -->
-      <div v-else class="ae-rows">
-        <div v-for="(entry, idx) in entries" :key="idx" class="ae-row">
-          <!-- 行为类型选择（支持自定义 tag） -->
-          <n-select
-            v-model:value="entry.key"
-            :options="keyOptions"
-            :consistent-menu-width="false"
-            filterable
-            tag
-            size="small"
-            class="ae-key"
-            placeholder="行为类型"
-            @update:value="emitChange"
-          />
-          <span class="ae-colon">:</span>
-          <!-- 值输入 -->
-          <n-input
-            v-model:value="entry.value"
-            size="small"
-            class="ae-val"
-            :placeholder="getValuePlaceholder(entry.key)"
-            @input="emitChange"
-          />
-          <!-- 删除按钮 -->
-          <n-button
-            quaternary
-            circle
-            size="small"
-            type="error"
-            style="flex-shrink: 0;"
-            @click="removeEntry(idx)"
-          >
-            <template #icon><n-icon :component="X" /></template>
-          </n-button>
+      <div class="ae-rows">
+        <div v-for="(entry, idx) in entries" :key="entry.id" class="ae-row">
+          <div class="ae-toolbar">
+            <span class="ae-order">{{ idx + 1 }}</span>
+            <n-tag v-if="entry.refId" size="small" :title="entry.refId">{{ t('actEditor.linked') }}</n-tag>
+            <span class="ae-spacer" />
+            <n-button v-for="item in controls" :key="item.name" quaternary circle size="tiny"
+              :disabled="item.disabled(idx)" :aria-label="item.label" :title="item.label" @click="item.run(idx)">
+              <template #icon><n-icon :component="item.icon" /></template>
+            </n-button>
+          </div>
+          <n-select :value="entry.key || null" :options="keyOptions" :consistent-menu-width="false"
+            filterable tag size="small" class="ae-key" :placeholder="t('actEditor.key')"
+            @update:value="value => { entry.key = value; applyVisual(); }" />
+          <n-input :value="entry.value" size="small" class="ae-val" :placeholder="getValuePlaceholder(entry.key)"
+            @update:value="value => { entry.value = value; applyVisual(); }" />
         </div>
       </div>
-
-      <!-- 添加按钮 -->
-      <n-button dashed block size="small" @click="addEntry" style="margin-top: 8px;">
+      <n-button dashed block size="small" @click="addEntry">
         <template #icon><n-icon :component="Plus" /></template>
-        添加行为指令
+        {{ t('actEditor.add') }}
       </n-button>
     </div>
-
-    <!-- JSON 源码模式 -->
     <template v-else>
-      <n-input
-        v-model:value="jsonText"
-        type="textarea"
-        :autosize="{ minRows: 4, maxRows: 10 }"
-        :status="parseError ? 'error' : undefined"
-        placeholder='{"bg":"school_road","bgm":"theme_sad","sound":"rain,wind"}'
-        class="ae-json"
-        @blur="onJsonBlur"
-      />
-      <n-text v-if="parseError" depth="3" type="error" style="font-size: var(--spark-fs-2xs); margin-top: 4px; display: block;">
-        JSON 格式有误，请检查后手动修复
-      </n-text>
+      <n-input v-model:value="jsonText" type="textarea" :autosize="{ minRows: 4, maxRows: 10 }"
+        :status="error ? 'error' : undefined" placeholder='{"bgm":"theme_sad","sound":"rain,wind"}'
+        @blur="applyJson" />
+      <n-text depth="3" class="ae-hint">{{ t('actEditor.jsonHint') }}</n-text>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, computed } from 'vue';
+import { ref, watch, computed, toRaw } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { NInput, NSelect, NButton, NIcon, NText, NTag } from 'naive-ui';
 import SparkSegment from '../share/SparkSegment.vue';
-import { Plus, X } from '@lucide/vue';
-import { storeToRefs } from 'pinia';
+import { Plus, Copy, ArrowUp, ArrowDown, X } from '@lucide/vue';
 import { useActionBindingStore } from '@/components/stores/actionBindingStore';
+import { newRequestId } from '@/utils/requestId';
+import type { ArcDialogueNode } from '@/services/arcParser';
+import { actionRows, collectActions, parseActionJson, type ActionRow, type ActionUpdate } from '@/services/dialogueActions';
 
-// 行为值类型（与解析器保持一致）
-type ActValue = string | string[];
-type ActDict = Record<string, ActValue>;
-
-const props = defineProps<{
-  modelValue: ActDict | null | undefined;
-}>();
-
-const emit = defineEmits<{
-  'update:modelValue': [val: ActDict | null];
-}>();
-
-// 条目结构（内部用扁平字符串，逗号分隔表示数组）
-interface ActEntry {
-  key: string;
-  value: string;
-}
-
-const entries = reactive<ActEntry[]>([]);
+const props = defineProps<{ node: ArcDialogueNode }>();
+const emit = defineEmits<{ change: [update: ActionUpdate] }>();
+const { t } = useI18n();
+const bindings = useActionBindingStore();
 const mode = ref<'visual' | 'json'>('visual');
+const modes = computed(() => [
+  { value: 'visual' as const, label: t('actEditor.visual') },
+  { value: 'json' as const, label: 'JSON' },
+]);
 const jsonText = ref('');
-const parseError = ref(false);
+const error = ref('');
+const entries = ref<(ActionRow & { id: number })[]>([]);
+let nextId = 0;
+let submitted: ActionUpdate | undefined;
 
-// ──────────────────────────────────────────
-// 从 actionBindingStore 动态读取行为类型预设
-// ──────────────────────────────────────────
-const actionBindingStore = useActionBindingStore();
-const { actionBindings } = storeToRefs(actionBindingStore);
+const keyOptions = computed(() => bindings.actionBindings.filter(b => b.act_name.trim()).map(b => ({
+  label: b.act_description ? `${b.act_name} — ${b.act_description}` : b.act_name,
+  value: b.act_name,
+})));
 
-/**
- * 下拉选项：从 store 中的 actionBindings 动态构建。
- * store 未加载时返回空数组，n-select 设置了 tag=true，
- * 用户仍可手动输入自定义 act_name 作为 fallback。
- */
-const keyOptions = computed(() => {
-  return actionBindings.value
-    .filter(b => b.act_name.trim())
-    .map(b => ({
-      label: b.act_description
-        ? `${b.act_name} — ${b.act_description}`
-        : b.act_name,
-      value: b.act_name,
-    }));
-});
+function getValuePlaceholder(key: string) {
+  const binding = bindings.actionBindingMap[key];
+  const args = Object.keys(binding?.act_args ?? {});
+  return args.length ? args.join(', ') : binding?.act_description || t('actEditor.args');
+}
 
-/**
- * 根据 act_name 在 store 中查找对应的参数提示。
- * 若绑定中有 act_args，则将 key 列表作为占位提示；否则回退到通用提示。
- */
-function getValuePlaceholder(key: string): string {
-  const binding = actionBindingStore.actionBindingMap[key];
-  if (binding?.act_args && Object.keys(binding.act_args).length > 0) {
-    return '参数：' + Object.keys(binding.act_args).join(', ');
+function reset() {
+  error.value = '';
+  entries.value = actionRows(props.node).map(row => ({ ...row, id: ++nextId }));
+  jsonText.value = JSON.stringify(props.node.act ?? {}, null, 2);
+}
+
+watch(() => [props.node, props.node.act, props.node.action_refs] as const, ([node, act, refs], previous) => {
+  // 自己提交的更新保留输入焦点和未归一化的逗号，切换节点与撤销时重新读取。
+  const own = previous?.[0] === node && submitted &&
+    toRaw(act) === submitted.act && toRaw(refs) === submitted.action_refs;
+  submitted = undefined;
+  if (!own) reset();
+}, { immediate: true });
+
+function publish(result: ReturnType<typeof collectActions>) {
+  if ('error' in result) {
+    error.value = result.error;
+    return false;
   }
-  if (binding?.act_description) {
-    return binding.act_description;
-  }
-  return '参数值（多个用逗号分隔）';
+  error.value = '';
+  submitted = result.update;
+  emit('change', result.update);
+  return true;
 }
 
-/**
- * 根据 act_name 获取行为描述提示文本（用于悬浮说明等扩展场景）。
- */
-function getKeyHint(key: string): string {
-  return actionBindingStore.actionBindingMap[key]?.act_description ?? '';
+function applyVisual() {
+  return publish(collectActions(entries.value));
 }
 
-// ──────────────────────────────────────────
-// 工具函数：ActDict ↔ entries
-// ──────────────────────────────────────────
-function dictToEntries(dict: ActDict | null | undefined): ActEntry[] {
-  if (!dict) return [];
-  return Object.entries(dict).map(([key, val]) => ({
-    key,
-    value: Array.isArray(val) ? val.join(', ') : String(val ?? ''),
-  }));
+function applyJson() {
+  if (mode.value !== 'json') return !error.value;
+  const result = parseActionJson(jsonText.value, props.node);
+  if ('error' in result) return publish(result);
+  entries.value = actionRows(result.update).map(row => ({ ...row, id: ++nextId }));
+  return publish(result);
 }
 
-function entriesToDict(list: ActEntry[]): ActDict | null {
-  const result: ActDict = {};
-  for (const { key, value } of list) {
-    if (!key.trim()) continue;
-    const trimmed = value.trim();
-    // 含逗号则转为数组（与解析器逻辑一致）
-    result[key.trim()] = trimmed.includes(',') ? trimmed.split(',').map(s => s.trim()).filter(Boolean) : trimmed;
-  }
-  return Object.keys(result).length > 0 ? result : null;
+function switchMode(next: 'visual' | 'json') {
+  if (mode.value === next) return;
+  if (next === 'json') {
+    const result = collectActions(entries.value);
+    if ('error' in result) return void publish(result);
+    jsonText.value = JSON.stringify(result.update.act ?? {}, null, 2);
+  } else if (!applyJson()) return;
+  mode.value = next;
 }
 
-function dictToJson(dict: ActDict | null | undefined): string {
-  if (!dict || Object.keys(dict).length === 0) return '';
-  // 将数组值还原为逗号字符串，方便阅读
-  const simplified: Record<string, string> = {};
-  for (const [k, v] of Object.entries(dict)) {
-    simplified[k] = Array.isArray(v) ? v.join(', ') : String(v ?? '');
-  }
-  return JSON.stringify(simplified, null, 2);
-}
-
-function jsonToDict(text: string): ActDict | null {
-  const trimmed = text.trim();
-  if (!trimmed || trimmed === '{}') return null;
-  const raw = JSON.parse(trimmed) as Record<string, unknown>;
-  const result: ActDict = {};
-  for (const [k, v] of Object.entries(raw)) {
-    if (typeof v === 'string') {
-      result[k] = v.includes(',') ? v.split(',').map(s => s.trim()).filter(Boolean) : v;
-    } else if (Array.isArray(v)) {
-      result[k] = v.map(String);
-    } else {
-      result[k] = String(v ?? '');
-    }
-  }
-  return Object.keys(result).length > 0 ? result : null;
-}
-
-// ──────────────────────────────────────────
-// 监听 props，同步到内部状态
-// ──────────────────────────────────────────
-watch(
-  () => props.modelValue,
-  (newVal) => {
-    // 重建 entries
-    entries.splice(0, entries.length, ...dictToEntries(newVal));
-    // 仅在 json 模式下同步 jsonText（避免抢占用户编辑中的内容）
-    if (mode.value === 'json') {
-      jsonText.value = dictToJson(newVal);
-    }
-    parseError.value = false;
-  },
-  { immediate: true }
-);
-
-// ──────────────────────────────────────────
-// 切换到 json 模式时同步当前 entries → jsonText
-// ──────────────────────────────────────────
-function switchToJson() {
-  jsonText.value = dictToJson(entriesToDict(entries));
-  mode.value = 'json';
-  parseError.value = false;
-}
-
-// ──────────────────────────────────────────
-// 操作
-// ──────────────────────────────────────────
 function addEntry() {
-  // 默认使用 store 中第一个 act_name，未加载时留空（用户可自行输入）
-  const defaultKey = actionBindings.value[0]?.act_name ?? '';
-  entries.push({ key: defaultKey, value: '' });
+  const key = keyOptions.value.find(option => !entries.value.some(row => row.key === option.value))?.value ?? '';
+  entries.value.push({ id: ++nextId, key, value: '' });
 }
 
-function removeEntry(idx: number) {
-  entries.splice(idx, 1);
-  emitChange();
+function move(index: number, step: number) {
+  const [row] = entries.value.splice(index, 1);
+  entries.value.splice(index + step, 0, row);
+  applyVisual();
 }
 
-function emitChange() {
-  emit('update:modelValue', entriesToDict(entries));
-}
-
-function onJsonBlur() {
-  try {
-    const dict = jsonToDict(jsonText.value);
-    parseError.value = false;
-    // 同步回 entries（方便切换回可视化时有数据）
-    entries.splice(0, entries.length, ...dictToEntries(dict));
-    emit('update:modelValue', dict);
-  } catch {
-    parseError.value = true;
-  }
-}
+const controls = computed(() => [
+  { name: 'up', icon: ArrowUp, label: t('actEditor.up'), disabled: (i: number) => i === 0,
+    run: (i: number) => move(i, -1) },
+  { name: 'down', icon: ArrowDown, label: t('actEditor.down'), disabled: (i: number) => i === entries.value.length - 1,
+    run: (i: number) => move(i, 1) },
+  { name: 'copy', icon: Copy, label: t('actEditor.copy'), disabled: () => false,
+    run: (i: number) => {
+      const row = entries.value[i];
+      entries.value.splice(i + 1, 0, { id: ++nextId, key: '', value: row.value,
+        refId: row.refId ? newRequestId() : undefined });
+      applyVisual();
+    } },
+  { name: 'remove', icon: X, label: t('actEditor.remove'), disabled: () => false,
+    run: (i: number) => { entries.value.splice(i, 1); applyVisual(); } },
+]);
 </script>
 
 <style scoped>
@@ -276,7 +159,12 @@ function onJsonBlur() {
   container-type: inline-size;
 }
 
+.ae-error { color: var(--n-error-color, #cf5050); margin: 0 0 8px; font-size: var(--spark-fs-xs); }
+.ae-toolbar { display: flex; align-items: center; gap: 5px; width: 100%; }
+.ae-order { opacity: .7; font-variant-numeric: tabular-nums; }
+.ae-spacer { flex: 1; }
 .ae-header {
+  justify-content: space-between;
   display: flex;
   align-items: center;
   margin-bottom: 10px;
@@ -317,30 +205,15 @@ function onJsonBlur() {
   min-width: 0;
 }
 
-.ae-colon {
-  color: var(--n-text-color-3, #aaa);
-  font-size: var(--spark-fs-base);
-  flex-shrink: 0;
-  font-weight: 600;
-}
-
 .ae-val {
   flex: 2 1 100px;
   min-width: 0;
 }
 
-/* 窄容器：key 独占一行，隐藏冒号，value + 删除按钮占一行 */
 @container (max-width: 320px) {
   .ae-key {
     flex: 1 1 100%;
   }
-  .ae-colon {
-    display: none;
-  }
 }
 
-.ae-json {
-  font-family: 'Consolas', 'Courier New', monospace;
-  font-size: var(--spark-fs-xs);
-}
 </style>

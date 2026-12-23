@@ -12,6 +12,12 @@
  * @returns {Array} 解析后的场景数组
  */
 export type ActValue = string | string[];
+
+export function showKey(key: string): string {
+  if (key === 'illustration_prompt') return 'img';
+  if (key === 'illustration_pending') return 'pending';
+  return key;
+}
 export type PresentationCue = {
   bg?: ActValue;
   sprite?: ActValue;
@@ -81,7 +87,7 @@ function leadingRef(tail: string, kind: RefKind) {
 }
 
 function writeRef(lines: string[], kind: RefKind, id?: string, indent = '') {
-  if (id) lines.push(`${indent}@ref ${kind} ${id}`);
+  if (typeof id === 'string' && id) lines.push(`${indent}@ref ${kind} ${id}`);
 }
 
 type ParserState = {
@@ -816,8 +822,7 @@ function serializeDialogues(dialogues: ArcDialogueNode[], chrMap: Record<string 
       for (let [key, value] of Object.entries(showPayload)) {
         if (value === undefined || value === null || value === '') continue;
         const ref = d.show_refs?.[key];
-        if (key === 'illustration_prompt') key = 'img';
-        if (key === 'illustration_pending') key = 'pending';
+        key = showKey(key);
         const valStr = Array.isArray(value) ? value.join(',') : value;
         lines.push(`${indentStr}@show ${key}:${valStr}`);
         writeRef(lines, 'show', ref, indentStr);

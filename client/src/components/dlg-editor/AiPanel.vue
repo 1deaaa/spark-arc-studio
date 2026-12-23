@@ -32,10 +32,7 @@
               {{ t('nodeEditor.actCount', { count: currentActCount }) }}
             </SparkTag>
           </div>
-          <ActEditor
-            :model-value="currentDialogueAct"
-            @update:model-value="onActChange"
-          />
+          <ActEditor v-if="currentDialogueNode" :node="currentDialogueNode" @change="sceneStore.updateCurrentDialogue" />
         </section>
 
         <section class="toolbox-module continuation-module">
@@ -414,7 +411,8 @@ import {
 } from '@/utils/presentationIllustrationPolicy';
 import type { CancelLoadingPayload } from '@/eventBus';
 import type { StoryCharacterDetail } from '@/services/aiContracts';
-import { formatSpeakerMarker, type ArcDialogueNode, type ArcScene, type PresentationCue } from '@/services/arcParser';
+import { formatSpeakerMarker, type ArcDialogueNode, type ArcScene } from '@/services/arcParser';
+import { updateCues, illustrationPromptChange, type EditablePresentationKey, type EditablePresentationValue, type CueChanges } from '@/services/dialogueCues';
 
 type PanelMode = 'single-node' | 'multi-node' | 'rewrite-scene' | 'bridge';
 
@@ -684,29 +682,9 @@ const criticTargetLabel = computed(() => {
 const canUsePresentationTools = computed(() => isScriptMode.value && !!projectStore.currentProject && !!sceneStore.currentScene);
 const canEditPresentation = computed(() => sceneStore.selectionType === 'dialogue' && !!currentDialogueNode.value && !isNovelMode.value);
 
-function isDialogueNode(node: unknown): node is ArcDialogueNode {
-  return !!node && typeof node === 'object' && 'id' in node && 'txt' in node;
-}
-
 const canEditActBinding = computed(() => sceneStore.selectionType === 'dialogue' && !isNovelMode.value && !!currentDialogueNode.value);
 
-const currentDialogueAct = computed(() => {
-  if (!isDialogueNode(sceneStore.currentNode) || sceneStore.selectionType !== 'dialogue') return null;
-  return sceneStore.currentNode.act ?? null;
-});
-
-const currentActCount = computed(() => {
-  if (!isDialogueNode(sceneStore.currentNode) || sceneStore.selectionType !== 'dialogue') return 0;
-  return Object.keys(sceneStore.currentNode.act || {}).length;
-});
-
-function onActChange(newAct: Record<string, any> | null) {
-  if (!isDialogueNode(sceneStore.currentNode) || sceneStore.selectionType !== 'dialogue') return;
-  sceneStore.updateCurrentDialogue({
-    act: newAct && Object.keys(newAct).length > 0 ? newAct : undefined
-  });
-  void sceneStore._saveStory?.();
-}
+const currentActCount = computed(() => Object.keys(currentDialogueNode.value?.act ?? {}).length);
 
 const currentDialogueNode = computed<ArcDialogueNode | null>(() => {
   if (sceneStore.selectionType !== 'dialogue') return null;
@@ -1067,26 +1045,14 @@ async function savePresentationBinding() {
   }
 }
 
-type EditablePresentationKey = 'bg' | 'sprite' | 'img' | 'pending' | 'illustration_prompt' | 'illustration' | 'illustration_pending' | 'characters';
-type EditablePresentationValue = string | string[] | null;
-
 function setNodePresentationValues(
   node: ArcDialogueNode | null,
-  values: Partial<Record<EditablePresentationKey, EditablePresentationValue>>,
+  values: CueChanges,
 ) {
   if (!node) return;
-  const nextPresentation: PresentationCue = { ...(node.presentation || {}) };
-  for (const [key, value] of Object.entries(values)) {
-    const isEmpty = value === null
-      || value === undefined
-      || value === ''
-      || (Array.isArray(value) && value.length === 0);
-    if (isEmpty) delete nextPresentation[key];
-    else nextPresentation[key] = value;
-  }
-  const presentation = Object.keys(nextPresentation).length > 0 ? nextPresentation : undefined;
-  if (node === currentDialogueNode.value) sceneStore.updateCurrentDialogue({ presentation });
-  else node.presentation = presentation;
+  const update = updateCues(node, values);
+  if (node === currentDialogueNode.value) sceneStore.updateCurrentDialogue(update);
+  else Object.assign(node, update);
 }
 
 function setNodePresentationValue(
@@ -1097,7 +1063,7 @@ function setNodePresentationValue(
   setNodePresentationValues(node, { [key]: value });
 }
 
-function setDialoguePresentationValues(values: Partial<Record<EditablePresentationKey, EditablePresentationValue>>) {
+function setDialoguePresentationValues(values: CueChanges) {
   setNodePresentationValues(currentDialogueNode.value, values);
   void savePresentationBinding();
 }
@@ -1312,19 +1278,7 @@ async function generateBackgroundByAI() {
 
 function saveIllustrationPromptForNode(node: ArcDialogueNode | null) {
   const prompt = illustrationPrompt.value.trim();
-  if (prompt) {
-    setNodePresentationValues(node, {
-      img: prompt,
-      pending: null,
-      illustration_prompt: null,
-      illustration_pending: null,
-    });
-  } else {
-    setNodePresentationValues(node, {
-      img: null,
-      illustration_prompt: null,
-    });
-  }
+  setNodePresentationValues(node, illustrationPromptChange(prompt));
   void savePresentationBinding();
 }
 
@@ -1433,12 +1387,7 @@ async function generateIllustrationConceptionForNode(
   }, signal);
   const prompt = String(result.prompt || '').trim();
   if (!prompt) throw new Error(t('nodeEditor.presentation.illustrationConceptionEmpty'));
-  setNodePresentationValues(node, {
-    img: prompt,
-    pending: null,
-    illustration_prompt: null,
-    illustration_pending: null,
-  });
+  setNodePresentationValues(node, illustrationPromptChange(prompt));
   await sceneStore._saveStory?.();
   return prompt;
 }
