@@ -3,8 +3,11 @@ import { buildCreativeCacheKey, loadCreativeCache } from '@/utils/creativeLocalC
 import type { ReplayCursor, ReplayRecord, ReplayStep } from './arcReplay';
 
 export const kinds = ['requires', 'learns', 'denied', 'unknown', 'exception'] as const;
+export const perspectives = ['belief', 'canon', 'player', 'narrator', 'hypothesis'] as const;
+export type Perspective = typeof perspectives[number];
 
 export type KnowledgeNote = {
+  perspective?: Perspective;
   address: number[];
   character: string;
   fact: string;
@@ -20,11 +23,14 @@ export function noteCache(identity: string, revision: string) {
 export function readNotes(identity: string, revision: string): KnowledgeNote[] {
   const saved = loadCreativeCache<KnowledgeNote[]>(noteCache(identity, revision));
   return Array.isArray(saved) ? saved.filter(note =>
-    note && kinds.includes(note.kind) && Array.isArray(note.address) && typeof note.character === 'string' &&
+    note && kinds.includes(note.kind) && perspectives.includes(note.perspective ?? 'belief') &&
+    Array.isArray(note.address) && typeof note.character === 'string' &&
     typeof note.fact === 'string' && typeof note.basis === 'string') : [];
 }
 
 export type Evidence = {
+  perspective?: Perspective;
+  first_step?: number | null;
   character: string;
   fact: string;
   result: 'valid' | 'conflict' | 'unknown' | 'exception';
@@ -32,6 +38,30 @@ export type Evidence = {
   basis: string;
   exception: string;
 };
+
+type Trail = {
+  known: boolean | null;
+  first_step: number | null;
+  evidence_step: number | null;
+  basis: string;
+  uses: number;
+  conflicts: number;
+  unknowns: number;
+};
+
+export type Impact = {
+  character: string;
+  fact: string;
+  perspective: Perspective;
+  group: 'conflict' | 'review' | 'unknown' | 'unchanged';
+  baseline: Trail | null;
+  current: Trail | null;
+  baseline_step: number | null;
+  current_step: number | null;
+  shared: boolean;
+};
+
+export type RouteSample = ReplayRecord & { notes: KnowledgeNote[] };
 
 type Variables = Record<string, string | number | boolean | null>;
 export type SandboxFrame = {
@@ -45,6 +75,7 @@ export type SandboxFrame = {
 };
 
 export type KnowledgePage = {
+  impacts?: Impact[] | null;
   revision: string;
   state: 'line' | 'end' | 'invalid' | 'stale';
   conflicts: number;
@@ -62,16 +93,11 @@ export function addressOf(cursor: ReplayCursor) {
 
 export function noteKey(note: KnowledgeNote) {
   const scope = ['requires', 'exception'].includes(note.kind) ? note.kind : 'change';
-  return JSON.stringify([note.address, note.character, note.fact, scope, note.prefix ?? []]);
-}
-
-export async function diagnoseKnowledge(project: string, path: string, recording: ReplayRecord,
-  notes: KnowledgeNote[], offset: number, signal: AbortSignal): Promise<KnowledgePage> {
-  return requestReplay(project, path, { ...recording, notes }, offset, 50, signal);
+  return JSON.stringify([note.address, note.perspective ?? 'belief', note.character, note.fact, scope, note.prefix ?? null]);
 }
 
 export async function requestReplay(project: string, path: string,
-  recording: ReplayRecord & { notes?: KnowledgeNote[]; sandbox?: { variables: unknown; events: string[]; played?: string[] } },
+  recording: ReplayRecord & { notes?: KnowledgeNote[]; baseline?: RouteSample; sandbox?: { variables: unknown; events: string[]; played?: string[] } },
   offset: number, limit: number, signal: AbortSignal): Promise<KnowledgePage> {
   const file = path.split('/').map(encodeURIComponent).join('/');
   const url = `/api/story-replay/${encodeURIComponent(project)}/${file}?offset=${offset}&limit=${limit}`;

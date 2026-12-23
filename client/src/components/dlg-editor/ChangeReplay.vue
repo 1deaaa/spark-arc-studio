@@ -22,7 +22,7 @@
           <template v-if="notes.length">
             <dt>{{ t('reviewDesk.baseNotes') }}</dt>
             <dd><span v-for="note in notes" :key="noteKey(note)">
-              {{ note.character }} · {{ note.fact }} · {{ t(`routeKnowledge.${note.kind}`) }}
+              {{ t(`routeFacts.${note.perspective ?? 'belief'}`) }} · {{ note.character }} · {{ note.fact }} · {{ t(`routeKnowledge.${note.kind}`) }}
               <small v-if="note.basis">{{ note.basis }}</small>
             </span></dd>
           </template>

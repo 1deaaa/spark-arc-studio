@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from story.arc_compatibility import inspect_arc
 from story.route_sandbox import Frame, Sandbox, SandboxInput
-from story.route_knowledge import Index, Knowledge, Note, Observation
+from story.route_knowledge import Index, Knowledge, Note, Observation, Impact, compare_knowledge
 
 
 class ReplayError(ValueError):
@@ -79,7 +79,7 @@ class Walker:
         return (self.scene, *(value for _, index, via in self.stack for value in (via, index) if value is not None))
 
 
-class Recording(BaseModel):
+class RouteSample(BaseModel):
     model_config = ConfigDict(extra="forbid")
     format: Literal["sparkarc.route.v1"]
     revision: str = Field(min_length=1, max_length=128)
@@ -95,6 +95,10 @@ class Recording(BaseModel):
         if any(count > 8 for count in counts.values()):
             raise ValueError("单句最多检查八个知情前提")
         return self
+
+
+class Recording(RouteSample):
+    baseline: RouteSample | None = Field(default=None, description="同版对照路线，独立重放标注和沙盒输入")
 
 
 class Stop(BaseModel):
@@ -118,24 +122,43 @@ class ReplayReport(BaseModel):
     next_offset: int | None = None
     paused_at: int | None = None
     pause: Frame | None = None
+    impacts: list[Impact] | None = None
 
 
 def replay(source: str, revision: str, recording: Recording, offset: int, limit: int) -> ReplayReport:
-    if recording.revision != revision:
+    baseline = recording.baseline
+    if recording.revision != revision or (baseline and baseline.revision != revision):
         return ReplayReport(revision=revision, state="stale", error="revision_mismatch")
     result = inspect_arc(source)
     issue = result.issue
     if issue:
         return ReplayReport(revision=revision, state="invalid", error=f"arc_{issue.code}:{issue.line}")
+    current = Knowledge(recording.notes)
+    report = _walk(result.scenes, recording, current, offset, limit)
+    if not baseline or report.state == "invalid" or report.pause:
+        return report
+    previous = Knowledge(baseline.notes)
+    reference = _walk(result.scenes, baseline, previous, 0, 0)
+    if reference.state == "invalid" or reference.pause:
+        return ReplayReport(revision=revision, state="invalid", error="baseline_incomplete")
+    common = 0
+    for first, second in zip(baseline.steps, recording.steps):
+        if first != second:
+            break
+        common += 1
+    report.impacts = compare_knowledge(previous, current, common)
+    return report
+
+
+def _walk(scenes: list[dict], recording: RouteSample, knowledge: Knowledge, offset: int, limit: int):
+    revision = recording.revision
     try:
-        scenes = result.scenes
         if recording.sandbox and any(not scene["dia"] for scene in scenes):
             return ReplayReport(revision=revision, state="invalid", error="empty_sandbox_scene")
         walker = Walker(scenes)
     except (ValueError, RecursionError):
         return ReplayReport(revision=revision, state="invalid", error="parse_failed")
     report = ReplayReport(revision=revision, state="line")
-    knowledge = Knowledge(recording.notes)
     sandbox = Sandbox(recording.sandbox) if recording.sandbox else None
     entering = True
     visits = defaultdict(int)

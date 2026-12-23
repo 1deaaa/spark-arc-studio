@@ -3,12 +3,20 @@
     <summary>{{ t('routeKnowledge.title') }} · {{ notes.length }}</summary>
     <n-space vertical>
       <n-text depth="3">{{ t('routeKnowledge.local') }}</n-text>
+      <n-space align="center">
+        <n-button size="small" :disabled="busy" @click="pin">{{ t(baseline ? 'routeFacts.replace' : 'routeFacts.pin') }}</n-button>
+        <template v-if="baseline">
+          <n-button text @click="unpin">{{ t('routeFacts.clear') }}</n-button>
+          <n-text depth="3">A · {{ t('routeFacts.steps', { n: baseline.steps.length }) }}</n-text>
+        </template>
+      </n-space>
+      <n-text v-if="baseline" depth="3">{{ t('routeFacts.hint') }}</n-text>
       <n-text v-if="!stored" type="warning">{{ t('fogHarbor.unavailable') }}</n-text>
       <details v-if="tracked.length">
         <summary>{{ t('routeKnowledge.tracked') }} · {{ tracked.length }}</summary>
         <p>{{ t('routeKnowledge.reviewTip') }}</p>
         <section v-for="{ issue, matching, candidate } in tracked" :key="JSON.stringify([issue.revision, issue.step, issue.evidence, issue.trace])">
-          <strong>{{ issue.evidence.character }} · {{ issue.evidence.fact }}</strong>
+          <strong>{{ t(`routeFacts.${issue.evidence.perspective ?? 'belief'}`) }} · {{ issue.evidence.character }} · {{ issue.evidence.fact }}</strong>
           <div :title="issue.revision">
             {{ issue.revision.slice(0, 10) }} · #{{ issue.step + 1 }} · {{ issue.evidence.basis }}
           </div>
@@ -40,24 +48,35 @@
         <n-input v-model:value="character" :placeholder="t('routeKnowledge.character')" :maxlength="64" />
         <n-input v-model:value="fact" :placeholder="t('routeKnowledge.fact')" :maxlength="128" />
         <n-select v-model:value="kind" :options="options" />
+        <n-select v-model:value="perspective" :options="perspectiveOptions" />
+        <n-checkbox v-if="kind !== 'exception'" v-model:checked="scoped">{{ t('routeFacts.scoped') }}</n-checkbox>
         <n-input v-model:value="basis" :placeholder="t('routeKnowledge.basis')" :maxlength="512" />
         <n-button :disabled="!character.trim() || !fact.trim() || (kind === 'exception' && !basis.trim())"
-          @click="add">{{ t('routeKnowledge.add') }}</n-button>
+          @click="add">{{ t(editing ? 'common.save' : 'routeKnowledge.add') }}</n-button>
+        <n-button v-if="editing" text @click="cancelEdit">{{ t('common.cancel') }}</n-button>
         <div v-for="note in here" :key="noteKey(note)">
-          {{ note.character }} · {{ note.fact }} · {{ t(`routeKnowledge.${note.kind}`) }} {{ note.basis }}
+          {{ t(`routeFacts.${note.perspective ?? 'belief'}`) }} · {{ note.character }} · {{ note.fact }} · {{ t(`routeKnowledge.${note.kind}`) }} {{ note.basis }}
+          <n-text v-if="note.prefix" depth="3">{{ t('routeFacts.scoped') }}</n-text>
+          <n-button size="tiny" @click="prefill(note, true)">{{ t('common.edit') }}</n-button>
           <n-button size="tiny" @click="change(notes.filter(item => item !== note))">{{ t('routeKnowledge.remove') }}</n-button>
         </div>
       </template>
-      <n-button :loading="busy" :disabled="!notes.length" @click="check(0)">{{ t('routeKnowledge.run') }}</n-button>
+      <n-button :loading="busy" :disabled="!notes.length && !baseline" @click="check(0)">{{ t(baseline ? 'routeFacts.compare' : 'routeKnowledge.run') }}</n-button>
       <n-text v-if="error" type="error">{{ t(error) }}</n-text>
       <template v-if="page">
+        <RouteImpacts v-if="page.impacts && baseline" :items="page.impacts" :baseline="baseline"
+          :steps="steps" @seek="emit('seek', $event)" />
         <n-text>{{ t('routeKnowledge.summary', { conflicts: page.conflicts, unknowns: page.unknowns }) }}</n-text>
         <n-text v-if="!findings.length" depth="3">{{ t('routeKnowledge.none') }}</n-text>
-        <div v-for="{ step, item } in findings" :key="JSON.stringify([step, item.character, item.fact])">
+        <div v-for="{ step, item } in findings" :key="JSON.stringify([step, item.perspective, item.character, item.fact])">
+          <n-text depth="3">{{ t(`routeFacts.${item.perspective ?? 'belief'}`) }}</n-text>
           <n-button text @click="emit('seek', step)">#{{ step + 1 }} · {{ item.character }} · {{ item.fact }}</n-button>
           <n-text :type="item.result === 'conflict' ? 'error' : 'default'">
             {{ t(`routeKnowledge.result_${item.result}`) }} {{ item.exception }}
           </n-text>
+          <n-button v-if="item.first_step != null" size="tiny" @click="emit('seek', item.first_step)">
+            {{ t('routeFacts.first') }} #{{ item.first_step + 1 }}
+          </n-button>
           <div v-if="item.evidence_step !== null">
             <n-button size="tiny" @click="emit('seek', item.evidence_step)">
               {{ t('routeKnowledge.source') }} #{{ item.evidence_step + 1 }}
@@ -79,11 +98,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NInput, NSelect, NSpace, NText } from 'naive-ui';
+import { NButton, NCheckbox, NInput, NSelect, NSpace, NText } from 'naive-ui';
+import RouteImpacts from './RouteImpacts.vue';
 import { useSceneStore } from '../stores/sceneStore';
 import type { ReplayCursor, ReplayStep } from '@/services/arcReplay';
 import { matchesReview, readReviews, resolutionFor, sameFinding, type Review } from '@/services/routeReview';
-import { type Evidence, addressOf, diagnoseKnowledge, kinds, noteCache, noteKey, readNotes, type KnowledgeNote, type KnowledgePage } from '@/services/routeKnowledge';
+import { type Evidence, addressOf, requestReplay, kinds, noteCache, noteKey, readNotes, perspectives, type Perspective, type RouteSample, type KnowledgeNote, type KnowledgePage } from '@/services/routeKnowledge';
 import { buildCreativeCacheKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
 
 const props = defineProps<{ retestedFrom?: string; trace?: string; revision: string; steps: ReplayStep[]; index: number; cursors: ReplayCursor[] }>();
@@ -94,6 +114,22 @@ const identity = store._currentStoryIdentity()!;
 const key = noteCache(identity.key, props.revision);
 const stored = ref(true);
 const notes = ref(readNotes(identity.key, props.revision));
+const pinKey = buildCreativeCacheKey('route-baseline', encodeURIComponent(identity.key), props.revision);
+const saved = loadCreativeCache<RouteSample>(pinKey);
+const baseline = ref<RouteSample | null>(saved?.revision === props.revision && Array.isArray(saved.steps) &&
+  Array.isArray(saved.notes) ? saved : null);
+
+function pin() {
+  invalidate();
+  baseline.value = { format: 'sparkarc.route.v1', revision: props.revision, steps: [...props.steps], notes: [...notes.value] };
+  if (!saveCreativeCache(pinKey, baseline.value)) error.value = 'fogHarbor.unavailable';
+}
+
+function unpin() {
+  invalidate();
+  baseline.value = null;
+  if (!saveCreativeCache(pinKey, null)) error.value = 'fogHarbor.unavailable';
+}
 const priorNotes = computed(() => props.retestedFrom && props.retestedFrom !== props.revision
   ? readNotes(identity.key, props.retestedFrom) : []);
 const candidates = computed(() => {
@@ -112,17 +148,31 @@ const candidates = computed(() => {
     return [{ step, note }];
   });
 });
-function prefill(note: KnowledgeNote) {
+const editing = ref('');
+function prefill(note: KnowledgeNote, edit = false) {
+  editing.value = edit ? noteKey(note) : '';
   character.value = note.character;
   fact.value = note.fact;
   kind.value = note.kind;
+  perspective.value = note.perspective ?? 'belief';
+  scoped.value = !!note.prefix;
   basis.value = note.basis;
+}
+
+function cancelEdit() {
+  editing.value = character.value = fact.value = basis.value = '';
+  kind.value = 'requires';
+  perspective.value = 'belief';
+  scoped.value = false;
 }
 
 const character = ref('');
 const fact = ref('');
 const basis = ref('');
 const kind = ref<KnowledgeNote['kind']>('requires');
+const perspective = ref<Perspective>('belief');
+const scoped = ref(false);
+const perspectiveOptions = computed(() => perspectives.map(value => ({ value, label: t(`routeFacts.${value}`) })));
 const options = computed(() => kinds.map(value => ({ value, label: t(`routeKnowledge.${value}`) })));
 const cursor = computed(() => props.cursors[props.index]);
 const here = computed(() => {
@@ -180,7 +230,10 @@ function invalidate() {
   busy.value = false;
 }
 watch(() => props.steps, invalidate);
-watch(() => props.index, () => { basis.value = ''; });
+watch([() => props.index, () => props.steps], () => {
+  if (editing.value) cancelEdit();
+  else basis.value = '';
+});
 onBeforeUnmount(invalidate);
 
 function change(next: KnowledgeNote[]) {
@@ -190,6 +243,7 @@ function change(next: KnowledgeNote[]) {
     return;
   }
   notes.value = next;
+  if (editing.value) cancelEdit();
   stored.value = saveCreativeCache(key, next);
 }
 
@@ -199,8 +253,13 @@ function add() {
     character: character.value.trim(), fact: fact.value.trim(), basis: basis.value.trim(),
     kind: kind.value, address: addressOf(cursor.value),
   };
-  if (note.kind === 'exception') note.prefix = props.steps.slice(0, props.index);
-  const retained = notes.value.filter(item => noteKey(item) !== noteKey(note));
+  if (perspective.value !== 'belief') note.perspective = perspective.value;
+  if (note.kind === 'exception' || scoped.value) note.prefix = props.steps.slice(0, props.index);
+  if (editing.value && editing.value !== noteKey(note) && notes.value.some(item => noteKey(item) === noteKey(note))) {
+    error.value = 'routeFacts.duplicate';
+    return;
+  }
+  const retained = notes.value.filter(item => noteKey(item) !== noteKey(note) && noteKey(item) !== editing.value);
   if (note.address.length > 128 || (note.kind === 'requires' && retained.filter(item =>
     item.kind === 'requires' && JSON.stringify(item.address) === JSON.stringify(note.address)).length >= 8)) {
     error.value = 'routeKnowledge.limit';
@@ -215,9 +274,10 @@ async function check(offset: number) {
   const { signal } = controller;
   busy.value = true;
   try {
-    const report = await diagnoseKnowledge(identity.projectName, identity.filePath, {
+    const report = await requestReplay(identity.projectName, identity.filePath, {
       format: 'sparkarc.route.v1', revision: props.revision, steps: props.steps,
-    }, notes.value, offset, signal);
+      notes: notes.value, baseline: baseline.value ?? undefined,
+    }, offset, 50, signal);
     if (signal.aborted) return;
     if (report.revision !== props.revision || report.state === 'invalid' || report.state === 'stale' ||
         report.stops.some(stop => !props.cursors[stop.step] ||

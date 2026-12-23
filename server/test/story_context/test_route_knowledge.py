@@ -59,6 +59,45 @@ def test_exception_scope_and_missing_basis():
         record(A, [{**exception, "basis": ""}])
 
 
+def test_compare_merge_deletion_and_scoped_override_are_independent():
+    scoped = {**RULE, "address": [1, 0], "kind": "learns", "prefix": A, "basis": "仅在拆信后"}
+    notes = NOTES + [scoped]
+    current = record(B, notes)
+    current.baseline = record(A, notes)
+    report = replay(SOURCE, "v1", current, 100, 1)
+    impact, = report.impacts
+    assert not report.stops and impact.group == "conflict"
+    assert (impact.baseline_step, impact.current_step) == (len(A), len(B))
+    assert impact.baseline.first_step == 4 and impact.baseline.evidence_step == len(A)
+    assert impact.current.known is False and impact.current.first_step is None
+    assert replay(SOURCE, "v1", record(A, notes), 0, 1).conflicts == 0
+
+    deleted = record(A, NOTES[1:])
+    deleted.baseline = record(A)
+    impact, = replay(SOURCE, "v1", deleted, 0, 1).impacts
+    assert impact.group == "unknown" and impact.current_step == len(A)
+    assert impact.baseline.first_step == 4 and impact.current.evidence_step is None
+    deleted.baseline.revision = "older"
+    result = replay(SOURCE, "v1", deleted, 0, 1)
+    assert result.state == "stale" and result.impacts is None
+
+
+def test_separate_perspectives_and_common_canon_require_shared_evidence():
+    notes = [{**RULE, "kind": "learns", "perspective": p, "address": [0, 0], "basis": p}
+             for p in ("canon", "player", "narrator", "hypothesis")]
+    notes += [NOTES[-1], {**NOTES[-1], "perspective": "player"}]
+    current = record(B, notes)
+    current.baseline = record(A, notes)
+    report = replay(SOURCE, "v1", current, 0, 20)
+    cards = {item.perspective: item for item in report.impacts}
+    assert [key for key, card in cards.items() if card.shared] == ["canon"]
+    assert cards["player"].group == "unchanged"
+    assert all(cards[p].group == "unknown" for p in ("belief", "narrator", "hypothesis"))
+    assert [o.result for o in report.stops[-1].observations] == ["unknown", "valid"]
+    current.baseline.steps = [99]
+    assert replay(SOURCE, "v1", current, 0, 20).error == "baseline_incomplete"
+
+
 def test_author_session_uses_same_analysis_without_editing(tmp_path, monkeypatch):
     monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
     folder = Path(ensure_project_stories_directory("7", "demo"))

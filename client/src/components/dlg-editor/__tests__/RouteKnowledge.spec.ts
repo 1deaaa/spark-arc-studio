@@ -35,6 +35,31 @@ async function annotate(revision = 'one') {
   return { view, click };
 }
 
+it('固定路线独立保留原标注，删除后的影响可以定位到当前路线', async () => {
+  const { view, click } = await annotate();
+  await click('routeFacts.pin');
+  await click('routeKnowledge.remove');
+  expect(send).not.toHaveBeenCalled();
+  send.mockResolvedValueOnce(Response.json({
+    revision: 'one', state: 'line', next_offset: null, conflicts: 0, unknowns: 1, stops: [],
+    impacts: [{
+      character: '南星', fact: '口令', perspective: 'belief', group: 'unknown', baseline_step: 1,
+      current_step: 1, shared: false,
+      baseline: { first_step: 0, evidence_step: 0, known: true, basis: '旧信', uses: 1 },
+      current: { first_step: null, evidence_step: null, known: null, basis: '', uses: 1 },
+    }],
+  }));
+  await click('routeFacts.compare');
+  await flushPromises();
+  const sent = JSON.parse(send.mock.calls[0][1].body);
+  expect(sent.notes).toEqual([]);
+  expect(sent.baseline.notes[0].fact).toBe('口令');
+  expect(view.text()).toContain('旧信');
+  await click('routeFacts.affected');
+  expect(view.emitted('seek')).toEqual([[1]]);
+  view.unmount();
+});
+
 it('显式检查后才发送标注，结果可定位证据且跨版本隔离', async () => {
   const { view, click } = await annotate();
   expect(send).not.toHaveBeenCalled();
