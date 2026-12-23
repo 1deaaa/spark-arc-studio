@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  indexPresentationAssets,
   resolveDialogueCharacterId,
   resolveDefaultCharacterSprite,
   selectDefaultCharacterSprite,
 } from '../playerPresentation';
 
 describe('播放器角色立绘解析', () => {
+  it('只接受唯一且类型相符的资源，标题相同不构成匹配', () => {
+    const night = { id: 'night', type: 'background', title: '夜' };
+    const sunset = { ...night, id: 'sunset' };
+    const resolve = indexPresentationAssets({ old: night, sunset });
+    expect(resolve('night', 'background')).toBe(night);
+    expect(resolve('old', 'background')).toBe(night);
+    expect(resolve('夜', 'background')).toBeUndefined();
+    expect(resolve('night', 'character_sprite')).toBeUndefined();
+    expect(indexPresentationAssets({ old: night, night: sunset })('night', 'background')).toBeUndefined();
+  });
   it('支持使用数字角色 ID 或角色名解析对白角色', () => {
     const charMap = { 0: '程遥', 1: '鹿野' };
 

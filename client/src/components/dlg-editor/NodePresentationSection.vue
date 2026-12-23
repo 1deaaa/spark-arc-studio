@@ -226,6 +226,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { indexPresentationAssets } from '@/utils/playerPresentation';
 import { NCollapse, NCollapseItem, NSelect, NInput, NButton, NIcon, NSpace, NText } from 'naive-ui';
 import SparkTag from '../share/SparkTag.vue';
 import { Eraser, ImagePlus, Images, Sparkles, Upload } from '@lucide/vue';
@@ -303,13 +304,14 @@ const manifestAssets = computed<Record<string, PresentationAsset>>(() => {
   return assets && typeof assets === 'object' ? assets : {};
 });
 
-const currentBackgroundAsset = computed(() => manifestAssets.value[currentBackgroundId.value] || null);
+const resolveAsset = computed(() => indexPresentationAssets(manifestAssets.value));
+const currentBackgroundAsset = computed(() => resolveAsset.value(currentBackgroundId.value, 'background'));
 const currentBackgroundPreviewUrl = computed(() => (
   currentBackgroundAsset.value ? presentationAssetUrl(currentBackgroundAsset.value) : ''
 ));
 
 const characterSpriteAssetOptions = computed(() => Object.values(manifestAssets.value)
-  .filter(asset => asset.type === 'character_sprite')
+  .filter(asset => asset && resolveAsset.value(asset.id, 'character_sprite') === asset)
   .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
   .map(asset => ({
     label: asset.title || asset.id,
@@ -317,7 +319,7 @@ const characterSpriteAssetOptions = computed(() => Object.values(manifestAssets.
   })));
 
 const backgroundAssetOptions = computed(() => Object.values(manifestAssets.value)
-  .filter(asset => asset.type === 'background' && asset.library === true)
+  .filter(asset => asset?.library === true && resolveAsset.value(asset.id, 'background') === asset)
   .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
   .map(asset => ({
     label: asset.title || asset.id,

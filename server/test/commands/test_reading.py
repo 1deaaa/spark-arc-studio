@@ -869,6 +869,51 @@ def test_link_preview_is_local_read_only_and_matches_mcp(api, capsys):
     assert before == {p.name: p.read_bytes() for p in root.iterdir() if p.is_file()}
 
 
+def test_asset_identity_in_object_preview(api):
+    from pathlib import Path
+    from core.utils import get_project_path
+    from story import presentation_manifest as pm
+    from story.arc_objects import preview_objects
+
+    root = Path(get_project_path("7", "demo"))
+    def upload():
+        return pm.upload_presentation_asset(user_id="7", project_name="demo", asset_type="background",
+                                            data=b"image", content_type="image/png", title="夜")
+
+    original = upload()
+    key = original["id"]
+    copy = upload()
+    assert copy["id"] != key
+    target = root / "stories" / "夜.arc"
+    target.write_text(f"# 入口\n[旁白]\n夜\n@show bg:{key}\n@show sprite:hide\n"
+                      f"@show illustration:{key}\n[旁白]\n晨\n@show bg:red", encoding="utf8")
+
+    def preview():
+        return preview_objects("7", "demo", path=target.name, unit_id=None, offset=0, limit=10)
+
+    report = preview()
+    assert report.asset_issues == 1 and report.first_asset_issue == 3
+    assert [item.asset.status if item.asset else None for item in report.items] == [
+        None, "id", None, "wrong_type", None]
+    moved = root / original["path"]
+    moved.rename(moved.with_name("夜.png"))
+    assert preview().items[1].asset.status == "unavailable"
+    _, manifest = pm.update_presentation_asset_metadata("7", "demo", key, {
+        "title": "新夜", "path": moved.with_name("夜.png").relative_to(root).as_posix()})
+    assert preview().items[1].asset.title == "新夜"
+    manifest["assets"]["old"] = manifest["assets"].pop(key)
+    pm.save_manifest_to_root(str(root), manifest)
+    assert preview().items[1].asset.status == "legacy"
+    manifest["assets"][key] = copy
+    pm.save_manifest_to_root(str(root), manifest)
+    assert preview().items[1].asset.status == "ambiguous"
+    del manifest["assets"][key], manifest["assets"]["old"]
+    pm.save_manifest_to_root(str(root), manifest)
+    assert preview().items[1].asset.status == "missing"
+    (root / pm.MANIFEST_FILENAME).write_text("{", encoding="utf8")
+    assert preview().items[1].asset.status == "invalid"
+
+
 def test_arc_objects_follow_edits_and_do_not_change_runtime(api, capsys):
     from pathlib import Path
 

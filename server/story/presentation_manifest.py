@@ -173,17 +173,23 @@ def _detect_image_type(data: bytes, content_type: Optional[str]) -> tuple[str, s
     raise PresentationAssetError("仅支持 PNG、JPEG 或 WebP 图片")
 
 
-def load_manifest_from_root(root: str) -> dict[str, Any]:
+def load_manifest_from_root(root: str, *, strict: bool = False) -> dict[str, Any]:
     """从项目或快照根目录读取 manifest。"""
     with _MANIFEST_LOCK:
         path = _manifest_path(root)
+        if strict and os.path.lexists(path) and (not os.path.isfile(path) or os.path.realpath(path) != os.path.abspath(path)):
+            raise PresentationAssetError("演出清单不可读")
         if not os.path.isfile(path):
             return empty_manifest()
         try:
             with open(path, "r", encoding="utf-8") as f:
-                data = json.load(f) or {}
+                data = json.load(f)
         except Exception:
+            if strict:
+                raise PresentationAssetError("演出清单不可读")
             return empty_manifest()
+        if strict and (not isinstance(data, dict) or not isinstance(data.get("assets", {}), dict)):
+            raise PresentationAssetError("演出资源清单格式错误")
         if not isinstance(data, dict):
             return empty_manifest()
         manifest = _merge_manifest_defaults(empty_manifest(), data)

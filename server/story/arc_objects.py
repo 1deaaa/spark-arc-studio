@@ -10,10 +10,12 @@ from core.text_revision import RevisionConflict, commit_text, read_text_source
 from story.arc_compatibility import inspect_arc
 from story.arc_parser import OPTION_TAG_PATTERN, iter_arc_objects
 from story.arc_references import summarize_links
+from story.presentation_audit import AssetCheck, audit_cues
 from story.work_inventory import read_inventory_source
 
 
 class ObjectPosition(BaseModel):
+    asset: AssetCheck | None = None
     kind: Literal["scene", "option", "action", "show"]
     line: int
     name: str
@@ -21,6 +23,8 @@ class ObjectPosition(BaseModel):
 
 
 class ObjectPage(BaseModel):
+    asset_issues: int
+    first_asset_issue: int | None
     unit_id: str | None
     revision: str
     total: int
@@ -58,10 +62,15 @@ def preview_objects(user_id: str, project: str, *, path: str | None, unit_id: st
     objects, blocked = _scan(snapshot)
     links = summarize_links(path, snapshot, 0, 0)
     matches = [item for item in objects if item.ref_id == ref_id] if ref_id else objects
+    checks = audit_cues(user_id, project, matches)
+    issues = [i for i, item in enumerate(matches)
+              if item.line in checks and checks[item.line].status not in ("id", "legacy")]
     return ObjectPage(
+        asset_issues=len(issues), first_asset_issue=issues[0] if issues else None,
         unit_id=unit, revision=snapshot.revision, total=len(objects), pending=sum(not o.ref_id for o in objects),
         ambiguous_jumps=links.ambiguous_jumps, missing_jumps=links.missing_jumps, blocked_line=blocked,
-        items=[ObjectPosition(**item._asdict()) for item in matches[offset:offset + limit]],
+        items=[ObjectPosition(kind=item.kind, name=item.name, ref_id=item.ref_id, line=item.line,
+                              asset=checks.get(item.line)) for item in matches[offset:offset + limit]],
         next_offset=offset + limit if offset + limit < len(matches) else None,
     )
 

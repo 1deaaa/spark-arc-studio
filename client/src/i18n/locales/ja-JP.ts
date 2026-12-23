@@ -286,6 +286,17 @@ const jaJP = {
     failed: '構造、接続、容量を確認してください。最大 256 シーンです。',
   },
   arcRefs: {
+    assetIssues: '素材の参照を {count} 件確認してください。',
+    locate: '最初の問題へ',
+    asset: {
+      id: 'ID 一致',
+      legacy: '旧 ID',
+      missing: '素材なし',
+      ambiguous: 'ID の競合',
+      wrong_type: '素材の種類が不一致',
+      unavailable: 'ファイルを利用できません',
+      invalid: '一覧を読み込めません',
+    },
     title: '脚本内の参照',
     count: '全 {total} 件、未設定 {pending} 件',
     hint: '参照をコピーしてエージェントに渡すと、改名や並べ替え後も追跡できます。保存済みの脚本全体に ID 行を追加し、既存の移動先は維持します。',

@@ -286,6 +286,17 @@ const koKR = {
     failed: '구조, 연결 및 크기를 확인하세요. 최대 256개 장면을 선택할 수 있습니다.',
   },
   arcRefs: {
+    assetIssues: '소재 참조 {count}개를 확인하세요.',
+    locate: '첫 문제로 이동',
+    asset: {
+      id: 'ID 일치',
+      legacy: '이전 ID',
+      missing: '소재 없음',
+      ambiguous: 'ID 충돌',
+      wrong_type: '소재 유형 불일치',
+      unavailable: '파일 사용 불가',
+      invalid: '목록 읽기 실패',
+    },
     title: '대본 참조',
     count: '전체 {total}개 · ID 없음 {pending}개',
     hint: '참조를 복사해 에이전트에 전달하면 이름이나 순서가 바뀌어도 찾을 수 있습니다. 저장된 대본 전체에 ID 줄을 추가하며 기존 이동 경로는 유지합니다.',

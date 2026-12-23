@@ -1,5 +1,20 @@
 import type { PresentationAsset } from '@/services/presentationService';
 
+/** 清单键和旧版 ID 都可定位。存在多条匹配时保留冲突，避免按排列顺序选错素材。 */
+export function indexPresentationAssets(assets: Record<string, PresentationAsset>) {
+  const index = new Map<string, PresentationAsset | null>();
+  for (const [key, asset] of Object.entries(assets)) {
+    if (!asset || typeof asset !== 'object') continue;
+    for (const id of new Set([key, normalizeText(asset.id)])) {
+      if (id) index.set(id, index.has(id) ? null : asset);
+    }
+  }
+  return (id: string, type: 'background' | 'character_sprite' | 'scene_illustration') => {
+    const asset = index.get(id);
+    return asset?.type === type ? asset : undefined;
+  };
+}
+
 export type PlayerDialogueSpeaker = {
   chr?: number | string | null;
   speaker?: string | null;

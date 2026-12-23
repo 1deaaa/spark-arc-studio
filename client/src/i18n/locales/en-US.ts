@@ -286,6 +286,17 @@ const enUS = {
     failed: 'Check structure, connection and size. Select up to 256 scenes.',
   },
   arcRefs: {
+    assetIssues: 'Check {count} asset references.',
+    locate: 'Go to first issue',
+    asset: {
+      id: 'ID match',
+      legacy: 'Legacy ID',
+      missing: 'Missing asset',
+      ambiguous: 'Conflicting IDs',
+      wrong_type: 'Wrong asset type',
+      unavailable: 'File unavailable',
+      invalid: 'Unreadable manifest',
+    },
     title: 'Script references',
     count: '{total} objects · {pending} missing IDs',
     hint: 'Copy a reference for your agent to follow across renames and reordering. Adding IDs inserts lines throughout the saved script and keeps existing jumps.',

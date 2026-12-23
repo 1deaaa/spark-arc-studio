@@ -100,6 +100,12 @@ python -m commands work objects --project 示例 --unit-id 稿件标识 --ref-id
 
 CLI 和 MCP 的 list_arc_objects 只读。items 给出当前名称、类型和行号。total 与 pending 始终统计整稿。blocked_line 非空时先检查该行。空结果不允许按同名猜测。跨页沿用 next_offset 并核对 revision。复制整份稿件后即使内部标识相同，稿件身份也不同。手动移动声明时一起移动标识，在同一稿件内复制片段时去掉副本的标识行，再从编辑器补齐。引用不改变 @next 的名称匹配规则。
 
+「稿内引用」可跳至第一处素材问题。work objects 和 list_arc_objects 同样核对显式的网页背景、立绘和插画。asset_issues 是当前筛选范围内的问题总数，first_asset_issue 为从零开始的首个问题偏移，可传给 --offset。items[].asset 给出原标识 reference、匹配到的标题 title 和状态 status。
+
+- id 表示清单键和 ID 一致，legacy 表示按唯一的旧键或内嵌 ID 定位。改标题不影响引用。
+- missing 表示无记录，ambiguous 表示多个记录争用同一标识，wrong_type 表示类型错误，unavailable 表示文件缺失、为空或路径不可用，invalid 表示清单无法读取。按行核对原素材，再在节点编辑器重新选择。不会根据同名标题自动替换。
+- 检查依据当前项目清单和本地文件状态，未解码图片。常见颜色和隐藏指令不作素材处理。自动立绘、动作参数和引擎侧资源不在此范围。剧本 revision 不涵盖素材变化，调整清单后请刷新。
+
 ## 核对场景引用
 
 ```text

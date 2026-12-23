@@ -17,6 +17,22 @@ vi.mock('naive-ui', () => ({
   NButton: 'button', NSpin: 'section', NEllipsis: 'span', NAlert: 'aside',
 }));
 
+it('从首页跳到有问题的素材引用，显示原始标识和核对结果', async () => {
+  const page = { total: 51, pending: 0, asset_issues: 1, first_asset_issue: 50, items: [] };
+  mocks.preview.mockResolvedValueOnce(page).mockResolvedValueOnce({ ...page, items: [
+    { kind: 'show', line: 101, name: 'bg', asset: { status: 'ambiguous', reference: 'night' } },
+  ] });
+  const view = mount(ArcObjectReferences);
+  await view.get('button').trigger('click');
+  await flushPromises();
+  await view.findAll('button').find(button => button.text().includes('arcRefs.locate'))!.trigger('click');
+  await flushPromises();
+  expect(mocks.preview).toHaveBeenLastCalledWith(expect.anything(), 50);
+  expect(view.text()).toContain('arcRefs.asset.ambiguous');
+  expect(view.text()).toContain('night');
+  view.unmount();
+});
+
 it('版本不一致不能补齐，保存期间换稿不重载旧稿', async () => {
   mocks.preview.mockResolvedValue({ unit_id: 'u', revision: 'r2', total: 1, pending: 1, items: [] });
   const view = mount(ArcObjectReferences);

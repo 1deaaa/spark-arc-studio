@@ -286,6 +286,17 @@ const zhCN = {
     failed: '请检查剧本结构、连接和容量，最多选 256 场。',
   },
   arcRefs: {
+    assetIssues: '有 {count} 处素材引用需要核对。',
+    locate: '定位第一处',
+    asset: {
+      id: 'ID 匹配',
+      legacy: '旧版标识',
+      missing: '未找到素材',
+      ambiguous: '标识冲突',
+      wrong_type: '素材类型不符',
+      unavailable: '文件不可用',
+      invalid: '清单不可读',
+    },
     title: '稿内引用',
     count: '共 {total} 处，待补 {pending} 处',
     hint: '复制引用交给 Agent，改名或调序后仍能定位。补齐会在整份已保存剧本中插入标识行，保留现有跳转。',

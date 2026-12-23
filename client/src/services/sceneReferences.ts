@@ -1,6 +1,8 @@
 import { fetchWithAuth } from './apiClient';
 
 export type ObjectPage = {
+  asset_issues: number;
+  first_asset_issue: number | null;
   unit_id: string | null;
   revision: string;
   total: number;
@@ -8,7 +10,17 @@ export type ObjectPage = {
   ambiguous_jumps: number;
   missing_jumps: number;
   blocked_line: number | null;
-  items: { kind: 'scene' | 'option' | 'action' | 'show'; name: string; line: number; ref_id: string | null }[];
+  items: {
+    kind: 'scene' | 'option' | 'action' | 'show';
+    name: string;
+    line: number;
+    ref_id: string | null;
+    asset?: {
+      status: 'id' | 'legacy' | 'missing' | 'ambiguous' | 'wrong_type' | 'unavailable' | 'invalid';
+      reference: string;
+      title: string | null;
+    } | null;
+  }[];
   next_offset: number | null;
 };
 

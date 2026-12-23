@@ -189,7 +189,7 @@ import ZhOnlyTag from '@/components/player/shared/ZhOnlyTag.vue';
 import BookNavButton from '@/components/player/shared/BookNavButton.vue';
 import type { NavItem } from '@/components/player/shared/SceneNavPanel.vue';
 import { addVisitedIndex, filterItemsByVisited, normalizeVisitedIndexes } from '@/utils/playerProgress';
-import { resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
+import { indexPresentationAssets, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
 import { ensureAppFontReadyForText, warmupAppFontInBackground } from '@/utils/fontWarmup';
 import { SPARKARC_GITHUB_URL } from '@/config';
 
@@ -389,15 +389,9 @@ function getManifestAssets(manifest: PresentationManifest | null): Record<string
   return assets && typeof assets === 'object' && !Array.isArray(assets) ? assets : {};
 }
 
-function getManifestAsset(assetId: string): PresentationAsset | undefined {
-  const assets = getManifestAssets(presentationManifest.value);
-  return assets[assetId] || Object.values(assets).find(asset => String(asset.id || '').trim() === assetId);
-}
+const resolveAsset = computed(() => indexPresentationAssets(getManifestAssets(presentationManifest.value)));
 
-function resolvePresentationAssetUrl(assetId: string): string {
-  const id = String(assetId || '').trim();
-  if (!id) return '';
-  const asset = getManifestAsset(id);
+function resolvePresentationAssetUrl(asset: PresentationAsset | undefined): string {
   if (!asset) return '';
   if (asset.url) return asset.url;
   if (!asset.path || !presentationAssetBaseUrl.value) return '';
@@ -433,12 +427,9 @@ function applyBackgroundValue(rawValue: unknown) {
     activeBackgroundUrl.value = '';
     return;
   }
-  const url = resolvePresentationAssetUrl(text);
-  if (url) {
-    activeIllustrationUrl.value = '';
-    activeBackgroundUrl.value = url;
-    stageBackgroundColor.value = null;
-  }
+  activeIllustrationUrl.value = '';
+  activeBackgroundUrl.value = resolvePresentationAssetUrl(resolveAsset.value(text, 'background'));
+  stageBackgroundColor.value = null;
 }
 
 function applyIllustrationValue(rawValue: unknown) {
@@ -452,8 +443,7 @@ function applyIllustrationValue(rawValue: unknown) {
     activeIllustrationUrl.value = '';
     return;
   }
-  const url = resolvePresentationAssetUrl(text);
-  if (url) activeIllustrationUrl.value = url;
+  activeIllustrationUrl.value = resolvePresentationAssetUrl(resolveAsset.value(text, 'scene_illustration'));
 }
 
 function applySpriteValue(rawValue: unknown) {
@@ -467,12 +457,12 @@ function applySpriteValue(rawValue: unknown) {
     resetPresentationSprite();
     return;
   }
-  const url = resolvePresentationAssetUrl(text);
+  const asset = resolveAsset.value(text, 'character_sprite');
+  const url = resolvePresentationAssetUrl(asset);
   if (!url) {
     resetPresentationSprite();
     return;
   }
-  const asset = getManifestAsset(text);
   activeSprite.value = {
     assetId: text,
     characterId: String(asset?.characterId || '').trim(),
@@ -495,7 +485,7 @@ function applyDefaultSpriteForDialogue(dialogue: StoryDialogue) {
     return;
   }
 
-  const url = resolvePresentationAssetUrl(resolved.id);
+  const url = resolvePresentationAssetUrl(resolveAsset.value(resolved.id, 'character_sprite'));
   if (!url) {
     resetPresentationSprite();
     return;
