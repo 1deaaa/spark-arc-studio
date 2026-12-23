@@ -372,6 +372,13 @@ const jaJP = {
     apply: '下書きで最新版を上書き',
   },
   fogHarbor: {
+    feedback: 'ルートの問題を報告',
+    reportPrivacy: '現在の下書きのルート判定を確認してダウンロードできます。自作の台詞は含まれず、自動送信もされません。',
+    downloadReport: '匿名化したレポートを保存 · Markdown',
+    privateLine: '自作の台詞（省略）',
+    expected: '期待値',
+    observed: '実際の結果',
+    reportNotes: 'ブラウザー名とバージョン、差異が出た訪問 ID、再読み込み後の再現性を追記してください。',
     checkRoutes: '分岐ごとの台詞と登場人物の知識',
     editions: '一つの台詞を三つの形で',
     scriptView: '分岐シナリオ',

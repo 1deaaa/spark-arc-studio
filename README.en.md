@@ -15,6 +15,8 @@ Offline demo recording in Chinese · [Still image](docs/project/media/fog-routes
 
 `cd client` → `npm ci` → `npm run build:demo` → `dist-demo/fog-harbor.html`
 
+Open **Report a route issue** in the editor to download a Markdown report without your dialogue. Match the visit ID to the [route tests](client/src/views/Player/__tests__/FogHarbor.spec.ts).
+
 **SparkArc Studio** is a **multi-agent autonomous creative pipeline**: it **compiles** sparks of inspiration into complete, runnable story worlds — novels and scripts, driving web performances and Unity engine performances.
 
 It connects the entire chain of **Inspiration — Lore — Beat — Outline — Writing — Validation — Publishing — Sharing — Performance**: you own the inspiration and the decisions, and the agent cluster turns them into deliverable story assets.

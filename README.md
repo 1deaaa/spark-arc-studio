@@ -15,6 +15,8 @@
 
 `cd client` → `npm ci` → `npm run build:demo` → `dist-demo/fog-harbor.html`
 
+编辑区展开「报告路线问题」，可下载不含自写对白的 Markdown，按访问编号找到[对应测试](client/src/views/Player/__tests__/FogHarbor.spec.ts)。
+
 **引火 AI 创作台（SparkArc Studio）** 是开源的叙事创作工作台。你可以写长篇小说、编排互动剧本、在网页上试玩，也可以通过 [Unity SDK](presenter/UnitySDK/README.md) 把剧情带进游戏。
 
 **一部作品，三种表达。** 我们希望作者积累的人物、世界观和素材能在小说、剧本与游戏间持续复用。当前提供原生多 Agent 创作、[CLI](docs/project/cli.zh-CN.md) 和 MCP 接入。试试[同一份故事在 Unity 与 Godot 运行的样例](presenter/Portable/README.md)。跨稿件同步与引擎能力范围见[路线图](docs/project/sparkarc-roadmap.zh-CN.md)和[验收记录](docs/project/roadmap-progress.zh-CN.md)。

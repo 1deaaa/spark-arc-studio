@@ -15,6 +15,9 @@ textarea { width: 100%; box-sizing: border-box; min-height: 78px; }
 .report, footer { border-top: 1px solid #bad7d737; padding-top: 14px; margin-top: 14px; }
 .report { display: grid; grid-template-columns: 7em minmax(0, 1fr) 6em minmax(7em, 9em); gap: 12px; align-items: center; }
 .report span { line-height: 1.55; }
+.feedback { margin-top: 18px; }
+.feedback summary, .feedback a { cursor: pointer; color: #f9dc9b; }
+.feedback pre { max-height: 16em; overflow: auto; padding: 12px; background: #0003; line-height: 1.7; }
 @media (max-width: 800px) {
   .report { grid-template-columns: minmax(0, 1fr) auto; }
   .report span { grid-row: 2; grid-column: 1 / -1; }

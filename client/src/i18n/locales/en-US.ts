@@ -372,6 +372,13 @@ const enUS = {
     apply: 'Replace server copy with draft',
   },
   fogHarbor: {
+    feedback: 'Report a route issue',
+    reportPrivacy: 'Preview and download the route checks for this draft. Custom dialogue is excluded. Nothing is uploaded.',
+    downloadReport: 'Download redacted report · Markdown',
+    privateLine: 'Custom line (omitted)',
+    expected: 'Expected',
+    observed: 'Observed',
+    reportNotes: 'Add your browser and version, the visit ID with the discrepancy, and whether it persists after reload.',
     checkRoutes: 'What characters know in each script branch',
     editions: 'One line, three uses',
     scriptView: 'Interactive script',

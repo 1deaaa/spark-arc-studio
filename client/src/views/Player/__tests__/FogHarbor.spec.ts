@@ -7,10 +7,32 @@ import { exercise, storageKey, readCopy, revision, examine, inspectTrace, traceR
 import routes from '@/examples/fog-harbor/routes.json';
 import FogHarbor from '../FogHarbor.vue';
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key, locale: { value: 'zh-CN' } }) }));
 
 const open = () => mount(FogHarbor, { global: { stubs: { RouterLink: true } } });
 afterEach(() => localStorage.removeItem(storageKey));
+
+it('公开问题报告只包含预期与实际路线，不分享私人台词', async () => {
+  const view = open();
+  await view.get('header button').trigger('click');
+  const report = () => {
+    const uri = view.get('a[download="fog-harbor-report.md"]').attributes('href') ?? '';
+    expect(uri).toMatch(/^data:text\/markdown;charset=utf-8,/);
+    return decodeURIComponent(uri.slice(uri.indexOf(',') + 1));
+  };
+  await view.get('textarea').setValue(exercise.replacement);
+  const lines = report().split('\n');
+  const second = lines.find(line => line.includes('fog.password/B2/2'));
+  expect(second).toContain('再看一眼船票');
+  expect(second).toContain('fogHarbor.conflict | fogHarbor.conflict');
+  expect(lines.find(line => line.includes('fog.password/A/1'))).toContain('fogHarbor.valid | fogHarbor.valid');
+  await view.get('textarea').setValue('我的私人草稿 | 不能分享');
+  expect(report()).not.toContain('私人草稿');
+  expect(report()).toContain('fogHarbor.unknown | fogHarbor.unknown');
+  expect(report()).toContain('FogHarbor.spec.ts');
+  expect(report()).toBe(view.get('pre').text());
+  view.unmount();
+});
 
 it('修改副本后按路线显示证据，重开保持位置，重置不改原作', async () => {
   const view = open();
@@ -120,7 +142,10 @@ it('小说、互动路线与游戏导出共用一句对白，操作不会保存�
   });
   expect(localStorage.getItem(storageKey)).toBeNull();
   await view.get('textarea').setValue('台词\n@next 结局');
-  expect(view.find('a[download]').exists()).toBe(false);
+  // 非法改句不可导出为小说或剧本，公开报告也不得带出输入内容。
+  const downloads = view.findAll('a[download]');
+  expect(downloads.map(link => link.attributes('download'))).toEqual(['fog-harbor-report.md']);
+  expect(decodeURIComponent(downloads[0].attributes('href') ?? '')).not.toContain('@next 结局');
   view.unmount();
 });
 

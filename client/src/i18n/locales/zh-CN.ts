@@ -372,6 +372,13 @@ const zhCN = {
     apply: '用草稿覆盖当前稿',
   },
   fogHarbor: {
+    feedback: '报告路线问题',
+    reportPrivacy: '预览并下载当前草稿的路线检查结果。报告不含自写对白，不会自动上传。',
+    downloadReport: '下载脱敏报告 · Markdown',
+    privateLine: '自写对白（已省略）',
+    expected: '预期',
+    observed: '实际',
+    reportNotes: '请补充浏览器与版本、出现差异的访问编号、刷新后能否复现。',
     checkRoutes: '同一句在互动剧本里的知情检查',
     editions: '同一句对白，三种用法',
     scriptView: '互动剧本',

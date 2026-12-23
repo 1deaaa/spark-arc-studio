@@ -372,6 +372,13 @@ const koKR = {
     apply: '초안으로 서버 파일 덮어쓰기',
   },
   fogHarbor: {
+    feedback: '경로 문제 신고',
+    reportPrivacy: '현재 초안의 경로 검사 결과를 확인하고 내려받으세요. 직접 쓴 대사는 제외되며 자동으로 업로드되지 않습니다.',
+    downloadReport: '익명화된 보고서 다운로드 · Markdown',
+    privateLine: '직접 쓴 대사(생략)',
+    expected: '예상',
+    observed: '실제',
+    reportNotes: '브라우저 이름과 버전, 차이가 발생한 방문 ID, 새로고침 후 재현 여부를 추가하세요.',
     checkRoutes: '분기별 등장인물의 정보 확인',
     editions: '대사 하나를 세 가지 방식으로',
     scriptView: '분기형 대본',

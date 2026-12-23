@@ -8,7 +8,7 @@ import FogHarborTrace from './FogHarborTrace.vue';
 import FogHarborStage from './FogHarborStage.vue';
 import routes from '@/examples/fog-harbor/routes.json';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const canSave = ref(true);
 function load() {
   try { return readCopy(localStorage.getItem(storageKey)); }
@@ -29,8 +29,35 @@ const reports = computed(() => visits.map(route => {
   const prefix = traceRoute(route.choices, route.visit);
   const walked = prefix && follow(prefix);
   const check = examine(walked?.choices ?? [], draft.value.trim());
-  return { ...route, ...check, prefix, result: walked ? check.result : 'unknown' };
+  const observedChoices = walked?.choices ?? [];
+  return { ...route, ...check, prefix, observedChoices, result: walked ? check.result : 'unknown' };
 }));
+// 公开报告只组装样例路线与判定，不序列化编辑器副本、个人台词或浏览器环境。
+const reportText = computed(() => {
+  const text = draft.value.trim();
+  const original = text === exercise.original;
+  const preset = text === exercise.replacement;
+  const variant = original ? t('fogHarbor.restore') : preset ? t('fogHarbor.exercise') : t('fogHarbor.privateLine');
+  const rows = reports.value.map(row => {
+    const expected = original ? 'valid' : !preset ? 'unknown' : row.expected.nanxing ? 'valid' : 'conflict';
+    const actual = row.prefix ? t(`fogHarbor.${row.result}`) : t('fogHarbor.error');
+    return [
+      [exercise.rule, row.id, row.visit].join('/'),
+      row.observedChoices.join(' → ') || '—',
+      t(`fogHarbor.${expected}`), actual,
+    ].map(value => value.replaceAll('|', '\\|')).join(' | ');
+  });
+  return [
+    '# SparkArc · ' + revision + ' · ' + locale.value,
+    '', t('fogHarbor.edit') + ' → ' + variant,
+    '', '| ID | ' + t('fogHarbor.route') + ' | ' + t('fogHarbor.expected') + ' | ' + t('fogHarbor.observed') + ' |',
+    '| --- | --- | --- | --- |', ...rows.map(row => '| ' + row + ' |'),
+    '', t('fogHarbor.reportNotes'), '',
+    '- `client/src/views/Player/__tests__/FogHarbor.spec.ts`',
+    '- `server/test/commands/test_bench.py`',
+    '- `cd client` → `npm test -- FogHarbor arcReplay`',
+  ].join('\n');
+});
 watch([steps, line], () => {
   copied.value = false;
   fallback.value = '';
@@ -92,6 +119,14 @@ async function copy() {
         <button @click="reset">{{ t('fogHarbor.reset') }}</button>
       </div>
       <small>{{ t(canSave ? 'fogHarbor.local' : 'fogHarbor.unavailable') }}</small>
+      <details class="feedback">
+        <summary>{{ t('fogHarbor.feedback') }}</summary>
+        <p>{{ t('fogHarbor.reportPrivacy') }}</p>
+        <pre>{{ reportText }}</pre>
+        <a download="fog-harbor-report.md" :href="'data:text/markdown;charset=utf-8,' + encodeURIComponent(reportText)">
+          {{ t('fogHarbor.downloadReport') }}
+        </a>
+      </details>
     </section>
     <FogHarborStage v-else v-model:steps="steps" @advance="advance">
       <template #default="{ position }">{{ isExercise(position) ? line : position.node.txt }}</template>

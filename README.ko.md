@@ -15,6 +15,8 @@
 
 `cd client` → `npm ci` → `npm run build:demo` → `dist-demo/fog-harbor.html`
 
+편집 화면에서 **경로 문제 신고**를 열면 직접 쓴 대사를 제외한 Markdown 보고서를 내려받을 수 있습니다. 방문 ID로 [경로 테스트](client/src/views/Player/__tests__/FogHarbor.spec.ts)를 확인하세요.
+
 **SparkArc Studio**는 **다중 Agent 자율형 크리에이티브 파이프라인**입니다. 영감의 불꽃을 완성된 동작하는 이야기 세계로 **컴파일**합니다——소설과 각본을 창작하고, WEB 공연 / Unity 엔진 공연을 구동합니다.
 
 이것은 **영감 → 설정 → 템포(비트) → 프로트 대강(아웃라인) → 집필 → 검증 → 배포 → 공유 → 연출**에 이르는 전 라이프사이클을 관통합니다. 영감과 의사결정은 당신이 맡고, Agent 클러스터가 그것을 완성된 작품 자산으로 만들어 냅니다.
