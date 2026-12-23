@@ -3,6 +3,7 @@ import type { NovelHit } from './novelSearch';
 import type { ExcerptBranch } from './excerptScene';
 
 export interface ExcerptScript {
+  locked_lines?: number[];
   speaker: string;
   text: string;
   fork: boolean;
@@ -13,6 +14,8 @@ export interface SavedExcerpt extends ExcerptScript {
   id: string;
   version: number;
   hit: NovelHit;
+  line_sources?: Record<number, NovelHit>;
+  previous_sources?: Record<number, NovelHit>;
   previous?: { hit: NovelHit; text: string } | null;
 }
 
@@ -29,11 +32,13 @@ export async function listExcerpts(project: string, signal: AbortSignal): Promis
 }
 
 export async function putExcerpt(project: string, id: string, version: number, script: ExcerptScript,
-  anchor?: Anchor): Promise<SavedExcerpt> {
-  return writeExcerpt(project, id, { ...script, version, anchor });
+  anchor?: Anchor, detach = false): Promise<SavedExcerpt> {
+  return writeExcerpt(project, id, { ...script, version, anchor, ...(detach && { detach_lines: true }) });
 }
 
-export type Review = { action: 'review'; anchor: Anchor; text: string } | { action: 'undo' };
+export type LinePair = { source: number; target: number };
+export type Review = { action: 'review'; anchor: Anchor; text: string; detach_lines?: boolean }
+  | { action: 'lines'; anchor: Anchor; pairs: LinePair[] } | { action: 'undo' };
 
 export async function reviewExcerpt(project: string, item: SavedExcerpt, review: Review) {
   return writeExcerpt(project, item.id, { ...review, version: item.version });

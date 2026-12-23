@@ -221,3 +221,44 @@ def test_story_moment_survives_old_clients_and_requires_explicit_clear(author):
     assert client.put(url, json={**data, "version": 1, "moment": None}).status_code == 409
     assert client.put(url, json={**data, "version": 2, "moment": None}).json()["moment"] is None
     assert client.put(url, json={**data, "version": 3, "moment": {"order": 1.5}}).status_code == 422
+
+def test_line_review_updates_only_chosen_lines_and_tracks_sources(author):
+    client, _, note, chapter = author
+    uri = f"/api/manuscript/demo/excerpts/{uuid4()}"
+    script = dict(version=0, anchor=note["anchor"], speaker="阿青", text="塔\r\n\r\n塔\r\n别走", fork=True,
+                  branches=[dict(label="走", outcome="日出"), dict(label="留", outcome="月落")])
+    first = client.put(uri, json=script).json()
+    anchor = dict(note["anchor"], offset=0, matched="雨\n🌧灯塔")
+    pairs = [dict(source=1, target=2), dict(source=0, target=3)]
+    patch = dict(version=1, action="lines", anchor=anchor, pairs=pairs)
+    assert client.put(uri, json=dict(patch, pairs=pairs * 2)).status_code == 422
+    new = client.put(uri, json=patch).json()
+    assert new["hit"] == first["hit"] and new["branches"] == script["branches"]
+    assert new["text"] == "塔\r\n\r\n🌧灯塔\r\n雨"
+    assert new["line_sources"]["2"]["offset"] == 2
+    assert new["line_sources"]["3"]["matched"] == "雨"
+    assert client.put(uri, json=dict(patch, version=2)).json() == new
+    manual = dict(script, anchor=None, version=2, text="手改")
+    assert client.put(uri, json=manual).status_code == 422
+    assert client.put(uri, json=dict(manual, detach_lines=True)).json()["line_sources"] == {}
+    restored = client.put(uri, json=dict(action="undo", version=3)).json()
+    assert restored["line_sources"] == new["line_sources"] and restored["text"] == new["text"]
+    chapter.write_text("灯灭了", encoding="utf8")
+    assert client.put(uri, json=dict(patch, version=4)).status_code == 409
+    assert client.get("/api/manuscript/demo/excerpts").json()["items"] == [restored]
+
+def test_line_locks_survive_legacy_writes_and_protect_whole_review(author):
+    client, _, note, _ = author
+    uri = f"/api/manuscript/demo/excerpts/{uuid4()}"
+    script = dict(version=0, anchor=note["anchor"], speaker="阿青", text="塔\n塔", fork=True,
+                  branches=[dict(label="走", outcome="日出"), dict(label="留", outcome="月落")])
+    assert client.put(uri, json=dict(script, locked_lines=[0])).status_code == 200
+    old_client = dict(script, version=1, anchor=None, speaker="青")
+    assert client.put(uri, json=old_client).json()["locked_lines"] == [0]
+    request = dict(action="lines", version=2, anchor=note["anchor"])
+    assert client.put(uri, json=dict(request, pairs=[dict(source=0, target=0)])).status_code == 422
+    assert client.put(uri, json=dict(request, pairs=[dict(source=0, target=1)])).json()["text"] == "塔\n灯塔"
+    assert client.put(uri, json=dict(action="undo", version=3)).status_code == 422
+    assert client.put(uri, json=dict(old_client, version=3, locked_lines=[], detach_lines=True)).status_code == 422
+    unlocked = client.put(uri, json=dict(old_client, version=3, locked_lines=[], text="塔\n灯塔")).json()
+    assert unlocked["locked_lines"] == [] and unlocked["line_sources"]["1"]["matched"] == "灯塔"

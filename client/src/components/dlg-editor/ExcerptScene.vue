@@ -30,18 +30,37 @@
             {{ t('excerpt.stale') }}
           </b>
         </small>
-        <button v-if="saved" :disabled="busy || changed" @click="returnToSource">
+        <button v-if="saved" :disabled="busy || changed" @click="returnToSource()">
           {{ t('excerpt.returnToSource') }}
         </button>
-        <button v-if="saved && passageReference(saved.hit)" :disabled="busy" @click="copySource">
+        <button v-if="reference" :disabled="busy" @click="copySource(saved?.hit)">
           {{ t('excerpt.copySource') }}
         </button>
-        <button v-if="saved?.previous" :disabled="busy || changed" @click="reviewPrevious">
+        <button v-if="saved?.previous" :disabled="busy || changed || !!saved.locked_lines?.length" @click="reviewPrevious">
           {{ t('excerpt.previous') }}
         </button>
+        <details v-if="links.length">
+          <summary>{{ t('excerpt.links') }} · {{ links.length }}</summary>
+          <div v-for="([row, hit]) in links" :key="row" class="source-row">
+            <button :disabled="busy || changed" class="source-link"
+              @click="returnToSource(hit)">#{{ Number(row) + 1 }} · {{ hit.display_path }} · {{ hit.matched }}</button>
+            <button v-if="passageReference(hit)" :disabled="busy || changed" @click="copySource(hit)">
+              {{ t('excerpt.copySource') }}
+            </button>
+          </div>
+        </details>
         <details><summary>{{ t('excerpt.source') }}</summary><blockquote>{{ source }}</blockquote></details>
         <label>{{ t('excerpt.speaker') }}<input v-model="speaker" :placeholder="t('excerpt.narrator')" /></label>
-        <label>{{ t('excerpt.dialogue') }}<textarea v-model="text" rows="3" /></label>
+        <label>{{ t('excerpt.dialogue') }}<textarea v-model="text" rows="3" :readonly="lockText" /></label>
+        <details v-if="rows.length" class="locks">
+          <summary>{{ t('excerpt.lockLines') }} · {{ locked.length }}</summary>
+          <label v-for="row in rows" :key="row.id" class="toggle">
+            <input v-model="locked" type="checkbox" :value="row.id"
+              :disabled="busy || (locked.length >= 128 && !locked.includes(row.id))" />
+            <span>{{ row.id + 1 }} · {{ row.text }}</span>
+          </label>
+        </details>
+        <small v-if="lockText">{{ t('excerpt.lockHint') }}</small>
         <label class="toggle"><input type="checkbox" v-model="fork" />{{ t('excerpt.fork') }}</label>
         <template v-if="fork">
           <div v-for="(branch, i) in branches" :key="i" class="branch">
@@ -56,6 +75,7 @@
         <label v-if="reference" class="toggle">
           <input type="checkbox" v-model="attachSource" />{{ t('excerpt.attachSource') }}
         </label>
+        <small v-if="links.length">{{ t('excerpt.mixed') }}</small>
         <button :disabled="!draft" @click="download">{{ t('excerpt.download') }}</button>
       </section>
     </div>
@@ -103,7 +123,11 @@ let requestId = '';
 let controller: AbortController | undefined;
 const baseline = ref('');
 let sourceRevision = '';
+const locked = ref<number[]>([]);
+const rows = computed(() => text.value.split(/\r?\n/).flatMap((line, id) => line.trim() ? [{ id, text: line }] : []));
+const lockText = computed(() => !!locked.value.length || !!saved.value?.locked_lines?.length);
 const script = computed(() => ({
+  locked_lines: [...locked.value].sort((a, b) => a - b),
   speaker: speaker.value, text: text.value, fork: fork.value, branches: branches.value,
 }));
 const changed = computed(() => !!source.value && JSON.stringify(script.value) !== baseline.value);
@@ -204,6 +228,7 @@ function load(item: SavedExcerpt) {
   source.value = item.hit.matched;
   text.value = item.text;
   speaker.value = item.speaker;
+  locked.value = [...(item.locked_lines ?? [])];
   fork.value = item.fork;
   branches.value = item.branches.map(b => ({ ...b }));
   baseline.value = JSON.stringify(script.value);
@@ -222,6 +247,8 @@ async function save() {
   const path = scene.currentFilePath;
   if (!project || !path || busy.value) return;
   const previous = saved.value;
+  const detach = !!links.value.length && previous?.text !== text.value;
+  if (detach && !window.confirm(t('excerpt.detach'))) return;
   const revision = scene.savedStoryRevision();
   if (!previous && !sourceRevision && pendingBody === scene.scriptData && revision) {
     sourceRevision = revision;
@@ -237,7 +264,7 @@ async function save() {
   const snapshot = JSON.stringify(script.value);
   try {
     saved.value = await putExcerpt(project, previous?.id ?? requestId, previous?.version ?? 0, script.value,
-      previous ? undefined : { path, revision, offset: offset.value, matched: source.value });
+      previous ? undefined : { path, revision, offset: offset.value, matched: source.value }, detach);
     baseline.value = snapshot;
     status.value = 'excerpt.saved';
   } catch (error) {
@@ -277,6 +304,7 @@ function open() {
     status.value = '';
     source.value = text.value = selection.value;
     speaker.value = '';
+    locked.value = [];
     fork.value = false;
     branches.value = [
       { label: t('excerpt.a'), outcome: t('excerpt.replyA') },
@@ -288,8 +316,8 @@ function open() {
   present();
 }
 
-async function copySource() {
-  const reference = saved.value && passageReference(saved.value.hit);
+async function copySource(hit?: NovelHit) {
+  const reference = hit && passageReference(hit);
   if (!reference) return;
   try {
     await navigator.clipboard.writeText(JSON.stringify(reference));
@@ -299,11 +327,11 @@ async function copySource() {
   }
 }
 
-function returnToSource() {
+function returnToSource(hit?: NovelHit) {
   if (!saved.value || busy.value || changed.value) return;
   top = range = undefined;
   dialog.value?.close();
-  emit('source', saved.value.hit);
+  emit('source', hit ?? saved.value.hit);
 }
 
 function restore() {
@@ -317,7 +345,8 @@ function restore() {
   }
 }
 
-const reference = computed(() => saved.value && passageReference(saved.value.hit));
+const links = computed(() => Object.entries(saved.value?.line_sources ?? {}));
+const reference = computed(() => saved.value && !links.value.length ? passageReference(saved.value.hit) : null);
 const attachSource = ref(false);
 watch(reference, () => { attachSource.value = false; });
 const draft = computed(() => compileExcerpt(t('excerpt.scene'), speaker.value, text.value, fork.value ? branches.value : [],
@@ -353,12 +382,17 @@ h2 { font: bold 18px serif; margin: 0; }
 .script { display: flex; flex-direction: column; min-width: 0; gap: 12px; padding: clamp(16px, 3vw, 36px); overflow-wrap: anywhere;
   box-sizing: border-box; max-height: 72dvh; overflow: auto; }
 summary, .toggle { cursor: pointer; }
+.locks { max-height: 26dvh; overflow: auto; }
+.locks .toggle { margin-top: 8px; align-items: baseline; }
+textarea:read-only { opacity: .75; }
 blockquote { margin: 8px 0; white-space: pre-wrap; }
 label, .branch { display: grid; gap: 6px; }
 input:not([type=checkbox]), textarea { background: white; border: 1px solid #bbcbd4; border-radius: 5px; padding: 8px; min-width: 0; resize: vertical; }
 .toggle { display: flex; align-items: center; }
 .branch { grid-template-columns: auto 1fr; align-items: center; }
 .branch textarea { grid-column: 2; }
+.source-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
+.script .source-link { background: #e2f2ef; color: #174c48; width: 100%; margin: 6px 0; justify-content: start; text-align: left; }
 small { color: #486478; }
 @media (max-width: 680px) {
   .spread { display: block; }

@@ -1,49 +1,59 @@
 <template>
   <section class="review">
-    <div class="compare">
-      <article>
-        <strong>{{ t('excerpt.source') }}</strong>
-        <small>{{ item.hit.display_path }} · {{ item.hit.line }}</small>
-        <p>{{ item.hit.matched }}</p>
-      </article>
-      <article>
-        <strong>{{ t(anchor ? 'excerpt.selected' : 'excerpt.previous') }}</strong>
-        <small>{{ anchor?.path ?? item.previous?.hit.display_path }}</small>
-        <p>{{ anchor?.matched ?? item.previous?.hit.matched }}</p>
-      </article>
-      <article>
-        <strong>{{ t('excerpt.current') }}</strong>
-        <small>{{ item.speaker || t('excerpt.narrator') }} · v{{ item.version }}</small>
-        <p>{{ item.text }}</p>
-      </article>
-    </div>
     <div v-if="anchor" class="actions">
-      <button @click="result = item.text">{{ t('excerpt.keep') }}</button>
-      <button @click="result = anchor.matched">{{ t('excerpt.use') }}</button>
+      <button :aria-pressed="partial" :disabled="busy" @click="partial = true">{{ t('excerpt.byLine') }}</button>
+      <button :aria-pressed="!partial" :disabled="busy || !!item.locked_lines?.length" @click="partial = false">{{ t('excerpt.whole') }}</button>
+      <button v-if="partial" :disabled="busy" @click="emit('cancel')">{{ t('excerpt.cancel') }}</button>
     </div>
-    <label>{{ t('excerpt.result') }}
-      <textarea v-model="result" :readonly="!anchor || busy" rows="4" />
-    </label>
-    <p>{{ t('excerpt.protected') }}</p>
     <p v-if="status" role="alert">{{ t(status) }}</p>
-    <div class="actions">
-      <button :disabled="busy" @click="emit('cancel')">{{ t('excerpt.cancel') }}</button>
-      <button class="submit" :disabled="busy || same" @click="apply">
-        {{ t(same ? 'excerpt.same' : anchor ? 'excerpt.apply' : 'excerpt.restore') }}
-      </button>
-    </div>
+    <ExcerptLineReview v-if="anchor" v-show="partial" :item="item" :anchor="anchor" :busy="busy" @apply="emit('apply', $event)" />
+    <template v-if="!partial">
+      <div class="compare">
+        <article>
+          <strong>{{ t('excerpt.source') }}</strong>
+          <small>{{ item.hit.display_path }} · {{ item.hit.line }}</small>
+          <p>{{ item.hit.matched }}</p>
+        </article>
+        <article>
+          <strong>{{ t(anchor ? 'excerpt.selected' : 'excerpt.previous') }}</strong>
+          <small>{{ anchor?.path ?? item.previous?.hit.display_path }}</small>
+          <p>{{ anchor?.matched ?? item.previous?.hit.matched }}</p>
+        </article>
+        <article>
+          <strong>{{ t('excerpt.current') }}</strong>
+          <small>{{ item.speaker || t('excerpt.narrator') }} · v{{ item.version }}</small>
+          <p>{{ item.text }}</p>
+        </article>
+      </div>
+      <div v-if="anchor" class="actions">
+        <button @click="result = item.text">{{ t('excerpt.keep') }}</button>
+        <button @click="result = anchor.matched">{{ t('excerpt.use') }}</button>
+      </div>
+      <label>{{ t('excerpt.result') }}
+        <textarea v-model="result" :readonly="!anchor || busy" rows="4" />
+      </label>
+      <p>{{ t('excerpt.protected') }}</p>
+      <div class="actions">
+        <button :disabled="busy" @click="emit('cancel')">{{ t('excerpt.cancel') }}</button>
+        <button class="submit" :disabled="busy || same" @click="apply">
+          {{ t(same ? 'excerpt.same' : anchor ? 'excerpt.apply' : 'excerpt.restore') }}
+        </button>
+      </div>
+    </template>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import ExcerptLineReview from './ExcerptLineReview.vue';
 import type { Anchor, Review, SavedExcerpt } from '@/services/excerptDrafts';
 
 const props = defineProps<{ item: SavedExcerpt; anchor?: Anchor; busy: boolean; status: string }>();
 const emit = defineEmits<{ cancel: []; apply: [request: Review] }>();
 const { t } = useI18n();
 const result = ref(props.anchor ? props.item.text : props.item.previous?.text ?? '');
+const partial = ref(!!props.anchor && !!props.item.text.trim());
 const same = computed(() => {
   const { anchor, item } = props;
   return anchor && anchor.path === item.hit.display_path && anchor.revision === item.hit.revision &&
@@ -51,7 +61,10 @@ const same = computed(() => {
 });
 
 function apply() {
-  emit('apply', props.anchor ? { action: 'review', anchor: props.anchor, text: result.value } : { action: 'undo' });
+  if (!props.anchor) return emit('apply', { action: 'undo' });
+  const detach = Object.keys(props.item.line_sources ?? {}).length > 0;
+  if (detach && !window.confirm(t('excerpt.detach'))) return;
+  emit('apply', { action: 'review', anchor: props.anchor, text: result.value, ...(detach && { detach_lines: true }) });
 }
 </script>
 
@@ -66,6 +79,7 @@ label { display: grid; gap: 6px; margin-top: 14px; }
 textarea { font: inherit; color: inherit; background: white; min-width: 0; padding: 10px; border: 1px solid #91a8b2; resize: vertical; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 button { font: inherit; color: inherit; cursor: pointer; padding: 8px 14px; border-radius: 6px; border: 1px solid #91a8b2; background: white; }
+button[aria-pressed=true] { border-color: #28726c; background: #def3ec; }
 .submit { margin-left: auto; background: #24575e; color: white; }
 button:disabled { opacity: .6; cursor: default; }
 [role=alert] { color: #a62716; }

@@ -75,6 +75,11 @@ class Notebook(LinkedBook[Note]):
 
 
 def verify_anchor(user: str, project: str, anchor: Anchor, *, excerpt: bool = False) -> SearchHit:
+    return verified_selection(user, project, anchor, excerpt=excerpt)(anchor.offset, anchor.offset + len(anchor.matched))
+
+
+def verified_selection(user: str, project: str, anchor: Anchor, *, excerpt: bool) -> Callable[[int, int], SearchHit]:
+    """同次核对的子选段共用正文快照和摘要，不重复读稿。"""
     path = resolve_manuscript(user, project, anchor.path, exact=not excerpt)
     meta = parse_story_filename(Path(path).name)
     if not meta or meta["format"] != "novel" or not anchor.matched.strip() or (not excerpt and any(
@@ -88,7 +93,14 @@ def verify_anchor(user: str, project: str, anchor: Anchor, *, excerpt: bool = Fa
     relative = Path(path).relative_to(get_project_stories_path(user, project)).as_posix()
     item = Manuscript(path=relative, unit_id=unit_id, title=meta["display_name"], format="novel",
                       chapter_num=meta["chapter_num"], scene_num=meta["scene_num"])
-    return build_hit(item, snapshot.revision, body, anchor.offset, anchor.offset + len(anchor.matched), text_digest(body))
+    digest = text_digest(body)
+
+    def locate(left: int, end: int) -> SearchHit:
+        if not anchor.offset <= left < end <= anchor.offset + len(anchor.matched):
+            raise ValueError("超出原文选区")
+        return build_hit(item, snapshot.revision, body, left, end, digest)
+
+    return locate
 
 
 Book = TypeVar("Book", bound=LinkedBook)

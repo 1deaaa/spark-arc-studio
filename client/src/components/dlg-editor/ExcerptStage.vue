@@ -80,6 +80,12 @@ function go(branch: number, at: number) {
   index.value = at;
 }
 
+defineExpose({
+  showLine(at: number) {
+    if (trunk.value[at]) go(-1, at);
+  },
+});
+
 watch(() => props.scenes, scenes => {
   // 编辑中的空字段会暂时无法编译，等内容恢复后再校准位置。
   if (!scenes) return;
