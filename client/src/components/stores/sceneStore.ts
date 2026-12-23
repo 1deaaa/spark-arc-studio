@@ -68,6 +68,7 @@ type SceneStoreState = {
 };
 
 type StoryCacheSnapshot = {
+  unitId?: string | null;
   currentFilePath: string;
   fileFormat: 'arc' | 'novel';
   scriptData: SceneWithClientId[] | string;
@@ -594,7 +595,7 @@ export const useSceneStore = defineStore('scene', {
         await this.loadStory(current.filePath);
       }
     },
-    async loadStory(filePath: string | null | undefined) {
+    async loadStory(filePath: string | null | undefined, expectedUnitId?: string) {
       if (this.currentFilePath && this.currentFilePath !== filePath && !await this.flushStorySave()) return;
       const requestId = ++storyLoadRequestSeq;
       this.protectedArc = null;
@@ -623,7 +624,8 @@ export const useSceneStore = defineStore('scene', {
         if (recovering && pending) {
           storyBases.set(key, pending.base);
           this._applyStorySnapshot(normalizeStoryResponse(filePath, pending.content));
-        } else if (filePath.endsWith('.md') && cached?.currentFilePath === filePath && this.currentFilePath !== filePath && storyBases.has(key)) {
+        } else if (filePath.endsWith('.md') && cached?.currentFilePath === filePath && this.currentFilePath !== filePath
+            && (!expectedUnitId || expectedUnitId === cached.unitId) && storyBases.has(key)) {
           this._applyStorySnapshot(cached);
         }
 
@@ -634,6 +636,10 @@ export const useSceneStore = defineStore('scene', {
           return;
         }
         if (key !== storyPersistKey(requestedProject, filePath)) return;
+        if (expectedUnitId && data.unit_id !== expectedUnitId) {
+          bus.emit('toast', { type: 'error', message: i18n.global.t('storyRename.changedUnit') });
+          return false;
+        }
         if (data.edit_issue) {
           const base = storyBases.get(key);
           const dirty = this.currentFilePath === filePath && (
@@ -675,8 +681,8 @@ export const useSceneStore = defineStore('scene', {
         if (this.currentFilePath !== filePath || !isCreativeCacheEqual(localSnapshot, remoteSnapshot)) {
           this._applyStorySnapshot(remoteSnapshot);
         }
-        if (remoteSnapshot.fileFormat === 'novel') rememberChapter(requestedProject, filePath);
-        saveCreativeCache(cacheKey, remoteSnapshot);
+        if (remoteSnapshot.fileFormat === 'novel') rememberChapter(requestedProject, filePath, data.unit_id);
+        saveCreativeCache(cacheKey, { ...remoteSnapshot, unitId: data.unit_id });
         this._resetStoryHistory();
       } catch (error: unknown) {
         console.error('加载剧本失败:', error);

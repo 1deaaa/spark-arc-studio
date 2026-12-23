@@ -60,6 +60,11 @@ def interrupt(tmp_path, step):
 @pytest.mark.parametrize("step", [1, 3, 4, 5, 6])
 def test_crash_and_restart(api, tmp_path, step):
     root, owner, client = api
+    def positions():
+        return {client.get("/api/file-content/demo/" + item["path"]).json()["content"]: item["unit_id"]
+                for item in client.get(URL).json()}
+
+    before = positions()
     interrupt(tmp_path, step)
     pending = client.get(URL)
     assert pending.status_code == 409
@@ -78,6 +83,7 @@ def test_crash_and_restart(api, tmp_path, step):
     assert result.status_code == 200, result.text
     assert result.json()["result"] == ("committed" if step == 6 else "restored")
     assert len(client.get(URL).json()) == 3
+    assert positions() == before
     assert client.post(endpoint).status_code == 409
     assert "".join(p.read_text() for p in sorted(root.iterdir())) == ("cab" if step == 6 else "abc")
 

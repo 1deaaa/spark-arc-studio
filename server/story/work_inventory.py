@@ -8,6 +8,7 @@ from story.arc_compatibility import ArcIssue, inspect_arc
 
 
 class Manuscript(BaseModel):
+    unit_id: str | None = None
     path: str
     title: str
     format: Literal["novel", "arc"]
@@ -16,6 +17,7 @@ class Manuscript(BaseModel):
 
 
 class Inventory(BaseModel):
+    project_instance: str
     workspace_mode: Literal["script", "novel"]
     novel_count: int
     arc_count: int
@@ -23,7 +25,9 @@ class Inventory(BaseModel):
     next_offset: int | None
 
 
-def inventory(user_id: str, project: str, *, offset: int, limit: int) -> Inventory:
+def inventory(user_id: str, project: str, *, offset: int, limit: int,
+              unit_id: str | None = None) -> Inventory:
+    from core.manuscript_identity import ManuscriptIdentities
     from core.project_settings import get_workspace_mode
     from core.utils import get_project_stories_path
     from story.file_naming import list_story_files
@@ -32,6 +36,7 @@ def inventory(user_id: str, project: str, *, offset: int, limit: int) -> Invento
     root = Path(get_project_stories_path(user_id, project))
     if root.resolve() != root.absolute():
         raise PermissionError("作品目录不可用")
+    identities = ManuscriptIdentities(user_id, project)
     entries = []
     counts = {"novel": 0, "arc": 0}
     order = ReadingOrder(user_id, project)
@@ -42,12 +47,19 @@ def inventory(user_id: str, project: str, *, offset: int, limit: int) -> Invento
             continue
         if path.resolve() != path.absolute() or not path.is_file():
             continue
+        identity = identities.identify(path.stat())
+        if unit_id and unit_id != identity:
+            continue
         index = counts["novel"] + counts["arc"]
         counts[meta["format"]] += 1
         if offset <= index < offset + limit:
-            entries.append(Manuscript(path=relative, title=meta["display_name"], format=meta["format"],
+            entries.append(Manuscript(unit_id=identity, path=relative,
+                                      title=meta["display_name"], format=meta["format"],
                                       chapter_num=meta["chapter_num"], scene_num=meta["scene_num"]))
-    return Inventory(workspace_mode=get_workspace_mode(user_id, project),
+    identities.verify_current()
+    if unit_id and sum(counts.values()) > 1:
+        raise ValueError("多个稿件匹配同一身份，请核对原稿")
+    return Inventory(project_instance=identities.instance, workspace_mode=get_workspace_mode(user_id, project),
                      novel_count=counts["novel"], arc_count=counts["arc"], items=entries,
                      next_offset=offset + limit if offset + limit < sum(counts.values()) else None)
 
@@ -63,6 +75,7 @@ class SceneSummary(BaseModel):
 
 class ManuscriptSummary(BaseModel):
     edit_issue: ArcIssue | None = None
+    unit_id: str | None
     path: str
     format: Literal["novel", "arc"]
     revision: str
@@ -93,14 +106,22 @@ def _scene_summary(scene: dict) -> SceneSummary:
                         targets=sorted(targets), backgrounds=sorted(backgrounds))
 
 
-def inspect_manuscript(user_id: str, project: str, *, path: str, offset: int, limit: int) -> ManuscriptSummary:
-    from core.text_revision import read_text_snapshot
+def inspect_manuscript(user_id: str, project: str, *, path: str | None, offset: int, limit: int,
+                       unit_id: str | None = None) -> ManuscriptSummary:
+    from core.text_revision import read_manuscript_snapshot
     from story.file_naming import parse_story_filename, resolve_manuscript
     from story.presentation_manifest import get_project_background_catalog
     from story.text_metrics import count_story_body_chars
 
+    if path is None:
+        if not unit_id:
+            raise ValueError("请提供稿件路径或身份")
+        found = inventory(user_id, project, offset=0, limit=1, unit_id=unit_id)
+        if not found.items:
+            raise LookupError("该稿件已不在当前项目中")
+        path = found.items[0].path
     target = resolve_manuscript(user_id, project, path, exact=True)
-    snapshot = read_text_snapshot(target)
+    snapshot, current = read_manuscript_snapshot(user_id, project, target, unit_id=unit_id)
     kind = parse_story_filename(Path(target).name)["format"]
     inspection = inspect_arc(snapshot.content) if kind == "arc" else None
     scenes = inspection.scenes if inspection else []
@@ -108,7 +129,7 @@ def inspect_manuscript(user_id: str, project: str, *, path: str, offset: int, li
     referenced = {bg for scene in summaries for bg in scene.backgrounds}
     available = get_project_background_catalog(user_id, project) if referenced else []
     return ManuscriptSummary(
-        path=path, format=kind, revision=snapshot.revision,
+        path=path, format=kind, revision=snapshot.revision, unit_id=current,
         edit_issue=inspection.issue if inspection else None,
         body_chars=count_story_body_chars(snapshot.content, kind, arc_scenes=scenes), scenes=summaries,
         scene_count=len(scenes), next_offset=offset + limit if offset + limit < len(scenes) else None,

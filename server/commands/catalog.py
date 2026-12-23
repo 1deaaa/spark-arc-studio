@@ -41,6 +41,10 @@ class InventoryInput(Arguments):
     limit: int = Field(default=50, ge=1, le=200, description="每页稿件数，最多 200")
 
 
+class ManuscriptListInput(InventoryInput):
+    unit_id: str | None = Field(default=None, pattern="^[0-9a-f]{64}$", description="按稿件身份查找当前路径")
+
+
 class ReadChapterSceneInput(Arguments):
     chapter_index: int = Field(ge=0, description="逻辑大纲故事分组索引（从 0 开始），不是物理文件夹名、chapter 字段或文件名排序")
     scene_index: int | None = Field(default=None, ge=0, description="逻辑大纲故事单元索引（从 0 开始）。不提供则读取整个逻辑分组对应的正文文件；剧本模式对应场景文件，小说模式对应章节文件")
@@ -62,7 +66,8 @@ class LinkInput(InspectInput, InventoryInput):
     limit: int = Field(default=50, ge=1, le=200, description="每页标题与跳转声明数，最多 200")
 
 
-class SummaryInput(InspectInput, InventoryInput):
+class SummaryInput(ManuscriptListInput):
+    path: str | None = Field(default=None, min_length=1, max_length=512, description="正文相对路径，可改传 unit_id")
     limit: int = Field(default=50, ge=1, le=200, description="每页场景数，最多 200")
 
 
@@ -173,7 +178,7 @@ SEARCH = Command("work.search", "分页检索小说与剧本可见正文，返�
                  example_args=("--query", "灯塔"))
 SUMMARY = Command("work.inspect", "按清单路径检查单份稿件的结构与演出引用", SummaryInput, True, ManuscriptSummary, mcp_name="inspect_manuscript",
                   example_args=("--path", "正文.arc"))
-MANUSCRIPTS = Command("work.list", "列出作品中的小说和剧本稿件", InventoryInput, True, Inventory, mcp_name="list_manuscripts")
+MANUSCRIPTS = Command("work.list", "列出作品中的小说和剧本稿件", ManuscriptListInput, True, Inventory, mcp_name="list_manuscripts")
 PROJECTS = Command("project.list", "列出当前身份可访问的项目", Arguments, False, list[str], mcp_name="list_projects")
 CHAPTERS = Command("chapter.list", "读取逻辑大纲结构", Arguments, True, str, mcp_name="list_chapters")
 SCENE = Command("scene.read", "按逻辑索引读取正文，省略场景时读取整章", ReadChapterSceneInput, True, str, mcp_name="read_chapter_scene",

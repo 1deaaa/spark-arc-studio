@@ -214,6 +214,7 @@ import MobileEmptyState from '../../components/layouts/mobile/MobileEmptyState.v
 import { BookOpen, Clapperboard, Clipboard, FilePlus2, FolderPlus, Pencil, Ellipsis, RadioTower, Sparkles, SquarePen } from '@lucide/vue';
 import { useSceneStore } from '../../components/stores/sceneStore';
 import { useFileStore } from '../../components/stores/fileStore';
+import { lastChapter } from '@/utils/novelResume';
 import GlobalLoading from '../../components/share/GlobalLoading.vue';
 import AiPanel from '../../components/dlg-editor/AiPanel.vue';
 import DialogueTree from '../../components/dlg-editor/DialogueTree.vue';
@@ -450,7 +451,7 @@ async function openConfirmedChapter() {
   const recent = isNovelMode.value && fileStore.resumeChapter(project);
   if (recent) {
     await fileStore.setCurrentFile(project, recent.path, true);
-  } else if (storyOptions.value[0]?.value) {
+  } else if ((!isNovelMode.value || !lastChapter(project)) && storyOptions.value[0]?.value) {
     await handleFileChange(storyOptions.value[0].value);
   }
 }

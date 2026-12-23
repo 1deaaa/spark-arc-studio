@@ -66,6 +66,63 @@ def test_failed_replace_preserves_original(tmp_path, monkeypatch):
     assert not list(tmp_path.glob("*.tmp"))
 
 
+def test_interrupted_manuscript_replacement_keeps_unit_and_revision(tmp_path, monkeypatch):
+    import os
+    from pathlib import Path
+    from core.utils import ensure_project_stories_directory
+    from story.work_inventory import inventory
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    path = Path(ensure_project_stories_directory("1", "demo")) / "正文.md"
+    old = commit_text(str(path), "旧", expected="")
+
+    def unit():
+        return inventory("1", "demo", offset=0, limit=1).items[0].unit_id
+
+    key = unit()
+    publish = os.replace
+
+    def interrupt(source, target):
+        if Path(target) == path:
+            raise OSError("模拟正文替换失败")
+        publish(source, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", interrupt)
+        with pytest.raises(OSError, match="模拟正文替换失败"):
+            commit_text(str(path), "未发布", expected=old.revision)
+    assert read_text_snapshot(str(path)) == old and unit() == key
+    commit_text(str(path), "重试", expected=old.revision)
+    assert unit() == key
+    path.parent.parent.rename(path.parent.parent.with_name("旧项目"))
+    commit_text(str(path), "重试", expected="")
+    assert unit() != key
+
+
+def test_replaced_while_recording_identity_does_not_overwrite_new_occupant(tmp_path, monkeypatch):
+    from pathlib import Path
+    from core import manuscript_identity
+    from core.utils import ensure_project_stories_directory
+    from story.work_inventory import inventory
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    path = Path(ensure_project_stories_directory("1", "demo")) / "正文.md"
+    original = commit_text(str(path), "原稿", expected="")
+    unit = inventory("1", "demo", offset=0, limit=1).items[0].unit_id
+    publish = manuscript_identity.save_json_file_atomic
+
+    def move_after_registration(index, data):
+        publish(index, data)
+        path.rename(path.with_name("移走.md"))
+        path.write_text("另一篇", encoding="utf-8")
+
+    monkeypatch.setattr(manuscript_identity, "save_json_file_atomic", move_after_registration)
+    with pytest.raises(RevisionConflict) as conflict:
+        commit_text(str(path), "旧稿续写", expected=original.revision)
+    assert conflict.value.current.content == path.read_text(encoding="utf-8") == "另一篇"
+    assert inventory("1", "demo", offset=0, limit=1, unit_id=unit).items[0].path == "移走.md"
+
+
 def test_editor_conflicts_and_scope(tmp_path, monkeypatch):
     monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
     user = {"user_id": "1"}

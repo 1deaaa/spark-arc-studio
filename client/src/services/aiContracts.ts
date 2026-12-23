@@ -5,6 +5,7 @@ export type JsonObject = Record<string, unknown>;
 export type StoryFormat = 'arc' | 'novel';
 
 export type StoryFileTreeNode = {
+  unit_id?: string | null;
   revision?: string;
   name: string;
   type: 'folder' | 'story';
@@ -20,6 +21,7 @@ export type StoryFileTreeNode = {
 export type ArcIssue = { line: number; code: 'unknown' | 'invalid' | 'legacy' };
 
 export type StoryFileContentResponse = {
+  unit_id?: string | null;
   edit_issue?: ArcIssue | null;
   revision?: string;
   content: string;

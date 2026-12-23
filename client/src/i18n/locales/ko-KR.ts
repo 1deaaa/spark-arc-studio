@@ -353,6 +353,7 @@ const koKR = {
     committed: '변경을 확인하고 새 이름을 유지했습니다.',
   },
   storyRename: {
+    changedUnit: '원고가 이동되었거나 교체되었습니다. 목록을 새로 고친 후 다시 열어 주세요.',
     treeUnavailable: "작품 목록을 확인할 수 없습니다. 새로고침 후에도 문제가 계속되면 프로젝트 정렬 파일을 확인하세요.",
     title: '이름 변경',
     name: '「{name}」의 새 이름을 입력하세요',

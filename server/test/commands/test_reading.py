@@ -269,6 +269,54 @@ def test_mixed_inventory_is_read_only_and_scoped(api, capsys):
     assert {p: p.stat().st_mtime_ns for p in root.rglob("*")} == before
 
 
+def test_unit_lookup_after_save_move_copy_and_recreation(api, capsys):
+    from pathlib import Path
+    from core.text_revision import commit_text, read_text_snapshot
+    from core.utils import get_project_stories_path
+    from mcp_server.spark_control.server import list_manuscripts
+    from story.file_naming import batch_copy_story_files, batch_rename_story_files, rebuild_story_filename
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def listing(*args):
+        assert main(["work", "list", "--project", "demo", "--json", *args],
+                    transport=httpx.MockTransport(dispatch)) == 0
+        return json.loads(capsys.readouterr().out)["data"]
+
+    def mcp(user, key):
+        current_user_id.set(user)
+        return json.loads(list_manuscripts("demo", unit_id=key))
+
+    root = Path(get_project_stories_path("7", "demo"))
+    first = listing()
+    key = first["items"][0]["unit_id"]
+    source = root / first["items"][0]["path"]
+    for text in ["改稿", "再改稿"]:
+        commit_text(str(source), text, expected=read_text_snapshot(str(source)).revision)
+        assert listing()["items"][0]["unit_id"] == key
+    target = root / "新卷" / rebuild_story_filename(source.name, display_name="尾声", order=8, chapter_num=3)
+    target.parent.mkdir()
+    batch_rename_story_files([(str(source), str(target))], stories_path=str(root))
+    batch_copy_story_files([(str(target), str(source))], stories_path=str(root))
+    found = listing("--unit-id", key)
+    assert found == contextvars.Context().run(mcp, "7", key)
+    assert found["project_instance"] == first["project_instance"]
+    assert found["arc_count"] == 1 and found["items"][0]["path"] == target.relative_to(root).as_posix()
+    assert main(["work", "inspect", "--project", "demo", "--unit-id", key, "--json"],
+                transport=httpx.MockTransport(dispatch)) == 0
+    report = json.loads(capsys.readouterr().out)["data"]
+    assert report["unit_id"] == key and report["path"] == found["items"][0]["path"]
+    assert api.post("/api/commands/v1/work.inspect", headers={"Authorization": "test-only"},
+                    json={"project": "demo", "args": {"path": source.name, "unit_id": key}}).status_code == 404
+    assert contextvars.Context().run(mcp, "8", key)["items"] == []
+    assert len({item["unit_id"] for item in listing()["items"]}) == 2
+    target.unlink()
+    commit_text(str(target), "再改稿", expected="")
+    assert not listing("--unit-id", key)["items"]
+
+
 def test_inspect_manuscript_returns_references_not_private_notes(api):
     from pathlib import Path
     from core.utils import get_project_path

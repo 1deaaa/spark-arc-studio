@@ -173,6 +173,25 @@ def get_project_stories_path(user_id, project_name):
     """获取用户特定项目的stories目录路径"""
     return safe_join(get_project_path(user_id, project_name), 'stories')
 
+
+def managed_manuscript_project(path: Path) -> tuple[str, str] | None:
+    """只为受管正文启用作品身份，排除离线导出、隐藏文件与其他文本。"""
+    if path.suffix.lower() not in {".md", ".arc"}:
+        return None
+    target = path.absolute()
+    root = Path(USERDATA_ROOT).absolute()
+    if not target.is_relative_to(root):
+        return None
+    parts = target.relative_to(root).parts
+    if (len(parts) < 5 or not parts[0].startswith("uid_") or parts[1] != "projects"
+            or parts[3] != "stories" or any(part.startswith(".") for part in parts[4:])):
+        return None
+    user, project = parts[0][4:], parts[2]
+    stories = Path(get_project_stories_path(user, project))
+    if not user or target.resolve() != target or not target.is_relative_to(stories):
+        raise UnsafePathError("正文不在受管项目目录内")
+    return user, project
+
 def ensure_project_directory(user_id, project_name):
     """确保项目目录存在"""
     project_path = get_project_path(user_id, project_name)

@@ -3,7 +3,9 @@ import hashlib
 import os
 import tempfile
 from dataclasses import dataclass
+from pathlib import Path
 
+from core.manuscript_identity import ManuscriptIdentities, prepare_manuscript_replacement
 from core.manuscript_lock import manuscript_lock
 from core.utils import verify_bound_project
 
@@ -24,8 +26,25 @@ def read_text_snapshot(path: str) -> TextSnapshot:
     return read_text_source(path)[0]
 
 
+def read_manuscript_snapshot(user: str, project: str, path: str, *,
+                             unit_id: str | None = None) -> tuple[TextSnapshot, str | None]:
+    """身份来自同一次打开的文件，避免路径在查询和读取之间被另一份稿件占用。"""
+    identities = ManuscriptIdentities(user, project)
+    snapshot, _, info = _read_source(path)
+    current = identities.identify(info)
+    identities.verify_current()
+    if unit_id and current != unit_id:
+        raise LookupError("该路径已不对应原稿")
+    return snapshot, current
+
+
 def read_text_source(path: str) -> tuple[TextSnapshot, str]:
     """同一次读取提供版本化编辑视图和原文，局部编辑可沿用逐行换行符。"""
+    snapshot, source, _ = _read_source(path)
+    return snapshot, source
+
+
+def _read_source(path: str) -> tuple[TextSnapshot, str, os.stat_result]:
     with open(path, "rb") as handle:
         info = os.fstat(handle.fileno())
         raw = handle.read()
@@ -34,7 +53,7 @@ def read_text_source(path: str) -> tuple[TextSnapshot, str]:
     digest = hashlib.sha256(repr(identity).encode())
     digest.update(raw)
     source = raw.decode("utf-8")
-    return TextSnapshot(source.replace("\r\n", "\n").replace("\r", "\n"), digest.hexdigest()), source
+    return TextSnapshot(source.replace("\r\n", "\n").replace("\r", "\n"), digest.hexdigest()), source, info
 
 
 def commit_text(path: str, content: str, *, expected: str | None) -> TextSnapshot:
@@ -48,7 +67,7 @@ def commit_text(path: str, content: str, *, expected: str | None) -> TextSnapsho
     with manuscript_lock(path, "text"):
         verify_bound_project()
         try:
-            current = read_text_snapshot(path)
+            current, _, original = _read_source(path)
         except FileNotFoundError:
             current = None
         normalized = content.replace("\r\n", "\n").replace("\r", "\n")
@@ -77,6 +96,18 @@ def commit_text(path: str, content: str, *, expected: str | None) -> TextSnapsho
                 except FileExistsError as exc:
                     raise RevisionConflict(None) from exc
             else:
+                prepare_manuscript_replacement(Path(path), Path(temporary), original)
+                verify_bound_project()
+                # 等待身份索引锁和刷盘期间，目录操作可能已经移走了原件。
+                try:
+                    # Windows 上路径 stat 与句柄 fstat 对 ctime 的解释不同。
+                    with open(path, "rb") as check:
+                        latest = os.fstat(check.fileno())
+                except FileNotFoundError:
+                    raise RevisionConflict(None) from None
+                if (not os.path.samestat(original, latest) or original.st_size != latest.st_size
+                        or original.st_mtime_ns != latest.st_mtime_ns or original.st_ctime_ns != latest.st_ctime_ns):
+                    raise RevisionConflict(read_text_snapshot(path))
                 os.replace(temporary, path)
             saved = read_text_snapshot(path)
             if saved.content != normalized:

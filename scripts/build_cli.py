@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = {
     "commands": "__init__ __main__ catalog guides bench bench_cases offline",
-    "core": "json_state manuscript_lock prompt_text text_patch text_revision text_source utils",
+    "core": "json_state manuscript_identity manuscript_lock project_private prompt_text text_patch text_revision text_source utils",
     "llm": "external_session",
     "story": ("__init__ adaptation arc_compatibility arc_parser arc_references arc_replay change_contract conception file_naming game_check "
               "game_package manuscript novel_archive reading_order route_check route_knowledge route_sandbox sample work_inventory "

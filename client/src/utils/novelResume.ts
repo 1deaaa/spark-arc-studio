@@ -5,13 +5,17 @@ function key(project: string) {
   return owner && project ? 'novel-resume:' + JSON.stringify([owner, project]) : null;
 }
 
-export function rememberChapter(project: string, path: string) {
+export function rememberChapter(project: string, path: string, unitId?: string | null) {
   const id = key(project);
-  if (id && path.endsWith('.md')) cache.save(id, path);
+  if (id && path.endsWith('.md')) cache.save(id, unitId ? { unitId } : path);
 }
 
-export function lastChapter(project: string) {
+export function lastChapter(project: string): { unitId: string } | { path: string } | null {
   const id = key(project);
-  const path = id && cache.load<unknown>(id);
-  return typeof path === 'string' && path.endsWith('.md') ? path : null;
+  const value = id && cache.load<unknown>(id);
+  if (value && typeof value === 'object' && 'unitId' in value && typeof value.unitId === 'string' && value.unitId) {
+    return { unitId: value.unitId };
+  }
+  // 升级前仅记录路径，成功读取后再迁移到稿件身份。
+  return typeof value === 'string' && value.endsWith('.md') ? { path: value } : null;
 }

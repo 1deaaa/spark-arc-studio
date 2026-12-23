@@ -109,9 +109,9 @@ def list_projects() -> str:
 
 
 @mcp.tool(name=MANUSCRIPTS.mcp_name)
-def list_manuscripts(project_name: str, offset: int = 0, limit: int = 50) -> str:
-    """分页读取作品内小说和剧本清单。使用 next_offset 继续，文件序号不代表改编关系。"""
-    return _work_query(MANUSCRIPTS, project_name, offset=offset, limit=limit)
+def list_manuscripts(project_name: str, offset: int = 0, limit: int = 50, unit_id: str | None = None) -> str:
+    """分页读取作品内小说和剧本清单。可用 unit_id 找回改名、重排后的稿件。"""
+    return _work_query(MANUSCRIPTS, project_name, offset=offset, limit=limit, unit_id=unit_id)
 
 
 @mcp.tool(name=PREFLIGHT.mcp_name)
@@ -139,9 +139,10 @@ def search_manuscripts(project_name: str, query: str, scope: str = "all", cursor
 
 
 @mcp.tool(name=SUMMARY.mcp_name)
-def inspect_manuscript(project_name: str, path: str, offset: int = 0, limit: int = 50) -> str:
-    """按 list_manuscripts 返回的 path 分页检查场景和引用，不含正文或构思。"""
-    return _work_query(SUMMARY, project_name, path=path, offset=offset, limit=limit)
+def inspect_manuscript(project_name: str, path: str | None = None, offset: int = 0, limit: int = 50,
+                       unit_id: str | None = None) -> str:
+    """按 path 或 unit_id 分页检查场景和引用。两者同时传入时需指向同一份稿件。"""
+    return _work_query(SUMMARY, project_name, path=path, offset=offset, limit=limit, unit_id=unit_id)
 
 
 @mcp.tool(name=REPLAY.mcp_name)

@@ -353,6 +353,7 @@ const enUS = {
     committed: 'Rename verified. New names retained.',
   },
   storyRename: {
+    changedUnit: 'This manuscript moved or was replaced. Refresh the file list before reopening it.',
     treeUnavailable: "Could not verify the file list. Refresh and try again. If this persists, check the project order file.",
     title: 'Rename',
     name: 'Enter a new name for “{name}”',

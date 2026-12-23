@@ -36,7 +36,20 @@ sample.preview 检查当前项目工作区、内置样例版本、同名稿件�
 
 work.list 仅列出作品 stories 目录中的正文元数据，不返回内容。workspace_mode 是原工作区模式，novel_count 和 arc_count 是两类稿件数量。用 next_offset 继续翻页，值为空时停止。文件清单按文件元数据排序，变动时重新查询。将 items 中的 path 原样传给 change inspect。不可按文件标题和章号自动关联两种稿件。
 
-work.inspect 的 path 必须与清单中的相对路径完全一致。单文件上限为 2 MiB。小说返回版本和可见正文计数，剧本另返回分页的场景摘要。options 包含嵌套分支的选项总数，targets 是显式跳转名，actions 是事件名，backgrounds 是演出引用，catalog_backgrounds 仅说明本页引用出现在可绑定背景清单中。实际文件和游戏回调需要单独验证。跨页版本有变化时应从第一页重新读取。
+### 改名或移卷后找回原稿
+
+首次运行 work list 时，保存返回的 project_instance 和目标稿件的 unit_id。盘点只读，旧稿无需统一改名。后续可把下方占位符替换为 64 位标识。
+
+```text
+python -m commands work list --project 示例 --unit-id <稿件标识> --json
+python -m commands work inspect --project 示例 --unit-id <稿件标识> --json
+```
+
+- work list 使用 --unit-id 时，计数和分页只包含匹配稿件。结果为空时请重新盘点，勿按同名文件继续写入。work inspect 可单独传路径或标识，两者同时传时会检查是否一致。MCP 的 list_manuscripts 与 inspect_manuscript 使用相同参数 unit_id。
+- 文件实体在同一项目和卷内改名、重排、移动时保持身份。通过统一正文保存入口替换文件也延续身份。复制件独立，硬链接或无法取得文件号时 unit_id 为空。标识不授予访问权限，也不能代替提交时要核对的 revision。
+- 编辑器的小说续写位置使用同一标识。旧记录先按完整路径恢复，成功读取后升级。已有标识找不到时不会回退到旧路径。外部程序直接重写、跨卷搬迁、从备份还原到新目录都可能改变身份，需重新核对。备份用户数据时连同个人目录下的 .sparkarc/units 一并保存，单独带走该索引不能跨项目恢复绑定。
+
+work.inspect 传入的 path 必须与清单中的相对路径完全一致。单文件上限为 2 MiB。小说返回版本和可见正文计数，剧本另返回分页的场景摘要。options 包含嵌套分支的选项总数，targets 是显式跳转名，actions 是事件名，backgrounds 是演出引用，catalog_backgrounds 仅说明本页引用出现在可绑定背景清单中。实际文件和游戏回调需要单独验证。跨页版本有变化时应从第一页重新读取。
 
 章节索引从零开始。省略场景索引读取整组。旧 MCP 的 -1 哨兵由兼容入口处理。输出正文沿用当前创作工具的文本格式，可能同时包括大纲说明和文件内容。读取完成不代表对应场景已有保存的正文。
 

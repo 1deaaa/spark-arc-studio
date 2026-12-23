@@ -33,7 +33,8 @@ def test_exact_rename_and_retry(editor, old, new, ext):
     tail = ".__spark__chap=001.scene=002.legacy=ok" + ext
     path = root / ("雨" + tail)
     path.write_bytes(b"# rain\r\n")
-    revision = client.get("/api/file-content/demo/" + old).json()["revision"]
+    original = client.get("/api/file-content/demo/" + old).json()
+    revision = original["revision"]
     data = dict(projectName="demo", type="story", oldPath=old, newPath=new,
                 expectedRevision=revision, requestId=uuid4().hex)
     result = client.post(URL, json=data)
@@ -41,7 +42,9 @@ def test_exact_rename_and_retry(editor, old, new, ext):
     assert result.json()["filename"] == (new + ext if ext == ".md" else new)
     target = root / (new + tail)
     assert target.read_bytes() == b"# rain\r\n"
-    assert client.get("/api/file-content/demo/" + result.json()["filename"]).json()["revision"] == result.json()["revision"]
+    after = client.get("/api/file-content/demo/" + result.json()["filename"]).json()
+    assert after["revision"] == result.json()["revision"]
+    assert after["unit_id"] == original["unit_id"] == client.get("/api/story-files/demo").json()[0]["unit_id"]
     assert client.post(URL, json=data).json() == result.json()
     assert client.post(URL, json=dict(data, newPath="另一个")).status_code == 409
     assert not path.exists()

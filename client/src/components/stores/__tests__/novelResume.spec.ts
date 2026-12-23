@@ -45,6 +45,27 @@ it('重开后按完整章节路径续写，等待服务端目录确认，删除�
   expect(fresh.resumeChapter(novel)).toBeNull();
 });
 
+it('续写跟随移卷改名，拒绝旧路径的替代稿和读取期间的替换', async () => {
+  const before = { ...target, unit_id: 'original' };
+  api.fetchFileTree.mockResolvedValue([before]);
+  api.fetchStoryFile.mockResolvedValue({ content: '原稿', revision: 'v1', unit_id: before.unit_id });
+  const files = enter();
+  await files.setCurrentFile(novel, before.path, true);
+  const fresh = enter();
+  const moved = { ...before, path: '新卷/晴.md', name: '晴' };
+  const copy = { ...before, unit_id: 'copy' };
+  api.fetchFileTree.mockResolvedValue([copy, { name: '新卷', type: 'folder', path: '新卷', children: [moved] }]);
+  await fresh.loadFileTree(novel, 'novel');
+  expect(fresh.resumeChapter(novel)?.path).toBe(moved.path);
+  api.fetchStoryFile.mockResolvedValue({ content: '替代稿', revision: 'v2', unit_id: 'replacement' });
+  await fresh.setCurrentFile(novel, moved.path, true);
+  expect(useSceneStore().currentFilePath).toBeNull();
+  expect(fresh.selectedFile).toBeNull();
+  api.fetchFileTree.mockResolvedValue([copy, { ...moved, unit_id: 'replacement' }]);
+  await fresh.loadFileTree(novel, 'novel');
+  expect(fresh.resumeChapter(novel)).toBeNull();
+});
+
 it('续写位置按账号、项目原名及作品格式隔离', async () => {
   const files = enter();
   await files.setCurrentFile(novel, target.path, true);

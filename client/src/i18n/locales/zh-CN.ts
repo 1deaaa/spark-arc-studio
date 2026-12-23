@@ -353,6 +353,7 @@ const zhCN = {
     committed: '已核对提交，新名称已保留。',
   },
   storyRename: {
+    changedUnit: '这份稿件已移动或被替换，请刷新目录后再打开。',
     treeUnavailable: "无法核对作品目录，请刷新重试。若仍失败，请检查项目排序清单。",
     title: '稿件改名',
     name: '给「{name}」输入新名称',

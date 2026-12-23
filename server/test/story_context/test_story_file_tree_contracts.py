@@ -9,13 +9,10 @@ def test_story_file_tree_keeps_empty_folder_when_format_filtered(monkeypatch, tm
     """新建分卷是空文件夹，格式过滤时也必须显示，否则前端看起来像创建无反应。"""
     from story import routes_files
 
-    project_path = tmp_path / "project"
-    stories_path = project_path / "stories"
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    stories_path = Path(routes_files.ensure_project_stories_directory("user_1", "demo"))
     empty_volume = stories_path / "一 · 空分卷"
     empty_volume.mkdir(parents=True)
-
-    monkeypatch.setattr(routes_files, "ensure_project_stories_directory", lambda *_args, **_kwargs: str(stories_path))
-    monkeypatch.setattr(routes_files, "get_project_path", lambda *_args, **_kwargs: str(project_path))
 
     result = asyncio.run(
         routes_files.get_story_files(
@@ -41,8 +38,8 @@ def test_story_file_tree_sorts_chinese_chapter_numbers_above_twenty(monkeypatch,
     """中文章号超过二十后仍应按数值排序，不能按汉字编码打散。"""
     from story import routes_files
 
-    project_path = tmp_path / "project"
-    stories_path = project_path / "stories"
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    stories_path = Path(routes_files.ensure_project_stories_directory("user_1", "demo"))
     for folder_name in (
         "七十一 · 终章",
         "二十一 · 启程",
@@ -51,9 +48,6 @@ def test_story_file_tree_sorts_chinese_chapter_numbers_above_twenty(monkeypatch,
         "六十九 · 前夜",
     ):
         (stories_path / folder_name).mkdir(parents=True)
-
-    monkeypatch.setattr(routes_files, "ensure_project_stories_directory", lambda *_args, **_kwargs: str(stories_path))
-    monkeypatch.setattr(routes_files, "get_project_path", lambda *_args, **_kwargs: str(project_path))
 
     result = asyncio.run(
         routes_files.get_story_files(

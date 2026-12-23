@@ -16,7 +16,8 @@ from core.utils import (
     safe_join,
     UnsafePathError,
 )
-from core.text_revision import RevisionConflict, commit_text, read_text_snapshot, read_text_source
+from core.manuscript_identity import ManuscriptIdentities
+from core.text_revision import RevisionConflict, commit_text, read_manuscript_snapshot, read_text_snapshot, read_text_source
 from story.change_impact import preserve_dialogue_layout
 from story.rename_service import RenameRequest, folder_revision, rename_story
 from story.rename_recovery import RecoveryConflict, pending_rename, recover_rename
@@ -149,6 +150,7 @@ async def get_story_files(
             reading_order = ReadingOrder(user_id, project_name)
         except (OSError, ValueError):
             return JSONResponse(status_code=503, content={"error": "order_unavailable"})
+        identities = ManuscriptIdentities(user_id, project_name)
         normalized_filter = (format or '').strip().lower()
         if normalized_filter not in {'arc', 'novel'}:
             normalized_filter = ''
@@ -198,6 +200,7 @@ async def get_story_files(
                         'name': name,
                         'type': 'story',
                         'path': web_path,
+                        'unit_id': identities.identify(os.stat(item_path)),
                         'sceneCount': scene_count,
                         'format': file_type,
                         'filename': strip_story_filename_meta(item),
@@ -210,7 +213,11 @@ async def get_story_files(
             files_sorted = sorted(files, key=lambda entry: entry.get('sortKey') or story_sort_key(entry.get('filename', '')))
             return folders_sorted + files_sorted
 
-        return scan_directory(stories_path)
+        files = scan_directory(stories_path)
+        identities.verify_current()
+        return files
+    except (LookupError, OSError, ValueError):
+        return JSONResponse(status_code=503, content={"error": "tree_unavailable"})
     except Exception as exc:
         print(f"Failed to get JSON file list: {exc}")
         return []
@@ -274,10 +281,11 @@ async def get_file_content(project_name: str, path: str, user: Optional[dict] = 
         safe_join(stories_path, path)
         resolved_path, file_format = _resolve_story_file_path(stories_path, path)
         if resolved_path:
-            snapshot = read_text_snapshot(resolved_path)
+            snapshot, unit_id = read_manuscript_snapshot(user_id, project_name, resolved_path)
             rel_dir = os.path.dirname(os.path.relpath(resolved_path, stories_path))
             return {
                 "content": snapshot.content,
+                "unit_id": unit_id,
                 "revision": snapshot.revision,
                 "edit_issue": first_arc_issue(snapshot.content) if file_format == "arc" else None,
                 "format": file_format,
@@ -289,6 +297,8 @@ async def get_file_content(project_name: str, path: str, user: Optional[dict] = 
         return JSONResponse(status_code=400, content={"error": "无效的故事路径"})
     except UnsafePathError as exc:
         return JSONResponse(status_code=400, content={"error": str(exc)})
+    except (LookupError, ValueError):
+        return JSONResponse(status_code=503, content={"error": "manuscript_unavailable"})
     except Exception as exc:
         return JSONResponse(status_code=500, content={"error": f"读取文件失败: {exc}"})
 

@@ -114,9 +114,12 @@ export const useFileStore = defineStore('file', {
       const tree = this.confirmedTree;
       if (!tree || tree.project !== project || tree.owner !== getUserId() || tree.format !== 'novel'
           || this.recovery || useProjectStore().currentProject !== project) return null;
-      const path = lastChapter(project);
-      const item = path && findByPath(this.fileTree, path);
-      return item && item.type === 'story' ? item : null;
+      const last = lastChapter(project);
+      if (!last) return null;
+      const stories = flattenFileTree(this.fileTree).filter(item => item.type === 'story');
+      const matches = stories.filter(item => 'unitId' in last ? item.unit_id === last.unitId : item.path === last.path);
+      if (matches.length !== 1 || stories.some(item => item !== matches[0] && item.path === matches[0].path)) return null;
+      return matches[0];
     },
     async loadFileTree(projectName: string, format: string | null = null) {
       const requestId = ++fileTreeRequestSeq;
@@ -201,7 +204,12 @@ export const useFileStore = defineStore('file', {
       this.selectedFile = selected;
       if (selected.type === 'story' && selected.path) {
         const sceneStore = useSceneStore();
-        await sceneStore.loadStory(selected.path);
+        if (exact && selected.unit_id) {
+          if (await sceneStore.loadStory(selected.path, selected.unit_id) === false) {
+            if (this.selectedFile === selected) this.selectedFile = null;
+            return;
+          }
+        } else await sceneStore.loadStory(selected.path);
 
         // 用户主动切换文件时，编辑焦点应回到场景；内部重载仍由 loadStory 自行恢复节点。
         if (sceneStore.currentFilePath === selected.path && sceneStore.currentScene) {
