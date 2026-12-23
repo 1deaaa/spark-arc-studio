@@ -111,19 +111,19 @@ function remove(item: ExcerptShot) {
 </script>
 
 <style scoped>
-.shots { background: #e9eff3; border-radius: 10px; padding: 12px; font-size: 13px; }
+.shots { background: color-mix(in srgb, var(--spark-text) 4%, var(--spark-revision-paper)); border-radius: 10px; padding: 12px; font-size: 13px; }
 summary { cursor: pointer; font-weight: 600; }
-b, .warning, [role=alert] { color: #903b18; }
+b, .warning, [role=alert] { color: var(--spark-revision-cut); }
 .timeline { display: flex; gap: 4px; margin-top: 12px; overflow: auto; padding-bottom: 4px; }
-button, select { color: inherit; background: white; font: inherit; border: 1px solid #b8cbd6; padding: 6px 8px; border-radius: 5px; cursor: pointer; }
+button, select { color: inherit; background: var(--spark-revision-paper); font: inherit; border: 1px solid var(--spark-revision-rule); padding: 6px 8px; border-radius: 5px; cursor: pointer; }
 .upload { margin-top: 8px; }
 button:disabled { opacity: .5; cursor: default; }
 .timeline button { flex: 1 0 38px; max-width: 72px; }
-.timeline button[aria-pressed=true] { background: #19344b; color: white; }
-.timeline span { display: block; height: 4px; background: #8194a34d; margin-top: 3px; border-radius: 2px; }
-.bg { --track: #208a78; }
-.sprite { --track: #9473d3; }
-.illustration { --track: #cf7c27; }
+.timeline button[aria-pressed=true] { background: var(--spark-revision-ink); color: var(--spark-revision-paper); }
+.timeline span { display: block; height: 4px; background: var(--spark-revision-rule); margin-top: 3px; border-radius: 2px; }
+.bg { --track: var(--spark-stage-blue); }
+.sprite { --track: var(--spark-stage-lilac); }
+.illustration { --track: var(--spark-stage-rose); }
 .timeline .on { background: var(--track); }
 .tracks, .orphan { display: grid; gap: 6px; }
 .tracks label { display: grid; grid-template-columns: 1fr 2fr; align-items: center; gap: 6px; }

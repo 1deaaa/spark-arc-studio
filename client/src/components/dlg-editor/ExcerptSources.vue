@@ -89,20 +89,20 @@ const groups = computed(() => {
 </script>
 
 <style scoped>
-.audit { display: grid; gap: 4px; font-size: .86rem; color: #234948; }
+.audit { display: grid; gap: 4px; font-size: .86rem; color: var(--spark-revision-ink); }
 .list { display: grid; gap: 10px; max-height: 48vh; overflow-y: auto; }
-article { border-left: 3px solid #c4793b; padding: 12px; background: #fff2df; border-radius: 3px 12px 12px 3px; }
-article.ok { border-color: #38837c; background: #eef7f4; }
+article { border-left: 3px solid var(--spark-stage-lilac); padding: 12px; background: color-mix(in srgb, var(--spark-stage-lilac) 11%, var(--spark-revision-paper)); border-radius: 3px 12px 12px 3px; }
+article.ok { border-color: var(--spark-revision-rule); background: var(--spark-revision-paper); }
 small { display: block; margin-top: 4px; }
-blockquote { margin: 10px 0; font: italic 1rem/1.6 serif; white-space: pre-line; max-height: 6em; overflow: auto; }
+blockquote { margin: 10px 0; font: 1rem/1.6 var(--spark-font); white-space: pre-line; max-height: 6em; overflow: auto; }
 del, ins { display: block; padding: 4px 8px; border-inline-start: 2px solid currentColor; }
-del { color: #8e3e2d; background: #ffe6df; }
-ins { color: #12584e; background: #ddf6ea; text-decoration: none; }
+del { color: var(--spark-revision-cut); background: color-mix(in srgb, var(--spark-danger) 6%, var(--spark-revision-paper)); }
+ins { font-weight: 600; color: var(--spark-revision-mark); background: var(--spark-revision-wash); text-decoration: none; }
 article button:not(.cue) + button:not(.cue) { margin-inline-start: 4px; }
-article button:not(.cue):first-of-type { background: #194e4b; color: white; }
-.audit .cue { display: block; text-align: left; width: 100%; padding: 9px 12px; margin-top: 6px; color: #24504b;
-  border: none; border-radius: 8px; background: #ffffffcc; cursor: pointer; transition: background .18s, color .18s; }
-.audit .cue[aria-pressed=true] { color: white; background: #17615e; }
-button { padding: 7px; border: 1px solid #528982; color: inherit; background: transparent; border-radius: 10px; cursor: pointer; }
+article button:not(.cue):first-of-type { background: var(--spark-revision-ink); color: var(--spark-revision-paper); }
+.audit .cue { display: block; text-align: left; width: 100%; padding: 9px 12px; margin-top: 6px; color: var(--spark-revision-ink);
+  border: none; border-radius: 8px; background: var(--spark-revision-paper); cursor: pointer; transition: background .18s, color .18s; }
+.audit .cue[aria-pressed=true] { color: var(--spark-revision-paper); background: var(--spark-revision-mark); }
+button { padding: 7px; border: 1px solid var(--spark-revision-rule); color: inherit; background: transparent; border-radius: 10px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .audit .cue { transition: none; } }
 </style>

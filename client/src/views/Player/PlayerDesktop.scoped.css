@@ -1,12 +1,12 @@
 /* --- 全局变量与基础设置 --- */
 .player-container {
-    --bg-color: #0a0e1a;
-    --text-color: #d8dce8;
-    --accent-color: #7b9ec4; /* 海蓝主色 */
-    --accent-glow: rgba(123, 158, 196, 0.25);
-    --accent-secondary: #b8a9d4; /* 淡紫辅色 */
-    --accent-warm: #d4a9b8; /* 淡粉辅色 */
-    --dialogue-bg: rgba(12, 16, 28, 0.88);
+    --bg-color: var(--spark-stage-bg);
+    --text-color: var(--spark-stage-text);
+    --accent-color: var(--spark-stage-blue); /* 海蓝主色 */
+    --accent-glow: color-mix(in srgb, var(--accent-color) 25%, transparent);
+    --accent-secondary: var(--spark-stage-lilac); /* 淡紫辅色 */
+    --accent-warm: var(--spark-stage-rose); /* 淡粉辅色 */
+    --dialogue-bg: var(--spark-stage-panel);
     --font-main: var(--spark-font);
 
     width: 100%;

@@ -19,17 +19,17 @@
       <img v-if="art.sprite" class="actor" :key="art.sprite" :src="art.sprite" alt="" @error="broken.add(art.sprite)" />
     </div>
     <svg v-else class="horizon" viewBox="0 0 500 142" aria-hidden="true">
-      <circle cx="250" cy="61" r="36" fill="#fff3cb" />
-      <path fill="#467387" d="M0 40Q42 43 80 64T164 71L196 80Q241 89 306 67T411 62L500 21V120H0Z" />
-      <path fill="#294960" d="M0 52L63 60 124 87 207 97 291 94 367 73 425 75 500 45V122H0Z" />
-      <path fill="#162c43" d="M0 68Q68 78 92 91T221 106Q309 111 408 83L500 71V142H0Z" />
-      <path d="M218 96h68m-81 4h41m17 0h32m-70 4h48" stroke="#ffebbd" opacity=".62" />
+      <circle cx="250" cy="61" r="36" fill="var(--light)" />
+      <path fill="var(--haze)" d="M0 40Q42 43 80 64T164 71L196 80Q241 89 306 67T411 62L500 21V120H0Z" />
+      <path fill="color-mix(in srgb, var(--ink) 71%, var(--route-a))" d="M0 52L63 60 124 87 207 97 291 94 367 73 425 75 500 45V122H0Z" />
+      <path fill="var(--spark-stage-bg)" d="M0 68Q68 78 92 91T221 106Q309 111 408 83L500 71V142H0Z" />
+      <path d="M218 96h68m-81 4h41m17 0h32m-70 4h48" stroke="var(--light)" opacity=".62" />
       <g v-if="forks.length" fill="none" stroke-width="2">
         <path v-for="(fork, i) in forks" :key="i" class="trail" :class="{ lit: comparing || i === route }"
-          :stroke="i ? '#ffce99' : '#93eade'" :d="i ? 'M250 102 C288 92 334 111 422 52' : 'M250 102 C212 92 166 111 78 52'" />
-        <circle cx="250" cy="102" r="3" fill="#fff3cb" />
+          :stroke="i ? 'var(--route-b)' : 'var(--route-a)'" :d="i ? 'M250 102 C288 92 334 111 422 52' : 'M250 102 C212 92 166 111 78 52'" />
+        <circle cx="250" cy="102" r="3" fill="var(--light)" />
         <circle v-for="(_, i) in forks" :key="'end' + i" :cx="i ? 422 : 78" cy="52"
-          :r="comparing || i === route ? 4 : 2.5" :fill="i ? '#ffce99' : '#93eade'" />
+          :r="comparing || i === route ? 4 : 2.5" :fill="i ? 'var(--route-b)' : 'var(--route-a)'" />
       </g>
     </svg>
     <small v-if="art.missing" role="status">{{ t('shots.missing') }} · {{ art.missing }}</small>
@@ -175,28 +175,30 @@ watch(() => props.scenes, scenes => {
 
 <style scoped>
 .stage {
-  --ink: #162c43;
-  --mint: #93eade;
-  --gold: #ffce99;
-  --light: #f3f9fa;
-  --tone: var(--mint);
+  --ink: var(--spark-stage-bg);
+  --route-a: color-mix(in srgb, var(--spark-stage-blue) 70%, var(--spark-stage-text));
+  --route-b: var(--spark-stage-lilac);
+  --light: var(--spark-stage-text);
+  --tone: var(--route-a);
+  --haze: color-mix(in srgb, var(--ink) 58%, var(--spark-stage-blue));
+  font-family: var(--spark-font);
   --gutter: clamp(16px, 3vw, 32px);
-  background: radial-gradient(ellipse 65% 135px at 50% 65px, #467387, transparent 100%), var(--ink);
+  background: radial-gradient(ellipse 65% 135px at 50% 65px, var(--haze), transparent 100%), var(--ink);
   color: var(--light); padding: 16px 0 22px; display: flex; flex-direction: column;
   min-width: 0; min-height: 360px; max-height: 72dvh; overflow: auto; box-sizing: border-box;
   overflow-wrap: anywhere; text-align: center;
 }
 .stage > :not(svg) { margin-inline: var(--gutter); }
-.stage[data-route="1"] { --tone: var(--gold); }
+.stage[data-route="1"] { --tone: var(--route-b); }
 button {
   color: inherit; font: inherit; background: transparent; border: 1px solid transparent;
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer;
   padding: 7px 10px; border-radius: 7px; min-height: 36px; overflow-wrap: anywhere;
 }
-button:hover { background: #ffffff14; }
+button:hover { background: color-mix(in srgb, var(--light) 9%, transparent); }
 button:focus-visible { outline: 2px solid var(--light); outline-offset: 2px; }
 .toolbar, .controls { display: flex; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }
-.compare { margin-inline-start: auto; border-color: #ffffff40; }
+.compare { margin-inline-start: auto; border-color: color-mix(in srgb, var(--light) 25%, transparent); }
 .horizon { width: 100%; align-self: center; flex: none; margin: -5px 0 -12px; pointer-events: none; }
 .art { position: relative; flex: none; height: clamp(140px, 26dvh, 270px); overflow: hidden; margin-block: 10px; border-radius: 8px; }
 .art img { width: 100%; height: 100%; object-fit: cover; animation: reveal .26s ease-out; }
@@ -204,13 +206,13 @@ button:focus-visible { outline: 2px solid var(--light); outline-offset: 2px; }
 .trail { opacity: .32; stroke-dasharray: 3 6; }
 .lit { opacity: 1; stroke-dasharray: 200; animation: trace .45s ease-out; }
 nav, .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-nav button { justify-content: flex-start; text-align: left; border-color: #ffffff40; font-size: 14px; --accent: var(--mint); }
-nav button + button { --accent: var(--gold); }
+nav button { justify-content: flex-start; text-align: left; border-color: color-mix(in srgb, var(--light) 25%, transparent); font-size: 14px; --accent: var(--route-a); }
+nav button + button { --accent: var(--route-b); }
 nav b { color: var(--accent); }
 nav button[aria-pressed=true], .split nav button { border-color: var(--accent); }
-small { margin: 15px 0 6px; color: #c1d6e3; }
+small { margin: 15px 0 6px; color: var(--route-a); }
 .columns { overflow: auto; text-align: left; }
-.columns button { display: block; width: 100%; font: 16px/1.8 Georgia, 'Songti SC', serif; text-align: left; }
+.columns button { display: block; width: 100%; font: 16px/1.8 var(--spark-font); text-align: left; }
 .play { color: var(--tone); }
 .play:disabled { opacity: .45; cursor: default; }
 .pace { position: absolute; inset: 10px 0 auto; height: 2px; background: var(--tone); transform-origin: left;
@@ -218,7 +220,7 @@ small { margin: 15px 0 6px; color: #c1d6e3; }
 @keyframes elapsed { from { transform: scaleX(0); } }
 .dialogue { position: relative; margin: auto 0; padding: 24px 0 12px; }
 strong { color: var(--tone); font-size: 14px; }
-p { font: 21px/1.8 Georgia, 'Songti SC', serif; margin: 8px 0; white-space: pre-wrap; animation: reveal .22s ease-out; }
+p { font: 21px/1.8 var(--spark-font); margin: 8px 0; white-space: pre-wrap; animation: reveal .22s ease-out; }
 .controls { justify-content: center; }
 .next { background: var(--tone); color: var(--ink); }
 .next:hover { background: var(--light); }
@@ -228,7 +230,7 @@ p { font: 21px/1.8 Georgia, 'Songti SC', serif; margin: 8px 0; white-space: pre-
 @media (max-width: 680px) {
   .stage {
     min-height: 290px; max-height: 62dvh; padding-block: 10px;
-    background-image: radial-gradient(ellipse 65% 83px at 50% 52px, #467387, transparent 100%);
+    background-image: radial-gradient(ellipse 65% 83px at 50% 52px, var(--haze), transparent 100%);
   }
   .dialogue { padding: 12px 0; }
   .horizon { margin-bottom: -4px; }

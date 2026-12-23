@@ -76,7 +76,7 @@
         </template>
         <small>{{ t('excerpt.hint') }}</small>
         <span v-if="status" role="status">{{ t(status) }}</span>
-        <button :disabled="busy || (!!saved && !changed)" @click="save">{{ t('excerpt.save') }}</button>
+        <button :disabled="busy || (!!saved && !changed)" class="save" @click="save">{{ t('excerpt.save') }}</button>
         <label v-if="reference" class="toggle">
           <input type="checkbox" v-model="attachSource" />{{ t('excerpt.attachSource') }}
         </label>
@@ -442,24 +442,26 @@ function download() {
 <style scoped>
 button, input, textarea { font: inherit; color: inherit; border: 0; }
 button { cursor: pointer; border-radius: 6px; padding: 9px 14px; background: transparent; }
-button:hover { text-decoration: underline; }
+button:enabled:hover { outline: 1px solid var(--spark-revision-mark); }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--spark-revision-mark); }
 button:disabled { opacity: .5; cursor: default; }
-.play-excerpt, .script button {
-  background: #24575e; color: white; display: flex; gap: 8px; align-items: center; justify-content: center;
+.script button { border: 1px solid var(--spark-revision-rule); }
+.play-excerpt, .script button.save {
+  background: var(--spark-revision-ink); color: var(--spark-revision-paper); display: flex; gap: 8px; align-items: center; justify-content: center;
 }
 .excerpt-actions {
   position: absolute; z-index: 4; right: 16px; bottom: 54px; display: flex; max-width: calc(100% - 32px);
-  background: #f6f8fa; color: #24575e; border-radius: 6px; box-shadow: 0 4px 16px #0f293b30;
+  background: var(--spark-revision-paper); color: var(--spark-revision-ink); border-radius: 6px; box-shadow: var(--spark-shadow-sm);
 }
 dialog {
-  padding: 0; margin: auto; width: min(1080px, 94vw); max-height: 92dvh; border: none;
-  border-radius: 14px; background: #f6f8fa; color: #183549; overflow: auto; overscroll-behavior: contain;
+  padding: 0; margin: auto; width: min(1080px, 94vw); max-height: 92dvh;
+  font-family: var(--spark-font); accent-color: var(--spark-primary); border: 1px solid var(--spark-border); border-radius: var(--spark-radius); background: var(--spark-revision-paper); color: var(--spark-revision-ink); overflow: auto; overscroll-behavior: contain;
 }
-dialog::backdrop { background: #051727a6; }
-header { z-index: 2; position: sticky; top: 0; background: inherit; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
-h2 { font: bold 18px serif; margin: 0; }
+dialog::backdrop { background: color-mix(in srgb, var(--spark-stage-bg) 68%, transparent); backdrop-filter: blur(5px); }
+header { border-bottom: 1px solid var(--spark-border); z-index: 2; position: sticky; top: 0; background: inherit; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
+h2 { font: 600 18px var(--spark-font); margin: 0; }
 .library { padding: 12px 20px 24px; }
-.library button { display: grid; width: 100%; text-align: left; gap: 6px; border-bottom: 1px solid #ccd9df; }
+.library button { display: grid; width: 100%; text-align: left; gap: 6px; border-bottom: 1px solid var(--spark-revision-rule); }
 .library strong, .library small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .spread { display: grid; grid-template-columns: 1.3fr 1fr; }
 .script { display: flex; flex-direction: column; min-width: 0; gap: 12px; padding: clamp(16px, 3vw, 36px); overflow-wrap: anywhere;
@@ -470,13 +472,13 @@ summary, .toggle { cursor: pointer; }
 textarea:read-only { opacity: .75; }
 blockquote { margin: 8px 0; white-space: pre-wrap; }
 label, .branch { display: grid; gap: 6px; }
-input:not([type=checkbox]), textarea { background: white; border: 1px solid #bbcbd4; border-radius: 5px; padding: 8px; min-width: 0; resize: vertical; }
+input:not([type=checkbox]), textarea { background: var(--spark-revision-paper); border: 1px solid var(--spark-revision-rule); border-radius: 5px; padding: 8px; min-width: 0; resize: vertical; }
 .toggle { display: flex; align-items: center; }
 .branch { grid-template-columns: auto 1fr; align-items: center; }
 .branch textarea { grid-column: 2; }
 .source-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; }
-.script .source-link { background: #e2f2ef; color: #174c48; width: 100%; margin: 6px 0; justify-content: start; text-align: left; }
-small { color: #486478; }
+.script .source-link { background: var(--spark-revision-wash); color: var(--spark-revision-mark); width: 100%; margin: 6px 0; justify-content: start; text-align: left; }
+small { color: var(--spark-text); }
 @media (max-width: 680px) {
   .spread { display: block; }
   .script { max-height: none; overflow: visible; }

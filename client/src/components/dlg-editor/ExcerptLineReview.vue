@@ -104,30 +104,29 @@ function submit() {
 
 <style scoped>
 .layout { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; margin: 14px -20px 0; }
-.preview { min-width: 0; align-self: start; background: #162c43; }
-.switcher { display: flex; gap: 4px; padding: 8px 12px; color: #b6d9df; font-size: 14px; }
-.switcher button { flex: 1; border-radius: 7px; transition: background .18s, color .18s; }
-.switcher button[aria-pressed=true] { color: #162c43; background: #93eade; }
-.switcher button:first-child[aria-pressed=true] { background: #ffce99; }
+.preview { min-width: 0; align-self: start; background: var(--spark-stage-bg); }
+.switcher { display: flex; gap: 0; padding: 4px 12px 0; border-bottom: 1px solid color-mix(in srgb, var(--spark-stage-text) 14%, transparent); color: var(--spark-stage-text); font-size: 14px; }
+.switcher button { flex: 1; opacity: .67; transition: opacity .18s, box-shadow .18s; }
+.switcher button[aria-pressed=true] { color: var(--spark-stage-text); box-shadow: inset 0 -2px var(--spark-stage-blue); font-weight: 600; opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .switcher button { transition: none; } }
 .panel { min-width: 0; padding: 0 20px 16px; }
-h3 { font-size: 14px; margin: 14px 0 6px; }
-p { font-size: 13px; color: #486478; margin: 10px 0; }
-.lines { max-height: clamp(175px, 24dvh, 300px); overflow: auto; background: white; border: 1px solid #cad8de; border-radius: 8px; }
+h3 { font-size: 14px; margin: 18px 0 8px; }
+p { font-size: 13px; line-height: 1.6; color: var(--spark-text); margin: 12px 0; }
+.lines { max-height: clamp(210px, 29dvh, 340px); overflow: auto; background: var(--spark-revision-paper); border: 1px solid var(--spark-revision-rule); border-radius: 8px; }
 button { cursor: pointer; font: inherit; color: inherit; border: 0; background: transparent; padding: 10px; }
-button:focus-visible { outline: 2px solid #26756e; outline-offset: -2px; }
+button:focus-visible { outline: 2px solid var(--spark-revision-mark); outline-offset: -2px; }
 button:disabled { cursor: default; opacity: .62; }
 .lines button { width: 100%; display: grid; grid-template-columns: 2em 1fr auto; align-items: center; text-align: left;
-  font: 16px/1.6 Georgia, 'Songti SC', serif; overflow-wrap: anywhere; }
-.lines button + button { border-top: 1px solid #e6edf0; }
-.lines button:enabled:hover { background: #edf7f6; }
-.lines button[aria-pressed=true] { background: #def3ec; box-shadow: inset 3px 0 #26756e; }
-span { color: #456579; font: 13px system-ui; }
-del { color: #83483a; }
-ins { display: block; color: #13574b; text-decoration: none; }
+  font: 16px/1.6 var(--spark-font); overflow-wrap: anywhere; }
+.lines button + button { border-top: 1px solid var(--spark-revision-rule); }
+.lines button:enabled:hover { background: var(--spark-revision-wash); }
+.lines button[aria-pressed=true] { background: var(--spark-revision-wash); box-shadow: inset 3px 0 var(--spark-revision-mark); }
+span { color: var(--spark-text); font: 13px var(--spark-mono); }
+del { color: var(--spark-revision-cut); }
+ins { display: block; font-weight: 600; color: var(--spark-revision-ink); text-decoration: none; }
 .actions { display: flex; gap: 8px; justify-content: flex-end; }
-.submit { background: #24575e; color: white; border-radius: 6px; }
-[role=alert] { color: #a62716; }
+.submit { background: var(--spark-revision-ink); color: var(--spark-revision-paper); border-radius: 6px; }
+[role=alert] { color: var(--spark-revision-cut); }
 @media (max-width: 720px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .panel { padding: 0 12px 12px; }

@@ -24,6 +24,14 @@
     --spark-warning: var(--seed-warning);
     --spark-danger: var(--seed-danger);
 
+    /* 预演与公开播放器共用同一舞台，编辑器切换明暗时保持作品光色。 */
+    --spark-stage-bg: #0a0e1a;
+    --spark-stage-text: #d8dce8;
+    --spark-stage-blue: #7b9ec4;
+    --spark-stage-lilac: #b8a9d4;
+    --spark-stage-rose: #d4a9b8;
+    --spark-stage-panel: rgba(12, 16, 28, 0.88);
+
     /* --- 字体族 --- */
     --spark-font-system-fallback: 'Microsoft YaHei', '微软雅黑', 'PingFang SC', 'Noto Sans SC', 'Segoe UI', Arial, sans-serif;
     --spark-font-primary-stack: 'LXGW WenKai Screen', 'LXGW WenKai', '霞鹜文楷', var(--spark-font-system-fallback);
@@ -88,6 +96,14 @@ html {
 
 /* 应用变量到 body */
 body {
+    /* 文字校订依靠明度、字形和标记区分，保留主题主色给局部交互。 */
+    --spark-revision-paper: color-mix(in srgb, var(--spark-stage-bg) 72%, var(--spark-panel-bg));
+    --spark-revision-ink: color-mix(in srgb, var(--spark-text) 83%, var(--spark-stage-bg));
+    --spark-revision-rule: color-mix(in srgb, var(--spark-text) 22%, var(--spark-revision-paper));
+    --spark-revision-wash: color-mix(in srgb, var(--spark-stage-blue) 13%, var(--spark-revision-paper));
+    --spark-revision-mark: color-mix(in srgb, var(--spark-stage-blue) 36%, var(--spark-revision-ink));
+    --spark-revision-cut: color-mix(in srgb, var(--spark-danger) 32%, var(--spark-revision-ink));
+
     /* --- 衍生背景色 --- */
     --spark-bg: color-mix(in srgb, var(--seed-bg), var(--spark-primary) 2%);
     --spark-panel-bg: color-mix(in srgb, var(--seed-bg), var(--spark-primary) 6%);
@@ -149,6 +165,7 @@ body.app-font-ready {
 
 /* --- 亮色模式覆盖 --- */
 body.light-mode {
+    --spark-revision-paper: var(--spark-panel-bg);
     --seed-primary: #EB9460;
     --seed-bg: #FAF6EE;
     --seed-accent: #E27B58;
