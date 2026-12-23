@@ -20,7 +20,7 @@ export interface SavedExcerpt extends ExcerptScript {
   previous?: { hit: NovelHit; text: string } | null;
 }
 
-export type Anchor = Pick<NovelHit, 'path' | 'revision' | 'offset' | 'matched'>;
+export type Anchor = Pick<NovelHit, 'unit_id' | 'path' | 'revision' | 'offset' | 'matched'>;
 
 function endpoint(project: string) {
   return '/api/manuscript/' + encodeURIComponent(project) + '/excerpts';
@@ -76,7 +76,8 @@ export function excerptOffset(editor: HTMLElement, body: string, range: Range, m
 
 export interface SourceCheck {
   line: number | null;
-  status: 'verified' | 'changed' | 'missing' | 'legacy' | 'unavailable';
+  current?: NovelHit | null;
+  status: 'verified' | 'intact' | 'candidate' | 'removed' | 'changed' | 'missing' | 'legacy' | 'unavailable';
   display_path: string | null;
 }
 

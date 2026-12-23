@@ -12,7 +12,7 @@
       <h2 id="excerpt-title">{{ t(review ? 'excerpt.compare' : library ? 'excerpt.library' : 'excerpt.title') }}</h2>
       <button :disabled="busy" @click="dialog?.close()">{{ t('excerpt.back') }} ×</button>
     </header>
-    <ExcerptReview v-if="review" :item="review" :payload="payload" :anchor="candidate" :busy="busy" :status="status"
+    <ExcerptReview v-if="review" :item="review" :payload="payload" :anchor="candidate" :suggested-line="suggestedLine" :busy="busy" :status="status"
       @cancel="cancelReview" @apply="applyReview" />
     <section v-else-if="library" class="library">
       <p v-if="candidate && library.length">{{ t('excerpt.pick') }}</p>
@@ -41,7 +41,7 @@
         </button>
         <ExcerptSources v-if="saved && projects.currentProject && !changed" :key="saved.id + ':' + saved.version"
           :project="projects.currentProject" :item="saved" :payload="payload" :busy="busy" :current="currentLine"
-          @seek="stage?.showLine($event)" @source="returnToSource" />
+          @seek="stage?.showLine($event)" @source="returnToSource" @compare="compareCandidate" />
         <details v-if="links.length">
           <summary>{{ t('excerpt.links') }} · {{ links.length }}</summary>
           <div v-for="([row, hit]) in links" :key="row" class="source-row">
@@ -241,6 +241,17 @@ function choose(item: SavedExcerpt) {
   if (dialog.value) dialog.value.scrollTop = 0;
 }
 
+const suggestedLine = ref<number>();
+function compareCandidate(hit: NovelHit, line: number | null) {
+  if (!saved.value || busy.value || changed.value) return;
+  const { unit_id, path, revision, matched, offset } = hit;
+  candidate.value = { unit_id, path, revision, matched, offset };
+  suggestedLine.value = line ?? undefined;
+  review.value = saved.value;
+  status.value = '';
+  if (dialog.value) dialog.value.scrollTop = 0;
+}
+
 function reviewPrevious() {
   candidate.value = undefined;
   review.value = saved.value;
@@ -249,6 +260,8 @@ function reviewPrevious() {
 }
 
 function cancelReview() {
+  suggestedLine.value = undefined;
+  if (!library.value) candidate.value = undefined;
   review.value = undefined;
   status.value = '';
 }

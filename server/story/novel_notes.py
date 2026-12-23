@@ -23,6 +23,7 @@ class NoteConflict(Exception):
 
 class Anchor(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    unit_id: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
     path: str = Field(min_length=1, max_length=1024)
     revision: str = Field(pattern="^[a-f0-9]{64}$")
     offset: int = Field(ge=0, le=2_097_152)
@@ -88,6 +89,8 @@ def verified_selection(user: str, project: str, anchor: Anchor, *, excerpt: bool
         raise ValueError("请核对选中的小说正文")
     snapshot, unit_id = read_manuscript_snapshot(user, project, path)
     body = parse_novel_document(snapshot.content)["body"]
+    if anchor.unit_id and unit_id != anchor.unit_id:
+        raise NoteConflict
     if snapshot.revision != anchor.revision or not body.startswith(anchor.matched, anchor.offset):
         raise NoteConflict
     relative = Path(path).relative_to(get_project_stories_path(user, project)).as_posix()

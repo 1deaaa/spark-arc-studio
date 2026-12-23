@@ -1,6 +1,12 @@
 <template>
   <div class="layout">
-    <ExcerptStage ref="stage" :payload="payload" :scenes="preview?.scenes" />
+    <div class="preview">
+      <div v-if="assignments.size" class="switcher" role="group" :aria-label="t('excerpt.compare')">
+        <button :aria-pressed="before" @click="before = true">{{ t('sourceAudit.before') }}</button>
+        <button :aria-pressed="!before" @click="before = false">{{ t('sourceAudit.after') }}</button>
+      </div>
+      <ExcerptStage ref="stage" :payload="payload" :scenes="(before ? baseline : preview)?.scenes" />
+    </div>
     <div class="panel">
       <p>{{ t('excerpt.pairHint') }}</p>
       <h3>{{ t('excerpt.selected') }}</h3>
@@ -31,8 +37,8 @@
       <p v-else-if="!preview" role="alert">{{ t('excerpt.error') }}</p>
       <p v-else>{{ t('excerpt.pairScope') }}</p>
       <div class="actions">
-        <button :disabled="busy || !assignments.size" @click="assignments.clear()">{{ t('excerpt.resetLines') }}</button>
-        <button class="submit" :disabled="busy || !assignments.size || !preview || !valid"
+        <button :disabled="busy || !assignments.size" @click="assignments.clear(); before = false">{{ t('excerpt.resetLines') }}</button>
+        <button class="submit" :disabled="busy || before || !assignments.size || !preview || !valid"
           @click="submit">{{ t('excerpt.applyLines') }}</button>
       </div>
     </div>
@@ -40,7 +46,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { LockKeyhole, Undo2 } from '@lucide/vue';
 import type { Anchor, Review, SavedExcerpt } from '@/services/excerptDrafts';
@@ -48,7 +54,7 @@ import type { PresentationPayload } from '@/services/presentationService';
 import { compileExcerpt, excerptRows } from '@/services/excerptScene';
 import ExcerptStage from './ExcerptStage.vue';
 
-const props = defineProps<{ item: SavedExcerpt; payload?: PresentationPayload; anchor: Anchor; busy: boolean }>();
+const props = defineProps<{ item: SavedExcerpt; payload?: PresentationPayload; anchor: Anchor; suggestedLine?: number; busy: boolean }>();
 const emit = defineEmits<{ apply: [request: Review] }>();
 const { t } = useI18n();
 const stage = ref<InstanceType<typeof ExcerptStage>>();
@@ -64,11 +70,26 @@ const result = computed(() => original.value.map((text, id) => {
 }).join('\n'));
 const valid = computed(() => assignments.value.size <= 64 && Array.from(result.value).length <= 8192 &&
   new Set([...Object.keys(props.item.line_sources ?? {}).map(Number), ...assignments.value.keys()]).size <= 128);
-const preview = computed(() => valid.value && compileExcerpt(t('excerpt.scene'), props.item.speaker,
-  result.value, props.item.fork ? props.item.branches : [], undefined, props.item.shots) || null);
+const before = ref(false);
+function render(text: string) {
+  return compileExcerpt(t('excerpt.scene'), props.item.speaker, text,
+    props.item.fork ? props.item.branches : [], undefined, props.item.shots);
+}
+const baseline = computed(() => render(props.item.text));
+const preview = computed(() => valid.value ? render(result.value) : null);
+
+onMounted(() => {
+  const target = props.suggestedLine;
+  if (target == null || sources.value.length !== 1 || props.item.locked_lines?.includes(target)) return;
+  const at = targets.value.findIndex(row => row.id === target);
+  if (at < 0) return;
+  selected.value = sources.value[0].id;
+  void assign(target, at);
+});
 
 async function assign(target: number, at: number) {
   if (selected.value == null) return;
+  before.value = false;
   if (assignments.value.get(target) === selected.value) assignments.value.delete(target);
   else assignments.value.set(target, selected.value);
   await nextTick();
@@ -83,6 +104,12 @@ function submit() {
 
 <style scoped>
 .layout { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; margin: 14px -20px 0; }
+.preview { min-width: 0; align-self: start; background: #162c43; }
+.switcher { display: flex; gap: 4px; padding: 8px 12px; color: #b6d9df; font-size: 14px; }
+.switcher button { flex: 1; border-radius: 7px; transition: background .18s, color .18s; }
+.switcher button[aria-pressed=true] { color: #162c43; background: #93eade; }
+.switcher button:first-child[aria-pressed=true] { background: #ffce99; }
+@media (prefers-reduced-motion: reduce) { .switcher button { transition: none; } }
 .panel { min-width: 0; padding: 0 20px 16px; }
 h3 { font-size: 14px; margin: 14px 0 6px; }
 p { font-size: 13px; color: #486478; margin: 10px 0; }

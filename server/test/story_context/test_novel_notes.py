@@ -312,3 +312,38 @@ def test_draft_source_check_follows_move_and_distinguishes_same_name(author):
     assert client.get("/api/manuscript/demo/excerpts").json()["items"] == [saved]
     owner["user_id"] = "8"
     assert client.get(url).status_code == 404
+
+
+def test_check_passage_can_preview_then_sync_only_a_confirmed_line(author):
+    from core.text_revision import commit_text, read_text_snapshot
+
+    client, _, _, chapter = author
+    uri = f"/api/manuscript/demo/excerpts/{uuid4()}"
+    original = "入夜。\n她说：“等我回来。”\n远处传来汽笛声。"
+    chapter.write_text(original, encoding="utf8")
+    hit = search_manuscripts("7", "demo", scope="novel", query="等我回来。", cursor="0:0", limit=1).items[0]
+    anchor_fields = {"path", "revision", "matched", "offset", "unit_id"}
+    saved = client.put(uri, json=dict(
+        version=0, anchor=hit.model_dump(include=anchor_fields), speaker="青", text="开场\n等我。", fork=False,
+        shots=[dict(line=1, caption="等我。", bg="harbor")],
+        branches=[dict(label="走", outcome="日出"), dict(label="留", outcome="月落")])).json()
+
+    def revise(body):
+        commit_text(str(chapter), body, expected=read_text_snapshot(str(chapter)).revision)
+        return client.get(uri + "/sources?version=1").json()[0]
+
+    shifted = revise("🌧\n" + original)
+    assert shifted["status"] == "intact" and shifted["current"]["line"] == 3
+    assert shifted["current"]["offset"] == hit.offset + 2
+    assert revise(original * 2)["status"] == "changed"
+    assert revise(original.replace("等我回来。", ""))["status"] == "removed"
+    update = original.replace("等我回来。", "别等我了。")
+    suggestion = revise(update)
+    assert suggestion["status"] == "candidate" and suggestion["current"]["matched"] == "别等我了。"
+    assert client.get("/api/manuscript/demo/excerpts").json()["items"] == [saved]
+    anchor = {k: suggestion["current"][k] for k in anchor_fields}
+    request = dict(version=1, action="lines", anchor=anchor, pairs=[dict(source=0, target=1)])
+    assert client.put(uri, json=dict(request, anchor=dict(anchor, unit_id="0" * 64))).status_code == 409
+    result = client.put(uri, json=request).json()
+    assert result["text"] == "开场\n别等我了。" and result["shots"] == saved["shots"]
+    assert client.put(uri, json=dict(request, version=2)).json() == result
