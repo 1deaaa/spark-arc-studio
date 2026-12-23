@@ -55,6 +55,7 @@ export type ArcOptionNode = {
 };
 
 export type ArcScene = {
+  passage?: import('./novelSearch').PassageReference;
   ref_id?: string;
   scene: string;
   guide: string;
@@ -336,6 +337,7 @@ function extractIntroBlock(text: string) {
 }
 
 const SCENE_METADATA_PARSERS: Record<string, (raw: string) => unknown> = {
+  passage: JSON.parse,
   button_text: (raw) => raw.trim(),
   trigger_event: (raw) => raw.trim(),
   once_key: (raw) => raw.trim(),
@@ -755,6 +757,9 @@ export function serializeToArc(scenes: ArcScene[], chrMap: Record<string | numbe
       lines.push(`</conception>`);
     }
 
+    if (scene.passage) {
+      lines.push(`@meta passage:${JSON.stringify(scene.passage)}`);
+    }
     if (scene.button_text) {
       lines.push(`@meta button_text:${scene.button_text}`);
     }

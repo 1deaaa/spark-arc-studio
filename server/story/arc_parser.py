@@ -9,6 +9,8 @@ import math
 import re
 from typing import List, Dict, Any, Optional, Tuple, NamedTuple
 
+from story.passage import PassageReference
+
 
 SYSTEM_SPEAKER_ID_TO_NAME = {-1: "旁白", -2: "?"}
 SYSTEM_SPEAKER_NAME_TO_ID = {name: cid for cid, name in SYSTEM_SPEAKER_ID_TO_NAME.items()}
@@ -336,6 +338,7 @@ def _metadata_json(raw):
 
 
 SCENE_METADATA_PARSERS = {
+    'passage': lambda raw: PassageReference.model_validate(_metadata_json(raw), strict=True).model_dump(),
     'button_text': lambda raw: str(raw).strip(),
     'trigger_event': lambda raw: str(raw).strip(),
     'once_key': lambda raw: str(raw).strip(),
@@ -794,6 +797,9 @@ def serialize_to_arc(scenes: List[Dict[str, Any]], chr_map: Dict[int, str] = Non
             lines.append("</conception>")
         
         # scene metadata
+        if scene.get('passage') is not None:
+            passage = PassageReference.model_validate(scene['passage'], strict=True)
+            lines.append(f"@meta passage:{passage.model_dump_json()}")
         if scene.get('button_text'):
             lines.append(f"@meta button_text:{scene['button_text']}")
         if scene.get('trigger_event'):

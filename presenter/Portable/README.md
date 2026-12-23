@@ -19,6 +19,8 @@ python -m commands game check --source ../client/src/examples/fog-harbor/story.a
 
 启用稿内引用后，位置记录可附带 refs。scene 是场景标识，choices 按选项顺序对应，actions 和 shows 按声明键查询。未设置的场景或选项为 null，未设置的动作和演出不列出。配合原稿的 unit_id 可用 work objects 查询最新位置。包不携带稿件身份，调用方需保留项目与稿件对应关系。补标识只更新来源映射，运行内容不变时旧存档继续可用。
 
+若作者在选段改编下载时勾选出处，编译器会将场景的 `@meta passage` 写入 `source_map.passages[场景名]`。这里的 unit_id 指向原小说章节，和剧本自身的稿件身份不同。把四个字段传给原项目的 work passage 可核对选段。该声明只描述作者指定的改编来源，编译器不会访问小说库，也无法判定台词是否忠实于原文。发布前如需移除关联，请去掉 ARC 中对应的元数据并重新编译，直接改动映射会导致校验失败。
+
 | source_check | 可以确认什么 |
 |---|---|
 | verified | 用指定原稿重编译后的运行内容、原稿摘要和位置映射都与交付包一致 |

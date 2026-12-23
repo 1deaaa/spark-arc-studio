@@ -14,8 +14,19 @@ from story.novel_notes import Note, Notebook, NoteConflict, NoteWrite, read_note
 from story.novel_archive import ArchiveConflict, create_archive
 from story.manuscript import MAX_BYTES, Layout, Preview, RecutPlan, import_manuscript
 from story.novel_recut import recut
+from story.passage import PassageReference, PassageLocation, locate_passage
 
 router = APIRouter()
+
+
+@router.post("/api/manuscript/{project}/passage", response_model=PassageLocation)
+def passage(project: str, data: PassageReference, user: dict = Depends(get_current_user)):
+    try:
+        return locate_passage(str(user["user_id"]), project, **data.model_dump())
+    except (LookupError, OSError) as exc:
+        raise HTTPException(404, "找不到原稿") from exc
+    except ValueError as exc:
+        raise HTTPException(422, "请核对原稿身份和选段范围") from exc
 
 
 @router.post("/api/manuscript/{project}/recut", response_model=Preview)

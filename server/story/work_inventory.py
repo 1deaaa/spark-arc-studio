@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from story.arc_compatibility import ArcIssue, inspect_arc
 from story.manuscript import ChapterOrigin
+from story.passage import PassageReference
 
 
 class Manuscript(BaseModel):
@@ -89,6 +90,7 @@ def novel_paths(user_id: str, project: str, units: list[str]) -> list[str]:
 
 
 class SceneSummary(BaseModel):
+    passage: PassageReference | None = None
     ref_id: str | None = None
     scene: str
     lines: int
@@ -128,7 +130,8 @@ def _scene_summary(scene: dict) -> SceneSummary:
         for option in node.get("opt", []):
             options += 1
             nodes.extend(option["dia"])
-    return SceneSummary(scene=scene["scene"], ref_id=scene.get("ref_id"), lines=lines, options=options, actions=sorted(actions),
+    return SceneSummary(scene=scene["scene"], ref_id=scene.get("ref_id"), passage=scene.get("passage"),
+                        lines=lines, options=options, actions=sorted(actions),
                         targets=sorted(targets), backgrounds=sorted(backgrounds))
 
 

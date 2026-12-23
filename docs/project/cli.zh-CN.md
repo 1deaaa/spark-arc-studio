@@ -63,6 +63,20 @@ python -m commands work preflight --project 示例 --json
 
 退出码 0 表示本轮没有发现阻止发布的源文件问题。请同时核对 ignored_visuals，它按相对路径列出运行库忽略的旧视觉指令行号。命令不写入运行库，也不验证游戏动作绑定。正式发布会重新检查当前稿件。
 
+## 从游戏场景找回小说选段
+
+在小说编辑器选中原文，改编并保存草稿。用「回到原文」核对位置，或「复制选段引用」交给 Agent。下载 ARC 前可勾选附带出处，默认关闭。引用覆盖整个场景，包含稿件身份、整章可见正文的 SHA-256 和码点范围，不含小说原文、构思、批注或路径。下载的改编台词和分支本身仍然可见。跨项目传递时，摘要和标识可能关联同一来源，请按需分享。
+
+```text
+python -m commands work passage --project 示例 --unit-id 稿件标识 --body-digest 可见正文摘要 --offset 0 --length 5 --json
+```
+
+参数可以从复制的引用、work inspect 返回的 scenes[].passage 或游戏包的 source_map.passages[场景名] 取得。也可用 work search 返回的小说命中，length 取 matched 的 Unicode 码点数，换行计一个码点。offset 从零开始。MCP 对应 locate_novel_passage。
+
+- verified 表示当前可见正文和保存时相同，返回最新路径、稿件版本和从 1 开始的 line、column、end_line。改名、移卷或单独修改构思不影响定位。
+- changed 表示可见正文有变化，保留稿件位置但不返回选段坐标。让作者重新选段核对，勿按相同句子自动换绑。
+- 原件删除或身份无法确认时查询失败。旧批注、改编草稿没有身份和摘要时仍按保存路径和当时版本核对。手工替换文件或从其他实例还原可能改变身份。
+
 ## 旧稿迁移前先查跳转
 
 ```text

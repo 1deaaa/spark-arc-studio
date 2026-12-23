@@ -31,3 +31,14 @@ it('目录不存在或展示名歧义时不猜测顺序', () => {
   expect(novelContinuity(notes, paths, '重名').available).toBe(false);
   expect(novelContinuity(notes, paths, null).available).toBe(false);
 });
+
+it('移卷后按当前章节顺序查找上次出场，旧路径有同名副本也不回退', () => {
+  const past = appearance('旧址', 0);
+  past.hit.unit_id = 'a';
+  const current = appearance('中', 1);
+  const paths = ['新址', '中', '旧址'];
+  const summary = novelContinuity([past, current], paths, '中', new Map([['a', '新址']]));
+  expect(summary.cast[0].previous?.hit.display_path).toBe('新址');
+  expect(past.hit.display_path).toBe('旧址');
+  expect(novelContinuity([past, current], paths, '旧址', new Map()).skipped).toBe(1);
+});

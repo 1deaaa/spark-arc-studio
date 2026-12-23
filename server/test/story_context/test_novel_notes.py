@@ -34,6 +34,53 @@ def author(tmp_path, monkeypatch):
 URL = "/api/manuscript/demo/notes"
 
 
+def test_excerpt_and_note_share_location_without_rebinding(author):
+    import json
+
+    from core.text_revision import commit_text
+    from story.arc_parser import parse_arc, serialize_to_arc
+    from story.game_package import compile_package, GamePackage
+
+    client, owner, data, chapter = author
+    note = client.put(f"{URL}/{uuid4()}", json=data).json()["hit"]
+    excerpt = client.put(f"/api/manuscript/demo/excerpts/{uuid4()}", json={
+        "version": 0, "anchor": dict(data["anchor"], offset=0, matched="雨\n🌧灯塔"),
+        "speaker": "", "text": "夜", "fork": False, "branches": [{"label": "", "outcome": ""}] * 2,
+    }).json()["hit"]
+    assert note["unit_id"] == excerpt["unit_id"] and note["body_digest"] == excerpt["body_digest"]
+    endpoint = "/api/manuscript/demo/passage"
+    reference = dict(unit_id=excerpt["unit_id"], body_digest=excerpt["body_digest"],
+                     offset=excerpt["offset"], length=len(excerpt["matched"]))
+    source = f"# 夜\n@meta passage:{json.dumps(reference)}\n[旁白]\n风停了。"
+    scenes = parse_arc(source)
+    scenes[0]["scene"] = "海边"
+    package, _ = compile_package(serialize_to_arc(scenes))
+    plain, _ = compile_package("# 海边\n[旁白]\n风停了。")
+    assert package.revision == plain.revision and "passages" not in plain.source_map.model_dump()
+    delivered = GamePackage.model_validate_json(package.model_dump_json())
+    assert "灯塔" not in delivered.model_dump_json() and "夜.md" not in delivered.model_dump_json()
+    assert delivered.source_map.passages["海边"].model_dump() == reference
+    folder = chapter.parent / "新卷"
+    folder.mkdir()
+    moved = chapter.rename(folder / "雾.md")
+    chapter.write_bytes(moved.read_bytes())
+    found = client.post(endpoint, json=delivered.source_map.passages["海边"].model_dump()).json()
+    assert found["path"] == "新卷/雾.md" and found["status"] == "verified"
+    assert found["line"] == 1 and found["end_line"] == 2 and "秘密" not in str(found)
+    assert client.post(endpoint, json=dict(reference, length=999)).status_code == 422
+    owner["user_id"] = "8"
+    assert client.post(endpoint, json=reference).status_code == 404
+    owner["user_id"] = "7"
+    updated = commit_text(str(moved), "<conception>新构思</conception>\n雨\n🌧灯塔和灯塔", expected=found["revision"])
+    assert client.post(endpoint, json=reference).json()["status"] == "verified"
+    commit_text(str(moved), "雨\n🌧灯塔和灯塔变了", expected=updated.revision)
+    changed = client.post(endpoint, json=reference).json()
+    assert changed["status"] == "changed" and changed["line"] is None
+    moved.unlink()
+    assert client.post(endpoint, json=reference).status_code == 404
+    assert client.get(URL).json()["items"][0]["hit"] == note
+
+
 def test_occurrence_identity_and_rebinding(author):
     client, owner, data, chapter = author
     url = URL + "/" + str(uuid4())

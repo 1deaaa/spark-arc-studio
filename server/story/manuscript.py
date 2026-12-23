@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from core.text_source import NOVEL_HEADING_RE, detect_text_encoding
 from core.json_state import json_state_lock, save_json_file_atomic
 from core.utils import get_project_path, get_project_stories_path
+from story.passage import text_digest
 from story.file_naming import STORY_META_MARKER, build_story_filename
 
 MAX_BYTES = 16 * 1024 * 1024
@@ -144,11 +145,6 @@ def plan(raw: bytes, suffix: str, layout: Layout) -> tuple[Preview, list[str]]:
                    lines=len(lines), chapters=chapters), parts
 
 
-def _body_digest(content: str) -> str:
-    normalized = content.replace("\r\n", "\n").replace("\r", "\n")
-    return hashlib.sha256(normalized.encode()).hexdigest()
-
-
 def chapter_origin(user: str, project: str, unit: str, content: str) -> ChapterOrigin | None:
     """章节可以移出导入卷。只认发布时随原稿一起落盘的身份，不猜旧版目录顺序。"""
     root = Path(get_project_stories_path(user, project))
@@ -175,7 +171,7 @@ def chapter_origin(user: str, project: str, unit: str, content: str) -> ChapterO
             if result is not None or not chapter.body_digest:
                 raise ValueError("原稿来源重复或不完整")
             result = ChapterOrigin(start=chapter.start, end=chapter.end, sources=chapter.sources,
-                                   digest=report.digest, edited=chapter.body_digest != _body_digest(content))
+                                   digest=report.digest, edited=chapter.body_digest != text_digest(content))
     return result
 
 
@@ -228,7 +224,7 @@ def import_manuscript(user_id: str, project: str, raw: bytes, suffix: str, layou
                 if path.read_bytes().decode("utf-8") != part:
                     raise OSError("章节写入后校验失败")
                 chapter.unit_id = identities.identify(path.stat())
-                chapter.body_digest = _body_digest(part)
+                chapter.body_digest = text_digest(part)
             record = preview.model_dump(exclude={"committed", "approval"})
             save_json_file_atomic(str(stage / ".import.json"), {**record, "suffix": suffix})
             identities.verify_current()

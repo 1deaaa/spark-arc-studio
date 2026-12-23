@@ -22,7 +22,7 @@ from typing import Literal
 from fastmcp import FastMCP
 
 from commands.catalog import (
-    DISCOVER, INSPECT, MANUSCRIPTS, RECUT, PREFLIGHT, PROPOSE, LINKS, OBJECTS, REFERENCES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
+    DISCOVER, INSPECT, MANUSCRIPTS, RECUT, PREFLIGHT, PROPOSE, LINKS, OBJECTS, PASSAGE, REFERENCES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
 )
 from story.changes import ChangeConflict
 from story.manuscript import RecutPlan
@@ -125,6 +125,12 @@ def list_manuscripts(project_name: str, offset: int = 0, limit: int = 50, unit_i
 def check_publication(project_name: str) -> str:
     """检查全项目已保存的 ARC。先处理 problem 并复查，核对 ignored_visuals。不会发布或执行动作。"""
     return _work_query(PREFLIGHT, project_name)
+
+
+@mcp.tool(name=PASSAGE.mcp_name)
+def locate_novel_passage(project_name: str, unit_id: str, body_digest: str, offset: int, length: int) -> str:
+    """按小说检索结果的身份、正文摘要和码点范围定位。正文改变后不再返回行列。"""
+    return _work_query(PASSAGE, project_name, unit_id=unit_id, body_digest=body_digest, offset=offset, length=length)
 
 
 @mcp.tool(name=OBJECTS.mcp_name)

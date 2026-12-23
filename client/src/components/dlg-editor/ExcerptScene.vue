@@ -41,6 +41,12 @@
             {{ t('excerpt.stale') }}
           </b>
         </small>
+        <button v-if="saved" :disabled="busy || changed" @click="returnToSource">
+          {{ t('excerpt.returnToSource') }}
+        </button>
+        <button v-if="saved && passageReference(saved.hit)" :disabled="busy" @click="copySource">
+          {{ t('excerpt.copySource') }}
+        </button>
         <button v-if="saved?.previous" :disabled="busy || changed" @click="reviewPrevious">
           {{ t('excerpt.previous') }}
         </button>
@@ -58,6 +64,9 @@
         <small>{{ t('excerpt.hint') }}</small>
         <span v-if="status" role="status">{{ t(status) }}</span>
         <button :disabled="busy || (!!saved && !changed)" @click="save">{{ t('excerpt.save') }}</button>
+        <label v-if="reference" class="toggle">
+          <input type="checkbox" v-model="attachSource" />{{ t('excerpt.attachSource') }}
+        </label>
         <button :disabled="!draft" @click="download">{{ t('excerpt.download') }}</button>
       </section>
     </div>
@@ -75,11 +84,13 @@ import { downloadBlob } from '@/utils/downloadBlob';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import { useProjectStore } from '@/components/stores/projectStore';
 import { newRequestId } from '@/utils/requestId';
-import { focusNovelRange, locateNovelHit } from '@/services/novelSearch';
+import { focusNovelRange, locateNovelHit, passageReference, type NovelHit } from '@/services/novelSearch';
+import bus from '@/eventBus';
 import ExcerptReview from './ExcerptReview.vue';
 import { listExcerpts, putExcerpt, excerptOffset, reviewExcerpt, type Anchor, type Review, type SavedExcerpt } from '@/services/excerptDrafts';
 
 const props = defineProps<{ editor: HTMLElement | null; frame: HTMLElement | null }>();
+const emit = defineEmits<{ source: [hit: NovelHit] }>();
 const { t } = useI18n();
 const dialog = ref<HTMLDialogElement>();
 const selection = ref('');
@@ -289,6 +300,24 @@ function open() {
   present();
 }
 
+async function copySource() {
+  const reference = saved.value && passageReference(saved.value.hit);
+  if (!reference) return;
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(reference));
+    bus.emit('toast', { type: 'success', message: t('excerpt.copiedSource') });
+  } catch {
+    status.value = 'arcRefs.copyFailed';
+  }
+}
+
+function returnToSource() {
+  if (!saved.value || busy.value || changed.value) return;
+  top = range = undefined;
+  dialog.value?.close();
+  emit('source', saved.value.hit);
+}
+
 function restore() {
   if (review.value) cancelReview();
   candidate.value = undefined;
@@ -300,7 +329,11 @@ function restore() {
   }
 }
 
-const draft = computed(() => compileExcerpt(t('excerpt.scene'), speaker.value, text.value, fork.value ? branches.value : []));
+const reference = computed(() => saved.value && passageReference(saved.value.hit));
+const attachSource = ref(false);
+watch(reference, () => { attachSource.value = false; });
+const draft = computed(() => compileExcerpt(t('excerpt.scene'), speaker.value, text.value, fork.value ? branches.value : [],
+  attachSource.value ? reference.value ?? undefined : undefined));
 const first = computed(() => draft.value ? startReplay(draft.value.scenes) : undefined);
 watch(first, (start) => { position.value = start; });
 const hasNext = computed(() => draft.value && position.value?.kind === 'line' &&

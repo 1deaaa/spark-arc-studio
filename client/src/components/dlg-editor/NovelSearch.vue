@@ -63,7 +63,8 @@ import NovelNotes from './NovelNotes.vue';
 import { useProjectStore } from '../stores/projectStore';
 import { useSceneStore } from '../stores/sceneStore';
 import { useFileStore } from '../stores/fileStore';
-import { focusNovelRange, locateNovelHit, searchNovel, type NovelHit, type NovelPage } from '@/services/novelSearch';
+import { focusNovelRange, locateNovelHit, resolveNovelHit, searchNovel, type NovelHit, type NovelPage } from '@/services/novelSearch';
+import bus from '@/eventBus';
 
 const props = defineProps<{ editor: HTMLElement | null; frame: HTMLElement | null }>();
 const { t } = useI18n();
@@ -104,7 +105,8 @@ watch(project, () => {
   target = undefined;
   overview.value = visible.value = false;
 });
-onBeforeUnmount(reset);
+let disposed = false;
+onBeforeUnmount(() => { disposed = true; reset(); });
 
 async function search(direction: 'previous' | 'next' | 'first' = 'first') {
   if (!project.value || !query.value.trim() || busy.value || opening.value) return;
@@ -136,31 +138,46 @@ function matchRange(hit: NovelHit) {
   return locateNovelHit(props.editor, scene.scriptData, hit);
 }
 
-async function openHit(hit: NovelHit) {
+async function openHit(original: NovelHit, fromExcerpt = false) {
   const name = project.value;
   if (!name || opening.value) return;
+  const startFile = scene.currentFilePath;
+  const active = () => !disposed && name === project.value && (fromExcerpt || visible.value || overview.value);
+  const pending = () => active() && scene.currentFilePath === startFile;
+  const fail = (key: string) => {
+    if (!active()) return;
+    if (fromExcerpt) bus.emit('toast', { type: 'warning', message: t(key) });
+    else error.value = key;
+  };
   opening.value = true;
   try {
     if (scene.currentFilePath && !await scene.flushStorySave()) {
-      error.value = 'novelSearch.unsaved';
-      return;
+      return fail('novelSearch.unsaved');
     }
-    if (name !== project.value || (!visible.value && !overview.value)) return;
+    if (!pending()) return;
+    const hit = await resolveNovelHit(name, original);
+    if (!pending()) return;
+    if (!hit) return fail('novelSearch.changed');
+    if (hit.unit_id && files.pathsByUnit.get(hit.unit_id) !== hit.display_path) {
+      await files.loadFileTree(name, 'novel');
+      if (!pending()) return;
+      if (files.pathsByUnit.get(hit.unit_id) !== hit.display_path) return fail('novelSearch.stale');
+    }
     await files.setCurrentFile(name, hit.display_path, true);
     await nextTick();
-    if (name !== project.value || (!visible.value && !overview.value)) return;
-    if (!matchRange(hit)) {
-      error.value = 'novelSearch.stale';
-      return;
-    }
+    if (!active()) return;
+    if (!matchRange(hit)) return fail('novelSearch.stale');
     target = hit;
+    if (fromExcerpt) return focusMatch();
     overview.value = visible.value = false;
   } catch {
-    if (name === project.value) error.value = 'novelSearch.stale';
+    fail('novelSearch.stale');
   } finally {
     opening.value = false;
   }
 }
+
+defineExpose({ openSource: (hit: NovelHit) => openHit(hit, true) });
 
 function focusMatch() {
   const range = target && matchRange(target);

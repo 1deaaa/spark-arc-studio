@@ -41,6 +41,19 @@ export const useFileStore = defineStore('file', {
     lastSelectedFile: null, // 用于 Shift 连续选择的锚点
   }),
   getters: {
+    pathsByUnit(state): ReadonlyMap<string, string | null> {
+      const paths = new Map<string, string | null>();
+      const seen = new Set<string>();
+      const duplicate = new Set<string>();
+      for (const item of flattenFileTree(state.fileTree)) {
+        if (item.type !== 'story' || !item.path) continue;
+        if (seen.has(item.path)) duplicate.add(item.path);
+        seen.add(item.path);
+        if (item.unit_id) paths.set(item.unit_id, paths.has(item.unit_id) ? null : item.path);
+      }
+      for (const [id, path] of paths) if (path && duplicate.has(path)) paths.set(id, null);
+      return paths;
+    },
     // 判断某个文件是否在多选列表中
     isFileSelected: (state: FileStoreState) => (item: FileTreeNode) => {
       if (!item.path) return false;

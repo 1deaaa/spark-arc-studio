@@ -38,6 +38,7 @@ import { NSpin } from 'naive-ui';
 import { useStoryFileOptions } from '@/composables/useStoryFileOptions';
 import { readNotes, type NovelNote, type NovelHit } from '@/services/novelSearch';
 import { novelContinuity } from '@/utils/novelContinuity';
+import { useFileStore } from '../stores/fileStore';
 
 const props = defineProps<{ project: string; chapter: string | null; disabled: boolean }>();
 const emit = defineEmits<{ open: [hit: NovelHit] }>();
@@ -46,7 +47,9 @@ const { flatOptions } = useStoryFileOptions(() => '');
 const notes = ref<NovelNote[]>([]);
 const loading = ref(true);
 const failed = ref(false);
-const summary = computed(() => novelContinuity(notes.value, flatOptions.value.map(option => option.value), props.chapter));
+const files = useFileStore();
+const summary = computed(() => novelContinuity(notes.value, flatOptions.value.map(option => option.value),
+  props.chapter, files.pathsByUnit));
 const controller = new AbortController();
 onMounted(async () => {
   try {

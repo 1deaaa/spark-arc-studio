@@ -227,6 +227,24 @@ def test_search_pages_literal_visible_body_across_cli_and_mcp(api, capsys):
     assert "error" in contextvars.Context().run(mcp, "7", "   ")
     assert before == {p: p.stat().st_mtime_ns for p in stories.iterdir()}
 
+    from mcp_server.spark_control.server import locate_novel_passage
+
+    (stories / "旧稿.md").rename(stories / "新章.md")
+    assert main(["work", "passage", "--project", "demo", "--unit-id", hit["unit_id"],
+                 "--body-digest", hit["body_digest"], "--offset", str(hit["offset"]),
+                 "--length", str(len(hit["matched"])), "--json"], transport=httpx.MockTransport(dispatch)) == 0
+    location = json.loads(capsys.readouterr().out)["data"]
+
+    def locate():
+        current_user_id.set("7")
+        return json.loads(locate_novel_passage("demo", hit["unit_id"], hit["body_digest"],
+                                               hit["offset"], len(hit["matched"])))
+
+    assert location == contextvars.Context().run(locate)
+    assert location["path"] == "新章.md" and location["status"] == "verified"
+    assert location["line"] == location["column"] == 2
+    assert hit["matched"] not in str(location)
+
 
 def test_mixed_inventory_is_read_only_and_scoped(api, capsys):
     from pathlib import Path

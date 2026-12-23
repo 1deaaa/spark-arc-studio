@@ -30,6 +30,7 @@ const enUS = {
     failed: 'Check the original files, encoding and archive size.',
   },
   notes: {
+    missingSource: 'Original chapter unavailable',
     overview: 'Characters and clues',
     guide: 'Manual notes through this chapter, in reading order. Tag appearances in search with the same character name. Opening a passage checks its revision.',
     skipped: 'Check {count} notes with missing or ambiguous chapters in My notes.',
@@ -58,6 +59,10 @@ const enUS = {
     add: 'Annotate',
   },
   excerpt: {
+    attachSource: 'Include source reference in download (chapter ID, text hash and range only)',
+    returnToSource: 'Go to source',
+    copySource: 'Copy passage reference',
+    copiedSource: 'Passage location copied without the text',
     compare: 'Compare draft',
     pick: 'Choose the draft to compare with your selection.',
     selected: 'Selected passage',
@@ -105,6 +110,7 @@ const enUS = {
     scene: 'Excerpt',
   },
   novelSearch: {
+    changed: 'The chapter text changed. Compare the saved excerpt and select the passage again.',
     resume: "Continue writing",
     chooseChapter: "Choose or create a chapter to write, or search earlier chapters.",
     open: 'Find in novel',

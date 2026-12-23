@@ -1,4 +1,5 @@
 import { parseArc, serializeToArc, type ArcDialogueNode } from './arcParser';
+import type { PassageReference } from './novelSearch';
 
 export interface ExcerptBranch {
   label: string;
@@ -6,7 +7,8 @@ export interface ExcerptBranch {
 }
 
 // 选段与结局均按段落落成台词。预览与下载共用同一次 ARC 往返结果。
-export function compileExcerpt(title: string, speaker: string, text: string, branches: ExcerptBranch[]) {
+export function compileExcerpt(title: string, speaker: string, text: string, branches: ExcerptBranch[],
+  passage?: PassageReference) {
   const name = speaker.trim() || '旁白';
   const labels = branches.map(b => b.label.trim());
   if (!text.trim() || labels.includes('') || branches.some(b => !b.outcome.trim())) return null;
@@ -23,7 +25,7 @@ export function compileExcerpt(title: string, speaker: string, text: string, bra
       __oid: `excerpt-${index}`, optn: labels[index], dia: lines(branch.outcome, '旁白'),
     }));
   }
-  const arc = serializeToArc([{ scene: title, guide: '', intro: '', thought: '', dia }]);
+  const arc = serializeToArc([{ scene: title, guide: '', intro: '', thought: '', dia, passage }]);
   const scenes = parseArc(arc);
   // 拒绝被解释成指令、场景或分支标签的正文，避免下载与原文不一致。
   const matches = (expected: ArcDialogueNode[], actual: ArcDialogueNode[]): boolean =>

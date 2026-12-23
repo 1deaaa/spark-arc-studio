@@ -9,7 +9,8 @@ from core.json_state import json_state_lock, save_json_file_atomic
 from core.manuscript_lock import manuscript_lock
 from core.project_private import private_folder
 from core.utils import get_project_stories_path
-from core.text_revision import read_text_snapshot
+from core.text_revision import read_manuscript_snapshot
+from story.passage import text_digest
 from story.file_naming import parse_story_filename, resolve_manuscript
 from story.novel_parser import parse_novel_document
 from story.work_inventory import Manuscript
@@ -69,14 +70,14 @@ def verify_anchor(user: str, project: str, anchor: Anchor, *, excerpt: bool = Fa
         char in anchor.matched for char in "\r\n"
     )):
         raise ValueError("请核对选中的小说正文")
-    snapshot = read_text_snapshot(path)
+    snapshot, unit_id = read_manuscript_snapshot(user, project, path)
     body = parse_novel_document(snapshot.content)["body"]
     if snapshot.revision != anchor.revision or not body.startswith(anchor.matched, anchor.offset):
         raise NoteConflict
     relative = Path(path).relative_to(get_project_stories_path(user, project)).as_posix()
-    item = Manuscript(path=relative, title=meta["display_name"], format="novel",
+    item = Manuscript(path=relative, unit_id=unit_id, title=meta["display_name"], format="novel",
                       chapter_num=meta["chapter_num"], scene_num=meta["scene_num"])
-    return build_hit(item, snapshot.revision, body, anchor.offset, anchor.offset + len(anchor.matched))
+    return build_hit(item, snapshot.revision, body, anchor.offset, anchor.offset + len(anchor.matched), text_digest(body))
 
 
 Book = TypeVar("Book", bound=LinkedBook)

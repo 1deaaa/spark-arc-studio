@@ -30,6 +30,7 @@ const jaJP = {
     failed: '原稿の整合性、文字コード、容量を確認してください。',
   },
   notes: {
+    missingSource: '元の章が見つかりません',
     overview: '人物と伏線',
     guide: 'この章までの手動メモを目次順に表示します。検索結果で同じ人物名を使うと登場箇所がつながります。開く際に原稿の版を確認します。',
     skipped: '章を特定できないメモが {count} 件あります。マイメモで確認してください。',
@@ -58,6 +59,10 @@ const jaJP = {
     add: 'メモを追加',
   },
   excerpt: {
+    attachSource: 'ダウンロードに原文の参照を含める（章 ID、本文のハッシュ、範囲のみ）',
+    returnToSource: '原文に戻る',
+    copySource: '選択範囲の参照をコピー',
+    copiedSource: '本文を含めずに位置情報をコピーしました',
     compare: '下書きと比較',
     pick: 'この一節と比較する下書きを選んでください。',
     selected: '今回の選択',
@@ -105,6 +110,7 @@ const jaJP = {
     scene: '抜粋',
   },
   novelSearch: {
+    changed: '本文が変更されました。保存した原文と照らし合わせ、範囲を選び直してください。',
     resume: "続きを書く",
     chooseChapter: "章を選ぶか新しく作成してください。先に前の章を検索することもできます。",
     open: '本文検索',

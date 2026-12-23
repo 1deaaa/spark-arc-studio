@@ -32,7 +32,7 @@
     <p v-if="!filtered.length && !loading && !error">{{ t('notes.empty') }}</p>
     <article v-for="note in filtered" :key="note.id">
       <button type="button" :disabled="disabled" @click="emit('open', note.hit)">
-        <small>{{ labels[note.kind] }} · {{ note.hit.display_path }} ·
+        <small>{{ labels[note.kind] }} · {{ currentChapter(note.hit, files.pathsByUnit) ?? t('notes.missingSource') }} ·
           {{ t('reviewDesk.location', note.hit) }} {{ note.resolved ? t('notes.resolved') : '' }}</small>
         <span>{{ note.hit.before }}<mark>{{ note.hit.matched }}</mark>{{ note.hit.after }}</span>
         <strong>{{ note.text }}</strong>
@@ -48,6 +48,8 @@ import { useI18n } from 'vue-i18n';
 import { NButton, NCheckbox, NInput, NSelect, NSpace } from 'naive-ui';
 import { newRequestId } from '@/utils/requestId';
 import { readNotes, writeNote, type NovelHit, type NovelNote, type NoteKind } from '@/services/novelSearch';
+import { currentChapter } from '@/utils/novelContinuity';
+import { useFileStore } from '../stores/fileStore';
 
 const props = defineProps<{ project: string; chapter: string | null; disabled: boolean }>();
 const emit = defineEmits<{ open: [hit: NovelHit]; mode: [mode: 'search' | 'pick' | 'list' | 'edit'] }>();
@@ -60,6 +62,7 @@ const kind = ref<NoteKind | null>(null);
 const chapterOnly = ref(false);
 const pending = ref(false);
 const notes = ref<NovelNote[]>([]);
+const files = useFileStore();
 const draft = ref<NovelNote>();
 const error = ref('');
 const labels = computed<Record<NoteKind, string>>(() => ({
@@ -67,7 +70,8 @@ const labels = computed<Record<NoteKind, string>>(() => ({
 }));
 const options = computed(() => Object.entries(labels.value).map(([value, label]) => ({ value, label })));
 const filtered = computed(() => notes.value.filter(note => (!kind.value || note.kind === kind.value)
-  && (!chapterOnly.value || note.hit.display_path === props.chapter) && (!pending.value || !note.resolved)));
+  && (!chapterOnly.value || (!!props.chapter && currentChapter(note.hit, files.pathsByUnit) === props.chapter))
+  && (!pending.value || !note.resolved)));
 let controller = new AbortController();
 let bind = false;
 

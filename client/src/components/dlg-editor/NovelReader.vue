@@ -3,7 +3,7 @@
     <div class="reader-stage">
       <div class="reader-sheet">
         <ExcerptScene ref="excerpts" v-if="sceneStore.currentFilePath" :key="JSON.stringify([projects.currentProject, sceneStore.currentFilePath])"
-          :editor="editorRef" :frame="frameRef" />
+          :editor="editorRef" :frame="frameRef" @source="lookup?.openSource($event)" />
         <div class="sheet-edge" aria-hidden="true"></div>
         <div
           ref="frameRef"
@@ -18,7 +18,7 @@
               :aria-label="t('excerpt.library')" :title="t('excerpt.library')" @click="excerpts?.browse()">
               <template #icon><n-icon :component="Clapperboard" /></template>
             </n-button>
-            <NovelSearch :editor="editorRef" :frame="frameRef" />
+            <NovelSearch ref="lookup" :editor="editorRef" :frame="frameRef" />
             <n-popover v-if="sceneStore.currentFilePath" trigger="click" placement="bottom-end" :show-arrow="false">
               <template #trigger>
                 <n-tooltip trigger="hover">
@@ -127,6 +127,7 @@ async function resume() {
 }
 
 const excerpts = ref<InstanceType<typeof ExcerptScene>>();
+const lookup = ref<InstanceType<typeof NovelSearch>>();
 const editorRef = ref<HTMLDivElement | null>(null);
 const frameRef = ref<HTMLDivElement | null>(null);
 const currentPage = ref(0);

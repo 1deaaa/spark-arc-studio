@@ -1,6 +1,8 @@
 import { fetchWithAuth } from './apiClient';
 
 export type NovelHit = {
+  unit_id?: string | null;
+  body_digest?: string | null;
   path: string;
   offset: number;
   display_path: string;
@@ -11,6 +13,27 @@ export type NovelHit = {
   matched: string;
   after: string;
 };
+
+export type PassageReference = { unit_id: string; body_digest: string; offset: number; length: number };
+
+export function passageReference(hit: NovelHit): PassageReference | null {
+  if (!hit.unit_id || !hit.body_digest) return null;
+  return { unit_id: hit.unit_id, body_digest: hit.body_digest, offset: hit.offset, length: Array.from(hit.matched).length };
+}
+
+export async function resolveNovelHit(project: string, hit: NovelHit): Promise<NovelHit | null> {
+  const reference = passageReference(hit);
+  // 旧记录只能使用保存时的路径和版本，不能按同名或相似句子推断身份。
+  if (!reference) return hit;
+  const response = await fetchWithAuth('/api/manuscript/' + encodeURIComponent(project) + '/passage', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reference),
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  const location = await response.json();
+  if (location.status !== 'verified' || location.unit_id !== hit.unit_id) return null;
+  const { path, display_path, revision, line, column } = location;
+  return { ...hit, path, display_path, revision, line, column };
+}
 
 export type NovelPage = { items: NovelHit[]; skipped: string[]; scanned: number; next_cursor: string | null };
 

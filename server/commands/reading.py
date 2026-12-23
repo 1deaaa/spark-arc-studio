@@ -14,9 +14,10 @@ from story.workspace_check import check_workspace
 from story.scene_loader import check_publication
 from story.sample import preview_sample
 from story.novel_recut import preview_recut
+from story.passage import locate_passage
 from story.work_search import search_manuscripts
 from story.work_inventory import inspect_manuscript, inventory
-from .catalog import Command, MANUSCRIPTS, RECUT, PREFLIGHT, LINKS, OBJECTS, REFERENCES, SEARCH, REPLAY, SUMMARY, SAMPLE, DOCTOR, PROJECTS, CHAPTERS, SCENE, OUTLINE
+from .catalog import Command, MANUSCRIPTS, RECUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, SEARCH, REPLAY, SUMMARY, SAMPLE, DOCTOR, PROJECTS, CHAPTERS, SCENE, OUTLINE
 
 
 def list_projects(user_id: str) -> list[str]:
@@ -37,6 +38,7 @@ _HANDLERS = {
     PREFLIGHT: check_publication,
     LINKS: preview_links,
     OBJECTS: preview_objects,
+    PASSAGE: locate_passage,
     REFERENCES: scene_references,
     SEARCH: search_manuscripts,
     SUMMARY: inspect_manuscript,

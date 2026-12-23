@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useProjectStore } from '../../stores/projectStore';
 import { useSceneStore } from '../../stores/sceneStore';
 import { useFileStore } from '../../stores/fileStore';
-import { locateNovelHit } from '@/services/novelSearch';
+import { locateNovelHit, passageReference, resolveNovelHit } from '@/services/novelSearch';
 import { excerptOffset } from '@/services/excerptDrafts';
 import NovelSearch from '../NovelSearch.vue';
 
@@ -38,6 +38,44 @@ it('精确打开时拒绝回退到其他目录下的同名章节', async () => {
   files.fileTree = [{ type: 'story', path: '卷一/开头.md', name: '开头.md' }];
   await expect(files.setCurrentFile('demo', hit.display_path, true)).rejects.toThrow();
   expect(files.selectedFile).toBeNull();
+});
+
+it('从改编草稿回到重命名章节，等待定位时若作者已切稿则不再接管导航', async () => {
+  const scene = useSceneStore();
+  const files = useFileStore();
+  scene.currentFilePath = '起点.md';
+  const moved = '卷三/新章.md';
+  files.fileTree = [{ type: 'story', name: '新章.md', path: moved, unit_id: 'u' }];
+  vi.spyOn(scene, 'flushStorySave').mockResolvedValue(true);
+  const open = vi.spyOn(files, 'setCurrentFile').mockResolvedValue(undefined);
+  const view = mount(NovelSearch, { props: { editor: null, frame: null } });
+  const saved = { ...hit, unit_id: 'u', body_digest: 'd' };
+  const result = { ...hit, status: 'verified', unit_id: 'u', path: moved, display_path: moved };
+  send.mockImplementationOnce(async () => {
+    scene.currentFilePath = '作者新选.md';
+    return Response.json(result);
+  });
+  await view.vm.openSource(saved);
+  expect(send).toHaveBeenCalledOnce();
+  expect(open).not.toHaveBeenCalled();
+  send.mockResolvedValueOnce(Response.json(result));
+  await view.vm.openSource(saved);
+  expect(open).toHaveBeenCalledWith('demo', moved, true);
+  view.unmount();
+});
+
+it('选段引用仅携带身份、正文摘要与码点范围，改稿后不能沿用旧坐标', async () => {
+  const saved = { ...hit, unit_id: 'u', body_digest: 'd', matched: '雨\n🌧灯塔' };
+  expect(passageReference(saved)).toEqual({ unit_id: 'u', body_digest: 'd', offset: 4, length: 5 });
+  expect(await resolveNovelHit('demo', hit)).toBe(hit);
+  expect(send).not.toHaveBeenCalled();
+  send.mockResolvedValueOnce(Response.json({ status: 'verified', unit_id: 'u', path: '新卷/夜.md',
+    display_path: '新卷/夜.md', revision: 'v3', line: 1, column: 1 }));
+  expect(await resolveNovelHit('demo', saved)).toMatchObject({ display_path: '新卷/夜.md', revision: 'v3' });
+  expect(JSON.parse(send.mock.calls[0][1].body)).toEqual(passageReference(saved));
+  send.mockResolvedValueOnce(Response.json({ status: 'changed', unit_id: 'u' }));
+  expect(await resolveNovelHit('demo', saved)).toBeNull();
+  expect(saved).toMatchObject({ display_path: hit.display_path, revision: 'v2' });
 });
 
 it('草稿未保存时保留查找面板，不跳转。项目变化后清除旧命中', async () => {

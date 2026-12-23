@@ -11,6 +11,13 @@ ROOT = Path(__file__).resolve().parents[3] / "client/src/examples/fog-harbor"
 ROUTES = json.loads((ROOT / "routes.json").read_text(encoding="utf-8"))
 
 
+def test_passage_rejects_embedded_source_text_and_invalid_ranges():
+    reference = dict(unit_id="a" * 64, body_digest="b" * 64, offset=0, length=3)
+    for invalid in (dict(reference, text="私稿"), dict(reference, offset=-1), dict(reference, length=True)):
+        with pytest.raises(PackageError, match="第 2 行"):
+            compile_package(f"# 夜\n@meta passage:{json.dumps(invalid)}\n[旁白]\n风停了。")
+
+
 def test_delivery_runs_all_routes_and_locates_first_difference(tmp_path, capsys):
     package, _ = compile_package((ROOT / "story.arc").read_text(encoding="utf-8"))
     path = tmp_path / "story.json"

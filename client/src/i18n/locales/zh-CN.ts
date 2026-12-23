@@ -30,6 +30,7 @@ const zhCN = {
     failed: '存档失败，请检查原稿完整性、编码和容量。',
   },
   notes: {
+    missingSource: '未找到原章',
     overview: '人物与伏笔',
     guide: '按目录展示截至本章的手工标注。在查前文中标注出场，用同一人物名关联各章。点击原句时核对稿件版本。',
     skipped: '有 {count} 条标注无法确定章节，请在我的标注中核对。',
@@ -58,6 +59,10 @@ const zhCN = {
     add: '标注',
   },
   excerpt: {
+    attachSource: '下载时附带原文引用（含稿件标识、正文摘要和选段范围，不含原文）',
+    returnToSource: '回到原文',
+    copySource: '复制选段引用',
+    copiedSource: '已复制选段位置，未复制正文',
     compare: '对照草稿',
     pick: '选择要和这段原文对照的改编草稿。',
     selected: '本次选段',
@@ -105,6 +110,7 @@ const zhCN = {
     scene: '选段',
   },
   novelSearch: {
+    changed: '正文已改动，请对照保存的原句重新选择。',
     resume: "继续写",
     chooseChapter: "选择或新建一个章节开始写作，也可以先查前文。",
     open: '查前文',

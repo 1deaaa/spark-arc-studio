@@ -5,6 +5,7 @@ import json
 from pydantic import BaseModel, ConfigDict, Field
 
 from story.arc_compatibility import inspect_arc
+from story.passage import PassageReference
 
 
 class PackageError(ValueError):
@@ -50,6 +51,7 @@ class SourceLocation(PackageRecord):
 
 
 class SourceMap(PackageRecord):
+    passages: dict[str, PassageReference] | None = Field(default=None, exclude_if=lambda value: value is None)
     source_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
     locations: list[SourceLocation]
     checksum: str = ""
@@ -82,7 +84,7 @@ class PackageReceipt(BaseModel):
 
 
 def compile_package(source: str) -> tuple[GamePackage, PackageReceipt]:
-    result = inspect_arc(source, allowed_metadata=frozenset({"once_key"}), require_local_targets=True,
+    result = inspect_arc(source, allowed_metadata=frozenset({"once_key", "passage"}), require_local_targets=True,
                          track_lines=True)
     if result.issue:
         raise PackageError(f"第 {result.issue.line} 行{result.reason}")
@@ -143,7 +145,8 @@ def compile_package(source: str) -> tuple[GamePackage, PackageReceipt]:
     package = GamePackage(entry=entries[scenes[0]["scene"]], lines=lines)
     package.revision = package.content_revision()
     source_revision = hashlib.sha256(source.encode("utf-8")).hexdigest()
-    package.source_map = SourceMap(source_revision=source_revision, locations=locations)
+    passages = {scene["scene"]: scene["passage"] for scene in scenes if "passage" in scene}
+    package.source_map = SourceMap(source_revision=source_revision, locations=locations, passages=passages or None)
     package.source_map.checksum = package.source_map.fingerprint(package.revision)
     receipt = PackageReceipt(format=package.format, revision=package.revision, lines=len(lines),
                              actions=sorted({act.name for line in lines for act in line.actions}),

@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from story.passage import line_column, text_digest
 from story.work_inventory import Manuscript, inventory
 
 
@@ -16,6 +17,7 @@ class SearchInput(BaseModel):
 
 
 class SearchHit(Manuscript):
+    body_digest: str | None = None
     offset: int
     display_path: str
     revision: str
@@ -26,13 +28,14 @@ class SearchHit(Manuscript):
     after: str
 
 
-def build_hit(item: Manuscript, revision: str, body: str, left: int, end: int) -> SearchHit:
+def build_hit(item: Manuscript, revision: str, body: str, left: int, end: int, digest: str | None) -> SearchHit:
     from story.file_naming import build_display_story_path
 
+    line, column = line_column(body, left)
     return SearchHit(
-        **item.model_dump(), revision=revision, offset=left,
+        **item.model_dump(), revision=revision, offset=left, body_digest=digest,
         display_path=build_display_story_path(*posixpath.split(item.path)),
-        line=body.count("\n", 0, left) + 1, column=left - body.rfind("\n", 0, left),
+        line=line, column=column,
         before=body[max(0, left - 48):left], matched=body[left:end], after=body[end:end + 48],
     )
 
@@ -58,7 +61,7 @@ def _visible_text(content: str, kind: str) -> str:
 
 def search_manuscripts(user_id: str, project: str, *, query: str, scope: str, cursor: str, limit: int) -> SearchPage:
     from agents.text_search import compile_search_pattern, escape_search_literal, search_first_match
-    from core.text_revision import read_text_snapshot
+    from core.text_revision import read_manuscript_snapshot
     from story.file_naming import resolve_manuscript
 
     if not query.strip() or "\n" in query or "\r" in query:
@@ -72,8 +75,9 @@ def search_manuscripts(user_id: str, project: str, *, query: str, scope: str, cu
             continue
         try:
             path = resolve_manuscript(user_id, project, item.path, exact=True)
-            snapshot = read_text_snapshot(path)
+            snapshot, _ = read_manuscript_snapshot(user_id, project, path, unit_id=item.unit_id)
             body = _visible_text(snapshot.content, item.format)
+            digest = text_digest(body) if item.format == "novel" else None
             pos = start if index == offset else 0
             page.scanned += 1
             while match := search_first_match(pattern, body, pos=pos):
@@ -81,7 +85,7 @@ def search_manuscripts(user_id: str, project: str, *, query: str, scope: str, cu
                     page.next_cursor = f"{index}:{match.start()}"
                     return page
                 left, pos = match.span()
-                page.items.append(build_hit(item, snapshot.revision, body, left, pos))
+                page.items.append(build_hit(item, snapshot.revision, body, left, pos, digest))
         except (ValueError, LookupError, OSError, RecursionError):
             page.skipped.append(item.path)
     if batch.next_offset is not None:

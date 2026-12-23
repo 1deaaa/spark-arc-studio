@@ -30,6 +30,7 @@ const koKR = {
     failed: '원본 파일 무결성, 인코딩, 용량을 확인하세요.',
   },
   notes: {
+    missingSource: '원본 챕터를 찾을 수 없습니다',
     overview: '인물과 복선',
     guide: '이 장까지 직접 등록한 메모를 목차 순으로 표시합니다. 검색 결과에서 같은 이름으로 등장인물을 표시하세요. 원문을 열 때 버전을 확인합니다.',
     skipped: '장을 찾을 수 없는 메모 {count}개를 내 메모에서 확인하세요.',
@@ -58,6 +59,10 @@ const koKR = {
     add: '메모 추가',
   },
   excerpt: {
+    attachSource: '다운로드에 원문 참조 포함 (챕터 ID, 본문 해시, 선택 범위만 포함)',
+    returnToSource: '원문으로 이동',
+    copySource: '선택 구간 참조 복사',
+    copiedSource: '본문을 제외한 위치 정보만 복사했습니다',
     compare: '초안과 비교',
     pick: '선택한 원문과 비교할 초안을 선택하세요.',
     selected: '선택한 원문',
@@ -105,6 +110,7 @@ const koKR = {
     scene: '발췌',
   },
   novelSearch: {
+    changed: '본문이 변경되었습니다. 저장된 원문과 대조하고 구간을 다시 선택하세요.',
     resume: "이어서 쓰기",
     chooseChapter: "장을 선택하거나 새로 만드세요. 이전 내용을 먼저 검색할 수도 있습니다.",
     open: '본문 검색',
