@@ -13,7 +13,7 @@ from story.sample import SamplePreview
 from story.arc_replay import Recording, ReplayReport
 from story.route_check import Report
 from story.novel_archive import ArchiveReport
-from story.manuscript import Preview
+from story.manuscript import Preview, RecutPlan, RecutReport
 from story.change_contract import REQUEST, ChangeReceipt, Proposal
 from core.text_revision import TextSnapshot
 from story.game_check import CheckReport
@@ -109,6 +109,10 @@ class ManuscriptInput(Arguments):
     order: str | None = Field(default=None, description="重排后的章节起始行，逗号分隔")
 
 
+class RecutInput(Arguments):
+    input: RecutPlan = Field(description="重编方案 JSON 文件或 -，包含有序稿件身份 units 和可选 starts、order")
+
+
 class VerifyArchiveInput(Arguments):
     file: str = Field(min_length=1, description="本机的小说作者存档 ZIP 文件")
 
@@ -161,6 +165,8 @@ class Command:
         }
 
 
+RECUT = Command("novel.recut", "只读预览小说拆章合章的来源范围", RecutInput, True, RecutReport,
+                mcp_name="preview_chapter_recut", example_args=("--input", "重编.json"))
 DISCOVER = Command("workspace.capabilities", "查看当前凭证在指定项目已获授权的命令", Arguments,
                    True, Discovery, mcp_name="workspace_capabilities")
 DOCTOR = Command("workspace.check", "检查工作区目录、样例和可选模型配置", WorkspaceCheckInput, True, WorkspaceCheck,
@@ -222,5 +228,5 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION, GAME_BUILD, GAME_CHECK,
-    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, PREFLIGHT, LINKS, REFERENCES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
+    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, PREFLIGHT, LINKS, REFERENCES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

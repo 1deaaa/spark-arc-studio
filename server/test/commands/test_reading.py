@@ -317,6 +317,72 @@ def test_unit_lookup_after_save_move_copy_and_recreation(api, capsys):
     assert not listing("--unit-id", key)["items"]
 
 
+def test_recut_preview_and_author_commit_trace_saved_lines(api, capsys, monkeypatch, tmp_path):
+    from pathlib import Path
+    from core.auth import get_current_user
+    from core.text_revision import commit_text, read_text_snapshot
+    from core.utils import get_project_stories_path
+    from mcp_server.spark_control.server import preview_chapter_recut
+    from story.manuscript import RecutPlan
+    from story.routes_manuscript import router as manuscript_router
+    from story.work_inventory import inventory, inspect_manuscript
+
+    monkeypatch.setattr("core.project_settings.get_workspace_mode", lambda *_: "novel")
+    api.app.include_router(manuscript_router)
+    owner = {"user_id": "7"}
+    api.app.dependency_overrides[get_current_user] = lambda: owner
+    root = Path(get_project_stories_path("7", "demo"))
+    first, second = root / "A.md", root / "B.md"
+    first.write_bytes("<conception>隐私</conception>\n风\n雨\n雪".encode())
+    second.write_bytes("潮汐\n月亮".encode())
+    units = [entry.unit_id for entry in inventory("7", "demo", offset=0, limit=10).items if entry.format == "novel"]
+    plan = {"units": units, "starts": [1, 3], "order": [3, 1]}
+    spec = tmp_path / "plan.json"
+    spec.write_text(json.dumps(plan))
+    url = "/api/manuscript/demo/recut"
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def via_mcp():
+        current_user_id.set("7")
+        return json.loads(preview_chapter_recut("demo", RecutPlan(**plan)))
+
+    assert main(["novel", "recut", "--project", "demo", "--input", str(spec), "--json"],
+                transport=httpx.MockTransport(dispatch)) == 0
+    report = json.loads(capsys.readouterr().out)["data"]
+    assert report == contextvars.Context().run(via_mcp)
+    assert "潮汐" not in str(report) and "approval" not in report["chapters"][0]
+    assert [(s["unit_id"], s["start"], s["end"]) for s in report["chapters"][0]["sources"]] == [
+        (units[0], 3, 3), (units[1], 1, 2)]
+    preview = api.post(url, json={"plan": plan}).json()
+    assert preview["chapters"][0]["preview"] == "雪\n潮汐\n月亮" and "隐私" not in str(preview)
+    assert not list(root.glob("重编-*"))
+    owner["user_id"] = "8"
+    assert api.post(url, json={"plan": plan}).status_code == 409
+    owner["user_id"] = "7"
+    commit_text(str(second), "潮汐\n月光", expected=read_text_snapshot(str(second)).revision)
+    assert api.post(url, json={"plan": plan, "approval": preview["approval"]}).status_code == 409
+    updated = api.post(url, json={"plan": plan}).json()
+    request = {"plan": plan, "approval": updated["approval"]}
+    result = api.post(url, json=request).json()
+    assert result["committed"] and api.post(url, json=request).status_code == 409
+    assert first.read_bytes().decode().endswith("风\n雨\n雪") and second.read_bytes().decode() == "潮汐\n月光"
+    unit = result["chapters"][0]["unit_id"]
+    assert unit not in units
+    output = next((root / result["folder"]).glob("0001*.md"))
+    moved = root / "重写.md"
+    output.rename(moved)
+
+    def trace():
+        return inspect_manuscript("7", "demo", path=None, unit_id=unit, offset=0, limit=10).origin
+
+    assert not trace().edited and [s.unit_id for s in trace().sources] == units
+    commit_text(str(moved), "新稿", expected=read_text_snapshot(str(moved)).revision)
+    assert trace().edited and trace().sources[0].start == 3
+
+
 def test_inspect_manuscript_returns_references_not_private_notes(api):
     from pathlib import Path
     from core.utils import get_project_path

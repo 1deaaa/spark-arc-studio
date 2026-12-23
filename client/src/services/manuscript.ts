@@ -13,8 +13,21 @@ export type ManuscriptPreview = {
   encoding: string;
   folder: string;
   lines: number;
-  chapters: { title: string; start: number; end: number; preview: string; size: number }[];
+  chapters: {
+    title: string; start: number; end: number; preview: string; size: number;
+    unit_id?: string | null;
+    sources?: { unit_id: string; revision: string; start: number; end: number }[];
+  }[];
 };
+
+export async function recutChapters(project: string, plan: Omit<ManuscriptPlan, 'encoding'> & { units: string[] },
+  approval?: string) {
+  const response = await fetchWithAuth('/api/manuscript/' + encodeURIComponent(project) + '/recut', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan, approval }),
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  return await response.json() as ManuscriptPreview;
+}
 
 export async function manuscriptRequest(project: string, file: File, plan: ManuscriptPlan, approval?: string) {
   const body = new FormData();

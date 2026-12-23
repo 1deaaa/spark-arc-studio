@@ -11,10 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from core.utils import get_project_stories_path
 from story.reading_order import ReadingOrder
-from story.manuscript import MAX_BYTES, Layout, Preview, plan
+from story.manuscript import MAX_BYTES, MAX_MANIFEST, Layout, Preview, plan
 
 MAX_TOTAL = 128 * 1024 * 1024
-MAX_MANIFEST = 8 * 1024 * 1024
 MAX_ENTRIES = 10_000
 FORMAT = "sparkarc.novel-archive.v1"
 

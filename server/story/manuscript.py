@@ -6,6 +6,7 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -15,19 +16,54 @@ from core.utils import get_project_path, get_project_stories_path
 from story.file_naming import STORY_META_MARKER, build_story_filename
 
 MAX_BYTES = 16 * 1024 * 1024
+MAX_MANIFEST = 8 * 1024 * 1024
 ENCODINGS = {"utf-8", "utf-8-sig", "utf-16", "utf-16-le", "utf-16-be", "gb18030", "big5"}
 
 
-class Layout(BaseModel):
+class Boundaries(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    encoding: str = "auto"
     starts: list[int] | None = Field(default=None, max_length=2000)
     order: list[int] | None = Field(default=None, max_length=2000)
 
 
-class Chapter(BaseModel):
-    start: int
-    end: int
+class Layout(Boundaries):
+    encoding: str = "auto"
+
+
+Identifier = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class RecutPlan(Boundaries):
+    units: list[Identifier] = Field(min_length=1, max_length=100)
+
+
+class SourceSpan(BaseModel):
+    unit_id: Identifier
+    revision: Identifier
+    start: int = Field(ge=1)
+    end: int = Field(ge=1)
+
+
+class ChapterRange(BaseModel):
+    start: int = Field(ge=1)
+    end: int = Field(ge=1)
+    sources: list[SourceSpan] = Field(default_factory=list)
+
+
+class ChapterOrigin(ChapterRange):
+    digest: Identifier
+    edited: bool
+
+
+class RecutReport(BaseModel):
+    lines: int
+    chapters: list[ChapterRange]
+    duplicate: bool
+
+
+class Chapter(ChapterRange):
+    unit_id: Identifier | None = None
+    body_digest: Identifier | None = None
     title: str
     preview: str
     size: int
@@ -108,8 +144,44 @@ def plan(raw: bytes, suffix: str, layout: Layout) -> tuple[Preview, list[str]]:
                    lines=len(lines), chapters=chapters), parts
 
 
+def _body_digest(content: str) -> str:
+    normalized = content.replace("\r\n", "\n").replace("\r", "\n")
+    return hashlib.sha256(normalized.encode()).hexdigest()
+
+
+def chapter_origin(user: str, project: str, unit: str, content: str) -> ChapterOrigin | None:
+    """章节可以移出导入卷。只认发布时随原稿一起落盘的身份，不猜旧版目录顺序。"""
+    root = Path(get_project_stories_path(user, project))
+    result = None
+    for folder, dirs, files in os.walk(root):
+        base = Path(folder)
+        dirs[:] = [name for name in dirs if not name.startswith(".")
+                   and (base / name).resolve() == (base / name).absolute()]
+        if ".import.json" not in files:
+            continue
+        record = base / ".import.json"
+        if record.resolve() != record.absolute() or not record.is_file():
+            continue
+        with record.open("rb") as stream:
+            raw = stream.read(MAX_MANIFEST + 1)
+        if unit.encode() not in raw:
+            continue
+        if len(raw) > MAX_MANIFEST:
+            raise ValueError("导入记录过大")
+        report = Preview.model_validate_json(raw)
+        for chapter in report.chapters:
+            if chapter.unit_id != unit:
+                continue
+            if result is not None or not chapter.body_digest:
+                raise ValueError("原稿来源重复或不完整")
+            result = ChapterOrigin(start=chapter.start, end=chapter.end, sources=chapter.sources,
+                                   digest=report.digest, edited=chapter.body_digest != _body_digest(content))
+    return result
+
+
 def import_manuscript(user_id: str, project: str, raw: bytes, suffix: str, layout: Layout,
-                      approval: str | None = None) -> Preview:
+                      approval: str | None = None, *, spans: list[SourceSpan] | None = None) -> Preview:
+    from core.manuscript_identity import ManuscriptIdentities
     from core.project_settings import get_workspace_mode
 
     root = Path(get_project_path(user_id, project))
@@ -120,6 +192,19 @@ def import_manuscript(user_id: str, project: str, raw: bytes, suffix: str, layou
     info = root.stat()
     identity = [user_id, project, info.st_dev, info.st_ino, getattr(info, "st_birthtime_ns", None)]
     preview.folder = "导入-" + preview.digest[:16]
+    if spans:
+        for chapter, part in zip(preview.chapters, parts, strict=True):
+            chapter.preview = "\n".join(chapter.preview.splitlines())
+            if not part.strip() or len(part.encode()) > 2_097_152:
+                raise ValueError("新章为空或超过可编辑大小")
+            for span in spans:
+                start, end = max(chapter.start, span.start), min(chapter.end, span.end)
+                if start <= end:
+                    chapter.sources.append(SourceSpan(unit_id=span.unit_id, revision=span.revision,
+                                                      start=start - span.start + 1, end=end - span.start + 1))
+        edition = json.dumps([preview.digest, [c.model_dump(exclude={"preview"}) for c in preview.chapters]],
+                             sort_keys=True).encode()
+        preview.folder = "重编-" + hashlib.sha256(edition).hexdigest()[:16]
     target = stories / preview.folder
     binding = json.dumps([identity, preview.model_dump()], sort_keys=True).encode()
     preview.approval = hashlib.sha256(binding).hexdigest()
@@ -132,6 +217,7 @@ def import_manuscript(user_id: str, project: str, raw: bytes, suffix: str, layou
         stories.mkdir(exist_ok=True)
         stage = Path(tempfile.mkdtemp(dir=root, prefix=".manuscript-"))
         try:
+            identities = ManuscriptIdentities(user_id, project)
             (stage / ".original.bin").write_bytes(raw)
             for number, (chapter, part) in enumerate(zip(preview.chapters, parts, strict=True), 1):
                 name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", chapter.title.replace(STORY_META_MARKER, "_"))[:32]
@@ -141,8 +227,11 @@ def import_manuscript(user_id: str, project: str, raw: bytes, suffix: str, layou
                 path.write_bytes(part.encode("utf-8"))
                 if path.read_bytes().decode("utf-8") != part:
                     raise OSError("章节写入后校验失败")
+                chapter.unit_id = identities.identify(path.stat())
+                chapter.body_digest = _body_digest(part)
             record = preview.model_dump(exclude={"committed", "approval"})
             save_json_file_atomic(str(stage / ".import.json"), {**record, "suffix": suffix})
+            identities.verify_current()
             if root.stat().st_ino != info.st_ino or stories.is_symlink() or os.path.lexists(target):
                 raise FileExistsError("项目或目标已变化")
             os.rename(stage, target)

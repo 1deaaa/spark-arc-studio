@@ -1,30 +1,63 @@
 <template>
   <n-button v-if="!dialogOnly" secondary size="small" :disabled="!project" @click="open">{{ t('manuscript.open') }}</n-button>
   <n-modal :show="visible" @update:show="show => { if (!busy) visible = show; }">
-    <n-card class="sheet" role="dialog" aria-modal="true" :title="t('manuscript.open') + ' · ' + project">
+    <n-card class="sheet" role="dialog" aria-modal="true" :title="t('manuscript.open') + ' · ' + project"
+      :content-style="{ overflowY: 'auto', minHeight: 0 }">
       <fieldset :disabled="busy">
-        <input type="file" accept=".txt,.md" :aria-label="t('manuscript.open')" @change="selectFile">
-        <label>{{ t('manuscript.encoding') }}
+        <select v-model="mode" :aria-label="t('manuscript.source')" @change="reset">
+          <option value="file">{{ t('manuscript.local') }}</option>
+          <option value="saved">{{ t('manuscript.saved') }}</option>
+        </select>
+        <template v-if="mode === 'saved'">
+          <small>{{ t('manuscript.keep') }}</small>
+          <div v-if="available.size" class="sources">
+            <label v-for="[id, path] in available" :key="id">
+              <input v-model="units" type="checkbox" :value="id" @change="resetLayout">
+              <b>{{ units.includes(id) ? units.indexOf(id) + 1 : '' }}</b>
+              <span>{{ path }}</span>
+            </label>
+          </div>
+          <small v-else>{{ t('manuscript.none') }}</small>
+          <n-button v-if="units.length > 1 && !preview?.committed" size="small" :disabled="busy" @click="mergeAll">
+            {{ t('manuscript.merge') }}
+          </n-button>
+        </template>
+        <input v-else type="file" accept=".txt,.md" :aria-label="t('manuscript.open')" @change="selectFile">
+        <label v-if="mode === 'file'">{{ t('manuscript.encoding') }}
           <select v-model="encoding" @change="starts = order = ''; invalidate()">
             <option value="auto">{{ t('manuscript.auto') }}</option>
             <option v-for="item in encodings" :key="item">{{ item }}</option>
           </select>
         </label>
-        <label>{{ t('manuscript.starts') }}
-          <input v-model="starts" :placeholder="t('manuscript.auto')" @input="order = ''; invalidate()">
-        </label>
-        <label>{{ t('manuscript.order') }}
-          <input v-model="order" :placeholder="t('manuscript.auto')" @input="invalidate">
-        </label>
+        <details :open="mode === 'file'">
+          <summary>{{ t('manuscript.layout') }}</summary>
+          <label>{{ t('manuscript.starts') }}
+            <input v-model="starts" :placeholder="t('manuscript.auto')" @input="order = ''; invalidate()">
+          </label>
+          <label>{{ t('manuscript.order') }}
+            <input v-model="order" :placeholder="t('manuscript.auto')" @input="invalidate">
+          </label>
+        </details>
       </fieldset>
       <p v-if="message" role="status">{{ message }}</p>
       <template v-if="preview">
         <p>{{ preview.encoding }} · {{ preview.folder }} · {{ t('manuscript.count', { count: preview.chapters.length }) }}</p>
+        <small v-if="mode === 'saved' && !preview.committed">{{ t('manuscript.cutHint') }}</small>
         <div class="chapters">
           <div v-for="(chapter, index) in preview.chapters" :key="chapter.start" class="chapter">
             <details>
               <summary>{{ chapter.start }}–{{ chapter.end }} · {{ chapter.title }}</summary>
-              <pre>{{ chapter.preview }}</pre>
+              <div v-for="span in chapter.sources" :key="span.unit_id" class="origin">
+                {{ available.get(span.unit_id) || span.unit_id }} · {{ span.start }}–{{ span.end }}
+              </div>
+              <div v-if="mode === 'saved' && !preview.committed" class="lines">
+                <button v-for="(text, row) in sampleLines(chapter)" :key="row" type="button"
+                  :disabled="!row || busy" :title="t('manuscript.split', { line: chapter.start + row })"
+                  @click="split(index, chapter.start + row)">
+                  <span>{{ chapter.start + row }}</span>{{ text }}
+                </button>
+              </div>
+              <pre v-else>{{ chapter.preview }}</pre>
             </details>
             <template v-if="!preview.committed && !preview.duplicate && preview.chapters.length > 1">
               <button type="button" :disabled="busy || index === 0" :aria-label="t('manuscript.up', { title: chapter.title })"
@@ -38,9 +71,9 @@
       <template #footer>
         <n-space justify="end">
           <n-button :disabled="busy" @click="visible = false">{{ t('manuscript.close') }}</n-button>
-          <n-button :disabled="!file || busy" @click="run(false)">{{ t('manuscript.preview') }}</n-button>
-          <n-button type="primary" :disabled="busy || !preview?.approval || preview.duplicate || preview.committed"
-            @click="run(true)">{{ t('manuscript.import') }}</n-button>
+          <n-button :disabled="!ready || busy" @click="run(false)">{{ t('manuscript.preview') }}</n-button>
+          <n-button type="primary" :disabled="busy || !ready || !preview?.approval || preview.duplicate || preview.committed"
+            @click="run(true)">{{ t(mode === 'saved' ? 'manuscript.publish' : 'manuscript.import') }}</n-button>
         </n-space>
       </template>
     </n-card>
@@ -48,11 +81,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NButton, NCard, NModal, NSpace } from 'naive-ui';
-import { manuscriptRequest, type ManuscriptPreview } from '@/services/manuscript';
-import { useFileStore } from '@/components/stores/fileStore';
+import { manuscriptRequest, recutChapters, type ManuscriptPreview } from '@/services/manuscript';
+import { flattenFileTree, useFileStore } from '@/components/stores/fileStore';
 
 const props = defineProps<{ project: string; dialogOnly?: boolean }>();
 const { t } = useI18n();
@@ -65,6 +98,20 @@ const encoding = ref('auto');
 const starts = ref('');
 const order = ref('');
 const message = ref('');
+const mode = ref<'file' | 'saved'>('file');
+const units = ref<string[]>([]);
+const available = computed(() => {
+  const store = useFileStore();
+  const paths = new Map<string, string>();
+  if (store.confirmedTree?.project === props.project && store.confirmedTree.format === 'novel') {
+    for (const item of flattenFileTree(store.fileTree)) {
+      if (item.format === 'novel' && item.unit_id) paths.set(item.unit_id, item.path);
+    }
+  }
+  return paths;
+});
+const ready = computed(() => mode.value === 'file' ? !!file.value
+  : units.value.length > 0 && units.value.every(id => available.value.has(id)));
 
 defineExpose({ open });
 
@@ -88,11 +135,15 @@ function invalidate() {
   preview.value = undefined;
   message.value = '';
 }
+function resetLayout() {
+  starts.value = order.value = '';
+  invalidate();
+}
 function reset() {
   file.value = undefined;
-  starts.value = order.value = '';
+  units.value = [];
   encoding.value = 'auto';
-  invalidate();
+  resetLayout();
 }
 watch(() => props.project, () => { visible.value = false; reset(); });
 watch(visible, open => { if (!open) reset(); });
@@ -104,28 +155,46 @@ function selectFile(event: Event) {
 function numbers(value: string) {
   return value.trim() ? value.split(/[,，]/).map(Number) : undefined;
 }
+function mergeAll() {
+  starts.value = order.value = '1';
+  void run(false);
+}
+function sampleLines(chapter: ManuscriptPreview['chapters'][number]) {
+  return chapter.preview.split('\n').slice(0, chapter.end - chapter.start + 1);
+}
+function split(index: number, line: number) {
+  if (!preview.value || busy.value) return;
+  const rows = preview.value.chapters.map(c => c.start);
+  rows.splice(index + 1, 0, line);
+  order.value = rows.join(',');
+  starts.value = rows.sort((a, b) => a - b).join(',');
+  void run(false);
+}
 async function run(commit: boolean) {
   const project = props.project;
   const source = file.value;
   const approval = commit ? preview.value?.approval : undefined;
-  if (!source || busy.value || (commit && !approval)) return;
+  if (!ready.value || busy.value || (commit && !approval)) return;
+  const selected = units.value;
   busy.value = true;
   invalidate();
   try {
-    const result = await manuscriptRequest(project, source,
-      { encoding: encoding.value, starts: numbers(starts.value), order: numbers(order.value) }, approval);
-    if (project !== props.project || source !== file.value) return;
+    const layout = { starts: numbers(starts.value), order: numbers(order.value) };
+    const result = source
+      ? await manuscriptRequest(project, source, { encoding: encoding.value, ...layout }, approval)
+      : await recutChapters(project, { units: selected, ...layout }, approval);
+    if (project !== props.project || source !== file.value || selected !== units.value) return;
     preview.value = result;
     const rows = result.chapters.map(c => c.start);
     order.value = rows.join(',');
     starts.value = rows.sort((a, b) => a - b).join(',');
     if (result.committed) {
-      message.value = t('manuscript.done');
+      message.value = t(source ? 'manuscript.done' : 'manuscript.savedDone');
       await useFileStore().loadFileTree(project, 'novel');
     } else if (result.duplicate) message.value = t('manuscript.duplicate');
   } catch {
-    if (project === props.project && source === file.value) {
-      message.value = preview.value?.committed ? t('manuscript.refresh') : t('manuscript.failed');
+    if (project === props.project && source === file.value && selected === units.value) {
+      message.value = preview.value?.committed ? t('manuscript.refresh') : t(source ? 'manuscript.failed' : 'manuscript.recutFailed');
     }
   } finally {
     busy.value = false;
@@ -139,10 +208,18 @@ fieldset { display: grid; gap: 12px; padding: 0; border: 0; min-width: 0; }
 label { display: grid; gap: 4px; }
 input, select { color: inherit; background: transparent; border: 1px solid #8888; padding: 8px; border-radius: 6px; min-width: 0; }
 select { color-scheme: light dark; }
-.chapters { max-height: 30dvh; overflow: auto; }
+.chapters { margin-top: 6px; }
+fieldset details label + label { margin-top: 10px; }
 .chapter { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: start; gap: 6px; }
 .chapter button { min-width: 40px; min-height: 40px; color: inherit; border: 1px solid #8888; border-radius: 6px; background: transparent; cursor: pointer; }
 .chapter button:disabled { opacity: .35; cursor: default; }
+.sources { max-height: 22dvh; overflow-y: auto; }
+.sources label { grid-template-columns: auto 2em 1fr; align-items: center; padding: 6px; cursor: pointer; }
+.sources label:has(:checked), .lines button:hover:not(:disabled) { background: #389c9320; border-radius: 6px; }
+.origin { font-size: .9em; opacity: .78; margin-block: 4px; }
+.lines button { display: grid; grid-template-columns: 3em 1fr; text-align: start; width: 100%; padding: 6px; border: 0; font: inherit; white-space: pre-wrap; }
+.lines button:disabled { opacity: .8; }
+.lines button span { opacity: .65; font-variant-numeric: tabular-nums; }
 summary { cursor: pointer; padding-block: 6px; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 </style>

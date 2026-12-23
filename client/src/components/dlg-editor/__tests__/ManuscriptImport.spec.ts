@@ -3,9 +3,12 @@ import { expect, it, vi } from 'vitest';
 import { h, type Slots } from 'vue';
 import ManuscriptImport from '../ManuscriptImport.vue';
 
-const mocks = vi.hoisted(() => ({ request: vi.fn(), refresh: vi.fn() }));
-vi.mock('@/services/manuscript', () => ({ manuscriptRequest: mocks.request }));
-vi.mock('@/components/stores/fileStore', () => ({ useFileStore: () => ({ loadFileTree: mocks.refresh }) }));
+const mocks = vi.hoisted(() => ({ request: vi.fn(), refresh: vi.fn(), recut: vi.fn() }));
+vi.mock('@/services/manuscript', () => ({ manuscriptRequest: mocks.request, recutChapters: mocks.recut }));
+vi.mock('@/components/stores/fileStore', () => ({
+  flattenFileTree: () => ['a', 'b'].map(unit_id => ({ unit_id, path: unit_id + '.md', format: 'novel' })),
+  useFileStore: () => ({ loadFileTree: mocks.refresh, confirmedTree: { format: 'novel', project: 'demo' } }),
+}));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock('naive-ui', () => ({
   NModal: (props: { show?: boolean }, { slots }: { slots: Slots }) => props.show ? slots.default?.() : null,
@@ -45,6 +48,33 @@ it('重新排列需要重新预览，重复稿件无法确认，切换项目后�
   expect(buttons()[2].attributes('disabled')).toBeDefined();
 });
 
+it('按勾选顺序合章、点击正文拆章，确认只使用最后一版预览', async () => {
+  const view = mount(ManuscriptImport, { props: { project: 'demo', dialogOnly: true } });
+  view.vm.open();
+  await flushPromises();
+  await view.get('select').setValue('saved');
+  const entries = view.findAll('input[type=checkbox]');
+  await entries[1].setValue(true);
+  await entries[0].setValue(true);
+  const button = (key: string) => view.findAll('button').find(b => b.text() === 'manuscript.' + key)!;
+  const merged = { approval: 'one', chapters: [{ start: 1, end: 3, preview: '夜\n雨\n海' }] };
+  const split = { approval: 'two', chapters: [
+    { start: 1, end: 1, preview: '夜' }, { start: 2, end: 3, preview: '雨\n海' },
+  ] };
+  mocks.recut.mockResolvedValueOnce(merged).mockResolvedValueOnce(split)
+    .mockResolvedValueOnce({ ...split, committed: true });
+  await button('merge').trigger('click');
+  await flushPromises();
+  expect(mocks.recut).toHaveBeenCalledWith('demo', { units: ['b', 'a'], starts: [1], order: [1] }, undefined);
+  await view.findAll('button').find(b => b.text().includes('雨'))!.trigger('click');
+  await flushPromises();
+  await button('publish').trigger('click');
+  await flushPromises();
+  expect(mocks.recut).toHaveBeenLastCalledWith('demo', { units: ['b', 'a'], starts: [1, 2], order: [1, 2] }, 'two');
+  expect(button('publish').attributes('disabled')).toBeDefined();
+  view.unmount();
+});
+
 it('移动菜单打开导入后可逐章调整顺序，旧确认失效且新预览带上原行号', async () => {
   const view = mount(ManuscriptImport, { props: { project: 'demo', dialogOnly: true } });
   expect(view.find('button').exists()).toBe(false);
@@ -60,7 +90,8 @@ it('移动菜单打开导入后可逐章调整顺序，旧确认失效且新预�
   await button('preview').trigger('click');
   await flushPromises();
   await view.findAll('[aria-label="manuscript.down"]')[0].trigger('click');
-  expect(view.findAll('summary')[0].text()).toContain('正文');
+  const labels = view.findAll('summary').map(summary => summary.text());
+  expect(labels.find(label => /序言|正文/.test(label))).toContain('正文');
   expect(button('import').attributes('disabled')).toBeDefined();
   mocks.request.mockResolvedValueOnce({ approval: 'second', chapters: [{ start: 2 }, { start: 1 }] });
   await button('preview').trigger('click');

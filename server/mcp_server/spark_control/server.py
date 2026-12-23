@@ -22,9 +22,10 @@ from typing import Literal
 from fastmcp import FastMCP
 
 from commands.catalog import (
-    DISCOVER, INSPECT, MANUSCRIPTS, PREFLIGHT, PROPOSE, LINKS, REFERENCES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
+    DISCOVER, INSPECT, MANUSCRIPTS, RECUT, PREFLIGHT, PROPOSE, LINKS, REFERENCES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
 )
 from story.changes import ChangeConflict
+from story.manuscript import RecutPlan
 from story.arc_replay import Recording
 from commands.service import execute as execute_command
 from commands.guides import Topic, read_guide
@@ -106,6 +107,12 @@ def list_projects() -> str:
     if not projects:
         return "暂无项目。"
     return "项目列表：\n" + "\n".join(f"- {p}" for p in projects)
+
+
+@mcp.tool(name=RECUT.mcp_name)
+def preview_chapter_recut(project_name: str, plan: RecutPlan) -> str:
+    """预览已保存小说章节重编后的原文范围，不返回正文或写入新卷。"""
+    return _work_query(RECUT, project_name, input=plan)
 
 
 @mcp.tool(name=MANUSCRIPTS.mcp_name)

@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
-from fastapi import APIRouter, Response, Depends, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Body, Response, Depends, Form, HTTPException, Query, UploadFile
 
 from core.auth import get_current_user
 from story.workspace_check import WorkspaceCheck, check_workspace
@@ -12,9 +12,24 @@ from story.sample import SamplePreview, SampleRequest, copy_sample, preview_samp
 from story.novel_excerpts import Excerpt, Excerpts, ExcerptRequest, read_excerpts, save_excerpt
 from story.novel_notes import Note, Notebook, NoteConflict, NoteWrite, read_notes, save_note
 from story.novel_archive import ArchiveConflict, create_archive
-from story.manuscript import MAX_BYTES, Layout, Preview, import_manuscript
+from story.manuscript import MAX_BYTES, Layout, Preview, RecutPlan, import_manuscript
+from story.novel_recut import recut
 
 router = APIRouter()
+
+
+@router.post("/api/manuscript/{project}/recut", response_model=Preview)
+def recut_chapters(project: str, plan: RecutPlan, response: Response, approval: str | None = Body(None),
+                   user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return recut(str(user["user_id"]), project, plan, approval)
+    except (FileExistsError, LookupError):
+        raise HTTPException(409, "章节已变化或该编排已存在，请刷新预览") from None
+    except ValueError:
+        raise HTTPException(422, "请检查所选章节、容量和分章位置") from None
+    except OSError:
+        raise HTTPException(500, "重编失败，请检查存储空间与权限") from None
 
 
 @router.post("/api/manuscript/{project}", response_model=Preview)
