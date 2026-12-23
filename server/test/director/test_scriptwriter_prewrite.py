@@ -833,12 +833,12 @@ def test_auto_write_emits_prewrite_before_writing_scene(monkeypatch, tmp_path: P
     stop = threading.Event()
     received: list[dict] = []
 
-    async def collect_statuses(cancel_after_write=False) -> list[str]:
+    async def collect_statuses(cancel_after_write=False, mode="continuous_write") -> list[str]:
         stream = auto_write.generate_script_stream(
             "u4",
             "p4",
             outline,
-            mode="continuous_write",
+            mode=mode,
             stop_event=stop,
             export_format="arc",
             prewrite_tool_callback=prewrite_tool_payloads.append,
@@ -883,6 +883,12 @@ def test_auto_write_emits_prewrite_before_writing_scene(monkeypatch, tmp_path: P
 
     from core.text_revision import read_text_snapshot
     assert state_updates[-1]["savedScenes"][0]["revision"] == read_text_snapshot(str(scene_path)).revision
+    assert asyncio.run(collect_statuses(mode="chapter_by_chapter"))[-1] == "complete"
+    assert state_updates[-1]["availableResumeChapterIndex"] is None
+    outline["nodes"].append({**outline["nodes"][0], "chapter": 2, "title": "二 · 回声"})
+    assert asyncio.run(collect_statuses(mode="chapter_by_chapter"))[-1] == "paused"
+    assert state_updates[-1]["availableResumeChapterIndex"] == 1
+    outline["nodes"].pop()
     received.clear()
     statuses = asyncio.run(collect_statuses(cancel_after_write=True))
     assert statuses[-3:] == ["scene_completed", "scene_saved", "cancelled"]

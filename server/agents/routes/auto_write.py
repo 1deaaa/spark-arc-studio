@@ -906,7 +906,7 @@ async def generate_script_stream(
         chapters_processed += 1
 
         # Check Mode
-        if mode == "chapter_by_chapter":
+        if mode == "chapter_by_chapter" and i + 1 < len(chapter_nodes):
             update_state(
                 "chapter_paused",
                 nextChapterIndex=i + 1,

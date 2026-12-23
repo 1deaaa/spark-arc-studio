@@ -1695,6 +1695,9 @@ const koKR = {
       },
     },
     directorAutoWrite: {
+      startScene: '시작 장면',
+      existing: ' (기존 원고)',
+      overwriteStart: '덮어쓰고 시작',
       setupFailed: '개요 또는 저장된 진행 상황을 불러오지 못했습니다. 패널을 다시 열어 주세요.',
       receipts: '이번 작업에서 저장한 장면 {count}개 · 총 {chars}자',
       controlFailed: '작업을 확인할 수 없습니다. 현재 집필 진행 상황을 확인한 후 다시 시도하세요.',

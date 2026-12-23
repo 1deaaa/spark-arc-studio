@@ -1697,6 +1697,9 @@ const enUS = {
       },
     },
     directorAutoWrite: {
+      startScene: 'Start scene',
+      existing: ' (existing draft)',
+      overwriteStart: 'Overwrite and start',
       setupFailed: 'Could not load the outline or saved progress. Reopen the panel to retry.',
       receipts: 'Saved this run · {count} scenes · {chars} characters',
       controlFailed: 'Action unconfirmed. Check the current writing progress and try again.',

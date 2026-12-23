@@ -38,7 +38,7 @@
             v-if="showSetup || snapshot?.status !== 'running'"
             class="daw-close-btn"
             @click="handleDismiss"
-            aria-label="Close"
+            :aria-label="t('components.directorAutoWrite.closePanel')"
           >
             <n-icon :component="X" :size="16" />
           </button>
@@ -112,10 +112,18 @@
             </div>
             <div v-if="chapterOptions.length > 1" class="daw-form-item">
               <span class="daw-form-label">{{ t('components.directorAutoWrite.startChapter') }}</span>
-              <select v-model="config.startChapterIndex" class="daw-select" @change="config.startSceneIndex = 0">
+              <select :aria-label="t('components.directorAutoWrite.startChapter')" v-model="config.startChapterIndex" class="daw-select" @change="config.startSceneIndex = 0">
                 <option v-for="opt in chapterOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
               </select>
             </div>
+            <label v-if="sceneOptions.length > 1" class="daw-form-item">
+              <span class="daw-form-label">{{ t('components.directorAutoWrite.startScene') }}</span>
+              <select v-model="config.startSceneIndex" class="daw-select">
+                <option v-for="scene in sceneOptions" :key="scene.sceneIndex" :value="scene.sceneIndex">
+                  {{ scene.sceneTitle || scene.filename }}{{ scene.exists ? t('components.directorAutoWrite.existing') : '' }}
+                </option>
+              </select>
+            </label>
             <label class="daw-check-row">
               <input v-model="config.autoReview" class="daw-check" type="checkbox" />
               <span class="daw-check-copy">
@@ -126,10 +134,17 @@
           </div>
 
           <!-- 覆盖警告 -->
-          <div v-if="overwriteCount > 0" class="daw-overwrite-row">
-            <n-icon :component="TriangleAlert" :size="13" class="daw-row-icon daw-icon--warning" />
-            <span class="daw-overwrite-text">{{ t('components.directorAutoWrite.overwriteWarning', { count: overwriteCount }) }}</span>
-          </div>
+          <details v-if="overwrites.length" class="daw-overwrite-row">
+            <summary class="daw-overwrite-text">
+              <n-icon :component="TriangleAlert" :size="13" class="daw-row-icon daw-icon--warning" />
+              {{ t('components.directorAutoWrite.overwriteWarning', { count: overwrites.length }) }}
+            </summary>
+            <ul>
+              <li v-for="scene in overwrites" :key="scene.chapterIndex + '/' + scene.sceneIndex">
+                {{ scene.chapterIndex + 1 }}.{{ scene.sceneIndex + 1 }} · {{ scene.filename }}
+              </li>
+            </ul>
+          </details>
 
           <!-- 启动失败提示（手动触发 success:false 时展示，不静默） -->
           <div v-if="startError" class="daw-error-row">
@@ -141,12 +156,12 @@
           <div class="daw-start-row">
             <button
               class="daw-action-btn daw-action-btn--primary daw-action-btn--large"
-              :disabled="starting || !autoWriteState"
+              :disabled="starting || !autoWriteState || !sceneOptions.length"
               @click="handleStart"
             >
               <n-icon v-if="starting" :component="RotateCw" :size="16" class="daw-spin" />
               <n-icon v-else :component="Play" :size="16" />
-              <span>{{ starting ? t('components.directorAutoWrite.starting') : t('components.directorAutoWrite.startAutoWrite') }}</span>
+              <span>{{ starting ? t('components.directorAutoWrite.starting') : overwrites.length ? t('components.directorAutoWrite.overwriteStart') : t('components.directorAutoWrite.startAutoWrite') }}</span>
             </button>
           </div>
         </div>
@@ -226,6 +241,7 @@
             </div>
           </Transition>
 
+          <div v-if="continueError" role="alert" class="daw-error-row">{{ continueError }}</div>
           <!-- 错误提示 -->
           <Transition name="daw-row-fade" mode="out-in">
             <div v-if="store.currentTask?.controlFailed" class="daw-error-row" role="alert">
@@ -315,6 +331,7 @@ const store = useDirectorAutoWriteStore();
 const projectStore = useProjectStore();
 const pausing = ref(false);
 const continuing = ref(false);
+const continueError = ref('');
 
 // ── Setup 阶段状态 ──
 
@@ -325,12 +342,13 @@ const setupVisible = ref(false);
 const starting = ref(false);
 
 /** 配置表单 */
-const config = reactive({
+const initialConfig = () => ({
   mode: 'chapter_by_chapter',
   startChapterIndex: 0,
   startSceneIndex: 0,
   autoReview: false,
 });
+const config = reactive(initialConfig());
 
 /** 大纲数据（setup 阶段加载） */
 const autoWriteState = ref<Record<string, unknown> | null>(null);
@@ -344,22 +362,13 @@ const chapterOptions = computed(() => {
   }));
 });
 
-/** 覆盖文件数 */
-const overwriteCount = computed(() => {
-  const sceneFiles = (autoWriteState.value?.sceneFiles as Array<Record<string, unknown>> | undefined) ?? [];
-  const startChapterIndex = Number(config.startChapterIndex ?? 0);
-  const startSceneIndex = Number(config.startSceneIndex ?? 0);
-  const endChapterIndex = config.mode === 'chapter_by_chapter' ? startChapterIndex : null;
-  return sceneFiles.filter((s) => {
-    if (!s.exists) return false;
-    const chapterIndex = Number(s.chapterIndex ?? 0);
-    const sceneIndex = Number(s.sceneIndex ?? 0);
-    const afterStart = chapterIndex > startChapterIndex
-      || (chapterIndex === startChapterIndex && sceneIndex >= startSceneIndex);
-    const beforeEnd = endChapterIndex === null || chapterIndex <= endChapterIndex;
-    return afterStart && beforeEnd;
-  }).length;
-});
+const orderedScenes = computed(() => getOrderedSceneFiles());
+const sceneOptions = computed(() => orderedScenes.value.filter(scene => scene.chapterIndex === config.startChapterIndex));
+const overwrites = computed(() => orderedScenes.value.filter(scene => {
+  if (!scene.exists) return false;
+  if (scene.chapterIndex === config.startChapterIndex) return scene.sceneIndex >= config.startSceneIndex;
+  return config.mode === 'continuous_write' && scene.chapterIndex > config.startChapterIndex;
+}));
 
 /** 恢复摘要 */
 const resumeSummary = computed(() => {
@@ -387,6 +396,7 @@ const resumeActions = computed(() => {
     const sceneIndex = typeof s.availableResumeSceneIndex === 'number'
       ? s.availableResumeSceneIndex as number
       : (typeof s.currentSceneIndex === 'number' && s.currentChapterIndex === chapterIndex ? s.currentSceneIndex as number : 0);
+    if (!orderedScenes.value.some(row => row.chapterIndex === chapterIndex && row.sceneIndex === sceneIndex)) return [];
     actions.push({
       key: 'resume',
       label: sceneIndex > 0
@@ -400,8 +410,10 @@ const resumeActions = computed(() => {
 });
 
 type ScenePlanItem = {
-  chapterIndex?: number;
-  sceneIndex?: number;
+  chapterIndex: number;
+  sceneIndex: number;
+  sceneTitle?: string;
+  filename: string;
   exists?: boolean;
 };
 
@@ -426,7 +438,7 @@ function getOrderedSceneFiles(): ScenePlanItem[] {
 }
 
 const currentProgressAction = computed<StartAction | null>(() => {
-  const scenes = getOrderedSceneFiles();
+  const scenes = orderedScenes.value;
   if (!scenes.length) return null;
 
   let latestExistingIndex = -1;
@@ -563,6 +575,8 @@ const progressPercent = computed(() => {
 async function openSetup(): Promise<void> {
   autoWriteState.value = null;
   startError.value = '';
+  config.startChapterIndex = 0;
+  config.startSceneIndex = 0;
   setupVisible.value = true;
   // 加载大纲和状态
   const proj = projectStore.currentProject;
@@ -582,6 +596,7 @@ async function openSetup(): Promise<void> {
 
 watch(() => projectStore.currentProject, () => {
   setupVisible.value = false;
+  Object.assign(config, initialConfig());
   autoWriteState.value = null;
   startError.value = '';
 });
@@ -591,7 +606,8 @@ const startError = ref('');
 
 async function handleStart(): Promise<void> {
   const proj = projectStore.currentProject;
-  if (!proj || !autoWriteState.value || starting.value) return;
+  if (!proj || !autoWriteState.value || starting.value ||
+      !sceneOptions.value.some(scene => scene.sceneIndex === config.startSceneIndex)) return;
   starting.value = true;
   startError.value = '';
   try {
@@ -601,6 +617,7 @@ async function handleStart(): Promise<void> {
       startSceneIndex: config.startSceneIndex,
       autoReview: config.autoReview,
     });
+    if (proj !== projectStore.currentProject) return;
     if (result.success) {
       setupVisible.value = false;
     } else {
@@ -612,30 +629,36 @@ async function handleStart(): Promise<void> {
 }
 
 function startFromAction(action: { chapterIndex: number; sceneIndex?: number }): void {
+  if (starting.value) return;
   config.startChapterIndex = action.chapterIndex;
   config.startSceneIndex = action.sceneIndex ?? 0;
-  handleStart();
+  // 快捷恢复改变了覆盖范围时，先让作者核对新的文件清单。
+  if (!overwrites.value.length) void handleStart();
 }
 
 function restartFromBeginning(): void {
-  config.startChapterIndex = 0;
-  config.startSceneIndex = 0;
-  handleStart();
+  startFromAction({ chapterIndex: 0 });
 }
 
+watch([() => store.currentTask, () => snapshot.value?.runId], () => { continueError.value = ''; });
+
 async function handleContinue(): Promise<void> {
-  const proj = store.currentTask?.projectName;
-  if (!proj) return;
-  // 使用 nextChapterIndex（后端在 paused 事件中提供）
-  const nextIdx = snapshot.value?.nextChapterIndex ?? 0;
+  const task = store.currentTask;
+  if (!task || continuing.value) return;
+  const { nextChapterIndex, mode, autoReviewEnabled } = task.snapshot;
+  if (nextChapterIndex == null) {
+    continueError.value = t('components.directorAutoWrite.controlFailed');
+    return;
+  }
   continuing.value = true;
+  continueError.value = '';
   try {
-    await store.startManualWrite(proj, {
-      mode: config.mode,
-      startChapterIndex: nextIdx,
-      startSceneIndex: 0,
-      autoReview: config.autoReview,
+    const result = await store.startManualWrite(task.projectName, {
+      mode, startChapterIndex: nextChapterIndex, startSceneIndex: 0, autoReview: autoReviewEnabled === true,
     });
+    if (!result.success && store.currentTask === task) {
+      continueError.value = result.error || t('components.directorAutoWrite.controlFailed');
+    }
   } finally {
     continuing.value = false;
   }
@@ -983,8 +1006,8 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--spark-success), transparent 90%);
 }
 
-.daw-receipts summary { cursor: pointer; }
-.daw-receipts ol { margin: 6px 0 0; padding: 0; max-height: min(18vh, 144px); overflow: auto; }
+.daw-overwrite-row summary, .daw-receipts summary { cursor: pointer; }
+.daw-overwrite-row ul, .daw-receipts ol { margin: 6px 0 0; padding: 0; max-height: min(18vh, 144px); overflow: auto; }
 .daw-receipts li {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -1296,9 +1319,7 @@ onUnmounted(() => {
 
 /* ── 覆盖警告 ── */
 .daw-overwrite-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  overflow-wrap: anywhere;
   padding: 8px 10px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--spark-warning), transparent 90%);

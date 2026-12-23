@@ -1697,6 +1697,9 @@ const jaJP = {
       },
     },
     directorAutoWrite: {
+      startScene: '開始シーン',
+      existing: '（原稿あり）',
+      overwriteStart: '上書きして開始',
       setupFailed: '大綱または保存済みの進捗を読み込めません。パネルを開き直してください。',
       receipts: '今回の保存分 · {count} シーン · 計 {chars} 文字',
       controlFailed: '操作を確認できませんでした。執筆の進捗を確認して再試行してください。',
