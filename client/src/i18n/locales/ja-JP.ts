@@ -368,6 +368,13 @@ const jaJP = {
     unlock: '解除',
   },
   sandbox: {
+    path: '現在の選択経路',
+    debugHint: '記録したルートを一歩ずつ、または次の停止位置まで進めます。再訪時も停止します。条件やイベントで手前で止まる場合があります。',
+    addPoint: '停止点を設定',
+    removePoint: '停止点を削除',
+    step: '一歩進む',
+    continue: '停止点まで進む',
+    points: '停止点に移動（{n} 回の訪問）',
     initialMarks: '完了済みの一回限りのキー（1 行に 1 件）',
     played: '完了済みのため再入場できません',
     marked: 'このステップで完了',

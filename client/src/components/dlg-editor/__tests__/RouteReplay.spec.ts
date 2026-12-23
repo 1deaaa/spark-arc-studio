@@ -49,7 +49,10 @@ it('回到选择改走分支，跨入口恢复且不会保存正文或执行动�
   expect(store.currentNode?.txt).toBe('走');
   expect(store.nodeParent).toMatchObject({ optn: '出发' });
   expect(view.text()).toContain('light');
+  await click('#1 · 出发');
+  await click('停留');
   await click('fogHarbor.previousChoice');
+  expect(store.currentNode?.txt).toBe('出发吗');
   await click('停留');
   expect(store.currentNode?.txt).toBe('等待');
   view.unmount();

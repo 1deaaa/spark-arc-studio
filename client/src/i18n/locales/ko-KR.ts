@@ -368,6 +368,13 @@ const koKR = {
     unlock: '잠금 해제',
   },
   sandbox: {
+    path: '현재 선택 경로',
+    debugHint: '녹화된 경로에서 한 단계씩 또는 중단점까지 이동합니다. 다시 방문해도 멈추며 조건이나 이벤트로 먼저 멈출 수 있습니다.',
+    addPoint: '중단점 설정',
+    removePoint: '중단점 제거',
+    step: '한 단계',
+    continue: '중단점까지 계속',
+    points: '중단점으로 이동 (방문 {n}회)',
     initialMarks: '완료한 일회성 키 (한 줄에 하나씩)',
     played: '이미 완료하여 다시 들어갈 수 없습니다',
     marked: '이 단계에서 완료 처리',

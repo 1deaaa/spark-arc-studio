@@ -368,6 +368,13 @@ const enUS = {
     unlock: 'Unlock',
   },
   sandbox: {
+    path: 'Active choices',
+    debugHint: 'Step through the recording or continue. Breakpoints apply on every visit. Conditions and events can pause earlier.',
+    addPoint: 'Set breakpoint',
+    removePoint: 'Remove breakpoint',
+    step: 'Step',
+    continue: 'Continue to breakpoint',
+    points: 'Jump to a breakpoint ({n} visits)',
     initialMarks: 'Completed one-time keys (one per line)',
     played: 'Already completed, cannot re-enter',
     marked: 'Marked complete',

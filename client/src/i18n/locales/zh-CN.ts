@@ -368,6 +368,13 @@ const zhCN = {
     unlock: '解锁',
   },
   sandbox: {
+    path: '当前选择路径',
+    debugHint: '沿已录路线单步或继续。再次经过同一句时也会停下，条件和事件可让路线提前暂停。',
+    addPoint: '设断点',
+    removePoint: '移除断点',
+    step: '单步',
+    continue: '继续到断点',
+    points: '跳到断点（{n} 次访问）',
     initialMarks: '已完成的单次标记（每行一个）',
     played: '此场景已完成，不能再次进入',
     marked: '本步已记录完成',

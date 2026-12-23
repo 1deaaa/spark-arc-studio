@@ -51,6 +51,42 @@ it('按当前访问试算并定位缺失输入，重填后丢弃旧响应', asyn
   view.unmount();
 });
 
+it('断点跟随重复访问，单步在出口前停下，事件等待优先于后续断点', async () => {
+  request.mockReset();
+  const view = mount(RouteSandbox, { props: {
+    revision: 'v', steps: [null, null, null], index: 0,
+    cursors: [0, 1, 0, 1].map(index => ({ scene: 0, frames: [{ index }] })),
+  } });
+  const click = async (key: string) => {
+    await view.findAll('button').find(button => button.text() === 'sandbox.' + key)!.trigger('click');
+    await flushPromises();
+  };
+  await click('addPoint');
+  const sandbox = { before: {}, after: {}, status: 'ready', consumed: 0 };
+  request.mockResolvedValueOnce(Response.json({
+    revision: 'v', state: 'line', stops: [{ step: 2, address: [0, 0], sandbox }],
+  }));
+  await click('continue');
+  expect(JSON.parse(request.mock.calls[0][1].body).steps).toEqual([null, null]);
+  expect(view.emitted('seek')).toEqual([[2]]);
+  await view.setProps({ index: 2 });
+  expect(view.text()).toContain('sandbox.ready');
+  await view.setProps({ index: 0 });
+  request.mockResolvedValueOnce(Response.json({
+    revision: 'v', state: 'line', stops: [], pause: { ...sandbox, status: 'event', key: 'bell' }, paused_at: 1,
+  }));
+  await click('continue');
+  expect(view.emitted('seek')?.at(-1)).toEqual([1]);
+  await view.setProps({ index: 1 });
+  expect(view.text()).toContain('bell');
+  request.mockResolvedValueOnce(Response.json({
+    revision: 'v', state: 'line', stops: [{ step: 2, address: [0, 0], sandbox }],
+  }));
+  await click('step');
+  expect(view.emitted('seek')?.at(-1)).toEqual([2]);
+  view.unmount();
+});
+
 it('命名路线恢复输入和访问，不覆盖同名路线或自动发送，按稿件版本隔离', async () => {
   localStorage.clear();
   request.mockReset();

@@ -14,6 +14,12 @@
       </template>
       <n-space v-else vertical>
         <n-select v-if="options.length" :value="index" :options="options" @update:value="seek" />
+        <n-space v-if="branchStack.length" align="center">
+          <n-text depth="3">{{ t('sandbox.path') }}</n-text>
+          <n-button v-for="branch in branchStack" :key="branch.step" size="tiny" secondary @click="seek(branch.step)">
+            #{{ branch.step + 1 }} · {{ branch.label }}
+          </n-button>
+        </n-space>
         <template v-if="current">
           <n-text depth="3">{{ current.node.speaker || current.node.chr }}</n-text>
           <p>{{ current.node.txt }}</p>
@@ -89,6 +95,20 @@ const key = computed(() => storyReplayKey(identity.value?.key ?? ''));
 const run = computed(() => visible.value ? inspectReplay(scenes.value, steps.value) : null);
 const trace = computed(() => run.value && revision.value ? replayTrace(scenes.value, run.value) : '');
 const current = computed(() => run.value?.history[index.value]?.position);
+const branchStack = computed(() => {
+  const stack: { step: number; label: string }[] = [];
+  const history = run.value?.history;
+  if (!current.value || !history) return stack;
+  // 只回溯尚未退出的选项层级。跳转和回到父序列都会缩短游标栈。
+  let depth = current.value.cursor.frames.length;
+  for (let step = index.value - 1; depth > 1 && step >= 0; step--) {
+    const item = history[step];
+    if (item.position.cursor.frames.length !== depth - 1 || item.choice === undefined) continue;
+    stack.unshift({ step, label: item.choice });
+    depth--;
+  }
+  return stack;
+});
 const options = computed(() => run.value?.history.map(({ position, visit, choice }, value) => ({
   value, label: [value + 1, scenes.value[position.cursor.scene].scene, t('fogHarbor.visit', { n: visit }), choice].filter(Boolean).join(' · '),
 })) ?? []);
@@ -102,8 +122,8 @@ const details = computed(() => {
 });
 const pending = computed(() => {
   if (!current.value) return '';
-  const { conditions, trigger_event, effects } = scenes.value[current.value.cursor.scene];
-  return [trigger_event, conditions, effects].filter(Boolean).map(item => JSON.stringify(item)).join(' · ');
+  const { conditions, trigger_event, effects, once_key } = scenes.value[current.value.cursor.scene];
+  return [once_key, trigger_event, conditions, effects].filter(Boolean).map(item => JSON.stringify(item)).join(' · ');
 });
 
 watch(key, () => { visible.value = false; });

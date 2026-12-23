@@ -16,7 +16,7 @@
       <label>{{ t('sandbox.initialMarks') }}
         <n-input v-model:value="played" type="textarea" :rows="1" :maxlength="16512" placeholder="intro.seen" />
       </label>
-      <n-button :loading="busy" @click="simulate">{{ t('sandbox.run') }}</n-button>
+      <n-button :loading="busy" @click="simulate('preview')">{{ t('sandbox.run') }}</n-button>
       <n-text v-if="error" type="error">{{ t(error) }}</n-text>
       <template v-if="frame">
         <n-text :type="frame.status === 'ready' ? 'success' : 'warning'">
@@ -43,6 +43,21 @@
         <n-input v-model:value="name" :maxlength="48" :placeholder="t('sandbox.name')" />
         <n-button :disabled="!name.trim()" @click="save">{{ t('sandbox.save') }}</n-button>
       </template>
+      <n-text depth="3">{{ t('sandbox.debugHint') }}</n-text>
+      <n-space>
+        <n-button v-if="currentAddress" size="small" :disabled="busy" @click="togglePoint">
+          {{ points.includes(currentAddress) ? t('sandbox.removePoint') : t('sandbox.addPoint') }}
+        </n-button>
+        <n-button size="small" :disabled="busy || index >= steps.length" @click="simulate('step')">
+          {{ t('sandbox.step') }}
+        </n-button>
+        <n-button size="small" :disabled="busy || index >= steps.length" @click="simulate('continue')">
+          {{ t('sandbox.continue') }}
+        </n-button>
+      </n-space>
+      <n-select v-if="hits.length" :disabled="busy" :placeholder="t('sandbox.points', { n: hits.length })"
+        :value="hits.includes(index) ? index : null" :options="hits.map(hit => ({ value: hit, label: '● #' + (hit + 1) }))"
+        @update:value="emit('seek', $event)" />
     </n-space>
   </details>
 </template>
@@ -50,7 +65,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NInput, NSpace, NText } from 'naive-ui';
+import { NButton, NInput, NSelect, NSpace, NText } from 'naive-ui';
 import { useSceneStore } from '../stores/sceneStore';
 import { addressOf, requestReplay, type SandboxFrame } from '@/services/routeKnowledge';
 import { buildCreativeCacheKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
@@ -84,7 +99,21 @@ const rows = computed(() => {
   });
 });
 
-type Variant = ReplayRecord & { name: string; index: number; values: string; events: string; played?: string };
+const points = ref<string[]>([]);
+const addresses = computed(() => props.cursors.map(cursor => addressOf(cursor).join('.')));
+const currentAddress = computed(() => addresses.value[props.index]);
+const hits = computed(() => {
+  const marked = new Set(points.value);
+  return addresses.value.flatMap((address, index) => marked.has(address) ? [index] : []);
+});
+
+function togglePoint() {
+  const address = currentAddress.value;
+  if (!address) return;
+  points.value = points.value.includes(address) ? points.value.filter(item => item !== address) : [...points.value, address];
+}
+
+type Variant = ReplayRecord & { name: string; index: number; values: string; events: string; played?: string; points?: string[] };
 const name = ref('');
 const identity = store._currentStoryIdentity()!;
 const key = buildCreativeCacheKey('route-sandbox', encodeURIComponent(identity.key), props.revision);
@@ -116,6 +145,7 @@ function save() {
   update([...saved, {
     format: 'sparkarc.route.v1', name: name.value.trim(), revision: props.revision, steps: [...props.steps],
     index: props.index, values: values.value, events: events.value, played: played.value,
+    points: [...points.value],
   }]);
 }
 
@@ -134,6 +164,7 @@ function resume(variant: Variant) {
   values.value = variant.values;
   events.value = variant.events;
   played.value = typeof variant.played === 'string' ? variant.played : '';
+  points.value = Array.isArray(variant.points) ? variant.points.filter(item => typeof item === 'string') : [];
   emit('resume', steps, variant.index);
 }
 
@@ -145,12 +176,20 @@ function invalidate() {
   pause.value = null;
 }
 
-watch([values, events, played, () => props.index, () => props.steps, () => props.revision], invalidate);
+watch([values, events, played, () => props.steps, () => props.revision], invalidate);
+let simulatedIndex: number | null = null;
+watch(() => props.index, index => {
+  if (index !== simulatedIndex) invalidate();
+  simulatedIndex = null;
+});
 onBeforeUnmount(invalidate);
 
-async function simulate() {
+async function simulate(mode: 'preview' | 'step' | 'continue') {
   invalidate();
-  const at = Math.min(props.index, props.cursors.length - 1);
+  // 断点停在台词出口之前，不提前提交该台词的离场效果。
+  const target = mode === 'step' ? props.index + 1 :
+    mode === 'continue' ? hits.value.find(hit => hit > props.index) ?? props.steps.length : props.index;
+  const at = Math.min(target, props.cursors.length - 1);
   if (!identity || at < 0) return;
   controller = new AbortController();
   const { signal } = controller;
@@ -163,11 +202,14 @@ async function simulate() {
       ...(played.value.trim() && { played: lines(played.value) }),
     };
     const result = await requestReplay(identity.projectName, identity.filePath, {
-      format: 'sparkarc.route.v1', revision: props.revision, steps: props.steps.slice(0, at + 1), sandbox,
+      format: 'sparkarc.route.v1', revision: props.revision,
+      steps: props.steps.slice(0, mode === 'preview' ? at + 1 : target), sandbox,
     }, at, 1, signal);
     if (signal.aborted) return;
     const stop = result.stops[0];
     if (result.revision !== props.revision || result.state === 'invalid' || result.state === 'stale' ||
+      (result.pause && (result.paused_at == null || !Number.isInteger(result.paused_at) ||
+        result.paused_at < 0 || result.paused_at > at)) ||
       (!result.pause && (!stop?.sandbox || stop.step !== at ||
         JSON.stringify(stop.address) !== JSON.stringify(addressOf(props.cursors[at]))))) {
       error.value = 'routeKnowledge.mismatch';
@@ -175,6 +217,11 @@ async function simulate() {
     }
     pause.value = result.paused_at ?? null;
     frame.value = result.pause ?? stop.sandbox ?? null;
+    const destination = pause.value ?? target;
+    if (mode !== 'preview' && destination !== props.index) {
+      simulatedIndex = destination;
+      emit('seek', destination);
+    }
   } catch {
     if (!signal.aborted) error.value = 'sandbox.error';
   } finally {
