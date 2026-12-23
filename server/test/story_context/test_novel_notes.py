@@ -210,3 +210,14 @@ def test_excerpt_selective_review_and_undo(author):
     assert restored["hit"] == original["hit"] and restored["text"] == original["text"]
     assert restored["previous"]["text"] == edited["text"]
     assert chapter.read_text(encoding="utf8") == "雾塔和雾塔"
+
+def test_story_moment_survives_old_clients_and_requires_explicit_clear(author):
+    client, _, data, _ = author
+    url = f"{URL}/{uuid4()}"
+    moment = dict(order=-5, strand="前传", subject="灯塔守夜人", aspect="alias")
+    assert client.put(url, json={**data, "moment": moment}).json()["moment"] == moment
+    assert client.put(url, json=dict(version=1, text="小夜", kind="character")).status_code == 200
+    assert client.get(URL).json()["items"][0]["moment"] == moment
+    assert client.put(url, json={**data, "version": 1, "moment": None}).status_code == 409
+    assert client.put(url, json={**data, "version": 2, "moment": None}).json()["moment"] is None
+    assert client.put(url, json={**data, "version": 3, "moment": {"order": 1.5}}).status_code == 422

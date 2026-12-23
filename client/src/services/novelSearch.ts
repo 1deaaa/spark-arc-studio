@@ -85,12 +85,20 @@ export function focusNovelRange(editor: HTMLElement, frame: HTMLElement, range: 
 }
 
 export type NoteKind = 'character' | 'clue' | 'comment';
+export const storyAspects = ['event', 'alias', 'pov', 'place', 'object', 'promise', 'payoff', 'goal', 'mistake', 'lie', 'reveal'] as const;
+export type StoryMoment = {
+  order: number | null;
+  strand: string;
+  subject: string;
+  aspect: typeof storyAspects[number];
+};
 export type NovelNote = {
   id: string;
   version: number;
   hit: NovelHit;
   text: string;
   kind: NoteKind;
+  moment?: StoryMoment | null;
   resolved: boolean;
 };
 
@@ -108,7 +116,7 @@ export async function writeNote(project: string, note: NovelNote, bind: boolean,
   const { id, version, text, resolved, kind, hit: { path, offset, revision, matched } } = note;
   const res = await fetchWithAuth(notesUrl(project) + '/' + id, {
     method: 'PUT', signal, headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ version, text, resolved, kind, anchor: bind ? { path, offset, revision, matched } : null }),
+    body: JSON.stringify({ version, text, resolved, kind, moment: note.moment, anchor: bind ? { path, offset, revision, matched } : null }),
   });
   if (!res.ok) throw new Error(String(res.status));
   return res.json();

@@ -1,9 +1,36 @@
 <template>
-  <p>{{ t('notes.guide') }}</p>
+  <n-checkbox v-model:checked="reader">{{ t('storyTime.reader') }}</n-checkbox>
+  <p>{{ t(reader ? 'storyTime.scope' : 'notes.guide') }}</p>
   <p v-if="failed" role="alert">{{ t('notes.failed') }}</p>
   <n-spin v-else-if="loading" />
   <p v-else-if="!summary.available" role="alert">{{ t('novelSearch.stale') }}</p>
+  <section v-else-if="reader">
+    <h3>{{ t('storyTime.evidence') }} · {{ summary.evidence.length }}</h3>
+    <article v-for="(hit, i) in summary.evidence" :key="i">
+      <button :disabled="disabled" @click="emit('open', hit)">
+        <small>{{ hit.display_path }} · {{ t('reviewDesk.location', hit) }}</small>
+        <span>{{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}</span>
+      </button>
+    </article>
+  </section>
   <template v-else>
+    <section>
+      <h3>{{ t('storyTime.title') }} · {{ timeline.length }}</h3>
+      <p v-if="!summary.timeline.length">{{ t('storyTime.empty') }}</p>
+      <n-space v-else vertical>
+        <n-checkbox v-model:checked="chronological">{{ t('storyTime.chronological') }}</n-checkbox>
+        <n-select v-if="strands.length" v-model:value="strand" clearable :placeholder="t('storyTime.strand')" :options="strands" />
+        <n-select v-if="subjects.length" v-model:value="subject" filterable clearable :placeholder="t('storyTime.subject')" :options="subjects" />
+      </n-space>
+      <article v-for="note in timeline" :key="note.id">
+        <button :disabled="disabled" @click="emit('open', note.hit)">
+          <small>{{ note.moment.order ?? '—' }} · {{ t(`storyTime.${note.moment.aspect}`) }}
+            {{ note.moment.strand }} · {{ note.hit.display_path }}</small>
+          <strong>{{ note.moment.subject }} {{ note.text }}</strong>
+          <span>{{ note.hit.before }}<mark>{{ note.hit.matched }}</mark>{{ note.hit.after }}</span>
+        </button>
+      </article>
+    </section>
     <p v-if="summary.skipped">{{ t('notes.skipped', { count: summary.skipped }) }}</p>
     <section>
       <h3>{{ t('notes.cast') }} · {{ summary.cast.length }}</h3>
@@ -34,10 +61,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NSpin } from 'naive-ui';
+import { NCheckbox, NSelect, NSpace, NSpin } from 'naive-ui';
 import { useStoryFileOptions } from '@/composables/useStoryFileOptions';
 import { readNotes, type NovelNote, type NovelHit } from '@/services/novelSearch';
-import { novelContinuity } from '@/utils/novelContinuity';
+import { novelContinuity, storyOrder } from '@/utils/novelContinuity';
 import { useFileStore } from '../stores/fileStore';
 
 const props = defineProps<{ project: string; chapter: string | null; disabled: boolean }>();
@@ -50,6 +77,21 @@ const failed = ref(false);
 const files = useFileStore();
 const summary = computed(() => novelContinuity(notes.value, flatOptions.value.map(option => option.value),
   props.chapter, files.pathsByUnit));
+const reader = ref(false);
+const chronological = ref(false);
+const strand = ref<string | null>(null);
+const subject = ref<string | null>(null);
+function options(key: 'strand' | 'subject') {
+  const labels = new Set(summary.value.timeline.map(note => note.moment[key]).filter(Boolean));
+  return Array.from(labels, value => ({ label: value, value }));
+}
+const strands = computed(() => options('strand'));
+const subjects = computed(() => options('subject'));
+const timeline = computed(() => {
+  const selected = summary.value.timeline.filter(note =>
+    (!strand.value || note.moment.strand === strand.value) && (!subject.value || note.moment.subject === subject.value));
+  return chronological.value ? storyOrder(selected) : selected;
+});
 const controller = new AbortController();
 onMounted(async () => {
   try {

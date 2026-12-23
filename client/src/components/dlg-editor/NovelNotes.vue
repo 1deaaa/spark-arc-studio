@@ -23,6 +23,18 @@
     </n-space>
     <n-input v-model:value="draft.text" type="textarea" :placeholder="t('notes.hint')" :maxlength="1000"
       :disabled="saving" show-count />
+    <n-checkbox :checked="!!draft.moment" :disabled="saving" @update:checked="setMoment">
+      {{ t('storyTime.include') }}
+    </n-checkbox>
+    <template v-if="draft.moment">
+      <n-select v-model:value="draft.moment.aspect" :disabled="saving"
+        :options="storyAspects.map(value => ({ value, label: t(`storyTime.${value}`) }))" />
+      <n-input v-model:value="draft.moment.subject" :maxlength="80" :disabled="saving" :placeholder="t('storyTime.subject')" />
+      <n-input v-model:value="draft.moment.strand" :maxlength="80" :disabled="saving" :placeholder="t('storyTime.strand')" />
+      <n-input-number v-model:value="draft.moment.order" :disabled="saving" clearable :precision="0"
+        :min="-1000000" :max="1000000" :placeholder="t('storyTime.order')" />
+      <small>{{ t('storyTime.help') }}</small>
+    </template>
     <n-space justify="end">
       <n-button :disabled="saving" @click="picking = true">{{ t('notes.rebind') }}</n-button>
       <n-button type="primary" :loading="saving" :disabled="!draft.text.trim()" @click="save">{{ t('notes.save') }}</n-button>
@@ -45,9 +57,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NCheckbox, NInput, NSelect, NSpace } from 'naive-ui';
+import { NButton, NCheckbox, NInput, NInputNumber, NSelect, NSpace } from 'naive-ui';
 import { newRequestId } from '@/utils/requestId';
-import { readNotes, writeNote, type NovelHit, type NovelNote, type NoteKind } from '@/services/novelSearch';
+import { readNotes, storyAspects, writeNote, type NovelHit, type NovelNote, type NoteKind } from '@/services/novelSearch';
 import { currentChapter } from '@/utils/novelContinuity';
 import { useFileStore } from '../stores/fileStore';
 
@@ -92,7 +104,11 @@ function back() {
 
 function edit(note: NovelNote) {
   bind = false;
-  draft.value = { ...note };
+  draft.value = { ...note, moment: note.moment ? { ...note.moment } : note.moment };
+}
+
+function setMoment(enabled: boolean) {
+  if (draft.value) draft.value.moment = enabled ? { aspect: 'event', order: null, strand: '', subject: '' } : null;
 }
 
 function select(hit: NovelHit) {

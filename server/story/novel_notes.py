@@ -29,11 +29,22 @@ class Anchor(BaseModel):
     matched: str = Field(min_length=1, max_length=128)
 
 
+class StoryMoment(BaseModel):
+    """叙事时间和主体均由作者指定，不从章节编号或称呼推断。"""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    order: int | None = Field(default=None, strict=True, ge=-1000000, le=1000000)
+    strand: str = Field(default="", max_length=80)
+    subject: str = Field(default="", max_length=80)
+    aspect: Literal["event", "alias", "pov", "place", "object", "promise", "payoff", "goal",
+                    "mistake", "lie", "reveal"] = "event"
+
+
 class NoteFields(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     kind: Literal["character", "clue", "comment"]
     text: str = Field(min_length=1, max_length=1000)
     resolved: bool = False
+    moment: StoryMoment | None = None
 
 
 class NoteWrite(NoteFields):
@@ -124,7 +135,9 @@ def save_note(user: str, project: str, key: UUID, data: NoteWrite) -> Note:
         if not data.anchor and not old:
             raise ValueError("请提供批注定位")
         hit = verify_anchor(user, project, data.anchor) if data.anchor else old.hit
-        return Note(id=key, version=data.version + 1, hit=hit, text=data.text,
+        # 旧客户端不知道叙事字段，缺省时保留原值，显式 null 才清除。
+        moment = old.moment if old and "moment" not in data.model_fields_set else data.moment
+        return Note(moment=moment, id=key, version=data.version + 1, hit=hit, text=data.text,
                     kind=data.kind, resolved=data.resolved)
 
     return update_book(user, project, "notes.json", Notebook, key, data.version, change)

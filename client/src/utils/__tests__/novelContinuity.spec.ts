@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { NovelNote } from '@/services/novelSearch';
-import { novelContinuity } from '../novelContinuity';
+import { novelContinuity, storyOrder } from '../novelContinuity';
 
 function appearance(chapter: string, offset: number, text = '阿晚'): NovelNote {
   return {
@@ -41,4 +41,20 @@ it('移卷后按当前章节顺序查找上次出场，旧路径有同名副本�
   expect(summary.cast[0].previous?.hit.display_path).toBe('新址');
   expect(past.hit.display_path).toBe('旧址');
   expect(novelContinuity([past, current], paths, '旧址', new Map()).skipped).toBe(1);
+});
+
+it('分开读者已读范围、倒叙时间与同名人物身份', () => {
+  const entry = (chapter: string, order: number, subject: string, name: string): NovelNote => ({
+    ...appearance(chapter, order, name),
+    moment: { subject, order, aspect: 'alias', strand: '旧城' },
+  });
+  const past = entry('前', 20, '甲', '小雨');
+  const other = entry('前', 21, '乙', '阿晚');
+  const current = entry('中', 10, '甲', '阿晚');
+  const reveal = entry('后', 1, '甲', '真名');
+  const data = novelContinuity([reveal, current, past, other], ['前', '中', '后'], '中');
+  expect(data.cast).toEqual([{ current, previous: past }]);
+  expect(storyOrder(data.timeline)).toEqual([current, past, other]);
+  expect(data.timeline).toEqual([past, other, current]);
+  expect(data.evidence).toEqual([past.hit, other.hit]);
 });
