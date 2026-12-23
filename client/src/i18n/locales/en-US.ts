@@ -107,6 +107,7 @@ const enUS = {
   },
   ideaStage: {
     light: 'Turn on the main light after choosing',
+    unlit: 'Preview · main light off',
     lit: 'Preview · main light on',
     launch: 'Try an idea',
     title: 'From an idea to a scene',

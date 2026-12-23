@@ -107,6 +107,7 @@ const jaJP = {
   },
   ideaStage: {
     light: '選択後に主照明を点灯',
+    unlit: '試演 · 主照明は消灯',
     lit: '試演 · 主照明が点灯',
     launch: 'アイデアを試演',
     title: '一言から一場面へ',

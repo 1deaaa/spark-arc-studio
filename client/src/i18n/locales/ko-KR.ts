@@ -107,6 +107,7 @@ const koKR = {
   },
   ideaStage: {
     light: '선택 후 주 조명 켜기',
+    unlit: '미리 보기 · 주 조명 꺼짐',
     lit: '미리 보기 · 주 조명 켜짐',
     launch: '아이디어 시연',
     title: '한 문장에서 한 장면으로',

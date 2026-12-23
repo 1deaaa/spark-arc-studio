@@ -107,6 +107,7 @@ const zhCN = {
   },
   ideaStage: {
     light: '选择后点亮主灯',
+    unlit: '预演 · 主灯未亮',
     lit: '预演 · 主灯已亮',
     launch: '试演灵感',
     title: '从一句话到一场戏',

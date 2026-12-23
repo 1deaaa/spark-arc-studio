@@ -18,7 +18,8 @@
       <img v-if="art.background" :key="art.background" :src="art.background" alt="" @error="broken.add(art.background)" />
       <img v-if="art.sprite" class="actor" :key="art.sprite" :src="art.sprite" alt="" @error="broken.add(art.sprite)" />
     </div>
-    <svg v-else class="horizon" viewBox="0 0 500 142" aria-hidden="true">
+    <HarborLight v-else-if="lighting && !comparing" class="wide" :on="illuminated" />
+    <svg v-else-if="!lighting" class="horizon" viewBox="0 0 500 142" aria-hidden="true">
       <circle cx="250" cy="61" r="36" fill="var(--light)" />
       <path fill="var(--haze)" d="M0 40Q42 43 80 64T164 71L196 80Q241 89 306 67T411 62L500 21V120H0Z" />
       <path fill="color-mix(in srgb, var(--ink) 71%, var(--route-a))" d="M0 52L63 60 124 87 207 97 291 94 367 73 425 75 500 45V122H0Z" />
@@ -35,6 +36,12 @@
     <small v-if="illuminated" role="status">{{ t('ideaStage.lit') }} · light:main</small>
     <small v-if="art.missing" role="status">{{ t('shots.missing') }} · {{ art.missing }}</small>
     <template v-if="line">
+      <div v-if="comparing && lighting" class="columns lights">
+        <div v-for="(at, i) in cues" :key="i">
+          <HarborLight :on="at >= 0" />
+          <small>{{ t(at >= 0 ? 'ideaStage.lit' : 'ideaStage.unlit') }}</small>
+        </div>
+      </div>
       <nav v-if="forks.length" :aria-label="t('excerpt.choice')">
         <button v-for="(fork, i) in forks" :key="i" :aria-pressed="route === i && !comparing" @click="go(i, 0)">
           <b>{{ letter(i) }}</b> {{ fork.optn }}
@@ -44,7 +51,9 @@
         <small>{{ t('excerpt.playFrom') }}</small>
         <div class="columns">
           <div v-for="(fork, i) in forks" :key="i">
-            <button v-for="(node, j) in fork.dia" :key="j" @click="go(i, j)">{{ node.txt }}</button>
+            <button v-for="(node, j) in fork.dia" :key="j" @click="go(i, j)">
+              <code v-if="j === cues[i]">light:main</code>{{ node.txt }}
+            </button>
           </div>
         </div>
       </template>
@@ -71,6 +80,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
+import HarborLight from './HarborLight.vue';
 import { ChevronLeft, ChevronRight, Columns2, GitFork, RotateCcw, Play, Pause } from '@lucide/vue';
 import { indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
 import type { PresentationPayload } from '@/services/presentationService';
@@ -87,8 +97,12 @@ const route = ref(-1);
 const index = ref(0);
 const track = computed(() => forks.value[route.value]?.dia ?? trunk.value);
 const line = computed(() => track.value[index.value]);
-const illuminated = computed(() => !comparing.value &&
-  track.value.slice(0, index.value + 1).some(node => node.act?.light === 'main'));
+const cues = computed(() => forks.value.map(fork => fork.dia.findIndex(node => node.act?.light === 'main')));
+const lighting = computed(() => cues.value.some(at => at >= 0));
+const illuminated = computed(() => {
+  const at = cues.value[route.value] ?? -1;
+  return !comparing.value && at >= 0 && index.value >= at;
+});
 const assets = computed(() => props.payload?.manifest?.assets ?? {});
 const resolve = computed(() => indexPresentationAssets(assets.value));
 const broken = ref(new Set<string>());
@@ -220,6 +234,10 @@ nav button + button { --accent: var(--route-b); }
 nav b { color: var(--accent); }
 nav button[aria-pressed=true], .split nav button { border-color: var(--accent); }
 small { margin: 15px 0 6px; color: var(--route-a); }
+.wide { flex: none; max-height: 28dvh; margin-block: 10px; }
+.columns.lights { flex: none; margin-block: 12px; text-align: center; }
+.lights small { display: block; margin: 6px 0; }
+.columns code { display: block; font: 12px var(--spark-mono); color: var(--route-b); }
 .columns { overflow: auto; text-align: left; }
 .columns button { display: block; width: 100%; font: 16px/1.8 var(--spark-font); text-align: left; }
 .play { color: var(--tone); }
