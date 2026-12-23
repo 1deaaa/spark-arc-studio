@@ -347,3 +347,20 @@ def test_check_passage_can_preview_then_sync_only_a_confirmed_line(author):
     result = client.put(uri, json=request).json()
     assert result["text"] == "开场\n别等我了。" and result["shots"] == saved["shots"]
     assert client.put(uri, json=dict(request, version=2)).json() == result
+
+
+def test_game_preview_uses_same_package_as_cli_without_project(author):
+    from story.game_package import compile_package
+    client, *_ = author
+    url = "/api/manuscript/game-package"
+    source = ("# 站台\n[阿青]\n要上车吗？\n@show bg:station\n<choice>\n"
+              '  <opt text="走">\n    [旁白]\n    门关了。\n  </opt>\n'
+              '  <opt text="留">\n    [旁白]\n    人群散了。\n  </opt>\n</choice>\n')
+    result = client.post(url, json={"source": source})
+    package, receipt = compile_package(source)
+    assert result.json() == {"package": package.model_dump(), "receipt": receipt.model_dump()}
+    assert result.headers["cache-control"] == "private, no-store"
+    assert receipt.omitted_visuals == 1
+    assert [package.lines[e.to].text for e in package.lines[package.entry].choices] == ["门关了。", "人群散了。"]
+    assert client.post(url, json={"source": "# 夜\n[青]\n走\n@next 无此场景"}).status_code == 422
+    assert client.post(url, json={"source": "字" * 65537}).status_code == 422

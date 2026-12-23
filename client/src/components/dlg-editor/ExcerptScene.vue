@@ -82,6 +82,7 @@
         </label>
         <small v-if="links.length">{{ t('excerpt.mixed') }}</small>
         <button :disabled="!draft" @click="download">{{ t('excerpt.download') }}</button>
+        <GamePackageExport :arc="draft?.arc" />
       </section>
     </div>
   </dialog>
@@ -91,6 +92,7 @@
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Clapperboard } from '@lucide/vue';
+import GamePackageExport from './GamePackageExport.vue';
 import ExcerptSources from './ExcerptSources.vue';
 import ExcerptShots from './ExcerptShots.vue';
 import { fetchPresentationManifest, uploadPresentationBackground, type PresentationPayload } from '@/services/presentationService';

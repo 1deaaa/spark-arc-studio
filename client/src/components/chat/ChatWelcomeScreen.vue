@@ -45,6 +45,7 @@
             </template>
             {{ t('views.home.saveMuseTitle') }}
           </n-tooltip>
+          <IdeaStage :key="projectStore.currentProject ?? ''" :draft="draft" @prepare="draft = $event" />
           <span class="welcome-foot-hint">{{ t('views.home.sendHint') }}</span>
           <n-button circle type="primary" class="welcome-send-btn" :loading="sending" @click="handleSend">
             <template #icon><n-icon :component="ArrowUp" /></template>
@@ -144,6 +145,7 @@ import { computed, ref } from 'vue';
 import { NButton, NEmpty, NIcon, NInput, NTooltip } from 'naive-ui';
 import { useI18n } from 'vue-i18n';
 import { ArrowUp, BookOpen, Clapperboard, Plus, Sparkles } from '@lucide/vue';
+import IdeaStage from './IdeaStage.vue';
 import SparkLoaderAnimation from '@/components/share/SparkLoaderAnimation.vue';
 import { useHomeLogic } from '@/composables/useHomeLogic';
 import { useProjectStore } from '@/components/stores/projectStore';
@@ -404,6 +406,7 @@ async function adoptMuse(item: InspirationEntry) {
 }
 
 .welcome-composer-foot {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -419,6 +422,11 @@ async function adoptMuse(item: InspirationEntry) {
   color: var(--spark-text-muted);
   opacity: 0.7;
   margin-left: auto;
+}
+
+@media (max-width: 540px) {
+  .welcome-foot-hint { display: none; }
+  .welcome-send-btn { margin-inline-start: auto; }
 }
 
 .welcome-send-btn {

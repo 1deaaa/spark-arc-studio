@@ -2,11 +2,13 @@
 from pathlib import Path
 from uuid import UUID
 
+from pydantic import BaseModel
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 from fastapi import APIRouter, Body, Response, Depends, Form, HTTPException, Query, UploadFile
 
 from core.auth import get_current_user
+from story.game_package import GamePackage, PackageError, PackageReceipt, compile_package
 from story.workspace_check import WorkspaceCheck, check_workspace
 from story.sample import SamplePreview, SampleRequest, copy_sample, preview_sample
 from story.novel_excerpts import Excerpt, Excerpts, ExcerptRequest, SourceCheck, check_sources, read_excerpts, save_excerpt
@@ -19,6 +21,23 @@ from story.arc_recut import ArcCutPlan, CutReport, SceneSpan, assemble, download
 from story.passage import PassageQuery, PassageLocation, locate_passage
 
 router = APIRouter()
+
+
+class GamePreview(BaseModel):
+    package: GamePackage
+    receipt: PackageReceipt
+
+
+@router.post("/api/manuscript/game-package", response_model=GamePreview)
+def preview_game_package(response: Response, source: str = Body(embed=True, min_length=1, max_length=65536),
+                         user: dict = Depends(get_current_user)):
+    """只编译作者显式提交的 ARC 文本，不读取项目或写入服务器文件。"""
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        package, receipt = compile_package(source)
+    except (PackageError, RecursionError):
+        raise HTTPException(422, "无法编译这份剧本，请检查内容和分支层级") from None
+    return GamePreview(package=package, receipt=receipt)
 
 
 @router.post("/api/manuscript/{project}/passage", response_model=PassageLocation)

@@ -1,5 +1,5 @@
 <template>
-  <section ref="stage" class="stage" :data-route="route" :class="{ split: comparing }">
+  <section ref="stage" class="stage" :data-route="route" :class="{ split: comparing, illuminated }">
     <div v-if="line" class="toolbar">
       <button :aria-label="t('excerpt.replay')" :title="t('excerpt.replay')" @click="go(-1, 0)">
         <RotateCcw :size="16" />
@@ -32,6 +32,7 @@
           :r="comparing || i === route ? 4 : 2.5" :fill="i ? 'var(--route-b)' : 'var(--route-a)'" />
       </g>
     </svg>
+    <small v-if="illuminated" role="status">{{ t('ideaStage.lit') }} · light:main</small>
     <small v-if="art.missing" role="status">{{ t('shots.missing') }} · {{ art.missing }}</small>
     <template v-if="line">
       <nav v-if="forks.length" :aria-label="t('excerpt.choice')">
@@ -86,6 +87,8 @@ const route = ref(-1);
 const index = ref(0);
 const track = computed(() => forks.value[route.value]?.dia ?? trunk.value);
 const line = computed(() => track.value[index.value]);
+const illuminated = computed(() => !comparing.value &&
+  track.value.slice(0, index.value + 1).some(node => node.act?.light === 'main'));
 const assets = computed(() => props.payload?.manifest?.assets ?? {});
 const resolve = computed(() => indexPresentationAssets(assets.value));
 const broken = ref(new Set<string>());
@@ -188,6 +191,12 @@ watch(() => props.scenes, scenes => {
   min-width: 0; min-height: 360px; max-height: 72dvh; overflow: auto; box-sizing: border-box;
   overflow-wrap: anywhere; text-align: center;
 }
+.stage.illuminated {
+  --haze: color-mix(in srgb, var(--spark-stage-blue) 48%, var(--spark-stage-lilac));
+  --tone: var(--spark-stage-text);
+}
+.illuminated .horizon > circle { filter: drop-shadow(0 0 10px var(--spark-stage-text)); animation: light-up .5s ease-out; }
+@keyframes light-up { from { opacity: .45; } }
 .stage > :not(svg) { margin-inline: var(--gutter); }
 .stage[data-route="1"] { --tone: var(--route-b); }
 button {
@@ -226,7 +235,7 @@ p { font: 21px/1.8 var(--spark-font); margin: 8px 0; white-space: pre-wrap; anim
 .next:hover { background: var(--light); }
 @keyframes trace { from { stroke-dashoffset: 200; } }
 @keyframes reveal { from { opacity: .35; transform: translateY(4px); } }
-@media (prefers-reduced-motion: reduce) { .pace { display: none; } .lit, p, .art img { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pace { display: none; } .lit, p, .art img, .illuminated .horizon > circle { animation: none; } }
 @media (max-width: 680px) {
   .stage {
     min-height: 290px; max-height: 62dvh; padding-block: 10px;

@@ -22,8 +22,11 @@ export interface ExcerptBranch {
   outcome: string;
 }
 
+// 首页用双引擎样例已有的灯光绑定演示分支动作。动作不进入作者的选段草稿协议。
+export type StageBranch = ExcerptBranch & { lightMain?: boolean };
+
 // 选段与结局均按段落落成台词。预览与下载共用同一次 ARC 往返结果。
-export function compileExcerpt(title: string, speaker: string, text: string, branches: ExcerptBranch[],
+export function compileExcerpt(title: string, speaker: string, text: string, branches: StageBranch[],
   passage?: PassageReference, shots: ExcerptShot[] = []) {
   const name = speaker.trim() || '旁白';
   const labels = branches.map(b => b.label.trim());
@@ -43,9 +46,11 @@ export function compileExcerpt(title: string, speaker: string, text: string, bra
   const bound = new Map(shots.flatMap(shot => shot.line == null ? [] : [[shot.line, shot] as const]));
   const dia = lines(text, name, bound);
   if (branches.length) {
-    dia[dia.length - 1].opt = branches.map((branch, index) => ({
-      __oid: `excerpt-${index}`, optn: labels[index], dia: lines(branch.outcome, '旁白'),
-    }));
+    dia[dia.length - 1].opt = branches.map((branch, index) => {
+      const outcome = lines(branch.outcome, '旁白');
+      if (branch.lightMain) outcome[0].act = { light: 'main' };
+      return { __oid: `excerpt-${index}`, optn: labels[index], dia: outcome };
+    });
   }
   const arc = serializeToArc([{ scene: title, guide: '', intro: '', thought: '', dia, passage }]);
   const scenes = parseArc(arc);
@@ -54,7 +59,8 @@ export function compileExcerpt(title: string, speaker: string, text: string, bra
     expected.length === actual.length && expected.every((line, index) => {
       const node = actual[index];
       const options = node.opt ?? [];
-      return JSON.stringify(node.presentation) === JSON.stringify(line.presentation) &&
+      return JSON.stringify(node.act) === JSON.stringify(line.act) &&
+        JSON.stringify(node.presentation) === JSON.stringify(line.presentation) &&
         node.txt === line.txt && node.speaker === line.speaker &&
         options.length === (line.opt?.length ?? 0) &&
         options.every((option, i) => {

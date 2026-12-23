@@ -44,3 +44,13 @@ it('按原稿实际行号导出演出，空行不移动挂点，待重连素材�
   expect(draft.arc).not.toContain('old');
   expect(draft.scenes[0].dia[1].opt?.[1].dia[0].txt).toBe('等天亮');
 });
+
+it('只在明确绑定的分支首句触发一次主灯事件', () => {
+  const preview = compileExcerpt('门', '', '门响了', [
+    { label: '开门', outcome: '灯亮了\n门开了', lightMain: true },
+    { label: '留在屋里', outcome: '没人说话' },
+  ])!;
+  const routes = preview.scenes[0].dia[0].opt!;
+  expect(routes[0].dia.map(line => line.act)).toEqual([{ light: 'main' }, undefined]);
+  expect(routes[1].dia[0].act).toBeUndefined();
+});

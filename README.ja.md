@@ -6,6 +6,8 @@
 
 **合言葉を聞いていない南星が、なぜそれを言えるのか？** 『雾港来信』で台詞を一つ変えてみましょう。A では南星の前で手紙を開き、B2 では一人で読みます。根拠を見比べて台詞を戻し、塔の門から再生できます。
 
+**一言から始める。** チャットのホームで「アイデアを試演」を選びます。空欄なら十年早く届いた手紙のサンプルで試せます。小説の冒頭を台詞に変え、主照明を点ける分岐を選び、本文、ARC、[Unity / Godot 用の物語パッケージ](presenter/Portable/README.md)をダウンロードできます。試演はモデルを使いません。ページを離れる前に保存してください。
+
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/project/media/fog-routes.png">
   <img src="docs/project/media/fog-replay.gif" width="760" alt="オフライン教材の実演（中国語）">
