@@ -22,10 +22,11 @@ from typing import Literal
 from fastmcp import FastMCP
 
 from commands.catalog import (
-    DISCOVER, INSPECT, MANUSCRIPTS, RECUT, PREFLIGHT, PROPOSE, LINKS, OBJECTS, PASSAGE, REFERENCES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
+    DISCOVER, INSPECT, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, PROPOSE, LINKS, OBJECTS, PASSAGE, REFERENCES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
 )
 from story.changes import ChangeConflict
 from story.manuscript import RecutPlan
+from story.arc_recut import ArcCutPlan
 from story.arc_replay import Recording
 from commands.service import execute as execute_command
 from commands.guides import Topic, read_guide
@@ -107,6 +108,12 @@ def list_projects() -> str:
     if not projects:
         return "暂无项目。"
     return "项目列表：\n" + "\n".join(f"- {p}" for p in projects)
+
+
+@mcp.tool(name=ARC_CUT.mcp_name)
+def preview_arc_recut(project_name: str, plan: ArcCutPlan) -> str:
+    """按场景预览剧本重编，检查同名及缺失跳转。不会下载或修改稿件。"""
+    return _work_query(ARC_CUT, project_name, input=plan)
 
 
 @mcp.tool(name=RECUT.mcp_name)

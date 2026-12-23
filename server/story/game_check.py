@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, RootModel
 
 from story.game_package import Action, GamePackage, PackageError, PackageRecord, SourceMap, compile_package
 from story.route_check import Route
+from story.arc_recut import CutReport, ScenePick
 
 
 class Parameter(BaseModel, strict=True):
@@ -57,7 +58,12 @@ class Save(PackageRecord):
     marks: list[str]
 
 
+class OriginalLine(ScenePick):
+    line: int
+
+
 class Issue(BaseModel):
+    origin: OriginalLine | None = Field(default=None, exclude_if=lambda value: value is None)
     code: str
     line_index: int | None = None
     source_line: int | None = None
@@ -151,7 +157,10 @@ def _replay(package: GamePackage, route: GameRoute, report: CheckReport, mapping
 
 
 def inspect_package(package: GamePackage, manifest: Manifest, save: Save | None,
-                    routes: GameRoutes | None = None, *, source: str | None = None) -> CheckReport:
+                    routes: GameRoutes | None = None, *, source: str | None = None,
+                    origins: CutReport | None = None) -> CheckReport:
+    if origins and source is None:
+        raise PackageError("检查重编来源还需提供 --source story.arc")
     if package.format != "sparkarc.game.v1" or package.revision != package.content_revision():
         raise PackageError("剧情包格式或内容版本不符，请重新编译")
     size = len(package.lines)
@@ -213,4 +222,17 @@ def inspect_package(package: GamePackage, manifest: Manifest, save: Save | None,
                 raise PackageError("路线编号或同一路线的完成标记重复")
             ids.add(route.id)
             _replay(package, route, report, mapping)
+    if origins:
+        if report.source_check != "verified" or not origins.matches(source, report.source_revision):
+            report.issues.append(Issue(code="origins_mismatch"))
+        else:
+            by_scene = {row.scene: row for row in origins.scenes}
+            for issue in report.issues:
+                if issue.source_line is None or issue.line_index is None:
+                    continue
+                row = by_scene[package.lines[issue.line_index].scene]
+                line = row.start + issue.source_line - row.output_line
+                if row.start <= line <= row.end:
+                    issue.origin = OriginalLine(unit_id=row.unit_id, revision=row.revision,
+                                                scene_index=row.scene_index, line=line)
     return report

@@ -17,6 +17,8 @@ python -m commands game check --source ../client/src/examples/fog-harbor/story.a
 
 例如检查器报告 missing_action 时，先看 source_check。若为 verified，打开传给 --source 的文件，跳到 source_line 对应的行（从 1 开始）。动作错误指向 @act 声明，路线问题通常指向台词。没有对白的节点指向说话人标记。遇到同名选项，可在包内查看 source_map.locations[line_index].choices，按选项顺序核对每个 <opt> 标签的行号。
 
+使用「重编剧本」导出的 ZIP 时，解压后给 game check 加上 `--source story.arc --origins sources.json`。检查器核对剧情包、重编稿摘要和场景边界，在可定位的问题中附带 origin。用其中的 unit_id 回查项目内原稿，核对当时的 revision 再查看 line。origins_mismatch 表示不能沿用这份来源清单，报告中不提供原稿行号。离线核对无法证明清单中的原稿身份和版本真实，使用可信的作者导出文件。
+
 启用稿内引用后，位置记录可附带 refs。scene 是场景标识，choices 按选项顺序对应，actions 和 shows 按声明键查询。未设置的场景或选项为 null，未设置的动作和演出不列出。配合原稿的 unit_id 可用 work objects 查询最新位置。包不携带稿件身份，调用方需保留项目与稿件对应关系。补标识只更新来源映射，运行内容不变时旧存档继续可用。
 
 若作者在选段改编下载时勾选出处，编译器会将场景的 `@meta passage` 写入 `source_map.passages[场景名]`。这里的 unit_id 指向原小说章节，和剧本自身的稿件身份不同。把四个字段传给原项目的 work passage 可核对选段。该声明只描述作者指定的改编来源，编译器不会访问小说库，也无法判定台词是否忠实于原文。发布前如需移除关联，请去掉 ARC 中对应的元数据并重新编译，直接改动映射会导致校验失败。

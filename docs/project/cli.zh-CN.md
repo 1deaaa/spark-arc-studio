@@ -184,6 +184,36 @@ python -m commands novel preview --file ../client/src/examples/fog-harbor/novel.
 
 纯文本、Markdown 单文件最大 16 MiB。自动识别编码有误时可用 --encoding 指定 utf-8、utf-8-sig、utf-16、utf-16-le、utf-16-be、gb18030 或 big5。指定目录时，起始行从 1 开始，按原文升序列出。重排必须列全且不重复。最多 2000 章。输出包含各章开头的原文，分享诊断前请移除。该命令无写入权限。实际导入走登录作者的工作台确认，保留原始字节、章节与导入记录。
 
+## 从多份剧本选场，组合独立的试玩稿
+
+打开场景信息里的「重编剧本」。选一场即可单独提取，切换剧本可继续添加，使用箭头调整顺序。操作只读取已保存的源稿。检查跳转后下载 ZIP，解开得到 `story.arc` 和 `sources.json`。它们不会写回当前作品，避免发布时出现同名场景。重编稿移除构思块，保留场景内的引言、指引、演出、动作和引用。对外分享前请检查其中的创作信息。
+
+「导出方案」生成 `cut.json`，可交给外部 Agent 调序或选取子集。也可以用 work list 查找剧本，再用 work inspect 取得 unit_id、revision 和场景列表。scene_index 是原稿中的场景下标，从 0 开始，翻页时加上该页 offset。将示例中的标识和版本替换为实际的 64 位十六进制值。
+
+```json
+{
+  "scenes": [
+    {"unit_id": "第一份剧本标识", "revision": "第一份剧本版本", "scene_index": 2},
+    {"unit_id": "第二份剧本标识", "revision": "第二份剧本版本", "scene_index": 0}
+  ]
+}
+```
+
+```text
+python -m commands script recut --project 示例 --input cut.json --json
+```
+
+CLI 与 MCP 的 preview_arc_recut 仅返回标题、跳转、来源范围和检查结果，不返回台词或写入项目。作者用「导入方案」打开 JSON，编辑器只采纳三项定位字段，重新从当前项目读稿并检查。版本不符时请重新选场。最多选择 256 场，单稿和输出上限均为 2 MiB，所选原稿总量上限为 16 MiB。
+
+- joined 提醒核对新建立的跨稿跳转，尤其注意第一场和宿主如何进入后续场景。调序不会添加自动跳转。
+- missing 表示漏选目标。duplicate 表示场景重名。replaced 表示本稿原目标有歧义，或另一稿的同名场景占了它的位置。shared_ref 表示来自不同原稿的对象标识冲突。出现这些问题或结构无法保留时不提供下载。
+- 每条来源记录包含原稿身份、版本、场次和从 1 开始的 start、end、output_line。离线核对可使用下方命令。来源清单是重编时的记录，不能代替原稿备份。调整稿件后请重新生成配套清单。
+
+```text
+python -m commands game build --file story.arc --output story.json --json
+python -m commands game check --package story.json --manifest actions.json --source story.arc --origins sources.json --json
+```
+
 ## 重编已保存的小说章节
 
 在小说工作区打开「导入与分章」，将稿件来源切换为「重编已保存章节」。按想要的顺序勾选章节，选择「合为一章并预览」，展开章节，点击预览里的一行即可从该行另起一章。开头 240 个字符以外的位置可展开「按行号调整分章和顺序」直接填写。确认后另存为新卷，原章及其构思、批注保持原样。请先保存编辑区里尚未提交的文字。

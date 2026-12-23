@@ -5,12 +5,12 @@ from story.manuscript import (
     MAX_BYTES, ChapterRange, Layout, Preview, RecutPlan, RecutReport, SourceSpan, import_manuscript,
 )
 from story.novel_parser import parse_novel_document
-from story.work_inventory import novel_paths
+from story.work_inventory import manuscript_paths
 
 
 def recut(user_id: str, project: str, request: RecutPlan, approval: str | None = None) -> Preview:
     """将已保存的可见正文按选择顺序串接，再沿用原稿导入的分章和发布流程。"""
-    paths = novel_paths(user_id, project, request.units)
+    paths = manuscript_paths(user_id, project, request.units, "novel")
     spans = []
     bodies = []
     first = 1

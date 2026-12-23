@@ -335,6 +335,96 @@ def test_unit_lookup_after_save_move_copy_and_recreation(api, capsys):
     assert not listing("--unit-id", key)["items"]
 
 
+def test_arc_cut_preserves_sources_and_rejects_wrong_jump_or_revision(api, capsys, tmp_path):
+    from io import BytesIO
+    from pathlib import Path
+    from zipfile import ZipFile
+
+    from core.auth import get_current_user
+    from core.utils import get_project_stories_path
+    from mcp_server.spark_control.server import preview_arc_recut
+    from story.arc_recut import ArcCutPlan
+    from story.game_package import compile_package
+    from story.routes_manuscript import router as manuscript_router
+    from story.work_inventory import inventory
+
+    root = Path(get_project_stories_path("7", "demo"))
+    ref = "b" * 32
+    a, b = root / "上.arc", root / "下.arc"
+    a.write_text(f'# 夜\n@ref scene {ref}\n<conception>\n# 秘密\n</conception>\n[旁白]\n海风\n'
+                 '<choice>\n<opt text="进">\n[旁白]\n雨\n@next 塔\n</opt>\n</choice>\n# 塔\n[旁白]\n夜色\n@next 岸',
+                 encoding="utf8")
+    b.write_text("# 岸\n[旁白]\n天明\n@act light:dawn\n# 塔\n[旁白]\n另一座塔", encoding="utf8")
+    original = [a.read_bytes(), b.read_bytes()]
+    api.app.include_router(manuscript_router)
+    owner = {"user_id": "7"}
+    api.app.dependency_overrides[get_current_user] = lambda: owner
+    units = {item.path: item.unit_id for item in inventory("7", "demo", offset=0, limit=20).items}
+    url = "/api/manuscript/demo/arc-recut"
+
+    def picks(path):
+        response = api.get("/api/manuscript/demo/arc-scenes/" + units[path.name])
+        assert response.status_code == 200, response.text
+        return [{k: row[k] for k in ("unit_id", "revision", "scene_index")} for row in response.json()]
+
+    night, tower = picks(a)
+    shore, other = picks(b)
+    for selected, code in (([night], "missing"), ([night, other], "replaced"), ([tower, other], "duplicate")):
+        report = api.post(url, json={"scenes": selected}).json()
+        assert not report["digest"] and code in {issue["code"] for issue in report["issues"]}
+    plan = {"scenes": [night, tower, shore]}
+    spec = tmp_path / "cut.json"
+    spec.write_text(json.dumps(plan))
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def via_mcp():
+        current_user_id.set("7")
+        return json.loads(preview_arc_recut("demo", ArcCutPlan(**plan)))
+
+    assert main(["script", "recut", "--project", "demo", "--input", str(spec), "--json"],
+                transport=httpx.MockTransport(dispatch)) == 0
+    report = json.loads(capsys.readouterr().out)["data"]
+    assert report == contextvars.Context().run(via_mcp) == api.post(url, json=plan).json()
+    assert report["issues"] == [{"code": "joined", "scene": "塔", "target": "岸"}]
+    assert "秘密" not in str(report) and "海风" not in str(report)
+    assert report["scenes"][0]["ref_id"] == ref and report["scenes"][1]["start"] == 15
+    download = url + "?digest=" + report["digest"]
+    result = api.post(download, json=plan)
+    assert result.status_code == 200
+    with ZipFile(BytesIO(result.content)) as archive:
+        assert json.loads(archive.read("sources.json")) == report
+        source = archive.read("story.arc").decode()
+        assert "秘密" not in source and "海风" in source and "另一座塔" not in source
+        assert source.splitlines()[report["scenes"][2]["output_line"] - 1] == "# 岸"
+        package, _ = compile_package(source)
+        assert package.source_map.source_revision == report["digest"]
+        (tmp_path / "story.arc").write_bytes(archive.read("story.arc"))
+        (tmp_path / "sources.json").write_bytes(archive.read("sources.json"))
+    (tmp_path / "game.json").write_text(package.model_dump_json(), encoding="utf8")
+    (tmp_path / "actions.json").write_text('{"schema":"sparkarc.game.actions@1","actions":[]}')
+    check = ["game", "check", "--package", str(tmp_path / "game.json"), "--manifest", str(tmp_path / "actions.json"),
+             "--source", str(tmp_path / "story.arc"), "--origins", str(tmp_path / "sources.json"), "--json"]
+    assert main(check) == 5
+    issue, = json.loads(capsys.readouterr().out)["data"]["issues"]
+    assert issue["code"] == "missing_action" and issue["origin"] == {**shore, "line": 4}
+    assert issue["source_line"] == report["scenes"][2]["output_line"] + 3
+    report["scenes"][2]["output_line"] += 1
+    (tmp_path / "sources.json").write_text(json.dumps(report))
+    assert main(check) == 5
+    issues = json.loads(capsys.readouterr().out)["data"]["issues"]
+    assert "origins_mismatch" in {i["code"] for i in issues} and all(not i.get("origin") for i in issues)
+    assert [a.read_bytes(), b.read_bytes()] == original
+    owner["user_id"] = "8"
+    assert api.post(download, json=plan).status_code == 409
+    owner["user_id"] = "7"
+    assert api.post(download, json={"scenes": [shore]}).status_code == 409
+    a.write_text("# 夜\n[旁白]\n改稿", encoding="utf8")
+    assert api.post(download, json=plan).status_code == 409
+
+
 def test_recut_preview_and_author_commit_trace_saved_lines(api, capsys, monkeypatch, tmp_path):
     from pathlib import Path
     from core.auth import get_current_user

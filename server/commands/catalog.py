@@ -7,6 +7,7 @@ from typing import Literal
 from story.adaptation import AdaptationInput, AdaptationReport
 from story.arc_references import LinkPreview, ReferenceInput, ReferencePage
 from story.arc_objects import ObjectPage
+from story.arc_recut import ArcCutPlan, CutReport
 from story.passage import PassageReference, PassageLocation
 from story.work_search import SearchInput, SearchPage
 from story.work_inventory import Inventory, ManuscriptSummary, PublicationCheck
@@ -102,6 +103,7 @@ class GameInput(Arguments):
 
 
 class GameCheckInput(Arguments):
+    origins: str | None = Field(default=None, min_length=1, description="重编稿的 sources.json，配合 --source 回查原场次")
     source: str | None = Field(default=None, min_length=1, description="可选的 ARC 原稿，重新编译核对版本与行号")
     routes: str | None = Field(default=None, min_length=1, description="可选的跨引擎验收路线 JSON")
     package: str = Field(min_length=1, description="由 game build 生成的本机 JSON")
@@ -114,6 +116,10 @@ class ManuscriptInput(Arguments):
     encoding: str = Field(default="auto", description="原文编码，默认自动检测")
     starts: str | None = Field(default=None, description="按升序填写章节起始行，逗号分隔，从 1 开始")
     order: str | None = Field(default=None, description="重排后的章节起始行，逗号分隔")
+
+
+class ArcCutInput(Arguments):
+    input: ArcCutPlan = Field(description="重编方案 JSON 文件或 -，scenes 按新稿顺序列出 unit_id、revision、scene_index")
 
 
 class RecutInput(Arguments):
@@ -172,6 +178,8 @@ class Command:
         }
 
 
+ARC_CUT = Command("script.recut", "按场景重编独立剧本，预览来源行段和跳转冲突", ArcCutInput, True, CutReport,
+                  mcp_name="preview_arc_recut", example_args=("--input", "剧本重编.json"))
 RECUT = Command("novel.recut", "只读预览小说拆章合章的来源范围", RecutInput, True, RecutReport,
                 mcp_name="preview_chapter_recut", example_args=("--input", "重编.json"))
 DISCOVER = Command("workspace.capabilities", "查看当前凭证在指定项目已获授权的命令", Arguments,
@@ -240,5 +248,5 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION, GAME_BUILD, GAME_CHECK,
-    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
+    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

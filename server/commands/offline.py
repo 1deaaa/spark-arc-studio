@@ -75,6 +75,7 @@ def build_game(args: GameInput):
 
 
 def check_game(args: GameCheckInput):
+    from story.arc_recut import CutReport
     from story.game_check import GameRoutes, Manifest, Save, inspect_package
     from story.game_package import GamePackage, PackageError
 
@@ -98,7 +99,8 @@ def check_game(args: GameCheckInput):
     return inspect_package(read(args.package, GamePackage), read(args.manifest, Manifest),
                            read(args.save, Save) if args.save else None,
                            read(args.routes, GameRoutes) if args.routes else None,
-                           source=_read_game_source(Path(args.source)) if args.source else None)
+                           source=_read_game_source(Path(args.source)) if args.source else None,
+                           origins=read(args.origins, CutReport) if args.origins else None)
 
 
 def execute_local(command, args):

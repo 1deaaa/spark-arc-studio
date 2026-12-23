@@ -71,21 +71,21 @@ def inventory(user_id: str, project: str, *, offset: int, limit: int,
                      next_offset=offset + limit if offset + limit < sum(counts.values()) else None)
 
 
-def novel_paths(user_id: str, project: str, units: list[str]) -> list[str]:
+def manuscript_paths(user_id: str, project: str, units: list[str], kind: Literal["novel", "arc"]) -> list[str]:
     """一次扫描按调用方明确选择的身份返回路径，不从同名章节补齐。"""
     from core.manuscript_identity import ManuscriptIdentities
 
     selected = set(units)
     if len(selected) != len(units):
-        raise ValueError("不能重复选择章节")
+        raise ValueError("不能重复选择稿件")
     found = {}
     for path, meta, identity in _manuscripts(user_id, project, ManuscriptIdentities(user_id, project)):
-        if identity in selected and meta["format"] == "novel":
+        if identity in selected and meta["format"] == kind:
             if identity in found:
                 raise ValueError("稿件身份有歧义")
             found[identity] = path
     if len(found) != len(units):
-        raise LookupError("所选章节已变化")
+        raise LookupError("所选稿件已变化")
     return [found[unit] for unit in units]
 
 
@@ -114,7 +114,7 @@ class ManuscriptSummary(BaseModel):
     next_offset: int | None
 
 
-def _scene_summary(scene: dict) -> SceneSummary:
+def summarize_scene(scene: dict) -> SceneSummary:
     nodes = list(scene["dia"])
     lines = options = 0
     actions, targets, backgrounds = set(), set(), set()
@@ -162,7 +162,7 @@ def inspect_manuscript(user_id: str, project: str, *, path: str | None, offset: 
     kind = parse_story_filename(Path(target).name)["format"]
     inspection = inspect_arc(snapshot.content) if kind == "arc" else None
     scenes = inspection.scenes if inspection else []
-    summaries = [_scene_summary(scene) for scene in scenes[offset:offset + limit]]
+    summaries = [summarize_scene(scene) for scene in scenes[offset:offset + limit]]
     referenced = {bg for scene in summaries for bg in scene.backgrounds}
     available = get_project_background_catalog(user_id, project) if referenced else []
     return ManuscriptSummary(

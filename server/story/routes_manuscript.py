@@ -14,6 +14,7 @@ from story.novel_notes import Note, Notebook, NoteConflict, NoteWrite, read_note
 from story.novel_archive import ArchiveConflict, create_archive
 from story.manuscript import MAX_BYTES, Layout, Preview, RecutPlan, import_manuscript
 from story.novel_recut import recut
+from story.arc_recut import ArcCutPlan, CutReport, SceneSpan, assemble, download_arc_cut, scene_spans
 from story.passage import PassageReference, PassageLocation, locate_passage
 
 router = APIRouter()
@@ -27,6 +28,34 @@ def passage(project: str, data: PassageReference, user: dict = Depends(get_curre
         raise HTTPException(404, "找不到原稿") from exc
     except ValueError as exc:
         raise HTTPException(422, "请核对原稿身份和选段范围") from exc
+
+
+@router.get("/api/manuscript/{project}/arc-scenes/{unit_id}", response_model=list[SceneSpan])
+def available_scenes(project: str, unit_id: str, response: Response, user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return scene_spans(str(user["user_id"]), project, unit_id)
+    except (LookupError, OSError):
+        raise HTTPException(404, "原稿不可用") from None
+    except ValueError:
+        raise HTTPException(422, "请先检查剧本结构") from None
+
+
+@router.post("/api/manuscript/{project}/arc-recut", response_model=CutReport)
+def recut_scenes(project: str, plan: ArcCutPlan, response: Response, digest: str | None = Query(None),
+                 user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        owner = str(user["user_id"])
+        if digest is None:
+            return assemble(owner, project, plan)[0]
+        return Response(download_arc_cut(owner, project, plan, digest), media_type="application/zip",
+                        headers={"Cache-Control": "private, no-store",
+                                 "Content-Disposition": "attachment; filename=story.zip"})
+    except LookupError:
+        raise HTTPException(409, "原稿或预览已变化") from None
+    except (ValueError, OSError):
+        raise HTTPException(422, "请检查所选场景、原稿结构和容量") from None
 
 
 @router.post("/api/manuscript/{project}/recut", response_model=Preview)
