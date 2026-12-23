@@ -126,6 +126,56 @@ def read_excerpts(user: str, project: str) -> Excerpts:
     return read_book(private_folder(user, project, "notes") / "excerpts.json", Excerpts)
 
 
+class SourceCheck(BaseModel):
+    line: int | None
+    status: Literal["verified", "changed", "missing", "unavailable", "legacy"]
+    display_path: str | None = None
+
+
+def check_sources(user: str, project: str, key: UUID, version: int) -> list[SourceCheck]:
+    import posixpath
+    from story.file_naming import build_display_story_path
+    from story.novel_notes import NoteConflict
+    from story.novel_parser import parse_novel_document
+    from story.passage import text_digest
+    from story.work_inventory import selected_manuscripts, read_inventory_source
+
+    item = next((entry for entry in read_excerpts(user, project).items if entry.id == key), None)
+    if not item:
+        raise LookupError("找不到改编草稿")
+    if item.version != version:
+        raise NoteConflict()
+    groups: dict[str, list[tuple[int | None, SearchHit]]] = {}
+    results = []
+    for line, hit in [(None, item.hit), *item.line_sources.items()]:
+        if not hit.unit_id or not hit.body_digest:
+            results.append(SourceCheck(line=line, status="legacy"))
+        else:
+            groups.setdefault(hit.unit_id, []).append((line, hit))
+
+    paths = selected_manuscripts(user, project, set(groups), "novel") if groups else {}
+    for unit, links in groups.items():
+        entry = paths.get(unit)
+        if entry and entry[1] <= 2 * 1024 * 1024:
+            path, _ = entry
+            try:
+                _, _, snapshot, _ = read_inventory_source(user, project, path, unit)
+                body = parse_novel_document(snapshot.content)["body"]
+                digest = text_digest(body)
+            except (OSError, LookupError, ValueError):
+                pass
+            else:
+                display = build_display_story_path(*posixpath.split(path))
+                for line, hit in links:
+                    valid = hit.body_digest == digest and body.startswith(hit.matched, hit.offset)
+                    results.append(SourceCheck(line=line, display_path=display,
+                                               status="verified" if valid else "changed"))
+                continue
+        status = "unavailable" if unit in paths else "missing"
+        results.extend(SourceCheck(line=line, status=status) for line, _ in links)
+    return results
+
+
 ExcerptRequest = ExcerptWrite | ExcerptReview | ExcerptUndo | LineReview
 
 

@@ -87,20 +87,27 @@ def manuscript_versions(user_id: str, project: str) -> dict[str, str | None]:
 
 def manuscript_paths(user_id: str, project: str, units: list[str], kind: Literal["novel", "arc"]) -> list[str]:
     """一次扫描按调用方明确选择的身份返回路径，不从同名章节补齐。"""
-    from core.manuscript_identity import ManuscriptIdentities
-
     selected = set(units)
     if len(selected) != len(units):
         raise ValueError("不能重复选择稿件")
-    found = {}
-    for path, meta, identity, _ in _manuscripts(user_id, project, ManuscriptIdentities(user_id, project)):
-        if identity in selected and meta["format"] == kind:
-            if identity in found:
-                raise ValueError("稿件身份有歧义")
-            found[identity] = path
+    found = selected_manuscripts(user_id, project, selected, kind)
+    if None in found.values():
+        raise ValueError("稿件身份有歧义")
     if len(found) != len(units):
         raise LookupError("所选稿件已变化")
-    return [found[unit] for unit in units]
+    return [found[unit][0] for unit in units]
+
+
+def selected_manuscripts(user_id: str, project: str, selected: set[str],
+                         kind: Literal["novel", "arc"]) -> dict[str, tuple[str, int] | None]:
+    """一次盘点返回路径与字节数。身份重复保留空值，供逐项核对时与缺失区分。"""
+    from core.manuscript_identity import ManuscriptIdentities
+
+    found = {}
+    for path, meta, identity, info in _manuscripts(user_id, project, ManuscriptIdentities(user_id, project)):
+        if identity in selected and meta["format"] == kind:
+            found[identity] = None if identity in found else (path, info.st_size)
+    return found
 
 
 class SceneSummary(BaseModel):

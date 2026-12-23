@@ -6,6 +6,13 @@ export const shotTracks = { bg: 'background', sprite: 'character_sprite', illust
 export type ShotKey = keyof typeof shotTracks;
 export type ExcerptShot = { line: number | null; caption: string } & Partial<Record<ShotKey, string | null>>;
 
+export function describeShot(item: ExcerptShot, resolve: ReturnType<typeof import('@/utils/playerPresentation').indexPresentationAssets>) {
+  return (Object.keys(shotTracks) as ShotKey[]).flatMap(key => {
+    const id = item[key];
+    return id ? [resolve(id, shotTracks[key])?.title || id] : [];
+  }).join(' · ');
+}
+
 export function excerptRows(text: string) {
   return text.split(/\r?\n/).flatMap((line, id) => line.trim() ? [{ id, text: line }] : []);
 }

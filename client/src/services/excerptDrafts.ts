@@ -73,3 +73,15 @@ export function excerptOffset(editor: HTMLElement, body: string, range: Range, m
   }
   return body.startsWith(matched, index) ? Array.from(body.slice(0, index)).length : -1;
 }
+
+export interface SourceCheck {
+  line: number | null;
+  status: 'verified' | 'changed' | 'missing' | 'legacy' | 'unavailable';
+  display_path: string | null;
+}
+
+export async function checkExcerptSources(project: string, item: SavedExcerpt, signal: AbortSignal): Promise<SourceCheck[]> {
+  const response = await fetchWithAuth(`${endpoint(project)}/${item.id}/sources?version=${item.version}`, { signal });
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, Response, Depends, Form, HTTPException, Que
 from core.auth import get_current_user
 from story.workspace_check import WorkspaceCheck, check_workspace
 from story.sample import SamplePreview, SampleRequest, copy_sample, preview_sample
-from story.novel_excerpts import Excerpt, Excerpts, ExcerptRequest, read_excerpts, save_excerpt
+from story.novel_excerpts import Excerpt, Excerpts, ExcerptRequest, SourceCheck, check_sources, read_excerpts, save_excerpt
 from story.novel_notes import Note, Notebook, NoteConflict, NoteWrite, read_notes, save_note
 from story.novel_archive import ArchiveConflict, create_archive
 from story.novel_restore import RestorePreview, restore_archive
@@ -189,6 +189,19 @@ def excerpts(project: str, response: Response, user: dict = Depends(get_current_
         raise HTTPException(404, "未找到项目") from None
     except OSError:
         raise HTTPException(500, "读取选段草稿失败") from None
+
+
+@router.get("/api/manuscript/{project}/excerpts/{key}/sources", response_model=list[SourceCheck])
+def excerpt_sources(project: str, key: UUID, version: int, response: Response, user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return check_sources(str(user["user_id"]), project, key, version)
+    except NoteConflict:
+        raise HTTPException(409, "草稿已更新，请重新打开") from None
+    except (LookupError, ValueError):
+        raise HTTPException(404, "未找到草稿") from None
+    except OSError:
+        raise HTTPException(500, "核对出处失败") from None
 
 
 @router.put("/api/manuscript/{project}/excerpts/{key}", response_model=Excerpt)

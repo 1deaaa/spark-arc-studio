@@ -82,6 +82,17 @@ const koKR = {
     choose: '선택',
     add: '메모 추가',
   },
+  sourceAudit: {
+    title: '출처와 장면 확인',
+    summary: '출처 {total}개 중 {count}개를 확인해야 합니다. 대사를 선택해 장면을 미리 보세요.',
+    verified: '원문과 일치',
+    changed: '본문이 변경됨',
+    missing: '원고를 찾을 수 없음',
+    unavailable: '확인할 수 없음',
+    legacy: '이전 발췌에 원고 정보가 없음',
+    hint: '각색은 그대로 유지됩니다. 동기화하려면 소설에서 새 원문을 선택하고 이 초안과 비교하세요.',
+    failed: '확인 실패. 다시 열어 주세요.',
+  },
   shots: {
     upload: '소재함에 업로드하고 배경 미리 보기',
     added: '배경을 추가했습니다. 초안을 저장하면 연결이 유지됩니다.',

@@ -39,6 +39,9 @@
         <button v-if="saved?.previous" :disabled="busy || changed || !!saved.locked_lines?.length" @click="reviewPrevious">
           {{ t('excerpt.previous') }}
         </button>
+        <ExcerptSources v-if="saved && projects.currentProject && !changed" :key="saved.id + ':' + saved.version"
+          :project="projects.currentProject" :item="saved" :payload="payload" :busy="busy" :current="currentLine"
+          @seek="stage?.showLine($event)" @source="returnToSource" />
         <details v-if="links.length">
           <summary>{{ t('excerpt.links') }} · {{ links.length }}</summary>
           <div v-for="([row, hit]) in links" :key="row" class="source-row">
@@ -88,6 +91,7 @@
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Clapperboard } from '@lucide/vue';
+import ExcerptSources from './ExcerptSources.vue';
 import ExcerptShots from './ExcerptShots.vue';
 import { fetchPresentationManifest, uploadPresentationBackground, type PresentationPayload } from '@/services/presentationService';
 import { compileExcerpt, excerptRows, type ExcerptShot, type ExcerptBranch } from '@/services/excerptScene';

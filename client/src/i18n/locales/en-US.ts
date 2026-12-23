@@ -82,6 +82,17 @@ const enUS = {
     choose: 'Select',
     add: 'Annotate',
   },
+  sourceAudit: {
+    title: 'Check sources and shots',
+    summary: '{count} of {total} sources need review. Select a line to preview its shot.',
+    verified: 'Source verified',
+    changed: 'Chapter text changed',
+    missing: 'Original not found',
+    unavailable: 'Unable to verify',
+    legacy: 'Missing source metadata',
+    hint: 'Your adaptation is intact. Select the new passage in the novel and compare it with this draft to sync changes.',
+    failed: 'Check failed. Reopen to retry.',
+  },
   shots: {
     upload: 'Upload to library and preview as background',
     added: 'Background uploaded. Save the draft to keep this binding.',

@@ -82,6 +82,17 @@ const zhCN = {
     choose: '选这处',
     add: '标注',
   },
+  sourceAudit: {
+    title: '核对出处与镜头',
+    summary: '共 {total} 处来源，{count} 处待核对。点台词预演对应镜头。',
+    verified: '与原文一致',
+    changed: '章节正文有更新',
+    missing: '找不到原稿',
+    unavailable: '暂时无法核对',
+    legacy: '旧选段缺少稿件信息',
+    hint: '原有改编已保留。要同步新内容，请回到小说选中新原文，再与这份草稿对照。',
+    failed: '核对失败，请重新展开重试。',
+  },
   shots: {
     upload: '上传到素材库并试用为背景',
     added: '背景已入库。保存草稿后保留本句绑定。',

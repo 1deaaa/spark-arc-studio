@@ -287,3 +287,28 @@ def test_shots_follow_explicit_sync_but_never_guess_after_recut(author):
     assert undone["shots"] == [dict(modified, line=None)]
     legacy = client.put(uri, json=dict(script, anchor=None, version=6, text="旧台词")).json()
     assert legacy["shots"] == undone["shots"]
+
+
+def test_draft_source_check_follows_move_and_distinguishes_same_name(author):
+    client, owner, note, chapter = author
+    uri = f"/api/manuscript/demo/excerpts/{uuid4()}"
+    script = dict(version=0, anchor=note["anchor"], speaker="青", text="塔\n雨", fork=False,
+                  branches=[dict(label="走", outcome="日出"), dict(label="留", outcome="月落")])
+    assert client.put(uri, json=script).status_code == 200
+    saved = client.put(uri, json=dict(version=1, action="lines", anchor=note["anchor"],
+                                      pairs=[dict(source=0, target=1)])).json()
+    url = uri + "/sources?version=2"
+    moved = chapter.rename(chapter.with_name("清晨.md"))
+    chapter.write_text(moved.read_text(encoding="utf8"), encoding="utf8")
+    checks = client.get(url).json()
+    assert {row["line"] for row in checks} == {None, 1}
+    assert all(row["status"] == "verified" and "清晨" in row["display_path"] for row in checks)
+    from core.text_revision import commit_text, read_text_snapshot
+    commit_text(str(moved), "晴天", expected=read_text_snapshot(str(moved)).revision)
+    assert {row["status"] for row in client.get(url).json()} == {"changed"}
+    moved.unlink()
+    assert {row["status"] for row in client.get(url).json()} == {"missing"}
+    assert client.get(uri + "/sources?version=1").status_code == 409
+    assert client.get("/api/manuscript/demo/excerpts").json()["items"] == [saved]
+    owner["user_id"] = "8"
+    assert client.get(url).status_code == 404

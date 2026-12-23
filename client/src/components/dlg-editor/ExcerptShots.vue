@@ -45,7 +45,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { shotTracks, type ExcerptShot, type ShotKey } from '@/services/excerptScene';
+import { describeShot, shotTracks, type ExcerptShot, type ShotKey } from '@/services/excerptScene';
 import { indexPresentationAssets } from '@/utils/playerPresentation';
 import type { PresentationPayload } from '@/services/presentationService';
 
@@ -85,10 +85,7 @@ function missing(key: ShotKey) {
   return id && id !== 'clear' && !choices.value[key].some(a => a.id === id);
 }
 function describe(item: ExcerptShot) {
-  return tracks.flatMap(key => {
-    const id = item[key];
-    return id ? [resolve.value(id, shotTracks[key])?.title || id] : [];
-  }).join(' · ');
+  return describeShot(item, resolve.value);
 }
 function update(next: ExcerptShot) {
   const keep = props.shots.filter(item => item !== shot.value);
