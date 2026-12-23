@@ -28,6 +28,8 @@
               <button :disabled="!novel.trim()" @click="download(novel, 'opening.txt')">{{ t('ideaStage.text') }}</button>
               <button class="primary" :disabled="!novel.trim()" @click="tab = 1">{{ t('ideaStage.adapt') }} <ArrowRight :size="15" /></button>
             </div>
+            <OpeningChapter v-if="project && novelMode" :project="project" :text="novel"
+              @committed="emit('committed', $event)" />
           </div>
           <div v-show="tab === 1" class="page">
             <label>{{ t('excerpt.speaker') }}<input v-model="speaker" :placeholder="t('excerpt.narrator')" maxlength="64" /></label>
@@ -74,14 +76,15 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ArrowRight, Clapperboard, X } from '@lucide/vue';
 import type { IdeaContent, SavedIdea } from '@/services/ideaDrafts';
+import OpeningChapter from './OpeningChapter.vue';
 import IdeaShelf from './IdeaShelf.vue';
 import ExcerptStage from '@/components/dlg-editor/ExcerptStage.vue';
 import GamePackageExport from '@/components/dlg-editor/GamePackageExport.vue';
 import { compileExcerpt, type StageBranch } from '@/services/excerptScene';
 import { downloadBlob } from '@/utils/downloadBlob';
 
-const props = defineProps<{ draft: string; project?: string }>();
-const emit = defineEmits<{ prepare: [text: string] }>();
+const props = defineProps<{ draft: string; project?: string; novelMode?: boolean }>();
+const emit = defineEmits<{ prepare: [text: string]; committed: [project: string] }>();
 const { t } = useI18n();
 const steps = ['novel', 'script', 'game'] as const;
 const dialog = ref<HTMLDialogElement>();

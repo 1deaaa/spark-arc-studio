@@ -45,7 +45,9 @@
             </template>
             {{ t('views.home.saveMuseTitle') }}
           </n-tooltip>
-          <IdeaStage :key="projectStore.currentProject" :project="projectStore.currentProject" :draft="draft" @prepare="draft = $event" />
+          <IdeaStage :key="projectStore.currentProject" :project="projectStore.currentProject" :draft="draft"
+            :novel-mode="projectStore.currentWorkspaceMode === 'novel'" @prepare="draft = $event"
+            @committed="refreshChapters" />
           <span class="welcome-foot-hint">{{ t('views.home.sendHint') }}</span>
           <n-button circle type="primary" class="welcome-send-btn" :loading="sending" @click="handleSend">
             <template #icon><n-icon :component="ArrowUp" /></template>
@@ -148,6 +150,7 @@ import { ArrowUp, BookOpen, Clapperboard, Plus, Sparkles } from '@lucide/vue';
 import IdeaStage from './IdeaStage.vue';
 import SparkLoaderAnimation from '@/components/share/SparkLoaderAnimation.vue';
 import { useHomeLogic } from '@/composables/useHomeLogic';
+import { useFileStore } from '@/components/stores/fileStore';
 import { useProjectStore } from '@/components/stores/projectStore';
 import { useViewStore, type AppViewKey } from '@/components/stores/viewStore';
 import { bindInspiration } from '@/services/storyService';
@@ -156,6 +159,11 @@ import bus from '@/eventBus';
 
 const { t } = useI18n();
 const projectStore = useProjectStore();
+function refreshChapters(project: string) {
+  if (projectStore.currentProject === project && projectStore.currentWorkspaceMode === 'novel') {
+    void useFileStore().loadFileTree(project, 'novel');
+  }
+}
 const viewStore = useViewStore();
 
 const props = withDefaults(defineProps<{

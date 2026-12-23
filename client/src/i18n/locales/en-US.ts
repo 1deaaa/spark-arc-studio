@@ -82,6 +82,13 @@ const enUS = {
     choose: 'Select',
     add: 'Annotate',
   },
+  openingChapter: {
+    preview: 'Preview as a chapter',
+    hint: 'Save the opening in a new volume as one chapter. Its first line doubles as the title. Dialogue and branches stay in the rehearsal.',
+    older: 'The confirmed version was imported. Later edits are still in the rehearsal.',
+    stale: 'Preview expired or already imported. Preview again.',
+    failed: 'Import unconfirmed. Check the contents and connection, then preview again.',
+  },
   ideaShelf: {
     library: 'Project drafts',
     save: 'Save preview',
