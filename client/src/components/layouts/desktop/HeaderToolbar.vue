@@ -158,7 +158,7 @@ import { useSceneStore } from '@/components/stores/sceneStore';
 import { useProjectStore } from '@/components/stores/projectStore';
 import { useFileStore } from '@/components/stores/fileStore';
 import { useThemeStore } from '@/components/stores/themeStore';
-import { absorbStoryMemory, uploadStory, logout as apiLogout, fetchWithAuth } from '@/services/api';
+import { uploadStory, logout as apiLogout, fetchWithAuth } from '@/services/api';
 import { exportProjectToSQLite, exportProjectAsSpark, importProjectFromSpark } from '@/services/projectService';
 import { useFullscreen } from '@/composables/useFullscreen';
 import { useWindowControls } from '@/composables/useWindowControls';
@@ -397,7 +397,7 @@ async function absorbCurrentStoryMemory() {
     return;
   }
   try {
-    await absorbStoryMemory(projectStore.currentProject, currentFilePath.value);
+    await sceneStore.queueCurrentStoryMemory(currentFilePath.value);
     bus.emit('toast', { type: 'success', message: t('components.headerToolbar.absorbStoryMemoryQueued') });
   } catch (e: unknown) {
     const errorMessage = e instanceof Error ? e.message : String(e || 'Unknown error');

@@ -559,6 +559,8 @@ def test_manual_save_story_does_not_implicitly_absorb_story_memory(monkeypatch, 
 
 
 def test_explicit_absorb_story_memory_endpoint_enqueues_job(monkeypatch, tmp_path: Path) -> None:
+    from concurrent.futures import Future
+    from core.text_revision import read_text_snapshot
     monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
     stories_path = tmp_path / "uid_24" / "projects" / "demo" / "stories"
     chapter_path = stories_path / "一 · 开端"
@@ -567,10 +569,11 @@ def test_explicit_absorb_story_memory_endpoint_enqueues_job(monkeypatch, tmp_pat
     file_path.write_text("# 钟楼交易\n[-1]\n沈棠把旧钥匙交给林烬。", encoding="utf-8")
 
     calls = []
+    job = Future()
 
     def fake_enqueue(**kwargs):
         calls.append(kwargs)
-        return object()
+        return job
 
     monkeypatch.setattr("agents.story_memory.enqueue_story_content_memory_write", fake_enqueue)
 
@@ -589,6 +592,20 @@ def test_explicit_absorb_story_memory_endpoint_enqueues_job(monkeypatch, tmp_pat
     assert calls[0]["project_name"] == "demo"
     assert calls[0]["file_path"].endswith("钟楼交易.arc")
     assert calls[0]["file_format"] == "arc"
+    assert result["revision"] == read_text_snapshot(str(file_path)).revision
+
+    def queue(revision):
+        return asyncio.run(absorb_story_memory(
+            StoryMemoryAbsorbData(projectName="demo", filename="一 · 开端/钟楼交易.arc", expectedRevision=revision),
+            user={"user_id": "24"},
+        ))
+
+    file_path.write_text("# 钟楼交易\n[旁白]\n新版本", encoding="utf8")
+    assert queue(result["revision"]).status_code == 409
+    assert len(calls) == 1
+    job.set_exception(OSError("入队失败"))
+    assert queue(read_text_snapshot(str(file_path)).revision).status_code == 503
+    assert calls[-1]["content"].endswith("新版本")
 
 
 def test_story_memory_state_endpoint_returns_bounded_overview(monkeypatch, tmp_path: Path) -> None:

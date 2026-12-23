@@ -45,6 +45,7 @@
             <NovelExport v-if="isNovelMode" :project="projectId" compact />
           </div>
         </div>
+        <StorySaveStatus v-if="selectedFilePath" />
       </header>
 
       <div v-if="selectedFilePath" class="detail-content" :class="{ 'novel-detail-content': isNovelMode }">
@@ -217,6 +218,7 @@ import GlobalLoading from '../../components/share/GlobalLoading.vue';
 import AiPanel from '../../components/dlg-editor/AiPanel.vue';
 import DialogueTree from '../../components/dlg-editor/DialogueTree.vue';
 import NovelReader from '../../components/dlg-editor/NovelReader.vue';
+import StorySaveStatus from '@/components/dlg-editor/StorySaveStatus.vue';
 import MobileNodeEditor from '../../components/dlg-editor/MobileNodeEditor.vue';
 import SparkTag from '../../components/share/SparkTag.vue';
 import MobileTextArea from '../../components/editors/mobile/MobileTextArea.vue';

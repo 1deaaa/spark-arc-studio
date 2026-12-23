@@ -119,6 +119,7 @@ class StoryData(BaseModel):
 class StoryMemoryAbsorbData(BaseModel):
     projectName: str
     filename: str
+    expectedRevision: str | None = None
 
 class SaveOrder(BaseModel):
     projectName: str
@@ -418,21 +419,27 @@ async def absorb_story_memory(data: StoryMemoryAbsorbData, user: dict = Depends(
         if not file_path or not file_format:
             return JSONResponse(status_code=404, content={"success": False, "message": "文件不存在"})
 
-        with open(file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-
+        snapshot = read_text_snapshot(file_path)
+        if data.expectedRevision is not None and data.expectedRevision != snapshot.revision:
+            return JSONResponse(status_code=409, content={
+                "success": False, "code": "revision_conflict", "message": "稿件已变化，请核对后再更新记忆",
+            })
         future = _record_story_memory_after_story_save(
             user_id=user_id,
             project_name=project_name,
             stories_path=stories_path,
             file_path=file_path,
-            content=content,
+            content=snapshot.content,
             file_format=file_format,
         )
-
+        if future is None or (future.done() and (future.cancelled() or future.exception() is not None)):
+            return JSONResponse(status_code=503, content={
+                "success": False, "queued": False, "message": "故事记忆任务未能入队",
+            })
         return {
             "success": True,
-            "queued": future is not None,
+            "queued": True,
+            "revision": snapshot.revision,
             "message": "已提交记忆吸收任务",
         }
     except UnsafePathError as exc:

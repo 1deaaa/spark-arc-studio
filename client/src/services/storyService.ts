@@ -137,14 +137,14 @@ export async function saveStory(projectName: string, filename: string, data: str
   return result;
 }
 
-export async function absorbStoryMemory(projectName: string, filename: string): Promise<StoryMutationResult & { queued?: boolean }> {
+export async function absorbStoryMemory(projectName: string, filename: string, expectedRevision?: string): Promise<StoryMutationResult & { queued?: boolean }> {
   const response = await fetchWithAuth('/api/story-memory/absorb-story', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ projectName, filename }),
+    body: JSON.stringify({ projectName, filename, expectedRevision }),
   });
   const result = await response.json() as StoryMutationResult & { queued?: boolean };
-  if (!response.ok || result.success === false) throw new Error(result.message || '提交记忆吸收失败');
+  if (!response.ok || !result.success || !result.queued) throw new Error(result.message || '提交记忆吸收失败');
   return result;
 }
 

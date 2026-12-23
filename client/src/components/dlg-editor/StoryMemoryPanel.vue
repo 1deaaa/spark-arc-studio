@@ -307,7 +307,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NButton, NSkeleton, NTooltip } from 'naive-ui';
 import { RefreshCw, ScrollText, X } from '@lucide/vue';
-import { absorbStoryMemory } from '@/services/api';
+import { useSceneStore } from '@/components/stores/sceneStore';
 import { useProjectStore } from '@/components/stores/projectStore';
 import { useFileStore } from '@/components/stores/fileStore';
 import { useStoryMemoryStore } from '@/components/stores/storyMemoryStore';
@@ -318,6 +318,7 @@ const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
 const projectStore = useProjectStore();
 const fileStore = useFileStore();
+const sceneStore = useSceneStore();
 const memoryStore = useStoryMemoryStore();
 
 const activeTab = ref<'characters' | 'threads' | 'facts' | 'risks'>('characters');
@@ -375,9 +376,9 @@ async function absorbCurrentFile() {
   }
   absorbing.value = true;
   try {
-    await absorbStoryMemory(projectName, node.path);
+    await sceneStore.queueCurrentStoryMemory(node.path);
     bus.emit('toast', { type: 'success', message: t('components.headerToolbar.absorbStoryMemoryQueued') });
-    // 确定性快照同步写入，稍作延迟后刷新总览即可看到新状态。
+    // 入队后刷新一次可见总览，不能据此推断后台处理完成。
     window.setTimeout(() => {
       absorbing.value = false;
       refresh();

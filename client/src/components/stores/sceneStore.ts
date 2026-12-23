@@ -2,7 +2,9 @@ import { rememberChapter } from '@/utils/novelResume';
 import type { ArcIssue } from '@/services/aiContracts';
 import { getUserId } from '@/services/apiClient';
 import { defineStore } from 'pinia';
-import { fetchStoryFile, saveStory, getProjectWorkspaceMode } from '@/services/api';
+import { reactive } from 'vue';
+import { i18n } from '@/i18n';
+import { absorbStoryMemory, fetchStoryFile, saveStory, getProjectWorkspaceMode } from '@/services/api';
 import { useProjectStore } from './projectStore';
 import bus from '@/eventBus';
 import { parseArc, serializeToArc, type ActValue, type ArcDialogueNode, type ArcOptionNode, type ArcScene } from '@/services/arcParser';
@@ -40,7 +42,15 @@ type SceneParentNode = {
 type SavedText = { edit_issue?: ArcIssue | null; content: string; revision: string };
 type StoryConflict = { key: string; filePath: string; base: string; draft: string; current: SavedText | null };
 
+type SaveProgress = {
+  key: string;
+  phase: 'local' | 'unsaved' | 'saving' | 'saved' | 'failed' | 'unconfirmed';
+  cached: boolean;
+  memory?: 'pending' | 'queued';
+};
+
 type SceneStoreState = {
+  saveProgress: SaveProgress | null;
   protectedArc: { key: string; filePath: string; content: string; issue: ArcIssue } | null;
   conflict: StoryConflict | null;
   scriptData: SceneWithClientId[] | string;
@@ -71,6 +81,7 @@ function draftKey(key: string) {
 }
 
 type StorySavePayload = {
+  progress: SaveProgress;
   onConflict: (current: SavedText | null) => void;
   projectName: string;
   filePath: string;
@@ -88,6 +99,18 @@ type StoryHistoryState = {
 const STORY_HISTORY_LIMIT = 100;
 const STORY_HISTORY_GROUP_TIME = 800;
 const storyBases = new Map<string, SavedText>();
+// 只记录当前版本是否由编辑器提交过记忆任务，不推断后台处理已完成。
+function memoryKey(key: string) {
+  return buildCreativeCacheKey('story-memory-request', encodeURIComponent(key));
+}
+
+function savedProgress(key: string, revision?: string): SaveProgress {
+  const memory = loadCreativeCache<{ revision: string; state: 'pending' | 'queued' }>(memoryKey(key));
+  return {
+    key, phase: revision ? 'saved' : 'unconfirmed', cached: false,
+    memory: revision && memory?.revision === revision ? memory.state : undefined,
+  };
+}
 const lastPersistedStoryPayload = new Map<string, string>();
 const storySaveSchedulers = new Map<string, AutoSaveScheduler<StorySavePayload>>();
 const storyHistories = new Map<string, StoryHistoryState>();
@@ -145,13 +168,16 @@ function getStorySaveScheduler(key: string): AutoSaveScheduler<StorySavePayload>
   let scheduler = storySaveSchedulers.get(key);
   if (scheduler) return scheduler;
   scheduler = createAutoSaveScheduler(async payload => {
+    const { progress } = payload;
     if (lastPersistedStoryPayload.get(key) === payload.content) {
       const pending = loadCreativeCache<PendingDraft>(draftKey(key));
       if (pending?.content === payload.content) saveCreativeCache(draftKey(key), null);
+      Object.assign(progress, savedProgress(key, storyBases.get(key)?.revision));
       return;
     }
     if (key !== storyPersistKey(payload.projectName, payload.filePath)) throw new Error('用户已切换');
     const base = storyBases.get(key);
+    progress.phase = 'saving';
     try {
       const args = [payload.projectName, payload.filePath, payload.content] as const;
       const result = base ? await saveStory(...args, base.revision) : await saveStory(...args);
@@ -159,12 +185,19 @@ function getStorySaveScheduler(key: string): AutoSaveScheduler<StorySavePayload>
         // 冲突对照使用实际落盘的排版，脏状态仍与编辑器序列化结果比较。
         const saved = { revision: result.revision, content: result.savedContent ?? payload.content };
         storyBases.set(key, saved);
+        saveCreativeCache(memoryKey(key), { revision: saved.revision, state: 'pending' });
+        progress.phase = 'saved';
+        progress.memory = 'pending';
         const pending = loadCreativeCache<PendingDraft>(draftKey(key));
         if (pending && pending.base.revision === base?.revision) {
           saveCreativeCache(draftKey(key), pending.content === payload.content ? null : { ...pending, base: saved });
         }
+      } else {
+        progress.phase = 'unconfirmed';
+        storyBases.delete(key);
       }
     } catch (error) {
+      progress.phase = 'failed';
       if (error && typeof error === 'object' && 'code' in error && error.code === 'revision_conflict') {
         payload.onConflict((error as { current?: SavedText }).current ?? null);
       }
@@ -249,6 +282,7 @@ function buildStorySnapshot(filePath: string, store: SceneStoreState): StoryCach
 
 export const useSceneStore = defineStore('scene', {
   state: (): SceneStoreState => ({
+    saveProgress: null,
     protectedArc: null,
     conflict: null,
     scriptData: [],
@@ -343,6 +377,20 @@ export const useSceneStore = defineStore('scene', {
       const content = serializeStoryDataForSave(identity.filePath, this.scriptData, this.novelConception);
       return content === lastPersistedStoryPayload.get(identity.key) ? storyBases.get(identity.key)?.revision ?? '' : '';
     },
+    async queueCurrentStoryMemory(filePath: string) {
+      const identity = this._currentStoryIdentity();
+      if (!identity || identity.filePath !== filePath || !await this.flushStorySave() ||
+          this._currentStoryIdentity()?.key !== identity.key) {
+        throw new Error(i18n.global.t('composeDelivery.conflict'));
+      }
+      const revision = this.savedStoryRevision();
+      if (!revision) throw new Error(i18n.global.t('composeDelivery.conflict'));
+      const result = await absorbStoryMemory(identity.projectName, filePath, revision);
+      if (result.revision !== revision || !result.queued) throw new Error(i18n.global.t('storySave.unconfirmed'));
+      if (this._currentStoryIdentity()?.key !== identity.key || this.savedStoryRevision() !== revision) return;
+      saveCreativeCache(memoryKey(identity.key), { revision, state: 'queued' });
+      if (this.saveProgress?.key === identity.key) this.saveProgress.memory = 'queued';
+    },
     _resetStoryHistory() {
       const identity = this._currentStoryIdentity();
       this.canUndo = false;
@@ -393,11 +441,14 @@ export const useSceneStore = defineStore('scene', {
         buildStorySnapshot(identity.filePath, this),
       );
       const base = storyBases.get(identity.key);
-      if (base && (content !== lastPersistedStoryPayload.get(identity.key) || loadCreativeCache(draftKey(identity.key)))) {
+      const changed = content !== lastPersistedStoryPayload.get(identity.key);
+      const cached = !!base && (changed || !!loadCreativeCache(draftKey(identity.key))) &&
         saveCreativeCache(draftKey(identity.key), { base, content });
-      }
+      // 每次调度独立持有进度，旧请求完成时不能把后续输入标为已保存。
+      const progress = reactive<SaveProgress>({ key: identity.key, cached, phase: cached ? 'local' : 'unsaved' });
+      this.saveProgress = progress;
       const scheduler = getStorySaveScheduler(identity.key);
-      scheduler.schedule({ projectName: identity.projectName, filePath: identity.filePath, content,
+      scheduler.schedule({ projectName: identity.projectName, filePath: identity.filePath, content, progress,
         onConflict: current => {
           if (this._currentStoryIdentity()?.key !== identity.key) return;
           const draft = serializeStoryDataForSave(identity.filePath, this.scriptData, this.novelConception);
@@ -471,6 +522,7 @@ export const useSceneStore = defineStore('scene', {
       }
     },
     resetForWorkspaceMode(mode: string) {
+      this.saveProgress = null;
       const normalized = mode === 'novel' ? 'novel' : 'script';
       this.protectedArc = null;
       this.workspaceMode = normalized;
@@ -513,6 +565,7 @@ export const useSceneStore = defineStore('scene', {
         } else if (current) {
           this._applyStorySnapshot(normalizeStoryResponse(filePath, current.content));
           storyBases.set(key, current);
+          this.saveProgress = savedProgress(key, current.revision);
           lastPersistedStoryPayload.set(key, serializeStoryDataForSave(filePath, this.scriptData, this.novelConception));
           this._syncCurrentStoryCache();
           this._resetStoryHistory();
@@ -616,6 +669,7 @@ export const useSceneStore = defineStore('scene', {
         if (data.revision) storyBases.set(key, { content: data.content, revision: data.revision });
         else storyBases.delete(key);
         lastPersistedStoryPayload.set(key, remote);
+        this.saveProgress = savedProgress(key, data.revision);
         const localSnapshot = buildStorySnapshot(filePath, this);
         // 同文改名、空白章切换也必须切换保存目标。快照比较中的路径已是请求路径。
         if (this.currentFilePath !== filePath || !isCreativeCacheEqual(localSnapshot, remoteSnapshot)) {

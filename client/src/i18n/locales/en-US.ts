@@ -118,6 +118,18 @@ const enUS = {
     unsaved: 'Save the current draft before opening another chapter.',
     stale: 'The text changed or could not be located. Refresh and search again.',
   },
+  storySave: {
+    local: 'Local draft',
+    unsaved: 'Unsaved',
+    saving: 'Saving',
+    saved: 'Saved to server',
+    failed: 'Save failed',
+    failedLocal: 'Save failed · Draft on device',
+    unconfirmed: 'Save revision unconfirmed',
+    pending: 'These edits have not been sent to story memory. Updating may call a model.',
+    queued: 'Memory update queued. Check Story Memory for results.',
+    saveNow: 'Save now',
+  },
   composeDelivery: {
     conflict: 'The draft changed or is unsaved. Review it before generating.',
     interrupted: 'Connection lost. Check the draft before trying again.',

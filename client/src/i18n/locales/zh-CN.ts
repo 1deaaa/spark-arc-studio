@@ -118,6 +118,18 @@ const zhCN = {
     unsaved: '当前草稿尚未保存，请处理后再跳转。',
     stale: '稿件已变化或无法定位，请刷新后重新查找。',
   },
+  storySave: {
+    local: '本地草稿',
+    unsaved: '尚未保存',
+    saving: '保存中',
+    saved: '已保存至服务器',
+    failed: '保存失败',
+    failedLocal: '保存失败 · 草稿在本机',
+    unconfirmed: '未确认保存版本',
+    pending: '本次修改尚未提交到故事记忆。手动更新可能调用模型。',
+    queued: '已加入记忆更新队列，后台处理结果请在故事记忆中查看。',
+    saveNow: '立即保存',
+  },
   composeDelivery: {
     conflict: '稿件已变化或尚未保存，请核对后再生成。',
     interrupted: '连接中断，无法确认结果。请先核对原稿再重试。',

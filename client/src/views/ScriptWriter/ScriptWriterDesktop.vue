@@ -63,6 +63,7 @@
                 <h2 v-else-if="!isNovelWorkspace">{{ t('views.scriptWriter.desktop.dialogueTree') }}</h2>
                 <h2 v-else>{{ t('views.scriptWriter.desktop.modeNovel') }}</h2>
                 <OnboardingHelpButton v-if="!settingsVisible" scene-id="page-production" />
+                <StorySaveStatus v-if="!settingsVisible" />
                 <n-tooltip trigger="hover">
                   <template #trigger>
                     <button
@@ -349,6 +350,7 @@ import SampleCopy from '../../components/dlg-editor/SampleCopy.vue';
 import ChangeReview from '../../components/dlg-editor/ChangeReview.vue';
 import ManuscriptImport from '../../components/dlg-editor/ManuscriptImport.vue';
 import NovelReader from '../../components/dlg-editor/NovelReader.vue';
+import StorySaveStatus from '@/components/dlg-editor/StorySaveStatus.vue';
 import NodeEditor from '../../components/dlg-editor/NodeEditor.vue';
 import AiPanel from '../../components/dlg-editor/AiPanel.vue';
 import StoryMemoryPanel from '../../components/dlg-editor/StoryMemoryPanel.vue';

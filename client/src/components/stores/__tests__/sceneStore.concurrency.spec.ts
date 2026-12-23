@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 
 const mocks = vi.hoisted(() => ({
+  absorbStoryMemory: vi.fn(),
   fetchStoryFile: vi.fn(),
   saveStory: vi.fn(),
 }));
@@ -10,6 +11,7 @@ vi.mock('@/services/api', async () => {
   const actual = await vi.importActual<typeof import('@/services/api')>('@/services/api');
   return {
     ...actual,
+    absorbStoryMemory: mocks.absorbStoryMemory,
     fetchStoryFile: mocks.fetchStoryFile,
     saveStory: mocks.saveStory,
     getProjectWorkspaceMode: vi.fn(async () => 'script'),
@@ -35,7 +37,45 @@ describe('sceneStore 并发契约', () => {
     localStorage.clear();
     mocks.fetchStoryFile.mockReset();
     mocks.saveStory.mockReset();
+    mocks.absorbStoryMemory.mockReset();
     useProjectStore()._currentProject = 'demo';
+  });
+
+  it('先完成正文保存再提交同一版本的记忆，入队结果不能覆盖下一版草稿', async () => {
+    const store = useSceneStore();
+    mocks.fetchStoryFile.mockResolvedValueOnce({ content: '原文', revision: 'v1' });
+    await store.loadStory('进度.md');
+    expect(store.saveProgress?.phase).toBe('saved');
+    store.scriptData = '修订';
+    store.scheduleStorySave();
+    expect(store.saveProgress?.phase).toBe('local');
+    const job = deferred<{ queued: boolean; revision: string }>();
+    mocks.saveStory.mockResolvedValueOnce({ revision: 'v2' }).mockResolvedValueOnce({ revision: 'v3' });
+    mocks.absorbStoryMemory.mockReturnValueOnce(job.promise).mockResolvedValueOnce({ queued: true, revision: 'v3' });
+    const first = store.queueCurrentStoryMemory('进度.md');
+    await vi.waitFor(() => expect(mocks.absorbStoryMemory).toHaveBeenCalledWith('demo', '进度.md', 'v2'));
+    expect(store.saveProgress).toMatchObject({ phase: 'saved', memory: 'pending' });
+    store.scriptData = '定稿';
+    store.scheduleStorySave();
+    job.resolve({ queued: true, revision: 'v2' });
+    await first;
+    expect(store.saveProgress?.phase).toBe('local');
+    await store.queueCurrentStoryMemory('进度.md');
+    expect(mocks.absorbStoryMemory).toHaveBeenLastCalledWith('demo', '进度.md', 'v3');
+    expect(store.saveProgress).toMatchObject({ phase: 'saved', memory: 'queued' });
+  });
+
+  it('保存失败保留本机草稿提示，手动重试成功不会自动更新记忆', async () => {
+    const store = useSceneStore();
+    mocks.fetchStoryFile.mockResolvedValueOnce({ content: '原文', revision: 'v1' });
+    await store.loadStory('重试.md');
+    store.scriptData = '离线修改';
+    mocks.saveStory.mockRejectedValueOnce(new Error('离线')).mockResolvedValueOnce({ revision: 'v2' });
+    await expect(store.queueCurrentStoryMemory('重试.md')).rejects.toThrow();
+    expect(store.saveProgress).toMatchObject({ phase: 'failed', cached: true });
+    expect(await store.flushStorySave()).toBe(true);
+    expect(store.saveProgress).toMatchObject({ phase: 'saved', memory: 'pending' });
+    expect(mocks.absorbStoryMemory).not.toHaveBeenCalled();
   });
 
   it('审批后只刷新对应基线，保留作者并行修改', async () => {
