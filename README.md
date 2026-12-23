@@ -6,7 +6,7 @@
 
 **南星没听过口令，为什么能说出来？** 在《雾港来信》里试改一句对白。A 线当众拆信，B2 线独自读信。对照两条路线的证据，恢复这句对白，再从塔门重放。
 
-**从一句话开始。** 在聊天首页点「试演灵感」，留空可以试玩一封提前十年寄到的信。写下小说开场，改成对白，选哪条分支会点亮主灯，再下载同一版的正文、ARC 和 [Unity / Godot 剧情包](presenter/Portable/README.md)。试演不调用模型，离开页面前请下载作品。
+**从一句话开始。** 在聊天首页点「试演灵感」，留空可以试玩一封提前十年寄到的信。写下小说开场，改成对白，选哪条分支会点亮主灯，再下载同一版的正文、ARC 和 [Unity / Godot 剧情包](presenter/Portable/README.md)。试演不调用模型。选中项目后可以保存个人试演草稿，另存不同结局。未选项目时请在离开前下载。
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/project/media/fog-routes.png">

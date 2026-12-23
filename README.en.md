@@ -6,7 +6,7 @@
 
 **How does Nanxing know the password?** Try changing one line in Fog Harbor. On route A she hears the letter read aloud. On B2 she never hears it. Compare the evidence, restore the line and replay the gate scene.
 
-**Start with one idea.** Select “Try an idea” on the chat welcome screen. Leave the input empty to explore a letter arriving ten years early. Write an opening, adapt it into dialogue, choose which branch switches on the light and download the text, ARC and [Unity / Godot story package](presenter/Portable/README.md). Previewing needs no model. Download your work before leaving.
+**Start with one idea.** Select “Try an idea” on the chat welcome screen. Leave the input empty to explore a letter arriving ten years early. Write an opening, adapt it into dialogue, choose which branch switches on the light and download the text, ARC and [Unity / Godot story package](presenter/Portable/README.md). Previewing needs no model. Select a project to save private drafts and keep alternate endings as copies. Without a project, download before leaving.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/project/media/fog-routes.png">

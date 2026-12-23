@@ -8,6 +8,7 @@ from starlette.background import BackgroundTask
 from fastapi import APIRouter, Body, Response, Depends, Form, HTTPException, Query, UploadFile
 
 from core.auth import get_current_user
+from story.idea_drafts import IdeaBook, IdeaDraft, IdeaWrite, read_ideas, save_idea
 from story.game_package import GamePackage, PackageError, PackageReceipt, compile_package
 from story.workspace_check import WorkspaceCheck, check_workspace
 from story.sample import SamplePreview, SampleRequest, copy_sample, preview_sample
@@ -197,6 +198,32 @@ def put_note(project: str, key: UUID, data: NoteWrite, user: dict = Depends(get_
         raise HTTPException(422, "请核对定位及批注数量") from None
     except OSError:
         raise HTTPException(500, "保存批注失败") from None
+
+
+@router.get("/api/manuscript/{project}/ideas", response_model=IdeaBook)
+def ideas(project: str, response: Response, user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return read_ideas(str(user["user_id"]), project)
+    except (ValueError, LookupError):
+        raise HTTPException(404, "找不到项目") from None
+    except OSError:
+        raise HTTPException(500, "读取试演草稿失败") from None
+
+
+@router.put("/api/manuscript/{project}/ideas/{key}", response_model=IdeaDraft)
+def put_idea(project: str, key: UUID, data: IdeaWrite, response: Response, user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return save_idea(str(user["user_id"]), project, key, data)
+    except NoteConflict:
+        raise HTTPException(409, "试演草稿已更新") from None
+    except LookupError:
+        raise HTTPException(404, "找不到项目") from None
+    except ValueError:
+        raise HTTPException(422, "请检查试演内容与草稿数量") from None
+    except OSError:
+        raise HTTPException(500, "保存试演草稿失败") from None
 
 
 @router.get("/api/manuscript/{project}/excerpts", response_model=Excerpts)

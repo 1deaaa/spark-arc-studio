@@ -9,20 +9,21 @@
         <button :aria-label="t('playtest.close')" @click="dialog?.close()"><X :size="18" /></button>
       </header>
       <div class="spread">
-        <ExcerptStage :scenes="compiled?.scenes" />
+        <ExcerptStage :key="playback" :scenes="compiled?.scenes" />
         <section class="desk">
           <nav>
             <button v-for="(step, i) in steps" :key="step" :aria-pressed="tab === i" @click="tab = i">
               <span>0{{ i + 1 }}</span>{{ t(`ideaStage.${step}`) }}
             </button>
           </nav>
+          <IdeaShelf v-if="project && seed" :key="session" :project="project" :content="content" @load="load" />
           <div v-show="tab === 0" class="page">
             <small>{{ t(sample ? 'ideaStage.sample' : 'ideaStage.seed') }}</small>
             <blockquote>{{ seed }}</blockquote>
             <label>{{ t('ideaStage.opening') }}
               <textarea v-model="novel" rows="6" maxlength="8192" />
             </label>
-            <small>{{ t('ideaStage.local') }}</small>
+            <small>{{ t(project ? 'ideaShelf.hint' : 'ideaStage.local') }}</small>
             <div class="actions">
               <button :disabled="!novel.trim()" @click="download(novel, 'opening.txt')">{{ t('ideaStage.text') }}</button>
               <button class="primary" :disabled="!novel.trim()" @click="tab = 1">{{ t('ideaStage.adapt') }} <ArrowRight :size="15" /></button>
@@ -72,12 +73,14 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ArrowRight, Clapperboard, X } from '@lucide/vue';
+import type { IdeaContent, SavedIdea } from '@/services/ideaDrafts';
+import IdeaShelf from './IdeaShelf.vue';
 import ExcerptStage from '@/components/dlg-editor/ExcerptStage.vue';
 import GamePackageExport from '@/components/dlg-editor/GamePackageExport.vue';
 import { compileExcerpt, type StageBranch } from '@/services/excerptScene';
 import { downloadBlob } from '@/utils/downloadBlob';
 
-const props = defineProps<{ draft: string }>();
+const props = defineProps<{ draft: string; project?: string }>();
 const emit = defineEmits<{ prepare: [text: string] }>();
 const { t } = useI18n();
 const steps = ['novel', 'script', 'game'] as const;
@@ -90,6 +93,25 @@ const speaker = ref('');
 const fork = ref(false);
 const branches = ref<StageBranch[]>([]);
 const override = ref<string>();
+const session = ref(0);
+const playback = ref(0);
+const content = computed<IdeaContent>(() => ({
+  seed: seed.value, novel: novel.value, dialogue: override.value ?? null, speaker: speaker.value,
+  fork: fork.value, branches: branches.value,
+}));
+
+function load(item: SavedIdea) {
+  playback.value++;
+  seed.value = item.seed;
+  novel.value = item.novel;
+  override.value = item.dialogue ?? undefined;
+  speaker.value = item.speaker;
+  fork.value = item.fork;
+  branches.value = item.branches.map(branch => ({ ...branch }));
+  sample.value = false;
+  tab.value = 0;
+}
+
 const dialogue = computed({
   get: () => override.value ?? novel.value,
   set: (value: string) => { override.value = value === novel.value ? undefined : value; },
@@ -106,6 +128,8 @@ let prepared: string | undefined;
 function open() {
   const draft = props.draft.trim();
   if (draft !== previous && draft !== prepared && (previous == null || window.confirm(t('ideaStage.replace')))) {
+    session.value++;
+    playback.value++;
     previous = draft;
     prepared = undefined;
     sample.value = !draft;

@@ -364,3 +364,26 @@ def test_game_preview_uses_same_package_as_cli_without_project(author):
     assert [package.lines[e.to].text for e in package.lines[package.entry].choices] == ["门关了。", "人群散了。"]
     assert client.post(url, json={"source": "# 夜\n[青]\n走\n@next 无此场景"}).status_code == 422
     assert client.post(url, json={"source": "字" * 65537}).status_code == 422
+
+
+def test_idea_is_private_versioned_and_keeps_manual_dialogue_and_game_events(author):
+    client, owner, _, chapter = author
+    original = chapter.read_bytes()
+    url = "/api/manuscript/demo/ideas"
+    key = str(uuid4())
+    uri = f"{url}/{key}"
+    data = dict(seed="迟到的信", novel="门响了。", speaker="", fork=True, dialogue=None, version=0,
+                branches=[dict(label="开门", outcome="十年后的我", lightMain=True),
+                          dict(label="等", outcome="又一封信", lightMain=False)])
+    saved = client.put(uri, json=data).json()
+    assert saved == dict(data, id=key, version=1)
+    assert client.put(uri, json=dict(data, version=1)).json() == saved
+    edited = dict(data, version=1, dialogue="", fork=False)
+    assert client.put(uri, json=edited).json() == dict(edited, version=2, id=key)
+    assert client.put(uri, json=dict(data, version=1, novel="另一份")).status_code == 409
+    assert client.get(url).json()["items"] == [dict(edited, version=2, id=key)]
+    assert client.put(uri, json=dict(data, version=2, branches=[])).status_code == 422
+    assert chapter.read_bytes() == original
+    owner["user_id"] = "8"
+    assert client.get(url).json()["items"] == []
+    assert client.put(uri, json=edited).status_code == 409

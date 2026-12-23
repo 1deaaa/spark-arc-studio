@@ -45,7 +45,7 @@
             </template>
             {{ t('views.home.saveMuseTitle') }}
           </n-tooltip>
-          <IdeaStage :key="projectStore.currentProject ?? ''" :draft="draft" @prepare="draft = $event" />
+          <IdeaStage :key="projectStore.currentProject" :project="projectStore.currentProject" :draft="draft" @prepare="draft = $event" />
           <span class="welcome-foot-hint">{{ t('views.home.sendHint') }}</span>
           <n-button circle type="primary" class="welcome-send-btn" :loading="sending" @click="handleSend">
             <template #icon><n-icon :component="ArrowUp" /></template>

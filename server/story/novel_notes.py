@@ -53,9 +53,12 @@ class NoteWrite(NoteFields):
     anchor: Anchor | None = None
 
 
-class LinkedItem(BaseModel):
+class VersionedItem(BaseModel):
     id: UUID
     version: int = Field(ge=1)
+
+
+class LinkedItem(VersionedItem):
     hit: SearchHit
 
 
@@ -63,7 +66,7 @@ class Note(NoteFields, LinkedItem):
     pass
 
 
-Item = TypeVar("Item", bound=LinkedItem)
+Item = TypeVar("Item", bound=VersionedItem)
 
 
 class LinkedBook(BaseModel, Generic[Item]):
@@ -125,7 +128,7 @@ def read_notes(user: str, project: str) -> Notebook:
     return read_book(private_folder(user, project, "notes") / "notes.json", Notebook)
 
 
-def update_book(user: str, project: str, filename: Literal["notes.json", "excerpts.json"],
+def update_book(user: str, project: str, filename: Literal["notes.json", "excerpts.json", "ideas.json"],
                 model: type[LinkedBook[Item]], key: UUID, version: int,
                 change: Callable[[Item | None], Item]) -> Item:
     folder = private_folder(user, project, "notes")
