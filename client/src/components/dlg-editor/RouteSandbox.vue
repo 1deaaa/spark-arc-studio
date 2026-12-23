@@ -58,6 +58,8 @@
       <n-select v-if="hits.length" :disabled="busy" :placeholder="t('sandbox.points', { n: hits.length })"
         :value="hits.includes(index) ? index : null" :options="hits.map(hit => ({ value: hit, label: '● #' + (hit + 1) }))"
         @update:value="emit('seek', $event)" />
+      <RouteChecks v-if="identity" :identity="identity" :revision="revision" :steps="steps" :values="values"
+        :events="events" :played="played" @seek="emit('seek', $event)" />
     </n-space>
   </details>
 </template>
@@ -66,8 +68,9 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NButton, NInput, NSelect, NSpace, NText } from 'naive-ui';
+import RouteChecks from './RouteChecks.vue';
 import { useSceneStore } from '../stores/sceneStore';
-import { addressOf, requestReplay, type SandboxFrame } from '@/services/routeKnowledge';
+import { addressOf, requestReplay, sandboxInputs, type SandboxFrame } from '@/services/routeKnowledge';
 import { buildCreativeCacheKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
 import { restoreReplay, type ReplayRecord, type ReplayCursor, type ReplayStep } from '@/services/arcReplay';
 
@@ -195,12 +198,7 @@ async function simulate(mode: 'preview' | 'step' | 'continue') {
   const { signal } = controller;
   busy.value = true;
   try {
-    const lines = (value: string) => value.split('\n').map(item => item.trim()).filter(Boolean);
-    const sandbox = {
-      variables: JSON.parse(values.value.trim() || '{}'),
-      events: lines(events.value),
-      ...(played.value.trim() && { played: lines(played.value) }),
-    };
+    const sandbox = sandboxInputs(values.value, events.value, played.value);
     const result = await requestReplay(identity.projectName, identity.filePath, {
       format: 'sparkarc.route.v1', revision: props.revision,
       steps: props.steps.slice(0, mode === 'preview' ? at + 1 : target), sandbox,

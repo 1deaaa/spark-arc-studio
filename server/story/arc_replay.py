@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from story.arc_compatibility import inspect_arc
+from story.route_assertions import Expectation, RouteAssertions, Verdict
 from story.route_sandbox import Frame, Sandbox, SandboxInput
 from story.route_knowledge import Index, Knowledge, Note, Observation, Impact, WritingFacts, compare_knowledge, writing_facts
 
@@ -98,6 +99,7 @@ class RouteSample(BaseModel):
 
 
 class Recording(RouteSample):
+    checks: list[Expectation] = Field(default_factory=list, max_length=32)
     baseline: RouteSample | None = Field(default=None, description="同版对照路线，独立重放标注和沙盒输入")
     writing_scope: Literal["current", "common"] | None = None
 
@@ -124,6 +126,7 @@ class ReplayReport(BaseModel):
     paused_at: int | None = None
     pause: Frame | None = None
     impacts: list[Impact] | None = None
+    verdicts: list[Verdict] | None = None
     writing: WritingFacts | None = None
 
 
@@ -136,9 +139,12 @@ def replay(source: str, revision: str, recording: Recording, offset: int, limit:
     if issue:
         return ReplayReport(revision=revision, state="invalid", error=f"arc_{issue.code}:{issue.line}")
     current = Knowledge(recording.notes)
-    report = _walk(result.scenes, recording, current, offset, limit)
+    checks = RouteAssertions(recording.checks, recording.sandbox or SandboxInput()) if recording.checks else None
+    report = _walk(result.scenes, recording, current, offset, limit, checks)
     if report.state == "invalid" or report.pause:
         return report
+    if checks:
+        report.verdicts = checks.results(report.state == "end")
     common = 0
     if baseline:
         previous = Knowledge(baseline.notes)
@@ -157,16 +163,18 @@ def replay(source: str, revision: str, recording: Recording, offset: int, limit:
     return report
 
 
-def _walk(scenes: list[dict], recording: RouteSample, knowledge: Knowledge, offset: int, limit: int):
+def _walk(scenes: list[dict], recording: RouteSample, knowledge: Knowledge, offset: int, limit: int,
+          checks: RouteAssertions | None = None):
     revision = recording.revision
     try:
-        if recording.sandbox and any(not scene["dia"] for scene in scenes):
+        if (recording.sandbox or checks) and any(not scene["dia"] for scene in scenes):
             return ReplayReport(revision=revision, state="invalid", error="empty_sandbox_scene")
         walker = Walker(scenes)
     except (ValueError, RecursionError):
         return ReplayReport(revision=revision, state="invalid", error="parse_failed")
     report = ReplayReport(revision=revision, state="line")
-    sandbox = Sandbox(recording.sandbox) if recording.sandbox else None
+    inputs = checks.initial if checks else recording.sandbox
+    sandbox = Sandbox(inputs) if inputs else None
     entering = True
     visits = defaultdict(int)
     for step in range(len(recording.steps) + 1):
@@ -198,6 +206,8 @@ def _walk(scenes: list[dict], recording: RouteSample, knowledge: Knowledge, offs
                 entering = walker.node is None or previous != len(walker.entered)
                 if sandbox and frame and entering:
                     sandbox.leave(scene, frame)
+        if checks and frame and frame.status == "ready":
+            checks.observe(step, scene["scene"], node, frame)
         if frame and frame.status != "ready":
             report.paused_at = step
             report.pause = frame

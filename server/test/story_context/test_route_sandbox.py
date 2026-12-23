@@ -3,6 +3,23 @@ from pydantic import ValidationError
 
 from story.arc_replay import Recording, replay
 
+
+def test_route_checks_ignore_pagination_and_detect_changed_dialogue():
+    source = '# 归来\n@meta trigger_event:bell\n@meta effects:{"key":"key","op":"add","value":1}\n[阿蓝]\n门开了\n[旁白]\n天亮了'
+    record = Recording(format="sparkarc.route.v1", revision="a", steps=[None, None],
+                       sandbox={"events": ["bell"]}, checks=[
+                           {"kind": "speaker", "key": "阿蓝"}, {"kind": "ending", "key": "归来"},
+                           {"kind": "contains", "key": "天亮"}, {"kind": "excludes", "key": "秘密"},
+                           {"kind": "events", "key": "bell", "value": 1},
+                           {"kind": "delta", "key": "key", "value": 1},
+                           {"kind": "variable", "key": "key", "value": 1},
+                       ])
+    good = replay(source, "a", record, 1, 1)
+    assert good.verdicts and all(v.passed for v in good.verdicts)
+    changed = replay(source.replace("门开了", "秘密").replace("天亮", "天黑"), "a", record, 1, 1)
+    assert [v.step for v in changed.verdicts if not v.passed] == [1, 0]
+    assert replay(source, "a", record.model_copy(update={"sandbox": None}), 0, 1).verdicts is None
+
 SOURCE = """# 门口
 @meta conditions:{"var":"score","op":">=","value":1}
 @meta trigger_event:bell

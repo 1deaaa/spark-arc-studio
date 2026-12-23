@@ -51,6 +51,34 @@ it('按当前访问试算并定位缺失输入，重填后丢弃旧响应', asyn
   view.unmount();
 });
 
+it('按发生顺序定位首处偏差，初态变化后撤下旧判断', async () => {
+  request.mockReset();
+  const view = mount(RouteSandbox, { props: {
+    revision: 'v', steps: [null], index: 1,
+    cursors: [0, 1].map(index => ({ scene: 0, frames: [{ index }] })),
+  } });
+  const panel = view.getComponent({ name: 'RouteChecks' });
+  const click = async (key: string) => {
+    await panel.findAll('button').find(button => button.text().startsWith('routeChecks.' + key))!.trigger('click');
+    await flushPromises();
+  };
+  for (const text of ['归来', '天亮']) {
+    await panel.get('input').setValue(text);
+    await click('add');
+  }
+  request.mockResolvedValueOnce(Response.json({
+    revision: 'v', state: 'line', stops: [],
+    verdicts: [1, 0].map(step => ({ step, passed: false, actual: false })),
+  }));
+  await click('run');
+  expect(JSON.parse(request.mock.calls[0][1].body).checks).toHaveLength(2);
+  await click('first');
+  expect(view.emitted('seek')).toEqual([[0]]);
+  await view.get('textarea').setValue('{}');
+  expect(panel.text()).not.toContain('routeChecks.first');
+  view.unmount();
+});
+
 it('断点跟随重复访问，单步在出口前停下，事件等待优先于后续断点', async () => {
   request.mockReset();
   const view = mount(RouteSandbox, { props: {

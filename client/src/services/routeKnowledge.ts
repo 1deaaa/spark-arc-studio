@@ -87,7 +87,23 @@ export type SandboxFrame = {
   consumed: number;
 };
 
+export function sandboxInputs(values: string, events: string, played: string) {
+  const lines = (value: string) => value.split('\n').map(item => item.trim()).filter(Boolean);
+  return {
+    variables: JSON.parse(values.trim() || '{}') as unknown,
+    events: lines(events),
+    ...(played.trim() && { played: lines(played) }),
+  };
+}
+
+export type RouteCheck = {
+  kind: 'contains' | 'excludes' | 'ending' | 'speaker' | 'events' | 'variable' | 'delta';
+  key: string;
+  value?: string | number | boolean | null;
+};
+export type RouteVerdict = { passed: boolean; step: number | null; actual: RouteCheck['value'] };
 export type KnowledgePage = {
+  verdicts?: RouteVerdict[] | null;
   writing?: WritingFacts | null;
   impacts?: Impact[] | null;
   revision: string;
@@ -111,7 +127,7 @@ export function noteKey(note: KnowledgeNote) {
 }
 
 export async function requestReplay(project: string, path: string,
-  recording: ReplayRecord & { notes?: KnowledgeNote[]; baseline?: RouteSample; writing_scope?: WritingScope;
+  recording: ReplayRecord & { checks?: RouteCheck[]; notes?: KnowledgeNote[]; baseline?: RouteSample; writing_scope?: WritingScope;
     sandbox?: { variables: unknown; events: string[]; played?: string[] } },
   offset: number, limit: number, signal: AbortSignal): Promise<KnowledgePage> {
   const file = path.split('/').map(encodeURIComponent).join('/');
