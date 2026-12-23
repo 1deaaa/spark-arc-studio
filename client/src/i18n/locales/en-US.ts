@@ -115,6 +115,8 @@ const enUS = {
     remove: 'Remove reference',
   },
   excerpt: {
+    autoplay: 'Auto-play',
+    pause: 'Pause',
     lockLines: 'Lock lines',
     lockHint: 'Line sync skips locked lines. Unlock all and save before free editing, replacing a passage or restoring a version.',
     byLine: 'Sync lines',

@@ -115,6 +115,8 @@ const zhCN = {
     remove: '移除引用',
   },
   excerpt: {
+    autoplay: '连播',
+    pause: '暂停',
     lockLines: '锁定台词',
     lockHint: '已锁定的句子不会被逐句同步覆盖。自由改写、整段换绑或恢复前，请先取消全部锁定并保存。',
     byLine: '逐句同步',

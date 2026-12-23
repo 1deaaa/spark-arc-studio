@@ -115,6 +115,8 @@ const koKR = {
     remove: '참조 제거',
   },
   excerpt: {
+    autoplay: '자동 재생',
+    pause: '일시 정지',
     lockLines: '대사 잠금',
     lockHint: '잠긴 대사는 동기화로 덮어쓰지 않습니다. 자유 편집, 문단 교체나 복원 전에는 모두 잠금 해제하고 저장하세요.',
     byLine: '대사별 동기화',

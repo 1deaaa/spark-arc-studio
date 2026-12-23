@@ -115,6 +115,8 @@ const jaJP = {
     remove: '参照を外す',
   },
   excerpt: {
+    autoplay: '自動再生',
+    pause: '一時停止',
     lockLines: '台詞をロック',
     lockHint: 'ロックした台詞は同期で保護されます。自由編集、段落の差し替え、復元の前にすべて解除して保存してください。',
     byLine: '台詞ごとに同期',

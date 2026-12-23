@@ -1,10 +1,15 @@
 <template>
-  <section class="stage" :data-route="route" :class="{ split: comparing }">
+  <section ref="stage" class="stage" :data-route="route" :class="{ split: comparing }">
     <div v-if="line" class="toolbar">
       <button :aria-label="t('excerpt.replay')" :title="t('excerpt.replay')" @click="go(-1, 0)">
         <RotateCcw :size="16" />
       </button>
       <span v-if="!comparing">{{ route < 0 ? t('excerpt.opening') : letter(route) }}　{{ index + 1 }} / {{ track.length }}</span>
+      <button v-if="!comparing && track.length > 1" class="play" :aria-pressed="playing"
+        :disabled="index + 1 >= track.length" @click="playing = !playing">
+        <Pause v-if="playing" :size="14" /><Play v-else :size="14" />
+        {{ t(playing ? 'excerpt.pause' : 'excerpt.autoplay') }}
+      </button>
       <button v-if="forks.length" class="compare" :aria-pressed="comparing" @click="comparing = !comparing">
         <Columns2 :size="15" /> {{ t(comparing ? 'excerpt.resumePlay' : 'excerpt.compareEndings') }}
       </button>
@@ -44,6 +49,7 @@
       </template>
       <template v-else>
         <div class="dialogue" aria-live="polite" aria-atomic="true">
+          <div v-if="playing" :key="index" class="pace" aria-hidden="true" :style="{ animationDuration: delay + 'ms' }"></div>
           <strong>{{ line.chr === -1 ? t('excerpt.narrator') : line.speaker }}</strong>
           <p :key="route + ':' + index">{{ line.txt }}</p>
         </div>
@@ -62,9 +68,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { ChevronLeft, ChevronRight, Columns2, GitFork, RotateCcw } from '@lucide/vue';
+import { ChevronLeft, ChevronRight, Columns2, GitFork, RotateCcw, Play, Pause } from '@lucide/vue';
 import { indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
 import type { PresentationPayload } from '@/services/presentationService';
 import type { ArcScene } from '@/services/arcParser';
@@ -119,7 +125,34 @@ const art = computed(() => {
 });
 const letter = (i: number) => String.fromCharCode(65 + i);
 
+const stage = ref<HTMLElement>();
+const playing = ref(false);
+// 仅为本地默读预演估算停留时间，不改写演出文件或配音时长。
+const delay = computed(() => {
+  const text = line.value?.txt ?? '';
+  const words = text.match(/[a-zA-Z0-9]+|[^\s]/gu)?.length ?? 0;
+  const breaks = text.match(/[。！？…，、,.!?]/gu)?.length ?? 0;
+  return Math.max(1800, 650 + words * 190 + breaks * 230);
+});
+function pause() { playing.value = false; }
+onMounted(() => {
+  document.addEventListener('visibilitychange', pause);
+  stage.value?.closest('dialog')?.addEventListener('close', pause);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', pause);
+  stage.value?.closest('dialog')?.removeEventListener('close', pause);
+});
+watch([comparing, () => props.scenes], pause);
+watch([playing, index], ([active], _, cleanup) => {
+  if (!active) return;
+  if (!line.value || index.value + 1 >= track.value.length) return pause();
+  const timer = window.setTimeout(() => { index.value++; }, delay.value);
+  cleanup(() => window.clearTimeout(timer));
+});
+
 function go(branch: number, at: number) {
+  pause();
   comparing.value = false;
   route.value = branch;
   index.value = at;
@@ -178,7 +211,12 @@ nav button[aria-pressed=true], .split nav button { border-color: var(--accent); 
 small { margin: 15px 0 6px; color: #c1d6e3; }
 .columns { overflow: auto; text-align: left; }
 .columns button { display: block; width: 100%; font: 16px/1.8 Georgia, 'Songti SC', serif; text-align: left; }
-.dialogue { margin: auto 0; padding: 24px 0 12px; }
+.play { color: var(--tone); }
+.play:disabled { opacity: .45; cursor: default; }
+.pace { position: absolute; inset: 10px 0 auto; height: 2px; background: var(--tone); transform-origin: left;
+  animation: elapsed linear both; }
+@keyframes elapsed { from { transform: scaleX(0); } }
+.dialogue { position: relative; margin: auto 0; padding: 24px 0 12px; }
 strong { color: var(--tone); font-size: 14px; }
 p { font: 21px/1.8 Georgia, 'Songti SC', serif; margin: 8px 0; white-space: pre-wrap; animation: reveal .22s ease-out; }
 .controls { justify-content: center; }
@@ -186,7 +224,7 @@ p { font: 21px/1.8 Georgia, 'Songti SC', serif; margin: 8px 0; white-space: pre-
 .next:hover { background: var(--light); }
 @keyframes trace { from { stroke-dashoffset: 200; } }
 @keyframes reveal { from { opacity: .35; transform: translateY(4px); } }
-@media (prefers-reduced-motion: reduce) { .lit, p, .art img { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pace { display: none; } .lit, p, .art img { animation: none; } }
 @media (max-width: 680px) {
   .stage {
     min-height: 290px; max-height: 62dvh; padding-block: 10px;
