@@ -75,6 +75,10 @@ def preview_links(user_id: str, project: str, *, path: str, offset: int, limit: 
     if not path.lower().endswith(".arc"):
         raise ValueError("场景引用预览仅适用于 ARC 剧本")
     snapshot = read_text_snapshot(target)
+    return summarize_links(path, snapshot, offset, limit)
+
+
+def summarize_links(path, snapshot, offset: int, limit: int) -> LinkPreview:
     titles: dict[str, list[int]] = {}
     links = [(line, kind, name) for line, kind, _, name in _visible_links(snapshot.content)]
     for line, kind, name in links:

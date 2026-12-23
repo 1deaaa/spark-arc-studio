@@ -86,6 +86,7 @@
               <div class="form-item">
                 <label>{{ t('views.production.mobile.sceneName') }}</label>
                 <SceneRename />
+                <ArcObjectReferences />
               </div>
               <div class="form-item">
                 <label>{{ t('views.production.mobile.sceneIntro') }}</label>
@@ -207,6 +208,7 @@
 
 <script setup lang="ts">
 import SceneRename from '@/components/dlg-editor/SceneRename.vue';
+import ArcObjectReferences from '@/components/dlg-editor/ArcObjectReferences.vue';
 import { ref, computed, h, onMounted, onUnmounted, inject, watch, type Ref } from 'vue';
 import { NIcon, NSpin, NButton, NInput, NInputNumber, NSelect, NDrawer, NDrawerContent, NTabs, NTabPane, NSwitch, NDropdown, useMessage, type DropdownOption } from 'naive-ui';
 import { useI18n } from 'vue-i18n';

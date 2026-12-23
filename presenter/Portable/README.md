@@ -17,6 +17,8 @@ python -m commands game check --source ../client/src/examples/fog-harbor/story.a
 
 例如检查器报告 missing_action 时，先看 source_check。若为 verified，打开传给 --source 的文件，跳到 source_line 对应的行（从 1 开始）。动作错误指向 @act 声明，路线问题通常指向台词。没有对白的节点指向说话人标记。遇到同名选项，可在包内查看 source_map.locations[line_index].choices，按选项顺序核对每个 <opt> 标签的行号。
 
+启用稿内引用后，位置记录可附带 refs。scene 是场景标识，choices 按选项顺序对应，actions 和 shows 按声明键查询。未设置的场景或选项为 null，未设置的动作和演出不列出。配合原稿的 unit_id 可用 work objects 查询最新位置。包不携带稿件身份，调用方需保留项目与稿件对应关系。补标识只更新来源映射，运行内容不变时旧存档继续可用。
+
 | source_check | 可以确认什么 |
 |---|---|
 | verified | 用指定原稿重编译后的运行内容、原稿摘要和位置映射都与交付包一致 |

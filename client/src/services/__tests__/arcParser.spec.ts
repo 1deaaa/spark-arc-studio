@@ -3,6 +3,23 @@ import { describe, expect, it } from 'vitest';
 import { parseArc, serializeToArc } from '@/services/arcParser';
 
 describe('ARC 演出提示协议', () => {
+  it('改名与同名选项调序后保留稿内引用', () => {
+    const [scene, action, show, first, last] = ['a', 'b', 'c', 'd', 'e'].map(c => c.repeat(32));
+    const scenes = parseArc([
+      '# 塔', '@ref scene ' + scene, '[旁白]', '雨', '@act sound:rain', '@ref action ' + action,
+      '@show bg:night', '@ref show ' + show, '<choice>',
+      '<opt text="前行">', '@ref option ' + first, '[旁白]', '风', '</opt>',
+      '<opt text="前行">', '@ref option ' + last, '[旁白]', '雪', '</opt>', '</choice>',
+    ].join('\n'));
+    scenes[0].scene = '雪山';
+    scenes[0].dia.find(n => n.opt?.length)!.opt!.reverse();
+    const [saved] = parseArc(serializeToArc(scenes));
+    expect(saved.ref_id).toBe(scene);
+    expect(saved.dia[0].action_refs?.sound).toBe(action);
+    expect(saved.dia[0].show_refs?.bg).toBe(show);
+    expect(saved.dia.flatMap(n => n.opt ?? []).map(o => o.ref_id)).toEqual([last, first]);
+  });
+
   it('解析 @show，忽略旧的 @presentation，并把废弃视觉指令静默丢弃', () => {
     const scenes = parseArc([
       '# 雨夜',

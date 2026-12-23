@@ -22,7 +22,7 @@ from typing import Literal
 from fastmcp import FastMCP
 
 from commands.catalog import (
-    DISCOVER, INSPECT, MANUSCRIPTS, RECUT, PREFLIGHT, PROPOSE, LINKS, REFERENCES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
+    DISCOVER, INSPECT, MANUSCRIPTS, RECUT, PREFLIGHT, PROPOSE, LINKS, OBJECTS, REFERENCES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
 )
 from story.changes import ChangeConflict
 from story.manuscript import RecutPlan
@@ -125,6 +125,13 @@ def list_manuscripts(project_name: str, offset: int = 0, limit: int = 50, unit_i
 def check_publication(project_name: str) -> str:
     """检查全项目已保存的 ARC。先处理 problem 并复查，核对 ignored_visuals。不会发布或执行动作。"""
     return _work_query(PREFLIGHT, project_name)
+
+
+@mcp.tool(name=OBJECTS.mcp_name)
+def list_arc_objects(project_name: str, path: str | None = None, unit_id: str | None = None,
+                     ref_id: str | None = None, offset: int = 0, limit: int = 50) -> str:
+    """只读检查稿内标识。跨改名和排序跟踪对象时同时使用 unit_id 与 ref_id。"""
+    return _work_query(OBJECTS, project_name, path=path, unit_id=unit_id, ref_id=ref_id, offset=offset, limit=limit)
 
 
 @mcp.tool(name=LINKS.mcp_name)

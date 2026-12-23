@@ -89,6 +89,7 @@ def novel_paths(user_id: str, project: str, units: list[str]) -> list[str]:
 
 
 class SceneSummary(BaseModel):
+    ref_id: str | None = None
     scene: str
     lines: int
     options: int
@@ -127,17 +128,13 @@ def _scene_summary(scene: dict) -> SceneSummary:
         for option in node.get("opt", []):
             options += 1
             nodes.extend(option["dia"])
-    return SceneSummary(scene=scene["scene"], lines=lines, options=options, actions=sorted(actions),
+    return SceneSummary(scene=scene["scene"], ref_id=scene.get("ref_id"), lines=lines, options=options, actions=sorted(actions),
                         targets=sorted(targets), backgrounds=sorted(backgrounds))
 
 
-def inspect_manuscript(user_id: str, project: str, *, path: str | None, offset: int, limit: int,
-                       unit_id: str | None = None) -> ManuscriptSummary:
+def read_inventory_source(user_id: str, project: str, path: str | None, unit_id: str | None, *, exact=True):
     from core.text_revision import read_manuscript_snapshot
-    from story.file_naming import parse_story_filename, resolve_manuscript
-    from story.manuscript import chapter_origin
-    from story.presentation_manifest import get_project_background_catalog
-    from story.text_metrics import count_story_body_chars
+    from story.file_naming import resolve_manuscript
 
     if path is None:
         if not unit_id:
@@ -146,8 +143,19 @@ def inspect_manuscript(user_id: str, project: str, *, path: str | None, offset: 
         if not found.items:
             raise LookupError("该稿件已不在当前项目中")
         path = found.items[0].path
-    target = resolve_manuscript(user_id, project, path, exact=True)
+    target = resolve_manuscript(user_id, project, path, exact=exact)
     snapshot, current = read_manuscript_snapshot(user_id, project, target, unit_id=unit_id)
+    return path, target, snapshot, current
+
+
+def inspect_manuscript(user_id: str, project: str, *, path: str | None, offset: int, limit: int,
+                       unit_id: str | None = None) -> ManuscriptSummary:
+    from story.file_naming import parse_story_filename
+    from story.manuscript import chapter_origin
+    from story.presentation_manifest import get_project_background_catalog
+    from story.text_metrics import count_story_body_chars
+
+    path, target, snapshot, current = read_inventory_source(user_id, project, path, unit_id)
     kind = parse_story_filename(Path(target).name)["format"]
     inspection = inspect_arc(snapshot.content) if kind == "arc" else None
     scenes = inspection.scenes if inspection else []

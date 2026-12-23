@@ -35,7 +35,15 @@ class Line(PackageRecord):
     advance: Edge | None = None
 
 
+class ObjectRefs(PackageRecord):
+    scene: str | None
+    choices: list[str | None]
+    actions: dict[str, str]
+    shows: dict[str, str]
+
+
 class SourceLocation(PackageRecord):
+    refs: ObjectRefs | None = Field(default=None, exclude_if=lambda value: value is None)
     line: int = Field(ge=1)
     choices: list[int]
     actions: list[int]
@@ -113,7 +121,10 @@ def compile_package(source: str) -> tuple[GamePackage, PackageReceipt]:
                 line.advance = resume
             resume = Edge(to=len(lines))
             lines.append(line)
+            refs = ObjectRefs(scene=scene.get("ref_id"), choices=[item.get("ref_id") for item in node.get("opt", [])],
+                              actions=node.get("action_refs", {}), shows=node.get("show_refs", {}))
             locations.append(SourceLocation(
+                refs=refs if refs.scene or any(refs.choices) or refs.actions or refs.shows else None,
                 line=node["source_line"],
                 choices=[option["source_line"] for option in node.get("opt", [])],
                 actions=[node["action_lines"][action.name] for action in line.actions],

@@ -73,6 +73,19 @@ python -m commands work links --project 示例 --path 开端.arc --json
 
 每条声明按本稿标题精确匹配。unique 表示名称唯一，ambiguous 表示需人工选择，missing 表示本稿找不到目标。candidate_lines 最多列出前 10 个候选行，完整数量见 local_titles。可用下方跨稿查询查找其他候选。预览不会自动绑定、分配永久编号或重写正文，声明匹配也不保证该行在游戏中可达。
 
+## 把一处剧本内容交给 Agent
+
+在桌面或移动端的场景信息里打开「稿内引用」。先核对已保存剧本的行号、同名跳转和缺失目标。确认补齐后，编辑器会在全稿尚无标识的场景、选项、动作和演出声明下插入 `@ref 类型 标识`。例如选项的标识位于选项开始标签之后。待补数为零时无需再次写入。使用旧编辑器的协作者应先升级，旧版可能拒绝打开或丢弃标识。
+
+点击「复制引用」得到 unit_id 和 ref_id，连同项目名交给 Agent。例如要求它「定位这个选项，核对上下文后给出两版更有悬念的文案，保留原跳转」。
+
+```text
+python -m commands work objects --project 示例 --path 开端.arc --json
+python -m commands work objects --project 示例 --unit-id 稿件标识 --ref-id 对象标识 --json
+```
+
+CLI 和 MCP 的 list_arc_objects 只读。items 给出当前名称、类型和行号。total 与 pending 始终统计整稿。blocked_line 非空时先检查该行。空结果不允许按同名猜测。跨页沿用 next_offset 并核对 revision。复制整份稿件后即使内部标识相同，稿件身份也不同。手动移动声明时一起移动标识，在同一稿件内复制片段时去掉副本的标识行，再从编辑器补齐。引用不改变 @next 的名称匹配规则。
+
 ## 核对场景引用
 
 ```text

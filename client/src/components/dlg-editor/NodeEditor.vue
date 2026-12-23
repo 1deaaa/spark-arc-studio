@@ -19,6 +19,7 @@
           <n-form-item :label="t('nodeEditor.sceneName')">
             <SceneRename />
           </n-form-item>
+          <ArcObjectReferences />
 
           <n-form-item :label="t('nodeEditor.sceneGuide')">
             <n-input
@@ -368,6 +369,7 @@
 
 <script setup lang="ts">
 import SceneRename from './SceneRename.vue';
+import ArcObjectReferences from './ArcObjectReferences.vue';
 import { computed, reactive, ref, watch, onMounted, onBeforeUnmount, type Component } from 'vue';
 import { NCard, NForm, NFormItem, NInput, NInputNumber, NSwitch, NSelect, NButton, NIcon, NDivider, NSpace, NPopconfirm, NEmpty, NCollapse, NCollapseItem, NText, NTooltip } from 'naive-ui';
 import SparkTag from '../share/SparkTag.vue';

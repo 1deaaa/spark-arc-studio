@@ -759,3 +759,74 @@ def test_link_preview_is_local_read_only_and_matches_mcp(api, capsys):
             for item in page["items"] + end["items"] if item["kind"] == "jump"] == [
         (5, "ambiguous", [6, 8]), (7, "missing", []), (9, "unique", [1])]
     assert before == {p.name: p.read_bytes() for p in root.iterdir() if p.is_file()}
+
+
+def test_arc_objects_follow_edits_and_do_not_change_runtime(api, capsys):
+    from pathlib import Path
+
+    from core.auth import get_current_user
+    from core.text_revision import commit_text
+    from core.utils import get_project_path
+    from mcp_server.spark_control.server import list_arc_objects
+    from story.arc_compatibility import inspect_arc
+    from story.arc_parser import serialize_to_arc
+    from story.game_package import compile_package
+    from story.routes_files import files_router
+
+    target = Path(get_project_path("7", "demo")) / "stories" / "塔.arc"
+    original = ('# 塔\n[旁白]\n雨\n@show bg:night\n@act sound:rain\n<choice>\n'
+                '<opt text="前行">\n[旁白]\n风\n</opt>\n<opt text="前行">\n[旁白]\n雪\n</opt>\n</choice>')
+    target.write_bytes(original.replace("\n", "\r\n").encode())
+    before = target.read_bytes()
+    api.app.include_router(files_router)
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    url = "/api/story-objects/demo/塔"
+    page = api.get(url).json()
+    assert page["pending"] == page["total"] == 5 and target.read_bytes() == before
+    body = {key: page[key] for key in ("unit_id", "revision")}
+    response = api.post(url, json=body)
+    assert response.status_code == 200, response.text
+    assert api.post(url, json=body).status_code == 409
+    assert b"\r\n".join(row for row in target.read_bytes().split(b"\r\n") if b"@ref" not in row) == before
+    page = api.get(url).json()
+    assert page["pending"] == 0 and page["unit_id"] == body["unit_id"]
+    scene, show, action, first, last = [item["ref_id"] for item in page["items"]]
+    source = target.read_text(encoding="utf8")
+    assert inspect_arc(source.replace(last, first)).issue
+    package, _ = compile_package(source)
+    assert package.revision == compile_package(original)[0].revision
+    refs = package.source_map.locations[package.entry].refs
+    assert refs.scene == scene
+    assert [loc.refs.choices for loc in package.source_map.locations if loc.choices] == [[first, last]]
+    assert refs.actions == {"sound": action} and refs.shows == {"bg": show}
+    scenes = inspect_arc(source).scenes
+    scenes[0]["scene"] = "雪山"
+    options = next(node["opt"] for node in scenes[0]["dia"] if node.get("opt"))
+    options.reverse()
+    options[0]["optn"] = "回头"
+    commit_text(str(target), serialize_to_arc(scenes), expected=page["revision"])
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def read(owner):
+        current_user_id.set(owner)
+        return json.loads(list_arc_objects("demo", unit_id=page["unit_id"], ref_id=last))
+
+    assert main(["work", "objects", "--project", "demo", "--unit-id", page["unit_id"],
+                 "--ref-id", last, "--json"], transport=httpx.MockTransport(dispatch)) == 0
+    result = json.loads(capsys.readouterr().out)["data"]
+    assert result == contextvars.Context().run(read, "7")
+    assert "error" in contextvars.Context().run(read, "8")
+    assert [item["name"] for item in result["items"]] == ["回头"]
+    assert result["pending"] == 0
+    copy = target.with_name("副本.arc")
+    copy.write_bytes(target.read_bytes())
+    duplicate = api.get("/api/story-objects/demo/副本").json()
+    assert duplicate["unit_id"] != result["unit_id"]
+    assert api.post("/api/story-objects/demo/副本", json={
+        "unit_id": result["unit_id"], "revision": duplicate["revision"],
+    }).status_code == 409
+    latest = {"unit_id": result["unit_id"], "revision": result["revision"]}
+    assert api.post(url, json=latest).json() == {"revision": result["revision"]}

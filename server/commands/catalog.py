@@ -6,6 +6,7 @@ from typing import Literal
 
 from story.adaptation import AdaptationInput, AdaptationReport
 from story.arc_references import LinkPreview, ReferenceInput, ReferencePage
+from story.arc_objects import ObjectPage
 from story.work_search import SearchInput, SearchPage
 from story.work_inventory import Inventory, ManuscriptSummary, PublicationCheck
 from story.workspace_check import WorkspaceCheck
@@ -69,6 +70,11 @@ class LinkInput(InspectInput, InventoryInput):
 class SummaryInput(ManuscriptListInput):
     path: str | None = Field(default=None, min_length=1, max_length=512, description="正文相对路径，可改传 unit_id")
     limit: int = Field(default=50, ge=1, le=200, description="每页场景数，最多 200")
+
+
+class ObjectInput(SummaryInput):
+    limit: int = Field(default=50, ge=1, le=200, description="每页稿内对象数")
+    ref_id: str | None = Field(default=None, pattern="^[0-9a-f]{32}$", description="仅查找指定对象")
 
 
 class ReplayInput(InspectInput, InventoryInput):
@@ -176,6 +182,8 @@ REPLAY = Command("work.replay", "按稿件版本复现 Web 选择与结构跳转
                  example_args=("--path", "正文.arc", "--input", "路线.json"))
 PREFLIGHT = Command("work.preflight", "检查整部 ARC 剧本的发布条件和跨稿跳转", Arguments, True,
                     PublicationCheck, mcp_name="check_publication")
+OBJECTS = Command("work.objects", "定位剧本场景、选项、动作和演出，预览待补标识", ObjectInput, True,
+                  ObjectPage, mcp_name="list_arc_objects", example_args=("--path", "正文.arc"))
 LINKS = Command("work.links", "只读预览单稿场景引用的候选行、同名歧义和丢失跳转", LinkInput, True,
                 LinkPreview, mcp_name="preview_scene_links", example_args=("--path", "正文.arc"))
 REFERENCES = Command("work.references", "查找项目内同名场景和跳转声明", ReferenceInput, True,
@@ -228,5 +236,5 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION, GAME_BUILD, GAME_CHECK,
-    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, PREFLIGHT, LINKS, REFERENCES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
+    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, PREFLIGHT, LINKS, OBJECTS, REFERENCES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

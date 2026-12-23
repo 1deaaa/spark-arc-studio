@@ -7,7 +7,7 @@ ARC Format Parser (Server-side)
 import json
 import math
 import re
-from typing import List, Dict, Any, Optional, Tuple
+from typing import List, Dict, Any, Optional, Tuple, NamedTuple
 
 
 SYSTEM_SPEAKER_ID_TO_NAME = {-1: "旁白", -2: "?"}
@@ -231,6 +231,10 @@ def _parse_scene_block(block_text: str, id_counter: List[int], chr_map: Optional
         'dia': dia
     }
     scene_payload.update(metadata)
+    if first_line is not None:
+        scene_payload["source_line"] = first_line
+    if ref := _leading_ref(block_text[title_match.end():], "scene"):
+        scene_payload["ref_id"] = ref
     
     return scene_payload
 
@@ -288,6 +292,23 @@ def _extract_intro_block(text: str) -> Tuple[str, str]:
 
 
 OPTION_TAG_PATTERN = re.compile(r'<opt\s+text="([^"]+)">')
+REFERENCE_PATTERN = re.compile(r"@ref (scene|option|action|show) ([0-9a-f]{32})")
+
+
+def _leading_ref(tail: str, kind: str) -> str | None:
+    first = tail.strip().partition("\n")[0].strip()
+    match = REFERENCE_PATTERN.fullmatch(first)
+    return match[2] if match and match[1] == kind else None
+
+
+def _write_ref(lines: list[str], kind: str, value: str | None, indent: str = "") -> None:
+    if value:
+        token = f"@ref {kind} {value}"
+        if not REFERENCE_PATTERN.fullmatch(token):
+            raise ValueError("稿内标识格式无效")
+        lines.append(indent + token)
+
+
 SHOW_PATTERN = re.compile(r'^@show\s+(\w+):([^<]+)', re.IGNORECASE)
 ACTION_PATTERN = re.compile(r'^@act\s+(\w+):([^<]+)')
 SCENE_METADATA_PATTERN = re.compile(r'^@meta\s+(\w+)\s*:\s*(.+)$')
@@ -324,6 +345,30 @@ SCENE_METADATA_PARSERS = {
     'conditions': _metadata_json,
     'effects': _metadata_json,
 }
+
+
+class ArcObject(NamedTuple):
+    kind: str
+    name: str
+    line: int | None
+    ref_id: str | None
+
+
+def iter_arc_objects(scenes: list[dict]):
+    """稿内可独立引用的对象。只有显式开启位置追踪时才提供原稿行号。"""
+    def descendants(nodes):
+        for node in nodes:
+            for kind, field in (("action", "act"), ("show", "show")):
+                for name in node.get(field, {}):
+                    yield ArcObject(kind, name, node.get(kind + "_lines", {}).get(name),
+                                    node.get(kind + "_refs", {}).get(name))
+            for option in node.get("opt", []):
+                yield ArcObject("option", option["optn"], option.get("source_line"), option.get("ref_id"))
+                yield from descendants(option["dia"])
+
+    for scene in scenes:
+        yield ArcObject("scene", scene["scene"], scene.get("source_line"), scene.get("ref_id"))
+        yield from descendants(scene["dia"])
 
 
 def iter_arc_declarations(visible: str):
@@ -433,6 +478,9 @@ def _parse_dialogue_content(
             next_target = None
             act_commands = {}
             action_lines = {}
+            show_lines = {}
+            action_refs = {}
+            show_refs = {}
             presentation_commands = {}
             thought = ''
             i += 1
@@ -468,6 +516,8 @@ def _parse_dialogue_content(
                         act_commands[key] = value
                         if first_line is not None:
                             action_lines[key] = first_line + i
+                        if i + 1 < len(lines) and (ref := _leading_ref(lines[i + 1], "action")):
+                            action_refs[key] = ref
                     i += 1
                     continue
 
@@ -479,6 +529,10 @@ def _parse_dialogue_content(
                     if key not in {'img', 'illustration_prompt'} and ',' in value:
                         value = [v.strip() for v in value.split(',')]
                     presentation_commands[key] = value
+                    if first_line is not None:
+                        show_lines[key] = first_line + i
+                    if i + 1 < len(lines) and (ref := _leading_ref(lines[i + 1], "show")):
+                        show_refs[key] = ref
                     i += 1
                     continue
 
@@ -498,6 +552,10 @@ def _parse_dialogue_content(
                     dialogue_lines.append((i, clean_line))
                 i += 1
             
+            attachment = {key: values for key, values in (
+                ("action_lines", action_lines), ("show_lines", show_lines),
+                ("action_refs", action_refs), ("show_refs", show_refs),
+            ) if values}
             if dialogue_lines:
                 for idx, (row, line_text) in enumerate(dialogue_lines):
                     node = {
@@ -512,13 +570,12 @@ def _parse_dialogue_content(
                     id_counter[0] += 1
                     
                     if idx == 0:
+                        node.update(attachment)
                         if presentation_commands:
                             node['presentation'] = presentation_commands
                             node['show'] = presentation_commands
                         if act_commands:
                             node['act'] = act_commands
-                            if action_lines:
-                                node['action_lines'] = action_lines
                         if thought:
                             node['thought'] = thought
                     
@@ -536,6 +593,7 @@ def _parse_dialogue_content(
                 }
                 if first_line is not None:
                     node['source_line'] = first_line + speaker_line
+                node.update(attachment)
                 if speaker:
                     node['speaker'] = speaker
                 id_counter[0] += 1
@@ -544,8 +602,6 @@ def _parse_dialogue_content(
                     node['show'] = presentation_commands
                 if act_commands:
                     node['act'] = act_commands
-                    if action_lines:
-                        node['action_lines'] = action_lines
                 if next_target:
                     node['next'] = next_target
                 if thought:
@@ -633,6 +689,8 @@ def _parse_choice_block(
         opt_line = first_line + opt['line_offset'] if first_line else None
         if opt_line is not None:
             option_node['source_line'] = opt_line
+        if ref := _leading_ref(opt['content'], "option"):
+            option_node["ref_id"] = ref
         inner_dialogues = _parse_dialogue_content(opt['content'], id_counter, chr_map=chr_map,
                                                   first_line=opt_line + opt['tag_lines'] if opt_line else None)
         
@@ -714,6 +772,7 @@ def serialize_to_arc(scenes: List[Dict[str, Any]], chr_map: Dict[int, str] = Non
     for scene in scenes:
         # 场景标题
         lines.append(f"# {scene.get('scene', 'Untitled')}")
+        _write_ref(lines, "scene", scene.get("ref_id"))
         if scene.get("guide"):
             lines.append(f"@guide {scene['guide']}")
         
@@ -786,12 +845,14 @@ def _serialize_dialogues(dialogues: List[Dict[str, Any]], chr_map: Dict[int, str
             for key, value in show_payload.items():
                 if value in (None, ''):
                     continue
+                ref = d.get("show_refs", {}).get(key)
                 if key == 'illustration_prompt':
                     key = 'img'
                 elif key == 'illustration_pending':
                     key = 'pending'
                 val_str = ','.join(value) if isinstance(value, list) else value
                 lines.append(f"{indent_str}@show {key}:{val_str}")
+                _write_ref(lines, "show", ref, indent_str)
 
         # @next
         if d.get('next'):
@@ -804,6 +865,7 @@ def _serialize_dialogues(dialogues: List[Dict[str, Any]], chr_map: Dict[int, str
                     continue
                 val_str = ','.join(value) if isinstance(value, list) else value
                 lines.append(f"{indent_str}@act {key}:{val_str}")
+                _write_ref(lines, "action", d.get("action_refs", {}).get(key), indent_str)
         
         lines.append('')
         
@@ -812,6 +874,7 @@ def _serialize_dialogues(dialogues: List[Dict[str, Any]], chr_map: Dict[int, str
             lines.append(f"{indent_str}<choice>")
             for opt in d['opt']:
                 lines.append(f"{indent_str}  <opt text=\"{opt.get('optn', '')}\">")
+                _write_ref(lines, "option", opt.get("ref_id"), indent_str + "    ")
                 if opt.get('dia'):
                     opt_lines = _serialize_dialogues(opt['dia'], chr_map, indent + 2)
                     lines.extend(opt_lines)

@@ -7,7 +7,8 @@ from typing import Literal
 from pydantic import BaseModel
 
 from story.arc_parser import (
-    OPTION_TAG_PATTERN, SCENE_METADATA_PARSERS, SCENE_METADATA_PATTERN, iter_arc_declarations, parse_arc,
+    OPTION_TAG_PATTERN, REFERENCE_PATTERN, SCENE_METADATA_PARSERS, SCENE_METADATA_PATTERN,
+    iter_arc_declarations, iter_arc_objects, parse_arc,
 )
 from story.conception import InvalidConception, strip_conception_blocks
 
@@ -134,8 +135,16 @@ def inspect_arc(source: str, *, allowed_metadata: frozenset[str] | None = None,
     if malformed:
         return ArcInspection(scenes, malformed, "构思标签没有正确配对")
 
+    objects = Counter((item.kind, item.ref_id) for item in iter_arc_objects(scenes) if item.ref_id)
+    seen = set()
     for line, raw in enumerate(visible.split("\n"), 1):
         token = raw.strip()
+        if token.startswith("@ref"):
+            match = REFERENCE_PATTERN.fullmatch(token)
+            if not match or match[2] in seen or objects[match.groups()] != 1:
+                return ArcInspection(scenes, ArcIssue(line=line, code="invalid"), "稿内标识格式、位置或唯一性无效")
+            seen.add(match[2])
+            continue
         if token.startswith("@"):
             code = _directive(token)
             if not code and allowed_metadata is not None:
@@ -145,6 +154,8 @@ def inspect_arc(source: str, *, allowed_metadata: frozenset[str] | None = None,
             if code:
                 return ArcInspection(scenes, ArcIssue(line=line, code=code), "含不支持的指令或场景元数据")
 
+    if len(seen) != sum(objects.values()):
+        return ArcInspection(scenes, ArcIssue(line=1, code="invalid"), "稿内标识必须独占一行")
     if issue := _branch_issue(visible, scenes):
         return ArcInspection(scenes, issue, "标签无法完整保留，请检查扩展、选项文本、分支层级和配对")
 

@@ -1,5 +1,37 @@
 import { fetchWithAuth } from './apiClient';
 
+export type ObjectPage = {
+  unit_id: string | null;
+  revision: string;
+  total: number;
+  pending: number;
+  ambiguous_jumps: number;
+  missing_jumps: number;
+  blocked_line: number | null;
+  items: { kind: 'scene' | 'option' | 'action' | 'show'; name: string; line: number; ref_id: string | null }[];
+  next_offset: number | null;
+};
+
+type Story = { projectName: string; filePath: string };
+
+function objectUrl(story: Story) {
+  return '/api/story-objects/' + [story.projectName, ...story.filePath.split('/')].map(encodeURIComponent).join('/');
+}
+
+export async function previewObjects(story: Story, offset: number): Promise<ObjectPage> {
+  const response = await fetchWithAuth(objectUrl(story) + '?offset=' + offset);
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}
+
+export async function enableObjects(story: Story, unit_id: string, revision: string): Promise<{ revision: string }> {
+  const response = await fetchWithAuth(objectUrl(story), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ unit_id, revision }),
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}
+
 export type ReferencePage = {
   items: {
     path: string;

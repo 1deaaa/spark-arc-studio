@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional, Any
 import os
 import json
@@ -22,6 +22,7 @@ from story.change_impact import preserve_dialogue_layout
 from story.rename_service import RenameRequest, folder_revision, rename_story
 from story.rename_recovery import RecoveryConflict, pending_rename, recover_rename
 from story.arc_references import ReferenceInput, ReferencePage, scene_references
+from story.arc_objects import enable_objects, preview_objects
 from story.work_search import SearchInput, SearchPage, search_manuscripts
 from story.arc_replay import Recording, ReplayReport, replay_manuscript
 from story.arc_compatibility import first_arc_issue
@@ -244,6 +245,35 @@ def saved_references(project_name: str, data: ReferenceInput, user: dict = Depen
         return JSONResponse(status_code=400, content={"error": "请检查场景名和项目名称"})
 
 
+class EnableReferences(BaseModel, extra="forbid"):
+    unit_id: str = Field(pattern="^[a-f0-9]{64}$")
+    revision: str = Field(pattern="^[a-f0-9]{64}$")
+
+
+@files_router.get("/api/story-objects/{project_name}/{path:path}")
+def story_objects(project_name: str, path: str, offset: int = Query(0, ge=0), user: dict = Depends(get_current_user)):
+    try:
+        return preview_objects(str(user["user_id"]), project_name, path=path, unit_id=None,
+                               offset=offset, limit=50, exact=False)
+    except (ValueError, LookupError, OSError):
+        return JSONResponse(status_code=400, content={"error": "objects_unavailable"})
+
+
+@files_router.post("/api/story-objects/{project_name}/{path:path}")
+def add_story_objects(project_name: str, path: str, data: EnableReferences, user: dict = Depends(get_current_user)):
+    try:
+        owner = str(user["user_id"])
+        if blocked := _recovery_required(get_project_stories_path(owner, project_name)):
+            return blocked
+        return {"revision": enable_objects(owner, project_name, path, data.unit_id, data.revision)}
+    except (RevisionConflict, LookupError):
+        return JSONResponse(status_code=409, content={"error": "objects_stale"})
+    except ValueError:
+        return JSONResponse(status_code=422, content={"error": "objects_invalid"})
+    except OSError:
+        return JSONResponse(status_code=500, content={"error": "objects_unsaved"})
+
+
 @files_router.post("/api/story-search/{project_name}", response_model=SearchPage)
 def search_story(project_name: str, data: SearchInput, user: dict = Depends(get_current_user)):
     try:
@@ -386,6 +416,11 @@ async def save_story(data: StoryData, user: dict = Depends(get_current_user)):
                 })
             if data.preserveDialogueLayout and expected and isinstance(story_data, str):
                 content = preserve_dialogue_layout(source, content)
+        if file_ext == ".arc" and "@ref" in content and (issue := first_arc_issue(content)):
+            return JSONResponse(status_code=422, content={
+                "success": False, "code": "arc_invalid", "edit_issue": issue.model_dump(),
+                "message": f"请检查第 {issue.line} 行的剧本结构和标识，原稿未修改",
+            })
         saved = commit_text(file_path, content, expected=expected)
         result = {"success": True, "message": "保存成功", "revision": saved.revision}
         if content != submitted:

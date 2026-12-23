@@ -26,6 +26,8 @@ export type PresentationCue = {
 export type ArcSpeaker = number | string;
 
 export type ArcDialogueNode = {
+  action_refs?: Record<string, string>;
+  show_refs?: Record<string, string>;
   id: number;
   chr: ArcSpeaker;
   speaker?: string;
@@ -46,12 +48,14 @@ export type SceneEffectItem = {
 };
 
 export type ArcOptionNode = {
+  ref_id?: string;
   optn: string;
   dia: ArcDialogueNode[];
   __oid: string;
 };
 
 export type ArcScene = {
+  ref_id?: string;
   scene: string;
   guide: string;
   intro: string;
@@ -67,6 +71,17 @@ export type ArcScene = {
   dia: ArcDialogueNode[];
   [key: string]: unknown;
 };
+
+type RefKind = 'scene' | 'option' | 'action' | 'show';
+
+function leadingRef(tail: string, kind: RefKind) {
+  const match = tail.trimStart().match(/^@ref (scene|option|action|show) ([0-9a-f]{32})[ \t\r]*(?:\n|$)/);
+  return match?.[1] === kind ? match[2] : undefined;
+}
+
+function writeRef(lines: string[], kind: RefKind, id?: string, indent = '') {
+  if (id) lines.push(`${indent}@ref ${kind} ${id}`);
+}
 
 type ParserState = {
   idCounter: number;
@@ -143,6 +158,7 @@ export function parseArc(arcText: string, chrMap: Record<string | number, string
 
 function isPlaceholderScene(scene: ArcScene | null | undefined) {
   if (!scene) return true;
+  if (scene.ref_id) return false;
   const guide = (scene.guide || '').toString().trim();
   const intro = (scene.intro || '').toString().trim();
   const thought = (scene.thought || '').toString().trim();
@@ -232,6 +248,7 @@ function parseSceneBlock(blockText: string, state: ParserState, chrMap: Record<s
   if (!titleMatch) return null;
   
   const sceneName = titleMatch[1].trim();
+  const ref = leadingRef(blockText.slice((titleMatch.index ?? 0) + titleMatch[0].length), 'scene');
   
   // 提取 @guide
   const guideMatch = blockText.match(/^@guide\s+(.+)$/m);
@@ -256,6 +273,7 @@ function parseSceneBlock(blockText: string, state: ParserState, chrMap: Record<s
 
   return {
     scene: sceneName,
+    ...(ref ? { ref_id: ref } : {}),
     guide: guide,
     intro: intro || '',
     thought: thought || '',
@@ -415,6 +433,7 @@ function parseDialogueContent(
       const dialogueLines: string[] = [];
       let nextTarget: string | null = null;
       let actCommands: Record<string, ActValue> = {};
+      const refs: Pick<ArcDialogueNode, 'action_refs' | 'show_refs'> = {};
       let presentationCommands: PresentationCue = {};
       let thought = '';
       i++;
@@ -451,6 +470,8 @@ function parseDialogueContent(
           }
           if (!['bg', 'sprite'].includes(key.toLowerCase())) {
             actCommands[key] = value;
+            const ref = leadingRef(lines[i + 1] ?? '', 'action');
+            if (ref) (refs.action_refs ??= {})[key] = ref;
           }
           i++;
           continue;
@@ -465,6 +486,8 @@ function parseDialogueContent(
             value = value.split(',').map(v => v.trim());
           }
           presentationCommands[key] = value;
+          const ref = leadingRef(lines[i + 1] ?? '', 'show');
+          if (ref) (refs.show_refs ??= {})[key] = ref;
           i++;
           continue;
         }
@@ -499,6 +522,7 @@ function parseDialogueContent(
           };
           
           if (index === 0) {
+            Object.assign(node, refs);
             if (Object.keys(presentationCommands).length > 0) node.presentation = presentationCommands;
             if (Object.keys(actCommands).length > 0) node.act = actCommands;
             if (thought) node.thought = thought;
@@ -520,7 +544,8 @@ function parseDialogueContent(
           id: state.idCounter++,
           chr,
           speaker,
-          txt: ''
+          txt: '',
+          ...refs
         };
         if (Object.keys(presentationCommands).length > 0) node.presentation = presentationCommands;
         if (Object.keys(actCommands).length > 0) node.act = actCommands;
@@ -608,7 +633,9 @@ function parseChoiceBlock(
   
   let optSeq = 1;
   for (const opt of optBlocks) {
+    const ref = leadingRef(opt.content, 'option');
     const optionNode: ArcOptionNode = {
+      ...(ref ? { ref_id: ref } : {}),
       optn: opt.text,
       dia: [],
       __oid: `oid-${state.idCounter}-${optSeq++}` // 分配稳定 ID
@@ -700,6 +727,7 @@ export function serializeToArc(scenes: ArcScene[], chrMap: Record<string | numbe
   for (const scene of scenes) {
     // 场景标题
     lines.push(`# ${scene.scene}`);
+    writeRef(lines, 'scene', scene.ref_id);
     
     // @guide
     if (scene.guide) {
@@ -782,10 +810,12 @@ function serializeDialogues(dialogues: ArcDialogueNode[], chrMap: Record<string 
     if (showPayload && Object.keys(showPayload).length > 0) {
       for (let [key, value] of Object.entries(showPayload)) {
         if (value === undefined || value === null || value === '') continue;
+        const ref = d.show_refs?.[key];
         if (key === 'illustration_prompt') key = 'img';
         if (key === 'illustration_pending') key = 'pending';
         const valStr = Array.isArray(value) ? value.join(',') : value;
         lines.push(`${indentStr}@show ${key}:${valStr}`);
+        writeRef(lines, 'show', ref, indentStr);
       }
     }
 
@@ -800,6 +830,7 @@ function serializeDialogues(dialogues: ArcDialogueNode[], chrMap: Record<string 
         if (['bg', 'sprite'].includes(key.toLowerCase())) continue;
         const valStr = Array.isArray(value) ? value.join(',') : value;
         lines.push(`${indentStr}@act ${key}:${valStr}`);
+        writeRef(lines, 'action', d.action_refs?.[key], indentStr);
       }
     }
 
@@ -810,6 +841,7 @@ function serializeDialogues(dialogues: ArcDialogueNode[], chrMap: Record<string 
       lines.push(`${indentStr}<choice>`);
       for (const opt of d.opt) {
         lines.push(`${indentStr}  <opt text="${opt.optn}">`);
+        writeRef(lines, 'option', opt.ref_id, indentStr + '    ');
         if (opt.dia && opt.dia.length > 0) {
           const optLines = serializeDialogues(opt.dia, chrMap, indent + 2);
           lines.push(...optLines);
