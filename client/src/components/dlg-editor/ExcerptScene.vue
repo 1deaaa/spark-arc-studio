@@ -12,7 +12,7 @@
       <h2 id="excerpt-title">{{ t(review ? 'excerpt.compare' : library ? 'excerpt.library' : 'excerpt.title') }}</h2>
       <button :disabled="busy" @click="dialog?.close()">{{ t('excerpt.back') }} ×</button>
     </header>
-    <ExcerptReview v-if="review" :item="review" :anchor="candidate" :busy="busy" :status="status"
+    <ExcerptReview v-if="review" :item="review" :payload="payload" :anchor="candidate" :busy="busy" :status="status"
       @cancel="cancelReview" @apply="applyReview" />
     <section v-else-if="library" class="library">
       <p v-if="candidate && library.length">{{ t('excerpt.pick') }}</p>
@@ -23,7 +23,7 @@
       </button>
     </section>
     <div v-else class="spread">
-      <ExcerptStage :key="source" :scenes="draft?.scenes" />
+      <ExcerptStage ref="stage" :key="source" :payload="payload" :scenes="draft?.scenes" @focus-line="currentLine = $event" />
       <section class="script">
         <small v-if="saved">{{ saved.hit.display_path }} · {{ saved.hit.line }} · v{{ saved.version }}
           <b v-if="saved.hit.display_path !== scene.currentFilePath || currentRevision !== saved.hit.revision">
@@ -51,7 +51,9 @@
         </details>
         <details><summary>{{ t('excerpt.source') }}</summary><blockquote>{{ source }}</blockquote></details>
         <label>{{ t('excerpt.speaker') }}<input v-model="speaker" :placeholder="t('excerpt.narrator')" /></label>
-        <label>{{ t('excerpt.dialogue') }}<textarea v-model="text" rows="3" :readonly="lockText" /></label>
+        <label>{{ t('excerpt.dialogue') }}<textarea :value="text" rows="3" :readonly="lockText" @input="rewrite(($event.target as HTMLTextAreaElement).value)" /></label>
+        <ExcerptShots ref="trackEditor" @upload="upload" :current="currentLine" :rows="rows" :shots="shots" :payload="payload" :error="assetError"
+          :busy="busy" @change="shots = $event" @seek="stage?.showLine($event)" />
         <details v-if="rows.length" class="locks">
           <summary>{{ t('excerpt.lockLines') }} · {{ locked.length }}</summary>
           <label v-for="row in rows" :key="row.id" class="toggle">
@@ -86,7 +88,9 @@
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Clapperboard } from '@lucide/vue';
-import { compileExcerpt, type ExcerptBranch } from '@/services/excerptScene';
+import ExcerptShots from './ExcerptShots.vue';
+import { fetchPresentationManifest, uploadPresentationBackground, type PresentationPayload } from '@/services/presentationService';
+import { compileExcerpt, excerptRows, type ExcerptShot, type ExcerptBranch } from '@/services/excerptScene';
 import ExcerptStage from './ExcerptStage.vue';
 import { downloadBlob } from '@/utils/downloadBlob';
 
@@ -124,9 +128,68 @@ let controller: AbortController | undefined;
 const baseline = ref('');
 let sourceRevision = '';
 const locked = ref<number[]>([]);
-const rows = computed(() => text.value.split(/\r?\n/).flatMap((line, id) => line.trim() ? [{ id, text: line }] : []));
+const rows = computed(() => excerptRows(text.value));
+const stage = ref<InstanceType<typeof ExcerptStage>>();
+const currentLine = ref(0);
+const trackEditor = ref<InstanceType<typeof ExcerptShots>>();
+const shots = ref<ExcerptShot[]>([]);
+const payload = ref<PresentationPayload>();
+const assetError = ref(false);
+let serial = 0;
+
+async function refreshAssets() {
+  const id = ++serial;
+  const project = projects.currentProject;
+  assetError.value = false;
+  if (!project) return;
+  try {
+    const data = await fetchPresentationManifest(project);
+    if (id === serial) payload.value = data;
+  } catch {
+    if (id === serial) assetError.value = true;
+  }
+}
+watch(() => projects.currentProject, () => {
+  serial++;
+  payload.value = undefined;
+});
+
+async function upload(file: File, row: number) {
+  const project = projects.currentProject;
+  if (!project || busy.value) return;
+  const editor = trackEditor.value;
+  const before = text.value;
+  busy.value = true;
+  status.value = '';
+  try {
+    const result = await uploadPresentationBackground(project, file, file.name, true);
+    if (!result.asset?.id) throw new Error();
+    if (projects.currentProject !== project) return;
+    bus.emit('presentation-manifest-updated', { projectName: project, manifest: result.manifest });
+    await refreshAssets();
+    if (projects.currentProject !== project) return;
+    if (editor && editor === trackEditor.value && before === text.value && rows.value[currentLine.value]?.id === row) {
+      editor.setBackground(result.asset.id);
+      status.value = 'shots.added';
+    } else status.value = 'shots.library';
+  } catch {
+    if (projects.currentProject === project) status.value = 'nodeEditor.presentation.uploadFailed';
+  } finally {
+    busy.value = false;
+  }
+}
+
+function rewrite(next: string) {
+  if (next === text.value) return;
+  // 自由输入可能拆句或重排，只保留素材，不根据行号自动换绑。
+  if (shots.value.some(shot => shot.line != null)) {
+    shots.value = shots.value.map(shot => ({ ...shot, line: null }));
+  }
+  text.value = next;
+}
 const lockText = computed(() => !!locked.value.length || !!saved.value?.locked_lines?.length);
 const script = computed(() => ({
+  shots: shots.value,
   locked_lines: [...locked.value].sort((a, b) => a - b),
   speaker: speaker.value, text: text.value, fork: fork.value, branches: branches.value,
 }));
@@ -138,6 +201,7 @@ function mayReplace() {
 }
 
 function present() {
+  void refreshAssets();
   if (dialog.value) dialog.value.scrollTop = 0;
   top = props.frame?.scrollTop ?? 0;
   currentRevision.value = scene.savedStoryRevision();
@@ -228,6 +292,7 @@ function load(item: SavedExcerpt) {
   source.value = item.hit.matched;
   text.value = item.text;
   speaker.value = item.speaker;
+  shots.value = (item.shots ?? []).map(shot => ({ ...shot }));
   locked.value = [...(item.locked_lines ?? [])];
   fork.value = item.fork;
   branches.value = item.branches.map(b => ({ ...b }));
@@ -304,6 +369,7 @@ function open() {
     status.value = '';
     source.value = text.value = selection.value;
     speaker.value = '';
+    shots.value = [];
     locked.value = [];
     fork.value = false;
     branches.value = [
@@ -350,7 +416,7 @@ const reference = computed(() => saved.value && !links.value.length ? passageRef
 const attachSource = ref(false);
 watch(reference, () => { attachSource.value = false; });
 const draft = computed(() => compileExcerpt(t('excerpt.scene'), speaker.value, text.value, fork.value ? branches.value : [],
-  attachSource.value ? reference.value ?? undefined : undefined));
+  attachSource.value ? reference.value ?? undefined : undefined, shots.value));
 function download() {
   if (draft.value) downloadBlob(new Blob([draft.value.arc], { type: 'text/plain;charset=utf-8' }), 'excerpt.arc');
 }

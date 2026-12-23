@@ -1,5 +1,13 @@
 import type { PresentationAsset } from '@/services/presentationService';
 
+export function presentationAssetUrl(asset: PresentationAsset | undefined, base?: string) {
+  if (!asset) return '';
+  if (asset.url) return asset.url;
+  if (!asset.path || !base) return '';
+  const path = asset.path.replace(/\\/g, '/').split('/').filter(Boolean).map(encodeURIComponent).join('/');
+  return base.replace(/\/+$/, '') + '/' + path;
+}
+
 /** 清单键和旧版 ID 都可定位。存在多条匹配时保留冲突，避免按排列顺序选错素材。 */
 export function indexPresentationAssets(assets: Record<string, PresentationAsset>) {
   const index = new Map<string, PresentationAsset | null>();

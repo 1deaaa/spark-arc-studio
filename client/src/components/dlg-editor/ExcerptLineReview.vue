@@ -1,6 +1,6 @@
 <template>
   <div class="layout">
-    <ExcerptStage ref="stage" :scenes="preview?.scenes" />
+    <ExcerptStage ref="stage" :payload="payload" :scenes="preview?.scenes" />
     <div class="panel">
       <p>{{ t('excerpt.pairHint') }}</p>
       <h3>{{ t('excerpt.selected') }}</h3>
@@ -19,6 +19,7 @@
             <template v-if="assignments.has(row.id)">
               <del>{{ row.text }}</del>
               <ins>{{ lines[assignments.get(row.id)!] }}</ins>
+              <small v-if="item.shots?.some(shot => shot.line === row.id)">{{ t('shots.review') }}</small>
             </template>
             <template v-else>{{ row.text }}</template>
           </div>
@@ -43,10 +44,11 @@ import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { LockKeyhole, Undo2 } from '@lucide/vue';
 import type { Anchor, Review, SavedExcerpt } from '@/services/excerptDrafts';
-import { compileExcerpt } from '@/services/excerptScene';
+import type { PresentationPayload } from '@/services/presentationService';
+import { compileExcerpt, excerptRows } from '@/services/excerptScene';
 import ExcerptStage from './ExcerptStage.vue';
 
-const props = defineProps<{ item: SavedExcerpt; anchor: Anchor; busy: boolean }>();
+const props = defineProps<{ item: SavedExcerpt; payload?: PresentationPayload; anchor: Anchor; busy: boolean }>();
 const emit = defineEmits<{ apply: [request: Review] }>();
 const { t } = useI18n();
 const stage = ref<InstanceType<typeof ExcerptStage>>();
@@ -54,9 +56,8 @@ const selected = ref<number>();
 const assignments = ref(new Map<number, number>());
 const lines = computed(() => props.anchor.matched.split(/\r?\n/));
 const original = computed(() => props.item.text.split(/\r?\n/));
-const rows = (items: string[]) => items.flatMap((text, id) => text.trim() ? [{ id, text }] : []);
-const sources = computed(() => rows(lines.value));
-const targets = computed(() => rows(original.value));
+const sources = computed(() => excerptRows(props.anchor.matched));
+const targets = computed(() => excerptRows(props.item.text));
 const result = computed(() => original.value.map((text, id) => {
   const source = assignments.value.get(id);
   return source == null ? text : lines.value[source];
@@ -64,7 +65,7 @@ const result = computed(() => original.value.map((text, id) => {
 const valid = computed(() => assignments.value.size <= 64 && Array.from(result.value).length <= 8192 &&
   new Set([...Object.keys(props.item.line_sources ?? {}).map(Number), ...assignments.value.keys()]).size <= 128);
 const preview = computed(() => valid.value && compileExcerpt(t('excerpt.scene'), props.item.speaker,
-  result.value, props.item.fork ? props.item.branches : []) || null);
+  result.value, props.item.fork ? props.item.branches : [], undefined, props.item.shots) || null);
 
 async function assign(target: number, at: number) {
   if (selected.value == null) return;

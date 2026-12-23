@@ -1,5 +1,14 @@
 import { parseArc, serializeToArc, type ArcDialogueNode } from './arcParser';
+import { updateCues } from './dialogueCues';
 import type { PassageReference } from './novelSearch';
+
+export const shotTracks = { bg: 'background', sprite: 'character_sprite', illustration: 'scene_illustration' } as const;
+export type ShotKey = keyof typeof shotTracks;
+export type ExcerptShot = { line: number | null; caption: string } & Partial<Record<ShotKey, string | null>>;
+
+export function excerptRows(text: string) {
+  return text.split(/\r?\n/).flatMap((line, id) => line.trim() ? [{ id, text: line }] : []);
+}
 
 export interface ExcerptBranch {
   label: string;
@@ -8,7 +17,7 @@ export interface ExcerptBranch {
 
 // 选段与结局均按段落落成台词。预览与下载共用同一次 ARC 往返结果。
 export function compileExcerpt(title: string, speaker: string, text: string, branches: ExcerptBranch[],
-  passage?: PassageReference) {
+  passage?: PassageReference, shots: ExcerptShot[] = []) {
   const name = speaker.trim() || '旁白';
   const labels = branches.map(b => b.label.trim());
   if (!text.trim() || labels.includes('') || branches.some(b => !b.outcome.trim())) return null;
@@ -16,10 +25,16 @@ export function compileExcerpt(title: string, speaker: string, text: string, bra
   if (/[\[\]\r\n]/.test(name)) return null;
 
   let id = 0;
-  const lines = (value: string, who: string): ArcDialogueNode[] =>
-    value.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
-      .map(txt => ({ id: id++, txt, chr: who, speaker: who }));
-  const dia = lines(text, name);
+  const lines = (value: string, who: string, cues?: Map<number, ExcerptShot>): ArcDialogueNode[] =>
+    excerptRows(value).map(row => {
+      const node = { id: id++, txt: row.text.trim(), chr: who, speaker: who };
+      const shot = cues?.get(row.id);
+      if (!shot) return node;
+      const { bg, sprite, illustration } = shot;
+      return { ...node, ...updateCues(node, { bg, sprite, illustration }) };
+    });
+  const bound = new Map(shots.flatMap(shot => shot.line == null ? [] : [[shot.line, shot] as const]));
+  const dia = lines(text, name, bound);
   if (branches.length) {
     dia[dia.length - 1].opt = branches.map((branch, index) => ({
       __oid: `excerpt-${index}`, optn: labels[index], dia: lines(branch.outcome, '旁白'),
@@ -32,7 +47,8 @@ export function compileExcerpt(title: string, speaker: string, text: string, bra
     expected.length === actual.length && expected.every((line, index) => {
       const node = actual[index];
       const options = node.opt ?? [];
-      return node.txt === line.txt && node.speaker === line.speaker &&
+      return JSON.stringify(node.presentation) === JSON.stringify(line.presentation) &&
+        node.txt === line.txt && node.speaker === line.speaker &&
         options.length === (line.opt?.length ?? 0) &&
         options.every((option, i) => {
           const source = line.opt?.[i];

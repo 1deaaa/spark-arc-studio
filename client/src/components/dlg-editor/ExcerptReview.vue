@@ -6,7 +6,7 @@
       <button v-if="partial" :disabled="busy" @click="emit('cancel')">{{ t('excerpt.cancel') }}</button>
     </div>
     <p v-if="status" role="alert">{{ t(status) }}</p>
-    <ExcerptLineReview v-if="anchor" v-show="partial" :item="item" :anchor="anchor" :busy="busy" @apply="emit('apply', $event)" />
+    <ExcerptLineReview v-if="anchor" v-show="partial" :item="item" :anchor="anchor" :payload="payload" :busy="busy" @apply="emit('apply', $event)" />
     <template v-if="!partial">
       <div class="compare">
         <article>
@@ -46,10 +46,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import type { PresentationPayload } from '@/services/presentationService';
 import ExcerptLineReview from './ExcerptLineReview.vue';
 import type { Anchor, Review, SavedExcerpt } from '@/services/excerptDrafts';
 
-const props = defineProps<{ item: SavedExcerpt; anchor?: Anchor; busy: boolean; status: string }>();
+const props = defineProps<{ item: SavedExcerpt; payload?: PresentationPayload; anchor?: Anchor; busy: boolean; status: string }>();
 const emit = defineEmits<{ cancel: []; apply: [request: Review] }>();
 const { t } = useI18n();
 const result = ref(props.anchor ? props.item.text : props.item.previous?.text ?? '');

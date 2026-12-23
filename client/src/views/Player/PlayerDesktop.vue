@@ -189,7 +189,7 @@ import ZhOnlyTag from '@/components/player/shared/ZhOnlyTag.vue';
 import BookNavButton from '@/components/player/shared/BookNavButton.vue';
 import type { NavItem } from '@/components/player/shared/SceneNavPanel.vue';
 import { addVisitedIndex, filterItemsByVisited, normalizeVisitedIndexes } from '@/utils/playerProgress';
-import { indexPresentationAssets, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
+import { indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
 import { ensureAppFontReadyForText, warmupAppFontInBackground } from '@/utils/fontWarmup';
 import { SPARKARC_GITHUB_URL } from '@/config';
 
@@ -375,15 +375,6 @@ const presentationBackgroundImageStyle = computed<Record<string, string>>(() => 
   return { backgroundImage: `url("${activeStageImageUrl.value.replace(/"/g, '\\"')}")` };
 });
 
-function encodeAssetPath(path: string): string {
-  return String(path || '')
-    .replace(/\\/g, '/')
-    .split('/')
-    .filter(Boolean)
-    .map(part => encodeURIComponent(part))
-    .join('/');
-}
-
 function getManifestAssets(manifest: PresentationManifest | null): Record<string, PresentationAsset> {
   const assets = manifest?.assets;
   return assets && typeof assets === 'object' && !Array.isArray(assets) ? assets : {};
@@ -392,10 +383,7 @@ function getManifestAssets(manifest: PresentationManifest | null): Record<string
 const resolveAsset = computed(() => indexPresentationAssets(getManifestAssets(presentationManifest.value)));
 
 function resolvePresentationAssetUrl(asset: PresentationAsset | undefined): string {
-  if (!asset) return '';
-  if (asset.url) return asset.url;
-  if (!asset.path || !presentationAssetBaseUrl.value) return '';
-  return `${presentationAssetBaseUrl.value.replace(/\/+$/, '')}/${encodeAssetPath(asset.path)}`;
+  return presentationAssetUrl(asset, presentationAssetBaseUrl.value);
 }
 
 function isCssColorValue(value: string): boolean {

@@ -31,3 +31,16 @@ describe('选段改编', () => {
     expect(compileExcerpt('雨', '', '下雨了。', [{ label: '"', outcome: '雨停' }])).toBeNull();
   });
 });
+
+it('按原稿实际行号导出演出，空行不移动挂点，待重连素材不进 ARC', () => {
+  const draft = compileExcerpt('夜', '', '灯\n\n灯', [
+    { label: '走', outcome: '去码头' }, { label: '留', outcome: '等天亮' },
+  ], undefined, [
+    { line: 2, caption: '旧灯', bg: 'port', sprite: 'actor_1', illustration: 'clear' },
+    { line: null, caption: '旧段落', bg: 'old' },
+  ])!;
+  expect(draft.scenes[0].dia[0].presentation).toBeUndefined();
+  expect(draft.scenes[0].dia[1].presentation).toEqual({ bg: 'port', sprite: 'actor_1', illustration: 'clear' });
+  expect(draft.arc).not.toContain('old');
+  expect(draft.scenes[0].dia[1].opt?.[1].dia[0].txt).toBe('等天亮');
+});

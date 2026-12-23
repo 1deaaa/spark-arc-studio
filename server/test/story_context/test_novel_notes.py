@@ -262,3 +262,28 @@ def test_line_locks_survive_legacy_writes_and_protect_whole_review(author):
     assert client.put(uri, json=dict(old_client, version=3, locked_lines=[], detach_lines=True)).status_code == 422
     unlocked = client.put(uri, json=dict(old_client, version=3, locked_lines=[], text="塔\n灯塔")).json()
     assert unlocked["locked_lines"] == [] and unlocked["line_sources"]["1"]["matched"] == "灯塔"
+
+def test_shots_follow_explicit_sync_but_never_guess_after_recut(author):
+    client, _, note, _ = author
+    uri = f"/api/manuscript/demo/excerpts/{uuid4()}"
+    shot = dict(line=1, caption="旧台词", bg="harbor", sprite="actor_2", illustration=None)
+    script = dict(version=0, anchor=note["anchor"], speaker="阿青", text="开场\n旧台词", fork=True,
+                  branches=[dict(label="走", outcome="日出"), dict(label="留", outcome="月落")])
+    assert client.put(uri, json=dict(script, shots=[shot, shot])).status_code == 422
+    assert client.put(uri, json=dict(script, shots=[dict(shot, bg="a\n@act x:y")])).status_code == 422
+    assert client.put(uri, json=dict(script, shots=[shot])).status_code == 200
+    partial = dict(action="lines", version=1, anchor=note["anchor"], pairs=[dict(source=0, target=1)])
+    edited = client.put(uri, json=partial).json()
+    assert edited["text"] == "开场\n灯塔" and edited["shots"] == [shot]
+    whole = dict(action="review", version=2, anchor=note["anchor"], text="新开场", detach_lines=True)
+    orphan = client.put(uri, json=whole).json()
+    assert orphan["shots"] == [dict(shot, line=None)]
+    restored = client.put(uri, json=dict(action="undo", version=3)).json()
+    assert restored["shots"] == [shot]
+    modified = dict(shot, bg="sunset", caption="灯塔")
+    update = dict(script, anchor=None, version=4, text=restored["text"], shots=[modified])
+    assert client.put(uri, json=update).status_code == 200
+    undone = client.put(uri, json=dict(action="undo", version=5)).json()
+    assert undone["shots"] == [dict(modified, line=None)]
+    legacy = client.put(uri, json=dict(script, anchor=None, version=6, text="旧台词")).json()
+    assert legacy["shots"] == undone["shots"]

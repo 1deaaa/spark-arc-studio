@@ -2,7 +2,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from core.project_private import private_folder
 from core.text_patch import plan_patch
@@ -31,7 +31,34 @@ class Script(BaseModel):
 LockedLines = Annotated[list[Annotated[int, Field(strict=True, ge=0, le=8191)]], Field(max_length=128)]
 
 
+AssetId = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[\w.-]+$")]
+
+
+class Shot(BaseModel):
+    """只保存清单引用。缺少目标行的镜头保留在待重连区。"""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    line: int | None = Field(ge=0, le=8191)
+    caption: str = Field(min_length=1, max_length=8192)
+    bg: AssetId | None = None
+    sprite: AssetId | None = None
+    illustration: AssetId | None = None
+
+    @model_validator(mode="after")
+    def validate_shot(self):
+        if not (self.bg or self.sprite or self.illustration) or "\n" in self.caption:
+            raise ValueError("请核对镜头和参考台词")
+        return self
+
+
+Shots = Annotated[list[Shot], Field(max_length=128)]
+
+
+def _unbound(shots: list[Shot]) -> list[Shot]:
+    return [shot.model_copy(update={"line": None}) for shot in shots]
+
+
 class ExcerptWrite(Script):
+    shots: Shots | None = None
     locked_lines: LockedLines | None = None
     detach_lines: bool = Field(default=False, strict=True)
     version: int = Field(ge=0)
@@ -73,10 +100,22 @@ class DialogueSnapshot(BaseModel):
 
 
 class Excerpt(Script, LinkedItem):
+    shots: Shots = Field(default_factory=list)
+    previous_shots: Shots | None = None
     locked_lines: LockedLines = Field(default_factory=list)
     previous: DialogueSnapshot | None = None
     line_sources: dict[int, SearchHit] = Field(default_factory=dict, max_length=128)
     previous_sources: dict[int, SearchHit] = Field(default_factory=dict, max_length=128)
+
+    @model_validator(mode="after")
+    def validate_tracks(self):
+        rows = self.text.split("\n")
+        bound = [shot.line for shot in self.shots if shot.line is not None]
+        if len(set(bound)) != len(bound) or any(i >= len(rows) or not rows[i].strip() for i in bound):
+            raise ValueError("每句台词只能关联一个镜头")
+        if sum(len(shot.caption) for shot in self.shots) > 32768:
+            raise ValueError("待核对的镜头参考过多")
+        return self
 
 
 class Excerpts(LinkedBook[Excerpt]):
@@ -127,7 +166,7 @@ def save_excerpt(user: str, project: str, key: UUID, data: ExcerptRequest) -> Ex
             if old.locked_lines and not isinstance(data, LineReview):
                 raise ValueError("整段对照或恢复前请先解除台词锁定")
             if isinstance(data, LineReview):
-                hit = old.hit
+                hit, shots = old.hit, old.shots
                 text, links = _merge_lines(user, project, old, data)
             elif isinstance(data, ExcerptReview):
                 if old.line_sources and not data.detach_lines:
@@ -135,14 +174,20 @@ def save_excerpt(user: str, project: str, key: UUID, data: ExcerptRequest) -> Ex
                 links = {}
                 hit = verify_anchor(user, project, data.anchor, excerpt=True)
                 text = data.text
+                shots = old.shots if text == old.text else _unbound(old.shots)
             elif old.previous:
                 hit, text, links = old.previous.hit, old.previous.text, old.previous_sources
+                # 对照后另行修改过的镜头优先保留，旧快照不可覆盖人工调整。
+                shots = old.previous_shots
+                if shots is None:
+                    shots = old.shots if old.text == text else _unbound(old.shots)
             else:
                 raise ValueError("没有可恢复的改编")
             if old.hit == hit and old.text == text and old.line_sources == links:
                 return old
             # 只推进作者核对过的选段和台词。说话人、分支和结局取自锁内的当前版本。
             return Excerpt.model_validate({**old.model_dump(),
+                "shots": shots, "previous_shots": old.shots,
                 "line_sources": links, "previous_sources": old.line_sources,
                 "hit": hit, "text": text, "version": old.version + 1,
                 "previous": DialogueSnapshot(hit=old.hit, text=old.text),
@@ -164,14 +209,22 @@ def save_excerpt(user: str, project: str, key: UUID, data: ExcerptRequest) -> Ex
             raise ValueError("请核对锁定的台词")
         if old and old.line_sources and old.text != data.text and not data.detach_lines:
             raise ValueError("自由改写前请确认解除逐句来源")
+        shots = data.shots
+        if shots is None:
+            shots = old.shots if old else []
+            if old and old.text != data.text:
+                shots = _unbound(shots)
+        previous_shots = old.previous_shots if old and old.shots == shots else None
         previous = old.previous if old else None
         previous_sources = old.previous_sources if old else {}
         if old and old.line_sources and old.text != data.text:
             previous = DialogueSnapshot(hit=old.hit, text=old.text)
+            previous_shots = old.shots if shots == _unbound(old.shots) else None
             previous_sources = old.line_sources
         return Excerpt(id=key, version=data.version + 1, hit=hit, locked_lines=sorted(locked),
+                       shots=shots, previous_shots=previous_shots,
                        line_sources=old.line_sources if old and old.text == data.text else {},
                        previous_sources=previous_sources, previous=previous,
-                       **data.model_dump(exclude={"anchor", "version", "detach_lines", "locked_lines"}))
+                       **data.model_dump(exclude={"anchor", "version", "detach_lines", "locked_lines", "shots"}))
 
     return update_book(user, project, "excerpts.json", Excerpts, key, data.version, change)

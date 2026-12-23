@@ -9,7 +9,11 @@
         <Columns2 :size="15" /> {{ t(comparing ? 'excerpt.resumePlay' : 'excerpt.compareEndings') }}
       </button>
     </div>
-    <svg class="horizon" viewBox="0 0 500 142" aria-hidden="true">
+    <div v-if="art.background || art.sprite" class="art" aria-hidden="true">
+      <img v-if="art.background" :key="art.background" :src="art.background" alt="" @error="broken.add(art.background)" />
+      <img v-if="art.sprite" class="actor" :key="art.sprite" :src="art.sprite" alt="" @error="broken.add(art.sprite)" />
+    </div>
+    <svg v-else class="horizon" viewBox="0 0 500 142" aria-hidden="true">
       <circle cx="250" cy="61" r="36" fill="#fff3cb" />
       <path fill="#467387" d="M0 40Q42 43 80 64T164 71L196 80Q241 89 306 67T411 62L500 21V120H0Z" />
       <path fill="#294960" d="M0 52L63 60 124 87 207 97 291 94 367 73 425 75 500 45V122H0Z" />
@@ -23,6 +27,7 @@
           :r="comparing || i === route ? 4 : 2.5" :fill="i ? '#ffce99' : '#93eade'" />
       </g>
     </svg>
+    <small v-if="art.missing" role="status">{{ t('shots.missing') }} · {{ art.missing }}</small>
     <template v-if="line">
       <nav v-if="forks.length" :aria-label="t('excerpt.choice')">
         <button v-for="(fork, i) in forks" :key="i" :aria-pressed="route === i && !comparing" @click="go(i, 0)">
@@ -60,10 +65,13 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ChevronLeft, ChevronRight, Columns2, GitFork, RotateCcw } from '@lucide/vue';
+import { indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
+import type { PresentationPayload } from '@/services/presentationService';
 import type { ArcScene } from '@/services/arcParser';
 
 // 选段编译器只生成一场戏，且仅在末句分岔。按编译后的台词定位，编辑时不持有旧节点。
-const props = defineProps<{ scenes?: ArcScene[] }>();
+const props = defineProps<{ scenes?: ArcScene[]; payload?: PresentationPayload }>();
+const emit = defineEmits<{ focusLine: [index: number] }>();
 const { t } = useI18n();
 const trunk = computed(() => props.scenes?.[0]?.dia ?? []);
 const forks = computed(() => trunk.value.at(-1)?.opt ?? []);
@@ -72,6 +80,43 @@ const route = ref(-1);
 const index = ref(0);
 const track = computed(() => forks.value[route.value]?.dia ?? trunk.value);
 const line = computed(() => track.value[index.value]);
+const assets = computed(() => props.payload?.manifest?.assets ?? {});
+const resolve = computed(() => indexPresentationAssets(assets.value));
+const broken = ref(new Set<string>());
+watch(() => props.payload, () => broken.value.clear());
+const mainIndex = computed(() => route.value < 0 ? index.value : trunk.value.length - 1);
+watch(mainIndex, at => { if (at >= 0) emit('focusLine', at); }, { immediate: true });
+const art = computed(() => {
+  const missing: string[] = [];
+  function lookup(value: unknown, type: Parameters<typeof resolve.value>[1]) {
+    if (typeof value !== 'string' || !value || value === 'clear') return '';
+    const url = presentationAssetUrl(resolve.value(value, type), props.payload?.assetBaseUrl);
+    if (url && !broken.value.has(url)) return url;
+    if (props.payload) missing.push(value);
+    return '';
+  }
+  // 从开场重建背景，回跳时不沿用后一句的插图。选段分支仅有旁白。
+  let bg: unknown;
+  let illustration: unknown;
+  for (let i = 0; i <= mainIndex.value; i++) {
+    const node = trunk.value[i];
+    const cue = node?.show ?? node?.presentation;
+    if (cue?.bg) {
+      bg = cue.bg;
+      illustration = undefined;
+    }
+    if (cue?.illustration) illustration = cue.illustration;
+  }
+  const current = line.value;
+  const sprite = (current?.show ?? current?.presentation)?.sprite ??
+    resolveDefaultCharacterSprite(current, {}, assets.value)?.id;
+  const image = lookup(illustration, 'scene_illustration');
+  return {
+    background: image || lookup(bg, 'background'),
+    sprite: image ? '' : lookup(sprite, 'character_sprite'),
+    missing: missing.join(' · '),
+  };
+});
 const letter = (i: number) => String.fromCharCode(65 + i);
 
 function go(branch: number, at: number) {
@@ -120,6 +165,9 @@ button:focus-visible { outline: 2px solid var(--light); outline-offset: 2px; }
 .toolbar, .controls { display: flex; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }
 .compare { margin-inline-start: auto; border-color: #ffffff40; }
 .horizon { width: 100%; align-self: center; flex: none; margin: -5px 0 -12px; pointer-events: none; }
+.art { position: relative; flex: none; height: clamp(140px, 26dvh, 270px); overflow: hidden; margin-block: 10px; border-radius: 8px; }
+.art img { width: 100%; height: 100%; object-fit: cover; animation: reveal .26s ease-out; }
+.art .actor { position: absolute; inset: 0; object-fit: contain; object-position: 50% bottom; }
 .trail { opacity: .32; stroke-dasharray: 3 6; }
 .lit { opacity: 1; stroke-dasharray: 200; animation: trace .45s ease-out; }
 nav, .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -138,7 +186,7 @@ p { font: 21px/1.8 Georgia, 'Songti SC', serif; margin: 8px 0; white-space: pre-
 .next:hover { background: var(--light); }
 @keyframes trace { from { stroke-dashoffset: 200; } }
 @keyframes reveal { from { opacity: .35; transform: translateY(4px); } }
-@media (prefers-reduced-motion: reduce) { .lit, p { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lit, p, .art img { animation: none; } }
 @media (max-width: 680px) {
   .stage {
     min-height: 290px; max-height: 62dvh; padding-block: 10px;

@@ -1,8 +1,9 @@
 import { fetchWithAuth } from './apiClient';
 import type { NovelHit } from './novelSearch';
-import type { ExcerptBranch } from './excerptScene';
+import type { ExcerptBranch, ExcerptShot } from './excerptScene';
 
 export interface ExcerptScript {
+  shots?: ExcerptShot[];
   locked_lines?: number[];
   speaker: string;
   text: string;
