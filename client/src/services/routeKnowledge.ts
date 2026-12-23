@@ -97,12 +97,21 @@ export function sandboxInputs(values: string, events: string, played: string) {
 }
 
 export type RouteCheck = {
-  kind: 'contains' | 'excludes' | 'ending' | 'speaker' | 'events' | 'variable' | 'delta';
+  kind: 'contains' | 'excludes' | 'ending' | 'speaker' | 'present' | 'events' | 'variable' | 'delta';
   key: string;
   value?: string | number | boolean | null;
 };
 export type RouteVerdict = { passed: boolean; step: number | null; actual: RouteCheck['value'] };
+export type Exploration = { mode: 'sample' | 'search' | 'unseen'; seed: number };
+export type Survey = {
+  config: Exploration & { rules: string };
+  trials: { steps: (number | null)[]; reason: string; detail: string; scene: string; focus: number; failed: number[] }[];
+  coverage: Record<'scenes' | 'options' | 'endings' | 'checks', [number, number]>;
+  limited: boolean;
+  unvisited: string[];
+};
 export type KnowledgePage = {
+  survey?: Survey | null;
   verdicts?: RouteVerdict[] | null;
   writing?: WritingFacts | null;
   impacts?: Impact[] | null;
@@ -127,7 +136,7 @@ export function noteKey(note: KnowledgeNote) {
 }
 
 export async function requestReplay(project: string, path: string,
-  recording: ReplayRecord & { checks?: RouteCheck[]; notes?: KnowledgeNote[]; baseline?: RouteSample; writing_scope?: WritingScope;
+  recording: ReplayRecord & { explore?: Exploration; checks?: RouteCheck[]; notes?: KnowledgeNote[]; baseline?: RouteSample; writing_scope?: WritingScope;
     sandbox?: { variables: unknown; events: string[]; played?: string[] } },
   offset: number, limit: number, signal: AbortSignal): Promise<KnowledgePage> {
   const file = path.split('/').map(encodeURIComponent).join('/');

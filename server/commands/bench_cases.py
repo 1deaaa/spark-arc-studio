@@ -169,6 +169,7 @@ def implementation_revision() -> str:
     modules = (
         "commands/bench", "commands/bench_cases", "core/prompt_text", "core/text_revision", "core/text_patch",
         "story/adaptation", "story/route_check", "story/route_knowledge", "story/route_sandbox", "story/arc_parser", "story/arc_replay",
+        "story/route_walker", "story/route_assertions", "story/route_exploration",
         "story/arc_references", "story/conception", "story/arc_compatibility", "story/manuscript", "story/game_package", "story/game_check",
         "llm/external_session",
     )

@@ -143,8 +143,15 @@ def main(argv=None, *, transport=None) -> int:
           "\n".join(data) if isinstance(data, list) else data if isinstance(data, str) else json.dumps(payload["data"], ensure_ascii=False, indent=2))
     if command == PREFLIGHT and data.problem is not None:
         return 5
-    if command == REPLAY and (data.state in {"invalid", "stale"} or data.pause or data.conflicts or data.unknowns):
-        return 5
+    if command == REPLAY:
+        if data.state in {"invalid", "stale"} or data.pause or data.conflicts or data.unknowns:
+            return 5
+        if any(not verdict.passed for verdict in data.verdicts or []):
+            return 5
+        if data.survey and (data.survey.limited or any(
+            trial.reason != "end" or trial.failed for trial in data.survey.trials
+        )):
+            return 5
     return 0
 
 

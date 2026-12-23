@@ -8,76 +8,8 @@ from story.arc_compatibility import inspect_arc
 from story.route_assertions import Expectation, RouteAssertions, Verdict
 from story.route_sandbox import Frame, Sandbox, SandboxInput
 from story.route_knowledge import Index, Knowledge, Note, Observation, Impact, WritingFacts, compare_knowledge, writing_facts
-
-
-class ReplayError(ValueError):
-    """结构回放中断，调用方决定如何展示。"""
-
-
-class Walker:
-    """每层记录对话序号和进入该层的选项序号，离开子层后恢复父层。"""
-
-    def __init__(self, scenes: list[dict], entry: str = ""):
-        self.scenes = scenes
-        self.targets = defaultdict(list)
-        for i, scene in enumerate(scenes):
-            self.targets[scene["scene"]].append(i)
-        self.entered = []
-        self.stack = []
-        self._enter(self._resolve(entry) if entry else 0)
-        self._locate()
-
-    def _resolve(self, name: str) -> int:
-        matches = self.targets[name]
-        if len(matches) != 1:
-            raise ReplayError(("ambiguous_target:" if matches else "missing_target:") + name)
-        return matches[0]
-
-    def _enter(self, index: int):
-        self.scene = index
-        self.stack.clear()
-        if index < len(self.scenes):
-            if len(self.entered) >= 16384:
-                raise ReplayError("step_limit")
-            scene = self.scenes[index]
-            self.entered.append(scene["scene"])
-            self.stack.append((scene["dia"], 0, None))
-
-    def _locate(self):
-        self.node = None
-        while self.stack:
-            lines, index, _ = self.stack[-1]
-            if index < len(lines):
-                self.node = lines[index]
-                return
-            self.stack.pop()
-            if self.stack:
-                self._increment()
-            else:
-                self._enter(self.scene + 1)
-
-    def _increment(self):
-        lines, index, via = self.stack[-1]
-        self.stack[-1] = (lines, index + 1, via)
-
-    def advance(self, choice: int | None):
-        if self.node is None:
-            raise ReplayError("past_end")
-        options = self.node.get("opt") or []
-        if options:
-            if choice is None or not 0 <= choice < len(options):
-                raise ReplayError("invalid_choice")
-            self.stack.append((options[choice]["dia"], 0, choice))
-        elif choice is not None:
-            raise ReplayError("unexpected_choice")
-        elif self.node.get("next"):
-            self._enter(self._resolve(self.node["next"]))
-        else:
-            self._increment()
-        self._locate()
-
-    def address(self):
-        return (self.scene, *(value for _, index, via in self.stack for value in (via, index) if value is not None))
+from story.route_walker import ReplayError, Walker
+from story.route_exploration import Exploration, Survey, explore
 
 
 class RouteSample(BaseModel):
@@ -99,6 +31,7 @@ class RouteSample(BaseModel):
 
 
 class Recording(RouteSample):
+    explore: Exploration | None = None
     checks: list[Expectation] = Field(default_factory=list, max_length=32)
     baseline: RouteSample | None = Field(default=None, description="同版对照路线，独立重放标注和沙盒输入")
     writing_scope: Literal["current", "common"] | None = None
@@ -126,6 +59,7 @@ class ReplayReport(BaseModel):
     paused_at: int | None = None
     pause: Frame | None = None
     impacts: list[Impact] | None = None
+    survey: Survey | None = None
     verdicts: list[Verdict] | None = None
     writing: WritingFacts | None = None
 
@@ -141,9 +75,11 @@ def replay(source: str, revision: str, recording: Recording, offset: int, limit:
     current = Knowledge(recording.notes)
     checks = RouteAssertions(recording.checks, recording.sandbox or SandboxInput()) if recording.checks else None
     report = _walk(result.scenes, recording, current, offset, limit, checks)
+    if recording.explore and report.state != "invalid":
+        report.survey = explore(result.scenes, recording.explore, recording.sandbox or SandboxInput(), recording.checks)
     if report.state == "invalid" or report.pause:
         return report
-    if checks:
+    if checks and (not recording.explore or recording.steps):
         report.verdicts = checks.results(report.state == "end")
     common = 0
     if baseline:
@@ -196,16 +132,11 @@ def _walk(scenes: list[dict], recording: RouteSample, knowledge: Knowledge, offs
             elif item.result == "unknown":
                 report.unknowns += 1
         if ready and step < len(recording.steps):
-            previous = len(walker.entered)
             try:
-                walker.advance(recording.steps[step])
+                entering = walker.transition(recording.steps[step], sandbox, frame)
             except ReplayError as exc:
                 report.state = "invalid"
                 report.error = str(exc).split(":", 1)[0]
-            else:
-                entering = walker.node is None or previous != len(walker.entered)
-                if sandbox and frame and entering:
-                    sandbox.leave(scene, frame)
         if checks and frame and frame.status == "ready":
             checks.observe(step, scene["scene"], node, frame)
         if frame and frame.status != "ready":

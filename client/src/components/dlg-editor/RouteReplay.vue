@@ -3,7 +3,7 @@
   <n-modal v-model:show="visible" :auto-focus="false">
     <n-card v-if="run" class="replay" role="dialog" aria-modal="true" :title="t('routeReplay.title')" closable @close="visible = false">
       <n-text v-if="notice" type="warning">{{ t(notice) }}</n-text>
-      <n-button v-if="prior && !editing" size="small" @click="retest">{{ t('routeReplay.retest') }}</n-button>
+      <n-button v-if="prior && !editing && !original" size="small" @click="retest">{{ t('routeReplay.retest') }}</n-button>
       <n-text v-if="refreshing" role="status">{{ t('routeReplay.refreshing') }}</n-text>
       <template v-else-if="editing && current && identity">
         <n-text depth="3">{{ current.node.speaker || current.node.chr }}</n-text>
@@ -13,6 +13,7 @@
           :steps="steps.slice(0, index)" :current="current" @close="editing = false" @committed="replayCommit" />
       </template>
       <n-space v-else vertical>
+        <n-button v-if="original" secondary @click="returnToRecording">{{ t('survey.back') }}</n-button>
         <n-select v-if="options.length" :value="index" :options="options" @update:value="seek" />
         <n-space v-if="branchStack.length" align="center">
           <n-text depth="3">{{ t('sandbox.path') }}</n-text>
@@ -39,12 +40,12 @@
         <n-text v-else>{{ t('fogHarbor.end') }}</n-text>
         <n-space>
           <n-button :disabled="previous < 0" @click="seek(previous)">{{ t('fogHarbor.previousChoice') }}</n-button>
-          <n-button v-if="current && revision && identity && !prior" @click="editing = true">{{ t('routeReplay.edit') }}</n-button>
+          <n-button v-if="current && revision && identity && !prior && !original" @click="editing = true">{{ t('routeReplay.edit') }}</n-button>
           <n-button :disabled="!current" @click="visible = false">{{ t('routeReplay.locate') }}</n-button>
           <n-button @click="reset">{{ t('fogHarbor.restart') }}</n-button>
         </n-space>
         <template v-if="revision">
-          <RouteSandbox :key="revision" @resume="replace" :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
+          <RouteSandbox :key="revision" @preview="preview" @resume="replace" :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
           <RouteKnowledge :key="revision" :previous-version="previousVersion" :retested-from="retestedFrom" :trace="trace"
             :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
           <n-space>
@@ -154,7 +155,28 @@ function record(): ReplayRecord {
   return { format: 'sparkarc.route.v1', revision: revision.value, steps: steps.value };
 }
 
+const original = ref<{ steps: ReplayStep[]; index: number } | null>(null);
+
+function preview(path: ReplayStep[], at: number) {
+  const result = inspectReplay(scenes.value, path);
+  if (!result?.history[at]) {
+    notice.value = 'routeKnowledge.mismatch';
+    return;
+  }
+  original.value ??= { steps: steps.value, index: index.value };
+  steps.value = path;
+  focusStep(at);
+}
+
+function returnToRecording() {
+  if (!original.value) return;
+  steps.value = original.value.steps;
+  focusStep(original.value.index);
+  original.value = null;
+}
+
 function persist() {
+  if (original.value) return;
   if (!revision.value || !run.value) return;
   const local: LocalReplay = { ...record(), index: index.value, trace: trace.value,
     retestedFrom: retestedFrom.value || undefined };
@@ -162,8 +184,10 @@ function persist() {
 }
 
 function replace(next: ReplayStep[], at = next.length, message = '', from = '') {
-  prior.value = null;
-  retestedFrom.value = from;
+  if (!original.value) {
+    prior.value = null;
+    retestedFrom.value = from;
+  }
   steps.value = next;
   notice.value = message;
   focusStep(at);
@@ -208,6 +232,7 @@ async function replayCommit(item: ChangeItem) {
 function open() {
   if (refreshing.value) return;
   editing.value = false;
+  original.value = null;
   revision.value = store.replayRevision();
   raw.value = notice.value = '';
   importing.value = false;

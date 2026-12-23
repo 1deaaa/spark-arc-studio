@@ -59,7 +59,7 @@
         :value="hits.includes(index) ? index : null" :options="hits.map(hit => ({ value: hit, label: '● #' + (hit + 1) }))"
         @update:value="emit('seek', $event)" />
       <RouteChecks v-if="identity" :identity="identity" :revision="revision" :steps="steps" :values="values"
-        :events="events" :played="played" @seek="emit('seek', $event)" />
+        :events="events" :played="played" @preview="(path, at) => emit('preview', path, at)" @seek="emit('seek', $event)" />
     </n-space>
   </details>
 </template>
@@ -75,7 +75,7 @@ import { buildCreativeCacheKey, loadCreativeCache, saveCreativeCache } from '@/u
 import { restoreReplay, type ReplayRecord, type ReplayCursor, type ReplayStep } from '@/services/arcReplay';
 
 const props = defineProps<{ revision: string; steps: ReplayStep[]; index: number; cursors: ReplayCursor[] }>();
-const emit = defineEmits<{ seek: [step: number]; resume: [steps: ReplayStep[], index: number] }>();
+const emit = defineEmits<{ seek: [step: number]; preview: [steps: ReplayStep[], at: number]; resume: [steps: ReplayStep[], index: number] }>();
 const { t } = useI18n();
 const store = useSceneStore();
 const values = ref('');

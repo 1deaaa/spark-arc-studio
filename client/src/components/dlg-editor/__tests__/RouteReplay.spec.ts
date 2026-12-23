@@ -55,6 +55,15 @@ it('回到选择改走分支，跨入口恢复且不会保存正文或执行动�
   expect(store.currentNode?.txt).toBe('出发吗');
   await click('停留');
   expect(store.currentNode?.txt).toBe('等待');
+  const survey = view.getComponent({ name: 'RouteSurvey' });
+  survey.vm.$emit('preview', [0, null], 1);
+  await flushPromises();
+  expect(store.currentNode?.txt).toBe('走');
+  await click('survey.back');
+  expect(store.currentNode?.txt).toBe('等待');
+  survey.vm.$emit('preview', [0, null], 1);
+  await flushPromises();
+  await click('fogHarbor.previousChoice');
   view.unmount();
   view = open();
   await click('routeReplay.title');

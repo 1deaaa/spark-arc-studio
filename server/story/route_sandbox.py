@@ -29,6 +29,7 @@ class Frame(BaseModel):
     marked: str = ""
     key: str = ""
     consumed: int = 0
+    numeric_limit: bool = False
 
 
 class Expression(BaseModel):
@@ -159,6 +160,9 @@ class Sandbox:
             self.values = SandboxInput(variables=candidate).variables
         except ValueError as exc:
             frame.status = "unsupported"
+            frame.numeric_limit = isinstance(exc, ValidationError) and any(
+                issue["type"] in {"less_than_equal", "greater_than_equal", "finite_number"}
+                for issue in exc.errors(include_input=False))
             frame.field = _error_path(field, exc)
             return
         frame.after = self.values

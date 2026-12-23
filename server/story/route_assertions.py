@@ -8,12 +8,14 @@ from story.route_sandbox import Frame, Name, SandboxInput, Scalar
 
 class Expectation(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["contains", "excludes", "speaker", "ending", "variable", "events", "delta"]
+    kind: Literal["contains", "excludes", "speaker", "present", "ending", "variable", "events", "delta"]
     key: Name
     value: Scalar = None
 
     @model_validator(mode="after")
     def validate_target(self):
+        if self.kind == "present" and len("present." + self.key) > 128:
+            raise ValueError("角色在场标记名称过长")
         if self.kind in ("events", "delta"):
             if type(self.value) is not int or (self.kind == "events" and self.value < 0):
                 raise ValueError("事件次数需为非负整数，增减量需为整数")
@@ -41,6 +43,8 @@ class RouteAssertions:
         for index, check in enumerate(self.checks):
             if index in self.matches:
                 continue
+            if check.kind == "present" and frame.before.get("present." + check.key) is True:
+                self.matches[index] = step
             if check.kind == "speaker" and node.get("speaker") == check.key:
                 self.matches[index] = step
             if check.kind in ("contains", "excludes") and check.key in node.get("txt", ""):

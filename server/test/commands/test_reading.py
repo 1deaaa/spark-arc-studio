@@ -614,6 +614,14 @@ def test_saved_route_cli_mcp_and_web_share_addresses(api, capsys, tmp_path):
     desk = api.post("/api/story-replay/demo/example.arc", json=record.model_dump())
     assert simulated == call(via_mcp, "7") == desk.json()
     assert simulated["stops"][0]["sandbox"]["before"] == {"score": 5}
+    from story.route_exploration import Exploration
+    record.explore = Exploration(mode="search")
+    local.write_text(record.model_dump_json(), encoding="utf-8")
+    assert main(args, transport=httpx.MockTransport(dispatch)) == 5
+    explored = json.loads(capsys.readouterr().out)["data"]
+    assert explored == call(via_mcp, "7") == api.post("/api/story-replay/demo/example.arc", json=record.model_dump()).json()
+    assert any(item["reason"] == "external" for item in explored["survey"]["trials"])
+    record.explore = None
     assert read_text_snapshot(path).revision == record.revision
     record.sandbox = None
     record.steps[3] = 99

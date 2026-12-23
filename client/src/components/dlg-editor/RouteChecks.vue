@@ -4,7 +4,8 @@
     <n-space vertical>
       <n-text depth="3">{{ t('routeChecks.hint') }}</n-text>
       <n-select v-model:value="kind" :options="kinds.map(value => ({ label: t(`routeChecks.${value}`), value }))" />
-      <n-input v-model:value="target" :maxlength="128" :placeholder="t(`routeChecks.${kind}`)" />
+      <n-text v-if="kind === 'present'" depth="3">{{ t('routeChecks.presence') }}</n-text>
+      <n-input v-model:value="target" :maxlength="kind === 'present' ? 120 : 128" :placeholder="t(`routeChecks.${kind}`)" />
       <n-input v-if="needsValue" v-model:value="expected" :placeholder="t('routeChecks.value')" />
       <n-space>
         <n-button :disabled="!target.trim() || checks.length >= 32" @click="add">{{ t('routeChecks.add') }}</n-button>
@@ -31,6 +32,8 @@
         </n-button>
         <n-button text @click="save(checks.filter((_, j) => j !== i))">{{ t('routeKnowledge.remove') }}</n-button>
       </n-space>
+      <RouteSurvey :identity="identity" :revision="revision" :values="values" :events="events" :played="played"
+        :checks="checks" @preview="(steps, at) => emit('preview', steps, at)" />
     </n-space>
   </details>
 </template>
@@ -41,15 +44,16 @@ import { useI18n } from 'vue-i18n';
 import { NButton, NInput, NSelect, NSpace, NText } from 'naive-ui';
 import { buildCreativeCacheKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
 import { requestReplay, sandboxInputs, type RouteCheck, type RouteVerdict } from '@/services/routeKnowledge';
+import RouteSurvey from './RouteSurvey.vue';
 import type { ReplayStep } from '@/services/arcReplay';
 
 const props = defineProps<{
   identity: { key: string; projectName: string; filePath: string };
   revision: string; steps: ReplayStep[]; values: string; events: string; played: string;
 }>();
-const emit = defineEmits<{ seek: [step: number] }>();
+const emit = defineEmits<{ seek: [step: number]; preview: [steps: ReplayStep[], at: number] }>();
 const { t } = useI18n();
-const kinds: RouteCheck['kind'][] = ['contains', 'excludes', 'speaker', 'ending', 'events', 'variable', 'delta'];
+const kinds: RouteCheck['kind'][] = ['contains', 'excludes', 'speaker', 'present', 'ending', 'events', 'variable', 'delta'];
 const kind = ref<RouteCheck['kind']>('contains');
 const target = ref('');
 const expected = ref('');
