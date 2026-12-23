@@ -8,7 +8,7 @@ from story.adaptation import AdaptationInput, AdaptationReport
 from story.arc_references import LinkPreview, ReferenceInput, ReferencePage
 from story.arc_objects import ObjectPage
 from story.arc_recut import ArcCutPlan, CutReport
-from story.passage import PassageReference, PassageLocation
+from story.passage import PassageQuery, PassageLocation
 from story.work_search import SearchInput, SearchPage
 from story.work_inventory import Inventory, ManuscriptSummary, PublicationCheck
 from story.workspace_check import WorkspaceCheck
@@ -191,7 +191,7 @@ REPLAY = Command("work.replay", "按稿件版本复现 Web 选择与结构跳转
                  example_args=("--path", "正文.arc", "--input", "路线.json"))
 PREFLIGHT = Command("work.preflight", "检查整部 ARC 剧本的发布条件和跨稿跳转", Arguments, True,
                     PublicationCheck, mcp_name="check_publication")
-PASSAGE = Command("work.passage", "按稿件身份和可见正文摘要找回小说选段，不返回正文", PassageReference, True,
+PASSAGE = Command("work.passage", "按稿件身份和可见正文摘要找回小说选段，不返回正文", PassageQuery, True,
                   PassageLocation, mcp_name="locate_novel_passage",
                   example_args=("--unit-id", "a" * 64, "--body-digest", "b" * 64, "--offset", "0", "--length", "4"))
 OBJECTS = Command("work.objects", "定位剧本场景、选项、动作和演出，预览待补标识", ObjectInput, True,

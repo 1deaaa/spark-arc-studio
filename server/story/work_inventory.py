@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from story.arc_compatibility import ArcIssue, inspect_arc
 from story.manuscript import ChapterOrigin
+from story.novel_restore import RestoredChapter, restored_chapter
 from story.passage import PassageReference
 
 
@@ -101,6 +102,7 @@ class SceneSummary(BaseModel):
 
 
 class ManuscriptSummary(BaseModel):
+    restored_from: RestoredChapter | None = None
     origin: ChapterOrigin | None = None
     edit_issue: ArcIssue | None = None
     unit_id: str | None
@@ -166,6 +168,7 @@ def inspect_manuscript(user_id: str, project: str, *, path: str | None, offset: 
     referenced = {bg for scene in summaries for bg in scene.backgrounds}
     available = get_project_background_catalog(user_id, project) if referenced else []
     return ManuscriptSummary(
+        restored_from=restored_chapter(user_id, project, current) if kind == "novel" and current else None,
         origin=chapter_origin(user_id, project, current, snapshot.content) if kind == "novel" and current else None,
         path=path, format=kind, revision=snapshot.revision, unit_id=current,
         edit_issue=inspection.issue if inspection else None,

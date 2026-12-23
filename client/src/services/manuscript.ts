@@ -1,5 +1,30 @@
 import { fetchWithAuth } from './apiClient';
 
+export type ArchiveRestore = {
+  archive: string;
+  folder: string;
+  approval: string;
+  format: string;
+  chapters: number;
+  originals: number;
+  identified: number;
+  linked: number;
+  titles: string[];
+  duplicate: boolean;
+  committed: boolean;
+};
+
+export async function restoreArchive(project: string, file: File, approval?: string): Promise<ArchiveRestore> {
+  const body = new FormData();
+  body.set('file', file);
+  if (approval) body.set('approval', approval);
+  const response = await fetchWithAuth('/api/manuscript/' + encodeURIComponent(project) + '/restore', {
+    method: 'POST', body,
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}
+
 export type ManuscriptPlan = {
   encoding: string;
   starts?: number[];

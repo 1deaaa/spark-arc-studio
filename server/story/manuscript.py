@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated
 
@@ -145,13 +146,16 @@ def plan(raw: bytes, suffix: str, layout: Layout) -> tuple[Preview, list[str]]:
                    lines=len(lines), chapters=chapters), parts
 
 
+ARCHIVE_SOURCES = ".archive-sources"
+
+
 def chapter_origin(user: str, project: str, unit: str, content: str) -> ChapterOrigin | None:
     """章节可以移出导入卷。只认发布时随原稿一起落盘的身份，不猜旧版目录顺序。"""
     root = Path(get_project_stories_path(user, project))
     result = None
     for folder, dirs, files in os.walk(root):
         base = Path(folder)
-        dirs[:] = [name for name in dirs if not name.startswith(".")
+        dirs[:] = [name for name in dirs if (not name.startswith(".") or name == ARCHIVE_SOURCES)
                    and (base / name).resolve() == (base / name).absolute()]
         if ".import.json" not in files:
             continue
@@ -175,9 +179,42 @@ def chapter_origin(user: str, project: str, unit: str, content: str) -> ChapterO
     return result
 
 
+def chapter_filename(number: int, title: str) -> str:
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", title.replace(STORY_META_MARKER, "_"))[:32]
+    return build_story_filename(f"{number:04d} {name}", file_format="novel", order=number, free=True)
+
+
+@contextmanager
+def publish_volume(user: str, project: str, target: Path, instance: str):
+    """新卷的隐藏记录和章节必须一起可见。调用方在暂存区完成读回核对。"""
+    from core.manuscript_identity import ManuscriptIdentities
+    from core.manuscript_lock import manuscript_lock
+    from core.utils import project_instance_key
+
+    root = Path(get_project_path(user, project))
+    stories = Path(get_project_stories_path(user, project))
+    if target.parent != stories or target.name in ("", ".", "..") or stories.is_symlink():
+        raise ValueError("目标卷路径无效")
+    stories.mkdir(exist_ok=True)
+    with manuscript_lock(str(target), "units"):
+        identities = ManuscriptIdentities(user, project)
+        if identities.instance != instance or os.path.lexists(target):
+            raise FileExistsError("项目或目标已变化")
+        stage = Path(tempfile.mkdtemp(dir=root, prefix=".manuscript-"))
+        try:
+            yield stage, identities
+            identities.verify_current()
+            if project_instance_key(user, project) != instance or stories.is_symlink() or os.path.lexists(target):
+                raise FileExistsError("项目或目标已变化")
+            os.rename(stage, target)
+        finally:
+            if stage.exists():
+                shutil.rmtree(stage)
+
+
 def import_manuscript(user_id: str, project: str, raw: bytes, suffix: str, layout: Layout,
                       approval: str | None = None, *, spans: list[SourceSpan] | None = None) -> Preview:
-    from core.manuscript_identity import ManuscriptIdentities
+    from core.utils import project_instance_key
     from core.project_settings import get_workspace_mode
 
     root = Path(get_project_path(user_id, project))
@@ -185,6 +222,7 @@ def import_manuscript(user_id: str, project: str, raw: bytes, suffix: str, layou
     if not root.is_dir() or root.is_symlink() or stories.is_symlink() or get_workspace_mode(user_id, project) != "novel":
         raise ValueError("需要已有的小说项目")
     preview, parts = plan(raw, suffix, layout)
+    instance = project_instance_key(user_id, project)
     info = root.stat()
     identity = [user_id, project, info.st_dev, info.st_ino, getattr(info, "st_birthtime_ns", None)]
     preview.folder = "导入-" + preview.digest[:16]
@@ -210,16 +248,10 @@ def import_manuscript(user_id: str, project: str, raw: bytes, suffix: str, layou
             return preview
         if approval != preview.approval or preview.duplicate:
             raise FileExistsError("预览已过期或稿件已存在")
-        stories.mkdir(exist_ok=True)
-        stage = Path(tempfile.mkdtemp(dir=root, prefix=".manuscript-"))
-        try:
-            identities = ManuscriptIdentities(user_id, project)
+        with publish_volume(user_id, project, target, instance) as (stage, identities):
             (stage / ".original.bin").write_bytes(raw)
             for number, (chapter, part) in enumerate(zip(preview.chapters, parts, strict=True), 1):
-                name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", chapter.title.replace(STORY_META_MARKER, "_"))[:32]
-                filename = build_story_filename(f"{number:04d} {name}", file_format="novel",
-                                                order=number, free=True)
-                path = stage / filename
+                path = stage / chapter_filename(number, chapter.title)
                 path.write_bytes(part.encode("utf-8"))
                 if path.read_bytes().decode("utf-8") != part:
                     raise OSError("章节写入后校验失败")
@@ -227,12 +259,5 @@ def import_manuscript(user_id: str, project: str, raw: bytes, suffix: str, layou
                 chapter.body_digest = text_digest(part)
             record = preview.model_dump(exclude={"committed", "approval"})
             save_json_file_atomic(str(stage / ".import.json"), {**record, "suffix": suffix})
-            identities.verify_current()
-            if root.stat().st_ino != info.st_ino or stories.is_symlink() or os.path.lexists(target):
-                raise FileExistsError("项目或目标已变化")
-            os.rename(stage, target)
-            preview.committed = True
-            return preview
-        finally:
-            if stage.exists():
-                shutil.rmtree(stage)
+        preview.committed = True
+        return preview

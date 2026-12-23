@@ -140,3 +140,108 @@ def test_broken_volume_order_is_not_an_empty_book(book):
     assert json.loads(result.body)["error"] == "order_unavailable"
     with pytest.raises(ValueError):
         create_archive("1", "demo")
+
+
+def test_restore_as_new_volume_preserves_edits_order_and_originals(book, monkeypatch):
+    from core.text_revision import commit_text, read_text_snapshot
+    from story.work_search import search_manuscripts
+    from story.work_inventory import inventory, inspect_manuscript
+
+    edited = next(book.glob("0004*.md"))
+    commit_text(str(edited), "新稿\r\n", expected=read_text_snapshot(str(edited)).revision)
+    original = inventory("1", "demo", offset=0, limit=10).items
+    hit = search_manuscripts("1", "demo", query="新稿", scope="novel", cursor="0:0", limit=1).items[0]
+    with create_archive("1", "demo") as stream:
+        raw = stream.read()
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_current_user] = lambda: {"user_id": "1"}
+    destination = Path(ensure_project_directory("1", "新书")) / "stories"
+    with TestClient(app) as client:
+        def restore(approval=None, project="新书"):
+            return client.post(f"/api/manuscript/{project}/restore", files={"file": ("book.zip", raw)},
+                               data={"approval": approval} if approval else {})
+
+        preview = restore().json()
+        assert preview["identified"] == preview["linked"] == 4 and not preview["committed"]
+        assert not destination.exists()
+        assert restore(preview["approval"], "demo").status_code == 409
+        with monkeypatch.context() as patch:
+            def fail(*args):
+                raise OSError("模拟清单写入失败")
+            patch.setattr("story.novel_restore.save_json_file_atomic", fail)
+            assert restore(preview["approval"]).status_code == 500
+            assert not list(destination.iterdir()) and not list(destination.parent.glob(".manuscript-*"))
+        result = restore(preview["approval"])
+        assert result.status_code == 200 and result.json()["committed"]
+        volume = destination / preview["folder"]
+        volume.rename(destination / "另存")
+        assert restore().json()["duplicate"] and restore(preview["approval"]).status_code == 409
+        reference = dict(unit_id=hit.unit_id, body_digest=hit.body_digest, offset=hit.offset, length=2)
+        passage = "/api/manuscript/新书/passage"
+        assert client.post(passage, json=reference).status_code == 404
+        located = client.post(passage, json=dict(reference, archive=preview["archive"])).json()
+        assert located["status"] == "verified" and located["unit_id"] != hit.unit_id
+        assert client.post(passage, json=dict(reference, archive="0" * 64)).status_code == 404
+
+    restored = inventory("1", "新书", offset=0, limit=10).items
+    assert len(restored) == len(original) == 4
+    for index, (old, new) in enumerate(zip(original, restored, strict=True)):
+        assert old.unit_id != new.unit_id
+        assert old.title == new.title
+        assert (destination / new.path).read_bytes() == (book.parent / old.path).read_bytes()
+        info = inspect_manuscript("1", "新书", path=None, unit_id=new.unit_id, offset=0, limit=10)
+        assert info.restored_from.previous_unit == old.unit_id
+        assert info.restored_from.archive == preview["archive"]
+        assert info.origin.start == [1, 8, 6, 10][index] and info.origin.edited == (index == 3)
+    with create_archive("1", "新书") as stream:
+        assert verify_archive(stream).linked == 4
+        with zipfile.ZipFile(stream) as archive:
+            assert archive.read("originals/00001.txt") == BOOK.encode("utf-16")
+
+
+def test_restoring_recut_retains_historical_references(book):
+    from story.manuscript import RecutPlan
+    from story.novel_recut import recut
+    from story.novel_restore import restore_archive
+    from story.work_inventory import inventory, inspect_manuscript
+
+    units = [row.unit_id for row in inventory("1", "demo", offset=0, limit=2).items]
+    selection = RecutPlan(units=units, starts=[1])
+    preview = recut("1", "demo", selection)
+    recut("1", "demo", selection, preview.approval)
+    ensure_project_directory("2", "copy")
+    with create_archive("1", "demo") as stream:
+        report = restore_archive("2", "copy", stream)
+        assert report.identified == report.linked == 5
+        restore_archive("2", "copy", stream, report.approval)
+    items = inventory("2", "copy", offset=0, limit=10).items
+    origins = [inspect_manuscript("2", "copy", path=item.path, offset=0, limit=1).origin for item in items]
+    assert [span for origin in origins for span in origin.sources] == preview.chapters[0].sources
+    assert not set(units).intersection(item.unit_id for item in items)
+
+
+def test_legacy_archive_never_uses_member_paths_or_binds_by_title(book):
+    from story.novel_restore import restore_archive
+    from story.work_inventory import inventory, inspect_manuscript
+
+    legacy = io.BytesIO()
+    with create_archive("1", "demo") as stream, zipfile.ZipFile(stream) as original, zipfile.ZipFile(legacy, "w") as output:
+        manifest = json.loads(original.read("manifest.json"))
+        manifest["format"] = "sparkarc.novel-archive.v1"
+        for row in manifest["chapters"]:
+            del row["unit_id"]
+            row["path"] = "../../同名.md"
+        del manifest["sources"][0]["links"]
+        output.writestr("manifest.json", json.dumps(manifest))
+        for member in original.namelist():
+            if member != "manifest.json":
+                output.writestr(member, original.read(member))
+    destination = Path(ensure_project_directory("1", "旧稿"))
+    preview = restore_archive("1", "旧稿", legacy)
+    assert preview.identified == preview.linked == 0
+    restore_archive("1", "旧稿", legacy, preview.approval)
+    items = inventory("1", "旧稿", offset=0, limit=10).items
+    assert len(items) == 4 and not (destination / "同名.md").exists()
+    item = inspect_manuscript("1", "旧稿", path=items[0].path, offset=0, limit=1)
+    assert item.restored_from.previous_unit is None and item.origin is None

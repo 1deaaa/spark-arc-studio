@@ -12,16 +12,17 @@ from story.sample import SamplePreview, SampleRequest, copy_sample, preview_samp
 from story.novel_excerpts import Excerpt, Excerpts, ExcerptRequest, read_excerpts, save_excerpt
 from story.novel_notes import Note, Notebook, NoteConflict, NoteWrite, read_notes, save_note
 from story.novel_archive import ArchiveConflict, create_archive
+from story.novel_restore import RestorePreview, restore_archive
 from story.manuscript import MAX_BYTES, Layout, Preview, RecutPlan, import_manuscript
 from story.novel_recut import recut
 from story.arc_recut import ArcCutPlan, CutReport, SceneSpan, assemble, download_arc_cut, scene_spans
-from story.passage import PassageReference, PassageLocation, locate_passage
+from story.passage import PassageQuery, PassageLocation, locate_passage
 
 router = APIRouter()
 
 
 @router.post("/api/manuscript/{project}/passage", response_model=PassageLocation)
-def passage(project: str, data: PassageReference, user: dict = Depends(get_current_user)):
+def passage(project: str, data: PassageQuery, user: dict = Depends(get_current_user)):
     try:
         return locate_passage(str(user["user_id"]), project, **data.model_dump())
     except (LookupError, OSError) as exc:
@@ -87,6 +88,20 @@ def manuscript(project: str, file: UploadFile, layout: str = Form("{}"),
         raise HTTPException(409, "稿件重复或预览已过期") from None
     except OSError:
         raise HTTPException(500, "导入失败，请检查存储空间与权限") from None
+
+
+@router.post("/api/manuscript/{project}/restore", response_model=RestorePreview)
+def restore(project: str, file: UploadFile, response: Response, approval: str | None = Form(None),
+            user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return restore_archive(str(user["user_id"]), project, file.file, approval)
+    except (LookupError, FileExistsError):
+        raise HTTPException(409, "预览已变化或该存档已经恢复") from None
+    except (ValueError, RecursionError):
+        raise HTTPException(422, "请检查存档完整性、章节容量和项目类型") from None
+    except OSError:
+        raise HTTPException(500, "未能恢复新卷，请检查存储空间和权限") from None
 
 
 @router.get("/api/manuscript/{project}/archive")

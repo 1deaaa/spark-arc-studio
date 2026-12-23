@@ -135,9 +135,11 @@ def check_publication(project_name: str) -> str:
 
 
 @mcp.tool(name=PASSAGE.mcp_name)
-def locate_novel_passage(project_name: str, unit_id: str, body_digest: str, offset: int, length: int) -> str:
-    """按小说检索结果的身份、正文摘要和码点范围定位。正文改变后不再返回行列。"""
-    return _work_query(PASSAGE, project_name, unit_id=unit_id, body_digest=body_digest, offset=offset, length=length)
+def locate_novel_passage(project_name: str, unit_id: str, body_digest: str, offset: int, length: int,
+                         archive: str | None = None) -> str:
+    """按身份、正文摘要和码点范围定位。指定 archive 时按原身份查恢复副本，正文改变后不再返回行列。"""
+    return _work_query(PASSAGE, project_name, unit_id=unit_id, body_digest=body_digest, offset=offset,
+                       length=length, archive=archive)
 
 
 @mcp.tool(name=OBJECTS.mcp_name)

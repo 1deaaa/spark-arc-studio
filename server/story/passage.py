@@ -14,6 +14,10 @@ class PassageReference(BaseModel):
     length: int = Field(ge=1, le=8192, description="选段的码点数")
 
 
+class PassageQuery(PassageReference):
+    archive: str | None = Field(default=None, pattern="^[0-9a-f]{64}$", description="显式选择作者 ZIP 恢复批次，按归档前的 unit_id 回查副本")
+
+
 class PassageLocation(BaseModel):
     status: Literal["verified", "changed"]
     unit_id: str
@@ -34,11 +38,15 @@ def line_column(body: str, offset: int) -> tuple[int, int]:
     return body.count("\n", 0, offset) + 1, offset - body.rfind("\n", 0, offset)
 
 
-def locate_passage(user_id: str, project: str, *, unit_id: str, body_digest: str, offset: int, length: int) -> PassageLocation:
+def locate_passage(user_id: str, project: str, *, unit_id: str, body_digest: str, offset: int, length: int,
+                   archive: str | None = None) -> PassageLocation:
     from story.file_naming import build_display_story_path
     from story.novel_parser import parse_novel_document
     from story.work_inventory import read_inventory_source
 
+    if archive:
+        from story.novel_restore import restored_unit
+        unit_id = restored_unit(user_id, project, archive, unit_id)
     path, _, snapshot, _ = read_inventory_source(user_id, project, None, unit_id)
     if not path.lower().endswith(".md"):
         raise ValueError("仅支持小说正文")

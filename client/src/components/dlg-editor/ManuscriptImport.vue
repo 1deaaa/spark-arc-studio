@@ -7,6 +7,7 @@
         <select v-model="mode" :aria-label="t('manuscript.source')" @change="reset">
           <option value="file">{{ t('manuscript.local') }}</option>
           <option value="saved">{{ t('manuscript.saved') }}</option>
+          <option value="archive">{{ t('manuscript.archive') }}</option>
         </select>
         <template v-if="mode === 'saved'">
           <small>{{ t('manuscript.keep') }}</small>
@@ -22,6 +23,10 @@
             {{ t('manuscript.merge') }}
           </n-button>
         </template>
+        <template v-else-if="mode === 'archive'">
+          <small>{{ t('manuscript.archiveHint') }}</small>
+          <input type="file" accept=".zip,application/zip" :aria-label="t('manuscript.archive')" @change="selectFile">
+        </template>
         <input v-else type="file" accept=".txt,.md" :aria-label="t('manuscript.open')" @change="selectFile">
         <label v-if="mode === 'file'">{{ t('manuscript.encoding') }}
           <select v-model="encoding" @change="starts = order = ''; invalidate()">
@@ -29,7 +34,7 @@
             <option v-for="item in encodings" :key="item">{{ item }}</option>
           </select>
         </label>
-        <details :open="mode === 'file'">
+        <details v-if="mode !== 'archive'" :open="mode === 'file'">
           <summary>{{ t('manuscript.layout') }}</summary>
           <label>{{ t('manuscript.starts') }}
             <input v-model="starts" :placeholder="t('manuscript.auto')" @input="order = ''; invalidate()">
@@ -40,6 +45,19 @@
         </details>
       </fieldset>
       <p v-if="message" role="status">{{ message }}</p>
+      <section v-if="restoration" class="restore">
+        <strong>{{ restoration.folder }}</strong>
+        <p>{{ t('manuscript.archiveCount', { chapters: restoration.chapters, originals: restoration.originals,
+          identified: restoration.identified, linked: restoration.linked }) }}</p>
+        <p v-if="restoration.identified < restoration.chapters">{{ t('manuscript.legacy') }}</p>
+        <details>
+          <summary>{{ t('manuscript.archiveTitles') }}</summary>
+          <ol><li v-for="(name, i) in restoration.titles" :key="i">{{ name }}</li></ol>
+        </details>
+        <label>{{ t('manuscript.archiveId') }}
+          <input readonly :value="restoration.archive" @focus="($event.target as HTMLInputElement).select()">
+        </label>
+      </section>
       <template v-if="preview">
         <p>{{ preview.encoding }} · {{ preview.folder }} · {{ t('manuscript.count', { count: preview.chapters.length }) }}</p>
         <small v-if="mode === 'saved' && !preview.committed">{{ t('manuscript.cutHint') }}</small>
@@ -72,8 +90,8 @@
         <n-space justify="end">
           <n-button :disabled="busy" @click="visible = false">{{ t('manuscript.close') }}</n-button>
           <n-button :disabled="!ready || busy" @click="run(false)">{{ t('manuscript.preview') }}</n-button>
-          <n-button type="primary" :disabled="busy || !ready || !preview?.approval || preview.duplicate || preview.committed"
-            @click="run(true)">{{ t(mode === 'saved' ? 'manuscript.publish' : 'manuscript.import') }}</n-button>
+          <n-button type="primary" :disabled="busy || !ready || !confirmation?.approval || confirmation.duplicate || confirmation.committed"
+            @click="run(true)">{{ t(mode === 'file' ? 'manuscript.import' : 'manuscript.publish') }}</n-button>
         </n-space>
       </template>
     </n-card>
@@ -84,7 +102,7 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { NButton, NCard, NModal, NSpace } from 'naive-ui';
-import { manuscriptRequest, recutChapters, type ManuscriptPreview } from '@/services/manuscript';
+import { manuscriptRequest, recutChapters, restoreArchive, type ArchiveRestore, type ManuscriptPreview } from '@/services/manuscript';
 import { flattenFileTree, useFileStore } from '@/components/stores/fileStore';
 
 const props = defineProps<{ project: string; dialogOnly?: boolean }>();
@@ -94,11 +112,13 @@ const visible = ref(false);
 const busy = ref(false);
 const file = ref<File>();
 const preview = ref<ManuscriptPreview>();
+const restoration = ref<ArchiveRestore>();
+const confirmation = computed(() => restoration.value ?? preview.value);
 const encoding = ref('auto');
 const starts = ref('');
 const order = ref('');
 const message = ref('');
-const mode = ref<'file' | 'saved'>('file');
+const mode = ref<'file' | 'saved' | 'archive'>('file');
 const units = ref<string[]>([]);
 const available = computed(() => {
   const store = useFileStore();
@@ -110,7 +130,7 @@ const available = computed(() => {
   }
   return paths;
 });
-const ready = computed(() => mode.value === 'file' ? !!file.value
+const ready = computed(() => mode.value !== 'saved' ? !!file.value
   : units.value.length > 0 && units.value.every(id => available.value.has(id)));
 
 defineExpose({ open });
@@ -133,6 +153,7 @@ function move(index: number, step: -1 | 1) {
 
 function invalidate() {
   preview.value = undefined;
+  restoration.value = undefined;
   message.value = '';
 }
 function resetLayout() {
@@ -173,12 +194,22 @@ function split(index: number, line: number) {
 async function run(commit: boolean) {
   const project = props.project;
   const source = file.value;
-  const approval = commit ? preview.value?.approval : undefined;
+  const approval = commit ? confirmation.value?.approval : undefined;
   if (!ready.value || busy.value || (commit && !approval)) return;
   const selected = units.value;
   busy.value = true;
   invalidate();
   try {
+    if (mode.value === 'archive' && source) {
+      const result = await restoreArchive(project, source, approval);
+      if (project !== props.project || source !== file.value) return;
+      restoration.value = result;
+      if (result.committed) {
+        message.value = t('manuscript.savedDone');
+        await useFileStore().loadFileTree(project, 'novel');
+      } else if (result.duplicate) message.value = t('manuscript.archiveDuplicate');
+      return;
+    }
     const layout = { starts: numbers(starts.value), order: numbers(order.value) };
     const result = source
       ? await manuscriptRequest(project, source, { encoding: encoding.value, ...layout }, approval)
@@ -192,9 +223,12 @@ async function run(commit: boolean) {
       message.value = t(source ? 'manuscript.done' : 'manuscript.savedDone');
       await useFileStore().loadFileTree(project, 'novel');
     } else if (result.duplicate) message.value = t('manuscript.duplicate');
-  } catch {
+  } catch (error) {
     if (project === props.project && source === file.value && selected === units.value) {
-      message.value = preview.value?.committed ? t('manuscript.refresh') : t(source ? 'manuscript.failed' : 'manuscript.recutFailed');
+      if (confirmation.value?.committed) message.value = t('manuscript.refresh');
+      else if (mode.value === 'archive') message.value = t(error instanceof Error && error.message === '409'
+        ? 'manuscript.archiveStale' : 'manuscript.archiveFailed');
+      else message.value = t(source ? 'manuscript.failed' : 'manuscript.recutFailed');
     }
   } finally {
     busy.value = false;
@@ -204,6 +238,9 @@ async function run(commit: boolean) {
 
 <style scoped>
 .sheet { width: min(94vw, 680px); max-height: 92dvh; overflow: auto; overflow-wrap: anywhere; }
+.restore { margin-top: 16px; }
+.restore label { margin-top: 12px; }
+.restore input { width: 100%; box-sizing: border-box; font-family: monospace; }
 fieldset { display: grid; gap: 12px; padding: 0; border: 0; min-width: 0; }
 label { display: grid; gap: 4px; }
 input, select { color: inherit; background: transparent; border: 1px solid #8888; padding: 8px; border-radius: 6px; min-width: 0; }

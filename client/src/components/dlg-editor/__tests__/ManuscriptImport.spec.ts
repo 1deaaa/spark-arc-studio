@@ -3,8 +3,10 @@ import { expect, it, vi } from 'vitest';
 import { h, type Slots } from 'vue';
 import ManuscriptImport from '../ManuscriptImport.vue';
 
-const mocks = vi.hoisted(() => ({ request: vi.fn(), refresh: vi.fn(), recut: vi.fn() }));
-vi.mock('@/services/manuscript', () => ({ manuscriptRequest: mocks.request, recutChapters: mocks.recut }));
+const mocks = vi.hoisted(() => ({ request: vi.fn(), refresh: vi.fn(), recut: vi.fn(), restore: vi.fn() }));
+vi.mock('@/services/manuscript', () => ({
+  manuscriptRequest: mocks.request, recutChapters: mocks.recut, restoreArchive: mocks.restore,
+}));
 vi.mock('@/components/stores/fileStore', () => ({
   flattenFileTree: () => ['a', 'b'].map(unit_id => ({ unit_id, path: unit_id + '.md', format: 'novel' })),
   useFileStore: () => ({ loadFileTree: mocks.refresh, confirmedTree: { format: 'novel', project: 'demo' } }),
@@ -46,6 +48,39 @@ it('重新排列需要重新预览，重复稿件无法确认，切换项目后�
   await view.setProps({ project: 'other' });
   await buttons()[0].trigger('click');
   expect(buttons()[2].attributes('disabled')).toBeDefined();
+});
+
+it('恢复预览区分旧存档，切换 ZIP 后撤销确认，已恢复的卷不可重复发布', async () => {
+  const view = mount(ManuscriptImport, { props: { project: 'demo', dialogOnly: true } });
+  view.vm.open();
+  await flushPromises();
+  await view.get('select').setValue('archive');
+  const file = view.get('input[type=file]');
+  const choose = async (name: string) => {
+    const archive = new File(['zip'], name);
+    Object.defineProperty(file.element, 'files', { value: [archive], configurable: true });
+    await file.trigger('change');
+    return archive;
+  };
+  const button = (key: string) => view.findAll('button').find(b => b.text() === 'manuscript.' + key)!;
+  const base = { chapters: 2, originals: 1, identified: 0, linked: 0, titles: ['夜', '岸'], approval: 'a' };
+  mocks.restore.mockResolvedValueOnce(base).mockResolvedValueOnce({ ...base, approval: 'b', identified: 2 })
+    .mockResolvedValueOnce({ ...base, committed: true });
+  await choose('old.zip');
+  await button('preview').trigger('click');
+  await flushPromises();
+  expect(view.text()).toContain('manuscript.legacy');
+  expect(button('publish').attributes('disabled')).toBeUndefined();
+  const current = await choose('new.zip');
+  expect(button('publish').attributes('disabled')).toBeDefined();
+  await button('preview').trigger('click');
+  await flushPromises();
+  expect(view.text()).not.toContain('manuscript.legacy');
+  await button('publish').trigger('click');
+  await flushPromises();
+  expect(mocks.restore).toHaveBeenLastCalledWith('demo', current, 'b');
+  expect(button('publish').attributes('disabled')).toBeDefined();
+  view.unmount();
 });
 
 it('按勾选顺序合章、点击正文拆章，确认只使用最后一版预览', async () => {
