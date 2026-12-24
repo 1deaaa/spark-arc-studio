@@ -468,7 +468,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.reasoning-block.is-revealing {
+.reasoning-block.is-revealing,
+.reasoning-block.is-revealing .reasoning-content-wrapper {
   overflow-anchor: none;
 }
 .reasoning-block.is-revealing .reasoning-markdown {

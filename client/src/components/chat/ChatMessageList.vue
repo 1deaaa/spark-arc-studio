@@ -76,41 +76,64 @@
                 </div>
               </template>
               <DeliveryReceipt :metadata="m.metadata" @review="openReview" />
-              <ui-tooltip v-if="!sending && getMessageWindowTokenLabel(m)" trigger="hover">
+            </template>
+            <div
+              class="message-footer"
+              v-if="
+                m.role === 'user'
+                  ? editingMessageId == null
+                  : !sending &&
+                    (segments.some(
+                      (s) => s.type !== 'context_compaction' && s.type !== 'context_compaction_summary',
+                    ) ||
+                      getMessageWindowTokenLabel(m))
+              "
+            >
+              <div
+                class="message-actions"
+                v-if="
+                  m.role === 'user'
+                    ? editingMessageId == null
+                    : !sending &&
+                      segments.some(
+                        (s) => s.type !== 'context_compaction' && s.type !== 'context_compaction_summary',
+                      )
+                "
+              >
+                <button
+                  type="button"
+                  v-if="displayContent"
+                  :aria-label="t('components.chatMessageList.copy')"
+                  :title="t('components.chatMessageList.copy')"
+                  @click="copyMessageContent(m)"
+                >
+                  <Copy :size="15" />
+                </button>
+                <button
+                  v-if="m.role === 'user'"
+                  type="button"
+                  :disabled="!canMutateMessage(m)"
+                  :aria-label="t(canMutateMessage(m) ? 'common.edit' : 'components.chatMessageList.syncWaitEdit')"
+                  :title="t(canMutateMessage(m) ? 'common.edit' : 'components.chatMessageList.syncWaitEdit')"
+                  @click="canMutateMessage(m) && emit('start-edit', m)"
+                >
+                  <PencilLine :size="15" />
+                </button>
+                <UiDropdown
+                  :options="messageOptions(m, idx)"
+                  @select="(action) => onMessageAction(action, m, idx)"
+                >
+                  <button type="button" :aria-label="t('paper.messageMenu')" :title="t('paper.messageMenu')">
+                    <Ellipsis :size="18" />
+                  </button>
+                </UiDropdown>
+              </div>
+              <ui-tooltip v-if="m.role === 'assistant' && !sending && getMessageWindowTokenLabel(m)" trigger="hover">
                 <template #trigger
                   ><span class="context-window-pill">{{ getMessageWindowTokenLabel(m) }}</span></template
                 >
                 {{ getMessageWindowTokenHint(m) }}
               </ui-tooltip>
-            </template>
-            <div
-              class="message-actions"
-              v-if="
-                m.role === 'user'
-                  ? editingMessageId == null
-                  : !sending &&
-                    segments.some(
-                      (s) => s.type !== 'context_compaction' && s.type !== 'context_compaction_summary',
-                    )
-              "
-            >
-              <button
-                type="button"
-                v-if="displayContent"
-                :aria-label="t('components.chatMessageList.copy')"
-                :title="t('components.chatMessageList.copy')"
-                @click="copyMessageContent(m)"
-              >
-                <Copy :size="15" />
-              </button>
-              <UiDropdown
-                :options="messageOptions(m, idx)"
-                @select="(action) => onMessageAction(action, m, idx)"
-              >
-                <button type="button" :aria-label="t('paper.messageMenu')" :title="t('paper.messageMenu')">
-                  <Ellipsis :size="18" />
-                </button>
-              </UiDropdown>
             </div>
           </div>
         </div>
@@ -540,19 +563,12 @@ const contextSummaryExpanded = ref({});
 function messageOptions(m: ChatMessageItem, index: number) {
   const mutable = canMutateMessage(m);
   return [
-    m.role === 'user'
-      ? {
-          key: 'edit',
-          label: t(mutable ? 'common.edit' : 'components.chatMessageList.syncWaitEdit'),
-          icon: () => h(PencilLine, { size: 15 }),
-          disabled: !mutable,
-        }
-      : {
-          key: 'retry',
-          label: t('components.chatMessageList.retry'),
-          icon: () => h(RotateCcw, { size: 15 }),
-          disabled: !canRetry(index),
-        },
+    {
+      key: 'retry',
+      label: t('components.chatMessageList.retry'),
+      icon: () => h(RotateCcw, { size: 15 }),
+      disabled: !canRetry(index),
+    },
     {
       key: 'delete',
       label: t(mutable ? 'common.delete' : 'components.chatMessageList.syncWaitDelete'),
@@ -564,7 +580,6 @@ function messageOptions(m: ChatMessageItem, index: number) {
 function onMessageAction(action: unknown, m: ChatMessageItem, index: number) {
   if (action === 'retry' && canRetry(index)) retryMessage(index);
   if (!canMutateMessage(m)) return;
-  if (action === 'edit') emit('start-edit', m);
   if (action === 'delete') emit('delete-msg', getMutableMessageId(m));
 }
 
@@ -601,19 +616,23 @@ async function copyMessageContent(m) {
   }
 }
 
-/** 检查是否可以重试（需要找到对应的用户消息） */
+/** 检查是否可以重试（用户消息直接基于自身重试，助手消息查找对应的上一条用户消息） */
 function canRetry(idx) {
   const history = props.history || [];
+  const current = history[idx];
+  if (current?.role === 'user') {
+    return canMutateMessage(current) && Boolean(getDisplayContent(current)?.trim());
+  }
   if (idx <= 0) return false;
   const prevMsg = history[idx - 1];
   return prevMsg?.role === 'user' && canMutateMessage(prevMsg);
 }
 
-/** 重试：找到对应的用户消息，用原内容重新发送 */
+/** 重试：用对应的用户消息原内容重新发送 */
 function retryMessage(idx) {
   const history = props.history || [];
-  if (idx <= 0) return;
-  const userMsg = history[idx - 1];
+  const current = history[idx];
+  const userMsg = current?.role === 'user' ? current : idx > 0 ? history[idx - 1] : null;
   if (userMsg?.role !== 'user') return;
   const userId = getMutableMessageId(userMsg);
   if (userId == null) return;
@@ -648,20 +667,27 @@ defineExpose({ listRef });
   margin-inline: auto;
 }
 .manuscript-line {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  column-gap: 14px;
+  row-gap: 0;
   width: 100%;
   min-height: 32px;
   color: var(--ink);
 }
+.manuscript-line:has(> .byline) {
+  grid-template-columns: fit-content(42%) minmax(0, 1fr);
+}
 .byline {
+  grid-column: 1;
+  grid-row: 1;
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   min-height: 32px;
-  max-width: 42%;
+  max-width: 100%;
   font-size: 15px;
   color: var(--ink);
   font-weight: 600;
@@ -729,7 +755,7 @@ defineExpose({ listRef });
 }
 @container correspondence (max-width:430px) {
   .manuscript-line {
-    gap: 8px;
+    column-gap: 8px;
   }
   .byline {
     font-size: 14px;
@@ -829,32 +855,15 @@ defineExpose({ listRef });
   gap: 4px;
 }
 
-/* 用户侧样式 (靠右排列) */
+/* 用户侧样式 (气泡靠右，操作统一置于气泡底部) */
 .chat-msg.user {
   flex-direction: row-reverse;
 }
 
 .chat-msg.user .chat-bubble-container {
-  flex-direction: row-reverse;
-  align-items: center;
-  gap: 10px;
-}
-.chat-msg.assistant .chat-bubble-container:has(> .manuscript-line:first-child) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 6px;
-}
-.assistant .chat-bubble-container > * {
-  grid-column: 1/-1;
-  min-width: 0;
-}
-.assistant .chat-bubble-container:has(> .message-actions) > .manuscript-line:first-child {
-  grid-column: 1;
-  grid-row: 1;
-}
-.assistant .chat-bubble-container:has(> .manuscript-line:first-child) > .message-actions {
-  grid-column: 2;
-  grid-row: 1;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
 }
 
 .chat-bubble {
@@ -865,41 +874,70 @@ defineExpose({ listRef });
 .chat-msg.user .chat-bubble {
   min-width: 0;
   max-width: 90%;
-  padding: 10px 18px;
+  padding: 10px 23px 10px 17px;
   overflow-wrap: anywhere;
   border-radius: 16px 5px 16px 16px;
-  background: linear-gradient(125deg, var(--soft), color-mix(in oklab, var(--wash) 72%, var(--paper)));
+  background:
+    radial-gradient(
+      circle at 100% 0%,
+      color-mix(in oklab, var(--spark-primary) 12%, transparent) 0%,
+      transparent 54%
+    ),
+    linear-gradient(125deg, var(--soft), color-mix(in oklab, var(--wash) 72%, var(--paper)));
   color: var(--ink);
 }
 .chat-msg.user .chat-bubble::after {
   content: '';
   position: absolute;
-  right: 4px;
-  top: 6px;
-  width: 3px;
-  height: 17px;
+  top: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
   background: var(--spark-primary);
   opacity: 0.48;
-  clip-path: polygon(0 7%, 100% 0, 60% 100%, 10% 82%);
+  transition: opacity 0.28s var(--ease-paper);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 2.7C11.6 2.5 16.3 2.7 18.6 4.1C20.4 5.2 21.2 7.5 21.3 13.4C21.3 15.8 21.1 17.5 20.6 18.8' fill='none' stroke='%23000' stroke-width='1.15' stroke-linecap='round'/%3E%3Cpath d='M14.2 5.4Q14.55 8.45 17.4 8.8Q14.55 9.15 14.2 12.2Q13.85 9.15 11 8.8Q13.85 8.45 14.2 5.4Z' fill='%23000'/%3E%3Ccircle cx='18.1' cy='5.3' r='0.95' fill='%23000'/%3E%3Ccircle cx='8.9' cy='6.1' r='0.72' fill='%23000'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 2.7C11.6 2.5 16.3 2.7 18.6 4.1C20.4 5.2 21.2 7.5 21.3 13.4C21.3 15.8 21.1 17.5 20.6 18.8' fill='none' stroke='%23000' stroke-width='1.15' stroke-linecap='round'/%3E%3Cpath d='M14.2 5.4Q14.55 8.45 17.4 8.8Q14.55 9.15 14.2 12.2Q13.85 9.15 11 8.8Q13.85 8.45 14.2 5.4Z' fill='%23000'/%3E%3Ccircle cx='18.1' cy='5.3' r='0.95' fill='%23000'/%3E%3Ccircle cx='8.9' cy='6.1' r='0.72' fill='%23000'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.chat-msg.user:hover .chat-bubble::after {
+  opacity: 0.72;
+}
+.message-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  max-width: 100%;
+  margin-top: 2px;
+}
+.chat-msg.user .message-footer {
+  justify-content: flex-end;
 }
 .message-actions {
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   flex: none;
   color: var(--spark-text-muted);
 }
 .message-actions button {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 31px;
+  width: 28px;
+  height: 28px;
   border-radius: 7px;
   transition:
     background 0.22s,
     color 0.22s;
 }
-.message-actions button:is(:hover, :focus-visible, [aria-expanded='true']) {
+.message-actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.message-actions button:not(:disabled):is(:hover, :focus-visible, [aria-expanded='true']) {
   color: var(--spark-primary);
   background: var(--soft);
 }
@@ -921,13 +959,14 @@ defineExpose({ listRef });
     gap: 3px;
   }
   .chat-msg.user .chat-bubble {
-    padding: 9px 11px;
+    padding: 9px 19px 9px 12px;
   }
-  .manuscript-line:has(.notice) {
-    flex-wrap: wrap;
+  .manuscript-line:has(.notice) :deep(.fold-trigger) {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
-  .manuscript-line:has(.notice) :deep(.activity-fold) {
-    flex-basis: 100%;
+  .manuscript-line:has(.notice) :deep(.fold-window) {
+    grid-row: 3;
   }
 }
 .edit-actions {

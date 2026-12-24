@@ -30,10 +30,10 @@
             :x2="g.x2"
             :y2="g.y2"
           >
-            <stop offset="0%" stop-color="var(--node-option)" />
-            <stop offset="45%" stop-color="var(--node-option)" />
-            <stop offset="55%" stop-color="var(--node-action)" />
-            <stop offset="100%" stop-color="var(--node-action)" />
+            <stop offset="0%" stop-color="var(--spark-contrast-output)" />
+            <stop offset="20%" stop-color="var(--spark-contrast-output)" />
+            <stop offset="80%" stop-color="var(--spark-contrast-input)" />
+            <stop offset="100%" stop-color="var(--spark-contrast-input)" />
           </linearGradient>
         </defs>
         <path

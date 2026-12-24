@@ -149,10 +149,44 @@ function toggleTool(index: number) {
 </template>
 <style scoped>
 .activity-fold {
-  min-width: 0;
-  flex: 1;
+  display: contents;
   color: var(--spark-text-muted);
   font-size: 14px;
+}
+.activity-fold:not(.grouped) > .fold-window,
+.activity-fold:not(.grouped) > .fold-window > .fold-lines,
+.activity-fold:not(.grouped) > .fold-window > .fold-lines > :deep(.reasoning-bubble),
+.activity-fold:not(.grouped) > .fold-window > .fold-lines > :deep(.reasoning-bubble > .reasoning-block),
+.activity-fold:not(.grouped) > .fold-window > .fold-lines > :deep(.tool-trace-bubble) {
+  display: contents;
+}
+.fold-trigger,
+.activity-fold:not(.grouped)
+  > .fold-window
+  > .fold-lines
+  :deep(.reasoning-bubble > .reasoning-block > .reasoning-toggle),
+.activity-fold:not(.grouped)
+  > .fold-window
+  > .fold-lines
+  :deep(.tool-trace-bubble > .tool-trace-list) {
+  grid-column: -2 / -1;
+  grid-row: 1;
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+}
+.grouped .fold-window,
+.activity-fold:not(.grouped)
+  > .fold-window
+  > .fold-lines
+  :deep(.reasoning-bubble > .reasoning-block > .reasoning-content-wrapper),
+.activity-fold:not(.grouped)
+  > .fold-window
+  > .fold-lines
+  :deep(.tool-trace-bubble > .spark-collapse-grid) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
 }
 .fold-trigger,
 .notice {
@@ -235,8 +269,9 @@ function toggleTool(index: number) {
   overflow: auto;
   min-height: 0;
   position: relative;
-  padding-left: 16px;
-  background: linear-gradient(var(--rule), var(--rule)) 3px 0/1px 100% no-repeat;
+  margin-top: 2px;
+  padding-left: 24px;
+  background: linear-gradient(var(--rule), var(--rule)) 11px 0/1px 100% no-repeat;
 }
 .grouped .fold-lines > * {
   position: relative;

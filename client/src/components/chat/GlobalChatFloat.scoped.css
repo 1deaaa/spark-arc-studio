@@ -74,13 +74,18 @@
   height:var(--launch-size);
   padding:0;
   border-radius:50%;
+  background:transparent;
   color:var(--spark-primary);
   touch-action:pan-y;
   transition:transform .42s var(--ease-paper);
 }
-.chat-float-launch:hover, .chat-float-launch:focus-visible { transform:translateY(-3px) scale(1.06); }
-.chat-float-launch:active, .is-long-pressing .chat-float-launch { transform:scale(.91); }
-.is-dragging .chat-float-launch { transform:scale(1.1) rotate(-7deg); touch-action:none; }
+.chat-float-launch:hover { transform:translateY(-2.5px) scale(1.06); }
+.chat-float-launch:focus-visible {
+  outline:none;
+  transform:translateY(-2.5px) scale(1.06);
+}
+.chat-float-launch:active, .is-long-pressing .chat-float-launch { transform:scale(.92); }
+.is-dragging .chat-float-launch { transform:scale(1.08) rotate(-5deg); touch-action:none; }
 
 /* Header Icon */
 .chat-header-icon {

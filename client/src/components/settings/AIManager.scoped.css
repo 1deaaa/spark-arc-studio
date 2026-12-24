@@ -1,6 +1,6 @@
 .model-desk {
   width: 100%;
-  max-width: 1760px;
+  max-width: 1080px;
   margin-inline: auto;
   container: model-desk / inline-size;
   color: var(--ink);
@@ -13,10 +13,8 @@
 .status-bar,
 .status-actions,
 .status-icon-wrapper,
-.platform-row,
 .platform-left,
 .platform-actions,
-.model-row,
 .model-info,
 .model-actions,
 .model-tools,
@@ -29,18 +27,14 @@
   min-width: 0;
 }
 .section-header,
-.platform-row,
-.model-row,
 .index-entry button,
 .model-tools {
   justify-content: space-between;
 }
 .section-header,
 .status-bar,
-.platform-row,
 .platform-left,
-.model-info,
-.model-actions {
+.model-info {
   flex-wrap: wrap;
 }
 .section-header h3,
@@ -78,10 +72,15 @@
   padding-block: 10px;
   border-bottom: 1px solid var(--rule);
 }
-.status-actions,
+.status-actions {
+  margin-inline-start: auto;
+  gap: 3px;
+}
+/* 行级操作固定在右轨，长短名称变化时按钮列保持对齐。 */
 .platform-actions,
 .model-actions {
-  margin-inline-start: auto;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
   gap: 3px;
 }
 .icon-btn.icon-btn {
@@ -118,9 +117,9 @@
   padding: 38px 0;
 }
 .model-directory {
-  --gap: clamp(18px, 2.2cqw, 42px);
+  --gap: clamp(18px, 2.2cqw, 30px);
   display: grid;
-  grid-template-columns: clamp(222px, 26cqw, 385px) minmax(0, 1fr);
+  grid-template-columns: clamp(210px, 23cqw, 256px) minmax(0, 1fr);
   padding-top: 22px;
 }
 .platform-index {
@@ -202,6 +201,11 @@
   animation: paper-in 0.32s var(--ease-paper);
 }
 .platform-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 8px;
   min-height: 40px;
 }
 .platform-name {
@@ -225,7 +229,11 @@
   width: min(66%, 340px);
 }
 .model-row {
-  gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 20px;
+  row-gap: 6px;
   padding: 14px 2px;
   border-bottom: 1px dashed var(--rule);
 }
@@ -233,14 +241,14 @@
   background: linear-gradient(95deg, transparent, var(--soft));
 }
 .model-info {
-  flex: 1;
+  min-width: 0;
 }
 .model-actions {
-  max-width: 48%;
+  min-width: 0;
   justify-content: flex-end;
 }
 .model-identity {
-  min-width: min(100%, 135px);
+  min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
 }
@@ -253,12 +261,12 @@
 
 @container model-desk (max-width:960px) {
   .model-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 5px;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
   }
   .model-actions {
-    max-width: none;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 }
 @container model-desk (max-width:710px) {
@@ -288,7 +296,12 @@
     gap: 8px 16px;
   }
   .platform-row {
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 10px;
+  }
+  .platform-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
   }
   .index-entry button {
     padding-block: 8px;

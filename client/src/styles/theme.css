@@ -138,11 +138,9 @@ body {
     --spark-harmonious-a: oklch(from var(--spark-primary) calc(l + 0.04) c calc(h + 35));
     --spark-harmonious-b: oklch(from var(--spark-primary) calc(l - 0.02) c calc(h - 35));
 
-    /* --- 对比色变体 (Complementary Pair) --- */
-    /* 输入节点色：补色旋转 */
-    --spark-contrast-input: oklch(from var(--spark-primary) l c calc(h + 120));
-    /* 输出节点色：补色旋转  (与输入色形成对比对) */
-    --spark-contrast-output: oklch(from var(--spark-primary) l c calc(h + 210));
+    /* --- 输入/输出语义对比色 (主色输出 + 低彩柔雾互补输入，兼顾区分度与和谐感) --- */
+    --spark-contrast-input: oklch(from var(--spark-primary) clamp(0.60, calc(l - 0.14), 0.72) min(calc(c * 0.5), 0.08) calc(h + 180));
+    --spark-contrast-output: oklch(from var(--spark-primary) clamp(0.74, calc(l + 0.02), 0.86) min(calc(c * 0.94), 0.145) h);
 
     /* --- 文本颜色 --- */
     --spark-text-muted: color-mix(in srgb, var(--spark-text), var(--spark-bg) 40%);
@@ -193,6 +191,10 @@ body.light-mode {
     /* 亮色模式高级美学和谐色：避免落入黄绿/泥泞绿区间，衍生为琥珀金辉与晚霞玫瑰红 */
     --spark-harmonious-a: oklch(from var(--spark-primary) calc(l + 0.06) calc(c * 0.92) calc(h + 20));
     --spark-harmonious-b: oklch(from var(--spark-primary) calc(l - 0.03) calc(c * 1.05) calc(h - 26));
+
+    /* 亮色模式输入/输出语义对比色：输出锚定主色，输入压低彩度并拉开明度差，避免高饱和撞色 */
+    --spark-contrast-input: oklch(from var(--spark-primary) clamp(0.52, calc(l + 0.09), 0.66) min(calc(c * 0.5), 0.078) calc(h + 180));
+    --spark-contrast-output: oklch(from var(--spark-primary) clamp(0.42, calc(l - 0.03), 0.55) min(calc(c * 0.94), 0.145) h);
 
     --spark-bg: color-mix(in srgb, var(--seed-bg), var(--spark-primary) 3%);
     --spark-panel-bg: var(--seed-text-inverse); 

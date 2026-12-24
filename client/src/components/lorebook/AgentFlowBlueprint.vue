@@ -14,8 +14,8 @@
             :y2="g.y2"
           >
             <stop offset="0%" stop-color="var(--spark-contrast-output)" />
-            <stop offset="48%" stop-color="var(--spark-contrast-output)" />
-            <stop offset="52%" stop-color="var(--spark-contrast-input)" />
+            <stop offset="20%" stop-color="var(--spark-contrast-output)" />
+            <stop offset="80%" stop-color="var(--spark-contrast-input)" />
             <stop offset="100%" stop-color="var(--spark-contrast-input)" />
           </linearGradient>
         </defs>
@@ -76,8 +76,12 @@
               </template>
               {{ t('components.agentModelCard.promptPreferences') }}
             </ui-tooltip>
-            <div class="agent-node-title">{{ node.name }}</div>
-            <div v-if="getCurrentModelDisplayName(node.id)" class="agent-node-model">
+            <div class="agent-node-title" :title="node.name">{{ node.name }}</div>
+            <div
+              v-if="getCurrentModelDisplayName(node.id)"
+              class="agent-node-model"
+              :title="getCurrentModelDisplayName(node.id) || undefined"
+            >
               {{ getCurrentModelDisplayName(node.id) }}
             </div>
             <div class="indicators" v-if="shouldShowIndicators(node.id)">
@@ -797,7 +801,8 @@ onBeforeUnmount(() => {
   transform: translate(var(--translateX, 0), var(--translateY, 0)) scale(var(--node-scale, 1));
   transform-origin: top left;
   z-index: 10;
-  overflow: hidden;
+  /* 允许边缘输入/输出端口完整露出，避免被圆角卡片裁成半圆。 */
+  overflow: visible;
   user-select: none;
 }
 
@@ -813,6 +818,7 @@ onBeforeUnmount(() => {
   padding: 9px 12px 8px;
   background: color-mix(in srgb, var(--spark-primary-container), transparent 18%);
   border-bottom: 1px solid var(--spark-border);
+  border-radius: 13px 13px 0 0;
   cursor: grab;
 }
 
@@ -827,14 +833,16 @@ onBeforeUnmount(() => {
 }
 
 .indicators {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
+/* 标题优先保留完整宽度，模型 ID 从剩余空间截断，避免长 ID 挤压卡片标题。 */
 .agent-node-title {
-  flex: 0 1 auto;
-  max-width: 44%;
+  flex: 0 0 auto;
+  max-width: 55%;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -866,7 +874,7 @@ onBeforeUnmount(() => {
 }
 
 .agent-node-model {
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   min-width: 0;
   font-size: var(--spark-fs-sm);
   color: var(--spark-text-muted);
