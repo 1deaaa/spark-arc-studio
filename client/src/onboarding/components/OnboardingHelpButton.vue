@@ -1,7 +1,7 @@
 <template>
-  <n-tooltip trigger="hover">
+  <ui-tooltip trigger="hover">
     <template #trigger>
-      <n-button
+      <ui-button
         class="onboarding-help-button"
         quaternary
         circle
@@ -9,16 +9,16 @@
         :aria-label="t('onboarding.common.replayPageGuide')"
         @click.stop="replayGuide"
       >
-        <template #icon><n-icon :component="CircleHelp" /></template>
-      </n-button>
+        <template #icon><ui-icon :component="CircleHelp" /></template>
+      </ui-button>
     </template>
     {{ t('onboarding.common.replayPageGuide') }}
-  </n-tooltip>
+  </ui-tooltip>
 </template>
 
 <script setup lang="ts">
 import { CircleHelp } from '@lucide/vue';
-import { NButton, NIcon, NTooltip } from 'naive-ui';
+import { UiButton, UiIcon, UiTooltip } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { useOnboarding } from '../engine/useOnboarding';
 

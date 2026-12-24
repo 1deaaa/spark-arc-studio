@@ -301,9 +301,9 @@ onUnmounted(() => {
 .welcome-cta {
   margin-top: 12px;
   padding: 12px 36px;
-  background: var(--spark-primary);
-  color: var(--spark-text-inverse);
-  border: none;
+  background: var(--action-paper);
+  color: var(--action-ink);
+  border: 1px solid var(--action-edge);
   border-radius: 24px;
   font-size: 1rem;
   font-weight: 700;
@@ -314,7 +314,7 @@ onUnmounted(() => {
 
 .welcome-cta:hover {
   transform: translateY(-2px);
-  box-shadow: 0 0 30px color-mix(in srgb, var(--spark-primary), transparent 50%);
+  border-color: var(--action-ink);
 }
 
 /* 场景过渡 */

@@ -1,6 +1,6 @@
 <template>
   <section>
-    <n-button size="small" :loading="busy" @click="check">{{ t('workspaceCheck.run') }}</n-button>
+    <ui-button size="small" :loading="busy" @click="check">{{ t('workspaceCheck.run') }}</ui-button>
     <div v-if="report" aria-live="polite">
       <p v-if="report.service !== 'ready'">{{ t(`workspaceCheck.${report.service}`) }}</p>
       <ul v-else>
@@ -8,7 +8,7 @@
         <li>{{ t(`workspaceCheck.sample.${report.sample}`) }}</li>
         <li>{{ t(`workspaceCheck.model.${report.model}`) }}</li>
       </ul>
-      <n-button size="small" @click="copy">{{ t(copied ? 'fogHarbor.copied' : 'workspaceCheck.copy') }}</n-button>
+      <ui-button size="small" @click="copy">{{ t(copied ? 'fogHarbor.copied' : 'workspaceCheck.copy') }}</ui-button>
       <textarea v-if="fallback" readonly :value="fallback" :aria-label="t('workspaceCheck.copy')" />
     </div>
   </section>
@@ -17,7 +17,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton } from 'naive-ui';
+import { UiButton } from '@/components/controls';
 import { diagnose, type Diagnosis } from '@/services/workspaceCheck';
 
 const props = defineProps<{ project: string }>();

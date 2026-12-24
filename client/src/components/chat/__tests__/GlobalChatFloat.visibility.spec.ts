@@ -1,6 +1,6 @@
 import { defineComponent, nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
-import { NDrawer } from 'naive-ui';
+import { UiDrawer } from '@/components/controls';
 import GlobalChatFloat from '../GlobalChatFloat.vue';
 import { i18n } from '@/i18n';
 
@@ -145,10 +145,10 @@ describe('GlobalChatFloat 可见性同步', () => {
       global: {
         plugins: [i18n],
         stubs: {
-          NCard: defineComponent({ name: 'NCard', template: '<div class="desktop-panel-probe"><slot /></div>' }),
-          NTooltip: defineComponent({ template: '<div><slot name="trigger" /><slot /></div>' }),
-          NButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
-          NIcon: true,
+          UiCard: defineComponent({ name: 'UiCard', template: '<div class="desktop-panel-probe"><slot /></div>' }),
+          UiTooltip: defineComponent({ template: '<div><slot name="trigger" /><slot /></div>' }),
+          UiButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
+          UiIcon: true,
           ChatPanel: true,
           ChatFileImportButton: true,
           AiSettingsPanel: true,
@@ -160,14 +160,14 @@ describe('GlobalChatFloat 可见性同步', () => {
     });
     await nextTick();
 
-    expect(wrapper.findComponent(NDrawer).props('show')).toBe(true);
+    expect(wrapper.findComponent(UiDrawer).props('show')).toBe(true);
     expect(wrapper.find('.chat-float-root').isVisible()).toBe(true);
 
     // 桌面端普通工作区（如 world）展示悬浮窗
     controls.isMobile.value = false;
     controls.view.currentView = 'world';
     await nextTick();
-    expect(wrapper.findComponent(NDrawer).props('show')).toBe(false);
+    expect(wrapper.findComponent(UiDrawer).props('show')).toBe(false);
     expect(wrapper.find('.chat-float-panel').exists()).toBe(true);
     expect(wrapper.find('.chat-float-root').isVisible()).toBe(true);
 
@@ -184,7 +184,7 @@ describe('GlobalChatFloat 可见性同步', () => {
     // 移动端始终展示
     controls.isMobile.value = true;
     await nextTick();
-    expect(wrapper.findComponent(NDrawer).props('show')).toBe(true);
+    expect(wrapper.findComponent(UiDrawer).props('show')).toBe(true);
     expect(wrapper.find('.chat-float-root').attributes('style')).not.toContain('display: none');
 
     wrapper.unmount();

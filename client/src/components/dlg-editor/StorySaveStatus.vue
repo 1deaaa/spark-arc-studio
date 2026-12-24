@@ -1,5 +1,5 @@
 <template>
-  <n-popover v-if="progress" trigger="click" placement="bottom" :width="250">
+  <ui-popover v-if="progress" trigger="click" placement="bottom" :width="250">
     <template #trigger>
       <button type="button" class="save-status" :class="phase" :aria-label="label">
         <component :is="icon" :size="14" aria-hidden="true" />
@@ -10,17 +10,17 @@
     <strong class="filename">{{ scene.currentFilePath }}</strong>
     <p>{{ label }}</p>
     <p v-if="memory">{{ memory === 'pending' ? t('storySave.pending') : t('storySave.queued') }}</p>
-    <n-button v-if="phase === 'failed' || phase === 'local' || phase === 'unsaved'"
-      size="small" @click="scene.flushStorySave()">{{ t('storySave.saveNow') }}</n-button>
-    <n-button v-if="memory === 'pending'" size="small" :loading="sending" @click="queueMemory">
+    <ui-button v-if="phase === 'failed' || phase === 'local' || phase === 'unsaved'"
+      size="small" @click="scene.flushStorySave()">{{ t('storySave.saveNow') }}</ui-button>
+    <ui-button v-if="memory === 'pending'" size="small" :loading="sending" @click="queueMemory">
       {{ t('components.headerToolbar.absorbStoryMemory') }}
-    </n-button>
-  </n-popover>
+    </ui-button>
+  </ui-popover>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { NButton, NPopover } from 'naive-ui';
+import { UiButton, UiPopover } from '@/components/controls';
 import { CircleAlert, CloudCheck, CloudUpload, FilePenLine } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import { useSceneStore } from '@/components/stores/sceneStore';

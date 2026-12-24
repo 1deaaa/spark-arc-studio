@@ -1,6 +1,6 @@
 
 import { ref, computed, onMounted, h } from 'vue';
-import { useMessage, NTag, NButton, NIcon, NPopconfirm } from 'naive-ui';
+import { useMessage, UiTag, UiButton, UiIcon, UiPopconfirm } from '@/components/controls';
 import { Trash } from '@lucide/vue';
 import {
     getMyUsage,
@@ -324,7 +324,7 @@ export function useAdminLogic() {
             title: '操作',
             key: 'actions',
             width: 88,
-            render: (row: ModelCreditPricingItem) => h(NButton, {
+            render: (row: ModelCreditPricingItem) => h(UiButton, {
                 size: 'tiny',
                 type: 'primary',
                 secondary: true,
@@ -346,7 +346,7 @@ export function useAdminLogic() {
             title: '模型',
             key: 'model_id',
             render: (row: QuotaItem) => {
-                if (!row.model_id) return h(NTag, { size: 'small' }, () => '平台级');
+                if (!row.model_id) return h(UiTag, { size: 'small' }, () => '平台级');
                 const model = systemPlatforms.value.find(
                     p => p.platform_id === row.platform_id && p.model_id === row.model_id
                 );
@@ -358,11 +358,11 @@ export function useAdminLogic() {
             key: 'quota_value',
             render: (row: QuotaItem) => {
                 if (row.quota_value === -1) {
-                    return h(NTag, { type: 'success', size: 'small' }, () => '无限制');
+                    return h(UiTag, { type: 'success', size: 'small' }, () => '无限制');
                 } else if (row.quota_value === 0) {
-                    return h(NTag, { type: 'error', size: 'small' }, () => '已禁用');
+                    return h(UiTag, { type: 'error', size: 'small' }, () => '已禁用');
                 } else {
-                    return h(NTag, { type: 'warning', size: 'small' }, () => formatTokens(row.quota_value) + '/日');
+                    return h(UiTag, { type: 'warning', size: 'small' }, () => formatTokens(row.quota_value) + '/日');
                 }
             }
         },
@@ -370,14 +370,14 @@ export function useAdminLogic() {
             title: '操作',
             key: 'actions',
             width: 80,
-            render: (row: QuotaItem) => h(NPopconfirm, {
+            render: (row: QuotaItem) => h(UiPopconfirm, {
                 onPositiveClick: () => removeQuota(row),
             }, {
-                trigger: () => h(NButton, {
+                trigger: () => h(UiButton, {
                     size: 'tiny',
                     type: 'error',
                     quaternary: true,
-                }, () => h(NIcon, null, () => h(Trash))),
+                }, () => h(UiIcon, null, () => h(Trash))),
                 default: () => '确定删除此限额配置？',
             })
         },

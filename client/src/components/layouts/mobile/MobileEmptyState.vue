@@ -6,7 +6,7 @@
   >
     <!-- 柔光图标：外圈呼吸光晕 + 毛玻璃底，与全局步骤条的玻璃质感保持一致 -->
     <div class="m-empty-icon" aria-hidden="true">
-      <n-icon :component="icon" :size="compact ? 22 : 26" />
+      <ui-icon :component="icon" :size="compact ? 22 : 26" />
     </div>
     <strong class="m-empty-title">{{ title }}</strong>
     <p v-if="hint" class="m-empty-hint">{{ hint }}</p>
@@ -18,7 +18,7 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue';
-import { NIcon } from 'naive-ui';
+import { UiIcon } from '@/components/controls';
 
 /**
  * 移动端统一空状态。

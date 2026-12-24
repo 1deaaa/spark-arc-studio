@@ -1,13 +1,13 @@
 <template>
   <div class="chat-panel">
     <!-- Header：空态欢迎模式下自动隐藏（欢迎页自带问候与输入引导，不需要 Agent 切换条） -->
-    <div v-if="!(hideHeaderWhenEmpty && isEmptyState)" class="chat-panel-header" @mousedown="$emit('header-mousedown', $event)" @touchstart.passive="$emit('header-touchstart', $event)">
+    <div
+      v-if="!(hideHeaderWhenEmpty && isEmptyState)"
+      class="chat-panel-header"
+      @mousedown="$emit('header-mousedown', $event)"
+      @touchstart.passive="$emit('header-touchstart', $event)"
+    >
       <div class="chat-panel-header-left">
-        <span v-if="!hideHeaderIcon" class="chat-header-icon">
-          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" fill="currentColor"/>
-          </svg>
-        </span>
         <AgentRadialPicker
           :value="agentId"
           :options="agentOptions"
@@ -16,6 +16,8 @@
           @closed="onAgentPickerClosed"
           @rerun="$emit('rerun')"
         />
+        <span v-if="!hideHeaderIcon" class="chat-signature">{{ getAgentName(agentId) }}</span>
+        <InkFlight v-if="!hideHeaderIcon" class="sky" :writing="sending" />
         <ChatProgressBoardPopover :history="history" :agent-id="agentId" />
         <template v-if="isMobile && contextTokenLabel">
           <button
@@ -48,17 +50,13 @@
                   @click.stop
                   @touchend.stop
                 >
-                  <ChatTokenUsagePanel
-                    :usage="contextTokenUsage"
-                    :agent-id="agentId"
-                    :live="sending"
-                  />
+                  <ChatTokenUsagePanel :usage="contextTokenUsage" :agent-id="agentId" :live="sending" />
                 </section>
               </div>
             </Transition>
           </Teleport>
         </template>
-        <n-popover
+        <ui-popover
           v-else-if="contextTokenLabel"
           trigger="click"
           placement="bottom-start"
@@ -76,28 +74,34 @@
               {{ contextTokenLabel }}
             </button>
           </template>
-          <ChatTokenUsagePanel
-            :usage="contextTokenUsage"
-            :agent-id="agentId"
-            :live="sending"
-          />
-        </n-popover>
-        <n-popconfirm
+          <ChatTokenUsagePanel :usage="contextTokenUsage" :agent-id="agentId" :live="sending" />
+        </ui-popover>
+        <ui-popconfirm
           :positive-text="t('common.confirm')"
           :negative-text="t('common.cancel')"
           @positive-click="$emit('compact-context')"
         >
           <template #trigger>
-            <n-button
+            <ui-button
               size="small"
+              :aria-label="t('components.chatPanel.compactContextConfirm')"
               class="btn-action-clear"
               circle
               quaternary
               :disabled="sending || loading"
-              style="margin-left: 4px;"
+              style="margin-left: 4px"
             >
               <template #icon>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14" stroke-linecap="round" stroke-linejoin="round">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  width="14"
+                  height="14"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
                   <path d="M16 22h2a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v18" />
                   <path d="M14 2v4a2 2 0 0 0 2 2h4" />
                   <path d="M8 6h2v2H8z" />
@@ -109,27 +113,43 @@
                   <rect x="6" y="18" width="6" height="4" rx="1" />
                 </svg>
               </template>
-            </n-button>
+            </ui-button>
           </template>
           {{ t('components.chatPanel.compactContextConfirm') }}
-        </n-popconfirm>
-        <n-popconfirm
+        </ui-popconfirm>
+        <ui-popconfirm
           :positive-text="t('common.confirm')"
           :negative-text="t('common.cancel')"
           @positive-click="$emit('clear')"
         >
           <template #trigger>
-            <n-button size="small" class="btn-action-clear" circle quaternary style="margin-left: 4px;">
+            <ui-button
+              size="small"
+              class="btn-action-clear"
+              :aria-label="t('components.chatPanel.clearHistoryConfirm')"
+              circle
+              quaternary
+              style="margin-left: 4px"
+            >
               <template #icon>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  width="14"
+                  height="14"
+                >
                   <polyline points="3 6 5 6 21 6"></polyline>
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  <path
+                    d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"
+                  ></path>
                 </svg>
               </template>
-            </n-button>
+            </ui-button>
           </template>
           {{ t('components.chatPanel.clearHistoryConfirm') }}
-        </n-popconfirm>
+        </ui-popconfirm>
         <!-- 额外按钮插槽（新建窗口等） -->
         <slot name="header-actions"></slot>
       </div>
@@ -180,11 +200,25 @@
         </template>
       </ChatMessageList>
       <div v-if="!(hideInputWhenEmpty && isEmptyState)" class="chat-input-wrapper" :class="inputWrapperClass">
-        <n-input
+        <Transition name="latest">
+          <button
+            v-if="awayFromEnd && !isEmptyState"
+            type="button"
+            class="return-latest"
+            :aria-label="t('paper.jumpLatest')"
+            :title="t('paper.jumpLatest')"
+            @click="returnToLatest"
+          >
+            <ArrowDown :size="17" />
+          </button>
+        </Transition>
+        <ui-input
           :value="draft"
           type="textarea"
           :size="inputWrapperClass.includes('is-compact') ? 'small' : undefined"
-          :autosize="inputWrapperClass.includes('is-compact') ? { minRows: 1, maxRows: 5 } : { minRows: 1, maxRows: 6 }"
+          :autosize="
+            inputWrapperClass.includes('is-compact') ? { minRows: 1, maxRows: 5 } : { minRows: 1, maxRows: 6 }
+          "
           :placeholder="placeholder || t('components.chatPanel.inputPlaceholder')"
           @update:value="$emit('update:draft', $event)"
           @keydown="$emit('draft-keydown', $event)"
@@ -196,7 +230,7 @@
           </div>
           <div class="chat-input-bar-right">
             <slot name="input-model"></slot>
-            <n-button
+            <ui-button
               circle
               size="small"
               @click="sending ? $emit('stop') : $emit('send')"
@@ -204,25 +238,29 @@
               :class="{ 'is-working': sending }"
               :aria-label="sending ? t('components.chatPanel.stop') : t('components.chatPanel.send')"
             >
-          <template #icon>
-            <span class="send-icon-stage" aria-hidden="true">
-              <svg class="send-glyph send-glyph--ready" viewBox="0 0 24 24" fill="none">
-                <!-- 上升能量拖尾：灵感被激发、向右上方送出的轨迹 -->
-                <circle class="send-trail send-trail-1" cx="4.5" cy="19.5" r="1" />
-                <circle class="send-trail send-trail-2" cx="8.2" cy="15.8" r="1.25" />
-                <!-- 主火花：四角星，灵感核心 -->
-                <path class="send-spark-core" d="M14.8 3.6l1.75 5.45 5.45 1.75-5.45 1.75L14.8 18.5l-1.75-5.45L7.6 11.3l5.45-1.75L14.8 3.6Z" />
-                <!-- 点缀小火花 -->
-                <path class="send-spark-mini" d="M19.6 14.4l.55 1.7 1.7.55-1.7.55-.55 1.7-.55-1.7-1.7-.55 1.7-.55.55-1.7Z" />
-              </svg>
-              <svg class="send-glyph send-glyph--working" viewBox="0 0 24 24" fill="none">
-                <circle class="work-orbit" cx="12" cy="12" r="8.5" />
-                <rect class="work-core" x="8.5" y="8.5" width="7" height="7" rx="2" />
-                <path class="work-spark" d="M18.5 4.5 19.2 7l2.3.8-2.3.8-.7 2.4-.8-2.4-2.2-.8 2.2-.8.8-2.5Z" />
-              </svg>
-            </span>
-          </template>
-        </n-button>
+              <template #icon>
+                <span class="send-icon-stage" aria-hidden="true">
+                  <svg class="send-glyph send-glyph--ready" viewBox="0 0 24 24" fill="none">
+                    <path fill="currentColor" opacity=".22" d="M2 10L22 2L15 22L10 14Z" />
+                    <path fill="currentColor" opacity=".52" d="M9 13L22 2L11 16L7 20Z" />
+                    <path
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linejoin="round"
+                      d="M2 10L22 2L15 22L10 14L2 10ZM10 14L22 2M9 14L7 20L12 17"
+                    />
+                  </svg>
+                  <svg class="send-glyph send-glyph--working" viewBox="0 0 24 24" fill="none">
+                    <circle class="work-orbit" cx="12" cy="12" r="8.5" />
+                    <rect class="work-core" x="8.5" y="8.5" width="7" height="7" rx="2" />
+                    <path
+                      class="work-spark"
+                      d="M18.5 4.5 19.2 7l2.3.8-2.3.8-.7 2.4-.8-2.4-2.2-.8 2.2-.8.8-2.5Z"
+                    />
+                  </svg>
+                </span>
+              </template>
+            </ui-button>
           </div>
         </div>
       </div>
@@ -233,16 +271,29 @@
 <script setup lang="ts">
 /**
  * ChatPanel.vue - 聊天面板核心 UI 原子
- * 
+ *
  * 职责：
  * 1. 核心渲染层：封装了消息历史展示（ChatMessageList）和底部输入区（Input Bar）。
  * 2. 状态驱动：通过 props 接收对话数据，通过 events 发出交互指令，本身不持有业务 Store。
  * 3. 高复用性：同时服务于 GlobalChatFloat（单例主入口）和 ExtraChatWindow（多实例窗口）。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties, type PropType } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+  type CSSProperties,
+  type PropType,
+} from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NInput, NPopconfirm, NPopover, NTooltip } from 'naive-ui';
+import { ArrowDown } from '@lucide/vue';
+import { CHAT_LAYOUT_FOLLOW_EVENT } from './chatScrollEvents';
+import { useAgentRegistry } from '@/composables/useAgentRegistry';
+import { UiButton, UiInput, UiPopconfirm, UiPopover, UiTooltip } from '@/components/controls';
 import ChatMessageList from '@/components/chat/ChatMessageList.vue';
+import InkFlight from './message/InkFlight.vue';
 import AgentRadialPicker from '@/components/chat/AgentRadialPicker.vue';
 import ChatProgressBoardPopover from '@/components/chat/ChatProgressBoardPopover.vue';
 import ChatTokenUsagePanel from '@/components/chat/ChatTokenUsagePanel.vue';
@@ -250,10 +301,7 @@ import GlobalLoading from '@/components/share/GlobalLoading.vue';
 import SparkLoaderAnimation from '@/components/share/SparkLoaderAnimation.vue';
 import { useMobile } from '@/composables/useMobile';
 import type { ChatMessage } from '@/services/chatService';
-import {
-  selectChatTailWindowStart,
-  selectOlderChatWindowStart,
-} from '@/components/chat/message/render';
+import { selectChatTailWindowStart, selectOlderChatWindowStart } from '@/components/chat/message/render';
 import type { TokenUsageStats } from '@/components/stores/chat/tokenStats';
 
 type AgentOption = {
@@ -363,6 +411,7 @@ const emit = defineEmits([
 ]);
 
 const { t } = useI18n();
+const { getAgentName } = useAgentRegistry();
 const { isMobile } = useMobile();
 type ChatListExpose = { listRef?: HTMLElement | null };
 const chatListRef = ref<ChatListExpose | null>(null);
@@ -371,15 +420,15 @@ const INITIAL_WINDOW = Object.freeze({ maxMessages: 4, maxContentChars: 6000 });
 const OLDER_WINDOW = Object.freeze({ maxMessages: 6, maxContentChars: 12000 });
 const visibleStartIndex = ref(selectChatTailWindowStart(props.history, INITIAL_WINDOW));
 const hasLoadedOlder = ref(false);
-const visibleHistory = computed(() => (
-  agentContentPending.value ? [] : props.history.slice(visibleStartIndex.value)
-));
+const visibleHistory = computed(() =>
+  agentContentPending.value ? [] : props.history.slice(visibleStartIndex.value),
+);
 // 空态判定与 ChatMessageList 的 empty-state 条件同源：无 loading、无历史、无错误。
 // 欢迎页模式下标题栏按此隐藏，有一条消息即恢复。
-const isEmptyState = computed(() => (
-  !props.loading && !agentContentPending.value
-  && (props.history || []).length === 0 && !props.lastError
-));
+const isEmptyState = computed(
+  () =>
+    !props.loading && !agentContentPending.value && (props.history || []).length === 0 && !props.lastError,
+);
 let pendingPickerAgentId = '';
 let listResizeObserver: ResizeObserver | null = null;
 let viewportFillPending = false;
@@ -416,7 +465,10 @@ function resetHistoryWindow(): void {
 }
 
 function getHistoryMessageKey(message: ChatPanelMessage | null | undefined, index: number): string {
-  for (const [kind, value] of [['id', message?.id], ['client', message?.clientId]] as const) {
+  for (const [kind, value] of [
+    ['id', message?.id],
+    ['client', message?.clientId],
+  ] as const) {
     if (value !== null && value !== undefined && String(value).trim() !== '') {
       return `${kind}:${String(value)}`;
     }
@@ -429,55 +481,80 @@ function getHistoryKeys(history: ChatPanelMessage[] = []): string[] {
 }
 
 function haveSameHistoryKeys(nextKeys: string[], previousKeys: string[]): boolean {
-  return nextKeys.length === previousKeys.length
-    && nextKeys.every((key, index) => key === previousKeys[index]);
+  return (
+    nextKeys.length === previousKeys.length && nextKeys.every((key, index) => key === previousKeys[index])
+  );
 }
 
 function isHistoryAppend(nextKeys: string[], previousKeys: string[]): boolean {
-  return nextKeys.length > previousKeys.length
-    && previousKeys.every((key, index) => key === nextKeys[index]);
+  return nextKeys.length > previousKeys.length && previousKeys.every((key, index) => key === nextKeys[index]);
+}
+
+const awayFromEnd = ref(false);
+function trackDistance() {
+  const list = getChatListElement();
+  awayFromEnd.value = !!list && list.scrollHeight - list.scrollTop - list.clientHeight > 64;
+}
+
+function returnToLatest() {
+  const list = getChatListElement();
+  if (!list) return;
+  list.dispatchEvent(new CustomEvent(CHAT_LAYOUT_FOLLOW_EVENT, { detail: { intent: 'latest' } }));
+  scrollToLatest();
 }
 
 function scrollToLatest(): void {
   nextTick(() => {
     const list = getChatListElement();
-    if (list) list.scrollTop = list.scrollHeight;
+    if (list) list.scrollTop = isEmptyState.value ? 0 : list.scrollHeight;
   });
 }
 
-watch(() => props.agentId, (nextAgentId, previousAgentId) => {
-  if (nextAgentId === previousAgentId) return;
-  resetHistoryWindow();
-  if (nextAgentId !== pendingPickerAgentId) {
-    pendingPickerAgentId = '';
-    agentContentPending.value = false;
-    notifyHistoryRendered();
-    scrollToLatest();
-  }
-}, { flush: 'sync' });
-
-watch(() => getHistoryKeys(props.history), (nextKeys, previousKeys = []) => {
-  if (haveSameHistoryKeys(nextKeys, previousKeys)) return;
-
-  if (!isHistoryAppend(nextKeys, previousKeys)) {
-    // 历史被刷新或会话切换后，即使消息总数不变，也必须重新取尾部窗口。
+watch(
+  () => props.agentId,
+  (nextAgentId, previousAgentId) => {
+    if (nextAgentId === previousAgentId) return;
     resetHistoryWindow();
-    scrollToLatest();
-  } else if (!hasLoadedOlder.value) {
-    visibleStartIndex.value = selectChatTailWindowStart(props.history, INITIAL_WINDOW);
-  }
-  notifyHistoryRendered();
-}, { flush: 'sync' });
+    if (nextAgentId !== pendingPickerAgentId) {
+      pendingPickerAgentId = '';
+      agentContentPending.value = false;
+      notifyHistoryRendered();
+      scrollToLatest();
+    }
+  },
+  { flush: 'sync' },
+);
+
+watch(
+  () => getHistoryKeys(props.history),
+  (nextKeys, previousKeys = []) => {
+    if (haveSameHistoryKeys(nextKeys, previousKeys)) return;
+
+    if (!isHistoryAppend(nextKeys, previousKeys)) {
+      // 历史被刷新或会话切换后，即使消息总数不变，也必须重新取尾部窗口。
+      resetHistoryWindow();
+      scrollToLatest();
+    } else if (!hasLoadedOlder.value) {
+      visibleStartIndex.value = selectChatTailWindowStart(props.history, INITIAL_WINDOW);
+    }
+    notifyHistoryRendered();
+  },
+  { flush: 'sync' },
+);
 
 const chatLoading = computed(() => props.loading || agentContentPending.value);
 
-watch(chatLoading, (isLoading, wasLoading) => {
-  if (isLoading || !wasLoading) return;
-  // 加载完成时重新计算尾部，覆盖同身份消息内容被替换的情况。
-  resetHistoryWindow();
-  notifyHistoryRendered();
-  scrollToLatest();
-}, { flush: 'post' });
+watch(
+  chatLoading,
+  (isLoading, wasLoading) => {
+    if (isLoading || !wasLoading) return;
+    // 加载完成时重新计算尾部，覆盖同身份消息内容被替换的情况。
+    resetHistoryWindow();
+    notifyHistoryRendered();
+    scrollToLatest();
+  },
+  { flush: 'post' },
+);
 
 const editingContentLocal = computed({
   get: () => props.editingContent,
@@ -586,14 +663,22 @@ function unbindMobileTokenPositionListeners(): void {
   window.visualViewport?.removeEventListener('scroll', updateMobileTokenPosition);
 }
 
-watch(mobileTokenUsageVisible, (visible) => {
-  if (visible) bindMobileTokenPositionListeners();
-  else unbindMobileTokenPositionListeners();
-}, { flush: 'sync' });
+watch(
+  mobileTokenUsageVisible,
+  (visible) => {
+    if (visible) bindMobileTokenPositionListeners();
+    else unbindMobileTokenPositionListeners();
+  },
+  { flush: 'sync' },
+);
 
-watch([isMobile, contextTokenLabel], ([mobile, label]) => {
-  if (!mobile || !label) closeMobileTokenUsage();
-}, { flush: 'post' });
+watch(
+  [isMobile, contextTokenLabel],
+  ([mobile, label]) => {
+    if (!mobile || !label) closeMobileTokenUsage();
+  },
+  { flush: 'post' },
+);
 
 /** AgentRadialPicker 选中 Agent 时透传给上层（轮盘自身会自动关闭） */
 function onAgentSelected(val: string): void {
@@ -637,13 +722,20 @@ onMounted(() => {
   notifyHistoryRendered();
   scrollToLatest();
   const list = getChatListElement();
+  list?.addEventListener('scroll', trackDistance, { passive: true });
   if (list && typeof ResizeObserver !== 'undefined') {
-    listResizeObserver = new ResizeObserver(fillHistoryViewport);
+    listResizeObserver = new ResizeObserver(() => {
+      fillHistoryViewport();
+      trackDistance();
+    });
     listResizeObserver.observe(list);
+    const content = list.querySelector('.chat-list-content');
+    if (content) listResizeObserver.observe(content);
   }
 });
 
 onBeforeUnmount(() => {
+  getChatListElement()?.removeEventListener('scroll', trackDistance);
   listResizeObserver?.disconnect();
   listResizeObserver = null;
   unbindMobileTokenPositionListeners();
@@ -657,6 +749,8 @@ defineExpose({ listRef: chatListRef });
 
 <style scoped>
 .chat-panel {
+  --letter-width: 960px;
+  container: dialogue / inline-size;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -670,7 +764,7 @@ defineExpose({ listRef: chatListRef });
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px 4px;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--spark-border);
   cursor: grab;
   user-select: none;
@@ -681,6 +775,7 @@ defineExpose({ listRef: chatListRef });
 }
 
 .chat-panel-header-left {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -709,7 +804,10 @@ defineExpose({ listRef: chatListRef });
   box-shadow: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    color 0.16s ease;
 }
 
 .chat-token-chip:hover,
@@ -827,26 +925,45 @@ defineExpose({ listRef: chatListRef });
 }
 
 /* Header Icon */
-.chat-header-icon {
-  width: 20px;
-  height: 20px;
-  display: inline-flex;
-  color: var(--spark-primary);
-  filter: drop-shadow(0 0 4px var(--spark-primary-glow));
-  flex-shrink: 0;
+.chat-signature {
+  color: var(--ink);
+  font-size: 17px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-
-.chat-header-icon svg {
-  width: 100%;
-  height: 100%;
+.chat-panel-header-left .sky {
+  height: auto;
+  margin: -8px auto -8px 0;
+  align-self: flex-end;
 }
-
+@container dialogue (max-width:730px) {
+  .chat-signature {
+    margin-right: auto;
+  }
+  .sky {
+    display: none;
+  }
+}
+@container dialogue (max-width:520px) {
+  .chat-panel-header,
+  .chat-panel-header-left {
+    gap: 3px;
+    padding-inline: 2px;
+  }
+  .chat-signature {
+    display: none;
+  }
+}
 /* 清空/操作按钮 */
 .btn-action-clear {
   min-width: 28px;
   height: var(--n-height-small, 28px) !important;
   color: var(--spark-text-3, rgba(128, 128, 128, 0.7)) !important;
-  transition: color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+  transition:
+    color 0.2s ease,
+    transform 0.15s ease,
+    box-shadow 0.2s ease;
 }
 
 .btn-action-clear:hover {
@@ -862,35 +979,87 @@ defineExpose({ listRef: chatListRef });
   transform: scale(0.88);
 }
 
-/* 输入区：默认 comfort 胶囊（扁平、无浮雕）；.compact 变体保留旧扁条以兼容抽屉紧凑场景 */
 .chat-input-wrapper {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0;
-  padding: 10px 12px 10px;
-  contain: layout style;
-  flex: 0 0 auto;
+  flex: none;
+  width: min(calc(100% - 28px), var(--letter-width));
+  align-self: center;
+  padding: 10px 14px 9px;
+  margin: 5px 0 14px;
+  background: linear-gradient(137deg, var(--paper) 42%, var(--soft));
+  border: 1px solid var(--rule);
+  border-radius: 13px 13px 6px 13px;
+  transition: border-color 0.25s;
 }
-
-.chat-input-wrapper.is-comfort {
-  margin: 0 12px 12px;
-  padding: 10px 12px 6px;
-  background: var(--spark-panel-bg);
-  border: 1px solid var(--spark-border);
-  border-radius: var(--spark-radius-lg);
-  transition: border-color 0.2s ease;
+.return-latest {
+  position: absolute;
+  bottom: calc(100% + 11px);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--rule);
+  background: linear-gradient(140deg, var(--paper), var(--soft));
+  color: var(--spark-primary);
+  box-shadow: 0 3px 12px color-mix(in oklab, var(--ink) 9%, transparent);
 }
-
-.chat-input-wrapper.is-comfort:focus-within {
-  border-color: var(--spark-primary);
+.return-latest:hover svg {
+  transform: translateY(2px);
 }
-
+.latest-enter-active,
+.latest-leave-active,
+.return-latest svg {
+  transition:
+    opacity 0.24s,
+    transform 0.3s var(--ease-paper);
+}
+.latest-enter-from,
+.latest-leave-to {
+  opacity: 0;
+  transform: translateY(5px) scale(0.83);
+}
+.chat-input-wrapper::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  bottom: -2px;
+  right: 16px;
+  height: 4px;
+  width: clamp(75px, 18%, 150px);
+  background: linear-gradient(90deg, transparent, var(--spark-primary));
+  clip-path: polygon(0 20%, 68% 8%, 91% 16%, 100% 0, 98% 72%, 60% 51%, 21% 90%);
+  transform-origin: right;
+  transform: scaleX(0.26);
+  opacity: 0.45;
+  transition:
+    opacity 0.36s,
+    transform 0.56s var(--ease-paper);
+}
+.chat-input-wrapper:focus-within {
+  border-color: var(--action-edge);
+}
+.chat-input-wrapper:focus-within::before {
+  transform: none;
+  opacity: 1;
+}
 .chat-input-wrapper.is-compact {
-  padding: 8px 12px;
-  border-top: 1px solid var(--spark-border);
+  margin: 5px 0 2px;
+  width: 100%;
+  padding: 7px 10px;
 }
-
+@container dialogue (max-width:520px) {
+  .chat-input-wrapper {
+    padding: 7px 9px;
+    margin-bottom: 4px;
+    width: calc(100% - 10px);
+  }
+}
 .chat-input-prefix {
   display: flex;
   align-items: center;
@@ -964,63 +1133,17 @@ defineExpose({ listRef: chatListRef });
   flex: none;
   width: 100%;
   min-width: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
 }
-
-/* 去内圈：边框只画在外层容器上，n-input 自身的描边全部去掉，
-   底色改铺外层大筐同款 panel-bg，视觉上一体化。
-   注意 n-input 的圆角背景层（n-input-wrapper）也要同色，
-   否则深色主题下会透出色差块，看着像独立文本框。
-   正文 15px（base 14px +1），输入区视觉更舒展。 */
-.chat-input-wrapper .chat-textarea :deep(.n-input) {
-  background: var(--spark-panel-bg) !important;
-  background-color: var(--spark-panel-bg) !important;
-  border: none !important;
-  border-radius: var(--spark-radius-sm) !important;
-  box-shadow: none !important;
-  --n-border: transparent !important;
-  --n-border-hover: transparent !important;
-  --n-border-focus: transparent !important;
-  --n-box-shadow-focus: none !important;
-  --n-color: var(--spark-panel-bg) !important;
-  --n-color-focus: var(--spark-panel-bg) !important;
-  --n-color-disabled: var(--spark-panel-bg) !important;
-  --n-font-size: 15px !important;
-  --n-line-height-textarea: 1.5 !important;
-  --n-border-radius: var(--spark-radius-sm) !important;
+.chat-textarea :deep(textarea) {
+  font-size: 16px;
+  line-height: 1.58;
+  padding: 2px 3px 5px;
+  resize: none;
 }
-
-.chat-input-wrapper .chat-textarea :deep(.n-input-wrapper) {
-  background: var(--spark-panel-bg) !important;
-  background-color: var(--spark-panel-bg) !important;
-  border-radius: var(--spark-radius-sm) !important;
-  padding: 0 !important;
-}
-
-.chat-input-wrapper .chat-textarea :deep(.n-input__border),
-.chat-input-wrapper .chat-textarea :deep(.n-input__state-border) {
-  border: none !important;
-  box-shadow: none !important;
-  background: transparent !important;
-}
-
-.chat-input-wrapper .chat-textarea :deep(.n-input__textarea-el) {
-  font-size: 15px;
-  line-height: 1.5;
-  padding: 10px 2px 2px;
-}
-
-/* 单行时镜像高度与文本行高对齐，避免 n-input 内部留出第二行空位
-   造成“字挤左上、底下大片空白”。 */
-.chat-input-wrapper .chat-textarea :deep(.n-input__textarea-mirror) {
-  font-size: 15px;
-  line-height: 1.5;
-  padding: 10px 2px 2px;
-}
-
-.chat-input-wrapper .chat-textarea :deep(.n-input__placeholder) {
-  font-size: 15px;
-}
-
 .chat-input-wrapper .send-btn {
   flex-shrink: 0;
   align-self: center;
@@ -1028,7 +1151,7 @@ defineExpose({ listRef: chatListRef });
 
 /* 输入栏内的圆形小按钮（附件等）：扁平无浮雕，hover 只变色不变形，
    避免廉价 3D 感；尺寸跟随下层高度（32px），与发送键视觉对齐。 */
-.chat-input-bar :deep(.n-button.n-button--quaternary-type) {
+.chat-input-bar :deep(.ui-button.ui-button--quaternary-type) {
   box-shadow: none !important;
   --n-height: 32px !important;
   --n-width: 32px !important;
@@ -1036,12 +1159,12 @@ defineExpose({ listRef: chatListRef });
   --n-font-size: 16px !important;
 }
 
-.chat-input-bar :deep(.n-button.n-button--quaternary-type:hover) {
+.chat-input-bar :deep(.ui-button.ui-button--quaternary-type:hover) {
   transform: none !important;
   box-shadow: none !important;
 }
 
-.chat-input-bar :deep(.n-button.n-button--quaternary-type:active) {
+.chat-input-bar :deep(.ui-button.ui-button--quaternary-type:active) {
   transform: none !important;
   box-shadow: none !important;
 }
@@ -1051,11 +1174,14 @@ defineExpose({ listRef: chatListRef });
   width: var(--send-size) !important;
   height: var(--send-size) !important;
   min-width: var(--send-size) !important;
-  color: var(--spark-text-inverse) !important;
-  background: var(--spark-primary) !important;
-  border: 1px solid var(--spark-primary) !important;
+  color: var(--action-ink) !important;
+  background: var(--action-paper) !important;
+  border: 1px solid var(--action-edge) !important;
   box-shadow: none !important;
-  transition: transform 0.18s ease, background 0.22s ease, border-color 0.22s ease;
+  transition:
+    transform 0.18s ease,
+    background 0.22s ease,
+    border-color 0.22s ease;
 }
 
 .spark-send-btn:hover {
@@ -1069,7 +1195,7 @@ defineExpose({ listRef: chatListRef });
 }
 
 .spark-send-btn.is-working {
-  background: var(--spark-primary) !important;
+  background: var(--action-paper) !important;
   border-color: var(--spark-primary) !important;
 }
 
@@ -1088,7 +1214,9 @@ defineExpose({ listRef: chatListRef });
   overflow: visible;
   color: currentColor;
   transform-origin: center;
-  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.2, 0, 0.2, 1);
+  transition:
+    opacity 0.18s ease,
+    transform 0.22s cubic-bezier(0.2, 0, 0.2, 1);
 }
 
 .send-glyph--ready {
@@ -1103,7 +1231,7 @@ defineExpose({ listRef: chatListRef });
 
 .spark-send-btn.is-working .send-glyph--ready {
   opacity: 0;
-  transform: rotate(70deg) scale(0.58);
+  transform: translate(10px, -10px) scale(0.52);
 }
 
 .spark-send-btn.is-working .send-glyph--working {
@@ -1111,41 +1239,18 @@ defineExpose({ listRef: chatListRef });
   transform: rotate(0deg) scale(1);
 }
 
-/* ready 态：火花核心 + 上升拖尾，灵感被激发送出 */
-.send-spark-core {
-  fill: currentColor;
-  opacity: 0.96;
-  transform-origin: 14.8px 11px;
-  animation: sendSparkBreathe 2.6s ease-in-out infinite;
+.spark-send-btn:not(.is-working):hover .send-glyph--ready {
+  transform: translate(2px, -2px) rotate(-6deg);
 }
-
-.send-spark-mini {
-  fill: currentColor;
-  opacity: 0.55;
-  transform-origin: 19.6px 16.7px;
-  animation: sendSparkTwinkle 2.2s ease-in-out infinite;
+@media (prefers-reduced-motion: reduce) {
+  .chat-input-wrapper::before,
+  .send-glyph {
+    transition: none;
+  }
+  .send-glyph * {
+    animation: none !important;
+  }
 }
-
-.send-trail {
-  fill: currentColor;
-  opacity: 0;
-  transform-origin: center;
-  animation: sendTrailRise 2.4s ease-in-out infinite;
-}
-
-.send-trail-2 {
-  animation-delay: 0.28s;
-}
-
-/* hover 时火花更亮、拖尾节奏加快，呼应"准备点燃" */
-.spark-send-btn:hover .send-spark-core {
-  animation-duration: 1.6s;
-}
-
-.spark-send-btn:hover .send-trail {
-  animation-duration: 1.5s;
-}
-
 .work-orbit {
   stroke: currentColor;
   stroke-width: 1.8;
@@ -1170,43 +1275,37 @@ defineExpose({ listRef: chatListRef });
   animation: sendWorkSpark 1.5s ease-in-out infinite;
 }
 
-/* 火花核心：轻微呼吸缩放，像蓄势待发的灵感 */
-@keyframes sendSparkBreathe {
-  0%, 100% { transform: scale(0.94) rotate(0deg); opacity: 0.9; }
-  50% { transform: scale(1.06) rotate(8deg); opacity: 1; }
-}
-
-@keyframes sendSparkTwinkle {
-  0%, 100% { transform: scale(0.7); opacity: 0.3; }
-  50% { transform: scale(1.05); opacity: 0.75; }
-}
-
-/* 拖尾光点：从左下向核心方向上升、淡入淡出，暗示"送出" */
-@keyframes sendTrailRise {
-  0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
-  35% { opacity: 0.7; }
-  70% { transform: translate(2.4px, -2.4px) scale(1); opacity: 0.35; }
-  100% { transform: translate(4px, -4px) scale(0.5); opacity: 0; }
-}
-
 @keyframes sendWorkOrbit {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes sendWorkCore {
-  0%, 100% { transform: scale(0.86); opacity: 0.82; }
-  50% { transform: scale(1.04); opacity: 1; }
+  0%,
+  100% {
+    transform: scale(0.86);
+    opacity: 0.82;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
 }
 
 @keyframes sendWorkSpark {
-  0%, 100% { transform: translate(-1px, 1px) scale(0.9); opacity: 0.38; }
-  50% { transform: translate(0, 0) scale(1.12); opacity: 0.75; }
-}
-
-/* 移动端输入样式 */
-.mobile-input-wrapper {
-  width: 100%;
+  0%,
+  100% {
+    transform: translate(-1px, 1px) scale(0.9);
+    opacity: 0.38;
+  }
+  50% {
+    transform: translate(0, 0) scale(1.12);
+    opacity: 0.75;
+  }
 }
 
 .mobile-input-wrapper .chat-textarea {

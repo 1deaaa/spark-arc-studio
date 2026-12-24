@@ -1,156 +1,126 @@
 <template>
-  <n-config-provider
-    :theme="theme"
-    :theme-overrides="themeOverrides"
-    :hljs="hljs"
-    :locale="naiveLocale"
-    :date-locale="naiveDateLocale"
+  <TitleBar />
+  <FeedbackHost />
+  <router-view />
+  <component :is="DirectorAutoWriteOverlayComponent" v-if="DirectorAutoWriteOverlayComponent" />
+  <component :is="OnboardingOverlayComponent" v-if="OnboardingOverlayComponent" />
+  <Toast ref="toastRef" />
+
+  <StoryConflictDialog />
+  <RenameRecovery />
+
+  <!-- 公告弹窗 -->
+  <AnnouncementModal ref="announcementRef" @read="onAnnouncementRead" />
+
+  <!-- 强制同意条款弹窗 -->
+  <TermsModal
+    v-model:visible="showTosModal"
+    mode="accept"
+    @accepted="handleTosAccepted"
+  />
+
+  <!-- 通用输入/确认弹窗 -->
+  <ui-modal
+    v-model:show="promptModal.show"
+    preset="dialog"
+    :title="promptModal.title"
+    :positive-text="promptModal.okText"
+    :negative-text="promptModal.cancelText"
+    :style="promptModal.hasPosition ? promptModalStyle : {}"
+    :transform-origin="promptModal.hasPosition ? 'center' : undefined"
+    :closable="promptModal.maskClosable !== false"
+    :mask-closable="promptModal.maskClosable !== false"
+    :close-on-esc="promptModal.maskClosable !== false"
+    @positive-click="handlePromptConfirm"
+    @negative-click="handlePromptCancel"
+    @mask-click="promptModal.maskClosable !== false ? handlePromptCancel() : undefined"
   >
-    <n-global-style />
-    <TitleBar />
-    <n-message-provider>
-      <n-dialog-provider>
-        <n-notification-provider>
-          <router-view />
-          <component :is="DirectorAutoWriteOverlayComponent" v-if="DirectorAutoWriteOverlayComponent" />
-          <component :is="OnboardingOverlayComponent" v-if="OnboardingOverlayComponent" />
-          <Toast ref="toastRef" />
+    <div v-if="promptModal.message" style="margin-bottom: 12px; color: var(--n-text-color); white-space: pre-wrap;">
+      {{ promptModal.message }}
+    </div>
+    <ui-input
+      v-if="promptModal.mode === 'prompt'"
+      v-model:value="promptModal.input"
+      :placeholder="promptModal.placeholder || t('common.pleaseInput')"
+      :input-props="{ spellcheck: false, autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off' }"
+      @keydown.enter="handlePromptConfirm"
+      autofocus
+    />
+  </ui-modal>
 
-          <ModalHost ref="modalRef" />
-          <StoryConflictDialog />
-          <RenameRecovery />
+  <!-- 新建项目弹窗：项目格式只允许创建时选择 -->
+  <ui-modal
+    v-model:show="projectCreateModal.show"
+    preset="dialog"
+    :title="t('components.projectCreateModal.title')"
+    :positive-text="t('components.projectCreateModal.createButton')"
+    :negative-text="t('common.cancel')"
+    :mask-closable="true"
+    :close-on-esc="true"
+    @positive-click="handleProjectCreateConfirm"
+    @negative-click="handleProjectCreateCancel"
+    @mask-click="handleProjectCreateCancel"
+  >
+    <div class="project-create-dialog">
+      <label class="project-create-label" for="project-create-name">
+        {{ t('components.projectCreateModal.nameLabel') }}
+      </label>
+      <ui-input
+        id="project-create-name"
+        v-model:value="projectCreateModal.name"
+        :placeholder="t('components.projectCreateModal.namePlaceholder')"
+        :input-props="{ spellcheck: false, autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off' }"
+        @keydown.enter="handleProjectCreateConfirm"
+        autofocus
+      />
 
-          <!-- 公告弹窗 -->
-          <AnnouncementModal ref="announcementRef" @read="onAnnouncementRead" />
+      <div class="project-create-label project-create-mode-label">
+        {{ t('components.projectCreateModal.modeLabel') }}
+      </div>
+      <ui-radio-group v-model:value="projectCreateModal.workspaceMode" class="project-create-mode-list">
+        <ui-radio value="script" class="project-create-mode-option">
+          <span class="project-create-mode-content">
+            <ui-icon :component="Clapperboard" class="project-create-mode-icon is-script" />
+            <span class="project-create-mode-copy">
+              <span class="project-create-mode-title">{{ t('components.projectCreateModal.modeScript') }}</span>
+              <span class="project-create-mode-desc">{{ t('components.projectCreateModal.scriptDescription') }}</span>
+            </span>
+          </span>
+        </ui-radio>
+        <ui-radio value="novel" class="project-create-mode-option">
+          <span class="project-create-mode-content">
+            <ui-icon :component="BookOpen" class="project-create-mode-icon is-novel" />
+            <span class="project-create-mode-copy">
+              <span class="project-create-mode-title">{{ t('components.projectCreateModal.modeNovel') }}</span>
+              <span class="project-create-mode-desc">{{ t('components.projectCreateModal.novelDescription') }}</span>
+            </span>
+          </span>
+        </ui-radio>
+      </ui-radio-group>
 
-          <!-- 强制同意条款弹窗 -->
-          <TermsModal
-            v-model:visible="showTosModal"
-            mode="accept"
-            @accepted="handleTosAccepted"
-          />
+      <ui-alert type="warning" :show-icon="false" class="project-create-lock-notice">
+        {{ t('components.projectCreateModal.immutableNotice') }}
+      </ui-alert>
+    </div>
+  </ui-modal>
 
-          <!-- 通用输入/确认弹窗 -->
-          <n-modal 
-            v-model:show="promptModal.show" 
-            preset="dialog"
-            :title="promptModal.title"
-            :positive-text="promptModal.okText"
-            :negative-text="promptModal.cancelText"
-            :style="promptModal.hasPosition ? promptModalStyle : {}"
-            :transform-origin="promptModal.hasPosition ? 'center' : undefined"
-            :closable="promptModal.maskClosable !== false"
-            :mask-closable="promptModal.maskClosable !== false"
-            :close-on-esc="promptModal.maskClosable !== false"
-            @positive-click="handlePromptConfirm"
-            @negative-click="handlePromptCancel"
-            @mask-click="promptModal.maskClosable !== false ? handlePromptCancel() : undefined"
-          >
-            <div v-if="promptModal.message" style="margin-bottom: 12px; color: var(--n-text-color); white-space: pre-wrap;">
-              {{ promptModal.message }}
-            </div>
-            <n-input
-              v-if="promptModal.mode === 'prompt'"
-              v-model:value="promptModal.input"
-              :placeholder="promptModal.placeholder || t('common.pleaseInput')"
-              :input-props="{ spellcheck: false, autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off' }"
-              @keydown.enter="handlePromptConfirm"
-              autofocus
-            />
-          </n-modal>
-
-          <!-- 新建项目弹窗：项目格式只允许创建时选择 -->
-          <n-modal
-            v-model:show="projectCreateModal.show"
-            preset="dialog"
-            :title="t('components.projectCreateModal.title')"
-            :positive-text="t('components.projectCreateModal.createButton')"
-            :negative-text="t('common.cancel')"
-            :mask-closable="true"
-            :close-on-esc="true"
-            @positive-click="handleProjectCreateConfirm"
-            @negative-click="handleProjectCreateCancel"
-            @mask-click="handleProjectCreateCancel"
-          >
-            <div class="project-create-dialog">
-              <label class="project-create-label" for="project-create-name">
-                {{ t('components.projectCreateModal.nameLabel') }}
-              </label>
-              <n-input
-                id="project-create-name"
-                v-model:value="projectCreateModal.name"
-                :placeholder="t('components.projectCreateModal.namePlaceholder')"
-                :input-props="{ spellcheck: false, autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off' }"
-                @keydown.enter="handleProjectCreateConfirm"
-                autofocus
-              />
-
-              <div class="project-create-label project-create-mode-label">
-                {{ t('components.projectCreateModal.modeLabel') }}
-              </div>
-              <n-radio-group v-model:value="projectCreateModal.workspaceMode" class="project-create-mode-list">
-                <n-radio value="script" class="project-create-mode-option">
-                  <span class="project-create-mode-content">
-                    <n-icon :component="Clapperboard" class="project-create-mode-icon is-script" />
-                    <span class="project-create-mode-copy">
-                      <span class="project-create-mode-title">{{ t('components.projectCreateModal.modeScript') }}</span>
-                      <span class="project-create-mode-desc">{{ t('components.projectCreateModal.scriptDescription') }}</span>
-                    </span>
-                  </span>
-                </n-radio>
-                <n-radio value="novel" class="project-create-mode-option">
-                  <span class="project-create-mode-content">
-                    <n-icon :component="BookOpen" class="project-create-mode-icon is-novel" />
-                    <span class="project-create-mode-copy">
-                      <span class="project-create-mode-title">{{ t('components.projectCreateModal.modeNovel') }}</span>
-                      <span class="project-create-mode-desc">{{ t('components.projectCreateModal.novelDescription') }}</span>
-                    </span>
-                  </span>
-                </n-radio>
-              </n-radio-group>
-
-              <n-alert type="warning" :show-icon="false" class="project-create-lock-notice">
-                {{ t('components.projectCreateModal.immutableNotice') }}
-              </n-alert>
-            </div>
-          </n-modal>
-
-          <!-- 全局 Loading 遮罩已移至 MainView.vue 的 GlobalLoading 组件 -->
-
-        </n-notification-provider>
-      </n-dialog-provider>
-    </n-message-provider>
-  </n-config-provider>
+  <!-- 全局 Loading 遮罩已移至 MainView.vue 的 GlobalLoading 组件 -->
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, onBeforeUnmount, computed, shallowRef, watch, nextTick, type Component } from 'vue';
 import {
-  NConfigProvider,
-  NGlobalStyle,
-  NModal,
-  NInput,
-  NRadioGroup,
-  NRadio,
-  NAlert,
-  NIcon,
-  NMessageProvider,
-  NDialogProvider,
-  NNotificationProvider,
-  zhCN,
-  enUS,
-  jaJP,
-  koKR,
-  dateZhCN,
-  dateEnUS,
-  dateJaJP,
-  dateKoKR,
-} from 'naive-ui';
-import hljs from 'highlight.js/lib/core';
+  UiModal,
+  UiInput,
+  UiRadioGroup,
+  UiRadio,
+  UiAlert,
+  UiIcon,
+  FeedbackHost,
+} from '@/components/controls';
 import Toast from './components/share/Toast.vue';
 import RenameRecovery from './components/share/RenameRecovery.vue';
 import StoryConflictDialog from './components/share/StoryConflictDialog.vue';
-import ModalHost from './components/share/ModalHost.vue';
 import TitleBar from './components/layouts/desktop/TitleBar.vue';
 import bus from './eventBus';
 
@@ -158,10 +128,9 @@ import TermsModal from './components/user/TermsModal.vue';
 import AnnouncementModal from './components/share/AnnouncementModal.vue';
 import { fetchWithAuth, getSessionToken, isAuthError } from './services/apiClient';
 import { useThemeStore } from './components/stores/themeStore';
-import { useLocaleStore } from './components/stores/localeStore';
 import { useDirectorAutoWriteStore } from './components/stores/directorAutoWriteStore';
 import { useProjectStore } from './components/stores/projectStore';
-import { useNaiveTheme } from './styles/themeConfig';
+import { usePaperTheme } from './styles/themeConfig';
 import { captureLauncherThemeSnapshot, persistLauncherThemeSnapshot } from './utils/launcherThemeSync';
 import { ensureFullAppFontCss, markAppFontWarmCacheHint } from './utils/fontAssets';
 import { warmupCommonChineseCharacters } from './utils/fontWarmup';
@@ -173,8 +142,7 @@ import router from './router';
 import { BookOpen, Clapperboard } from '@lucide/vue';
 
 const themeStore = useThemeStore();
-const { theme, themeOverrides } = useNaiveTheme(themeStore);
-const localeStore = useLocaleStore();
+usePaperTheme(themeStore);
 const directorAutoWriteStore = useDirectorAutoWriteStore();
 const projectStore = useProjectStore();
 const { t } = useI18n();
@@ -236,34 +204,6 @@ watch(
   },
   { immediate: true }
 );
-
-const naiveLocale = computed(() => {
-  switch (localeStore.locale) {
-    case 'en-US':
-      return enUS;
-    case 'ja-JP':
-      return jaJP;
-    case 'ko-KR':
-      return koKR;
-    case 'zh-CN':
-    default:
-      return zhCN;
-  }
-});
-
-const naiveDateLocale = computed(() => {
-  switch (localeStore.locale) {
-    case 'en-US':
-      return dateEnUS;
-    case 'ja-JP':
-      return dateJaJP;
-    case 'ko-KR':
-      return dateKoKR;
-    case 'zh-CN':
-    default:
-      return dateZhCN;
-  }
-});
 
 const showTosModal = ref(false); // 强制同意条款弹窗
 const llmKeyPromptShown = ref(false);
@@ -519,7 +459,6 @@ function onAnnouncementRead() {
 }
 
 const toastRef = ref(null);
-const modalRef = ref(null);
 const announcementRef = ref<InstanceType<typeof AnnouncementModal> | null>(null);
 
 // 通用输入/确认弹窗状态
@@ -595,6 +534,8 @@ const promptModalStyle = computed(() => {
   
   return {
     position: 'fixed',
+    translate: 'none',
+    width: `${w}px`,
     left: `${left}px`,
     top: `${top}px`,
     margin: '0'
@@ -613,34 +554,7 @@ onMounted(() => {
   };
   bus.on('toast', onToast);
 
-  onConfirm = async (p) => {
-    const { resolve, x, y } = p || {};
-    
-    // 如果提供了坐标，使用统一的弹窗在指定位置显示
-    if (x != null && y != null) {
-      promptModal.mode = 'confirm';
-      promptModal.title = p.title || t('app.promptDefaultTitleConfirm');
-      promptModal.message = p.message || '';
-      promptModal.input = '';
-      promptModal.okText = p.okText || t('common.confirm');
-      promptModal.cancelText = p.cancelText || t('common.cancel');
-      promptModal.hasPosition = true;
-      promptModal.x = x;
-      promptModal.y = y;
-      promptModal._resolve = resolve;
-      promptModal.show = true;
-    } else {
-      // 否则使用 ModalHost 居中显示
-      const res = await modalRef.value?.open?.({ mode: 'confirm', ...p });
-      if (typeof resolve === 'function') {
-        resolve(res === true);
-      }
-    }
-  };
-  bus.on('confirm', onConfirm);
-
-  onPrompt = async (p) => {
-    // 统一使用 Naive UI Modal
+  onPrompt = (p) => {
     promptModal.mode = p.type || 'prompt';
     promptModal.title = p.title || (promptModal.mode === 'prompt' ? t('app.promptDefaultTitlePrompt') : t('app.promptDefaultTitleConfirm'));
     promptModal.message = p.message || '';
@@ -656,6 +570,8 @@ onMounted(() => {
     promptModal.show = true;
   };
   bus.on('prompt', onPrompt);
+  onConfirm = (p) => onPrompt({ ...p, type: 'confirm', cancelText: p.cancelText || t('common.cancel') });
+  bus.on('confirm', onConfirm);
 
   onProjectCreate = (p) => {
     projectCreateModal.name = '';
@@ -743,10 +659,11 @@ async function checkSystemConfig() {
 async function handlePromptConfirm() {
   const result = promptModal.mode === 'prompt' ? promptModal.input : true;
   
-  if (typeof promptModal._resolve === 'function') {
-    const success = await promptModal._resolve(result);
+  const resolve = promptModal._resolve;
+  if (typeof resolve === 'function') {
+    const success = await resolve(result);
     // 如果 resolve 返回 false，则不关闭弹窗（用于强制输入验证）
-    if (success === false) return;
+    if (success === false || promptModal._resolve !== resolve) return;
   }
   
   promptModal.show = false;
@@ -842,7 +759,7 @@ onBeforeUnmount(() => {
   background: var(--spark-panel-bg);
 }
 
-.project-create-mode-option .n-radio__label {
+.project-create-mode-option .ui-radio__label {
   min-width: 0;
 }
 

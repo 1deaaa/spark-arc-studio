@@ -1,5 +1,5 @@
 <template>
-  <n-popover
+  <ui-popover
     v-if="!isMobile"
     v-model:show="desktopVisible"
     trigger="click"
@@ -9,7 +9,7 @@
     @update:show="handleDesktopVisibility"
   >
     <template #trigger>
-      <n-button
+      <ui-button
         class="progress-board-trigger"
         :class="{ 'has-progress': hasBoardContent }"
         size="small"
@@ -18,13 +18,13 @@
         :aria-label="t('components.chatPanel.openProgressBoard')"
         @mousedown.stop
       >
-        <template #icon><n-icon :component="ListChecks" :size="16" /></template>
-      </n-button>
+        <template #icon><ui-icon :component="ListChecks" :size="16" /></template>
+      </ui-button>
     </template>
     <ChatProgressBoardPanel :trackers="trackers" :agent-id="agentId" :loading="loading" />
-  </n-popover>
+  </ui-popover>
 
-  <n-button
+  <ui-button
     v-else
     class="progress-board-trigger"
     :class="{ 'has-progress': hasBoardContent }"
@@ -34,17 +34,17 @@
     :aria-label="t('components.chatPanel.openProgressBoard')"
     @click.stop="openMobileBoard"
   >
-    <template #icon><n-icon :component="ListChecks" :size="16" /></template>
-  </n-button>
+    <template #icon><ui-icon :component="ListChecks" :size="16" /></template>
+  </ui-button>
 
-  <n-drawer
+  <ui-drawer
     v-if="isMobile"
     v-model:show="mobileVisible"
     placement="bottom"
     height="76%"
     class="chat-progress-board-drawer"
   >
-    <n-drawer-content closable :native-scrollbar="false">
+    <ui-drawer-content closable :native-scrollbar="false">
       <template #header>
         <span>{{ t('components.chatPanel.progressBoard') }}</span>
       </template>
@@ -54,13 +54,13 @@
         :loading="loading"
         :show-header="false"
       />
-    </n-drawer-content>
-  </n-drawer>
+    </ui-drawer-content>
+  </ui-drawer>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch, type PropType } from 'vue';
-import { NButton, NDrawer, NDrawerContent, NIcon, NPopover } from 'naive-ui';
+import { UiButton, UiDrawer, UiDrawerContent, UiIcon, UiPopover } from '@/components/controls';
 import { ListChecks } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import { useMobile } from '@/composables/useMobile';
@@ -163,7 +163,7 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--spark-primary) 10%, transparent);
 }
 
-:global(.chat-progress-board-drawer.n-drawer) {
+:global(.chat-progress-board-drawer.ui-drawer) {
   inset-inline: 0 !important;
   width: 100% !important;
   min-width: 0 !important;
@@ -175,19 +175,19 @@ onBeforeUnmount(() => {
   overflow-x: hidden;
 }
 
-:global(.chat-progress-board-drawer .n-drawer-content) {
+:global(.chat-progress-board-drawer .ui-drawer-content) {
   width: 100%;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
 }
 
-:global(.chat-progress-board-drawer .n-drawer-header) {
+:global(.chat-progress-board-drawer .ui-drawer-header) {
   padding: 12px !important;
 }
 
-:global(.chat-progress-board-drawer .n-drawer-body),
-:global(.chat-progress-board-drawer .n-drawer-body-content-wrapper) {
+:global(.chat-progress-board-drawer .ui-drawer-body),
+:global(.chat-progress-board-drawer .ui-drawer-body-content-wrapper) {
   min-width: 0 !important;
   width: 100% !important;
   max-width: 100% !important;
@@ -195,7 +195,7 @@ onBeforeUnmount(() => {
   overflow-x: hidden !important;
 }
 
-:global(.chat-progress-board-drawer .n-drawer-body-content-wrapper) {
+:global(.chat-progress-board-drawer .ui-drawer-body-content-wrapper) {
   padding: 8px 8px calc(var(--sab, 0px) + 8px) !important;
 }
 </style>

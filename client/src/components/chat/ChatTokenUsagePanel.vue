@@ -2,7 +2,7 @@
   <section class="token-usage-panel" :aria-label="t('components.chatPanel.tokenUsageTitle')">
     <header class="token-usage-header">
       <div class="token-usage-title">
-        <n-icon :component="ChartNoAxesColumnIncreasing" :size="17" />
+        <ui-icon :component="ChartNoAxesColumnIncreasing" :size="17" />
         <span>{{ t('components.chatPanel.tokenUsageTitle') }}</span>
       </div>
       <span v-if="live" class="token-live-indicator">
@@ -56,7 +56,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { NIcon } from 'naive-ui';
+import { UiIcon } from '@/components/controls';
 import { ChartNoAxesColumnIncreasing } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import AgentAvatar from '@/components/share/AgentAvatar.vue';

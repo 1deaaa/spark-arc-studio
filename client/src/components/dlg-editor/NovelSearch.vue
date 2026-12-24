@@ -1,34 +1,34 @@
 <template>
-  <n-button size="small" quaternary :disabled="!project" @pointerdown="capture" @click="showLookup(false)">
-    <template #icon><n-icon :component="Search" /></template>
+  <ui-button size="small" quaternary :disabled="!project" @pointerdown="capture" @click="showLookup(false)">
+    <template #icon><ui-icon :component="Search" /></template>
     {{ t('novelSearch.open') }}
-  </n-button>
-  <n-button size="small" quaternary circle :disabled="!project" :aria-label="t('notes.overview')" @pointerdown="capture" @click="showLookup(true)">
-    <template #icon><n-icon :component="Users" /></template>
-  </n-button>
-  <n-button v-if="origin" size="small" secondary :loading="opening" :title="origin.path" @click="returnToDraft">
+  </ui-button>
+  <ui-button size="small" quaternary circle :disabled="!project" :aria-label="t('notes.overview')" @pointerdown="capture" @click="showLookup(true)">
+    <template #icon><ui-icon :component="Users" /></template>
+  </ui-button>
+  <ui-button v-if="origin" size="small" secondary :loading="opening" :title="origin.path" @click="returnToDraft">
     {{ t('novelSearch.return') }}
-  </n-button>
-  <n-drawer :show="overview" width="min(92vw, 390px)" @update:show="show => { if (!opening) overview = show; }"
+  </ui-button>
+  <ui-drawer :show="overview" width="min(92vw, 390px)" @update:show="show => { if (!opening) overview = show; }"
     @after-leave="focusMatch">
-    <n-drawer-content :title="t('notes.overview')" closable>
+    <ui-drawer-content :title="t('notes.overview')" closable>
       <p v-if="error" role="alert">{{ t(error) }}</p>
       <NovelContinuity v-if="project && overview" :key="project" :project="project"
         :chapter="scene.currentFilePath" :disabled="opening" @open="openHit" />
-    </n-drawer-content>
-  </n-drawer>
-  <n-modal :show="visible" @update:show="show => { if (!editing && !opening) visible = show; }"
+    </ui-drawer-content>
+  </ui-drawer>
+  <ui-modal :show="visible" @update:show="show => { if (!editing && !opening) visible = show; }"
     :auto-focus="false" @after-leave="focusMatch">
-    <n-card class="lookup" :title="t('novelSearch.open')" role="dialog" aria-modal="true">
+    <ui-card class="lookup" :title="t('novelSearch.open')" role="dialog" aria-modal="true">
       <NovelNotes v-if="visible && project" ref="notes" :key="project" :project="project" :chapter="scene.currentFilePath"
         :disabled="opening || busy" @open="openHit" @mode="mode = $event; error = ''" />
       <p v-if="error" role="alert">{{ t(error) }}</p>
       <template v-if="searching">
         <form @submit.prevent="search()">
-          <n-input v-model:value="query" :placeholder="t('novelSearch.hint')" :maxlength="128" :disabled="opening" clearable />
-          <n-button type="primary" attr-type="submit" :disabled="!query.trim() || opening" :loading="busy">
+          <ui-input v-model:value="query" :placeholder="t('novelSearch.hint')" :maxlength="128" :disabled="opening" clearable />
+          <ui-button type="primary" attr-type="submit" :disabled="!query.trim() || opening" :loading="busy">
             {{ t('novelSearch.find') }}
-          </n-button>
+          </ui-button>
         </form>
         <template v-if="page">
           <p aria-live="polite">{{ t('novelSearch.count', { scanned: page.scanned, found: page.items.length }) }}</p>
@@ -39,28 +39,28 @@
               <small>{{ hit.display_path }} · {{ t('reviewDesk.location', { line: hit.line, column: hit.column }) }}</small>
               <span>{{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}</span>
             </button>
-            <n-button size="tiny" :disabled="opening || busy" @click="notes?.select(hit)">
+            <ui-button size="tiny" :disabled="opening || busy" @click="notes?.select(hit)">
               {{ t(mode === 'pick' ? 'notes.choose' : 'notes.add') }}
-            </n-button>
+            </ui-button>
           </section>
         </template>
       </template>
       <template #footer>
-        <n-space justify="end">
-          <n-button v-if="searching && history.length" :disabled="opening || busy" @click="search('previous')">{{ t('novelSearch.previous') }}</n-button>
-          <n-button v-if="searching && page?.next_cursor" :disabled="opening || busy" @click="search('next')">{{ t('novelSearch.more') }}</n-button>
-          <n-button v-if="!editing" :disabled="opening" @click="visible = false">{{ t('manuscript.close') }}</n-button>
-        </n-space>
+        <ui-space justify="end">
+          <ui-button v-if="searching && history.length" :disabled="opening || busy" @click="search('previous')">{{ t('novelSearch.previous') }}</ui-button>
+          <ui-button v-if="searching && page?.next_cursor" :disabled="opening || busy" @click="search('next')">{{ t('novelSearch.more') }}</ui-button>
+          <ui-button v-if="!editing" :disabled="opening" @click="visible = false">{{ t('manuscript.close') }}</ui-button>
+        </ui-space>
       </template>
-    </n-card>
-  </n-modal>
+    </ui-card>
+  </ui-modal>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Search, Users } from '@lucide/vue';
-import { NButton, NCard, NDrawer, NDrawerContent, NIcon, NInput, NModal, NSpace } from 'naive-ui';
+import { UiButton, UiCard, UiDrawer, UiDrawerContent, UiIcon, UiInput, UiModal, UiSpace } from '@/components/controls';
 import NovelContinuity from './NovelContinuity.vue';
 import NovelNotes from './NovelNotes.vue';
 import { useProjectStore } from '../stores/projectStore';

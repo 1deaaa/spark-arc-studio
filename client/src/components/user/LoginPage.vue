@@ -2,30 +2,19 @@
   <div
     class="login-wrap"
     :class="{ 'is-dark': isDark, 'is-desktop-shell': isTauriDesktop }"
-    @mousemove="onMouseMove"
-    @mouseleave="onLeave"
   >
-    <canvas ref="bgCanvasRef" class="bg-canvas" aria-hidden="true"></canvas>
-    <canvas ref="fxCanvasRef" class="fx-canvas" aria-hidden="true"></canvas>
-    
-    <!-- 语言切换器 -->
     <div class="login-lang-select">
-      <n-dropdown trigger="click" :options="localeOptions" @select="handleLocaleChange">
-        <n-button class="lang-switch-btn" secondary round>
+      <ui-dropdown trigger="click" :options="localeOptions" @select="handleLocaleChange">
+        <ui-button class="lang-switch-btn" secondary round>
           <template #icon>
-            <n-icon :component="Languages" />
+            <ui-icon :component="Languages" />
           </template>
           {{ currentLocaleLabel }}
-        </n-button>
-      </n-dropdown>
+        </ui-button>
+      </ui-dropdown>
     </div>
 
-    <!-- 装饰性光弧 -->
-    <div class="ambient-arc ambient-arc--1"></div>
-    <div class="ambient-arc ambient-arc--2"></div>
-    <div class="ambient-arc ambient-arc--3"></div>
-
-    <div class="login-container">
+    <div class="login-container"><div class="frontispiece"><InkBook/>
       <!-- 品牌头部（中文模式显引火AI 创作台，其他显 SparkArc） -->
       <a
         class="login-brand"
@@ -38,7 +27,7 @@
         <span class="login-brand__tagline">{{ t('login.brand.tagline') }}</span>
       </a>
 
-      <!-- 登录卡片 -->
+      </div>
       <main class="auth-card">
         
         <!-- 模式切换 -->
@@ -62,7 +51,7 @@
         </nav>
 
         <div class="card-body">
-          <div class="form-stage" ref="formStageRef">
+          <div class="form-stage">
             <!-- 登录表单 -->
             <form v-show="mode === 'login'" key="login" :class="['auth-form', 'auth-form--login', { 'is-active': mode === 'login' }]" @submit.prevent="onLogin">
                 <div class="form-main">
@@ -104,7 +93,7 @@
                       <span class="checkbox-custom"></span>
                       <span class="checkbox-text">{{ t('login.rememberMe') }}</span>
                     </label>
-                    <n-tooltip v-if="canChangeServerAddress" trigger="hover">
+                    <ui-tooltip v-if="canChangeServerAddress" trigger="hover">
                       <template #trigger>
                         <button
                           type="button"
@@ -112,11 +101,11 @@
                           :aria-label="t('login.actions.changeServerTitle')"
                           @click="openLauncherForServerChange"
                         >
-                          <NIcon :size="18"><Server /></NIcon>
+                          <UiIcon :size="18"><Server /></UiIcon>
                         </button>
                       </template>
                       {{ t('login.actions.changeServerTitle') }}
-                    </n-tooltip>
+                    </ui-tooltip>
                   </div>
                 </div>
 
@@ -281,8 +270,7 @@ import { useI18n } from 'vue-i18n';
 import { loginUser, registerUser, getUserInfo, getRegistrationVerificationConfig } from '@/services/api';
 import type { RegistrationVerificationConfig } from '@/services/api';
 import { getApiBaseUrl, normalizeApiBaseUrl, setUserId, isAuthError, isNetworkError, AUTH_FAILED_TOKEN, getCurrentLocale } from '@/services/apiClient';
-import { useLoginBackground } from '@/hooks/useLoginBackground';
-import { useLoginFx } from '@/hooks/useLoginFx';
+import InkBook from '@/components/share/InkBook.vue'
 import { useThemeStore } from '@/components/stores/themeStore';
 import { isTauriDesktop } from '@/composables/usePlatform';
 import { buildLauncherReturnUrl, readLauncherOriginFromUrl } from '@/utils/launcherHandoff';
@@ -290,7 +278,7 @@ import { schedulePostLoginResourcePreload } from '@/utils/postLoginPreload';
 import { SPARKARC_GITHUB_URL } from '@/config';
 
 import TermsModal from '@/components/user/TermsModal.vue';
-import { NIcon, NTooltip, NDropdown, NButton } from 'naive-ui';
+import { UiIcon, UiTooltip, UiDropdown, UiButton } from '@/components/controls';
 import { Server, Languages } from '@lucide/vue';
 import { useLocaleStore } from '@/components/stores/localeStore';
 import type { AppLocale } from '@/i18n/types';
@@ -422,41 +410,12 @@ const requiresHumanVerification = computed(() =>
   && !!registrationVerification.value.site_key
 );
 
-// form-stage 高度动画：ResizeObserver 驱动 CSS 变量
-const formStageRef = ref<HTMLElement | null>(null);
-let resizeObserver: ResizeObserver | null = null;
-
-function syncFormStageHeight() {
-  const el = formStageRef.value;
-  if (!el) return;
-  // grid 叠放时 scrollHeight 取的是最高子元素的高度
-  el.style.height = el.scrollHeight + 'px';
-}
-
-function startResizeObserver() {
-  const el = formStageRef.value;
-  if (!el) return;
-  // 初始设定一次高度
-  syncFormStageHeight();
-  resizeObserver = new ResizeObserver(() => {
-    syncFormStageHeight();
-  });
-  resizeObserver.observe(el);
-}
-
-function stopResizeObserver() {
-  if (resizeObserver) {
-    resizeObserver.disconnect();
-    resizeObserver = null;
-  }
-}
-
 function switchMode(nextMode: LoginMode) {
   if (mode.value === nextMode) return;
   error.value = '';
   mode.value = nextMode;
   nextTick(() => {
-    syncFormStageHeight();
+
     if (nextMode === 'register') renderTurnstile();
   });
 }
@@ -481,7 +440,6 @@ async function loadRegistrationVerificationConfig() {
     removeTurnstile();
     verificationHint.value = t('login.verification.configFailed');
   } finally {
-    nextTick(() => syncFormStageHeight());
   }
 }
 
@@ -503,25 +461,21 @@ async function renderTurnstile() {
         verificationToken.value = token;
         verificationHint.value = '';
         verificationWidgetReady.value = true;
-        nextTick(() => syncFormStageHeight());
       },
       'error-callback': () => {
         verificationToken.value = '';
         verificationHint.value = t('login.verification.failed');
         verificationWidgetReady.value = true;
-        nextTick(() => syncFormStageHeight());
       },
       'expired-callback': () => {
         verificationToken.value = '';
         verificationHint.value = t('login.verification.expired');
         verificationWidgetReady.value = true;
-        nextTick(() => syncFormStageHeight());
       },
       'timeout-callback': () => {
         verificationToken.value = '';
         verificationHint.value = t('login.verification.timeout');
         verificationWidgetReady.value = true;
-        nextTick(() => syncFormStageHeight());
       },
     });
     verificationWidgetReady.value = true;
@@ -530,7 +484,6 @@ async function renderTurnstile() {
     verificationHint.value = t('login.verification.loadFailed');
     verificationWidgetReady.value = true;
   } finally {
-    nextTick(() => syncFormStageHeight());
   }
 }
 
@@ -676,36 +629,15 @@ async function onRegister() {
 // =================================================================================
 // 视觉特效（使用 composables）
 // =================================================================================
-const { bgCanvas, init: initBackground, destroy: destroyBackground, updateMouse, resetMouse } = useLoginBackground();
-const { fxCanvas, init: initFx, destroy: destroyFx, handleMouseMove, handleLeave } = useLoginFx();
-
-const bgCanvasRef = bgCanvas;
-const fxCanvasRef = fxCanvas;
-
-function onMouseMove(e: MouseEvent) {
-  const bgRect = bgCanvas.value?.getBoundingClientRect();
-  if (!bgRect) return;
-  const { x, y, vx, vy } = handleMouseMove(e, bgRect);
-  updateMouse(x, y, vx, vy);
-}
-
-function onLeave() {
-  resetMouse();
-  handleLeave();
-}
-
 onMounted(() => {
-  initBackground();
-  initFx();
-  startResizeObserver();
+
   loadRegistrationVerificationConfig();
   schedulePostLoginResourcePreload();
 });
 
 onBeforeUnmount(() => {
-  destroyBackground();
-  destroyFx();
-  stopResizeObserver();
+
+
   removeTurnstile();
 });
 </script>

@@ -99,7 +99,7 @@ del, ins { display: block; padding: 4px 8px; border-inline-start: 2px solid curr
 del { color: var(--spark-revision-cut); background: color-mix(in srgb, var(--spark-danger) 6%, var(--spark-revision-paper)); }
 ins { font-weight: 600; color: var(--spark-revision-mark); background: var(--spark-revision-wash); text-decoration: none; }
 article button:not(.cue) + button:not(.cue) { margin-inline-start: 4px; }
-article button:not(.cue):first-of-type { background: var(--spark-revision-ink); color: var(--spark-revision-paper); }
+article button:not(.cue):first-of-type { background: var(--action-paper); color: var(--action-ink); border: 1px solid var(--action-edge); }
 .audit .cue { display: block; text-align: left; width: 100%; padding: 9px 12px; margin-top: 6px; color: var(--spark-revision-ink);
   border: none; border-radius: 8px; background: var(--spark-revision-paper); cursor: pointer; transition: background .18s, color .18s; }
 .audit .cue[aria-pressed=true] { color: var(--spark-revision-paper); background: var(--spark-revision-mark); }

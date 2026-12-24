@@ -11,67 +11,6 @@ html.platform-mobile-shell .container {
     height: 100dvh;
 }
 
-header.app-header {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: 24px;
-    padding: 0 24px;
-    height: 60px;
-    background: var(--spark-header-bg);
-    color: var(--spark-text);
-    border-bottom: 1px solid var(--spark-border);
-    box-shadow: var(--spark-shadow-sm);
-    position: relative;
-    transition: background-color 0.3s, color 0.3s, box-shadow 0.3s;
-    z-index: 10;
-}
-
-html.platform-mobile-shell header.app-header {
-    padding-top: var(--sat, 0px);
-    height: calc(60px + var(--sat, 0px));
-}
-
-.header-left, .header-right {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-}
-
-.header-right { justify-content: flex-end; }
-
-.header-center {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.logo {
-    font-size: var(--spark-fs-h2);
-    font-weight: normal;
-    font-family: var(--spark-font-logo);
-    letter-spacing: 1px;
-    position: relative;
-    padding-right: 16px;
-    cursor: pointer;
-    color: var(--spark-text);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.logo::after {
-    content: '';
-    position: absolute;
-    right: 0; top: 50%; transform: translateY(-50%);
-    width: 6px; height: 6px;
-    background: var(--spark-primary);
-    border-radius: 50%;
-    box-shadow: 0 0 10px var(--spark-primary);
-}
-
 main {
     display: flex;
     flex: 1;
@@ -170,25 +109,11 @@ main {
    Desktop View Header - Unified Compact Style
    ===================================================== */
 .spark-desktop-header {
-    height: 40px;
-    min-height: 40px;
-    max-height: 40px;
-    padding: 0 16px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    border-bottom: 1px solid var(--spark-border);
-    background: var(--spark-panel-bg);
-    flex-shrink: 0;
+ display:flex;align-items:center;gap:20px;min-height:58px;padding:6px 24px;flex-shrink:0;flex-wrap:wrap;border-bottom:1px solid var(--spark-border);background:var(--paper)
 }
+.spark-desktop-header__left{display:flex;gap:12px;align-items:center;min-width:0}
+@media(max-width:1460px){.spark-desktop-header .spark-desktop-subtitle{display:none}}
 
-.spark-desktop-header__left {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    flex-shrink: 0;
-}
 
 .spark-desktop-header__title-row {
     display: flex;
@@ -197,13 +122,7 @@ main {
 }
 
 .spark-desktop-title {
-    margin: 0;
-    font-size: var(--spark-fs-md);
-    font-weight: 700;
-    color: var(--spark-text);
-    -webkit-user-select: none;
-    user-select: none;
-    line-height: 1;
+ font-size:20px;color:var(--ink);font-weight:400;white-space:nowrap
 }
 
 .spark-desktop-subtitle {

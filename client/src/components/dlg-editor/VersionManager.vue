@@ -5,24 +5,24 @@
         <div class="title-row">
           <h3 v-if="!hideTitle" class="vm-title">{{ t('components.versionManager.title') }}</h3>
           <SparkTag v-if="currentFormatTagVisible" size="small" type="primary" class="vm-format-tag">
-            <n-icon :component="formatIcon(currentDisplayFormat)" size="14" class="vm-format-tag__icon" />
+            <ui-icon :component="formatIcon(currentDisplayFormat)" size="14" class="vm-format-tag__icon" />
             {{ formatProjectLabel(currentDisplayFormat) }}
           </SparkTag>
         </div>
-        <n-text depth="3" class="subtitle">{{ t('components.versionManager.subtitle') }}</n-text>
+        <ui-text depth="3" class="subtitle">{{ t('components.versionManager.subtitle') }}</ui-text>
       </div>
-      <n-button class="vm-create-btn" type="primary" @click="openCreateModal">
-        <template #icon><n-icon :component="Save" /></template>
+      <ui-button class="vm-create-btn" type="primary" @click="openCreateModal">
+        <template #icon><ui-icon :component="Save" /></template>
         {{ t('components.versionManager.createVersion') }}
-      </n-button>
+      </ui-button>
     </div>
 
-    <n-alert v-if="globalShareDisabled" type="warning" class="share-disabled-banner" :show-icon="true">
+    <ui-alert v-if="globalShareDisabled" type="warning" class="share-disabled-banner" :show-icon="true">
       {{ t('components.versionManager.publicShareDisabledBanner') }}
-    </n-alert>
+    </ui-alert>
 
     <div class="filter-bar" v-if="!projectId">
-      <n-select 
+      <ui-select
         class="filter-bar__select"
         v-model:value="filterProject" 
         :options="projectOptions" 
@@ -32,31 +32,31 @@
       />
     </div>
 
-    <n-alert v-if="point" :type="point.state === 'installed' ? 'info' : 'warning'">
+    <ui-alert v-if="point" :type="point.state === 'installed' ? 'info' : 'warning'">
       {{ point.state === 'installed' ? t('components.versionManager.undoAvailable') : t('components.versionManager.interrupted') }}
-      <n-button size="small" :loading="restoring" @click="undo">{{ t('components.versionManager.undoRestore') }}</n-button>
-    </n-alert>
-    <n-spin :show="loading || restoring || !!shareToggleVersionId" :description="spinDescription">
+      <ui-button size="small" :loading="restoring" @click="undo">{{ t('components.versionManager.undoRestore') }}</ui-button>
+    </ui-alert>
+    <ui-spin :show="loading || restoring || !!shareToggleVersionId" :description="spinDescription">
       <div class="version-list">
-        <n-empty v-if="versions.length === 0" :description="t('components.versionManager.empty')" />
+        <ui-empty v-if="versions.length === 0" :description="t('components.versionManager.empty')" />
         
-        <n-card v-for="ver in versions" :key="ver.id" class="version-item" size="small">
+        <ui-card v-for="ver in versions" :key="ver.id" class="version-item" size="small">
           <template #header>
             <div class="version-card-header">
               <div class="version-card-header__main">
                 <span class="version-title">{{ ver.version_name }}</span>
                 <SparkTag size="tiny" type="primary" class="vm-format-tag">
-                  <n-icon :component="formatIcon(ver.content_format)" size="13" class="vm-format-tag__icon" />
+                  <ui-icon :component="formatIcon(ver.content_format)" size="13" class="vm-format-tag__icon" />
                   {{ formatProjectLabel(ver.content_format) }}
                 </SparkTag>
               </div>
               <div class="version-card-header__meta">
-                <n-text depth="3" size="small" class="version-date">{{ formatDate(ver.created_at) }}</n-text>
-                <n-tooltip trigger="hover">
+                <ui-text depth="3" size="small" class="version-date">{{ formatDate(ver.created_at) }}</ui-text>
+                <ui-tooltip trigger="hover">
                   <template #trigger>
                     <div class="share-toggle">
-                      <n-text depth="3" size="small" class="share-state-label">{{ ver.is_shared ? t('components.versionManager.public') : t('components.versionManager.private') }}</n-text>
-                      <n-switch
+                      <ui-text depth="3" size="small" class="share-state-label">{{ ver.is_shared ? t('components.versionManager.public') : t('components.versionManager.private') }}</ui-text>
+                      <ui-switch
                         size="small"
                         :value="ver.is_shared"
                         :loading="shareToggleVersionId === ver.id"
@@ -72,118 +72,118 @@
                         ? t('components.versionManager.shareEnabledTooltip')
                         : t('components.versionManager.shareDisabledTooltip')
                   }}
-                </n-tooltip>
+                </ui-tooltip>
               </div>
             </div>
           </template>
 
           <div class="version-content">
             <div v-if="ver.description" class="version-desc">{{ ver.description }}</div>
-            <n-alert
+            <ui-alert
               v-if="globalShareDisabled && ver.is_shared"
               type="warning"
               class="version-warning"
               :show-icon="false"
             >
               {{ t('components.versionManager.publicShareDisabledOnItem') }}
-            </n-alert>
+            </ui-alert>
 
             <div class="version-actions">
               <div class="version-actions__primary">
-                <n-button
+                <ui-button
                   size="small"
                   type="info"
                   strong
                   class="vm-action-btn vm-action-btn--play"
                   @click="openLink(ver.share_id || ver.id)"
                 >
-                  <template #icon><n-icon :component="Play" /></template>
+                  <template #icon><ui-icon :component="Play" /></template>
                   {{ ver.content_format === 'novel' ? t('components.versionManager.previewRead') : t('components.versionManager.previewPlay') }}
-                </n-button>
-                <n-button
+                </ui-button>
+                <ui-button
                   size="small"
                   class="vm-action-btn"
                   :disabled="!ver.is_shared || globalShareDisabled"
                   @click="copyLink(ver.share_id)"
                 >
-                  <template #icon><n-icon :component="Copy" /></template>
+                  <template #icon><ui-icon :component="Copy" /></template>
                   {{ t('components.versionManager.copyLink') }}
-                </n-button>
-                <n-button
+                </ui-button>
+                <ui-button
                   size="small"
                   secondary
                   class="vm-action-btn"
                   @click="editVersion(ver)"
                 >
-                  <template #icon><n-icon :component="SquarePen" /></template>
+                  <template #icon><ui-icon :component="SquarePen" /></template>
                   {{ t('components.versionManager.edit') }}
-                </n-button>
+                </ui-button>
               </div>
 
               <div class="version-actions__secondary">
-                <n-button size="tiny" quaternary @click="downloadVersionSnapshot(ver)">
-                  <template #icon><n-icon :component="CloudDownload" /></template>
+                <ui-button size="tiny" quaternary @click="downloadVersionSnapshot(ver)">
+                  <template #icon><ui-icon :component="CloudDownload" /></template>
                   {{ ver.content_format === 'novel' ? t('components.versionManager.exportNovel') : t('components.versionManager.exportScript') }}
-                </n-button>
+                </ui-button>
 
-                <n-button v-if="ver.content_format !== 'novel'" size="tiny" quaternary
+                <ui-button v-if="ver.content_format !== 'novel'" size="tiny" quaternary
                   :disabled="restoring || (!!point && point.state !== 'installed')" @click="preview(ver)">
-                  <template #icon><n-icon :component="RefreshCw" /></template>
+                  <template #icon><ui-icon :component="RefreshCw" /></template>
                   {{ t('components.versionManager.restoreToThisVersion') }}
-                </n-button>
+                </ui-button>
 
                 <span class="version-actions__spacer" />
 
-                <n-popconfirm @positive-click="deleteVersion(ver.id)">
+                <ui-popconfirm @positive-click="deleteVersion(ver.id)">
                   <template #trigger>
-                    <n-button size="tiny" type="error" quaternary class="vm-delete-btn">
-                      <template #icon><n-icon :component="Trash" /></template>
-                    </n-button>
+                    <ui-button size="tiny" type="error" quaternary class="vm-delete-btn">
+                      <template #icon><ui-icon :component="Trash" /></template>
+                    </ui-button>
                   </template>
                   {{ t('components.versionManager.confirmDelete') }}
-                </n-popconfirm>
+                </ui-popconfirm>
               </div>
             </div>
           </div>
-        </n-card>
+        </ui-card>
       </div>
-    </n-spin>
+    </ui-spin>
 
     <!-- Create/Edit Modal -->
-    <n-modal v-model:show="showModal" preset="card" :title="isEditing ? t('components.versionManager.editVersionInfo') : t('components.versionManager.createVersion')" style="width: 500px">
-      <n-form label-placement="top">
-        <n-form-item :label="t('components.versionManager.project')" v-if="!projectId && !isEditing">
-          <n-select v-model:value="formModel.projectName" :options="projectOptions" />
-        </n-form-item>
-        <n-form-item :label="t('components.versionManager.versionName')">
-          <n-input v-model:value="formModel.versionName" :placeholder="t('components.versionManager.versionNamePlaceholder')" />
-        </n-form-item>
-        <n-form-item :label="t('components.versionManager.descriptionOptional')">
-          <n-input v-model:value="formModel.description" type="textarea" :placeholder="t('components.versionManager.descriptionPlaceholder')" />
-        </n-form-item>
-        <n-form-item :label="t('components.versionManager.directoryVisibility')">
+    <ui-modal v-model:show="showModal" preset="card" :title="isEditing ? t('components.versionManager.editVersionInfo') : t('components.versionManager.createVersion')" style="width: 500px">
+      <ui-form label-placement="top">
+        <ui-form-item :label="t('components.versionManager.project')" v-if="!projectId && !isEditing">
+          <ui-select v-model:value="formModel.projectName" :options="projectOptions" />
+        </ui-form-item>
+        <ui-form-item :label="t('components.versionManager.versionName')">
+          <ui-input v-model:value="formModel.versionName" :placeholder="t('components.versionManager.versionNamePlaceholder')" />
+        </ui-form-item>
+        <ui-form-item :label="t('components.versionManager.descriptionOptional')">
+          <ui-input v-model:value="formModel.description" type="textarea" :placeholder="t('components.versionManager.descriptionPlaceholder')" />
+        </ui-form-item>
+        <ui-form-item :label="t('components.versionManager.directoryVisibility')">
           <div class="directory-setting">
             <div class="directory-setting__copy">
               <span class="directory-setting__label">{{ t('components.versionManager.showFullDirectory') }}</span>
-              <n-text depth="3" class="directory-setting__hint">
+              <ui-text depth="3" class="directory-setting__hint">
                 {{ formModel.showFullDirectory
                   ? t('components.versionManager.fullDirectoryHint')
                   : t('components.versionManager.progressiveDirectoryHint') }}
-              </n-text>
+              </ui-text>
             </div>
-            <n-switch v-model:value="formModel.showFullDirectory" />
+            <ui-switch v-model:value="formModel.showFullDirectory" />
           </div>
-        </n-form-item>
-      </n-form>
+        </ui-form-item>
+      </ui-form>
       <template #footer>
-        <n-space justify="end">
-          <n-button @click="showModal = false">{{ t('views.common.cancel') }}</n-button>
-          <n-button type="primary" :loading="submitting" @click="submitForm" :disabled="!canSubmit">
+        <ui-space justify="end">
+          <ui-button @click="showModal = false">{{ t('views.common.cancel') }}</ui-button>
+          <ui-button type="primary" :loading="submitting" @click="submitForm" :disabled="!canSubmit">
             {{ isEditing ? t('views.common.save') : t('views.common.create') }}
-          </n-button>
-        </n-space>
+          </ui-button>
+        </ui-space>
       </template>
-    </n-modal>
+    </ui-modal>
   </div>
 </template>
 
@@ -191,10 +191,10 @@
 import { ref, onMounted, onBeforeUnmount, computed, watch, h } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { 
-  NButton, NIcon, NCard, NEmpty, NSpace, NPopconfirm, NModal, NAlert,
-  NForm, NFormItem, NSelect, NInput, NSwitch, NSpin,
-  NText, NTooltip, useMessage, useDialog
-} from 'naive-ui';
+  UiButton, UiIcon, UiCard, UiEmpty, UiSpace, UiPopconfirm, UiModal, UiAlert,
+  UiForm, UiFormItem, UiSelect, UiInput, UiSwitch, UiSpin,
+  UiText, UiTooltip, useMessage, useDialog
+} from '@/components/controls';
 import { BookOpen, Clapperboard, CloudDownload, Copy, Play, RefreshCw, Save, SquarePen, Trash } from '@lucide/vue';
 import { fetchWithAuth } from '@/services/api';
 import { useMainlandComplianceLocale } from '@/i18n/compliance';
@@ -816,11 +816,11 @@ onBeforeUnmount(() => {
   gap: 12px;
 }
 
-.version-item :deep(.n-card-header) {
+.version-item :deep(.ui-card-header) {
   padding-bottom: 6px;
 }
 
-.version-item :deep(.n-card__content) {
+.version-item :deep(.ui-card-content) {
   padding-top: 6px;
 }
 
@@ -1001,16 +1001,16 @@ onBeforeUnmount(() => {
     gap: 6px 10px;
   }
 
-  .version-item :deep(.n-card-header),
-  .version-item :deep(.n-card__content) {
+  .version-item :deep(.ui-card-header),
+  .version-item :deep(.ui-card-content) {
     padding: 10px 12px;
   }
 
-  .version-item :deep(.n-card-header) {
+  .version-item :deep(.ui-card-header) {
     padding-bottom: 4px;
   }
 
-  .version-item :deep(.n-card__content) {
+  .version-item :deep(.ui-card-content) {
     padding-top: 4px;
   }
 
@@ -1034,7 +1034,7 @@ onBeforeUnmount(() => {
     padding-top: 0;
   }
 
-  .version-actions__secondary :deep(.n-button) {
+  .version-actions__secondary :deep(.ui-button) {
     padding-inline: 7px;
   }
 }
@@ -1049,11 +1049,11 @@ onBeforeUnmount(() => {
     font-size: 0.76em;
   }
 
-  .version-actions__primary :deep(.n-button__content) {
+  .version-actions__primary :deep(.ui-button__content) {
     font-size: 0.82rem;
   }
 
-  .version-actions__primary :deep(.n-button) {
+  .version-actions__primary :deep(.ui-button) {
     padding-inline: 6px;
   }
 }

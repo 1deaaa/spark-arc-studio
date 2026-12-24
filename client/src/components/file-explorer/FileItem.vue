@@ -9,15 +9,15 @@
   >
     <div class="file-item-content">
       <span v-if="item.type === 'folder'" class="folder-toggle" @click.stop="toggleFolder">
-        <n-icon :component="ChevronDown" v-if="isOpen" class="toggle-icon" />
-        <n-icon :component="ChevronRight" v-else class="toggle-icon" />
+        <ui-icon :component="ChevronDown" v-if="isOpen" class="toggle-icon" />
+        <ui-icon :component="ChevronRight" v-else class="toggle-icon" />
       </span>
       <span v-else class="folder-toggle-placeholder"></span>
       <span class="file-icon">
-        <n-icon :component="FolderOpen" v-if="item.type === 'folder' && isOpen" class="icon-folder icon-folder--open" />
-        <n-icon :component="Folder" v-else-if="item.type === 'folder'" class="icon-folder" />
-        <n-icon :component="BookOpen" v-else-if="item.format === 'novel'" class="icon-file icon-file--novel" />
-        <n-icon :component="Clapperboard" v-else class="icon-file icon-file--arc" />
+        <ui-icon :component="FolderOpen" v-if="item.type === 'folder' && isOpen" class="icon-folder icon-folder--open" />
+        <ui-icon :component="Folder" v-else-if="item.type === 'folder'" class="icon-folder" />
+        <ui-icon :component="BookOpen" v-else-if="item.format === 'novel'" class="icon-file icon-file--novel" />
+        <ui-icon :component="Clapperboard" v-else class="icon-file icon-file--arc" />
       </span>
       <span class="file-name">{{ item.name }}</span>
       <span v-if="item.type === 'story'" class="file-format-badge" :class="`format-${item.format || 'arc'}`">
@@ -42,7 +42,7 @@
     </div>
 
     <!-- Naive UI 右键菜单 -->
-    <n-dropdown
+    <ui-dropdown
       placement="bottom-start"
       trigger="manual"
       :x="menu.x"
@@ -57,7 +57,7 @@
 
 <script setup lang="ts">
 import { ref, computed, reactive, onMounted, onBeforeUnmount, watch, h, type Component } from 'vue';
-import { NDropdown, NIcon } from 'naive-ui';
+import { UiDropdown, UiIcon } from '@/components/controls';
 import draggable from 'vuedraggable';
 import { BookOpen, ChevronDown, ChevronRight, Clapperboard, Folder, FolderOpen, FolderPlus, Pencil, Plus, Trash } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
@@ -97,8 +97,8 @@ const childrenList = computed({
   set: (v) => { props.item.children = v; },
 });
 
-const _icon = (component: Component) => () => h(NIcon, { component, size: 14 });
-const _iconDanger = (component: Component) => () => h(NIcon, { component, size: 14, style: 'color:#e74c3c' });
+const _icon = (component: Component) => () => h(UiIcon, { component, size: 14 });
+const _iconDanger = (component: Component) => () => h(UiIcon, { component, size: 14, style: 'color:#e74c3c' });
 
 // Naive UI 菜单选项 - 作品（文件）
 const fileMenuOptions = computed(() => {

@@ -2,16 +2,16 @@
   <div class="settings-section agent-model-manager">
     <div class="section-title">
       <h3>Agent 模型配置</h3>
-      <n-button text @click="loadData" :disabled="loading" size="small">
+      <ui-button text @click="loadData" :disabled="loading" size="small">
         <template #icon>
-          <n-icon :component="loading ? undefined : RefreshCw" />
+          <ui-icon :component="loading ? undefined : RefreshCw" />
         </template>
         {{ loading ? '加载中...' : '刷新' }}
-      </n-button>
+      </ui-button>
     </div>
     <p class="section-desc">为每个 AI Agent 配置模型。可以绑定到现有用途，或为该 Agent 单独指定模型。</p>
 
-    <n-spin :show="loading">
+    <ui-spin :show="loading">
       <div v-if="error" style="margin-bottom: 16px;">
         <SparkAlert type="error">
           {{ error }}
@@ -19,8 +19,8 @@
       </div>
 
       <div class="agents-list">
-        <n-grid :x-gap="24" :y-gap="20" cols="1 m:2 l:2" responsive="screen">
-          <n-gi v-for="agent in agentRegistry" :key="agent.key">
+        <ui-grid :x-gap="24" :y-gap="20" cols="1 m:2 l:2" responsive="screen">
+          <ui-gi v-for="agent in agentRegistry" :key="agent.key">
             <div class="agent-item">
               <div class="agent-info">
                 <div class="agent-title">
@@ -30,7 +30,7 @@
               </div>
 
               <div class="agent-card-body">
-                <n-tabs
+                <ui-tabs
                   type="segment"
                   :animated="false"
                   :value="getBindingMode(agent.key)"
@@ -39,31 +39,31 @@
                   class="spark-segment-tabs"
                 >
                   <!-- 绑定到用途 -->
-                  <n-tab-pane name="usage" tab="绑定用途">
+                  <ui-tab-pane name="usage" tab="绑定用途">
                     <div class="tab-content">
-                      <n-form-item label="选择用途" label-placement="top">
-                        <n-select
+                      <ui-form-item label="选择用途" label-placement="top">
+                        <ui-select
                           :value="getBoundUsage(agent.key)"
                           @update:value="(val) => updateAgentUsageBinding(agent.key, val)"
                           :options="usageOptions"
                           :disabled="updating === agent.key"
                           placeholder="选择要绑定的用途..."
                         />
-                      </n-form-item>
+                      </ui-form-item>
                       
                       <div v-if="getBoundUsage(agent.key)" class="binding-info">
-                        <n-icon :component="Link" size="16" />
+                        <ui-icon :component="Link" size="16" />
                         <span>当前指向: {{ getUsageModelName(getBoundUsage(agent.key)) }}</span>
                       </div>
                     </div>
-                  </n-tab-pane>
+                  </ui-tab-pane>
 
                   <!-- 直接指定模型 -->
-                  <n-tab-pane name="direct" tab="指定模型">
+                  <ui-tab-pane name="direct" tab="指定模型">
                     <div class="tab-content">
                       <div class="inline-fields">
-                        <n-form-item label="选择平台" label-placement="top">
-                          <n-select
+                        <ui-form-item label="选择平台" label-placement="top">
+                          <ui-select
                             :value="getDirectPlatformId(agent.key)"
                             @update:value="(val) => handleDirectPlatformChange(agent.key, val)"
                             :options="platformOptions"
@@ -71,9 +71,9 @@
                             placeholder="选择平台..."
                             filterable
                           />
-                        </n-form-item>
-                        <n-form-item label="选择模型" label-placement="top">
-                          <n-select
+                        </ui-form-item>
+                        <ui-form-item label="选择模型" label-placement="top">
+                          <ui-select
                             :value="getDirectModelId(agent.key)"
                             @update:value="(val) => updateDirectModel(agent.key, val)"
                             :options="getDirectModelOptions(agent.key)"
@@ -81,29 +81,29 @@
                             placeholder="选择模型..."
                             filterable
                           />
-                        </n-form-item>
+                        </ui-form-item>
                       </div>
                       
                       <div class="hint-box">
                         直接为此 Agent 绑定专属模型，不再跟随用途。
                       </div>
                     </div>
-                  </n-tab-pane>
-                </n-tabs>
+                  </ui-tab-pane>
+                </ui-tabs>
               </div>
 
               <!-- 已移除卡片内的“保存中”弹窗，避免因 DOM 增减导致卡片高度抖动 -->
             </div>
-          </n-gi>
-        </n-grid>
+          </ui-gi>
+        </ui-grid>
       </div>
-    </n-spin>
+    </ui-spin>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
-import { NButton, NIcon, NSpin, NTabs, NTabPane, NFormItem, NSelect, NTag, NGrid, NGi } from 'naive-ui';
+import { UiButton, UiIcon, UiSpin, UiTabs, UiTabPane, UiFormItem, UiSelect, UiTag, UiGrid, UiGi } from '@/components/controls';
 import SparkAlert from '@/components/share/SparkAlert.vue';
 import { Link, RefreshCw } from '@lucide/vue';
 import { fetchAgentUsageBindings, getDefaultAgentUsageKey, saveAgentBinding } from '../../services/agentUsage';

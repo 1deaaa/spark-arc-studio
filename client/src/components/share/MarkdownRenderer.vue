@@ -201,8 +201,8 @@ const mermaidProps = computed(() => ({
   --code-action-fg: var(--spark-text-muted);
   --code-action-hover-bg: var(--spark-hover);
   --code-action-hover-fg: var(--spark-primary);
-  --code-action-active-bg: var(--spark-primary);
-  --code-action-active-fg: var(--spark-text-inverse);
+  --code-action-active-bg: var(--soft);
+  --code-action-active-fg: var(--action-ink);
   --blockquote-border: var(--spark-primary);
   --table-border: var(--spark-border);
   --table-header-bg: var(--spark-hover);

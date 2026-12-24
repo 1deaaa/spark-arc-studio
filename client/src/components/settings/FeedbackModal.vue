@@ -1,5 +1,5 @@
 <template>
-  <n-modal
+  <ui-modal
     :show="show"
     @update:show="$emit('update:show', $event)"
     preset="card"
@@ -11,24 +11,24 @@
   >
     <!-- ========== 普通用户视图 ========== -->
     <template v-if="!isAdmin">
-      <n-tabs v-model:value="activeTab" type="segment" size="small" class="feedback-tabs spark-segment-tabs">
-        <n-tab-pane name="submit" :tab="t('components.feedbackCard.submitFeedback')">
-          <n-form :model="form" label-placement="top" size="small">
-            <n-form-item :label="t('components.feedbackCard.categoryLabel')">
-              <n-select v-model:value="form.category" :options="categoryOptions" />
-            </n-form-item>
-            <n-form-item :label="t('components.feedbackCard.contentLabel')">
-              <n-input
+      <ui-tabs v-model:value="activeTab" type="segment" size="small" class="feedback-tabs spark-segment-tabs">
+        <ui-tab-pane name="submit" :tab="t('components.feedbackCard.submitFeedback')">
+          <ui-form :model="form" label-placement="top" size="small">
+            <ui-form-item :label="t('components.feedbackCard.categoryLabel')">
+              <ui-select v-model:value="form.category" :options="categoryOptions" />
+            </ui-form-item>
+            <ui-form-item :label="t('components.feedbackCard.contentLabel')">
+              <ui-input
                 v-model:value="form.content"
                 type="textarea"
                 :autosize="{ minRows: 3, maxRows: 8 }"
                 :placeholder="form.category === 'bug' ? t('components.feedbackCard.bugContentPlaceholder') : t('components.feedbackCard.contentPlaceholder')"
               />
-            </n-form-item>
-            <n-form-item :label="t('components.feedbackCard.anonymousLabel')">
+            </ui-form-item>
+            <ui-form-item :label="t('components.feedbackCard.anonymousLabel')">
               <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
-                <n-switch v-model:value="form.is_anonymous" />
-                <n-button
+                <ui-switch v-model:value="form.is_anonymous" />
+                <ui-button
                   type="primary"
                   size="small"
                   :loading="submitting"
@@ -36,15 +36,15 @@
                   @click="submitFeedback"
                 >
                   {{ t('components.feedbackCard.submitButton') }}
-                </n-button>
+                </ui-button>
               </div>
-            </n-form-item>
-          </n-form>
-        </n-tab-pane>
+            </ui-form-item>
+          </ui-form>
+        </ui-tab-pane>
 
-        <n-tab-pane name="view" :tab="t('components.feedbackCard.myFeedback')">
+        <ui-tab-pane name="view" :tab="t('components.feedbackCard.myFeedback')">
           <div class="list-section">
-            <n-spin :show="loadingList">
+            <ui-spin :show="loadingList">
               <div v-if="!myFeedbacks || myFeedbacks.length === 0" class="empty-hint">
                 {{ t('components.feedbackCard.noMyFeedback') }}
               </div>
@@ -82,7 +82,7 @@
                         </div>
                       </div>
                       <div v-else class="no-reply">{{ t('components.feedbackCard.noReplyYet') }}</div>
-                      <n-button
+                      <ui-button
                         v-if="!fb.is_read_by_user && fb.admin_reply"
                         size="tiny"
                         secondary
@@ -91,15 +91,15 @@
                         style="margin-top: 6px;"
                       >
                         {{ t('components.feedbackCard.markAsRead') }}
-                      </n-button>
+                      </ui-button>
                     </div>
                   </SparkCollapseTransition>
                 </div>
               </div>
-            </n-spin>
+            </ui-spin>
           </div>
-        </n-tab-pane>
-      </n-tabs>
+        </ui-tab-pane>
+      </ui-tabs>
     </template>
 
     <!-- ========== 管理员视图 ========== -->
@@ -107,7 +107,7 @@
       <div class="admin-content">
       <!-- 筛选栏 -->
       <div class="filter-bar">
-        <n-select
+        <ui-select
           v-model:value="filterStatus"
           :options="statusFilterOptions"
           :placeholder="t('components.feedbackCard.filterStatus')"
@@ -115,7 +115,7 @@
           size="small"
           style="width: 120px;"
         />
-        <n-select
+        <ui-select
           v-model:value="filterCategory"
           :options="categoryFilterOptions"
           :placeholder="t('components.feedbackCard.filterCategory')"
@@ -123,7 +123,7 @@
           size="small"
           style="width: 120px;"
         />
-        <n-select
+        <ui-select
           v-model:value="filterPriority"
           :options="priorityFilterOptions"
           :placeholder="t('components.feedbackCard.filterPriority')"
@@ -131,14 +131,14 @@
           size="small"
           style="width: 120px;"
         />
-        <n-button size="small" secondary @click="loadAdminList">
-          <template #icon><n-icon :component="RefreshCw" /></template>
-        </n-button>
+        <ui-button size="small" secondary @click="loadAdminList">
+          <template #icon><ui-icon :component="RefreshCw" /></template>
+        </ui-button>
       </div>
 
       <!-- 反馈列表 -->
       <div class="admin-list-wrapper">
-        <n-spin :show="loadingList">
+        <ui-spin :show="loadingList">
           <div v-if="!adminFeedbacks || adminFeedbacks.length === 0" class="empty-hint">
             {{ t('components.feedbackCard.noFeedbackYet') }}
           </div>
@@ -173,25 +173,25 @@
                     <div class="reply-content">{{ fb.admin_reply }}</div>
                   </div>
                   <div class="admin-actions">
-                    <n-button size="tiny" type="primary" secondary @click.stop="openReplyModal(fb)">
+                    <ui-button size="tiny" type="primary" secondary @click.stop="openReplyModal(fb)">
                       {{ fb.admin_reply ? t('components.feedbackCard.editReply') : t('components.feedbackCard.reply') }}
-                    </n-button>
-                    <n-button size="tiny" secondary @click.stop="openStatusModal(fb)">
+                    </ui-button>
+                    <ui-button size="tiny" secondary @click.stop="openStatusModal(fb)">
                       {{ t('components.feedbackCard.updateStatus') }}
-                    </n-button>
+                    </ui-button>
                   </div>
                 </div>
               </SparkCollapseTransition>
             </div>
           </div>
-        </n-spin>
+        </ui-spin>
       </div>
       </div>
     </template>
-  </n-modal>
+  </ui-modal>
 
   <!-- 管理员回复/编辑弹窗 -->
-  <n-modal
+  <ui-modal
     v-model:show="replyModalShow"
     preset="card"
     :title="replyTarget ? (replyTarget.admin_reply ? t('components.feedbackCard.editReply') : t('components.feedbackCard.reply')) : ''"
@@ -203,7 +203,7 @@
         <SparkTag :type="categoryTagType(replyTarget.category)" size="tiny">{{ categoryLabel(replyTarget.category) }}</SparkTag>
         <span style="margin-left: 8px; color: var(--spark-text-secondary);">{{ truncate(replyTarget.content, 80) }}</span>
       </div>
-      <n-input
+      <ui-input
         v-model:value="replyText"
         type="textarea"
         :autosize="{ minRows: 3, maxRows: 8 }"
@@ -211,16 +211,16 @@
         style="margin-top: 12px;"
       />
       <div style="margin-top: 12px; display: flex; justify-content: flex-end; gap: 8px;">
-        <n-button size="small" @click="replyModalShow = false">{{ t('views.common.cancel') }}</n-button>
-        <n-button size="small" type="primary" :loading="replying" :disabled="!replyText.trim()" @click="submitReply">
+        <ui-button size="small" @click="replyModalShow = false">{{ t('views.common.cancel') }}</ui-button>
+        <ui-button size="small" type="primary" :loading="replying" :disabled="!replyText.trim()" @click="submitReply">
           {{ t('components.feedbackCard.saveReply') }}
-        </n-button>
+        </ui-button>
       </div>
     </template>
-  </n-modal>
+  </ui-modal>
 
   <!-- 管理员状态修改弹窗 -->
-  <n-modal
+  <ui-modal
     v-model:show="statusModalShow"
     preset="card"
     :title="t('components.feedbackCard.updateStatus')"
@@ -228,31 +228,31 @@
     size="small"
   >
     <template v-if="statusTarget">
-      <n-form label-placement="left" label-width="auto" size="small">
-        <n-form-item :label="t('components.feedbackCard.statusLabel')">
-          <n-select v-model:value="newStatus" :options="statusOptions" />
-        </n-form-item>
-        <n-form-item :label="t('components.feedbackCard.priorityLabel')">
-          <n-select v-model:value="newPriority" :options="priorityOptions" />
-        </n-form-item>
-      </n-form>
+      <ui-form label-placement="left" label-width="auto" size="small">
+        <ui-form-item :label="t('components.feedbackCard.statusLabel')">
+          <ui-select v-model:value="newStatus" :options="statusOptions" />
+        </ui-form-item>
+        <ui-form-item :label="t('components.feedbackCard.priorityLabel')">
+          <ui-select v-model:value="newPriority" :options="priorityOptions" />
+        </ui-form-item>
+      </ui-form>
       <div style="margin-top: 12px; display: flex; justify-content: flex-end; gap: 8px;">
-        <n-button size="small" @click="statusModalShow = false">{{ t('views.common.cancel') }}</n-button>
-        <n-button size="small" type="primary" :loading="updatingStatus" @click="submitStatusUpdate">
+        <ui-button size="small" @click="statusModalShow = false">{{ t('views.common.cancel') }}</ui-button>
+        <ui-button size="small" type="primary" :loading="updatingStatus" @click="submitStatusUpdate">
           {{ t('components.feedbackCard.saveStatus') }}
-        </n-button>
+        </ui-button>
       </div>
     </template>
-  </n-modal>
+  </ui-modal>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
-  NModal, NCard, NForm, NFormItem, NInput, NSelect, NButton, NIcon,
-  NSwitch, NSpin, NTabs, NTabPane, useMessage,
-} from 'naive-ui';
+  UiModal, UiCard, UiForm, UiFormItem, UiInput, UiSelect, UiButton, UiIcon,
+  UiSwitch, UiSpin, UiTabs, UiTabPane, useMessage,
+} from '@/components/controls';
 import SparkTag from '../share/SparkTag.vue';
 import SparkCollapseTransition from '../share/SparkCollapseTransition.vue';
 import SparkAlert from '../share/SparkAlert.vue';
@@ -543,7 +543,7 @@ watch(() => props.show, (val) => {
 </script>
 
 <style scoped>
-.feedback-modal :deep(.n-card-header) {
+.feedback-modal :deep(.ui-card-header) {
   font-size: var(--spark-fs-sm);
 }
 
@@ -573,11 +573,11 @@ watch(() => props.show, (val) => {
   overflow-y: auto;
 }
 
-.admin-list-wrapper :deep(.n-spin-container) {
+.admin-list-wrapper :deep(.ui-spin-container) {
   height: 100%;
 }
 
-.admin-list-wrapper :deep(.n-spin-content) {
+.admin-list-wrapper :deep(.ui-spin-content) {
   height: 100%;
 }
 
@@ -725,12 +725,12 @@ watch(() => props.show, (val) => {
 
 <style>
 /* 非 scoped：modal 被 teleport 到 body，scoped 选择器无法穿透 */
-.feedback-modal .n-card {
+.feedback-modal .ui-card {
   display: flex;
   flex-direction: column;
   max-height: min(86vh, 760px);
 }
-.feedback-modal .n-card-content {
+.feedback-modal .ui-card-content {
   flex: 1;
   min-height: 0;
   overflow: hidden;

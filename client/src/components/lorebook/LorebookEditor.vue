@@ -37,7 +37,7 @@
 
       <div v-else-if="showCharacters" class="lorebook-card-wrap character-wrap">
         <GlobalLoading scope="world" target="characters" variant="card" />
-        <n-card 
+        <ui-card
           :segmented="{ content: true }"
           :bordered="false"
           size="small"
@@ -47,7 +47,7 @@
           <div class="character-section">
             <!-- 角色列表 -->
             <div class="character-grid">
-              <n-card
+              <ui-card
                 v-for="(ch, index) in characters"
                 :key="ch.id"
                 size="small"
@@ -58,10 +58,10 @@
                   <span class="character-name">{{ ch.id === -1 ? t('components.lorebookEditor.narrator') : (ch.name || t('components.lorebookEditor.characterN', { n: ch.id })) }}</span>
                 </template>
                 <template #header-extra>
-                  <n-space :size="4">
-                    <n-tooltip v-if="isScriptMode && ch.id !== -1" trigger="hover">
+                  <ui-space :size="4">
+                    <ui-tooltip v-if="isScriptMode && ch.id !== -1" trigger="hover">
                       <template #trigger>
-                        <n-button
+                        <ui-button
                           size="tiny"
                           type="primary"
                           circle
@@ -69,46 +69,46 @@
                           @click="openCharacterSpriteModal(ch)"
                         >
                           <template #icon>
-                            <n-icon :component="ImagePlus" />
+                            <ui-icon :component="ImagePlus" />
                           </template>
-                        </n-button>
+                        </ui-button>
                       </template>
                       {{ t('components.lorebookEditor.spriteModalTitle', { name: ch.name || t('components.lorebookEditor.characterN', { n: ch.id }) }) }}
-                    </n-tooltip>
-                    <n-button size="tiny" @click="renameCharacter(ch)" :disabled="ch.id === -1">
+                    </ui-tooltip>
+                    <ui-button size="tiny" @click="renameCharacter(ch)" :disabled="ch.id === -1">
                       <template #icon>
-                        <n-icon :component="SquarePen" />
+                        <ui-icon :component="SquarePen" />
                       </template>
-                    </n-button>
-                    <n-popconfirm
+                    </ui-button>
+                    <ui-popconfirm
                       v-if="ch.id !== -1"
                       @positive-click="deleteCharacter(ch)"
                       :positive-text="t('common.delete')"
                       :negative-text="t('common.cancel')"
                     >
                       <template #trigger>
-                        <n-button size="tiny" type="error">
+                        <ui-button size="tiny" type="error">
                           <template #icon>
-                            <n-icon :component="Trash" />
+                            <ui-icon :component="Trash" />
                           </template>
-                        </n-button>
+                        </ui-button>
                       </template>
                       <template #default>
                         {{ t('components.lorebookEditor.confirmDeleteCharacter', { name: ch.name || t('components.lorebookEditor.characterN', { n: ch.id }) }) }}
                       </template>
-                    </n-popconfirm>
-                    <n-button v-else size="tiny" type="error" disabled>
+                    </ui-popconfirm>
+                    <ui-button v-else size="tiny" type="error" disabled>
                       <template #icon>
-                        <n-icon :component="Trash" />
+                        <ui-icon :component="Trash" />
                       </template>
-                    </n-button>
+                    </ui-button>
                     <!-- 最后一个角色卡片显示加号按钮 -->
-                    <n-button v-if="index === characters.length - 1" size="tiny" type="primary" @click="handleAddCharacter">
+                    <ui-button v-if="index === characters.length - 1" size="tiny" type="primary" @click="handleAddCharacter">
                       <template #icon>
-                        <n-icon :component="Plus" />
+                        <ui-icon :component="Plus" />
                       </template>
-                    </n-button>
-                  </n-space>
+                    </ui-button>
+                  </ui-space>
                 </template>
 
                 <StudioSeamlessTextarea
@@ -118,14 +118,14 @@
                   :disabled="ch.id === -1"
                   class="character-editor"
                 />
-              </n-card>
+              </ui-card>
             </div>
           </div>
-        </n-card>
+        </ui-card>
       </div>
     </div>
 
-    <n-modal
+    <ui-modal
       v-model:show="characterSpriteModalVisible"
       preset="card"
       :title="activeSpriteCharacter ? t('components.lorebookEditor.spriteModalTitle', { name: activeSpriteCharacter.name || t('components.lorebookEditor.characterN', { n: activeSpriteCharacter.id }) }) : t('components.lorebookEditor.spriteModalFallbackTitle')"
@@ -134,9 +134,9 @@
       style="max-width: 680px;"
     >
       <div v-if="activeSpriteCharacter" class="character-sprite-panel">
-        <n-text depth="3" class="sprite-panel-tip">
+        <ui-text depth="3" class="sprite-panel-tip">
           {{ t('components.lorebookEditor.spriteModalHint') }}
-        </n-text>
+        </ui-text>
 
         <div class="sprite-existing-list">
           <div
@@ -145,15 +145,15 @@
             class="sprite-existing-item"
           >
             <img :src="presentationAssetUrl(asset)" :alt="asset.title || asset.id" />
-            <n-tag size="small" :bordered="false" type="info">
+            <ui-tag size="small" :bordered="false" type="info">
               {{ asset.title || asset.id }}
-            </n-tag>
-            <n-tag v-if="isSpriteMatted(asset)" size="small" :bordered="false" type="success">
+            </ui-tag>
+            <ui-tag v-if="isSpriteMatted(asset)" size="small" :bordered="false" type="success">
               {{ t('components.lorebookEditor.mattingComplete') }}
-            </n-tag>
-            <n-tooltip trigger="hover">
+            </ui-tag>
+            <ui-tooltip trigger="hover">
               <template #trigger>
-                <n-button
+                <ui-button
                   size="tiny"
                   quaternary
                   circle
@@ -161,18 +161,18 @@
                   :loading="mattingAssetId === asset.id"
                   @click="matteExistingSprite(asset)"
                 >
-                  <template #icon><n-icon :component="Scissors" /></template>
-                </n-button>
+                  <template #icon><ui-icon :component="Scissors" /></template>
+                </ui-button>
               </template>
               {{ t('components.lorebookEditor.matteSprite') }}
-            </n-tooltip>
+            </ui-tooltip>
           </div>
-          <n-text v-if="activeCharacterSpriteAssets.length === 0" depth="3">
+          <ui-text v-if="activeCharacterSpriteAssets.length === 0" depth="3">
             {{ t('components.lorebookEditor.noSpriteAssets') }}
-          </n-text>
+          </ui-text>
         </div>
 
-        <n-select
+        <ui-select
           v-model:value="selectedImageModelKey"
           size="small"
           clearable
@@ -180,25 +180,25 @@
           :options="imageModelOptions"
           :placeholder="t('nodeEditor.presentation.imageModelPlaceholder')"
         />
-        <n-text v-if="selectedImageModel && !imageModelSupportsReference(selectedImageModel)" depth="3" class="sprite-panel-tip">
+        <ui-text v-if="selectedImageModel && !imageModelSupportsReference(selectedImageModel)" depth="3" class="sprite-panel-tip">
           {{ t('nodeEditor.presentation.imageModelTextOnlyHint') }}
-        </n-text>
+        </ui-text>
 
-        <n-input
+        <ui-input
           v-model:value="characterSpritePrompt"
           type="textarea"
           :autosize="{ minRows: 4, maxRows: 7 }"
           :placeholder="t('components.lorebookEditor.spritePromptPlaceholder')"
         />
 
-        <n-space justify="end" :size="8" wrap>
-          <n-button secondary :loading="characterSpriteUploading" @click="triggerCharacterSpriteUpload">
+        <ui-space justify="end" :size="8" wrap>
+          <ui-button secondary :loading="characterSpriteUploading" @click="triggerCharacterSpriteUpload">
             <template #icon>
-              <n-icon :component="Upload" />
+              <ui-icon :component="Upload" />
             </template>
             {{ t('components.lorebookEditor.uploadSprite') }}
-          </n-button>
-          <n-button
+          </ui-button>
+          <ui-button
             type="primary"
             secondary
             :disabled="!canGenerateCharacterSprite"
@@ -206,11 +206,11 @@
             @click="generateCharacterSpriteByAI"
           >
             <template #icon>
-              <n-icon :component="Sparkles" />
+              <ui-icon :component="Sparkles" />
             </template>
             {{ t('components.lorebookEditor.generateSprite') }}
-          </n-button>
-        </n-space>
+          </ui-button>
+        </ui-space>
 
         <input
           ref="characterSpriteFileInputRef"
@@ -220,7 +220,7 @@
           @change="onCharacterSpriteFileChange"
         />
       </div>
-    </n-modal>
+    </ui-modal>
   </div>
 </template>
 
@@ -228,7 +228,7 @@
 import { ref, onMounted, onBeforeUnmount, computed, nextTick, onActivated, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
-import { NCard, NInput, NButton, NIcon, NSpace, NPopconfirm, NModal, NSelect, NText, NTag, NTooltip } from 'naive-ui';
+import { UiCard, UiInput, UiButton, UiIcon, UiSpace, UiPopconfirm, UiModal, UiSelect, UiText, UiTag, UiTooltip } from '@/components/controls';
 import { ImagePlus, Plus, Scissors, Sparkles, SquarePen, Trash, Upload } from '@lucide/vue';
 import StudioSeamlessTextarea from '../editors/StudioSeamlessTextarea.vue';
 import CharacterAtlas from './CharacterAtlas.vue';
@@ -1269,28 +1269,28 @@ function onStreamedCharacter(payload) {
   background: transparent !important;
 }
 
-.settings-editor-container :deep(.lorebook-card.n-card) {
+.settings-editor-container :deep(.lorebook-card.ui-card) {
   border-radius: 0 !important;
   box-shadow: none !important;
   background: transparent !important;
 }
 
-.settings-editor-container :deep(.lorebook-card .n-card__header),
-.settings-editor-container :deep(.lorebook-card .n-card-content),
-.settings-editor-container :deep(.lorebook-card .n-card__action) {
+.settings-editor-container :deep(.lorebook-card .ui-card__header),
+.settings-editor-container :deep(.lorebook-card .ui-card-content),
+.settings-editor-container :deep(.lorebook-card .ui-card__action) {
   border-radius: 0 !important;
   background: transparent !important;
 }
 
-.settings-editor-container.is-embedded :deep(.lorebook-card .n-card__header) {
+.settings-editor-container.is-embedded :deep(.lorebook-card .ui-card__header) {
   padding: 0 0 8px !important;
 }
 
-.settings-editor-container.is-embedded :deep(.lorebook-card .n-card-content) {
+.settings-editor-container.is-embedded :deep(.lorebook-card .ui-card-content) {
   padding: 0 !important;
 }
 
-.settings-editor-container.is-embedded :deep(.lorebook-card .n-card__action) {
+.settings-editor-container.is-embedded :deep(.lorebook-card .ui-card__action) {
   padding: 10px 0 0 !important;
 }
 
@@ -1321,7 +1321,7 @@ function onStreamedCharacter(payload) {
   flex-direction: column;
 }
 
-.character-section-card :deep(.n-card-content) {
+.character-section-card :deep(.ui-card-content) {
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -1355,13 +1355,13 @@ function onStreamedCharacter(payload) {
   flex-direction: column;
 }
 
-.character-card :deep(.n-card-header) {
+.character-card :deep(.ui-card-header) {
   padding: 6px 10px !important;
   min-height: 32px;
   flex-shrink: 0;
 }
 
-.character-card :deep(.n-card-header__main) {
+.character-card :deep(.ui-card-header__main) {
   font-size: var(--spark-fs-sm);
   line-height: 1.2;
 }
@@ -1370,7 +1370,7 @@ function onStreamedCharacter(payload) {
   font-weight: 600;
 }
 
-.character-card :deep(.n-card-content) {
+.character-card :deep(.ui-card-content) {
   padding: 0 !important;
   overflow: auto;
   flex: 1;
@@ -1382,15 +1382,15 @@ function onStreamedCharacter(payload) {
   height: 100%;
 }
 
-.character-editor :deep(.n-input),
-.character-editor :deep(.n-input-wrapper),
-.character-editor :deep(.n-input__textarea),
-.character-editor :deep(.n-input__textarea-el) {
+.character-editor :deep(.ui-input),
+.character-editor :deep(.ui-input-wrapper),
+.character-editor :deep(.ui-input__textarea),
+.character-editor :deep(.ui-input__textarea-el) {
   height: 100% !important;
   min-height: 100% !important;
 }
 
-.character-editor :deep(.n-input__textarea-mirror) {
+.character-editor :deep(.ui-input__textarea-mirror) {
   min-height: 100% !important;
   max-height: 100% !important;
 }
@@ -1419,17 +1419,17 @@ function onStreamedCharacter(payload) {
 }
 
 /* Force Naive UI components to fill width */
-.settings-editor-container :deep(.n-input),
-.settings-editor-container :deep(.n-input-wrapper),
-.settings-editor-container :deep(.n-input__textarea) {
+.settings-editor-container :deep(.ui-input),
+.settings-editor-container :deep(.ui-input-wrapper),
+.settings-editor-container :deep(.ui-input__textarea) {
   width: 100% !important;
 }
 
-.settings-editor-container :deep(.n-card) {
+.settings-editor-container :deep(.ui-card) {
   width: 100%;
 }
 
-.settings-editor-container :deep(.n-space) {
+.settings-editor-container :deep(.ui-space) {
   width: 100% !important;
   display: flex !important;
 }
@@ -1474,7 +1474,7 @@ function onStreamedCharacter(payload) {
   border-radius: 4px;
 }
 
-.sprite-existing-item :deep(.n-tag) {
+.sprite-existing-item :deep(.ui-tag) {
   min-width: 0;
   overflow: hidden;
 }
@@ -1483,7 +1483,7 @@ function onStreamedCharacter(payload) {
   display: none;
 }
 
-:global(.character-sprite-modal.n-card) {
+:global(.character-sprite-modal.ui-card) {
   border-radius: 8px;
 }
 </style>

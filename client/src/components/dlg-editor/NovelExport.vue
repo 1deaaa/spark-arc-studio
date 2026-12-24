@@ -1,17 +1,17 @@
 <template>
-  <n-dropdown trigger="click" :options="options" :disabled="!project || busy" @select="download">
-    <n-button :quaternary="compact" :circle="compact" :secondary="!compact" :size="compact ? 'medium' : 'small'"
+  <ui-dropdown trigger="click" :options="options" :disabled="!project || busy" @select="download">
+    <ui-button :quaternary="compact" :circle="compact" :secondary="!compact" :size="compact ? 'medium' : 'small'"
       :loading="busy" :disabled="!project" :aria-label="t('novelExport.title')">
-      <template #icon><n-icon :component="Download" /></template>
+      <template #icon><ui-icon :component="Download" /></template>
       <template v-if="!compact">{{ t('novelExport.title') }}</template>
-    </n-button>
-  </n-dropdown>
+    </ui-button>
+  </ui-dropdown>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NDropdown, NIcon, type DropdownOption } from 'naive-ui';
+import { UiButton, UiDropdown, UiIcon, type DropdownOption } from '@/components/controls';
 import { Download } from '@lucide/vue';
 import { useSceneStore } from '../stores/sceneStore';
 import { NOVEL_SUBMISSION_PLATFORMS, downloadNovelArchive, downloadNovelSubmissionExport } from '@/services/storyService';

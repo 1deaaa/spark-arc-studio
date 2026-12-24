@@ -1,6 +1,6 @@
 <template>
   <div>
-    <n-button size="small" :loading="busy" @click="load('0:0')">{{ t('sceneRename.scan') }}</n-button>
+    <ui-button size="small" :loading="busy" @click="load('0:0')">{{ t('sceneRename.scan') }}</ui-button>
     <p v-if="error" role="alert">{{ t('sceneRename.failed') }}</p>
     <template v-if="page">
       <p role="status">{{ t('sceneRename.scope', { count: page.scanned }) }}</p>
@@ -13,16 +13,16 @@
         </li>
       </ul>
       <p v-if="page.skipped.length">{{ t('sceneRename.skipped') }} · {{ page.skipped.join(' · ') }}</p>
-      <n-button v-if="page.next_cursor" size="small" :disabled="busy" @click="load(page.next_cursor)">
+      <ui-button v-if="page.next_cursor" size="small" :disabled="busy" @click="load(page.next_cursor)">
         {{ t('sceneRename.next') }}
-      </n-button>
+      </ui-button>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { NButton } from 'naive-ui';
+import { UiButton } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { sceneReferences, type ReferencePage } from '@/services/sceneReferences';
 

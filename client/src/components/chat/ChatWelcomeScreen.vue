@@ -1,25 +1,36 @@
 <template>
-  <!-- 空态欢迎：即创作首页。火花 + 问候 + 项目胶囊 + 大输入 + 建议片 + 灵感匣 + 最近两列 + 引导。
-    欢迎页输入框直接驱动聊天页 draft，回车/发送即经统一收口发送，无视图跳转、无残影动画。 -->
   <div class="chat-welcome">
     <div class="welcome-min">
-      <SparkLoaderAnimation class="welcome-spark-anim" aria-hidden="true" />
-      <h2 class="welcome-title">{{ greetWord }}</h2>
-      <p class="welcome-tagline">{{ t('views.home.tagline') }}</p>
-
-      <!-- 当前项目胶囊 + 新建 -->
+      <div class="welcome-intro">
+        <InkBook />
+        <div class="welcome-copy">
+          <span>{{ greetWord }}</span>
+          <h1>
+            {{ t('paper.brand') }}<b>{{ t('paper.seal') }}</b>
+          </h1>
+          <p>{{ t('views.home.tagline') }}</p>
+        </div>
+      </div>
       <div class="welcome-proj-row">
         <div class="welcome-proj-pill" :class="{ 'is-warn': !projectStore.currentProject }">
           <span class="welcome-proj-dot"></span>
-          <span v-if="projectStore.currentProject">{{ projectStore.currentProject }} · {{ workspaceModeLabel }}</span>
+          <span v-if="projectStore.currentProject"
+            >{{ projectStore.currentProject }} · {{ workspaceModeLabel }}</span
+          >
           <span v-else>{{ t('views.home.noProjectHint') }}</span>
         </div>
-        <button class="welcome-link-btn" @click="projectStore.createProject()">{{ t('views.home.newProject') }}</button>
+        <button
+          v-if="compactSections || !projectStore.currentProject"
+          class="welcome-link-btn"
+          @click="projectStore.createProject()"
+        >
+          {{ t('views.home.newProject') }}
+        </button>
       </div>
 
       <!-- 中央大输入：直接驱动聊天页 draft，回车即发送 -->
       <div class="welcome-composer">
-        <n-input
+        <ui-input
           :value="draft"
           type="textarea"
           :autosize="{ minRows: 3, maxRows: 6 }"
@@ -29,114 +40,180 @@
           @keydown.enter.exact.prevent="handleSend"
         />
         <div class="welcome-composer-foot">
-          <n-tooltip trigger="hover">
+          <ui-tooltip trigger="hover">
             <template #trigger>
-              <n-button quaternary circle size="small" :disabled="!projectStore.currentProject" @click="toastAttachmentHint">
-                <template #icon><n-icon :component="Plus" /></template>
-              </n-button>
+              <ui-button
+                quaternary
+                circle
+                size="small"
+                :disabled="!projectStore.currentProject"
+                @click="toastAttachmentHint"
+              >
+                <template #icon><ui-icon :component="Plus" /></template>
+              </ui-button>
             </template>
             {{ t('components.chatPanel.attachFile') }}
-          </n-tooltip>
-          <n-tooltip trigger="hover">
+          </ui-tooltip>
+          <ui-tooltip trigger="hover">
             <template #trigger>
-              <n-button quaternary circle size="small" class="welcome-save-muse" :loading="savingMuse" @click="saveAsMuse">
-                <template #icon><n-icon :component="Sparkles" /></template>
-              </n-button>
+              <ui-button
+                quaternary
+                circle
+                size="small"
+                class="welcome-save-muse"
+                :loading="savingMuse"
+                @click="fileMuse"
+              >
+                <template #icon><ui-icon :component="Sparkles" /></template>
+              </ui-button>
             </template>
             {{ t('views.home.saveMuseTitle') }}
-          </n-tooltip>
-          <IdeaStage :key="projectStore.currentProject" :project="projectStore.currentProject" :draft="draft"
-            :novel-mode="projectStore.currentWorkspaceMode === 'novel'" @prepare="draft = $event"
-            @committed="refreshChapters" />
+          </ui-tooltip>
+          <IdeaStage
+            :key="projectStore.currentProject"
+            :project="projectStore.currentProject"
+            :draft="draft"
+            :novel-mode="projectStore.currentWorkspaceMode === 'novel'"
+            @prepare="draft = $event"
+            @committed="refreshChapters"
+          />
           <span class="welcome-foot-hint">{{ t('views.home.sendHint') }}</span>
-          <n-button circle type="primary" class="welcome-send-btn" :loading="sending" @click="handleSend">
-            <template #icon><n-icon :component="ArrowUp" /></template>
-          </n-button>
+          <ui-button
+            circle
+            type="primary"
+            class="welcome-send-btn"
+            :aria-label="t('views.home.sendHint')"
+            :loading="sending"
+            @click="handleSend"
+          >
+            <template #icon><ui-icon :component="ArrowUp" /></template>
+          </ui-button>
         </div>
       </div>
 
       <!-- 最近两列：项目 + 灵感草稿（compact 模式默认折叠，窄屏首屏只留问候+输入） -->
       <div class="welcome-recents" :class="{ 'is-collapsed': !recentsOpen }">
-        <button class="welcome-fold-bar" type="button" :aria-expanded="recentsOpen" @click="recentsOpen = !recentsOpen">
+        <button
+          class="welcome-fold-bar"
+          type="button"
+          :aria-expanded="recentsOpen"
+          @click="recentsOpen = !recentsOpen"
+        >
           <span>{{ t('views.home.recentProjects') }} / {{ t('views.home.recentMuses') }}</span>
           <span class="welcome-fold-chevron" :class="{ 'is-open': recentsOpen }">›</span>
         </button>
         <div v-show="recentsOpen" class="welcome-recents-grid">
-        <section class="welcome-recent-card">
-          <header>
-            <span>{{ t('views.home.recentProjects') }}</span>
-            <button @click="toastAllProjects">{{ t('views.home.viewAll') }}</button>
-          </header>
-          <div
-            v-for="name in recentProjects"
-            :key="name"
-            class="welcome-rrow"
-            :class="{ 'is-active': name === projectStore.currentProject }"
-            @click="openProject(name)"
-          >
-            <span class="welcome-rrow-cover" :class="name === projectStore.currentProject ? 'is-active' : ''">
-              <n-icon :component="projectModeIcon(name)" />
-            </span>
-            <span class="welcome-rrow-text">
-              <span class="welcome-rrow-title">{{ name }}</span>
-              <span class="welcome-rrow-meta">{{ projectModeLabel(name) }}</span>
-            </span>
-            <span class="welcome-rrow-go">›</span>
-          </div>
-          <n-empty v-if="recentProjects.length === 0" size="small" :description="t('views.home.noProjectHint')" />
-        </section>
+          <section class="welcome-recent-card">
+            <header>
+              <PaperMotif name="structure" /><span>{{ t('views.home.recentProjects') }}</span>
+              <button @click="toastAllProjects">{{ t('views.home.viewAll') }}</button>
+            </header>
+            <button
+              v-for="name in recentProjects"
+              :key="name"
+              type="button"
+              class="welcome-rrow"
+              :class="{ 'is-active': name === projectStore.currentProject }"
+              @click="openProject(name)"
+            >
+              <span
+                class="welcome-rrow-cover"
+                :class="name === projectStore.currentProject ? 'is-active' : ''"
+              >
+                <ui-icon :component="projectModeIcon(name)" />
+              </span>
+              <span class="welcome-rrow-text">
+                <span class="welcome-rrow-title">{{ name }}</span>
+                <span class="welcome-rrow-meta">{{ projectModeLabel(name) }}</span>
+              </span>
+              <span class="welcome-rrow-go">›</span>
+            </button>
+            <ui-empty
+              v-if="recentProjects.length === 0"
+              size="small"
+              :description="t('views.home.noProjectHint')"
+            />
+          </section>
 
-        <section class="welcome-recent-card">
-          <header>
-            <span>{{ t('views.home.recentMuses') }}</span>
-            <button @click="goMuseWorkshop">{{ t('views.home.viewAll') }}</button>
-          </header>
-          <div v-for="item in recentMuses" :key="item.id" class="welcome-mrow" @click="adoptMuse(item)">
-            <div class="welcome-mrow-title">✦ {{ museTitle(item) }}<span class="welcome-mrow-tag">{{ t('views.world.history.drafts') }}</span></div>
-            <div class="welcome-mrow-desc">{{ museDesc(item) }}</div>
-          </div>
-          <n-empty v-if="recentMuses.length === 0" size="small" :description="t('views.world.history.emptyDrafts')" />
-        </section>
+          <section class="welcome-recent-card">
+            <header>
+              <PaperMotif name="chat" /><PaperMotif
+                v-if="impression"
+                :key="impression"
+                name="synopsis"
+                class="incoming"
+              /><span>{{ t('views.home.recentMuses') }}</span>
+              <button @click="goMuseWorkshop">{{ t('views.home.viewAll') }}</button>
+            </header>
+            <button
+              type="button"
+              v-for="item in recentMuses"
+              :key="item.id"
+              class="welcome-mrow"
+              @click="adoptMuse(item)"
+            >
+              <div class="welcome-mrow-title">
+                ✦ {{ museTitle(item)
+                }}<span class="welcome-mrow-tag">{{ t('views.world.history.drafts') }}</span>
+              </div>
+              <div class="welcome-mrow-desc">{{ museDesc(item) }}</div>
+            </button>
+            <ui-empty
+              v-if="recentMuses.length === 0"
+              size="small"
+              :description="t('views.world.history.emptyDrafts')"
+            />
+          </section>
         </div>
       </div>
 
       <!-- 引导：快速开始 + 字字斟酌（原欢迎页文案，扁平无浮雕；compact 模式默认折叠） -->
       <div class="welcome-tips" :class="{ 'is-collapsed': !tipsOpen }">
-        <button class="welcome-fold-bar" type="button" :aria-expanded="tipsOpen" @click="tipsOpen = !tipsOpen">
-          <span>{{ t('components.chatWelcome.quickStart') }} / {{ t('components.chatWelcome.proWorkflow') }}</span>
+        <button
+          class="welcome-fold-bar"
+          type="button"
+          :aria-expanded="tipsOpen"
+          @click="tipsOpen = !tipsOpen"
+        >
+          <span
+            >{{ t('components.chatWelcome.quickStart') }} /
+            {{ t('components.chatWelcome.proWorkflow') }}</span
+          >
           <span class="welcome-fold-chevron" :class="{ 'is-open': tipsOpen }">›</span>
         </button>
         <div v-show="tipsOpen" class="welcome-tips-body">
-        <div class="tip-section">
-          <div class="tip-section-header">
-            <span class="tip-section-title">{{ t('components.chatWelcome.quickStart') }}</span>
+          <div class="tip-section">
+            <div class="tip-section-header">
+              <span class="tip-section-title">{{ t('components.chatWelcome.quickStart') }}</span>
+            </div>
+            <ul class="tip-list">
+              <li v-for="(tip, i) in quickStartTips" :key="i" class="tip-item">
+                <span class="tip-num">{{ i + 1 }}</span>
+                <span class="tip-text">{{ tip }}</span>
+              </li>
+            </ul>
           </div>
-          <ul class="tip-list">
-            <li v-for="(tip, i) in quickStartTips" :key="i" class="tip-item">
-              <span class="tip-num">{{ i + 1 }}</span>
-              <span class="tip-text">{{ tip }}</span>
-            </li>
-          </ul>
-        </div>
 
-        <div class="tip-section">
-          <div class="tip-section-header">
-            <span class="tip-section-title">{{ t('components.chatWelcome.proWorkflow') }}</span>
+          <div class="tip-section">
+            <div class="tip-section-header">
+              <span class="tip-section-title">{{ t('components.chatWelcome.proWorkflow') }}</span>
+            </div>
+            <p class="tip-section-hint">{{ t('components.chatWelcome.proWorkflowHint') }}</p>
+            <ul class="tip-list">
+              <li v-for="(tip, i) in proTips" :key="i" class="tip-item">
+                <span class="tip-num">{{ i + 1 }}</span>
+                <span class="tip-text">{{ tip.text }}</span>
+                <button
+                  class="tip-goto"
+                  :title="t('components.chatWelcome.goToPage')"
+                  @click.stop="goToView(tip.view)"
+                >
+                  →
+                </button>
+              </li>
+            </ul>
           </div>
-          <p class="tip-section-hint">{{ t('components.chatWelcome.proWorkflowHint') }}</p>
-          <ul class="tip-list">
-            <li v-for="(tip, i) in proTips" :key="i" class="tip-item">
-              <span class="tip-num">{{ i + 1 }}</span>
-              <span class="tip-text">{{ tip.text }}</span>
-              <button class="tip-goto" :title="t('components.chatWelcome.goToPage')" @click.stop="goToView(tip.view)">→</button>
-            </li>
-          </ul>
         </div>
-        </div>
-      </div>
-
-      <div class="welcome-footer">
-        <span class="footer-hint">{{ t('components.chatWelcome.footerHint') }}</span>
       </div>
     </div>
   </div>
@@ -144,11 +221,12 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { NButton, NEmpty, NIcon, NInput, NTooltip } from 'naive-ui';
+import { UiButton, UiEmpty, UiIcon, UiInput, UiTooltip } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { ArrowUp, BookOpen, Clapperboard, Plus, Sparkles } from '@lucide/vue';
 import IdeaStage from './IdeaStage.vue';
-import SparkLoaderAnimation from '@/components/share/SparkLoaderAnimation.vue';
+import PaperMotif from '@/components/share/PaperMotif.vue';
+import InkBook from '@/components/share/InkBook.vue';
 import { useHomeLogic } from '@/composables/useHomeLogic';
 import { useFileStore } from '@/components/stores/fileStore';
 import { useProjectStore } from '@/components/stores/projectStore';
@@ -166,12 +244,15 @@ function refreshChapters(project: string) {
 }
 const viewStore = useViewStore();
 
-const props = withDefaults(defineProps<{
-  /** 紧凑分段模式：最近/引导默认折叠（移动首页首屏用），桌面默认全量展开 */
-  compactSections?: boolean;
-}>(), {
-  compactSections: false,
-});
+const props = withDefaults(
+  defineProps<{
+    /** 紧凑分段模式：最近/引导默认折叠（移动首页首屏用），桌面默认全量展开 */
+    compactSections?: boolean;
+  }>(),
+  {
+    compactSections: false,
+  },
+);
 
 const emit = defineEmits<{
   /** 请求聊天页发送：携带欢迎页输入文本（父级写入其 draft 后经统一收口发送） */
@@ -179,8 +260,15 @@ const emit = defineEmits<{
 }>();
 
 // 分段折叠：默认展开；compact 模式默认折叠，用户点条展开（状态常驻本组件实例）。
+const impression = ref(0);
+async function fileMuse() {
+  if (await saveAsMuse()) {
+    recentsOpen.value = true;
+    impression.value++;
+  }
+}
 const recentsOpen = ref(!props.compactSections);
-const tipsOpen = ref(!props.compactSections);
+const tipsOpen = ref(false);
 
 const {
   draft,
@@ -258,15 +346,22 @@ function goMuseWorkshop() {
 }
 
 function museTitle(item: InspirationEntry): string {
-  const source = String(item.source || '').trim().split('\n')[0];
+  const source = String(item.source || '')
+    .trim()
+    .split('\n')[0];
   if (source) return source.length > 18 ? `${source.slice(0, 18)}…` : source;
-  const content = String(item.content || '').trim().split('\n')[0];
+  const content = String(item.content || '')
+    .trim()
+    .split('\n')[0];
   if (content) return content.length > 18 ? `${content.slice(0, 18)}…` : content;
   return t('views.world.history.inspirationDrafts');
 }
 
 function museDesc(item: InspirationEntry): string {
-  const content = String(item.content || '').trim().split('\n')[0] || String(item.source || '').trim();
+  const content =
+    String(item.content || '')
+      .trim()
+      .split('\n')[0] || String(item.source || '').trim();
   return content.length > 42 ? `${content.slice(0, 42)}…` : content;
 }
 
@@ -299,446 +394,410 @@ async function adoptMuse(item: InspirationEntry) {
 
 <style scoped>
 .chat-welcome {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-height: 100%;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  user-select: none;
-  -webkit-user-select: none;
+  container-type: inline-size;
+  position: relative;
+  background: var(--paper);
 }
-
 .welcome-min {
+  width: min(88%, 1040px);
+  padding: clamp(12px, 2cqw, 30px) 0 34px;
+  margin: auto;
+}
+.welcome-intro {
+  position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  width: 100%;
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 8vh 20px 40px;
-  text-align: center;
+  min-height: clamp(160px, 24cqw, 290px);
 }
-
-.welcome-spark-anim {
-  width: 96px;
-  height: 96px;
-  flex-shrink: 0;
+.welcome-intro .book {
+  position: absolute;
+  width: 65%;
+  right: 0;
+  mask-image: linear-gradient(90deg, transparent, #000 24%);
 }
-
-.welcome-spark-anim :deep(.spark-loader-stage) {
-  width: 100%;
-  height: 100%;
-  margin-bottom: 0;
-}
-
-.welcome-title {
-  font-size: var(--spark-fs-h1);
-  font-weight: 800;
-  color: var(--spark-text);
-  margin: 16px 0 0;
-  letter-spacing: -0.3px;
-}
-
-.welcome-tagline {
-  margin: 6px 0 0;
+.welcome-copy {
+  position: relative;
+  pointer-events: none;
   color: var(--spark-text-muted);
-  font-size: var(--spark-fs-base);
 }
-
-.welcome-proj-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin-top: 16px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.welcome-proj-pill {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: transparent;
-  border: 1px solid var(--spark-border);
-  border-radius: 999px;
-  padding: 6px 14px;
-  font-size: var(--spark-fs-sm);
-  color: var(--spark-text);
-}
-
-.welcome-proj-pill.is-warn {
-  border-color: var(--spark-warning);
-  background: transparent;
-}
-
-.welcome-proj-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--spark-success);
-}
-
-.welcome-proj-pill.is-warn .welcome-proj-dot {
-  background: var(--spark-warning);
-}
-
-.welcome-link-btn {
-  border: none;
-  background: transparent;
+.welcome-copy > span {
+  font-size: 15px;
+  letter-spacing: 0.14em;
   color: var(--spark-primary);
-  font-size: var(--spark-fs-sm);
-  cursor: pointer;
-  font-family: inherit;
-  font-weight: 600;
 }
-
-/* 中央大输入：与聊天输入框同视觉语言，欢迎页是它的放大版；扁平无浮雕 */
-.welcome-composer {
-  width: 100%;
-  margin-top: 18px;
-  background: transparent;
-  border: 1px solid var(--spark-border);
-  border-radius: var(--spark-radius-lg);
-  padding: 16px 18px 12px;
-  text-align: left;
-  transition: border-color 0.2s ease;
-}
-
-.welcome-composer:focus-within {
-  border-color: var(--spark-primary);
-}
-
-.welcome-textarea :deep(.n-input__textarea-el) {
-  font-size: var(--spark-fs-lg);
-  line-height: 1.6;
-}
-
-.welcome-composer-foot {
-  flex-wrap: wrap;
+.welcome-copy h1 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 14px;
+  line-height: 1.35;
+  font-size: clamp(33px, 5cqw, 61px);
+  color: var(--ink);
+  letter-spacing: 0.04em;
+  position: relative;
+  padding-bottom: 9px;
 }
-
-.welcome-save-muse {
-  color: var(--spark-warning);
+.welcome-copy b {
+  writing-mode: vertical-rl;
+  font-size: 13px;
+  color: var(--spark-danger);
+  padding: 3px 0;
+  rotate: -7deg;
+  letter-spacing: 1px;
+  border: 1px solid;
+  border-radius: 4px;
 }
-
-.welcome-foot-hint {
-  font-size: var(--spark-fs-2xs);
-  color: var(--spark-text-muted);
-  opacity: 0.7;
-  margin-left: auto;
-}
-
-@media (max-width: 540px) {
-  .welcome-foot-hint { display: none; }
-  .welcome-send-btn { margin-inline-start: auto; }
-}
-
-.welcome-send-btn {
+.welcome-copy h1:after {
+  content: '';
+  height: 9px;
+  width: 85%;
   background: var(--spark-primary);
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  opacity: 0.5;
+  clip-path: polygon(0 83%, 65% 12%, 98% 51%, 30% 63%);
+  animation: paper-draw 0.76s var(--ease-paper);
 }
-
-/* 最近两列与引导区：扁平无浮雕，与主题同色系 */
-
-.welcome-recents {
-  width: 100%;
-  margin-top: 26px;
-  text-align: left;
-}
-
-.welcome-recents-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-/* 分段折叠条：透明底 + 1px 边框，与欢迎页扁平风格一致 */
+.welcome-proj-row,
+.welcome-proj-pill,
+.welcome-composer-foot,
+.welcome-rrow,
+.welcome-recent-card header,
+.tip-item,
 .welcome-fold-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  border: 1px solid var(--spark-border);
-  border-radius: var(--spark-radius);
-  background: transparent;
-  color: var(--spark-text-muted);
-  font-size: var(--spark-fs-xs);
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-  padding: 8px 12px;
+  gap: 10px;
 }
-
-.welcome-fold-bar:hover {
-  color: var(--spark-text);
+.welcome-proj-row {
+  justify-content: space-between;
+  margin: 9px 2px;
+  font-size: 15px;
+}
+.welcome-proj-pill {
+  min-width: 0;
+  color: var(--ink);
+}
+.welcome-proj-pill span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.welcome-proj-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--spark-primary);
+  border-radius: 50%;
+  flex: none;
+}
+.welcome-link-btn,
+.welcome-recent-card button,
+.tip-goto {
+  color: var(--spark-primary);
+  white-space: nowrap;
+}
+.welcome-composer {
+  border: 1px solid var(--rule);
+  border-radius: 15px;
+  background: var(--paper);
+  padding: 12px 16px;
+  transition:
+    border-color 0.25s,
+    box-shadow 0.27s;
+}
+.welcome-composer:focus-within {
   border-color: var(--spark-primary);
+  box-shadow: 0 0 0 4px var(--soft);
 }
-
-.welcome-fold-chevron {
+.welcome-textarea.ui-input {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  font-size: 17px;
+  max-height: none;
+}
+.welcome-textarea :deep(textarea) {
+  resize: none;
+  line-height: 1.82;
+}
+.welcome-composer-foot {
+  margin-top: 9px;
+  gap: 5px;
+}
+.welcome-foot-hint {
+  font-size: 13px;
+  color: var(--spark-text-muted);
   margin-left: auto;
-  display: inline-block;
-  transition: transform 0.2s ease;
+  margin-right: 7px;
 }
-
+.welcome-send-btn {
+  border-radius: 10px;
+  flex: none;
+}
+.welcome-send-btn:hover :deep(svg) {
+  transform: translateY(-3px);
+}
+.welcome-fold-bar {
+  width: 100%;
+  padding-block: 19px;
+  justify-content: space-between;
+  color: var(--spark-text-muted);
+}
+.welcome-recents,
+.welcome-tips {
+  border-top: 1px solid var(--spark-border);
+  margin-top: 26px;
+}
+.welcome-recents:not(.is-collapsed) .welcome-fold-bar {
+  font-size: 0;
+  padding: 0;
+  height: 18px;
+}
+.welcome-fold-chevron {
+  font-size: 21px;
+  line-height: 1;
+  transition: rotate 0.3s;
+}
 .welcome-fold-chevron.is-open {
-  transform: rotate(90deg);
+  rotate: 90deg;
 }
-
 .welcome-recents-grid,
 .welcome-tips-body {
-  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5%;
+  animation: paper-rise 0.35s var(--ease-paper);
 }
-
 .welcome-recent-card {
-  background: transparent;
-  border: 1px solid var(--spark-border);
-  border-radius: var(--spark-radius);
-  padding: 12px 14px;
   min-width: 0;
 }
-
 .welcome-recent-card header {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 8px;
-  font-size: var(--spark-fs-xs);
-  font-weight: 600;
+  justify-content: flex-start;
+  margin-bottom: 13px;
+  font-size: 18px;
+  color: var(--ink);
+}
+.welcome-recent-card header button,
+.tip-section-hint {
+  font-size: 14px;
+}
+.welcome-rrow,
+.welcome-mrow {
+  padding: 11px 9px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition:
+    background 0.18s,
+    translate 0.22s;
+}
+.welcome-rrow:hover,
+.welcome-mrow:hover {
+  background: var(--soft);
+  translate: 3px 0;
+}
+.welcome-rrow-cover {
+  color: var(--spark-primary);
+  font-size: 21px;
+}
+.welcome-rrow-go {
+  margin-left: auto;
+}
+.welcome-rrow-title,
+.welcome-rrow-meta,
+.welcome-mrow-desc {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.welcome-rrow-meta,
+.welcome-mrow-desc,
+.tip-section-hint,
+.welcome-mrow-tag {
+  font-size: 13px;
   color: var(--spark-text-muted);
+}
+.welcome-rrow-text {
+  min-width: 0;
+}
+.tip-item {
+  align-items: start;
+  margin-block: 10px;
+}
+.tip-num {
+  color: var(--spark-primary);
+}
+@keyframes paper-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@container (max-width:660px) {
+  .welcome-intro .book {
+    width: 70%;
+    right: -6%;
+  }
+  .welcome-copy p,
+  .welcome-foot-hint {
+    display: none;
+  }
+  .welcome-send-btn {
+    margin-left: auto;
+  }
+  .welcome-recents-grid,
+  .welcome-tips-body {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .welcome-copy h1 {
+    font-size: clamp(22px, 6.6cqw, 34px);
+    gap: 5px;
+  }
+  .welcome-copy > span {
+    font-size: 13px;
+  }
+  .welcome-copy b {
+    font-size: 10px;
+  }
+  .welcome-composer {
+    padding: 10px;
+  }
+  .welcome-intro {
+    min-height: 130px;
+  }
+  .welcome-composer-foot {
+    flex-wrap: wrap;
+  }
 }
 
 .welcome-recent-card header button {
   margin-left: auto;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  color: var(--spark-text-muted);
-  font-size: var(--spark-fs-xs);
-  font-family: inherit;
 }
-
-.welcome-recent-card header button:hover {
+.welcome-recent-card header .motif {
+  width: 39px;
+  height: 39px;
+}
+.welcome-recents-grid {
+  position: relative;
+  gap: 8%;
+}
+.welcome-recents-grid:before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 8%;
+  height: 86%;
+  width: 1px;
+  background: linear-gradient(transparent, var(--rule) 25% 75%, transparent);
+}
+.welcome-composer {
+  position: relative;
+  background: linear-gradient(155deg, var(--paper) 41%, var(--soft) 182%);
+  border-radius: 13px;
+}
+.welcome-composer:after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 12px;
+  right: 12px;
+  height: 2px;
+  opacity: 0;
+  transform: scaleX(0.05);
+  transform-origin: left;
+  background: linear-gradient(90deg, var(--spark-primary), transparent);
+  transition:
+    opacity 0.25s,
+    transform 0.6s var(--ease-paper);
+}
+.welcome-composer:focus-within:after {
+  opacity: 0.8;
+  transform: none;
+}
+.welcome-composer-foot :deep(.ui-button) {
+  color: var(--ink);
+}
+.welcome-proj-row {
+  justify-content: flex-start;
+  gap: 20px;
+  margin: 12px 2px;
+}
+.welcome-rrow.is-active {
+  background: linear-gradient(95deg, var(--soft), transparent);
+}
+.welcome-fold-bar .welcome-fold-chevron {
   color: var(--spark-primary);
 }
-
-.welcome-rrow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border-radius: 10px;
-  padding: 8px 10px;
-  cursor: pointer;
-}
-
-.welcome-rrow:hover {
-  background: var(--spark-primary-container);
-}
-
-.welcome-rrow-cover {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--spark-primary);
-  border: 1px solid var(--spark-border);
-}
-
-.welcome-rrow-cover.is-active {
-  color: var(--spark-text-inverse);
-  background: var(--spark-primary);
-}
-
-.welcome-rrow-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.welcome-rrow-title {
-  font-size: var(--spark-fs-sm);
-  font-weight: 600;
-  color: var(--spark-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.welcome-rrow-meta {
-  font-size: var(--spark-fs-2xs);
-  color: var(--spark-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.welcome-rrow-go {
-  margin-left: auto;
-  color: var(--spark-text-muted);
-  opacity: 0.5;
-  flex-shrink: 0;
-}
-
-.welcome-rrow:hover .welcome-rrow-go {
-  color: var(--spark-primary);
-  opacity: 1;
-}
-
-.welcome-mrow {
-  border-radius: 10px;
-  padding: 8px 10px;
-  cursor: pointer;
-}
-
-.welcome-mrow:hover {
-  background: var(--spark-primary-container);
-}
-
-.welcome-mrow-title {
-  font-size: var(--spark-fs-sm);
-  font-weight: 600;
-  color: var(--spark-text);
-}
-
-.welcome-mrow-tag {
-  font-weight: 400;
-  font-size: var(--spark-fs-3xs);
-  color: var(--spark-warning);
-  border: 1px solid var(--spark-border);
-  border-radius: 999px;
-  padding: 1px 7px;
-  margin-left: 6px;
-}
-
-.welcome-mrow-desc {
-  font-size: var(--spark-fs-xs);
-  color: var(--spark-text-muted);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* ===== 引导区（原欢迎页文案回归）：扁平卡，无浮雕/3D 特效，与主题同色系 ===== */
-.welcome-tips {
-  width: 100%;
-  margin-top: 26px;
-  text-align: left;
-}
-
-.welcome-tips-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.tip-section {
-  background: transparent;
-  border: 1px solid var(--spark-border);
-  border-radius: var(--spark-radius);
-  padding: 12px 16px;
-}
-
-.tip-section-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.tip-section-title {
-  font-size: var(--spark-fs-sm);
-  font-weight: 700;
-  color: var(--spark-text);
-}
-
-.tip-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.tip-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: var(--spark-fs-sm);
-  color: var(--spark-text-muted);
-  line-height: 1.55;
-}
-
-.tip-section-hint {
-  font-size: var(--spark-fs-xs);
-  color: var(--spark-text-muted);
-  margin: 0 0 8px 0;
-  line-height: 1.5;
-}
-
-.tip-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  border: 1px solid var(--spark-border);
-  color: var(--spark-primary);
-  font-size: var(--spark-fs-3xs);
-  font-weight: 700;
-  line-height: 1;
-}
-
-.tip-text {
-  flex: 1;
-}
-
-.tip-goto {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  align-self: center;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 6px;
-  border: 1px solid var(--spark-border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--spark-primary);
-  font-size: var(--spark-fs-xs);
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.tip-goto:hover {
-  border-color: var(--spark-primary);
-}
-
-.welcome-footer {
-  margin-top: 16px;
-}
-
-.footer-hint {
-  font-size: var(--spark-fs-2xs);
-  color: var(--spark-text-muted);
-}
-
-@media (max-width: 640px) {
+@container (max-width:660px) {
   .welcome-recents-grid {
-    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .welcome-recents-grid:before {
+    display: none;
   }
   .welcome-min {
-    padding-top: 5vh;
+    width: 94%;
+  }
+}
+
+.welcome-recent-card button:is(.welcome-rrow, .welcome-mrow) {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  color: var(--ink);
+  font-size: 16px;
+}
+.welcome-recent-card button.welcome-mrow {
+  flex-direction: column;
+  align-items: start;
+}
+.welcome-recent-card .welcome-mrow-desc {
+  max-width: 100%;
+}
+.welcome-composer .welcome-textarea :deep(textarea) {
+  background: transparent;
+}
+.welcome-recents:not(.is-collapsed) .welcome-fold-bar {
+  justify-content: end;
+}
+@container (max-width:660px) {
+  .welcome-min {
+    padding: 0 0 30px;
+  }
+  .welcome-intro {
+    min-height: 124px;
+  }
+  .welcome-intro .book {
+    width: 67%;
+    right: -3%;
+  }
+}
+
+.welcome-recent-card header {
+  position: relative;
+}
+.welcome-recent-card header .incoming {
+  position: absolute;
+  left: 0;
+  opacity: 0;
+  animation: arrive 0.78s var(--ease-paper);
+}
+@keyframes arrive {
+  0% {
+    transform: translate(-90px, -78px) rotate(-27deg) scale(0.6);
+    opacity: 0;
+  }
+  46% {
+    opacity: 1;
+    transform: translate(15px, -45px) rotate(14deg);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(-4deg);
   }
 }
 </style>

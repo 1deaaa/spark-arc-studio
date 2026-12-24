@@ -8,8 +8,8 @@ import ChatMessageList from '../ChatMessageList.vue';
 import { i18n } from '@/i18n';
 import { CHAT_LAYOUT_FOLLOW_EVENT } from '@/components/chat/chatScrollEvents';
 
-vi.mock('naive-ui', async () => {
-  const actual = await vi.importActual<typeof import('naive-ui')>('naive-ui');
+vi.mock('@/components/controls', async () => {
+  const actual = await vi.importActual<typeof import('@/components/controls')>('@/components/controls');
   return {
     ...actual,
     useMessage: () => ({
@@ -53,7 +53,7 @@ describe('ChatMessageList 深度思考块展开性能契约', () => {
       global: {
         plugins: [i18n],
         stubs: {
-          NPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
           SparkLoaderAnimation: true,
         },
       },
@@ -87,10 +87,10 @@ describe('ChatMessageList 深度思考块展开性能契约', () => {
       global: {
         plugins: [i18n],
         stubs: {
-          NButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
-          NTooltip: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          NPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          NInput: defineComponent({ template: '<textarea />' }),
+          UiButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
+          UiTooltip: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiInput: defineComponent({ template: '<textarea />' }),
           SparkAlert: defineComponent({ template: '<div><slot /></div>' }),
           ContextCompactionSegment: true,
           ToolTraceSegment: true,
@@ -142,10 +142,10 @@ describe('ChatMessageList 深度思考块展开性能契约', () => {
       global: {
         plugins: [i18n],
         stubs: {
-          NButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
-          NTooltip: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          NPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          NInput: defineComponent({ template: '<textarea />' }),
+          UiButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
+          UiTooltip: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiInput: defineComponent({ template: '<textarea />' }),
           SparkAlert: defineComponent({ template: '<div><slot /></div>' }),
           ContextCompactionSegment: true,
           ToolTraceSegment: true,
@@ -204,10 +204,10 @@ describe('ChatMessageList 深度思考块展开性能契约', () => {
       global: {
         plugins: [i18n],
         stubs: {
-          NButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
-          NTooltip: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          NPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          NInput: defineComponent({ template: '<textarea />' }),
+          UiButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
+          UiTooltip: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiInput: defineComponent({ template: '<textarea />' }),
           SparkAlert: defineComponent({ template: '<div><slot /></div>' }),
           ContextCompactionSegment: true,
           ToolTraceSegment: true,
@@ -260,10 +260,10 @@ describe('ChatMessageList 深度思考块展开性能契约', () => {
       global: {
         plugins: [i18n],
         stubs: {
-          NButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
-          NTooltip: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          NPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          NInput: defineComponent({ template: '<textarea />' }),
+          UiButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
+          UiTooltip: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiInput: defineComponent({ template: '<textarea />' }),
           SparkAlert: defineComponent({ template: '<div><slot /></div>' }),
           ContextCompactionSegment: true,
           ToolTraceSegment: true,
@@ -330,10 +330,10 @@ describe('ChatMessageList 深度思考块展开性能契约', () => {
       global: {
         plugins: [i18n],
         stubs: {
-          NButton: true,
-          NTooltip: true,
-          NPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          NInput: true,
+          UiButton: true,
+          UiTooltip: true,
+          UiPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiInput: true,
           SparkAlert: true,
           ContextCompactionSegment: true,
           ToolTraceSegment: true,
@@ -392,10 +392,10 @@ describe('ChatMessageList 深度思考块展开性能契约', () => {
       global: {
         plugins: [i18n],
         stubs: {
-          NButton: true,
-          NTooltip: true,
-          NPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          NInput: true,
+          UiButton: true,
+          UiTooltip: true,
+          UiPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiInput: true,
           SparkAlert: true,
           ContextCompactionSegment: true,
           ToolTraceSegment: true,
@@ -480,10 +480,10 @@ describe('ChatMessageList 深度思考块展开性能契约', () => {
       global: {
         plugins: [i18n],
         stubs: {
-          NButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
-          NTooltip: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          NPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          NInput: defineComponent({ template: '<textarea />' }),
+          UiButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
+          UiTooltip: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiInput: defineComponent({ template: '<textarea />' }),
           SparkAlert: defineComponent({ template: '<div><slot /></div>' }),
           ContextCompactionSegment: true,
           ToolTraceSegment: true,
@@ -590,10 +590,10 @@ describe('ChatMessageList 深度思考块展开性能契约', () => {
       global: {
         plugins: [i18n],
         stubs: {
-          NButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
-          NTooltip: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          NPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          NInput: defineComponent({ template: '<textarea />' }),
+          UiButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
+          UiTooltip: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiInput: defineComponent({ template: '<textarea />' }),
           SparkAlert: defineComponent({ template: '<div><slot /></div>' }),
           ContextCompactionSegment: true,
           ToolTraceSegment: true,
@@ -676,10 +676,10 @@ describe('ChatMessageList 深度思考块展开性能契约', () => {
       global: {
         plugins: [i18n],
         stubs: {
-          NButton: true,
-          NTooltip: true,
-          NPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          NInput: true,
+          UiButton: true,
+          UiTooltip: true,
+          UiPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
+          UiInput: true,
           SparkAlert: true,
           ContextCompactionSegment: true,
           ToolTraceSegment: true,

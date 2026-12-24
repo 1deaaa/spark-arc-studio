@@ -1,13 +1,13 @@
 <template>
   <div class="right-panel-section" :class="{ 'is-embedded': embedded }" v-show="visible">
-    <n-card 
+    <ui-card
       :title="t('views.characters.aiAdjustTitle')"
       :segmented="{ content: true }" 
       :bordered="false"
       size="small"
     >
       <template #header-extra>
-        <n-button 
+        <ui-button
           size="tiny" 
           type="primary" 
           @click="handleAdjust" 
@@ -15,13 +15,13 @@
           :disabled="!suggestion.trim()"
         >
           <template #icon>
-            <n-icon :component="Rocket" />
+            <ui-icon :component="Rocket" />
           </template>
           {{ t('views.characters.aiAdjustAction') }}
-        </n-button>
+        </ui-button>
       </template>
 
-      <n-form label-placement="top" size="medium">
+      <ui-form label-placement="top" size="medium">
           <StudioSeamlessTextarea
             v-model:value="suggestion"
             :autosize="{ minRows: 12, maxRows: 24 }"
@@ -30,15 +30,15 @@
             :maxlength="800"
           />
 
-      </n-form>
-    </n-card>
+      </ui-form>
+    </ui-card>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NCard, NForm, NButton, NIcon } from 'naive-ui';
+import { UiCard, UiForm, UiButton, UiIcon } from '@/components/controls';
 import { Rocket } from '@lucide/vue';
 import StudioSeamlessTextarea from '@/components/editors/StudioSeamlessTextarea.vue';
 import { fetchWithAuth } from '@/services/api';
@@ -255,27 +255,27 @@ async function handleAdjust() {
   padding: 0;
 }
 
-.right-panel-section.is-embedded :deep(.n-card) {
+.right-panel-section.is-embedded :deep(.ui-card) {
   background-color: var(--spark-panel-bg);
   border: 1px solid var(--spark-border);
   border-radius: var(--spark-radius) !important;
   box-shadow: none !important;
 }
 
-.right-panel-section.is-embedded :deep(.n-card__header) {
+.right-panel-section.is-embedded :deep(.ui-card__header) {
   padding: 8px 8px 6px !important;
 }
 
-.right-panel-section.is-embedded :deep(.n-card-header__main) {
+.right-panel-section.is-embedded :deep(.ui-card-header__main) {
   font-size: var(--spark-fs-base);
   line-height: 1.2;
 }
 
-.right-panel-section.is-embedded :deep(.n-card-content) {
+.right-panel-section.is-embedded :deep(.ui-card-content) {
   padding: 0 !important;
 }
 
-.right-panel-section.is-embedded :deep(.n-card__action) {
+.right-panel-section.is-embedded :deep(.ui-card__action) {
   padding: 8px 8px 8px !important;
 }
 

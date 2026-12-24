@@ -10,7 +10,7 @@ const { fetchWithAuth } = vi.hoisted(() => ({
 
 vi.mock('@/services/api', () => ({ fetchWithAuth }));
 
-vi.mock('naive-ui', async () => {
+vi.mock('@/components/controls', async () => {
   const { defineComponent } = await import('vue');
 
   const createStub = (name: string) => defineComponent({
@@ -19,19 +19,19 @@ vi.mock('naive-ui', async () => {
   });
 
   return {
-    NCard: createStub('NCard'),
-    NForm: createStub('NForm'),
-    NFormItem: createStub('NFormItem'),
-    NSwitch: createStub('NSwitch'),
-    NTooltip: createStub('NTooltip'),
-    NIcon: createStub('NIcon'),
-    NInputGroup: createStub('NInputGroup'),
-    NInput: createStub('NInput'),
-    NButton: createStub('NButton'),
-    NText: createStub('NText'),
-    NDivider: createStub('NDivider'),
-    NModal: createStub('NModal'),
-    NSelect: createStub('NSelect'),
+    UiCard: createStub('UiCard'),
+    UiForm: createStub('UiForm'),
+    UiFormItem: createStub('UiFormItem'),
+    UiSwitch: createStub('UiSwitch'),
+    UiTooltip: createStub('UiTooltip'),
+    UiIcon: createStub('UiIcon'),
+    UiInputGroup: createStub('UiInputGroup'),
+    UiInput: createStub('UiInput'),
+    UiButton: createStub('UiButton'),
+    UiText: createStub('UiText'),
+    UiDivider: createStub('UiDivider'),
+    UiModal: createStub('UiModal'),
+    UiSelect: createStub('UiSelect'),
     useMessage: () => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }),
     useDialog: () => ({ warning: vi.fn(), create: vi.fn() }),
   };

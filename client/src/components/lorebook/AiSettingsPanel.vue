@@ -1,6 +1,6 @@
 <template>
   <div :class="wrapperClass" v-show="visible">
-    <n-card 
+    <ui-card
       v-if="!compact"
       title="快速模型选择" 
       :segmented="{ content: true }" 
@@ -8,36 +8,36 @@
       size="small"
     >
       <template #header-extra>
-        <n-icon :component="Zap" size="20" />
+        <ui-icon :component="Zap" size="20" />
       </template>
 
-      <n-spin :show="loading">
-        <n-form label-placement="top" size="small">
+      <ui-spin :show="loading">
+        <ui-form label-placement="top" size="small">
           <!-- 快速选择预设用途 -->
-          <n-form-item label="选择用途">
-            <n-select 
+          <ui-form-item label="选择用途">
+            <ui-select
               v-model:value="selectedUsageKey" 
               placeholder="选择工作用途" 
               :options="usageOptions"
               @update:value="handleUsageChange"
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-divider style="margin: 12px 0;">或直接选择模型</n-divider>
+          <ui-divider style="margin: 12px 0;">或直接选择模型</ui-divider>
 
           <!-- 直接选择具体模型 -->
-          <n-form-item label="选择平台">
-            <n-select 
+          <ui-form-item label="选择平台">
+            <ui-select
               v-model:value="selectedPlatformId" 
               placeholder="选择 AI 平台" 
               :options="platformOptions"
               filterable
               @update:value="handlePlatformChange"
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-form-item label="选择模型">
-            <n-select 
+          <ui-form-item label="选择模型">
+            <ui-select
               v-model:value="selectedModelId" 
               placeholder="选择模型" 
               :options="modelOptions"
@@ -45,24 +45,24 @@
               :disabled="!selectedPlatformId"
               @update:value="handleModelChange"
             />
-          </n-form-item>
+          </ui-form-item>
 
           <SparkAlert type="info" style="margin-top: 8px;">
             当前修改将应用于「{{ getUsageKeyDisplayName(selectedUsageKey, aiStore.usageSelections) }}」
           </SparkAlert>
-        </n-form>
-      </n-spin>
-    </n-card>
+        </ui-form>
+      </ui-spin>
+    </ui-card>
 
     <!-- 紧凑模式：用于各个视图的头部 / 工具栏 / 聊天输入栏，只保留一行选择 -->
     <div v-else class="compact-wrapper">
-      <n-popover trigger="click" :placement="placement" :show-arrow="false" style="padding: 0;">
+      <ui-popover trigger="click" :placement="placement" :show-arrow="false" style="padding: 0;">
         <template #trigger>
           <slot name="trigger" :current-model-name="currentModelName">
             <!-- 图标按钮模式：专用于聊天输入栏等紧凑场景 -->
-            <n-tooltip v-if="trigger === 'icon'" trigger="hover">
+            <ui-tooltip v-if="trigger === 'icon'" trigger="hover">
               <template #trigger>
-                <n-button
+                <ui-button
                   size="small"
                   quaternary
                   circle
@@ -70,20 +70,20 @@
                   :aria-label="computedTooltipText"
                 >
                   <template #icon>
-                    <n-icon :component="Cpu" :size="16" />
+                    <ui-icon :component="Cpu" :size="16" />
                   </template>
-                </n-button>
+                </ui-button>
               </template>
               {{ computedTooltipText }}
-            </n-tooltip>
+            </ui-tooltip>
 
             <!-- 默认按钮模式：用于各页面顶部工具栏 -->
-            <n-button v-else-if="trigger !== 'pill'" size="small" quaternary class="model-selector-btn">
+            <ui-button v-else-if="trigger !== 'pill'" size="small" quaternary class="model-selector-btn">
               <template #icon>
-                <n-icon :component="Zap" />
+                <ui-icon :component="Zap" />
               </template>
               {{ currentModelName || '选择模型' }}
-            </n-button>
+            </ui-button>
 
             <!-- 模型名 pill：专用于聊天输入框气泡内，显示当前模型名，点击弹出同一张卡片 -->
             <button v-else type="button" class="model-name-pill" :title="computedTooltipText">
@@ -99,7 +99,7 @@
             <span class="compact-popover-current">{{ currentModelName || '未指定模型' }}</span>
           </div>
 
-          <n-tabs
+          <ui-tabs
             type="segment"
             animated
             :value="compactMode"
@@ -107,11 +107,11 @@
             size="small"
             class="spark-segment-tabs"
           >
-            <n-tab-pane name="usage" tab="按用途">
+            <ui-tab-pane name="usage" tab="按用途">
               <div class="compact-pane compact-pane--single">
                 <div class="compact-field">
                   <span class="compact-field-label">用途</span>
-                  <n-select
+                  <ui-select
                     v-model:value="selectedUsageKey"
                     :options="usageOptions"
                     placeholder="选择用途"
@@ -119,12 +119,12 @@
                   />
                 </div>
               </div>
-            </n-tab-pane>
+            </ui-tab-pane>
 
-            <n-tab-pane name="direct" tab="直接指定">
+            <ui-tab-pane name="direct" tab="直接指定">
               <div class="compact-pane compact-pane--double">
                 <div class="compact-field">
-                  <n-select
+                  <ui-select
                     v-model:value="selectedPlatformId"
                     :options="platformOptions"
                     placeholder="选择平台"
@@ -133,7 +133,7 @@
                   />
                 </div>
                 <div class="compact-field">
-                  <n-select
+                  <ui-select
                     v-model:value="selectedModelId"
                     :options="modelOptions"
                     :disabled="!selectedPlatformId"
@@ -143,17 +143,17 @@
                   />
                 </div>
               </div>
-            </n-tab-pane>
-          </n-tabs>
+            </ui-tab-pane>
+          </ui-tabs>
         </div>
-      </n-popover>
+      </ui-popover>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick, type PropType } from 'vue';
-import { NCard, NForm, NFormItem, NSelect, NIcon, NDivider, NSpin, useMessage, NPopover, NButton, NTabs, NTabPane, NTooltip } from 'naive-ui';
+import { UiCard, UiForm, UiFormItem, UiSelect, UiIcon, UiDivider, UiSpin, useMessage, UiPopover, UiButton, UiTabs, UiTabPane, UiTooltip } from '@/components/controls';
 import SparkAlert from '@/components/share/SparkAlert.vue';
 import { Info, Zap, Cpu } from '@lucide/vue';
 import { useAiStore } from '@/components/stores/aiStore';
@@ -604,19 +604,19 @@ onBeforeUnmount(() => {
   text-align: right;
 }
 
-.compact-popover-content :deep(.n-tabs-nav) {
+.compact-popover-content :deep(.ui-tabs-nav) {
   padding: 10px 12px 0;
 }
 
-.compact-popover-content :deep(.n-tabs-rail) {
+.compact-popover-content :deep(.ui-tabs-rail) {
   margin: 10px 12px 0;
 }
 
-.compact-popover-content :deep(.n-tabs-pane-wrapper) {
+.compact-popover-content :deep(.ui-tabs-pane-wrapper) {
   padding: 0;
 }
 
-.compact-popover-content :deep(.n-tab-pane) {
+.compact-popover-content :deep(.ui-tab-pane) {
   padding: 0;
 }
 
@@ -648,13 +648,13 @@ onBeforeUnmount(() => {
   color: var(--spark-text-muted);
 }
 
-.compact-field :deep(.n-base-selection) {
+.compact-field :deep(.ui-base-selection) {
   width: 100%;
   min-height: 30px;
   font-size: var(--spark-fs-xs);
 }
 
-.compact-field :deep(.n-base-selection-label) {
+.compact-field :deep(.ui-base-selection-label) {
   height: 30px;
   line-height: 30px;
 }

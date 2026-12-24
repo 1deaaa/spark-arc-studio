@@ -1,6 +1,6 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { NDropdown } from 'naive-ui';
+import { UiDropdown } from '@/components/controls';
 import NovelExport from '../NovelExport.vue';
 
 const mocks = vi.hoisted(() => ({
@@ -24,7 +24,7 @@ beforeEach(() => {
 
 it.each(['archive', 'fanqie'])('保存失败或有更新草稿时阻止导出 %s', async key => {
   const view = mount(NovelExport, { props: { project: '作品' } });
-  const menu = view.getComponent(NDropdown);
+  const menu = view.getComponent(UiDropdown);
   mocks.save.mockResolvedValueOnce(false);
   menu.vm.$emit('select', key);
   await flushPromises();
@@ -44,7 +44,7 @@ it('请求期间切换项目会取消下载，不提示成功', async () => {
   const view = mount(NovelExport, { props: { project: '甲', compact: true } });
   let complete!: () => void;
   mocks.archive.mockReturnValue(new Promise<void>(resolve => { complete = resolve; }));
-  view.getComponent(NDropdown).vm.$emit('select', 'archive');
+  view.getComponent(UiDropdown).vm.$emit('select', 'archive');
   await flushPromises();
   const signal = mocks.archive.mock.calls[0][1];
   await view.setProps({ project: '乙' });

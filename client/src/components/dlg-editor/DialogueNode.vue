@@ -1,6 +1,6 @@
 <template>
   <div class="tree-node-wrapper">
-    <n-card 
+    <ui-card
       class="tree-node dialogue-node dialogue-handle" 
       :class="{ selected: isSelected, 'narrator-node': characterName === '旁白' }" 
       size="small"
@@ -9,34 +9,34 @@
     >
       <div class="node-content">
         <div class="node-title">
-          <n-text strong>ID: {{ node.id }}</n-text>
-          <n-text depth="3" v-if="characterName === '旁白'"> [旁白]</n-text>
-          <n-text depth="3" v-else> | 角色: {{ characterName }}</n-text>
+          <ui-text strong>ID: {{ node.id }}</ui-text>
+          <ui-text depth="3" v-if="characterName === '旁白'"> [旁白]</ui-text>
+          <ui-text depth="3" v-else> | 角色: {{ characterName }}</ui-text>
         </div>
         <div class="node-preview">
-          <n-ellipsis :line-clamp="2">{{ node.txt }}</n-ellipsis>
+          <ui-ellipsis :line-clamp="2">{{ node.txt }}</ui-ellipsis>
         </div>
-        <n-space v-if="hasAnyBadge" size="small" class="badges">
-          <n-tag v-if="node.opt?.length" type="success" size="small" :bordered="false">
+        <ui-space v-if="hasAnyBadge" size="small" class="badges">
+          <ui-tag v-if="node.opt?.length" type="success" size="small" :bordered="false">
             选项: {{ node.opt.length }}
-          </n-tag>
-          <n-tooltip v-for="(val, key) in node.act" :key="key" trigger="hover">
+          </ui-tag>
+          <ui-tooltip v-for="(val, key) in node.act" :key="key" trigger="hover">
             <template #trigger>
-              <n-tag type="warning" size="small" :bordered="false">
+              <ui-tag type="warning" size="small" :bordered="false">
                 {{ key }}
-              </n-tag>
+              </ui-tag>
             </template>
             {{ Array.isArray(val) ? val.join(', ') : val }}
-          </n-tooltip>
-          <n-tooltip v-for="badge in presentationBadges" :key="badge.key" trigger="hover">
+          </ui-tooltip>
+          <ui-tooltip v-for="badge in presentationBadges" :key="badge.key" trigger="hover">
             <template #trigger>
-              <n-tag type="info" size="small" :bordered="false" class="presentation-badge">
+              <ui-tag type="info" size="small" :bordered="false" class="presentation-badge">
                 {{ badge.label }}
-              </n-tag>
+              </ui-tag>
             </template>
             {{ badge.value }}
-          </n-tooltip>
-          <n-button 
+          </ui-tooltip>
+          <ui-button
             v-if="isSelected"
             size="tiny" 
             type="warning" 
@@ -45,13 +45,13 @@
             @click.stop="$emit('add-act', node)"
           >
             <template #icon>+</template>
-          </n-button>
-          <n-tag v-if="node.next" type="info" size="small" :bordered="false">
+          </ui-button>
+          <ui-tag v-if="node.next" type="info" size="small" :bordered="false">
             跳转至: {{ node.next }}
-          </n-tag>
-        </n-space>
+          </ui-tag>
+        </ui-space>
       </div>
-    </n-card>
+    </ui-card>
 
     <Draggable
       v-if="node.opt?.length"
@@ -65,7 +65,7 @@
     >
       <template #item="{ element: o }">
         <div class="tree-node-wrapper">
-          <n-card 
+          <ui-card
             class="tree-node option-node option-handle" 
             :class="{ selected: isSelectedOption(o) }" 
             size="small"
@@ -74,10 +74,10 @@
           >
             <div class="node-content">
               <div class="node-title">
-                <n-text type="success" strong><n-icon style="vertical-align: -0.15em; margin-right: 2px;"><GitBranch /></n-icon>选项: {{ o.optn }}</n-text>
+                <ui-text type="success" strong><ui-icon style="vertical-align: -0.15em; margin-right: 2px;"><GitBranch /></ui-icon>选项: {{ o.optn }}</ui-text>
               </div>
             </div>
-          </n-card>
+          </ui-card>
           
           <Draggable
             v-if="o.dia?.length"
@@ -112,7 +112,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NCard, NText, NTag, NSpace, NEllipsis, NButton, NIcon, NTooltip } from 'naive-ui';
+import { UiCard, UiText, UiTag, UiSpace, UiEllipsis, UiButton, UiIcon, UiTooltip } from '@/components/controls';
 import { GitBranch } from '@lucide/vue';
 import Draggable from 'vuedraggable';
 
@@ -218,7 +218,7 @@ const getOptionKey = (option: DialogueOption) => {
   box-shadow: 0 0 0 1px var(--node-border-selected);
 }
 
-.tree-node:deep(.n-card-content) {
+.tree-node:deep(.ui-card-content) {
   padding: 8px 12px !important;
 }
 

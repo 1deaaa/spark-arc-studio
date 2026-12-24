@@ -1,9 +1,9 @@
 <template>
   <div class="act-editor">
-    <n-text depth="3" class="ae-hint">{{ t('actEditor.hint') }}</n-text>
+    <ui-text depth="3" class="ae-hint">{{ t('actEditor.hint') }}</ui-text>
     <div class="ae-header">
       <SparkSegment :model-value="mode" :options="modes" size="small" @update:model-value="switchMode" />
-      <n-button v-if="error" size="tiny" text @click="reset">{{ t('actEditor.reset') }}</n-button>
+      <ui-button v-if="error" size="tiny" text @click="reset">{{ t('actEditor.reset') }}</ui-button>
     </div>
     <p v-if="error" role="alert" class="ae-error">{{ t(`actEditor.${error}`) }}</p>
     <div v-if="mode === 'visual'" class="ae-visual">
@@ -11,30 +11,30 @@
         <div v-for="(entry, idx) in entries" :key="entry.id" class="ae-row">
           <div class="ae-toolbar">
             <span class="ae-order">{{ idx + 1 }}</span>
-            <n-tag v-if="entry.refId" size="small" :title="entry.refId">{{ t('actEditor.linked') }}</n-tag>
+            <ui-tag v-if="entry.refId" size="small" :title="entry.refId">{{ t('actEditor.linked') }}</ui-tag>
             <span class="ae-spacer" />
-            <n-button v-for="item in controls" :key="item.name" quaternary circle size="tiny"
+            <ui-button v-for="item in controls" :key="item.name" quaternary circle size="tiny"
               :disabled="item.disabled(idx)" :aria-label="item.label" :title="item.label" @click="item.run(idx)">
-              <template #icon><n-icon :component="item.icon" /></template>
-            </n-button>
+              <template #icon><ui-icon :component="item.icon" /></template>
+            </ui-button>
           </div>
-          <n-select :value="entry.key || null" :options="keyOptions" :consistent-menu-width="false"
+          <ui-select :value="entry.key || null" :options="keyOptions" :consistent-menu-width="false"
             filterable tag size="small" class="ae-key" :placeholder="t('actEditor.key')"
             @update:value="value => { entry.key = value; applyVisual(); }" />
-          <n-input :value="entry.value" size="small" class="ae-val" :placeholder="getValuePlaceholder(entry.key)"
+          <ui-input :value="entry.value" size="small" class="ae-val" :placeholder="getValuePlaceholder(entry.key)"
             @update:value="value => { entry.value = value; applyVisual(); }" />
         </div>
       </div>
-      <n-button dashed block size="small" @click="addEntry">
-        <template #icon><n-icon :component="Plus" /></template>
+      <ui-button dashed block size="small" @click="addEntry">
+        <template #icon><ui-icon :component="Plus" /></template>
         {{ t('actEditor.add') }}
-      </n-button>
+      </ui-button>
     </div>
     <template v-else>
-      <n-input v-model:value="jsonText" type="textarea" :autosize="{ minRows: 4, maxRows: 10 }"
+      <ui-input v-model:value="jsonText" type="textarea" :autosize="{ minRows: 4, maxRows: 10 }"
         :status="error ? 'error' : undefined" placeholder='{"bgm":"theme_sad","sound":"rain,wind"}'
         @blur="applyJson" />
-      <n-text depth="3" class="ae-hint">{{ t('actEditor.jsonHint') }}</n-text>
+      <ui-text depth="3" class="ae-hint">{{ t('actEditor.jsonHint') }}</ui-text>
     </template>
   </div>
 </template>
@@ -42,7 +42,7 @@
 <script setup lang="ts">
 import { ref, watch, computed, toRaw } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NInput, NSelect, NButton, NIcon, NText, NTag } from 'naive-ui';
+import { UiInput, UiSelect, UiButton, UiIcon, UiText, UiTag } from '@/components/controls';
 import SparkSegment from '../share/SparkSegment.vue';
 import { Plus, Copy, ArrowUp, ArrowDown, X } from '@lucide/vue';
 import { useActionBindingStore } from '@/components/stores/actionBindingStore';

@@ -12,13 +12,14 @@ import type { OnboardingStep, OnboardingScene } from './OnboardingEngine';
  * 创建切换视图的 beforeEnter 钩子
  * 引导到某个视图时自动切换过去，确保目标元素可见
  */
-function switchViewBeforeEnter(view: string): () => Promise<void> {
+function switchViewBeforeEnter(view: string, section?:string): () => Promise<void> {
   return async () => {
     const { useViewStore } = await import('../../components/stores/viewStore');
     const viewStore = useViewStore();
     viewStore.setView(view as typeof viewStore.currentView);
     // 等待视图切换渲染
     await new Promise(r => setTimeout(r, 350));
+    if(section)document.querySelector<HTMLButtonElement>(`[data-section="${section}"]`)?.click();
   };
 }
 
@@ -35,7 +36,7 @@ async function openMobileSettingsBeforeEnter(): Promise<void> {
 async function closeMobileSettingsBeforeEnter(): Promise<void> {
   const drawer = document.querySelector('.mobile-settings-drawer');
   if (!drawer || drawer.getClientRects().length === 0) return;
-  const closeButton = document.querySelector<HTMLButtonElement>('.mobile-settings-drawer .n-base-close');
+  const closeButton = document.querySelector<HTMLButtonElement>('.mobile-settings-drawer .ui-base-close');
   if (closeButton) {
     closeButton.click();
   } else {
@@ -73,7 +74,7 @@ const desktopWorkspaceBaseSteps: OnboardingStep[] = [
   // 3. AI 沉浸聊天
   {
     id: 'dw-chat',
-    target: '.activity-list .activity-item[data-view="chat"]',
+    target: '.rail-items .activity-item[data-view="chat"]',
     placement: 'right',
     titleKey: 'onboarding.desktop.workspace.chatTitle',
     descKey: 'onboarding.desktop.workspace.chatDesc',
@@ -84,18 +85,18 @@ const desktopWorkspaceBaseSteps: OnboardingStep[] = [
   // 4. 灵感与世界观
   {
     id: 'dw-world',
-    target: '.activity-list .activity-item[data-view="world"]',
+    target: '.rail-items .activity-item[data-view="world"]',
     placement: 'right',
     titleKey: 'onboarding.desktop.workspace.worldTitle',
     descKey: 'onboarding.desktop.workspace.worldDesc',
     spotlight: true,
     spotlightPadding: 12,
-    beforeEnter: switchViewBeforeEnter('world'),
+    beforeEnter: switchViewBeforeEnter('world','world-seed'),
   },
   // 5. 故事梗概
   {
     id: 'dw-synopsis',
-    target: '.activity-list .activity-item[data-view="synopsis"]',
+    target: '.rail-items .activity-item[data-view="synopsis"]',
     placement: 'right',
     titleKey: 'onboarding.desktop.workspace.synopsisTitle',
     descKey: 'onboarding.desktop.workspace.synopsisDesc',
@@ -106,7 +107,7 @@ const desktopWorkspaceBaseSteps: OnboardingStep[] = [
   // 6. 大纲编排
   {
     id: 'dw-structure',
-    target: '.activity-list .activity-item[data-view="structure"]',
+    target: '.rail-items .activity-item[data-view="structure"]',
     placement: 'right',
     titleKey: 'onboarding.desktop.workspace.structureTitle',
     descKey: 'onboarding.desktop.workspace.structureDesc',
@@ -117,7 +118,7 @@ const desktopWorkspaceBaseSteps: OnboardingStep[] = [
   // 7. 剧本创作
   {
     id: 'dw-production',
-    target: '.activity-list .activity-item[data-view="production"]',
+    target: '.rail-items .activity-item[data-view="production"]',
     placement: 'right',
     titleKey: 'onboarding.desktop.workspace.productionTitle',
     descKey: 'onboarding.desktop.workspace.productionDesc',
@@ -128,7 +129,7 @@ const desktopWorkspaceBaseSteps: OnboardingStep[] = [
   // 8. 故事蓝图
   {
     id: 'dw-blueprint',
-    target: '.activity-list .activity-item[data-view="blueprint"]',
+    target: '.rail-items .activity-item[data-view="blueprint"]',
     placement: 'right',
     titleKey: 'onboarding.desktop.workspace.blueprintTitle',
     descKey: 'onboarding.desktop.workspace.blueprintDesc',
@@ -139,7 +140,7 @@ const desktopWorkspaceBaseSteps: OnboardingStep[] = [
   // 9. 风格管理
   {
     id: 'dw-style',
-    target: '.activity-list .activity-item[data-view="style"]',
+    target: '.rail-items .activity-item[data-view="style"]',
     placement: 'right',
     titleKey: 'onboarding.desktop.workspace.styleTitle',
     descKey: 'onboarding.desktop.workspace.styleDesc',
@@ -150,7 +151,7 @@ const desktopWorkspaceBaseSteps: OnboardingStep[] = [
   // 10. 引擎绑定
   {
     id: 'dw-engine',
-    target: '.activity-list .activity-item[data-view="engine"]',
+    target: '.rail-items .activity-item[data-view="engine"]',
     placement: 'right',
     titleKey: 'onboarding.desktop.workspace.engineTitle',
     descKey: 'onboarding.desktop.workspace.engineDesc',
@@ -181,7 +182,7 @@ const desktopWorkspaceBaseSteps: OnboardingStep[] = [
     spotlight: true,
     spotlightPadding: 12,
     scrollIntoView: true,
-    beforeEnter: switchViewBeforeEnter('settings'),
+    beforeEnter: switchViewBeforeEnter('settings','settings-1'),
   },
   // ── 浮动元素 ──
   // 13. AI 导演浮窗
@@ -246,18 +247,18 @@ const desktopChatSteps = [
 const desktopWorldSteps = [
   pageStep('world-seed', '.world-view .world-panel-left', 'right', 'world', 'seed', switchViewBeforeEnter('world')),
   pageStep('world-workshop', '.world-view .world-panel-result', 'right', 'world', 'workshop'),
-  pageStep('world-lorebook', '.world-view .world-panel-center', 'left', 'world', 'lorebook'),
+  pageStep('world-lorebook', '.world-view .world-panel-center', 'left', 'world', 'lorebook',switchViewBeforeEnter('world','world-edit')),
   pageStep('world-tools', '.world-view .world-panel-right', 'left', 'world', 'tools'),
 ];
 
 const desktopSynopsisSteps = [
   pageStep('synopsis-context', '.synopsis-grid .context-panel', 'right', 'synopsis', 'context', switchViewBeforeEnter('synopsis')),
-  pageStep('synopsis-beats', '.synopsis-grid .beats-panel', 'right', 'synopsis', 'beats'),
-  pageStep('synopsis-editor', '.synopsis-grid .editor-panel', 'left', 'synopsis', 'editor'),
+  pageStep('synopsis-beats', '.synopsis-grid .beats-panel', 'right', 'synopsis', 'beats',switchViewBeforeEnter('synopsis','synopsis-beats')),
+  pageStep('synopsis-editor', '.synopsis-grid .editor-panel:not(.dormant), .synopsis-grid .direct-write', 'left', 'synopsis', 'editor',switchViewBeforeEnter('synopsis','synopsis-text')),
 ];
 
 const desktopStructureSteps = [
-  pageStep('structure-outline', '.view-container .outline-panel', 'right', 'structure', 'outline', switchViewBeforeEnter('structure')),
+  pageStep('structure-outline', '.view-container .outline-intro, .view-container .content-area:not(.fresh) .outline-panel', 'right', 'structure', 'outline', switchViewBeforeEnter('structure')),
   pageStep('structure-planning', '.view-container .planning-panel', 'left', 'structure', 'planning'),
 ];
 
@@ -278,12 +279,12 @@ const desktopProductionSteps = [
 ];
 
 const desktopBlueprintSteps = [
-  pageStep('blueprint-toolbar', '.blueprint-desktop .blueprint-toolbar', 'bottom', 'blueprint', 'toolbar', switchViewBeforeEnter('blueprint')),
+  pageStep('blueprint-toolbar', '.blueprint-desktop .blueprint-toolbar, .blueprint-desktop .blank-blueprint, .blueprint-desktop .blueprint-canvas', 'bottom', 'blueprint', 'toolbar', switchViewBeforeEnter('blueprint')),
   pageStep('blueprint-canvas', '.blueprint-desktop .blueprint-canvas', 'left', 'blueprint', 'canvas'),
 ];
 
 const desktopStyleSteps = [
-  pageStep('style-actions', '.view-container .spark-desktop-header__actions', 'bottom', 'style', 'actions', switchViewBeforeEnter('style')),
+  pageStep('style-actions', '.view-container .style-start, .view-container:has(.style-grid) .spark-desktop-header__actions', 'bottom', 'style', 'actions', switchViewBeforeEnter('style')),
   pageStep('style-library', '.view-container .style-content', 'left', 'style', 'library'),
 ];
 
@@ -298,16 +299,16 @@ const desktopDashboardSteps = [
 ];
 
 const desktopSettingsSteps = [
-  pageStep('settings-models', '.settings-columns .settings-col--left', 'right', 'settings', 'models', switchViewBeforeEnter('settings')),
+  pageStep('settings-models', '.settings-columns .settings-col--left', 'right', 'settings', 'models', switchViewBeforeEnter('settings','settings-2')),
   {
-    ...pageStep('settings-platforms', '.settings-columns .settings-col--middle', 'right', 'settings', 'platforms'),
+    ...pageStep('settings-platforms', '.settings-columns .settings-col--middle', 'right', 'settings', 'platforms',switchViewBeforeEnter('settings','settings-1')),
     detailKeys: [
       'onboarding.desktop.aiSetup.systemPlatform',
       'onboarding.desktop.aiSetup.personalOverride',
       'onboarding.desktop.aiSetup.customPlatform',
     ],
   },
-  pageStep('settings-preferences', '.settings-columns .settings-col--right', 'left', 'settings', 'preferences'),
+  pageStep('settings-preferences', '.settings-columns .settings-col--right', 'left', 'settings', 'preferences',switchViewBeforeEnter('settings','settings-0')),
 ];
 
 export const desktopPageScenes: OnboardingScene[] = [
@@ -349,7 +350,7 @@ export const desktopWorkspaceSteps: OnboardingStep[] = [
   {
     ...desktopSettingsSteps[1],
     id: 'dw-ai-platforms',
-    beforeEnter: switchViewBeforeEnter('settings'),
+    beforeEnter: switchViewBeforeEnter('settings','settings-1'),
   },
   {
     ...desktopSettingsSteps[0],

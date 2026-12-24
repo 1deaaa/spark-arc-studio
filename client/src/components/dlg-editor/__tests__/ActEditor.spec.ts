@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { reactive, nextTick } from 'vue';
-import { NSelect } from 'naive-ui';
+import { UiSelect } from '@/components/controls';
 import { expect, it, vi } from 'vitest';
 import { parseArc, serializeToArc } from '@/services/arcParser';
 import { parseActionJson, type ActionUpdate } from '@/services/dialogueActions';
@@ -25,7 +25,7 @@ it('按行移动、改名和复制保留原动作引用，新动作独立，重�
     global: { plugins: [createPinia()] } });
   const click = (name: string, index = 0) => view.findAll('[aria-label="actEditor.' + name + '"]')[index].trigger('click');
   const rename = async (index: number, key: string) => {
-    view.findAllComponents(NSelect)[index].vm.$emit('update:value', key);
+    view.findAllComponents(UiSelect)[index].vm.$emit('update:value', key);
     await nextTick();
   };
   const read = () => parseArc(serializeToArc(scenes))[0].dia[0];

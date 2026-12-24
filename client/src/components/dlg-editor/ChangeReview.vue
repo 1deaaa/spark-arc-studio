@@ -1,69 +1,69 @@
 <template>
-  <n-button v-if="!dialogOnly" size="small" secondary :disabled="!project" @click="open">{{ t('reviewDesk.title') }}</n-button>
-  <n-modal v-model:show="visible" :mask-closable="!busy" :close-on-esc="!busy">
-    <n-card class="sheet" role="dialog" aria-modal="true" :title="t('reviewDesk.title') + ' · ' + project">
+  <ui-button v-if="!dialogOnly" size="small" secondary :disabled="!project" @click="open">{{ t('reviewDesk.title') }}</ui-button>
+  <ui-modal v-model:show="visible" :mask-closable="!busy" :close-on-esc="!busy">
+    <ui-card class="sheet" role="dialog" aria-modal="true" :title="t('reviewDesk.title') + ' · ' + project">
       <p>{{ t('reviewDesk.scope') }}</p>
-      <n-space>
-        <n-button :disabled="busy || !inbox" :type="inbox?.enabled ? 'warning' : 'default'"
+      <ui-space>
+        <ui-button :disabled="busy || !inbox" :type="inbox?.enabled ? 'warning' : 'default'"
           @click="run(project => setAccess(project, !inbox?.enabled, 'cli'))">
           CLI · {{ t(inbox?.enabled ? 'reviewDesk.disable' : 'reviewDesk.enable') }}
-        </n-button>
-        <n-button :disabled="busy || !inbox" :type="inbox?.mcp_enabled ? 'warning' : 'default'"
+        </ui-button>
+        <ui-button :disabled="busy || !inbox" :type="inbox?.mcp_enabled ? 'warning' : 'default'"
           @click="run(project => setAccess(project, !inbox?.mcp_enabled, 'mcp'))">
           MCP · {{ t(inbox?.mcp_enabled ? 'reviewDesk.disable' : 'reviewDesk.enable') }}
-        </n-button>
-        <n-button :loading="busy" @click="run()">{{ t('reviewDesk.refresh') }}</n-button>
-      </n-space>
+        </ui-button>
+        <ui-button :loading="busy" @click="run()">{{ t('reviewDesk.refresh') }}</ui-button>
+      </ui-space>
       <p v-if="inbox?.items.some(item => item.status === 'committed')" role="status">
-        <n-button size="small" :disabled="busy || checkingIndex" @click="checkIndex">{{ t('reviewDesk.checkIndex') }}</n-button>
+        <ui-button size="small" :disabled="busy || checkingIndex" @click="checkIndex">{{ t('reviewDesk.checkIndex') }}</ui-button>
         {{ indexStatus ? t(`components.semanticSearchCard.${indexStatus}`) : t('reviewDesk.unchecked') }}
       </p>
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-else-if="inbox?.total === 0">{{ t('reviewDesk.empty') }}</p>
       <div v-if="summary.length" role="status">
         <p v-for="row in summary" :key="row.request_id">{{ row.path }} · {{ row.request_id }} · {{ t(`reviewDesk.${row.status}`) }}
-          <n-button v-if="otherPage(row.request_id)" size="tiny" :disabled="busy" @click="run(undefined, otherPage(row.request_id))">
+          <ui-button v-if="otherPage(row.request_id)" size="tiny" :disabled="busy" @click="run(undefined, otherPage(row.request_id))">
             {{ t('reviewDesk.goPage', { page: otherPage(row.request_id) }) }}
-          </n-button>
-          <n-button v-else-if="inbox?.items.some(item => item.request_id === row.request_id)" size="tiny"
+          </ui-button>
+          <ui-button v-else-if="inbox?.items.some(item => item.request_id === row.request_id)" size="tiny"
             :disabled="busy" @click="inspectReceipt(row.request_id)">
             {{ t('reviewDesk.inspectReceipt') }}
-          </n-button>
+          </ui-button>
         </p>
       </div>
       <section v-if="chosen.length" class="selection-panel">
         <div class="selection-head">
           <strong>{{ t('reviewDesk.selectionCount', { count: chosen.length, limit: batchLimit }) }}</strong>
-          <n-button size="small" :disabled="busy" @click="clearSelection">{{ t('reviewDesk.clear') }}</n-button>
+          <ui-button size="small" :disabled="busy" @click="clearSelection">{{ t('reviewDesk.clear') }}</ui-button>
         </div>
         <div v-for="item in chosen" :key="item.request_id" class="selection-row">
           <span>{{ item.proposal.path }} · {{ item.request_id }} · {{ selection[item.request_id].length }}/{{ item.proposal.edits.length }}</span>
-          <n-button v-if="otherPage(item.request_id)" size="tiny" :disabled="busy"
+          <ui-button v-if="otherPage(item.request_id)" size="tiny" :disabled="busy"
             @click="run(undefined, otherPage(item.request_id))">
             {{ t('reviewDesk.goPage', { page: otherPage(item.request_id) }) }}
-          </n-button>
+          </ui-button>
         </div>
         <p v-for="row in missing" :key="row.dependent + ':' + row.key" role="alert">
           {{ row.path }} · {{ row.dependent }} → {{ t('reviewDesk.prerequisite') }} {{ row.key }}
           · {{ t(`reviewDesk.${row.status}`) }}
-          <n-button v-if="otherPage(row.key)" size="tiny" :disabled="busy" @click="run(undefined, otherPage(row.key))">
+          <ui-button v-if="otherPage(row.key)" size="tiny" :disabled="busy" @click="run(undefined, otherPage(row.key))">
             {{ t('reviewDesk.goPage', { page: otherPage(row.key) }) }}
-          </n-button>
+          </ui-button>
         </p>
         <p v-for="path in duplicatePaths" :key="path" role="alert">{{ t('reviewDesk.duplicate', { path }) }}</p>
         <p v-if="chosen.length === batchLimit">{{ t('reviewDesk.limit') }}</p>
         <template v-if="chosen.length > 1">
           <p>{{ t('reviewDesk.batchTip') }}</p>
-          <n-button type="primary" :disabled="busy || !!missing.length || !!duplicatePaths.length" @click="applyChosen">
+          <ui-button type="primary" :disabled="busy || !!missing.length || !!duplicatePaths.length" @click="applyChosen">
             {{ t('reviewDesk.batch', { n: chosen.length }) }}
-          </n-button>
+          </ui-button>
         </template>
       </section>
-      <n-space v-if="groups.length">
-        <n-button v-for="name in groups" :key="name" size="small" :disabled="busy || exceedsLimit(name)" @click="selectNamed(name)">
+      <ui-space v-if="groups.length">
+        <ui-button v-for="name in groups" :key="name" size="small" :disabled="busy || exceedsLimit(name)" @click="selectNamed(name)">
           {{ t('reviewDesk.selectNamed', { name }) }}
-        </n-button>
-      </n-space>
+        </ui-button>
+      </ui-space>
       <article v-for="item in displayedItems" :class="{ focused: item.request_id === focusId }" :key="item.digest + item.request_id">
         <strong>{{ item.proposal.path }}</strong>
         <p>
@@ -86,19 +86,19 @@
           </template>
           <p v-if="item.status === 'committed'">{{ t('reviewDesk.recheck') }}</p>
         </div>
-        <n-button v-if="item.impact?.kind === 'arc' && item.impact.dialogues.length" size="small"
-          :disabled="busy" @click="compare(item, true)">{{ t('reviewDesk.retest') }}</n-button>
-        <n-button size="small" :disabled="busy" @click="compare(item)">
+        <ui-button v-if="item.impact?.kind === 'arc' && item.impact.dialogues.length" size="small"
+          :disabled="busy" @click="compare(item, true)">{{ t('reviewDesk.retest') }}</ui-button>
+        <ui-button size="small" :disabled="busy" @click="compare(item)">
           {{ t(!comparison?.replay && comparison?.id === item.request_id ? 'reviewDesk.again' : 'reviewDesk.compare') }}
-        </n-button>
+        </ui-button>
         <template v-if="comparison?.id === item.request_id">
           <ChangeReplay v-if="comparison.replay && item.impact" :project="project" :base="item.proposal.base" :revision="item.revision"
             :comparison="comparison.data" :impact="comparison.data.impact ?? item.impact" />
           <ChangeComparison v-else :comparison="comparison.data" :path="item.proposal.path" />
         </template>
-        <n-button v-if="item.has_backup" size="small" :disabled="busy" @click="showOriginal(item)">
+        <ui-button v-if="item.has_backup" size="small" :disabled="busy" @click="showOriginal(item)">
           {{ t('reviewDesk.original') }}
-        </n-button>
+        </ui-button>
         <textarea v-if="original?.id === item.request_id" readonly rows="8" :value="original.content"
           :aria-label="t('reviewDesk.original')" />
         <p v-if="item.status === 'committed'">
@@ -119,29 +119,29 @@
             <del>{{ edit.search }}</del><ins>{{ edit.replacement }}</ins>
           </span>
         </label>
-        <n-space v-if="item.status === 'pending'">
-          <n-button type="primary" :disabled="busy || !selection[item.request_id]?.length || needsBatch(item)"
-            @click="review(item, 'apply')">{{ t('reviewDesk.apply') }}</n-button>
-          <n-button :disabled="busy" @click="review(item, 'reject')">{{ t('reviewDesk.reject') }}</n-button>
-        </n-space>
-        <n-button v-if="item.status === 'committed'" :disabled="busy"
-          @click="review(item, 'reverse')">{{ t('reviewDesk.reverse') }}</n-button>
+        <ui-space v-if="item.status === 'pending'">
+          <ui-button type="primary" :disabled="busy || !selection[item.request_id]?.length || needsBatch(item)"
+            @click="review(item, 'apply')">{{ t('reviewDesk.apply') }}</ui-button>
+          <ui-button :disabled="busy" @click="review(item, 'reject')">{{ t('reviewDesk.reject') }}</ui-button>
+        </ui-space>
+        <ui-button v-if="item.status === 'committed'" :disabled="busy"
+          @click="review(item, 'reverse')">{{ t('reviewDesk.reverse') }}</ui-button>
       </article>
       <template #footer>
-        <n-space justify="space-between">
-          <n-pagination v-if="inbox && inbox.total > 10" :page="page" :page-count="Math.ceil(inbox.total / 10)"
+        <ui-space justify="space-between">
+          <ui-pagination v-if="inbox && inbox.total > 10" :page="page" :page-count="Math.ceil(inbox.total / 10)"
             :disabled="busy" simple @update:page="next => run(undefined, next)" />
-          <n-button :disabled="busy" @click="visible = false">{{ t('manuscript.close') }}</n-button>
-        </n-space>
+          <ui-button :disabled="busy" @click="visible = false">{{ t('manuscript.close') }}</ui-button>
+        </ui-space>
       </template>
-    </n-card>
-  </n-modal>
+    </ui-card>
+  </ui-modal>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NCard, NModal, NPagination, NSpace } from 'naive-ui';
+import { UiButton, UiCard, UiModal, UiPagination, UiSpace } from '@/components/controls';
 import { fetchSemanticSearchSingleStatus, semanticIndexStatus } from '@/services/semanticSearchService';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import { batchLimit, dependencyStatus, restoreSelection, reviewBlockers, reviewItems } from '@/services/reviewSelection';

@@ -1,5 +1,5 @@
 <template>
-  <div class="chat-bubble tool-trace-bubble" :class="{ 'is-expandable': expandable }">
+  <div class="tool-trace-bubble" :class="{ 'is-expandable': expandable }">
     <div class="tool-trace-list">
       <button
         type="button"
@@ -7,28 +7,45 @@
         :class="[`is-${status}`, { 'is-expandable': expandable, 'is-expanded': expandable && expanded }]"
         :disabled="!expandable"
         :aria-expanded="expandable ? expanded : undefined"
-        :aria-label="expandable ? (expanded ? t('components.chatMessageList.toolDetails.collapse') : t('components.chatMessageList.toolDetails.expand')) : undefined"
+        :aria-label="
+          expandable
+            ? label +
+              ' · ' +
+              (expanded
+                ? t('components.chatMessageList.toolDetails.collapse')
+                : t('components.chatMessageList.toolDetails.expand'))
+            : undefined
+        "
         @click="expandable && emit('toggle')"
       >
         <ClipboardList v-if="isWorkTracker" class="tool-trace-icon is-worktracker" :size="13" />
         <CircleCheck v-else-if="status === 'finished'" class="tool-trace-icon is-success" :size="13" />
         <CircleX v-else-if="status === 'failed'" class="tool-trace-icon is-failed" :size="13" />
-        <CircleStop v-else-if="status === 'cancelled'" class="tool-trace-icon is-cancelled" :size="13" />
+        <CircleStop
+          v-else-if="status === 'cancelled' || status === 'unconfirmed'"
+          class="tool-trace-icon is-cancelled"
+          :size="13"
+        />
         <LoaderCircle v-else class="tool-trace-icon is-running" :size="13" />
-        {{ label }}
-        <ChevronDown v-if="expandable" class="tool-trace-expand-icon" :class="{ 'is-expanded': expanded }" :size="13" />
+        <span>{{ label }}</span>
+        <ChevronDown
+          v-if="expandable"
+          class="tool-trace-expand-icon"
+          :class="{ 'is-expanded': expanded }"
+          :size="13"
+        />
       </button>
     </div>
     <SparkCollapseTransition v-if="expandable" :show="expanded" no-opacity duration="0.2s">
-      <WorkTrackerBoard
-        v-if="isWorkTracker"
-        class="tool-trace-detail"
-        :result="segment.tool_result"
-      />
+      <WorkTrackerBoard v-if="isWorkTracker" class="tool-trace-detail" :result="segment.tool_result" />
       <div v-else class="tool-trace-detail tool-detail-sections">
         <section v-for="section in details.sections" :key="section.key" class="tool-detail-section">
           <h4 class="tool-detail-section-title">{{ t(section.labelKey) }}</h4>
-          <div v-for="entry in section.entries" :key="`${section.key}-${entry.key}`" class="tool-detail-entry">
+          <div
+            v-for="entry in section.entries"
+            :key="`${section.key}-${entry.key}`"
+            class="tool-detail-entry"
+          >
             <div class="tool-detail-field-label">{{ t(entry.labelKey) }}</div>
             <pre class="tool-detail-value">{{ entry.text }}</pre>
           </div>
@@ -58,109 +75,57 @@ const emit = defineEmits<{ toggle: [] }>();
 const { t } = useI18n();
 const toolName = computed(() => String(props.segment.tool_name || props.segment.toolName || '').trim());
 const details = computed(() => adaptToolDetails(toolName.value, props.segment));
-const hasError = computed(() => details.value.sections.some(section => section.key === 'error'));
-const isWorkTracker = computed(() => (
-  toolName.value === 'work_tracker'
-  && props.status === 'finished'
-  && props.segment.tool_result !== undefined
-  && props.segment.tool_result !== null
-  && props.segment.tool_result !== ''
-  && !hasError.value
-));
+const hasError = computed(() => details.value.sections.some((section) => section.key === 'error'));
+const isWorkTracker = computed(
+  () =>
+    toolName.value === 'work_tracker' &&
+    props.status === 'finished' &&
+    props.segment.tool_result !== undefined &&
+    props.segment.tool_result !== null &&
+    props.segment.tool_result !== '' &&
+    !hasError.value,
+);
 const expandable = computed(() => isWorkTracker.value || details.value.expandable);
 </script>
 
 <style scoped>
-.chat-bubble {
-  max-width: 100%;
-  border: 1px solid var(--spark-border);
-  border-radius: 12px;
-  padding: 9px 12px;
-  background-color: var(--spark-panel-bg);
-  position: relative;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
-  user-select: text;
-  border-top-left-radius: 4px;
-}
-
-.tool-trace-bubble {
-  background: linear-gradient(135deg, var(--spark-primary-soft) 0%, var(--spark-bg-alt) 100%) !important;
-  border: 1px solid var(--spark-primary-muted) !important;
-  padding: 8px 12px !important;
-}
-
-.tool-trace-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 .tool-trace-chip {
-  -webkit-appearance: none;
-  appearance: none;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  border: 0;
-  color: inherit;
-  background: transparent;
-  box-shadow: none;
-  font: inherit;
-  padding: 4px 8px;
-  border-radius: 999px;
-  font-size: var(--spark-fs-xs);
-  transform: none;
-  -webkit-user-select: none;
-  user-select: none;
+  gap: 7px;
+  max-width: 100%;
+  padding: 4px 0;
+  min-height: 32px;
+  font-size: 14px;
+  text-align: left;
+  line-height: 1.55;
+  color: var(--spark-text-muted);
+  transition: color 0.22s;
+  overflow-wrap: anywhere;
 }
-
 .tool-trace-chip:disabled {
   cursor: default;
+  opacity: 1;
 }
-
 .tool-trace-icon {
-  width: 13px;
-  height: 13px;
-  flex-shrink: 0;
+  flex: none;
+  width: 15px;
+  height: 15px;
 }
-
-.tool-trace-icon.is-worktracker,
-.tool-trace-icon.is-running {
+.tool-trace-chip.is-expandable:hover,
+.tool-trace-chip.is-expanded,
+.tool-trace-icon,
+.tool-trace-chip.is-running,
+.tool-trace-chip.is-started {
   color: var(--spark-primary);
 }
-
-.tool-trace-icon.is-success {
-  color: var(--spark-success, #52c41a);
-}
-
+.tool-trace-chip.is-failed,
 .tool-trace-icon.is-failed {
-  color: var(--spark-danger, #d03050);
+  color: color-mix(in oklab, var(--spark-danger) 72%, var(--spark-text));
 }
-
-.tool-trace-icon.is-cancelled {
-  color: var(--spark-text-muted);
-}
-
 .tool-trace-icon.is-running {
   animation: spin 1.2s linear infinite;
 }
-
-.tool-trace-chip.is-running,
-.tool-trace-chip.is-started {
-  opacity: 0.75;
-}
-
-.tool-trace-chip.is-expandable {
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
-}
-
-.tool-trace-chip.is-expandable:hover,
-.tool-trace-chip.is-expanded {
-  background: rgba(var(--spark-primary-rgb), 0.14);
-  border-color: rgba(var(--spark-primary-rgb), 0.3);
-}
-
 .tool-trace-expand-icon {
   width: 13px;
   height: 13px;
@@ -175,7 +140,9 @@ const expandable = computed(() => isWorkTracker.value || details.value.expandabl
 }
 
 .tool-trace-detail {
-  overflow: hidden;
+  user-select: text;
+  max-height: min(48dvh, 460px);
+  overflow: auto;
 }
 
 .tool-detail-sections {
@@ -197,8 +164,8 @@ const expandable = computed(() => isWorkTracker.value || details.value.expandabl
 .tool-detail-section-title,
 .tool-detail-field-label {
   margin: 0 0 4px;
-  color: var(--spark-text-secondary);
-  font-size: var(--spark-fs-2xs);
+  color: var(--ink);
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -218,9 +185,9 @@ const expandable = computed(() => isWorkTracker.value || details.value.expandabl
   border: 1px solid var(--spark-border);
   border-radius: 6px;
   color: var(--spark-text);
-  background: var(--spark-bg-alt);
+  background: linear-gradient(115deg, var(--soft), transparent);
   font: inherit;
-  font-size: var(--spark-fs-2xs);
+  font-size: 13px;
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -235,7 +202,11 @@ const expandable = computed(() => isWorkTracker.value || details.value.expandabl
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>

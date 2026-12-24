@@ -1,5 +1,5 @@
 <template>
-  <n-tooltip trigger="hover">
+  <ui-tooltip trigger="hover">
     <template #trigger>
       <div class="horn-indicator" :class="{ active: hasHorn, locked: hornLocked }" @click.stop="handleToggle">
         <svg viewBox="0 0 24 24" class="comm-svg">
@@ -20,12 +20,12 @@
       </div>
       <div class="action-hint">{{ hornLocked ? '该状态由系统强制保持开启' : '点击切换状态' }}</div>
     </div>
-  </n-tooltip>
+  </ui-tooltip>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { NTooltip } from 'naive-ui';
+import { UiTooltip } from '@/components/controls';
 import { useAgentRuntimeStore } from '../stores/agentRuntimeStore';
 
 const props = defineProps({

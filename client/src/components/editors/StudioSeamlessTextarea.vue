@@ -1,6 +1,6 @@
 <template>
   <div class="studio-seamless-textarea" :class="{ 'is-disabled': disabled }">
-    <n-input
+    <ui-input
       :value="value"
       type="textarea"
       :autosize="autosize"
@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import { NInput } from 'naive-ui';
+import { UiInput } from '@/components/controls';
 
 const props = defineProps({
   value: { type: String, default: '' },
@@ -46,17 +46,17 @@ function handleUpdateValue(value: string) {
   opacity: 0.7;
 }
 
-.studio-seamless-textarea :deep(.n-input),
-.studio-seamless-textarea :deep(.n-input-wrapper),
-.studio-seamless-textarea :deep(.n-input__textarea),
-.studio-seamless-textarea :deep(.n-input__state-border),
-.studio-seamless-textarea :deep(.n-input__border) {
+.studio-seamless-textarea :deep(.ui-input),
+.studio-seamless-textarea :deep(.ui-input-wrapper),
+.studio-seamless-textarea :deep(.ui-input__textarea),
+.studio-seamless-textarea :deep(.ui-input__state-border),
+.studio-seamless-textarea :deep(.ui-input__border) {
   width: 100% !important;
   background: transparent !important;
   box-shadow: none !important;
 }
 
-.studio-seamless-textarea :deep(.n-input) {
+.studio-seamless-textarea :deep(.ui-input) {
   display: block;
   width: 100%;
   margin: 0 !important;
@@ -65,23 +65,23 @@ function handleUpdateValue(value: string) {
   transition: box-shadow 0.18s ease, background-color 0.18s ease;
 }
 
-.studio-seamless-textarea :deep(.n-input.n-input--focus) {
+.studio-seamless-textarea :deep(.ui-input.ui-input--focus) {
   box-shadow:
     var(--n-box-shadow-focus, inset 0 0 0 1px var(--spark-primary)),
     0 0 0 1px color-mix(in srgb, var(--spark-primary), transparent 38%) !important;
   background: var(--n-color, var(--spark-editor-surface)) !important;
 }
 
-.studio-seamless-textarea :deep(.n-input-wrapper),
-.studio-seamless-textarea :deep(.n-input__state-border),
-.studio-seamless-textarea :deep(.n-input__border) {
+.studio-seamless-textarea :deep(.ui-input-wrapper),
+.studio-seamless-textarea :deep(.ui-input__state-border),
+.studio-seamless-textarea :deep(.ui-input__border) {
   border: none !important;
   border-radius: 0 !important;
   padding: 0 !important;
 }
 
-.studio-seamless-textarea :deep(.n-input__textarea-el),
-.studio-seamless-textarea :deep(.n-input__textarea-mirror) {
+.studio-seamless-textarea :deep(.ui-input__textarea-el),
+.studio-seamless-textarea :deep(.ui-input__textarea-mirror) {
   padding: 10px 8px !important;
   margin: 0 !important;
   border: 0 !important;
@@ -97,15 +97,15 @@ function handleUpdateValue(value: string) {
   word-break: break-word;
 }
 
-.studio-seamless-textarea :deep(.n-input__textarea-el) {
+.studio-seamless-textarea :deep(.ui-input__textarea-el) {
   caret-color: var(--spark-primary);
 }
 
-.studio-seamless-textarea :deep(.n-input__textarea-el::placeholder) {
+.studio-seamless-textarea :deep(.ui-input__textarea-el::placeholder) {
   color: transparent;
 }
 
-.studio-seamless-textarea :deep(.n-input__placeholder) {
+.studio-seamless-textarea :deep(.ui-input__placeholder) {
   padding: 10px 8px !important;
   font-family: inherit;
   font-size: var(--spark-fs-base);

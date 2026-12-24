@@ -6,30 +6,30 @@
         <span>{{ t('components.storyMemoryPanel.title') }}</span>
       </div>
       <div class="memory-panel-actions">
-        <n-tooltip trigger="hover">
+        <ui-tooltip trigger="hover">
           <template #trigger>
-            <n-button class="memory-icon-button" quaternary circle size="small" @click="refresh">
+            <ui-button class="memory-icon-button" quaternary circle size="small" @click="refresh">
               <template #icon>
-                <n-icon :size="15">
+                <ui-icon :size="15">
                   <RefreshCw :class="{ 'memory-spin-icon': memoryStore.loading }" />
-                </n-icon>
+                </ui-icon>
               </template>
-            </n-button>
+            </ui-button>
           </template>
           {{ t('components.storyMemoryPanel.refresh') }}
-        </n-tooltip>
-        <n-tooltip trigger="hover">
+        </ui-tooltip>
+        <ui-tooltip trigger="hover">
           <template #trigger>
-            <n-button class="memory-icon-button" quaternary circle size="small" @click="emit('close')">
+            <ui-button class="memory-icon-button" quaternary circle size="small" @click="emit('close')">
               <template #icon>
-                <n-icon :size="15">
+                <ui-icon :size="15">
                   <X />
-                </n-icon>
+                </ui-icon>
               </template>
-            </n-button>
+            </ui-button>
           </template>
           {{ t('components.storyMemoryPanel.close') }}
-        </n-tooltip>
+        </ui-tooltip>
       </div>
     </header>
 
@@ -63,14 +63,14 @@
       {{ t('components.storyMemoryPanel.legacy', { n: overview.unverified_sources }) }}
     </div>
     <div v-if="firstLoading" class="memory-loading">
-      <n-skeleton :repeat="4" text :sharp="false" class="memory-skeleton" />
+      <ui-skeleton :repeat="4" text :sharp="false" class="memory-skeleton" />
     </div>
 
     <div v-else-if="overview && overview.counts.scenes === 0" class="memory-empty">
       <ScrollText :size="36" class="memory-empty-icon" />
       <p class="memory-empty-title">{{ t('components.storyMemoryPanel.emptyTitle') }}</p>
       <p class="memory-empty-desc">{{ t('components.storyMemoryPanel.emptyDesc') }}</p>
-      <n-button
+      <ui-button
         size="small"
         secondary
         type="primary"
@@ -79,7 +79,7 @@
         @click="absorbCurrentFile"
       >
         {{ t('components.storyMemoryPanel.absorbCurrentFile') }}
-      </n-button>
+      </ui-button>
     </div>
 
     <template v-else-if="overview">
@@ -324,7 +324,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NSkeleton, NTooltip } from 'naive-ui';
+import { UiButton, UiSkeleton, UiTooltip } from '@/components/controls';
 import { RefreshCw, ScrollText, X } from '@lucide/vue';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import { useProjectStore } from '@/components/stores/projectStore';
@@ -465,7 +465,7 @@ watch(
 }
 
 /* 动作按钮直接用 naive 的 quaternary circle（与头部 OnboardingHelpButton 同形态）：
-   颜色由 naive 主题解析注入，亮/暗主题前景都有保证，且不与全局 button:not(.n-button) 规则纠缠 */
+   颜色由 naive 主题解析注入，亮/暗主题前景都有保证，且不与全局 button:not(.ui-button) 规则纠缠 */
 .memory-icon-button {
   flex: 0 0 auto;
 }

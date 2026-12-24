@@ -17,9 +17,9 @@
               {{ t(item[side].known === null ? 'routeFacts.unsure' : item[side].known ? 'routeFacts.yes' : 'routeFacts.no') }}
               <div>{{ item[side].basis }}</div>
               <div v-for="link in links(item, side)" :key="link.label">
-                <n-button v-if="side === 'current'" text type="primary" @click="emit('seek', link.step)">
+                <ui-button v-if="side === 'current'" text type="primary" @click="emit('seek', link.step)">
                   {{ t(link.label) }} #{{ link.step + 1 }}
-                </n-button>
+                </ui-button>
                 <span v-else>{{ t(link.label) }} #{{ link.step + 1 }}</span>
                 <div class="quote">{{ routes[side]?.history[link.step]?.position.node.txt }}</div>
               </div>
@@ -30,9 +30,9 @@
         </div>
         <div v-if="item.affected_count || item.removed_uses" class="links">
           <small>{{ t('routeFacts.changes', { n: item.affected_count, lost: item.removed_uses }) }}</small>
-          <n-button v-for="step in item.affected_steps" :key="step" size="tiny" secondary @click="emit('seek', step)">
+          <ui-button v-for="step in item.affected_steps" :key="step" size="tiny" secondary @click="emit('seek', step)">
             #{{ step + 1 }}
-          </n-button>
+          </ui-button>
           <small v-if="item.affected_count > item.affected_steps.length">…</small>
         </div>
       </article>
@@ -42,7 +42,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { NButton } from 'naive-ui';
+import { UiButton } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { inspectReplay, type ReplayStep } from '@/services/arcReplay';
 import type { Impact, RouteSample } from '@/services/routeKnowledge';

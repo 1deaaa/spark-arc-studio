@@ -1,5 +1,5 @@
 <template>
-  <n-modal
+  <ui-modal
     :show="show"
     preset="card"
     class="agent-prompt-modal-card"
@@ -11,57 +11,57 @@
     <template #header>
       <div class="prompt-modal-header">
         <span>{{ modalTitle }}</span>
-        <n-tooltip trigger="hover">
+        <ui-tooltip trigger="hover">
           <template #trigger>
-            <n-button text circle size="tiny" class="prompt-info-trigger">
-              <template #icon><n-icon :component="CircleHelp" /></template>
-            </n-button>
+            <ui-button text circle size="tiny" class="prompt-info-trigger">
+              <template #icon><ui-icon :component="CircleHelp" /></template>
+            </ui-button>
           </template>
           <div class="prompt-info-tooltip">
             <div class="prompt-info-tooltip-title">{{ t('components.agentModelCard.promptPreferencesInfoTitle') }}</div>
             <div>{{ t('components.agentModelCard.promptPreferencesInfoBody') }}</div>
           </div>
-        </n-tooltip>
+        </ui-tooltip>
       </div>
     </template>
-    <n-spin :show="loading">
+    <ui-spin :show="loading">
       <div class="prompt-modal-body">
         <template v-if="preferences">
-          <n-collapse v-if="preferences.default_content" class="system-recommendation" :default-expanded-names="[]">
-            <n-collapse-item :title="t('components.agentModelCard.viewSystemRecommended')" name="system-recommended">
-              <n-input
+          <ui-collapse v-if="preferences.default_content" class="system-recommendation" :default-expanded-names="[]">
+            <ui-collapse-item :title="t('components.agentModelCard.viewSystemRecommended')" name="system-recommended">
+              <ui-input
                 :value="preferences.default_content"
                 type="textarea"
                 :autosize="{ minRows: 3, maxRows: 7 }"
                 readonly
               />
-            </n-collapse-item>
-          </n-collapse>
+            </ui-collapse-item>
+          </ui-collapse>
 
-          <n-form-item :label="t('components.agentModelCard.promptOverride')" label-placement="top" size="small">
-            <n-input
+          <ui-form-item :label="t('components.agentModelCard.promptOverride')" label-placement="top" size="small">
+            <ui-input
               v-model:value="draftContent"
               type="textarea"
               :autosize="{ minRows: 6, maxRows: 10 }"
               :placeholder="t('components.agentModelCard.promptOverridePlaceholder')"
               :disabled="saving"
             />
-          </n-form-item>
+          </ui-form-item>
 
           <div class="prompt-actions">
             <div class="prompt-action-buttons">
-              <n-button secondary :loading="loading" :disabled="saving" @click="reload">
-                <template #icon><n-icon :component="RefreshCw" /></template>
+              <ui-button secondary :loading="loading" :disabled="saving" @click="reload">
+                <template #icon><ui-icon :component="RefreshCw" /></template>
                 {{ t('components.agentModelCard.reloadPromptPreferences') }}
-              </n-button>
-              <n-button secondary :disabled="saving || !preferences.customized" @click="resetPreference">
-                <template #icon><n-icon :component="RotateCcw" /></template>
+              </ui-button>
+              <ui-button secondary :disabled="saving || !preferences.customized" @click="resetPreference">
+                <template #icon><ui-icon :component="RotateCcw" /></template>
                 {{ t('components.agentModelCard.resetPromptPreference') }}
-              </n-button>
-              <n-button type="primary" :loading="saving" @click="savePreference">
-                <template #icon><n-icon :component="Save" /></template>
+              </ui-button>
+              <ui-button type="primary" :loading="saving" @click="savePreference">
+                <template #icon><ui-icon :component="Save" /></template>
                 {{ t('components.agentModelCard.savePromptPreference') }}
-              </n-button>
+              </ui-button>
             </div>
           </div>
         </template>
@@ -70,25 +70,25 @@
           {{ t('components.agentModelCard.noPromptPreferences') }}
         </div>
       </div>
-    </n-spin>
-  </n-modal>
+    </ui-spin>
+  </ui-modal>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
-  NButton,
-  NCollapse,
-  NCollapseItem,
-  NFormItem,
-  NIcon,
-  NInput,
-  NModal,
-  NSpin,
-  NTooltip,
+  UiButton,
+  UiCollapse,
+  UiCollapseItem,
+  UiFormItem,
+  UiIcon,
+  UiInput,
+  UiModal,
+  UiSpin,
+  UiTooltip,
   useMessage,
-} from 'naive-ui';
+} from '@/components/controls';
 import { CircleHelp, RefreshCw, RotateCcw, Save } from '@lucide/vue';
 import {
   fetchAgentPromptPreferences,

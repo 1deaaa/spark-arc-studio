@@ -1,3 +1,4 @@
+import { palette } from './palette';
 /**
  * SparkArc Design Tokens
  * 唯一事实来源：定义基础色值及亮暗模式衍生逻辑
@@ -6,8 +7,8 @@
 export const tokens = {
   // 核心主色（保留原色）
   primary: {
-    dark: '#1deaaa',  // 翡翠星火
-    light: '#EB9460', // 星火橙（淡）
+    dark: '#a0c7ff',
+    light: '#335d98',
   },
   // 背景色层级
   bg: {
@@ -20,15 +21,15 @@ export const tokens = {
       main: '#FAF6EE',
       panel: '#ffffff',
       modal: '#ffffff',
-    }
+    },
   },
   // 状态色
   status: {
     success: '#50fa7b',
     warning: '#f1fa8c',
     danger: '#ff5555',
-    info: '#1deaaa'
-  }
+    info: '#a0c7ff',
+  },
 };
 
 export type RgbColor = {
@@ -63,7 +64,11 @@ export const hexToRgb = (hex: string): RgbColor | null => {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(h);
   if (!m) return null;
   let v = m[1];
-  if (v.length === 3) v = v.split('').map(ch => ch + ch).join('');
+  if (v.length === 3)
+    v = v
+      .split('')
+      .map((ch) => ch + ch)
+      .join('');
   const n = parseInt(v, 16);
   return {
     r: (n >> 16) & 255,
@@ -100,29 +105,25 @@ export const rgbaFromHex = (hex: string, alpha: number): string => {
  * 根据模式和主色生成配套的 UI 变体
  */
 export const getDerivedColors = (isDark: boolean, primaryOverride: string | null = null): DerivedColors => {
-  const p = primaryOverride || (isDark ? tokens.primary.dark : tokens.primary.light);
-  const b = isDark ? tokens.bg.dark : tokens.bg.light;
-
+  const input = primaryOverride?.trim() || '';
+  const seed = /^#[a-f0-9]{6}$/i.test(input) ? input : tokens.primary[isDark ? 'dark' : 'light'];
+  const c = palette(seed, isDark, isDark ? 60 : 50);
   return {
-    primary: p,
-    // 注意：这里的 hover 等颜色在 themeConfig.js 中会被 mixHex 重新计算以保证准确性
-    primaryHover: p, 
-    primarySuppl: p,
-    primaryGlow: `${p}33`, // 20% 透明度的发光色
-    primaryContainer: `${p}1a`, // 10% 透明度的容器背景
-    
-    body: b.main,
-    panel: b.panel,
-    modal: b.modal,
-    border: isDark ? rgbaFromHex('#ffffff', 0.12) : rgbaFromHex('#000000', 0.08),
-    
-    text: isDark ? '#eef2f6' : '#5c5c5c',
-    textMuted: isDark ? '#78869b' : '#a0a0a0',
-    textInverse: isDark ? '#0b0e14' : '#ffffff', 
-    
-    success: isDark ? '#50fa7b' : '#81b29a',
-    warning: isDark ? '#f1fa8c' : '#e9c46a',
-    danger: isDark ? '#ff5555' : '#e76f51',
-    info: p,
+    primary: c.text,
+    primaryHover: c.hover,
+    primarySuppl: c.main,
+    primaryGlow: rgbaFromHex(c.text, 0.17),
+    primaryContainer: c.wash,
+    body: c.paper,
+    panel: c.side,
+    modal: c.paper,
+    border: c.line,
+    text: c.ink,
+    textMuted: c.muted,
+    textInverse: c.on,
+    success: isDark ? '#8cc5bd' : '#347571',
+    warning: isDark ? '#edb398' : '#a64e24',
+    danger: isDark ? '#ff9f99' : '#ae4242',
+    info: c.text,
   };
 };

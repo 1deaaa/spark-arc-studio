@@ -3,16 +3,16 @@
     <div class="scene-length-header">
       <div class="scene-length-heading">
         <span class="scene-length-title">{{ titleText }}</span>
-        <n-tooltip trigger="hover">
+        <ui-tooltip trigger="hover">
           <template #trigger>
-            <n-icon
+            <ui-icon
               class="scene-length-info"
               :component="Info"
               :aria-label="tooltipText"
             />
           </template>
           {{ tooltipText }}
-        </n-tooltip>
+        </ui-tooltip>
       </div>
     </div>
 
@@ -26,7 +26,7 @@
       />
       <div class="scene-target-chars">
         <span class="scene-target-label">{{ t('components.storyTagsPanel.sceneLength.targetLabel') }}</span>
-        <n-input-number
+        <ui-input-number
           :value="targetChars"
           :min="100"
           :max="100000"
@@ -53,7 +53,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NIcon, NTooltip, NInputNumber } from 'naive-ui';
+import { UiIcon, UiTooltip, UiInputNumber } from '@/components/controls';
 import { Info } from '@lucide/vue';
 import SparkSegment from './SparkSegment.vue';
 
@@ -134,7 +134,7 @@ const rangeHint = computed(() => {
   font-size: var(--spark-fs-xs);
 }
 
-.scene-target-chars :deep(.n-input-number) {
+.scene-target-chars :deep(.ui-input-number) {
   width: 92px;
 }
 

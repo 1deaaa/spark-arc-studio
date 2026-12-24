@@ -1,9 +1,5 @@
 <template>
-  <nav
-    class="flow-nav"
-    :class="{ 'is-dimmed': dimmed }"
-    :aria-label="t('mobileFlow.steps.home')"
-  >
+  <nav class="flow-nav" :class="{ 'is-dimmed': dimmed }" :aria-label="t('mobileFlow.steps.home')">
     <div class="flow-nav-track">
       <button
         v-for="(step, index) in steps"
@@ -16,37 +12,20 @@
         :title="step.label"
         @click="scrollToStep(index)"
       >
-        <n-icon class="nav-icon" size="18">
-          <component :is="getIconComponent(step.id)" />
-        </n-icon>
+        <PaperMotif v-if="step.id !== 'home'" :name="step.id === 'lorebook' ? 'world' : step.id" />
+        <House v-else :size="21" />
       </button>
     </div>
   </nav>
 </template>
 
 <script setup lang="ts">
-import { markRaw, onBeforeUnmount, onMounted, ref, type PropType } from 'vue';
-import { NIcon } from 'naive-ui';
+import { onBeforeUnmount, onMounted, ref, type PropType } from 'vue';
+import { useFlowNavigation } from './flowNavigation';
+import PaperMotif from '@/components/share/PaperMotif.vue';
+import { House } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
-import { Activity, Globe2, House, Lightbulb, List, Map as MapIcon, SquarePen, UsersRound } from '@lucide/vue';
-
 const { t } = useI18n();
-
-const iconMap = {
-  home: House,
-  muse: Lightbulb,
-  lorebook: Globe2,
-  characters: UsersRound,
-  synopsis: Activity,
-  structure: List,
-  production: SquarePen,
-  blueprint: MapIcon,
-};
-
-function getIconComponent(stepId: string) {
-  return markRaw(iconMap[stepId as keyof typeof iconMap] || Lightbulb);
-}
-
 type StepItem = { id: string; label: string };
 
 const props = defineProps({
@@ -75,11 +54,11 @@ const SCROLL_IDLE_MS = 600;
 const dimmed = ref(false);
 let scrollIdleTimer: ReturnType<typeof setTimeout> | null = null;
 
+const navigate = useFlowNavigation();
 function scrollToStep(index: number) {
   if (index === props.currentStep) return;
   tapFeedback();
-  const element = document.getElementById(`step-${index}`);
-  if (element) element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  void navigate(index);
 }
 
 /** 轻触觉反馈；不支持的设备（如 iOS Safari）静默忽略。 */
@@ -97,7 +76,9 @@ function onContentScroll(event: Event) {
   if (!target || !target.matches?.(props.scrollSelector)) return;
   dimmed.value = true;
   if (scrollIdleTimer) clearTimeout(scrollIdleTimer);
-  scrollIdleTimer = setTimeout(() => { dimmed.value = false; }, SCROLL_IDLE_MS);
+  scrollIdleTimer = setTimeout(() => {
+    dimmed.value = false;
+  }, SCROLL_IDLE_MS);
 }
 
 onMounted(() => {
@@ -113,87 +94,48 @@ onBeforeUnmount(() => {
 <style scoped>
 .flow-nav {
   position: fixed;
-  top: 50%;
-  right: 4px;
-  transform: translateY(-50%);
-  z-index: 100;
-
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 4px 2px;
-
-  background: color-mix(in srgb, var(--spark-panel-bg) 66%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
-  backdrop-filter: blur(18px) saturate(135%);
-  border: 1px solid color-mix(in srgb, var(--spark-border) 28%, transparent);
-  border-radius: 16px;
-  box-shadow: 0 8px 20px color-mix(in srgb, #000 10%, transparent);
-  transition: opacity 200ms ease;
+  z-index: 22;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 4px 6px calc(5px + var(--sab, 0px));
+  background: var(--paper);
+  border-top: 1px solid var(--spark-border);
+  transition: opacity 0.22s;
 }
-
-/* 滚动期间淡出并让触摸穿透给内容，杜绝惯性滚动时的误触 */
-.flow-nav.is-dimmed {
-  opacity: 0.4;
-  pointer-events: none;
-}
-
 .flow-nav-track {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
+  max-width: 550px;
+  margin: auto;
 }
-
-/* 触控目标 36×36（原 24×24），图标 18px */
-.flow-nav .nav-item {
-  all: unset;
-  box-sizing: border-box;
+.nav-item {
+  flex: 1;
+  display: grid;
+  place-items: center;
   position: relative;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 12px;
-  color: var(--spark-text-muted);
-  background: transparent;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: color 160ms ease, background 160ms ease, transform 160ms ease;
+  height: 44px;
+  color: var(--ink);
 }
-
-.flow-nav .nav-item:active { transform: scale(0.9); }
-.flow-nav .nav-item:focus-visible { outline: 2px solid var(--spark-primary); outline-offset: -2px; }
-
-.flow-nav .nav-item.is-active {
+.nav-item .motif {
+  width: 27px;
+  height: 27px;
+}
+.nav-item.is-active {
+  background: linear-gradient(180deg, var(--soft), transparent);
   color: var(--spark-primary);
-  background: color-mix(in srgb, var(--spark-primary) 12%, transparent);
 }
-
-.nav-icon {
-  color: var(--spark-text-muted);
-  opacity: 0.58;
-  transition: color 160ms ease, opacity 160ms ease, transform 160ms ease;
-  flex-shrink: 0;
+.nav-item.is-active:before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  width: 90%;
+  height: 3px;
+  background: currentColor;
+  clip-path: polygon(0 55%, 78% 0, 100% 70%, 10% 100%);
+  animation: paper-draw 0.25s;
 }
-
-.flow-nav .nav-item.is-active .nav-icon {
-  color: var(--spark-primary);
-  opacity: 1;
-  transform: scale(1.06);
-}
-
-/* 矮屏（含横屏）压缩，保证 8 个步骤完整可见 */
-@media (max-height: 560px) {
-  .flow-nav .nav-item { width: 32px; height: 32px; }
-  .flow-nav-track { gap: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .flow-nav,
-  .flow-nav .nav-item,
-  .nav-icon { transition: none; }
+.is-dimmed {
+  opacity: 0.48;
+  pointer-events: none;
 }
 </style>

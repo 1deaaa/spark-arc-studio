@@ -4,7 +4,7 @@
     :id="`step-${step}`"
     :class="{ 'is-active': isActive }"
   >
-    <header class="flow-card-header">
+    <header v-if="step!==0" class="flow-card-header">
       <div class="flow-card-kicker">
         <span class="flow-card-index">{{ String(step + 1).padStart(2, '0') }}</span>
         <span>{{ title }}</span>
@@ -36,6 +36,7 @@
 </template>
 
 <script setup lang="ts">
+import { useFlowNavigation } from './flowNavigation';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -73,11 +74,9 @@ const emit = defineEmits(['next']);
 // 未显式传入时使用统一的多语言文案。
 const resolvedNextLabel = computed(() => props.nextLabel || t('mobileFlow.nextStep'));
 
+const navigate = useFlowNavigation();
 function scrollToNext() {
-  const nextStep = document.getElementById(`step-${props.step + 1}`);
-  if (nextStep) {
-    nextStep.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+  void navigate(props.step + 1);
   emit('next');
 }
 </script>
@@ -97,7 +96,7 @@ function scrollToNext() {
   flex-direction: column;
   padding: 18px 16px;
   padding-top: calc(var(--mobile-header-height, 48px) + var(--sat, 0px) + 18px);
-  padding-bottom: calc(var(--sab, env(safe-area-inset-bottom, 0px)) + 28px);
+  padding-bottom: calc(var(--sab, env(safe-area-inset-bottom, 0px)) + 68px);
   
   /* 简化背景 */
   background: var(--spark-bg);

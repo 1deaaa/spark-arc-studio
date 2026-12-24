@@ -11,9 +11,9 @@
 
     <div class="engine-main">
       <AgentFlowBlueprint />
-      <n-tooltip trigger="hover">
+      <ui-tooltip trigger="hover">
         <template #trigger>
-          <n-button
+          <ui-button
             class="skills-trigger-btn"
             type="primary"
             secondary
@@ -22,29 +22,29 @@
             @click="skillsModalVisible = true"
           >
             <template #icon>
-              <n-icon :component="BrainCircuit" size="20" />
+              <ui-icon :component="BrainCircuit" size="20" />
             </template>
-          </n-button>
+          </ui-button>
         </template>
         {{ t('components.agentSkillManager.title') }}
-      </n-tooltip>
+      </ui-tooltip>
     </div>
 
-    <n-modal
+    <ui-modal
       v-model:show="skillsModalVisible"
       preset="card"
       :title="t('components.agentSkillManager.title')"
       style="width: 680px; max-width: calc(100vw - 48px);"
     >
       <AgentSkillManager />
-    </n-modal>
+    </ui-modal>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NIcon, NModal, NTooltip } from 'naive-ui';
+import { UiButton, UiIcon, UiModal, UiTooltip } from '@/components/controls';
 import { BrainCircuit } from '@lucide/vue';
 import AgentFlowBlueprint from '../../components/lorebook/AgentFlowBlueprint.vue';
 import AgentSkillManager from '../../components/settings/AgentSkillManager.vue';

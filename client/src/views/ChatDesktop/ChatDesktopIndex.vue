@@ -216,32 +216,12 @@ onActivated(async () => {
   /* 移除居中对齐，让其充满容器 */
 }
 
-:deep(.desktop-chat-panel) {
-  width: 100%;
-  max-width: none; /* 移除 max-width 限制 */
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  background: var(--spark-panel-bg);
-  border: none; /* 移除边框 */
-  border-radius: 0; /* 移除圆角 */
-  box-shadow: none; /* 移除阴影 */
-  overflow: hidden;
+.desktop-chat-panel {
+  background: var(--paper);
+  --letter-width:clamp(840px,62vw,1120px);
 }
-
-:deep(.desktop-chat-panel .chat-header) {
-  padding: 12px 16px;
-  background: color-mix(in srgb, var(--spark-panel-bg) 90%, transparent);
-  border-bottom: 1px solid var(--spark-border);
-}
-
-:deep(.desktop-chat-panel .chat-list) {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px;
-}
-
-:deep(.desktop-chat-panel .chat-input-wrapper.is-comfort) {
-  margin: 0 16px 16px;
+.desktop-chat-panel :deep(.chat-panel-header) {
+  padding:10px clamp(16px,2.6vw,44px);
+  background:linear-gradient(122deg,var(--soft),transparent 55%);
 }
 </style>

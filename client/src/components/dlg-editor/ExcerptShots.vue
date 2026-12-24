@@ -133,7 +133,7 @@ button, select { color: inherit; background: var(--spark-revision-paper); font: 
 .upload { margin-top: 8px; }
 button:disabled { opacity: .5; cursor: default; }
 .timeline button { flex: 1 0 38px; max-width: 72px; }
-.timeline button[aria-pressed=true] { background: var(--spark-revision-ink); color: var(--spark-revision-paper); }
+.timeline button[aria-pressed=true] { background: var(--action-paper); color: var(--action-ink); border: 1px solid var(--action-edge); }
 .timeline span { display: block; height: 4px; background: var(--spark-revision-rule); margin-top: 3px; border-radius: 2px; }
 .bg { --track: var(--spark-stage-blue); }
 .sprite { --track: var(--spark-stage-lilac); }

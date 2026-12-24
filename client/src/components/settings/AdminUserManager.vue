@@ -1,7 +1,7 @@
 <template>
-  <n-card :title="t('views.dashboard.desktop.adminUsers.title')" size="small" class="admin-user-manager">
+  <ui-card :title="t('views.dashboard.desktop.adminUsers.title')" size="small" class="admin-user-manager">
     <template #header-extra>
-      <n-text depth="3">{{ t('views.dashboard.desktop.totalUsers', { count: rows.length }) }}</n-text>
+      <ui-text depth="3">{{ t('views.dashboard.desktop.totalUsers', { count: rows.length }) }}</ui-text>
     </template>
 
     <!-- 概览统计：点击可快速套用筛选 -->
@@ -26,60 +26,60 @@
 
     <!-- 筛选栏 -->
     <div class="filter-bar">
-      <n-input
+      <ui-input
         v-model:value="keyword"
         size="small"
         clearable
         class="filter-bar__search"
         :placeholder="t('views.dashboard.desktop.adminUsers.searchPlaceholder')"
       >
-        <template #prefix><n-icon><Search /></n-icon></template>
-      </n-input>
-      <n-select v-model:value="roleFilter" size="small" clearable class="filter-bar__select" :options="roleOptions" :placeholder="t('views.dashboard.desktop.adminUsers.roleAll')" />
-      <n-select v-model:value="statusFilter" size="small" clearable class="filter-bar__select" :options="statusOptions" :placeholder="t('views.dashboard.desktop.adminUsers.statusAll')" />
-      <n-text depth="3" class="filter-bar__count">{{ t('views.dashboard.desktop.adminUsers.filteredCount', { count: filteredRows.length }) }}</n-text>
-      <n-button v-if="hasFilter" size="small" quaternary @click="resetFilters">
-        <template #icon><n-icon><FilterX /></n-icon></template>
+        <template #prefix><ui-icon><Search /></ui-icon></template>
+      </ui-input>
+      <ui-select v-model:value="roleFilter" size="small" clearable class="filter-bar__select" :options="roleOptions" :placeholder="t('views.dashboard.desktop.adminUsers.roleAll')" />
+      <ui-select v-model:value="statusFilter" size="small" clearable class="filter-bar__select" :options="statusOptions" :placeholder="t('views.dashboard.desktop.adminUsers.statusAll')" />
+      <ui-text depth="3" class="filter-bar__count">{{ t('views.dashboard.desktop.adminUsers.filteredCount', { count: filteredRows.length }) }}</ui-text>
+      <ui-button v-if="hasFilter" size="small" quaternary @click="resetFilters">
+        <template #icon><ui-icon><FilterX /></ui-icon></template>
         {{ t('views.dashboard.desktop.adminUsers.resetFilters') }}
-      </n-button>
+      </ui-button>
     </div>
 
     <!-- 批量操作栏：有选中项时出现 -->
     <transition name="bulk-fade">
       <div v-if="checkedKeys.length" class="bulk-bar">
         <span class="bulk-bar__count">{{ t('views.dashboard.desktop.adminUsers.selectedCount', { count: checkedKeys.length }) }}</span>
-        <n-popconfirm @positive-click="runBatchActive(false)">
+        <ui-popconfirm @positive-click="runBatchActive(false)">
           <template #trigger>
-            <n-button size="tiny" type="error" secondary :loading="batchBusy">
-              <template #icon><n-icon><Ban /></n-icon></template>
+            <ui-button size="tiny" type="error" secondary :loading="batchBusy">
+              <template #icon><ui-icon><Ban /></ui-icon></template>
               {{ t('views.dashboard.desktop.adminUsers.batchBan') }}
-            </n-button>
+            </ui-button>
           </template>
           {{ t('views.dashboard.desktop.adminUsers.batchBanConfirm', { count: checkedKeys.length }) }}
-        </n-popconfirm>
-        <n-popconfirm @positive-click="runBatchActive(true)">
+        </ui-popconfirm>
+        <ui-popconfirm @positive-click="runBatchActive(true)">
           <template #trigger>
-            <n-button size="tiny" type="success" secondary :loading="batchBusy">
-              <template #icon><n-icon><Unlock /></n-icon></template>
+            <ui-button size="tiny" type="success" secondary :loading="batchBusy">
+              <template #icon><ui-icon><Unlock /></ui-icon></template>
               {{ t('views.dashboard.desktop.adminUsers.batchUnban') }}
-            </n-button>
+            </ui-button>
           </template>
           {{ t('views.dashboard.desktop.adminUsers.batchUnbanConfirm', { count: checkedKeys.length }) }}
-        </n-popconfirm>
-        <n-popconfirm @positive-click="runBatchDelete">
+        </ui-popconfirm>
+        <ui-popconfirm @positive-click="runBatchDelete">
           <template #trigger>
-            <n-button size="tiny" type="error" tertiary :loading="batchBusy">
-              <template #icon><n-icon><Trash /></n-icon></template>
+            <ui-button size="tiny" type="error" tertiary :loading="batchBusy">
+              <template #icon><ui-icon><Trash /></ui-icon></template>
               {{ t('views.dashboard.desktop.adminUsers.batchDelete') }}
-            </n-button>
+            </ui-button>
           </template>
           {{ t('views.dashboard.desktop.adminUsers.batchDeleteConfirm', { count: checkedKeys.length }) }}
-        </n-popconfirm>
-        <n-button size="tiny" quaternary @click="checkedKeys = []">{{ t('views.dashboard.desktop.adminUsers.clearSelection') }}</n-button>
+        </ui-popconfirm>
+        <ui-button size="tiny" quaternary @click="checkedKeys = []">{{ t('views.dashboard.desktop.adminUsers.clearSelection') }}</ui-button>
       </div>
     </transition>
 
-    <n-data-table
+    <ui-data-table
       class="user-table"
       size="small"
       :columns="columns"
@@ -93,20 +93,20 @@
       :single-line="false"
     >
       <template #empty>
-        <n-empty :description="t('views.dashboard.desktop.adminUsers.empty')" />
+        <ui-empty :description="t('views.dashboard.desktop.adminUsers.empty')" />
       </template>
-    </n-data-table>
-  </n-card>
+    </ui-data-table>
+  </ui-card>
 </template>
 
 <script setup lang="ts">
 import { computed, h, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
-  NAvatar, NButton, NCard, NDataTable, NEmpty, NIcon, NInput, NPopconfirm,
-  NSelect, NTag, NText, NTooltip, useMessage,
-} from 'naive-ui';
-import type { DataTableColumns } from 'naive-ui';
+  UiAvatar, UiButton, UiCard, UiDataTable, UiEmpty, UiIcon, UiInput, UiPopconfirm,
+  UiSelect, UiTag, UiText, UiTooltip, useMessage,
+} from '@/components/controls';
+import type { DataTableColumns } from '@/components/controls';
 import { Ban, Coins, FilterX, Search, Trash, Unlock, UserCog } from '@lucide/vue';
 import { formatTokens, formatPrice } from '../../services/adminService';
 
@@ -282,18 +282,18 @@ function iconButton(opts: {
   icon: any; tip: string; type: 'primary' | 'warning' | 'error' | 'success';
   disabled?: boolean; tertiary?: boolean; onClick?: () => void;
 }) {
-  const btn = h(NButton, {
+  const btn = h(UiButton, {
     size: 'tiny', circle: true, type: opts.type, secondary: !opts.tertiary, tertiary: opts.tertiary,
     disabled: opts.disabled, onClick: opts.onClick,
-  }, { icon: () => h(NIcon, null, () => h(opts.icon)) });
-  return h(NTooltip, null, {
+  }, { icon: () => h(UiIcon, null, () => h(opts.icon)) });
+  return h(UiTooltip, null, {
     trigger: () => h('span', { class: 'action-wrap' }, [btn]),
     default: () => opts.tip,
   });
 }
 
 function withConfirm(trigger: () => any, text: string, onConfirm: () => void) {
-  return h(NPopconfirm, { onPositiveClick: onConfirm }, { trigger, default: () => text });
+  return h(UiPopconfirm, { onPositiveClick: onConfirm }, { trigger, default: () => text });
 }
 
 const columns = computed<DataTableColumns<UserRow>>(() => [
@@ -318,10 +318,10 @@ const columns = computed<DataTableColumns<UserRow>>(() => [
     ellipsis: { tooltip: true },
     sorter: (a, b) => a.username.localeCompare(b.username),
     render: (row) => h('div', { class: 'user-cell' }, [
-      h(NAvatar, { size: 24, round: true, class: 'user-cell__avatar' }, () => (row.username || '?').slice(0, 1).toUpperCase()),
+      h(UiAvatar, { size: 24, round: true, class: 'user-cell__avatar' }, () => (row.username || '?').slice(0, 1).toUpperCase()),
       h('span', { class: 'user-cell__name' }, row.username),
       props.currentUserId === row.user_id
-        ? h(NTag, { size: 'tiny', type: 'info', bordered: false, round: true }, () => t('views.dashboard.desktop.adminUsers.selfTag'))
+        ? h(UiTag, { size: 'tiny', type: 'info', bordered: false, round: true }, () => t('views.dashboard.desktop.adminUsers.selfTag'))
         : null,
     ]),
   },
@@ -331,7 +331,7 @@ const columns = computed<DataTableColumns<UserRow>>(() => [
     width: 92,
     align: 'center',
     sorter: (a, b) => Number(a.is_admin) - Number(b.is_admin),
-    render: (row) => h(NTag, {
+    render: (row) => h(UiTag, {
       size: 'small', round: true, bordered: false, type: row.is_admin ? 'warning' : 'default',
     }, () => row.is_admin ? t('views.dashboard.desktop.adminUsers.roleAdmin') : t('views.dashboard.desktop.adminUsers.roleUser')),
   },
@@ -341,7 +341,7 @@ const columns = computed<DataTableColumns<UserRow>>(() => [
     width: 84,
     align: 'center',
     sorter: (a, b) => Number(a.is_active) - Number(b.is_active),
-    render: (row) => h(NTag, {
+    render: (row) => h(UiTag, {
       size: 'small', round: true, bordered: false, type: row.is_active ? 'success' : 'error',
     }, () => row.is_active ? t('views.dashboard.desktop.adminUsers.statusActive') : t('views.dashboard.desktop.adminUsers.statusBanned')),
   },

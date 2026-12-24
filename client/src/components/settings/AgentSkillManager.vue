@@ -2,43 +2,43 @@
   <div class="agent-skill-manager">
     <div class="skill-toolbar">
       <div class="skill-intro">{{ t('components.agentSkillManager.description') }}</div>
-      <n-button text size="tiny" :loading="loading" class="skill-refresh-btn" @click="loadSkills">
-        <template #icon><n-icon :component="RefreshCw" /></template>
-      </n-button>
+      <ui-button text size="tiny" :loading="loading" class="skill-refresh-btn" @click="loadSkills">
+        <template #icon><ui-icon :component="RefreshCw" /></template>
+      </ui-button>
     </div>
 
     <div class="skill-actions">
       <div class="skill-action-grid">
-        <n-input
+        <ui-input
           v-model:value="urlInput"
           size="small"
           class="skill-url-input"
           :placeholder="t('components.agentSkillManager.urlPlaceholder')"
           clearable
         />
-        <n-button size="small" secondary :loading="importing" class="skill-action-btn" @click="importFromUrl">
-          <template #icon><n-icon :component="CloudDownload" /></template>
+        <ui-button size="small" secondary :loading="importing" class="skill-action-btn" @click="importFromUrl">
+          <template #icon><ui-icon :component="CloudDownload" /></template>
           {{ t('components.agentSkillManager.importUrl') }}
-        </n-button>
-        <n-upload
+        </ui-button>
+        <ui-upload
           class="skill-upload-action"
           :show-file-list="false"
           :custom-request="handleUpload"
           accept=".md,.txt,.zip"
         >
-          <n-button size="small" secondary :loading="uploading" class="skill-action-btn">
-            <template #icon><n-icon :component="CloudUpload" /></template>
+          <ui-button size="small" secondary :loading="uploading" class="skill-action-btn">
+            <template #icon><ui-icon :component="CloudUpload" /></template>
             {{ t('components.agentSkillManager.upload') }}
-          </n-button>
-        </n-upload>
+          </ui-button>
+        </ui-upload>
       </div>
-        <n-checkbox v-if="isAdmin" v-model:checked="publishGlobal" size="small">
+        <ui-checkbox v-if="isAdmin" v-model:checked="publishGlobal" size="small">
         {{ t('components.agentSkillManager.publishGlobal') }}
-      </n-checkbox>
+      </ui-checkbox>
       <div class="skill-guidance">
-        <n-button text type="primary" size="small" :loading="installingGuide" @click="installGuide">
+        <ui-button text type="primary" size="small" :loading="installingGuide" @click="installGuide">
           {{ t('components.agentSkillManager.creationGuide') }}
-        </n-button>
+        </ui-button>
         <div class="skill-guidance-title">{{ t('components.agentSkillManager.guidanceTitle') }}</div>
         <div class="skill-guidance-line">{{ t('components.agentSkillManager.guidanceGood') }}</div>
         <div class="skill-guidance-line">{{ t('components.agentSkillManager.guidanceBad') }}</div>
@@ -46,7 +46,7 @@
       </div>
     </div>
 
-    <n-spin :show="loading" class="skill-content">
+    <ui-spin :show="loading" class="skill-content">
       <div v-if="error" class="skill-error">{{ error }}</div>
       <div v-else-if="!skills.length" class="skill-empty">
         {{ t('components.agentSkillManager.empty') }}
@@ -70,30 +70,30 @@
             <div class="skill-desc">{{ skill.description || t('components.agentSkillManager.noDescription') }}</div>
             <div class="skill-id">{{ skill.normalized_name }}</div>
           </div>
-          <n-popconfirm
+          <ui-popconfirm
             v-if="canDelete(skill)"
             :positive-text="t('common.confirm')"
             :negative-text="t('common.cancel')"
             @positive-click="removeSkill(skill.skill_id)"
           >
             <template #trigger>
-              <n-button text size="tiny" class="delete-btn">
-                <template #icon><n-icon :component="Trash2" /></template>
-              </n-button>
+              <ui-button text size="tiny" class="delete-btn">
+                <template #icon><ui-icon :component="Trash2" /></template>
+              </ui-button>
             </template>
             {{ t('components.agentSkillManager.deleteConfirm') }}
-          </n-popconfirm>
+          </ui-popconfirm>
         </div>
       </div>
-    </n-spin>
+    </ui-spin>
   </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NCheckbox, NIcon, NInput, NPopconfirm, NSpin, NUpload, useMessage } from 'naive-ui';
-import type { UploadCustomRequestOptions } from 'naive-ui';
+import { UiButton, UiCheckbox, UiIcon, UiInput, UiPopconfirm, UiSpin, UiUpload, useMessage } from '@/components/controls';
+import type { UploadCustomRequestOptions } from '@/components/controls';
 import { CloudDownload, CloudUpload, RefreshCw, Trash2 } from '@lucide/vue';
 import SparkTag from '@/components/share/SparkTag.vue';
 import {
@@ -270,7 +270,7 @@ onMounted(loadSkills);
 }
 
 .skill-upload-action,
-.skill-action-grid :deep(.n-upload-trigger),
+.skill-action-grid :deep(.ui-upload-trigger),
 .skill-action-btn {
   width: 100%;
 }
@@ -373,16 +373,16 @@ onMounted(loadSkills);
   }
 
   .skill-upload-action,
-  .skill-action-grid :deep(.n-button) {
+  .skill-action-grid :deep(.ui-button) {
     width: 100%;
     min-width: 0;
   }
 
-  .skill-action-grid :deep(.n-upload-trigger) {
+  .skill-action-grid :deep(.ui-upload-trigger) {
     width: 100%;
   }
 
-  .skill-action-grid :deep(.n-button__content) {
+  .skill-action-grid :deep(.ui-button__content) {
     min-width: 0;
     max-width: 100%;
     white-space: nowrap;

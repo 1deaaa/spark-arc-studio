@@ -1,4 +1,3 @@
-
 <template>
   <div class="view-container">
     <div class="view-header spark-desktop-header">
@@ -10,131 +9,174 @@
           <span class="spark-desktop-subtitle">{{ t('views.synopsis.desktop.subtitle') }}</span>
         </div>
       </div>
+      <nav class="paper-tabs">
+        <button data-section="synopsis-text" :aria-pressed="!beatsVisible" @click="beatsVisible = false">
+          {{ t('views.synopsis.desktop.synopsisFull') }}
+        </button>
+        <button data-section="synopsis-beats" :aria-pressed="beatsVisible" @click="beatsVisible = true">
+          {{ t('views.synopsis.common.beatSheet') }}
+        </button>
+      </nav>
       <div class="spark-desktop-header__actions">
-        <n-button secondary @click="loadFromProject">
-          <template #icon><n-icon><RefreshCw /></n-icon></template>
+        <ui-button secondary @click="loadFromProject">
+          <template #icon
+            ><ui-icon><RefreshCw /></ui-icon
+          ></template>
           {{ t('views.common.reload') }}
-        </n-button>
+        </ui-button>
       </div>
       <div class="spark-desktop-header__right">
-        <n-button :disabled="!synopsisData.synopsis_text" size="small" secondary type="primary" @click="goToStructure({ autoGenerateOutline: true })">
+        <ui-button
+          v-if="synopsisData.synopsis_text"
+          size="small"
+          secondary
+          type="primary"
+          @click="goToStructure({ autoGenerateOutline: true })"
+        >
           {{ t('views.synopsis.desktop.nextStep') }}
-          <template #icon><n-icon><ArrowRight /></n-icon></template>
-        </n-button>
+          <template #icon
+            ><ui-icon><ArrowRight /></ui-icon
+          ></template>
+        </ui-button>
       </div>
     </div>
 
-    <div class="synopsis-grid">
-      <!-- 左侧：输入与上下文 -->
-      <div class="context-panel">
-        <div class="section-card logline-section">
-          <h4>{{ t('views.synopsis.common.logline') }}</h4>
-          <n-input
+    <main class="synopsis-grid" :class="{ fresh: !showEditor && !beatsVisible }">
+      <section v-show="!beatsVisible" class="context-panel">
+        <FolioHeading
+          v-if="!showEditor"
+          scene="synopsis"
+          :title="t('paper.synopsisTitle')"
+          :hint="t('paper.synopsisHint')"
+        />
+        <button
+          v-if="showEditor"
+          class="source-toggle"
+          :aria-expanded="sourceOpen"
+          @click="sourceOpen = !sourceOpen"
+        >
+          <ChevronDown :size="16" /> {{ t('views.synopsis.common.logline') }} ·
+          {{ t('views.synopsis.common.guidance') }}
+        </button>
+        <div v-show="!showEditor || sourceOpen" class="synopsis-source">
+          <label for="synopsis-seed">{{ t('views.synopsis.common.logline') }}</label>
+          <ui-input
+            id="synopsis-seed"
             v-model:value="synopsisData.logline"
             type="textarea"
             :placeholder="t('views.synopsis.common.loglinePlaceholder')"
-            class="full-height-input"
+            :autosize="{ minRows: 2, maxRows: 6 }"
           />
-        </div>
-
-        <div class="section-card guidance-section">
-          <div class="section-header">
-            <h4>{{ t('views.synopsis.common.guidance') }}</h4>
-            <n-button 
-              type="primary" 
-              size="small"
-              :loading="isGenerating"
-              @click="handleGenerateSynopsisClick"
-            >
-              <template #icon><n-icon :component="Zap" /></template>
-              {{ isGenerating ? t('views.common.generating') : t('views.synopsis.desktop.generateSynopsis') }}
-            </n-button>
-          </div>
-          <n-input
+          <label for="synopsis-guidance"
+            >{{ t('views.synopsis.common.guidance') }} <small>{{ t('paper.optional') }}</small></label
+          >
+          <ui-input
+            id="synopsis-guidance"
             v-model:value="synopsisData.guidance"
             type="textarea"
             :placeholder="t('views.synopsis.common.guidancePlaceholder')"
-            class="full-height-input"
+            :autosize="{ minRows: 2, maxRows: 6 }"
           />
+          <div class="write-actions">
+            <ui-button v-if="!showEditor" class="direct-write" secondary @click="writeDirect">
+              <PenLine /> {{ t('paper.writeDirect') }}
+            </ui-button>
+            <ui-button type="primary" :loading="isGenerating" @click="handleGenerateSynopsisClick">
+              <Sparkles />
+              {{ isGenerating ? t('views.common.generating') : t('views.synopsis.desktop.generateSynopsis') }}
+            </ui-button>
+          </div>
         </div>
-      </div>
+      </section>
 
       <!-- 中间：节拍表 -->
-      <div class="beats-panel">
+      <div v-show="beatsVisible" class="beats-panel">
         <div class="section-card beats-editor">
           <GlobalLoading scope="synopsis" target="beats" variant="card" />
           <div class="section-header">
             <h4>{{ t('views.synopsis.common.beatSheet') }}</h4>
-            <n-button 
-              type="primary" 
-              ghost 
+            <ui-button
+              type="primary"
+              ghost
               size="small"
               :loading="isGeneratingBeats"
+              :disabled="!synopsisData.synopsis_text.trim()"
               @click="handleGenerateBeatsClick"
             >
-              <template #icon><n-icon :component="Zap" /></template>
+              <template #icon><ui-icon :component="Zap" /></template>
               {{ t('views.synopsis.desktop.generateBeatsFromSynopsis') }}
-            </n-button>
+            </ui-button>
           </div>
-          
+
           <!-- 情感曲线预览 -->
-          <div class="visualizer-mini">
+          <p v-if="!beatSheet.beats.length" class="beats-hint">{{ t('paper.beatsHint') }}</p>
+          <div v-else class="visualizer-mini">
             <div class="chart-container">
-              <div 
-                v-for="(beat, index) in beatSheet.beats" 
+              <div
+                v-for="(beat, index) in beatSheet.beats"
                 :key="beat.beat_id || index"
                 class="chart-node"
-                :style="{ 
+                :style="{
                   height: getTensionHeight(beat.tension_level),
-                  backgroundColor: getBeatColor(beat.emotional_goal)
+                  backgroundColor: getBeatColor(beat.emotional_goal),
                 }"
               ></div>
             </div>
           </div>
 
           <div class="beats-list">
-            <div 
-              v-for="(beat, index) in beatSheet.beats" 
-              :key="beat.beat_id || index"
-              class="beat-card"
-            >
+            <div v-for="(beat, index) in beatSheet.beats" :key="beat.beat_id || index" class="beat-card">
               <div class="beat-header">
                 <SparkTag type="info" size="small">#{{ Number(index) + 1 }}</SparkTag>
-                <n-input v-model:value="beat.beat_type" :placeholder="t('views.synopsis.desktop.beatType')" size="small" class="type-input" />
-                <n-select 
-                  v-model:value="beat.tension_level" 
-                  :options="tensionOptions" 
+                <ui-input
+                  v-model:value="beat.beat_type"
+                  :placeholder="t('views.synopsis.desktop.beatType')"
+                  size="small"
+                  class="type-input"
+                />
+                <ui-select
+                  v-model:value="beat.tension_level"
+                  :options="tensionOptions"
                   size="small"
                   style="width: 80px"
                 />
-                <n-button quaternary circle size="small" @click="removeBeat(index)">
-                  <template #icon><n-icon><X /></n-icon></template>
-                </n-button>
+                <ui-button quaternary circle size="small" @click="removeBeat(index)">
+                  <template #icon
+                    ><ui-icon><X /></ui-icon
+                  ></template>
+                </ui-button>
               </div>
-              <n-input 
-                v-model:value="beat.narrative_action" 
-                type="textarea" 
+              <ui-input
+                v-model:value="beat.narrative_action"
+                type="textarea"
                 :placeholder="t('views.synopsis.desktop.narrativeAction')"
-                :autosize="{ minRows: 1, maxRows: 3 }" 
+                :autosize="{ minRows: 1, maxRows: 3 }"
                 size="small"
               />
             </div>
           </div>
           <div class="beats-footer">
-            <n-button block dashed size="small" @click="addBeat">{{ t('views.synopsis.desktop.addBeat') }}</n-button>
+            <ui-button block dashed size="small" @click="addBeat">{{
+              t('views.synopsis.desktop.addBeat')
+            }}</ui-button>
           </div>
         </div>
       </div>
 
       <!-- 右侧：梗概编辑区 -->
-      <div class="editor-panel">
+      <div v-show="!beatsVisible" class="editor-panel" :class="{ dormant: !showEditor }">
         <div class="section-card main-editor">
           <GlobalLoading scope="synopsis" target="content" variant="card" />
-          <div class="editor-header">
+          <div v-if="showEditor" class="editor-header">
             <h4>{{ t('views.synopsis.desktop.synopsisFull') }}</h4>
           </div>
-          <n-input
+          <ui-input
+            v-if="showEditor"
+            ref="manuscript"
             v-model:value="synopsisData.synopsis_text"
+            :autosize="{ minRows: 3, maxRows: 26 }"
+            @focus="direct = true"
+            @blur="direct = false"
             type="textarea"
             :placeholder="t('views.synopsis.desktop.synopsisPlaceholder')"
             class="synopsis-textarea"
@@ -142,15 +184,34 @@
           />
         </div>
       </div>
-    </div>
+    </main>
   </div>
 </template>
 
 <script setup lang="ts">
-import { NInput, NButton, NIcon, NSelect } from 'naive-ui';
+import { computed, nextTick, ref, watch } from 'vue';
+import { useProjectStore } from '@/components/stores/projectStore';
+import FolioHeading from '@/components/share/FolioHeading.vue';
+const beatsVisible = ref(false);
+const direct = ref(false);
+const sourceOpen = ref(false);
+const manuscript = ref<InstanceType<typeof UiInput>>();
+const project = useProjectStore();
+watch(
+  () => project.currentProject,
+  () => {
+    direct.value = sourceOpen.value = beatsVisible.value = false;
+  },
+);
+async function writeDirect() {
+  direct.value = true;
+  await nextTick();
+  manuscript.value?.focus();
+}
+import { UiInput, UiButton, UiIcon, UiSelect } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import SparkTag from '../../components/share/SparkTag.vue';
-import { ArrowRight, RefreshCw, X, Zap } from '@lucide/vue';
+import { ArrowRight, RefreshCw, X, Zap, Sparkles, PenLine, ChevronDown } from '@lucide/vue';
 import { useSynopsisLogic } from '../../composables/useSynopsisLogic';
 import AiSettingsPanel from '../../components/lorebook/AiSettingsPanel.vue';
 import GlobalLoading from '../../components/share/GlobalLoading.vue';
@@ -172,8 +233,10 @@ const {
   handleGenerateBeats,
   addBeat,
   removeBeat,
-  goToStructure
+  goToStructure,
 } = useSynopsisLogic();
+
+const showEditor = computed(() => !!synopsisData.synopsis_text || direct.value || isGenerating.value);
 
 function handleGenerateSynopsisClick() {
   void handleGenerateSynopsis();
@@ -186,103 +249,85 @@ function handleGenerateBeatsClick() {
 
 <style scoped>
 .view-container {
-  height: 100vh;
-  width: 100%;
-  min-width: 0;
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  gap: 0;
-  background-color: var(--spark-bg);
-  overflow: hidden;
-}
-
-.synopsis-grid {
-  flex: 1;
-  width: 100%;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(280px, 0.75fr) minmax(360px, 1.1fr) minmax(480px, 1.75fr);
-  gap: 16px;
-  padding: 16px 20px;
-  overflow: hidden;
-}
-
-.editor-panel {
-  order: 2;
-}
-
-.beats-panel {
-  order: 3;
-}
-
-.context-panel, .editor-panel, .beats-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  overflow: hidden;
   height: 100%;
-  min-height: 0;
-}
-
-.section-card {
-  background-color: var(--spark-panel-bg);
-  border: 1px solid var(--spark-border);
-  border-radius: 8px;
-  padding: 12px 14px;
+  width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
-
-.main-editor,
-.beats-editor {
-  flex: 1;
-  min-height: 0;
+.synopsis-grid {
+  display: block;
+  width: 100%;
+  padding: 30px 5%;
+  overflow: auto;
 }
-
-.beats-editor {
-  position: relative;
-  border-radius: 12px;
-  overflow: hidden;
+.synopsis-grid > * {
+  max-width: 880px;
+  margin-inline: auto;
 }
-
+.synopsis-grid.fresh {
+  padding-top: clamp(16px, 6vh, 66px);
+}
+.fresh .context-panel {
+  max-width: 800px;
+  animation: paper-in 0.32s var(--ease-paper);
+}
+.synopsis-source {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.synopsis-source :deep(textarea) {
+  padding: 10px 4px;
+  line-height: 1.85;
+}
+.synopsis-source label {
+  color: var(--ink);
+  font-size: 16px;
+}
+.synopsis-source small {
+  color: var(--spark-text-muted);
+  margin-inline-start: 6px;
+}
+.write-actions,
+.source-toggle {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.write-actions {
+  margin-top: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.source-toggle {
+  color: var(--spark-primary);
+  margin-bottom: 18px;
+}
+.source-toggle[aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+.beats-editor,
 .main-editor {
   position: relative;
-  border-radius: 12px;
-  overflow: hidden;
 }
-
-.logline-section {
-  flex: 0 0 120px;
+.editor-header {
+  margin-block: 20px 12px;
+  color: var(--ink);
+  font-size: 19px;
 }
-
-.guidance-section {
-  flex: 1;
+.beats-hint {
+  color: var(--spark-text-muted);
+  margin: 24px auto;
 }
-
-.full-height-input {
-  flex: 1;
+.synopsis-textarea :deep(textarea) {
+  font-size: 18px;
+  line-height: 2.05;
 }
-
-.full-height-input :deep(.n-input__textarea-el) {
-  height: 100% !important;
-}
-
-.synopsis-textarea {
-  flex: 1;
-}
-
-:deep(.synopsis-textarea .n-input__textarea-el) {
-  height: 100% !important;
-  font-size: var(--spark-fs-md);
-  line-height: 1.6;
-}
-
 .visualizer-mini {
   height: 60px;
   margin-bottom: 12px;
-  background: rgba(0,0,0,0.1);
+  background: var(--soft);
   border-radius: 4px;
   padding: 4px;
 }
@@ -318,7 +363,7 @@ function handleGenerateBeatsClick() {
 }
 
 .beat-card {
-  background: rgba(255,255,255,0.03);
+  background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--spark-border);
   border-radius: 6px;
   padding: 8px;

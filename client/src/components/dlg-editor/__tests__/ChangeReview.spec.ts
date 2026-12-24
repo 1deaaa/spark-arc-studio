@@ -2,12 +2,12 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
 import ChangeReview from '../ChangeReview.vue';
 
-vi.mock('naive-ui', () => ({
-  NModal: { template: '<div v-if="show"><slot/></div>', props: ['show'] },
-  NCard: { template: '<div><slot/></div>' },
-  NSpace: { template: '<div><slot/></div>' },
-  NButton: { template: '<button><slot/></button>' },
-  NPagination: { template: '<div/>' },
+vi.mock('@/components/controls', () => ({
+  UiModal: { template: '<div v-if="show"><slot/></div>', props: ['show'] },
+  UiCard: { template: '<div><slot/></div>' },
+  UiSpace: { template: '<div><slot/></div>' },
+  UiButton: { template: '<button><slot/></button>' },
+  UiPagination: { template: '<div/>' },
 }));
 
 const api = vi.hoisted(() => ({

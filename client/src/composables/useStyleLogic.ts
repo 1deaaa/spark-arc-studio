@@ -1,6 +1,6 @@
 
 import { ref, onMounted, onActivated, computed, watch } from 'vue';
-import { useMessage } from 'naive-ui';
+import { useMessage } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import {
     analyzeStyleStream,
@@ -336,28 +336,6 @@ export function useStyleLogic() {
         }
     };
 
-    /**
-     * 生成绝对随动于当前主题色 var(--spark-primary) 的渐变
-     * 无论用户怎么切换系统主题色（或亮暗模式），这里永远完美融合。
-     */
-    const getGradient = (str: string | null | undefined) => {
-        if (!str) return 'linear-gradient(135deg, var(--spark-primary) 0%, var(--spark-primary-dim) 100%)';
-        
-        let hash = 0;
-        for (let i = 0; i < str.length; i++) {
-            hash = str.charCodeAt(i) + ((hash << 5) - hash);
-        }
-        
-        // 1. 基于主题色的色相偏移 (利用 oklch 的色相参数 h 进行角度偏转)
-        // 使每种风格获得一个独特的偏转角度，偏移在 [-90, 90] 度之间
-        const hueShift = (Math.abs(hash) % 180) - 90;
-        
-        // 2. 利用现代 CSS oklch(from color) 语法，根据起点主题色动态推导终点色
-        const targetColor = `oklch(from var(--spark-primary) l c calc(h + ${hueShift}))`;
-        
-        return `linear-gradient(135deg, var(--spark-primary) 0%, ${targetColor} 100%)`;
-    };
-
     // 项目切换时自动刷新当前项目的风格绑定状态
     watch(() => projectStore.currentProject, async (newProject) => {
         if (newProject) {
@@ -406,7 +384,6 @@ export function useStyleLogic() {
         handleApplyToProject,
         handleImportedFile,
         handleInvalidImportedFile,
-        getGradient,
         projectStore
     };
 }

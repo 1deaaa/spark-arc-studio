@@ -2,7 +2,7 @@
   <div class="engine-mobile">
     <div class="mobile-section">
       <h3 class="section-title">
-        <n-icon :component="Gamepad2" />
+        <ui-icon :component="Gamepad2" />
         {{ t('views.engine.mobile.title') }}
       </h3>
       <p class="section-desc">{{ t('views.engine.mobile.subtitle') }}</p>
@@ -34,22 +34,22 @@
         <!-- 桌面端引导 -->
     <div class="desktop-cta">
       <div class="cta-left">
-        <n-icon :component="Monitor" size="24" class="cta-icon-small" />
+        <ui-icon :component="Monitor" size="24" class="cta-icon-small" />
         <div class="cta-text">
           <h4>{{ t('views.engine.mobile.desktopTitle') }}</h4>
           <p>{{ t('views.engine.mobile.desktopDescription') }}</p>
         </div>
       </div>
-      <n-button size="small" type="primary" ghost @click="copyDesktopUrl">
+      <ui-button size="small" type="primary" ghost @click="copyDesktopUrl">
         {{ t('views.engine.mobile.copyLink') }}
-      </n-button>
+      </ui-button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { NIcon, NButton, useMessage } from 'naive-ui';
+import { UiIcon, UiButton, useMessage } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import SparkTag from '../../components/share/SparkTag.vue';
 import { Gamepad2, Monitor } from '@lucide/vue';
@@ -241,7 +241,7 @@ function copyDesktopUrl() {
   color: var(--spark-text-muted);
 }
 
-.desktop-cta :deep(.n-button) {
+.desktop-cta :deep(.ui-button) {
   flex: 0 0 auto;
 }
 
@@ -254,7 +254,7 @@ function copyDesktopUrl() {
     min-width: 0;
   }
 
-  .desktop-cta :deep(.n-button) {
+  .desktop-cta :deep(.ui-button) {
     width: 96px;
   }
 }

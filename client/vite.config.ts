@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import { fileURLToPath, URL } from 'node:url';
 
@@ -6,8 +7,6 @@ function manualChunks(id: string): string | undefined {
   if (!id.includes('node_modules')) {
     return undefined;
   }
-  if (id.includes('node_modules/naive-ui')) return 'ui-naive';
-  if (id.includes('node_modules/@css-render')) return 'ui-naive';
   if (id.includes('node_modules/@lucide/vue')) return 'icons-lucide';
   if (id.includes('node_modules/highlight.js')) return 'highlight-core';
   if (id.includes('node_modules/gsap')) return 'motion-gsap';
@@ -22,7 +21,7 @@ const apiTarget = process.env.SPARKARC_DEV_SERVER_URL || 'http://localhost:6688'
 
 export default defineConfig({
   base: './',
-  plugins: [vue()],
+  plugins: [vue(),tailwindcss()],
   server: {
     host: '0.0.0.0',
     port: 12346,

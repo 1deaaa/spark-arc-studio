@@ -2,45 +2,7 @@
   <div
     class="launcher-root"
     :class="{ 'is-dark': isDark }"
-    @mousemove="onMouseMove"
-    @mouseleave="onLeave"
   >
-    <canvas ref="bgCanvasRef" class="bg-canvas" aria-hidden="true"></canvas>
-    <canvas ref="fxCanvasRef" class="fx-canvas" aria-hidden="true"></canvas>
-
-    <!-- 玻璃畸变滤镜：feTurbulence 有机噪声 + feDisplacementMap 位移映射 -->
-    <svg class="glass-svg-defs" aria-hidden="true">
-      <defs>
-        <filter id="glass-warp" x="-5%" y="-5%" width="110%" height="110%">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.008 0.012"
-            numOctaves="3"
-            seed="2"
-            result="noise"
-          >
-            <animate
-              attributeName="baseFrequency"
-              values="0.008 0.012;0.010 0.015;0.007 0.011;0.009 0.013;0.008 0.012"
-              dur="30s"
-              repeatCount="indefinite"
-            />
-          </feTurbulence>
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="noise"
-            scale="8"
-            xChannelSelector="R"
-            yChannelSelector="G"
-          />
-        </filter>
-      </defs>
-    </svg>
-
-    <div class="ambient-arc ambient-arc--1"></div>
-    <div class="ambient-arc ambient-arc--2"></div>
-    <div class="ambient-arc ambient-arc--3"></div>
-
     <header
       v-if="isTauriDesktop"
       class="launcher-titlebar"
@@ -120,9 +82,9 @@
 
       <!-- 主就绪状态 -->
       <main v-else class="launcher-main">
-        <div class="launcher-hero">
+        <div class="launcher-hero"><InkBook :label="t('launcher.brand')"/>
           <div class="launcher-brand launcher-brand--large">
-            <span class="launcher-brand__dot"></span>
+
             <span class="launcher-brand__text">{{ t('launcher.brand') }}</span>
           </div>
         </div>
@@ -426,8 +388,7 @@ import { AppWindow, Download, ServerCog } from '@lucide/vue';
 import SparkLoaderAnimation from '@/components/share/SparkLoaderAnimation.vue';
 import { useThemeStore } from '@/components/stores/themeStore';
 import { useWindowControls } from '@/composables/useWindowControls';
-import { useLoginBackground } from '@/hooks/useLoginBackground';
-import { useLoginFx } from '@/hooks/useLoginFx';
+import InkBook from '@/components/share/InkBook.vue';
 import {
   checkHealth,
   clearApiBaseUrl,
@@ -502,8 +463,8 @@ function cycleLocale() {
 }
 
 const { close, isMaximized, isTauriDesktop, minimize, startDragging, toggleMaximize } = useWindowControls();
-const { bgCanvas, destroy: destroyBackground, init: initBackground, resetMouse, updateMouse } = useLoginBackground();
-const { destroy: destroyFx, fxCanvas, handleLeave, handleMouseMove, init: initFx } = useLoginFx();
+
+
 
 function onTitlebarMousedown(e: MouseEvent) {
   if (e.button !== 0) return; // 仅左键拖拽
@@ -517,8 +478,8 @@ function onTitlebarMousedown(e: MouseEvent) {
   void startDragging();
 }
 
-const bgCanvasRef = bgCanvas;
-const fxCanvasRef = fxCanvas;
+
+
 
 const isDark = computed(() =>
   themeStore.themeMode === 'dark' ||
@@ -1037,18 +998,6 @@ async function checkServerOnLauncherStartup() {
   bootReady.value = true;
 }
 
-function onMouseMove(event: MouseEvent) {
-  const bgRect = bgCanvas.value?.getBoundingClientRect();
-  if (!bgRect) return;
-  const { x, y, vx, vy } = handleMouseMove(event, bgRect);
-  updateMouse(x, y, vx, vy);
-}
-
-function onLeave() {
-  resetMouse();
-  handleLeave();
-}
-
 onMounted(async () => {
   launcherOrigin.value = getLocalLauncherOrigin();
   autoEnterNextTime.value = readAutoEnterPreference();
@@ -1062,8 +1011,8 @@ onMounted(async () => {
   const cachedTheme = await readLauncherThemeSnapshot();
   applyLauncherThemeSnapshotToStore(themeStore, cachedTheme);
   syncTheme();
-  initBackground();
-  initFx();
+
+
   void checkServerOnLauncherStartup();
 });
 
@@ -1082,8 +1031,8 @@ watch(
 );
 
 onBeforeUnmount(() => {
-  destroyBackground();
-  destroyFx();
+
+
   stopDeploymentLogPolling();
   removeThemeListener?.();
   removeThemeListener = null;
@@ -1106,7 +1055,7 @@ watch(autoEnterNextTime, (nextValue) => {
   justify-content: center;
   overflow: hidden;
   background: var(--spark-bg);
-  cursor: none;
+  cursor: auto;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -1122,89 +1071,6 @@ watch(autoEnterNextTime, (nextValue) => {
 }
 
 /* --- 画布层（保留星云背景） --- */
-.bg-canvas,
-.fx-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.bg-canvas {
-  filter: blur(26px) saturate(132%);
-  transform: scale(1.08);
-}
-
-/* SVG 滤镜定义容器——不可见、不占空间 */
-.glass-svg-defs {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.fx-canvas {
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* --- 装饰性光弧 --- */
-.ambient-arc {
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-  opacity: 0.54;
-  mix-blend-mode: screen;
-}
-
-.ambient-arc--1 {
-  width: 1040px;
-  height: 1040px;
-  top: -470px;
-  right: -260px;
-  background: radial-gradient(
-    ellipse at center,
-    color-mix(in srgb, #8e74ff, var(--spark-primary) 55%) 0%,
-    transparent 70%
-  );
-  animation: arc-float 18s ease-in-out infinite;
-}
-
-.ambient-arc--2 {
-  width: 860px;
-  height: 860px;
-  bottom: -400px;
-  left: -220px;
-  background: radial-gradient(
-    ellipse at center,
-    color-mix(in srgb, #ff7ccc, var(--spark-accent) 56%) 0%,
-    transparent 70%
-  );
-  animation: arc-float 21s ease-in-out infinite reverse;
-}
-
-.ambient-arc--3 {
-  width: 760px;
-  height: 760px;
-  top: 14%;
-  left: 56%;
-  transform: translateX(-50%);
-  background: radial-gradient(
-    ellipse at center,
-    color-mix(in srgb, #57c9ff, var(--spark-harmonious-b, var(--spark-primary)) 58%) 0%,
-    transparent 72%
-  );
-  animation: arc-float 16s ease-in-out infinite;
-}
-
-@keyframes arc-float {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(30px, -20px) scale(1.05); }
-}
-
-/* --- 居中舞台 --- */
 .launcher-stage {
   position: relative;
   z-index: 2;
@@ -1286,269 +1152,11 @@ watch(autoEnterNextTime, (nextValue) => {
 }
 
 /* --- 品牌标识 --- */
-.launcher-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--spark-font-logo);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--spark-primary);
-  opacity: 0.84;
-}
-
-.launcher-brand--large {
-  font-size: clamp(24px, 5.2vw, 34px);
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  opacity: 1;
-  color: color-mix(in srgb, var(--spark-primary), white 14%);
-  text-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.55),
-    0 3px 10px rgba(0, 0, 0, 0.38),
-    0 0 24px color-mix(in srgb, var(--spark-primary), transparent 50%),
-    0 0 48px rgba(255, 255, 255, 0.22);
-}
-
-.launcher-brand__dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-  background: currentColor;
-  box-shadow: 0 0 16px color-mix(in srgb, currentColor, transparent 48%);
-}
-
-.launcher-brand--large .launcher-brand__dot {
-  width: 13px;
-  height: 13px;
-  box-shadow:
-    0 0 20px color-mix(in srgb, currentColor, transparent 30%),
-    0 0 40px color-mix(in srgb, currentColor, transparent 54%);
-}
-
-.launcher-brand__text {
-  color: inherit;
-}
-
-/* --- 流动玻璃 CTA（SVG 畸变 + 内光流动） --- */
-.launcher-cta {
-  position: relative;
-  overflow: hidden;
-  width: 100%;
-  max-width: 280px;
-  min-height: 56px;
-  padding: 14px 24px;
-  border-radius: 16px;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  cursor: pointer;
-  user-select: none;
-
-  /* 低透明白底——让玻璃有存在感 */
-  background: rgba(255, 255, 255, 0.10);
-
-  /* 背景折射 */
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-
-  /* 极薄边缘 */
-  border: 0.5px solid rgba(255, 255, 255, 0.25);
-
-  /* 悬浮投影 */
-  box-shadow:
-    0 8px 32px rgba(0, 0, 0, 0.12),
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.30);
-
-  transition:
-    background 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-    backdrop-filter 0.5s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* 流动内光——SVG 畸变让色团有机扭曲，高浓度色彩在玻璃内游走 */
-.launcher-cta::before {
-  content: '';
-  position: absolute;
-  inset: -40%;
-  border-radius: inherit;
-  background:
-    radial-gradient(
-      ellipse 70% 90% at 25% 25%,
-      rgba(100, 160, 255, 0.32) 0%,
-      rgba(100, 160, 255, 0.12) 50%,
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 60% 80% at 75% 75%,
-      rgba(200, 130, 255, 0.28) 0%,
-      rgba(200, 130, 255, 0.08) 45%,
-      transparent 65%
-    ),
-    radial-gradient(
-      ellipse 90% 60% at 50% 10%,
-      rgba(255, 255, 255, 0.20) 0%,
-      rgba(255, 255, 255, 0.06) 40%,
-      transparent 65%
-    ),
-    radial-gradient(
-      ellipse 50% 60% at 60% 50%,
-      rgba(80, 200, 220, 0.22) 0%,
-      transparent 55%
-    ),
-    radial-gradient(
-      ellipse 55% 70% at 40% 70%,
-      rgba(255, 140, 180, 0.18) 0%,
-      transparent 50%
-    );
-  pointer-events: none;
-  filter: url(#glass-warp);
-  animation: glass-flow 10s ease-in-out infinite alternate;
-  z-index: 1;
-}
-
-/* 底缘微光 */
-.launcher-cta::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 10%;
-  right: 10%;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.20),
-    transparent
-  );
-  border-radius: 1px;
-  pointer-events: none;
-  transition: all 0.4s ease;
-  z-index: 1;
-}
-
-/* 流动内光漂移动画——大幅位移让色团游走更明显 */
-@keyframes glass-flow {
-  0% {
-    transform: translate(0, 0) rotate(0deg) scale(1);
-  }
-  20% {
-    transform: translate(16%, -10%) rotate(2.5deg) scale(1.10);
-  }
-  40% {
-    transform: translate(-10%, 8%) rotate(-2deg) scale(0.94);
-  }
-  60% {
-    transform: translate(8%, 6%) rotate(1.5deg) scale(1.06);
-  }
-  80% {
-    transform: translate(-6%, -8%) rotate(-1deg) scale(0.97);
-  }
-  100% {
-    transform: translate(4%, -4%) rotate(0.5deg) scale(1.03);
-  }
-}
-
-/* 悬浮 = 玻璃苏醒 */
-.launcher-cta:hover:not(:disabled) {
-  transform: translateY(-1px);
-  background: rgba(255, 255, 255, 0.10);
-  backdrop-filter: blur(32px) saturate(200%);
-  -webkit-backdrop-filter: blur(32px) saturate(200%);
-  border-color: rgba(255, 255, 255, 0.40);
-  box-shadow:
-    0 12px 40px rgba(0, 0, 0, 0.16),
-    0 0 0 0.5px rgba(255, 255, 255, 0.15),
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.40);
-}
-
-/* 悬浮时内光加速流动 + 增强 */
-.launcher-cta:hover:not(:disabled)::before {
-  animation-duration: 3s;
-  background:
-    radial-gradient(
-      ellipse 70% 90% at 25% 25%,
-      rgba(100, 180, 255, 0.40) 0%,
-      rgba(100, 180, 255, 0.15) 50%,
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 60% 80% at 75% 75%,
-      rgba(220, 150, 255, 0.35) 0%,
-      rgba(220, 150, 255, 0.10) 45%,
-      transparent 65%
-    ),
-    radial-gradient(
-      ellipse 90% 60% at 50% 10%,
-      rgba(255, 255, 255, 0.28) 0%,
-      rgba(255, 255, 255, 0.08) 40%,
-      transparent 65%
-    ),
-    radial-gradient(
-      ellipse 50% 60% at 60% 50%,
-      rgba(80, 220, 240, 0.28) 0%,
-      transparent 55%
-    ),
-    radial-gradient(
-      ellipse 55% 70% at 40% 70%,
-      rgba(255, 160, 200, 0.24) 0%,
-      transparent 50%
-    );
-}
-
-/* 悬浮时底缘光线变亮 */
-.launcher-cta:hover:not(:disabled)::after {
-  left: 5%;
-  right: 5%;
-  height: 1.5px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.40),
-    transparent
-  );
-  box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.08);
-}
-
-/* 按下 = 玻璃被触碰 */
-.launcher-cta:active:not(:disabled) {
-  transform: translateY(0.5px);
-  background: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border-color: rgba(255, 255, 255, 0.50);
-  box-shadow:
-    0 4px 16px rgba(0, 0, 0, 0.10),
-    inset 0 1px 2px rgba(0, 0, 0, 0.06),
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.30);
-  transition-duration: 0.1s;
-}
-
-/* Disabled = 玻璃蒙尘 */
-.launcher-cta:disabled {
-  opacity: 0.40;
-  cursor: not-allowed;
-  backdrop-filter: blur(12px) saturate(120%);
-  -webkit-backdrop-filter: blur(12px) saturate(120%);
-  border-color: rgba(255, 255, 255, 0.10);
-  box-shadow: none;
-}
-
-.launcher-cta:disabled::before {
-  filter: none;
-  animation: none;
-}
-
+.launcher-hero .book{width:min(540px,78vw,70vh);--paper:var(--spark-bg);--ink:color-mix(in oklab,var(--spark-primary),var(--spark-text));--wash:var(--spark-primary-container);--ease-paper:cubic-bezier(.2,.8,.23,1)}
+.launcher-brand{font-family:var(--spark-font-logo);font-size:clamp(25px,4.5vw,43px);letter-spacing:.07em;color:var(--spark-text)}
+.launcher-cta{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 36px;background:var(--action-paper);border:1px solid var(--action-edge);color:var(--action-ink);font:inherit;border-radius:8px;transition:transform .22s,filter .22s}
+.launcher-cta:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.launcher-cta:disabled{opacity:.6}
 .launcher-cta__spinner {
   width: 18px;
   height: 18px;
@@ -2335,8 +1943,9 @@ watch(autoEnterNextTime, (nextValue) => {
 }
 
 .launcher-disclaimer__btn--primary {
-  background: var(--spark-primary);
-  color: #ffffff;
+  background: var(--action-paper);
+  border: 1px solid var(--action-edge);
+  color: var(--action-ink);
 }
 
 .launcher-disclaimer__btn--primary:hover {
@@ -2382,7 +1991,7 @@ watch(autoEnterNextTime, (nextValue) => {
 
 /* --- 减少动画 --- */
 @media (prefers-reduced-motion: reduce) {
-  .ambient-arc,
+
   .launcher-cta__spinner {
     animation: none;
   }

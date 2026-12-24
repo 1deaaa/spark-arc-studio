@@ -31,3 +31,8 @@ if (!globalThis.DOMException) {
 config.global.stubs = {
   transition: false,
 };
+
+// jsdom 没有排版引擎。保留选区 API，让编辑器在弹窗关闭后能恢复焦点。
+if (typeof Range!=='undefined' && !Range.prototype.getBoundingClientRect) {
+ Range.prototype.getBoundingClientRect = () => new DOMRect()
+}

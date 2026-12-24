@@ -125,7 +125,7 @@ span { color: var(--spark-text); font: 13px var(--spark-mono); }
 del { color: var(--spark-revision-cut); }
 ins { display: block; font-weight: 600; color: var(--spark-revision-ink); text-decoration: none; }
 .actions { display: flex; gap: 8px; justify-content: flex-end; }
-.submit { background: var(--spark-revision-ink); color: var(--spark-revision-paper); border-radius: 6px; }
+.submit { background: var(--action-paper); color: var(--action-ink); border: 1px solid var(--action-edge); border-radius: 6px; }
 [role=alert] { color: var(--spark-revision-cut); }
 @media (max-width: 720px) {
   .layout { grid-template-columns: minmax(0, 1fr); }

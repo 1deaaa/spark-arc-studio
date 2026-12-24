@@ -40,12 +40,12 @@ describe('移动端全局任务板入口', () => {
       },
     });
 
-    const trigger = wrapper.getComponent({ name: 'Button' });
+    const trigger = wrapper.getComponent({ name: 'UiButton' });
     expect(trigger.props('disabled')).toBe(false);
     trigger.vm.$emit('click', new MouseEvent('click'));
     await nextTick();
 
-    const drawer = wrapper.getComponent({ name: 'Drawer' });
+    const drawer = wrapper.getComponent({ name: 'UiDrawer' });
     expect(drawer.props('show')).toBe(true);
     expect(drawer.attributes('class')).toContain('chat-progress-board-drawer');
     expect(drawer.attributes('placement')).toBe('bottom');
@@ -63,7 +63,7 @@ describe('移动端全局任务板入口', () => {
       'utf-8',
     );
 
-    expect(source).toContain(':global(.chat-progress-board-drawer.n-drawer)');
+    expect(source).toContain(':global(.chat-progress-board-drawer.ui-drawer)');
     expect(source).toContain('width: 100% !important');
     expect(source).toContain('overflow-x: hidden !important');
     expect(panelSource).toContain('grid-template-columns: repeat(auto-fit');

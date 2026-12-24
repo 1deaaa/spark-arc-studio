@@ -1,5 +1,5 @@
 <template>
-  <n-modal
+  <ui-modal
     v-model:show="show"
     :mask-closable="false"
     :close-on-esc="false"
@@ -11,10 +11,10 @@
     style="width: 800px; max-width: 90vw;"
   >
     <div class="tos-content-wrapper">
-      <n-spin :show="loading">
+      <ui-spin :show="loading">
         <div v-if="error" class="error-state">
           <p>{{ t('components.termsModal.loadFailed') }}: {{ error }}</p>
-          <n-button size="small" @click="fetchTos">{{ t('common.retry') }}</n-button>
+          <ui-button size="small" @click="fetchTos">{{ t('common.retry') }}</ui-button>
           <div class="fallback-notice">
             <p>{{ t('components.termsModal.fallbackNotice1') }}</p>
             <p>{{ t('components.termsModal.fallbackNotice2') }}</p>
@@ -23,34 +23,34 @@
         <div v-else class="markdown-container">
           <MarkdownRenderer :content="tosContent" />
         </div>
-      </n-spin>
+      </ui-spin>
     </div>
 
     <template #action>
       <div v-if="mode === 'accept'" class="modal-actions">
-        <n-button @click="handleDecline" :disabled="loading || submitting" type="error" ghost>
+        <ui-button @click="handleDecline" :disabled="loading || submitting" type="error" ghost>
           {{ t('components.termsModal.declineAndExit') }}
-        </n-button>
-        <n-button
+        </ui-button>
+        <ui-button
           type="primary"
           @click="handleAccept"
           :loading="submitting"
           :disabled="loading"
         >
           {{ error ? t('components.termsModal.agreeAndContinue') : t('components.termsModal.readAndAgree') }}
-        </n-button>
+        </ui-button>
       </div>
       <div v-else class="modal-actions">
-        <n-button @click="show = false">{{ t('common.close') }}</n-button>
+        <ui-button @click="show = false">{{ t('common.close') }}</ui-button>
       </div>
     </template>
-  </n-modal>
+  </ui-modal>
 </template>
 
 <script setup lang="ts">
 import { defineAsyncComponent, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NModal, NButton, NSpin, useMessage } from 'naive-ui';
+import { UiModal, UiButton, UiSpin, useMessage } from '@/components/controls';
 import { fetchWithAuth } from '@/services/apiClient';
 import { logout } from '@/services/authService';
 import { useProjectStore } from '@/components/stores/projectStore';

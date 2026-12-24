@@ -12,11 +12,11 @@ vi.mock('@/components/stores/fileStore', () => ({
   useFileStore: () => ({ loadFileTree: mocks.refresh, confirmedTree: { format: 'novel', project: 'demo' } }),
 }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
-vi.mock('naive-ui', () => ({
-  NModal: (props: { show?: boolean }, { slots }: { slots: Slots }) => props.show ? slots.default?.() : null,
-  NCard: (_: unknown, { slots }: { slots: Slots }) => h('div', [slots.default?.(), slots.footer?.()]),
-  NSpace: 'div',
-  NButton: 'button',
+vi.mock('@/components/controls', () => ({
+  UiModal: (props: { show?: boolean }, { slots }: { slots: Slots }) => props.show ? slots.default?.() : null,
+  UiCard: (_: unknown, { slots }: { slots: Slots }) => h('div', [slots.default?.(), slots.footer?.()]),
+  UiSpace: 'div',
+  UiButton: 'button',
 }));
 
 it('重新排列需要重新预览，重复稿件无法确认，切换项目后清空文件', async () => {

@@ -1,5 +1,5 @@
 <template>
-  <n-tooltip trigger="hover">
+  <ui-tooltip trigger="hover">
     <template #trigger>
       <div 
         class="beacon-indicator" 
@@ -37,20 +37,20 @@
       <div v-if="isBeaconOpen && allowedIntents.length > 0" class="intents-list">
         <div class="label">允许的意图:</div>
         <div class="tags">
-          <n-tag v-for="intent in allowedIntents" :key="intent" size="small" :bordered="false" type="primary">
+          <ui-tag v-for="intent in allowedIntents" :key="intent" size="small" :bordered="false" type="primary">
             {{ intent }}
-          </n-tag>
+          </ui-tag>
         </div>
       </div>
       <div class="action-hint">{{ beaconLocked ? '该状态由系统强制保持开启' : '点击切换状态' }}</div>
     </div>
-  </n-tooltip>
+  </ui-tooltip>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useAgentRuntimeStore } from '../stores/agentRuntimeStore';
-import { NTooltip, NTag } from 'naive-ui';
+import { UiTooltip, UiTag } from '@/components/controls';
 
 const props = defineProps({
   agentId: {

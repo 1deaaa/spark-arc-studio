@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
 import SceneReferences from '../SceneReferences.vue';
 
-vi.mock('naive-ui', () => ({ NButton: { template: '<button><slot/></button>' } }));
+vi.mock('@/components/controls', () => ({ UiButton: { template: '<button><slot/></button>' } }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 const query = vi.hoisted(() => vi.fn());
 vi.mock('@/services/sceneReferences', () => ({ sceneReferences: query }));

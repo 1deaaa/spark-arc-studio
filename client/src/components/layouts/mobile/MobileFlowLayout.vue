@@ -3,13 +3,13 @@
     <!-- 顶部固定导航栏 -->
     <header class="flow-header">
       <div class="header-left">
-        <n-dropdown trigger="click" :options="projectSwitchOptions" @select="handleProjectSwitch">
+        <ui-dropdown trigger="click" :options="projectSwitchOptions" @select="handleProjectSwitch">
           <button type="button" class="project-switch-button" :aria-label="t('mobileFlow.header.switchProject')">
-            <n-icon :component="FolderOpen" size="17" />
+            <ui-icon :component="FolderOpen" size="17" />
             <span class="project-switch-name">{{ currentProjectLabel }}</span>
-            <n-icon :component="ChevronDown" size="14" class="project-switch-chevron" />
+            <ui-icon :component="ChevronDown" size="14" class="project-switch-chevron" />
           </button>
-        </n-dropdown>
+        </ui-dropdown>
       </div>
 
       <div class="header-center">
@@ -20,7 +20,7 @@
       </div>
 
       <div class="header-right">
-        <n-button
+        <ui-button
           quaternary
           circle
           size="small"
@@ -29,9 +29,9 @@
           @click="quickPreview"
           :loading="previewing"
         >
-          <template #icon><n-icon :component="Play" /></template>
-        </n-button>
-        <n-button
+          <template #icon><ui-icon :component="Play" /></template>
+        </ui-button>
+        <ui-button
           class="mobile-settings-trigger"
           quaternary
           circle
@@ -40,13 +40,13 @@
           :title="t('mobileFlow.drawer.tabs.settings')"
           @click="openSettings"
         >
-          <template #icon><n-icon :component="Settings" /></template>
-        </n-button>
-        <n-dropdown trigger="click" :options="utilityOptions" @select="handleUtilityAction">
-          <n-button quaternary circle size="small" :aria-label="t('components.headerToolbar.publishTitle')">
-            <template #icon><n-icon :component="MoreHorizontal" /></template>
-          </n-button>
-        </n-dropdown>
+          <template #icon><ui-icon :component="Settings" /></template>
+        </ui-button>
+        <ui-dropdown trigger="click" :options="utilityOptions" @select="handleUtilityAction">
+          <ui-button quaternary circle size="small" :aria-label="t('components.headerToolbar.publishTitle')">
+            <template #icon><ui-icon :component="MoreHorizontal" /></template>
+          </ui-button>
+        </ui-dropdown>
       </div>
       <!-- 整体创作进度：给用户“我在流程的哪里”的全局感知 -->
       <div class="flow-progress" aria-hidden="true">
@@ -138,7 +138,7 @@
         <BlueprintIndex />
         <template #footer>
           <div class="completion-message">
-            <n-icon :component="CircleCheckBig" size="24" color="var(--spark-success)" />
+            <ui-icon :component="CircleCheckBig" size="24" color="var(--spark-success)" />
             <span>{{ t('mobileFlow.cards.completion') }}</span>
           </div>
         </template>
@@ -156,55 +156,56 @@
     <GlobalChatFloat />
     
     <!-- 发布管理抽屉 -->
-    <n-drawer v-model:show="publishDrawerVisible" placement="bottom" height="90%">
-      <n-drawer-content closable>
+    <ui-drawer v-model:show="publishDrawerVisible" placement="bottom" height="90%">
+      <ui-drawer-content closable>
         <template #header>
           <div class="drawer-header">
             <span>{{ t('components.versionManager.title') }}</span>
           </div>
         </template>
         <VersionManager :projectId="projectStore.currentProject || undefined" :content-format="workspaceMode" hide-title />
-      </n-drawer-content>
-    </n-drawer>
+      </ui-drawer-content>
+    </ui-drawer>
 
     <!-- 项目导入文件选择 -->
     <input type="file" ref="importSparkInput" @change="onSparkFileChange" accept=".spark" style="display:none;">
 
     <!-- 设置抽屉 (包含 AI配置、风格、引擎等辅助功能) -->
-    <n-drawer v-model:show="settingsDrawerVisible" placement="bottom" height="90%" class="mobile-settings-drawer">
-      <n-drawer-content closable :native-scrollbar="false">
+    <ui-drawer v-model:show="settingsDrawerVisible" placement="bottom" height="90%" class="mobile-settings-drawer">
+      <ui-drawer-content closable :native-scrollbar="false">
         <template #header>
           <div class="drawer-header">
             <span>{{ t('mobileFlow.drawer.title') }}</span>
           </div>
         </template>
         
-        <n-tabs type="segment" :animated="false" class="mobile-settings-tabs spark-segment-tabs">
-          <n-tab-pane name="settings" :tab="t('mobileFlow.drawer.tabs.settings')">
+        <ui-tabs type="segment" :animated="false" class="mobile-settings-tabs spark-segment-tabs">
+          <ui-tab-pane name="settings" :tab="t('mobileFlow.drawer.tabs.settings')">
             <SettingsMobile />
-          </n-tab-pane>
-          <n-tab-pane name="style" :tab="t('mobileFlow.drawer.tabs.style')">
+          </ui-tab-pane>
+          <ui-tab-pane name="style" :tab="t('mobileFlow.drawer.tabs.style')">
             <StyleMobile />
-          </n-tab-pane>
-          <n-tab-pane name="engine" :tab="t('mobileFlow.drawer.tabs.engine')">
+          </ui-tab-pane>
+          <ui-tab-pane name="engine" :tab="t('mobileFlow.drawer.tabs.engine')">
             <EngineMobile />
-          </n-tab-pane>
-          <n-tab-pane name="dashboard" :tab="t('mobileFlow.drawer.tabs.dashboard')">
+          </ui-tab-pane>
+          <ui-tab-pane name="dashboard" :tab="t('mobileFlow.drawer.tabs.dashboard')">
             <DashboardMobile />
-          </n-tab-pane>
-        </n-tabs>
-      </n-drawer-content>
-    </n-drawer>
+          </ui-tab-pane>
+        </ui-tabs>
+      </ui-drawer-content>
+    </ui-drawer>
 
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, provide, watch, h, nextTick } from 'vue';
-import { NButton, NIcon, NDrawer, NDrawerContent, NTabs, NTabPane, NDropdown, type DropdownOption, useDialog } from 'naive-ui';
+import { UiButton, UiIcon, UiDrawer, UiDrawerContent, UiTabs, UiTabPane, UiDropdown, type DropdownOption, useDialog } from '@/components/controls';
 import { Archive, BookOpen, ChevronDown, CircleCheckBig, CircleHelp, CirclePlus, Clapperboard, FolderOpen, MoreHorizontal, PaintBucket, Play, Settings, Share2, SquarePen, Trash } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 
+import { flowViewportReady } from './flowNavigation';
 import FlowCard from './FlowCard.vue';
 import StepIndicator from './StepIndicator.vue';
 import GlobalChatFloat from '../../chat/GlobalChatFloat.vue';
@@ -245,6 +246,13 @@ const viewStore = useViewStore();
 const sceneStore = useSceneStore();
 const fileStore = useFileStore();
 const { preferred, requestFullscreen, setPreferred } = useFullscreen();
+let pendingFullscreen: Promise<boolean> | undefined;
+provide(flowViewportReady, () => pendingFullscreen);
+
+function enterPreferredFullscreen() {
+  if (!preferred.value || pendingFullscreen || document.fullscreenElement) return;
+  pendingFullscreen = requestFullscreen().finally(() => { pendingFullscreen = undefined; });
+}
 const { t } = useI18n();
 const dialog = useDialog();
 const containerRef = ref(null);
@@ -287,12 +295,12 @@ const utilityOptions = computed<DropdownOption[]>(() => [
   {
     label: t('components.headerToolbar.publishTitle'),
     key: 'publish',
-    icon: () => h(NIcon, null, { default: () => h(Share2) }),
+    icon: () => h(UiIcon, null, { default: () => h(Share2) }),
   },
   {
     label: t('onboarding.common.replayPageGuide'),
     key: 'tutorial',
-    icon: () => h(NIcon, null, { default: () => h(CircleHelp) }),
+    icon: () => h(UiIcon, null, { default: () => h(CircleHelp) }),
   },
 ]);
 
@@ -347,14 +355,14 @@ const projectSwitchOptions = computed<DropdownOption[]>(() => {
     icon: () => renderProjectModeIcon(projectStore.projectMode(p)),
   }));
   items.push({ type: 'divider', key: 'd1' });
-  items.push({ label: t('components.projectSelector.newProject'), key: 'create', icon: () => h(NIcon, null, { default: () => h(CirclePlus) }) });
+  items.push({ label: t('components.projectSelector.newProject'), key: 'create', icon: () => h(UiIcon, null, { default: () => h(CirclePlus) }) });
   if (projectStore.currentProject) {
-    items.push({ label: t('components.projectSelector.renameCurrentProject'), key: 'rename', icon: () => h(NIcon, null, { default: () => h(SquarePen) }) });
-    items.push({ label: t('components.projectSelector.deleteCurrentProject'), key: 'delete', icon: () => h(NIcon, null, { default: () => h(Trash) }) });
+    items.push({ label: t('components.projectSelector.renameCurrentProject'), key: 'rename', icon: () => h(UiIcon, null, { default: () => h(SquarePen) }) });
+    items.push({ label: t('components.projectSelector.deleteCurrentProject'), key: 'delete', icon: () => h(UiIcon, null, { default: () => h(Trash) }) });
   }
   items.push({ type: 'divider', key: 'd2' });
-  items.push({ label: t('components.headerToolbar.exportProject'), key: 'export_project', icon: () => h(NIcon, null, { default: () => h(Archive) }) });
-  items.push({ label: t('components.headerToolbar.importProject'), key: 'import_project', icon: () => h(NIcon, null, { default: () => h(PaintBucket) }) });
+  items.push({ label: t('components.headerToolbar.exportProject'), key: 'export_project', icon: () => h(UiIcon, null, { default: () => h(Archive) }) });
+  items.push({ label: t('components.headerToolbar.importProject'), key: 'import_project', icon: () => h(UiIcon, null, { default: () => h(PaintBucket) }) });
   return items;
 });
 
@@ -365,7 +373,7 @@ function getProjectModeIcon(mode: string | undefined) {
 function renderProjectModeIcon(mode: string | undefined) {
   const normalized = mode === 'novel' ? 'novel' : 'script';
   return h(
-    NIcon,
+    UiIcon,
     {
       class: ['mobile-project-mode-icon', `is-${normalized}`],
       size: 16,
@@ -569,11 +577,7 @@ function setupObserver() {
   });
 }
 
-// 首次进入移动端时触发统一引导（等待登录后检查完成）
-const { triggerIfFirst, replayPage } = useOnboarding();
-const onPostLoginReady = () => {
-  nextTick(() => triggerIfFirst('mobile-workspace'));
-};
+const {replayPage}=useOnboarding();
 
 // 监听子页面发出的沉浸模式信号（创作页进入/退出场景详情）
 const onImmersiveChange = (active: unknown) => {
@@ -588,10 +592,10 @@ onMounted(() => {
     projectStore.loadProjects();
   }
 
-  bus.on('post-login-ready', onPostLoginReady);
+
   bus.on('mobile-flow-immersive', onImmersiveChange);
-  // 如果 App.vue 已经发过 post-login-ready（竞态：子组件晚于 App mount），直接触发
-  if ((bus as any).postLoginReadySent) onPostLoginReady();
+
+
 
   try {
     const stored = localStorage.getItem('spark_fullscreen');
@@ -601,19 +605,18 @@ onMounted(() => {
   } catch {}
 
   if (preferred.value && !document.fullscreenElement) {
-    const tryOnce = () => {
-      requestFullscreen();
-    };
-    window.addEventListener('touchstart', tryOnce, { once: true, passive: true });
-    window.addEventListener('click', tryOnce, { once: true });
+    window.addEventListener('touchstart', enterPreferredFullscreen, { once: true, passive: true, capture: true });
+    window.addEventListener('click', enterPreferredFullscreen, { once: true, capture: true });
   }
 });
 
 onUnmounted(() => {
+  window.removeEventListener('touchstart', enterPreferredFullscreen, true);
+  window.removeEventListener('click', enterPreferredFullscreen, true);
   if (observer) {
     observer.disconnect();
   }
-  bus.off('post-login-ready', onPostLoginReady);
+
   bus.off('mobile-flow-immersive', onImmersiveChange);
 });
 </script>
@@ -676,7 +679,7 @@ onUnmounted(() => {
   min-width: 120px;
 }
 
-.header-right :deep(.n-button) {
+.header-right :deep(.ui-button) {
   width: 40px;
   min-width: 40px;
   min-height: 40px;
@@ -821,46 +824,46 @@ onUnmounted(() => {
   font-weight: 600;
 }
 
-:deep(.n-drawer) {
+:deep(.ui-drawer) {
   border-radius: 16px 16px 0 0;
 }
 
-:deep(.n-drawer-header) {
+:deep(.ui-drawer-header) {
   padding: 14px 12px !important;
   border-bottom: 1px solid var(--spark-border);
 }
 
 /* 抽屉内容区：收窄横向留白，保留少量边距维持美观 */
-:deep(.n-drawer-body-content-wrapper) {
+:deep(.ui-drawer-body-content-wrapper) {
   padding: 0 8px !important;
 }
 
-.mobile-settings-drawer :deep(.n-drawer-body) {
+.mobile-settings-drawer :deep(.ui-drawer-body) {
   min-height: 0;
 }
 
-.mobile-settings-drawer :deep(.n-drawer-body-content-wrapper) {
+.mobile-settings-drawer :deep(.ui-drawer-body-content-wrapper) {
   height: 100%;
   min-height: 0;
   overflow: hidden;
 }
 
-:deep(.n-tabs-nav) {
+:deep(.ui-tabs-nav) {
   padding: 0 4px;
 }
 
 /* 移动端移除选项卡滑动指示条阴影特效 */
-:deep(.n-tabs-bar) {
+:deep(.ui-tabs-bar) {
   box-shadow: none !important;
 }
 
 /* 标签页之间保持紧凑，避免标签左右过度留白 */
-:deep(.n-tabs .n-tabs-tab) {
+:deep(.ui-tabs .ui-tabs-tab) {
   padding-left: 10px;
   padding-right: 10px;
 }
 
-:deep(.n-tab-pane) {
+:deep(.ui-tab-pane) {
   padding: 12px 0;
   padding-bottom: 100px;
 }
@@ -872,19 +875,19 @@ onUnmounted(() => {
   flex-direction: column;
 }
 
-.mobile-settings-tabs :deep(.n-tabs-nav) {
+.mobile-settings-tabs :deep(.ui-tabs-nav) {
   flex: 0 0 auto;
   padding: 8px 0 6px;
 }
 
-.mobile-settings-tabs :deep(.n-tabs-pane-wrapper) {
+.mobile-settings-tabs :deep(.ui-tabs-pane-wrapper) {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
 
-.mobile-settings-tabs :deep(.n-tab-pane) {
+.mobile-settings-tabs :deep(.ui-tab-pane) {
   padding: 8px 0 calc(84px + var(--sab, 0px));
 }
 </style>

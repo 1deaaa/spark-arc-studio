@@ -1,19 +1,19 @@
 <template>
   <section class="character-atlas">
-    <header class="atlas-toolbar">
+    <header v-if="characters.length" class="atlas-toolbar">
       <div class="atlas-search">
-        <n-input
+        <ui-input
           v-model:value="searchQuery"
           clearable
           size="small"
           :placeholder="t('views.characters.searchPlaceholder')"
         >
-          <template #prefix><n-icon :component="Search" /></template>
-        </n-input>
-        <n-checkbox v-model:checked="groupByFaction" size="small">
+          <template #prefix><ui-icon :component="Search" /></template>
+        </ui-input>
+        <ui-checkbox v-model:checked="groupByFaction" size="small">
           {{ t('views.characters.groupByFaction') }}
-        </n-checkbox>
-        <n-select
+        </ui-checkbox>
+        <ui-select
           v-if="groupByFaction"
           v-model:value="activeGroup"
           size="small"
@@ -21,11 +21,11 @@
           :placeholder="t('views.characters.allFactions')"
         />
         <div class="graph-state" :class="graphStateClass">
-          <n-icon :component="Network" />
+          <ui-icon :component="Network" />
           <span>{{ graphStatusLabel }}</span>
-          <n-tooltip trigger="hover">
+          <ui-tooltip trigger="hover">
             <template #trigger>
-              <n-button
+              <ui-button
                 quaternary
                 circle
                 size="tiny"
@@ -33,22 +33,22 @@
                 :aria-label="graphSyncLabel"
                 @click="emit('refresh-graph')"
               >
-                <template #icon><n-icon :component="RefreshCw" /></template>
-              </n-button>
+                <template #icon><ui-icon :component="RefreshCw" /></template>
+              </ui-button>
             </template>
             {{ graphSyncLabel }}
-          </n-tooltip>
+          </ui-tooltip>
         </div>
       </div>
 
       <div class="atlas-actions">
-        <n-button type="primary" size="small" @click="openCreateModal">
-          <template #icon><n-icon :component="Plus" /></template>
+        <ui-button type="primary" size="small" @click="openCreateModal">
+          <template #icon><ui-icon :component="Plus" /></template>
           {{ t('views.characters.addCharacter') }}
-        </n-button>
-        <n-tooltip trigger="hover">
+        </ui-button>
+        <ui-tooltip trigger="hover">
           <template #trigger>
-            <n-button
+            <ui-button
               size="small"
               :type="relationMode ? 'primary' : 'default'"
               :secondary="relationMode"
@@ -56,46 +56,46 @@
               :aria-pressed="relationMode"
               @click="toggleRelationMode"
             >
-              <template #icon><n-icon :component="Link2" /></template>
+              <template #icon><ui-icon :component="Link2" /></template>
               {{ t('views.characters.connectRelation') }}
-            </n-button>
+            </ui-button>
           </template>
           {{ t('views.characters.connectRelationHint') }}
-        </n-tooltip>
-        <n-tooltip trigger="hover">
+        </ui-tooltip>
+        <ui-tooltip trigger="hover">
           <template #trigger>
-            <n-button quaternary circle size="small" @click="changeZoom(-0.1)">
-              <template #icon><n-icon :component="ZoomOut" /></template>
-            </n-button>
+            <ui-button quaternary circle size="small" @click="changeZoom(-0.1)">
+              <template #icon><ui-icon :component="ZoomOut" /></template>
+            </ui-button>
           </template>
           {{ t('views.characters.zoomOut') }}
-        </n-tooltip>
+        </ui-tooltip>
         <span class="zoom-value">{{ Math.round(zoom * 100) }}%</span>
-        <n-tooltip trigger="hover">
+        <ui-tooltip trigger="hover">
           <template #trigger>
-            <n-button quaternary circle size="small" @click="changeZoom(0.1)">
-              <template #icon><n-icon :component="ZoomIn" /></template>
-            </n-button>
+            <ui-button quaternary circle size="small" @click="changeZoom(0.1)">
+              <template #icon><ui-icon :component="ZoomIn" /></template>
+            </ui-button>
           </template>
           {{ t('views.characters.zoomIn') }}
-        </n-tooltip>
-        <n-tooltip trigger="hover">
+        </ui-tooltip>
+        <ui-tooltip trigger="hover">
           <template #trigger>
-            <n-button quaternary circle size="small" @click="resetViewport">
-              <template #icon><n-icon :component="Maximize2" /></template>
-            </n-button>
+            <ui-button quaternary circle size="small" @click="resetViewport">
+              <template #icon><ui-icon :component="Maximize2" /></template>
+            </ui-button>
           </template>
           {{ t('views.characters.fitView') }}
-        </n-tooltip>
+        </ui-tooltip>
       </div>
     </header>
 
     <div
       ref="viewportRef"
       class="atlas-viewport"
-      :class="{ 'is-panning': isPanning }"
-      @wheel.prevent="onWheel"
-      @pointerdown="startPan"
+      :class="{ 'is-panning': isPanning, fresh: !characters.length }"
+      @wheel="characters.length && onWheel($event)"
+      @pointerdown="characters.length && startPan($event)"
       @pointermove="movePan"
       @pointerup="stopPan"
       @pointercancel="stopPan"
@@ -103,7 +103,7 @@
     >
       <div v-if="relationMode" class="relation-mode-banner">
         <span>{{ relationSourceId ? t('views.characters.relationChooseTarget') : t('views.characters.relationChooseSource') }}</span>
-        <n-button quaternary size="tiny" @click="cancelRelationMode">{{ t('common.cancel') }}</n-button>
+        <ui-button quaternary size="tiny" @click="cancelRelationMode">{{ t('common.cancel') }}</ui-button>
       </div>
       <div v-if="characters.length" class="atlas-canvas" :style="canvasTransformStyle">
         <svg class="relation-layer" :width="layout.width" :height="layout.height">
@@ -170,21 +170,23 @@
           </span>
           <span class="node-copy">
             <strong>{{ node.name }}</strong>
-            <span>{{ node.role }}</span>
-            <small>{{ node.summary }}</small>
+            <span v-if="node.role!==t('views.characters.roleUnknown')">{{ node.role }}</span>
+            <small v-if="node.summary!==node.name&&node.summary!=='# '+node.name">{{ node.summary }}</small>
           </span>
-          <n-icon class="node-open" :component="ChevronRight" />
+          <ui-icon class="node-open" :component="ChevronRight" />
         </button>
       </div>
 
       <div v-else class="atlas-empty">
-        <div class="empty-mark"><n-icon :component="UsersRound" /></div>
-        <strong>{{ t('views.characters.emptyTitle') }}</strong>
-        <span>{{ t('views.characters.emptyDescription') }}</span>
-        <n-button type="primary" @click="openCreateModal">
-          <template #icon><n-icon :component="Plus" /></template>
+        <FolioHeading scene="characters" :title="t('paper.charactersTitle')" :hint="t('paper.charactersHint')" />
+        <ui-button type="primary" @click="openCreateModal">
+          <template #icon><ui-icon :component="Plus" /></template>
           {{ t('views.characters.addCharacter') }}
-        </n-button>
+        </ui-button>
+        <ui-button secondary :loading="graphLoading" @click="emit('refresh-graph')">
+          <Network :size="16" /> {{ graphSyncLabel }}
+        </ui-button>
+        <p v-if="graph?.enabled" class="atlas-empty-status">{{ graphStatusLabel }}</p>
       </div>
 
       <div v-if="characters.length" class="atlas-legend">
@@ -194,7 +196,7 @@
       </div>
     </div>
 
-    <n-modal v-model:show="profileVisible" preset="card" class="profile-modal" :bordered="false">
+    <ui-modal v-model:show="profileVisible" preset="card" class="profile-modal" :bordered="false">
       <template #header>
         <div class="profile-title">
           <span class="profile-avatar">{{ draftName.trim().slice(0, 1) || '?' }}</span>
@@ -207,11 +209,11 @@
       <div class="profile-form">
         <label>
           <span>{{ t('views.characters.nameLabel') }}</span>
-          <n-input v-model:value="draftName" :placeholder="t('views.characters.namePlaceholder')" />
+          <ui-input v-model:value="draftName" :placeholder="t('views.characters.namePlaceholder')" />
         </label>
         <label>
           <span>{{ t('views.characters.profileLabel') }}</span>
-          <n-input
+          <ui-input
             v-model:value="draftContent"
             type="textarea"
             :autosize="{ minRows: 12, maxRows: 18 }"
@@ -222,91 +224,92 @@
       <template #footer>
         <div class="profile-footer">
           <div>
-            <n-popconfirm
+            <ui-popconfirm
               v-if="activeCharacter"
               :positive-text="t('common.delete')"
               :negative-text="t('common.cancel')"
               @positive-click="confirmDelete"
             >
               <template #trigger>
-                <n-button type="error" quaternary>
-                  <template #icon><n-icon :component="Trash2" /></template>
+                <ui-button type="error" quaternary>
+                  <template #icon><ui-icon :component="Trash2" /></template>
                   {{ t('common.delete') }}
-                </n-button>
+                </ui-button>
               </template>
               {{ t('views.characters.deleteConfirm', { name: draftName }) }}
-            </n-popconfirm>
-            <n-button v-if="isScriptMode && activeCharacter" quaternary @click="openSprite">
-              <template #icon><n-icon :component="ImagePlus" /></template>
+            </ui-popconfirm>
+            <ui-button v-if="isScriptMode && activeCharacter" quaternary @click="openSprite">
+              <template #icon><ui-icon :component="ImagePlus" /></template>
               {{ t('views.characters.sprite') }}
-            </n-button>
+            </ui-button>
           </div>
           <div>
-            <n-button @click="profileVisible = false">{{ t('common.cancel') }}</n-button>
-            <n-button
+            <ui-button @click="profileVisible = false">{{ t('common.cancel') }}</ui-button>
+            <ui-button
               type="primary"
               :loading="!activeCharacter && creatingCharacter"
               :disabled="!draftName.trim()"
               @click="submitProfile"
             >
               {{ activeCharacter ? t('views.common.save') : t('views.characters.create') }}
-            </n-button>
+            </ui-button>
           </div>
         </div>
       </template>
-    </n-modal>
+    </ui-modal>
 
-    <n-modal v-model:show="relationModalVisible" preset="card" class="relation-modal" :bordered="false">
+    <ui-modal v-model:show="relationModalVisible" preset="card" class="relation-modal" :bordered="false">
       <template #header>{{ relationEditing ? t('views.characters.editRelation') : t('views.characters.createRelation') }}</template>
       <div class="relation-form">
         <div class="relation-endpoints">
           <label>
             <span>{{ t('views.characters.relationFrom') }}</span>
-            <n-select v-model:value="relationSourceId" :options="characterOptions" :disabled="Boolean(relationEditing)" />
+            <ui-select v-model:value="relationSourceId" :options="characterOptions" :disabled="Boolean(relationEditing)" />
           </label>
           <span class="relation-arrow">→</span>
           <label>
             <span>{{ t('views.characters.relationTo') }}</span>
-            <n-select v-model:value="relationTargetId" :options="characterOptions" :disabled="Boolean(relationEditing)" />
+            <ui-select v-model:value="relationTargetId" :options="characterOptions" :disabled="Boolean(relationEditing)" />
           </label>
         </div>
         <label>
           <span>{{ t('views.characters.relationName') }}</span>
-          <n-input v-model:value="relationName" :placeholder="t('views.characters.relationNamePlaceholder')" />
+          <ui-input v-model:value="relationName" :placeholder="t('views.characters.relationNamePlaceholder')" />
         </label>
         <label>
           <span>{{ t('views.characters.relationNote') }}</span>
-          <n-input v-model:value="relationNote" type="textarea" :autosize="{ minRows: 3, maxRows: 6 }" :placeholder="t('views.characters.relationNotePlaceholder')" />
+          <ui-input v-model:value="relationNote" type="textarea" :autosize="{ minRows: 3, maxRows: 6 }" :placeholder="t('views.characters.relationNotePlaceholder')" />
         </label>
       </div>
       <template #footer>
         <div class="relation-footer">
-          <n-popconfirm v-if="relationEditing" :positive-text="t('common.delete')" :negative-text="t('common.cancel')" @positive-click="removeEditingRelation">
+          <ui-popconfirm v-if="relationEditing" :positive-text="t('common.delete')" :negative-text="t('common.cancel')" @positive-click="removeEditingRelation">
             <template #trigger>
-              <n-button type="error" quaternary>
-                <template #icon><n-icon :component="Trash2" /></template>
+              <ui-button type="error" quaternary>
+                <template #icon><ui-icon :component="Trash2" /></template>
                 {{ t('common.delete') }}
-              </n-button>
+              </ui-button>
             </template>
             {{ t('views.characters.deleteRelationConfirm') }}
-          </n-popconfirm>
+          </ui-popconfirm>
           <div class="relation-footer-actions">
-            <n-button @click="relationModalVisible = false">{{ t('common.cancel') }}</n-button>
-            <n-button type="primary" :loading="relationSaving" :disabled="!relationSourceId || !relationTargetId || relationSourceId === relationTargetId || !relationName.trim()" @click="submitRelation">
+            <ui-button @click="relationModalVisible = false">{{ t('common.cancel') }}</ui-button>
+            <ui-button type="primary" :loading="relationSaving" :disabled="!relationSourceId || !relationTargetId || relationSourceId === relationTargetId || !relationName.trim()" @click="submitRelation">
               {{ t('views.common.save') }}
-            </n-button>
+            </ui-button>
           </div>
         </div>
       </template>
-    </n-modal>
+    </ui-modal>
   </section>
 </template>
 
 <script setup lang="ts">
+import FolioHeading from '@/components/share/FolioHeading.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NCheckbox, NIcon, NInput, NModal, NPopconfirm, NSelect, NTooltip } from 'naive-ui';
-import { ChevronRight, ImagePlus, Link2, Maximize2, Network, Plus, RefreshCw, Search, Trash2, UsersRound, ZoomIn, ZoomOut } from '@lucide/vue';
+import { UiButton, UiCheckbox, UiIcon, UiInput, UiModal, UiPopconfirm, UiSelect, UiTooltip } from '@/components/controls';
+import { ChevronRight, ImagePlus, Link2, Maximize2, Network, Plus, RefreshCw, Search, Trash2, ZoomIn, ZoomOut } from '@lucide/vue';
 import type { StoryCharacterDetail } from '@/services/aiContracts';
 import type { GraphRAGCharacterGraph } from '@/services/graphragService';
 import type { CharacterRelation } from '@/services/storyService';
@@ -780,6 +783,7 @@ async function fitViewport() {
 }
 
 function onWheel(event: WheelEvent) {
+  event.preventDefault();
   changeZoom(event.deltaY > 0 ? -0.08 : 0.08);
 }
 
@@ -1038,9 +1042,9 @@ onBeforeUnmount(() => viewportResizeObserver?.disconnect());
 .atlas-search, .atlas-actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .atlas-search { flex: 1 1 auto; overflow: hidden; }
 .atlas-actions { flex: 0 0 auto; margin-left: auto; }
-.atlas-search :deep(.n-input) { flex: 0 1 240px; min-width: 150px; }
-.atlas-search :deep(.n-checkbox) { flex: 0 0 auto; white-space: nowrap; }
-.atlas-search :deep(.n-select) { flex: 0 0 132px; width: 132px; }
+.atlas-search :deep(.ui-input) { flex: 0 1 240px; min-width: 150px; }
+.atlas-search :deep(.ui-checkbox) { flex: 0 0 auto; white-space: nowrap; }
+.atlas-search :deep(.ui-select) { flex: 0 0 132px; width: 132px; }
 .graph-state { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 9px; border: 1px solid var(--spark-border); border-radius: 6px; color: var(--spark-text-muted); background: var(--spark-bg); font-size: 11px; white-space: nowrap; }
 .graph-state.is-ready { border-color: color-mix(in srgb, var(--spark-success), transparent 55%); color: var(--spark-success); }
 .graph-state.is-building, .graph-state.is-loading { border-color: color-mix(in srgb, var(--spark-primary), transparent 55%); color: var(--spark-primary); }
@@ -1068,21 +1072,22 @@ onBeforeUnmount(() => viewportResizeObserver?.disconnect());
 .relation-edge.manual.active .relation-stroke { stroke-width: 7; }
 .relation-edge.selected .relation-stroke { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--spark-primary), transparent 38%)); }
 .relation-edge.dimmed { opacity: .1; }
-.character-node { position: absolute; z-index: 2; width: 274px; height: 104px; display: grid; grid-template-columns: 42px minmax(0, 1fr) 18px; align-items: center; gap: 10px; padding: 12px; overflow: hidden; border: 1px solid var(--spark-border); border-left: 3px solid var(--node-color); border-radius: 6px; color: var(--spark-text); background: color-mix(in srgb, var(--spark-panel-bg), var(--spark-bg) 16%); box-shadow: var(--spark-shadow-sm); text-align: left; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; transition: border-color 160ms ease, box-shadow 160ms ease, opacity 160ms ease, transform 160ms ease; }
-.character-node.is-dragging { cursor: grabbing; transition: none; }
-.character-node:hover, .character-node.selected { border-color: var(--node-color); box-shadow: 0 8px 24px color-mix(in srgb, var(--node-color), transparent 82%); transform: translateY(-2px); }
-.character-node.dimmed { opacity: .2; }
-.node-avatar, .profile-avatar { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid color-mix(in srgb, var(--node-color, var(--spark-primary)), transparent 46%); border-radius: 50%; color: var(--node-color, var(--spark-primary)); background: color-mix(in srgb, var(--node-color, var(--spark-primary)), transparent 88%); font-size: 18px; font-weight: 800; }
-.node-copy { min-width: 0; display: grid; gap: 3px; }
-.node-copy strong, .node-copy span, .node-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.node-copy strong { font-size: 14px; }
-.node-copy span { color: var(--node-color); font-size: 12px; }
-.node-copy small { color: var(--spark-text-muted); font-size: 11px; }
-.node-open { color: var(--spark-text-muted); }
-.atlas-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--spark-text-muted); text-align: center; }
-.atlas-empty strong { color: var(--spark-text); font-size: var(--spark-fs-lg); }
-.atlas-empty span { max-width: 360px; margin-bottom: 6px; }
-.empty-mark { display: grid; place-items: center; width: 56px; height: 56px; border: 1px solid var(--spark-border); border-radius: 50%; color: var(--spark-primary); background: var(--spark-primary-container); font-size: 25px; }
+.character-node{position:absolute;isolation:isolate;z-index:2;display:grid;grid-template-columns:51px minmax(0,1fr) 16px;gap:13px;align-items:center;width:274px;height:104px;padding:12px 14px;text-align:left;cursor:grab;touch-action:none;user-select:none;overflow:hidden;border-radius:3px 10px 8px 3px;background:linear-gradient(115deg,color-mix(in oklab,var(--node-color) 9%,var(--paper)),var(--paper) 64%);border:1px solid var(--rule);transition:border-color .21s,transform .3s var(--ease-paper)}
+.character-node:before{content:'';position:absolute;inset:0;z-index:-1;background:url('@/assets/fibres.svg');opacity:.08}
+.character-node.is-dragging{cursor:grabbing;transition:none}
+.character-node:is(:hover,.selected){border-color:var(--node-color);transform:translateY(-2px)}
+.character-node.dimmed{opacity:.26}
+.node-avatar,.profile-avatar{display:grid;place-items:center;position:relative;width:48px;height:54px;rotate:-5deg;font-size:24px;color:var(--ink);transition:rotate .35s var(--ease-paper)}
+.node-avatar:before,.profile-avatar:before{content:'';position:absolute;inset:0;z-index:-1;mask:radial-gradient(ellipse,#000 47%,transparent 71%);background:radial-gradient(ellipse,color-mix(in oklab,var(--node-color,var(--spark-primary)) 36%,var(--paper)),var(--paper))}
+.node-avatar:after{content:'';position:absolute;inset:2px;border:1px solid var(--node-color);border-radius:46% 52% 46% 55%;opacity:.45}
+.character-node:hover .node-avatar{rotate:3deg}
+.node-copy{min-width:0;display:grid;gap:4px}.node-copy>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node-copy strong{color:var(--ink);font-size:18px;font-weight:400}
+.node-copy span,.node-copy small{font-size:13px;color:var(--spark-text-muted)}.node-open{color:var(--spark-primary)}
+
+.atlas-viewport.fresh { background-image:none; touch-action:auto; cursor:auto; overflow:auto; }
+.atlas-empty-status { color:var(--spark-text-muted); margin-top:12px; }
+.atlas-empty { width:min(90%,800px); margin:clamp(20px,10vh,110px) auto; animation:paper-in .3s var(--ease-paper); }
 .atlas-legend { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 14px; padding: 7px 10px; border: 1px solid var(--spark-border); border-radius: 6px; color: var(--spark-text-muted); background: color-mix(in srgb, var(--spark-panel-bg), transparent 8%); box-shadow: var(--spark-shadow-sm); font-size: 11px; pointer-events: none; }
 .atlas-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend-line { width: 20px; border-top: 2px solid var(--spark-text-muted); }
@@ -1097,8 +1102,8 @@ onBeforeUnmount(() => viewportResizeObserver?.disconnect());
 .profile-form label > span { font-size: var(--spark-fs-sm); }
 .profile-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .profile-footer > div { display: flex; justify-content: flex-end; gap: 8px; }
-:global(.profile-modal.n-card) { width: min(720px, calc(100vw - 28px)); border-radius: 8px; }
-.relation-modal :global(.n-card__content) { padding-top: 4px; }
+:global(.profile-modal.ui-card) { width: min(720px, calc(100vw - 28px)); border-radius: 8px; }
+.relation-modal :global(.ui-card-content) { padding-top: 4px; }
 .relation-form { display: grid; gap: 16px; }
 .relation-form label { display: grid; gap: 7px; color: var(--spark-text); font-weight: 600; }
 .relation-form label > span { font-size: var(--spark-fs-sm); }
@@ -1106,7 +1111,7 @@ onBeforeUnmount(() => viewportResizeObserver?.disconnect());
 .relation-arrow { padding-bottom: 8px; color: var(--spark-primary); font-size: 20px; font-weight: 700; }
 .relation-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .relation-footer-actions { display: flex; gap: 8px; }
-:global(.relation-modal.n-card) { width: min(560px, calc(100vw - 28px)); border-radius: 8px; }
+:global(.relation-modal.ui-card) { width: min(560px, calc(100vw - 28px)); border-radius: 8px; }
 @media (max-width: 900px) {
   .graph-state > span { display: none; }
   .graph-state { padding-left: 7px; }
@@ -1114,7 +1119,7 @@ onBeforeUnmount(() => viewportResizeObserver?.disconnect());
 @media (max-width: 760px) {
   .atlas-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; padding: 6px 8px; }
   .atlas-search { grid-column: 1 / -1; width: 100%; }
-  .atlas-search :deep(.n-input) { flex: 1 1 auto; width: auto; }
+  .atlas-search :deep(.ui-input) { flex: 1 1 auto; width: auto; }
   .atlas-actions { grid-column: 1 / -1; justify-content: flex-end; margin-left: 0; }
   .profile-footer { align-items: stretch; flex-direction: column-reverse; }
   .profile-footer > div { justify-content: flex-end; }

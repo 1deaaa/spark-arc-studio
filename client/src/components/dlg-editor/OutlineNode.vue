@@ -7,7 +7,7 @@
     <div class="node-card" @click="toggleExpand">
       <!-- 展开/折叠指示器 -->
       <div class="expand-toggle" v-if="hasChildren">
-        <n-icon :component="isExpanded ? ChevronDown : ChevronRight" />
+        <ui-icon :component="isExpanded ? ChevronDown : ChevronRight" />
       </div>
       <div class="expand-placeholder" v-else></div>
       
@@ -19,7 +19,7 @@
       <!-- 节点内容 -->
       <div class="node-main" @click.stop>
         <div class="node-header">
-          <n-input 
+          <ui-input
             v-if="isEditing"
             v-model:value="editingNode.title"
             size="small"
@@ -44,10 +44,10 @@
           <div class="mapped-beats" v-if="node.mapped_beats?.length">
             <SparkTag v-for="bId in node.mapped_beats" :key="bId" size="tiny" type="info" :ghost="true">{{ t('components.outlineNode.linkedBeatItem', { id: bId }) }}</SparkTag>
           </div>
-          <n-ellipsis :line-clamp="2">{{ node.description }}</n-ellipsis>
+          <ui-ellipsis :line-clamp="2">{{ node.description }}</ui-ellipsis>
         </div>
         
-        <n-input 
+        <ui-input
           v-if="isEditing"
           v-model:value="editingNode.description"
           type="textarea"
@@ -58,29 +58,29 @@
         
         <!-- 扩展编辑字段 -->
         <div v-if="isEditing" class="edit-extras">
-          <n-form-item v-if="node.type === 'chapter'" :label="groupNumberLabel" label-placement="left" size="small">
-            <n-input-number v-model:value="editingNode.chapter" :min="1" size="small" :placeholder="groupNumberPlaceholder"/>
-          </n-form-item>
-          <n-form-item :label="t('components.outlineNode.linkedBeats')" label-placement="left" size="small" v-if="node.type === 'chapter'">
-            <n-dynamic-tags v-model:value="editingMappedBeats" />
-          </n-form-item>
-          <n-form-item :label="t('components.outlineNode.emotionalTarget')" label-placement="left" size="small">
-            <n-input v-model:value="editingNode.emotional_target" :placeholder="t('components.outlineNode.emotionalTargetPlaceholder')" />
-          </n-form-item>
-          <n-form-item :label="t('components.outlineNode.mood')" label-placement="left" size="small">
-            <n-input v-model:value="editingNode.mood" :placeholder="t('components.outlineNode.moodPlaceholder')" />
-          </n-form-item>
-          <n-form-item :label="t('components.outlineNode.tension')" label-placement="left" size="small">
+          <ui-form-item v-if="node.type === 'chapter'" :label="groupNumberLabel" label-placement="left" size="small">
+            <ui-input-number v-model:value="editingNode.chapter" :min="1" size="small" :placeholder="groupNumberPlaceholder"/>
+          </ui-form-item>
+          <ui-form-item :label="t('components.outlineNode.linkedBeats')" label-placement="left" size="small" v-if="node.type === 'chapter'">
+            <ui-dynamic-tags v-model:value="editingMappedBeats" />
+          </ui-form-item>
+          <ui-form-item :label="t('components.outlineNode.emotionalTarget')" label-placement="left" size="small">
+            <ui-input v-model:value="editingNode.emotional_target" :placeholder="t('components.outlineNode.emotionalTargetPlaceholder')" />
+          </ui-form-item>
+          <ui-form-item :label="t('components.outlineNode.mood')" label-placement="left" size="small">
+            <ui-input v-model:value="editingNode.mood" :placeholder="t('components.outlineNode.moodPlaceholder')" />
+          </ui-form-item>
+          <ui-form-item :label="t('components.outlineNode.tension')" label-placement="left" size="small">
               <SparkSegment
               :model-value="editingNode.tension ?? ''"
               :options="[{value:'Low',label:t('components.outlineNode.tensionLow')},{value:'Medium',label:t('components.outlineNode.tensionMedium')},{value:'High',label:t('components.outlineNode.tensionHigh')},{value:'Explosive',label:t('components.outlineNode.tensionExplosive')}]"
               size="small"
               @update:model-value="v => editingNode.tension = v as OutlineTension"
             />
-          </n-form-item>
-          <n-form-item v-if="node.type === 'scene'" :label="t('components.outlineNode.characters')" label-placement="left" size="small">
-            <n-dynamic-tags v-model:value="editingNode.characters" />
-          </n-form-item>
+          </ui-form-item>
+          <ui-form-item v-if="node.type === 'scene'" :label="t('components.outlineNode.characters')" label-placement="left" size="small">
+            <ui-dynamic-tags v-model:value="editingNode.characters" />
+          </ui-form-item>
         </div>
         
         <!-- 标签展示 -->
@@ -93,22 +93,22 @@
       <!-- 操作按钮 -->
       <div class="node-actions" @click.stop>
         <template v-if="isEditing">
-          <n-button size="tiny" type="primary" @click="saveEdit">
-            <n-icon :component="Check" />
-          </n-button>
-          <n-button size="tiny" @click="cancelEdit">
-            <n-icon :component="X" />
-          </n-button>
+          <ui-button size="tiny" type="primary" :aria-label="t('common.confirm')" @click="saveEdit">
+            <ui-icon :component="Check" />
+          </ui-button>
+          <ui-button size="tiny" :aria-label="t('common.cancel')" @click="cancelEdit">
+            <ui-icon :component="X" />
+          </ui-button>
         </template>
         <template v-else>
-          <n-button size="tiny" quaternary @click="startEdit">
-            <n-icon :component="SquarePen" />
-          </n-button>
-          <n-dropdown :options="actionOptions" @select="handleAction" trigger="click">
-            <n-button size="tiny" quaternary>
-              <n-icon :component="EllipsisVertical" />
-            </n-button>
-          </n-dropdown>
+          <ui-button size="tiny" quaternary :aria-label="t('common.edit')" @click="startEdit">
+            <ui-icon :component="SquarePen" />
+          </ui-button>
+          <ui-dropdown :options="actionOptions" @select="handleAction" trigger="click">
+            <ui-button size="tiny" quaternary :aria-label="t('paper.more')">
+              <ui-icon :component="EllipsisVertical" />
+            </ui-button>
+          </ui-dropdown>
         </template>
       </div>
     </div>
@@ -131,16 +131,16 @@
         />
         
         <!-- 添加子节点按钮 -->
-        <n-button 
+        <ui-button
           v-if="canHaveChildren"
           size="tiny" 
           dashed 
           class="add-child-btn"
           @click="$emit('add-child', node)"
         >
-          <template #icon><n-icon :component="Plus" /></template>
+          <template #icon><ui-icon :component="Plus" /></template>
           {{ t('components.outlineNode.addChild', { type: childTypeLabel }) }}
-        </n-button>
+        </ui-button>
       </div>
     </transition>
   </div>
@@ -150,12 +150,12 @@
 import { ref, computed, nextTick, h } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
-  NInput, NButton, NIcon, NEllipsis, NDropdown,
-  NFormItem, NDynamicTags, NInputNumber
-} from 'naive-ui';
+  UiInput, UiButton, UiIcon, UiEllipsis, UiDropdown,
+  UiFormItem, UiDynamicTags, UiInputNumber
+} from '@/components/controls';
 import SparkTag from '../share/SparkTag.vue';
 import SparkSegment from '../share/SparkSegment.vue';
-import type { DropdownOption } from 'naive-ui';
+import type { DropdownOption } from '@/components/controls';
 import { ArrowDown, Check, ChevronDown, ChevronRight, Copy, EllipsisVertical, Plus, SquarePen, Trash, X } from '@lucide/vue';
 import type { OutlineChapter, OutlineScene } from '@/services/aiContracts';
 
@@ -276,19 +276,19 @@ const actionOptions = computed<DropdownOption[]>(() => [
   { 
     label: t(workspaceMode.value === 'novel' ? 'components.outlineNode.addUnitNovel' : 'components.outlineNode.addUnitScript'),
     key: 'add-child', 
-    icon: () => h(NIcon, null, { default: () => h(Plus) }),
+    icon: () => h(UiIcon, null, { default: () => h(Plus) }),
     disabled: !canHaveChildren.value
   },
   { 
     label: t('components.outlineNode.addAfter'), 
     key: 'add-sibling', 
-    icon: () => h(NIcon, null, { default: () => h(ArrowDown) })
+    icon: () => h(UiIcon, null, { default: () => h(ArrowDown) })
   },
   { type: 'divider' },
   { 
     label: t('common.delete'), 
     key: 'delete', 
-    icon: () => h(NIcon, null, { default: () => h(Trash) })
+    icon: () => h(UiIcon, null, { default: () => h(Trash) })
   }
 ]);
 
@@ -341,16 +341,14 @@ function handleAction(key: string | number) {
   display: flex;
   align-items: flex-start;
   padding: 8px 12px;
-  background: var(--spark-panel-bg);
-  border: 1px solid var(--spark-border);
-  border-radius: 6px;
+  border-bottom: 1px solid var(--spark-border);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .node-card:hover {
   border-color: var(--spark-primary);
-  background: var(--spark-hover);
+  background: linear-gradient(95deg,var(--soft),transparent);
 }
 
 .outline-node.editing .node-card {
@@ -375,26 +373,15 @@ function handleAction(key: string | number) {
 
 /* 类型标识 */
 .node-type-badge {
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--spark-fs-xs);
-  font-weight: 700;
-  flex-shrink: 0;
+  flex: none;
   margin-right: 12px;
-}
-
-.node-type-badge.chapter {
-  background: var(--spark-primary);
-  color: var(--spark-text-inverse);
-}
-
-.node-type-badge.scene {
-  background: var(--spark-accent);
-  color: var(--spark-text-inverse);
+  padding: 2px 7px;
+  line-height: 1.5;
+  font-size: 13px;
+  white-space: nowrap;
+  border-radius: 4px;
+  color: var(--action-ink);
+  background: linear-gradient(110deg, var(--wash), transparent);
 }
 
 /* 主内容区 */
@@ -405,13 +392,15 @@ function handleAction(key: string | number) {
 
 .node-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-bottom: 4px;
 }
 
 .node-title {
-  font-weight: 600;
+  overflow-wrap:anywhere;
+  font-weight: 500;
   color: var(--spark-text);
 }
 
@@ -435,7 +424,7 @@ function handleAction(key: string | number) {
   border-top: 1px dashed var(--spark-border);
 }
 
-.edit-extras :deep(.n-form-item) {
+.edit-extras :deep(.ui-form-item) {
   margin-bottom: 8px;
 }
 
@@ -443,13 +432,14 @@ function handleAction(key: string | number) {
 .node-actions {
   display: flex;
   gap: 4px;
-  opacity: 0;
+  opacity: .68;
   transition: opacity 0.2s;
   flex-shrink: 0;
   margin-left: 8px;
 }
 
 .node-card:hover .node-actions,
+.node-card:focus-within .node-actions,
 .outline-node.editing .node-actions {
   opacity: 1;
 }
@@ -477,7 +467,4 @@ function handleAction(key: string | number) {
   opacity: 0;
 }
 
-/* 不同类型节点的左边框颜色 */
-.outline-node.type-chapter > .node-card { border-left: 3px solid var(--spark-primary); }
-.outline-node.type-scene > .node-card { border-left: 3px solid var(--spark-accent); }
 </style>

@@ -1,281 +1,247 @@
 <template>
   <div ref="listRef" class="chat-list" :class="extraClass" @scroll.passive="onListScroll">
     <div class="chat-list-content">
-    <div v-if="!loading && (history || []).length === 0 && !lastError" class="chat-empty-state">
-      <slot name="empty-state">
-        <div class="chat-hint">{{ t('components.chatMessageList.noMessages') }}</div>
-      </slot>
-    </div>
-    <template
-      v-for="({ message: m, displayContent, segments, renderable, key }, idx) in renderItems"
-      :key="key"
-    >
-      <div
-        v-if="renderable"
-        class="chat-msg"
-        :class="m.role"
+      <div v-if="!loading && (history || []).length === 0 && !lastError" class="chat-empty-state">
+        <slot name="empty-state">
+          <div class="chat-hint">{{ t('components.chatMessageList.noMessages') }}</div>
+        </slot>
+      </div>
+      <template
+        v-for="({ message: m, displayContent, segments, flow, renderable, key }, idx) in renderItems"
+        :key="key"
       >
-        <!-- 动态代理隔离方案：如果这条消息是 assistant 且旧版本没有 source_agent，或用户消息，不显示统一头像。头像和名字被下移到具体的段落气泡外侧 -->
-        <div class="chat-bubble-container">
-        <!-- 编辑模式 -->
-        <div v-if="editingMessageId === getMutableMessageId(m)" class="chat-bubble">
-            <n-input
-            v-model:value="editingContentLocal"
-            type="textarea"
-            size="small"
-            :autosize="{ minRows: 1, maxRows: 5 }"
-              @keydown="onEditKeydown($event, getMutableMessageId(m))"
-          />
-          <div class="edit-actions">
-            <n-button size="tiny" quaternary @click="cancelEdit">{{ t('common.cancel') }}</n-button>
-            <n-button size="tiny" type="primary" @click="saveEdit(getMutableMessageId(m))">{{ t('components.chatMessageList.send') }}</n-button>
-          </div>
-        </div>
-        <!-- 用户消息 -->
-        <div v-else-if="m.role === 'user'" class="chat-bubble">
-          <MarkdownRenderer
-            v-if="typeof displayContent === 'string' && displayContent"
-            :content="displayContent"
-            :deferred="shouldDeferMarkdown(displayContent)"
-            :max-live-nodes="CHAT_MARKDOWN_MAX_LIVE_NODES"
-          />
-          <pre v-else-if="m.content && typeof m.content === 'object'" class="chat-json">{{ formatObject(m.content) }}</pre>
-        </div>
-        <!-- 助手消息：按 segments 顺序渲染 -->
-        <template v-else-if="m.role === 'assistant'">
-          <template v-for="(seg, segIdx) in segments" :key="`seg-${idx}-${segIdx}`">
-            <ReasoningSegmentBubble
-              v-if="seg.type === 'reasoning' && getReasoningSegmentText(seg)"
-              :text="getReasoningSegmentText(seg)"
-              :source-agent="String(seg.source_agent || '')"
-              :agent-name="getAgentName(seg.source_agent)"
-              :streaming="isReasoningSegmentThinking(m, idx, segIdx, segments)"
-              :active="isAgentSegmentActive(m, idx, segIdx, segments)"
-            />
-            <ContextCompactionSegment
-              v-else-if="seg.type === 'context_compaction' || seg.type === 'context_compaction_summary'"
-              :segment="seg"
-              :expanded="!!contextSummaryExpanded[getContextSummaryKey(m, idx, segIdx)]"
-              @toggle="toggleContextSummary(getContextSummaryKey(m, idx, segIdx))"
-            />
-            <ToolTraceSegment
-              v-else-if="seg.type === 'tool_trace'"
-              :segment="seg"
-              :status="effectiveTraceStatus(idx, segIdx, segments, seg)"
-              :label="formatToolTraceLabel(seg, effectiveTraceStatus(idx, segIdx, segments, seg))"
-              :expanded="!!toolTraceExpanded[getToolTraceKey(m, idx, segIdx)]"
-              @toggle="toggleToolTrace(getToolTraceKey(m, idx, segIdx))"
-            />
-            <div v-else-if="seg.type === 'text' && seg.text && seg.text.trim()" class="chat-bubble" :class="{ 'has-agent-avatar': !!seg.source_agent }">
-              <AgentAvatar
-                v-if="seg.source_agent"
-                class="agent-avatar-anchor"
-                :agent-id="seg.source_agent"
-                :size="28"
-                :active="isAgentSegmentActive(m, idx, segIdx, segments)"
-              />
-              <MarkdownRenderer
-                :content="seg.text"
-                :streaming="isTextSegmentStreaming(m, idx, segIdx, segments)"
-                :deferred="shouldDeferMarkdown(seg.text, isTextSegmentStreaming(m, idx, segIdx, segments))"
-                :max-live-nodes="CHAT_MARKDOWN_MAX_LIVE_NODES"
-              />
-            </div>
-            <div v-else-if="seg.type === 'json'" class="chat-bubble">
-              <pre class="chat-json">{{ formatObject(seg.content) }}</pre>
-            </div>
-          </template>
-          <DeliveryReceipt :metadata="m.metadata" @review="openReview" />
-          <!-- 助手操作按钮（始终在最后，发送时隐藏；纯上下文压缩通知不显示） -->
-          <div v-if="!sending && segments.some(s => s.type !== 'context_compaction' && s.type !== 'context_compaction_summary')" class="bubble-actions bubble-actions-assistant">
-            <div class="bubble-action-buttons">
-              <n-tooltip trigger="hover">
-                <template #trigger>
-                  <n-button
-                    quaternary
-                    circle
-                    size="tiny"
-                    @click="retryMessage(idx)"
-                    :disabled="!canRetry(idx)"
-                  >
-                    <template #icon>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-                    </template>
-                  </n-button>
-                </template>
-                {{ t('components.chatMessageList.retry') }}
-              </n-tooltip>
-              <n-tooltip trigger="hover">
-                <template #trigger>
-                  <n-button
-                    quaternary
-                    circle
-                    size="tiny"
-                    @click="copyMessageContent(m)"
-                  >
-                    <template #icon>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                    </template>
-                  </n-button>
-                </template>
-                {{ t('components.chatMessageList.copy') }}
-              </n-tooltip>
-              <n-tooltip trigger="hover">
-                <template #trigger>
-                  <n-button
-                    quaternary
-                    circle
-                    size="tiny"
-                    :disabled="!canMutateMessage(m)"
-                    @click="$emit('delete-msg', getMutableMessageId(m))"
-                  >
-                    <template #icon>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-                    </template>
-                  </n-button>
-                </template>
-                {{ canMutateMessage(m) ? t('common.delete') : t('components.chatMessageList.syncWaitDelete') }}
-              </n-tooltip>
-            </div>
-            <n-tooltip v-if="getMessageWindowTokenLabel(m)" trigger="hover">
-              <template #trigger>
-                <span class="context-window-pill">{{ getMessageWindowTokenLabel(m) }}</span>
-              </template>
-              {{ getMessageWindowTokenHint(m) }}
-            </n-tooltip>
-          </div>
-        </template>
-        <div class="message-actions" v-if="!editingMessageId && m.role === 'user'">
-          <n-tooltip v-if="m.role === 'user'" trigger="hover">
-            <template #trigger>
-              <n-button
-                quaternary
-                circle
-                size="tiny"
-                @click="copyMessageContent(m)"
-              >
-                <template #icon>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                </template>
-              </n-button>
-            </template>
-            {{ t('components.chatMessageList.copy') }}
-          </n-tooltip>
-          <n-tooltip v-if="m.role === 'user'" trigger="hover">
-            <template #trigger>
-              <n-button
-                quaternary
-                circle
-                size="tiny"
-                :disabled="!canMutateMessage(m)"
-                @click="startEdit(m)"
-              >
-                <template #icon>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                </template>
-              </n-button>
-            </template>
-            {{ canMutateMessage(m) ? t('common.edit') : t('components.chatMessageList.syncWaitEdit') }}
-          </n-tooltip>
-          <n-tooltip trigger="hover">
-            <template #trigger>
-              <n-button
-                quaternary
-                circle
-                size="tiny"
-                :disabled="!canMutateMessage(m)"
-                @click="$emit('delete-msg', getMutableMessageId(m))"
-              >
-                <template #icon>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-                </template>
-              </n-button>
-            </template>
-            {{ canMutateMessage(m) ? t('common.delete') : t('components.chatMessageList.syncWaitDelete') }}
-          </n-tooltip>
-        </div>
-        </div>
-      </div>
-    </template>
-    <div v-if="lastError" class="chat-msg assistant chat-error-msg">
-      <div class="chat-bubble-container">
-        <SparkAlert
-          type="error"
-          :title="t('components.chatMessageList.errorTitle')"
-          :closable="true"
-          role="alert"
-          class="chat-error-alert"
-        >
-          <div class="chat-error-detail">{{ lastError }}</div>
-          <div class="chat-error-hint">{{ t('components.chatMessageList.errorSubtitle') }}</div>
-        </SparkAlert>
-      </div>
-    </div>
-
-    <!-- 重试状态提示 -->
-    <div v-if="retryAttempt != null && sending" class="chat-msg assistant retry-msg">
-      <div class="chat-role">
-        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="ai-icon">
-          <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" fill="currentColor" />
-        </svg>
-      </div>
-      <div class="chat-bubble-container">
-        <div class="chat-bubble retry-bubble">
-          <div class="retry-indicator">
-            <svg class="retry-spinner" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M1 4v6h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <span class="retry-text">
-              {{ retryMode === 'transport'
-                ? t('components.chatMessageList.reconnecting', { attempt: retryAttempt })
-                : t('components.chatMessageList.retrying', { attempt: retryAttempt, max: retryMaxRetries }) }}
-            </span>
-          </div>
-          <div v-if="retryErrorSummary" class="retry-error-summary">{{ retryErrorSummary }}</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 思考中动画 -->
-    <div v-if="showPendingThinking" class="chat-msg assistant thinking-msg">
-      <div class="chat-role">
-        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="ai-icon">
-          <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" fill="currentColor" />
-        </svg>
-      </div>
-      <div class="chat-bubble-container">
-        <n-popover v-if="!toolCalling" trigger="manual" :show="thinkingNoticeVisible" :show-arrow="true" placement="top">
-          <template #trigger>
+        <div v-if="renderable" class="chat-msg" :class="m.role">
+          <div class="chat-bubble-container">
+            <!-- 编辑模式 -->
             <div
-              class="chat-bubble thinking-bubble notice-enabled"
-              @mouseenter="openThinkingNotice"
-              @mouseleave="closeThinkingNotice"
-              @click="toggleThinkingNotice"
+              v-if="editingMessageId != null && editingMessageId === getMutableMessageId(m)"
+              class="chat-bubble"
             >
-              <div class="thinking-indicator">
-                <svg class="thinking-spinner" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-opacity="0.2"/>
-                  <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-                <span class="thinking-text">{{ thinkingDisplayText }}</span>
+              <ui-input
+                v-model:value="editingContentLocal"
+                type="textarea"
+                size="small"
+                :autosize="{ minRows: 1, maxRows: 5 }"
+                @keydown="onEditKeydown($event, getMutableMessageId(m))"
+              />
+              <div class="edit-actions">
+                <ui-button size="tiny" quaternary @click="cancelEdit">{{ t('common.cancel') }}</ui-button>
+                <ui-button size="tiny" type="primary" @click="saveEdit(getMutableMessageId(m))">{{
+                  t('components.chatMessageList.send')
+                }}</ui-button>
               </div>
             </div>
-          </template>
-          <div class="thinking-info-popover">{{ thinkingNoticeText }}</div>
-        </n-popover>
-        <div v-else class="chat-bubble thinking-bubble tool-calling-bubble">
-          <div class="thinking-indicator tool-calling-indicator">
-            <svg class="tool-calling-spinner" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="12" cy="12" r="8.5" class="tool-ring"/>
-              <path d="M12 5.5L13.9 10.1L18.5 12L13.9 13.9L12 18.5L10.1 13.9L5.5 12L10.1 10.1L12 5.5Z" class="tool-core"/>
-              <circle cx="20.5" cy="12" r="1.5" class="tool-satellite"/>
-            </svg>
-            <span class="thinking-text">{{ thinkingDisplayText }}</span>
+            <!-- 用户消息 -->
+            <div v-else-if="m.role === 'user'" class="chat-bubble">
+              <MarkdownRenderer
+                v-if="typeof displayContent === 'string' && displayContent"
+                :content="displayContent"
+                :deferred="shouldDeferMarkdown(displayContent)"
+                :max-live-nodes="CHAT_MARKDOWN_MAX_LIVE_NODES"
+              />
+              <pre v-else-if="m.content && typeof m.content === 'object'" class="chat-json">{{
+                formatObject(m.content)
+              }}</pre>
+            </div>
+            <!-- 助手消息：按 segments 顺序渲染 -->
+            <template v-else-if="m.role === 'assistant'">
+              <template v-for="{ segment: seg, index: segIdx, steps, author } in flow.lines" :key="segIdx">
+                <div v-if="author || steps.length" class="manuscript-line">
+                  <span v-if="author" class="byline">
+                    <AgentAvatar as="span" :agent-id="author" :size="23" :active="flow.active === segIdx" />
+                    {{ getAgentName(author) }}
+                  </span>
+                  <ActivityFold v-if="steps.length" :steps="steps" :active="flow.active" :author="author" />
+                </div>
+                <ContextCompactionSegment
+                  v-if="seg.type === 'context_compaction' || seg.type === 'context_compaction_summary'"
+                  :segment="seg"
+                  :expanded="!!contextSummaryExpanded[getContextSummaryKey(m, idx, segIdx)]"
+                  @toggle="toggleContextSummary(getContextSummaryKey(m, idx, segIdx))"
+                />
+                <div
+                  v-else-if="seg.type === 'text' && seg.text"
+                  class="chat-bubble manuscript-text"
+                  :class="{ 'is-writing': flow.active === segIdx }"
+                >
+                  <MarkdownRenderer
+                    :content="seg.text"
+                    :streaming="flow.active === segIdx"
+                    :deferred="shouldDeferMarkdown(seg.text, flow.active === segIdx)"
+                    :max-live-nodes="CHAT_MARKDOWN_MAX_LIVE_NODES"
+                  />
+                </div>
+                <div v-else-if="seg.type === 'json'" class="chat-bubble manuscript-text">
+                  <pre class="chat-json">{{ formatObject(seg.content) }}</pre>
+                </div>
+              </template>
+              <DeliveryReceipt :metadata="m.metadata" @review="openReview" />
+              <ui-tooltip v-if="!sending && getMessageWindowTokenLabel(m)" trigger="hover">
+                <template #trigger
+                  ><span class="context-window-pill">{{ getMessageWindowTokenLabel(m) }}</span></template
+                >
+                {{ getMessageWindowTokenHint(m) }}
+              </ui-tooltip>
+            </template>
+            <div
+              class="message-actions"
+              v-if="
+                m.role === 'user'
+                  ? editingMessageId == null
+                  : !sending &&
+                    segments.some(
+                      (s) => s.type !== 'context_compaction' && s.type !== 'context_compaction_summary',
+                    )
+              "
+            >
+              <button
+                type="button"
+                v-if="displayContent"
+                :aria-label="t('components.chatMessageList.copy')"
+                :title="t('components.chatMessageList.copy')"
+                @click="copyMessageContent(m)"
+              >
+                <Copy :size="15" />
+              </button>
+              <UiDropdown
+                :options="messageOptions(m, idx)"
+                @select="(action) => onMessageAction(action, m, idx)"
+              >
+                <button type="button" :aria-label="t('paper.messageMenu')" :title="t('paper.messageMenu')">
+                  <Ellipsis :size="18" />
+                </button>
+              </UiDropdown>
+            </div>
+          </div>
+        </div>
+      </template>
+      <div v-if="lastError" class="chat-msg assistant chat-error-msg">
+        <div class="chat-bubble-container">
+          <SparkAlert
+            type="error"
+            :title="t('components.chatMessageList.errorTitle')"
+            :closable="true"
+            role="alert"
+            class="chat-error-alert"
+          >
+            <div class="chat-error-detail">{{ lastError }}</div>
+            <div class="chat-error-hint">{{ t('components.chatMessageList.errorSubtitle') }}</div>
+          </SparkAlert>
+        </div>
+      </div>
+
+      <!-- 重试状态提示 -->
+      <div v-if="retryAttempt != null && sending" class="chat-msg assistant retry-msg">
+        <div class="chat-role">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="ai-icon">
+            <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="chat-bubble-container">
+          <div class="chat-bubble retry-bubble">
+            <div class="retry-indicator">
+              <svg class="retry-spinner" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path
+                  d="M1 4v6h6"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span class="retry-text">
+                {{
+                  retryMode === 'transport'
+                    ? t('components.chatMessageList.reconnecting', { attempt: retryAttempt })
+                    : t('components.chatMessageList.retrying', {
+                        attempt: retryAttempt,
+                        max: retryMaxRetries,
+                      })
+                }}
+              </span>
+            </div>
+            <div v-if="retryErrorSummary" class="retry-error-summary">{{ retryErrorSummary }}</div>
           </div>
         </div>
       </div>
-    </div>
+
+      <!-- 思考中动画 -->
+      <div v-if="showPendingThinking" class="chat-msg assistant thinking-msg">
+        <div class="chat-role">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="ai-icon">
+            <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="chat-bubble-container">
+          <ui-popover
+            v-if="!toolCalling"
+            trigger="manual"
+            :show="thinkingNoticeVisible"
+            :show-arrow="true"
+            placement="top"
+          >
+            <template #trigger>
+              <div
+                class="chat-bubble thinking-bubble notice-enabled"
+                @mouseenter="openThinkingNotice"
+                @mouseleave="closeThinkingNotice"
+                @click="toggleThinkingNotice"
+              >
+                <div class="thinking-indicator">
+                  <svg
+                    class="thinking-spinner"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <circle
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-opacity="0.2"
+                    />
+                    <path
+                      d="M12 2a10 10 0 0 1 10 10"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                  <span class="thinking-text">{{ thinkingDisplayText }}</span>
+                </div>
+              </div>
+            </template>
+            <div class="thinking-info-popover">{{ thinkingNoticeText }}</div>
+          </ui-popover>
+          <div v-else class="chat-bubble thinking-bubble tool-calling-bubble">
+            <div class="thinking-indicator tool-calling-indicator">
+              <svg
+                class="tool-calling-spinner"
+                viewBox="0 0 24 24"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <circle cx="12" cy="12" r="8.5" class="tool-ring" />
+                <path
+                  d="M12 5.5L13.9 10.1L18.5 12L13.9 13.9L12 18.5L10.1 13.9L5.5 12L10.1 10.1L12 5.5Z"
+                  class="tool-core"
+                />
+                <circle cx="20.5" cy="12" r="1.5" class="tool-satellite" />
+              </svg>
+              <span class="thinking-text">{{ thinkingDisplayText }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
     <component v-if="reviewPanel" :is="reviewPanel" ref="reviewRef" dialog-only :project="reviewProject" />
   </div>
@@ -288,24 +254,23 @@
  * 模板和对应的 scoped CSS 一同搬运，确保样式完整
  */
 import { useProjectStore } from '@/components/stores/projectStore';
-import { computed, nextTick, shallowRef, ref, type PropType } from 'vue';
+import { Copy, Ellipsis, PencilLine, RotateCcw, Trash2 } from '@lucide/vue';
+import { h, computed, nextTick, shallowRef, ref, type PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NInput, NPopover, NTooltip, useMessage } from 'naive-ui';
+import { UiDropdown, UiButton, UiInput, UiPopover, UiTooltip, useMessage } from '@/components/controls';
 import MarkdownRenderer from '@/components/share/MarkdownRenderer.vue';
 import SparkAlert from '@/components/share/SparkAlert.vue';
 import AgentAvatar from '@/components/share/AgentAvatar.vue';
 import DeliveryReceipt from './message/DeliveryReceipt.vue';
 import ContextCompactionSegment from '@/components/chat/message/ContextCompactionSegment.vue';
-import ReasoningSegmentBubble from '@/components/chat/message/ReasoningSegmentBubble.vue';
-import ToolTraceSegment from '@/components/chat/message/ToolTraceSegment.vue';
+import ActivityFold from './message/ActivityFold.vue';
+import { buildReadingFlow } from './message/readingFlow';
 import { useAgentRegistry } from '@/composables/useAgentRegistry';
-import { getToolNameLabelKey } from '@/components/stores/chat/toolUi';
 import { CHAT_MARKDOWN_MAX_LIVE_NODES } from './chatMarkdownConfig';
 import {
   formatTokenCount,
   getDisplayContent,
   getMessageSegments,
-  getReasoningSegmentText,
   hasRenderableAssistantActivity,
   shouldRenderMessage,
   type ChatMessageItem,
@@ -313,7 +278,7 @@ import {
 } from './message/render';
 
 const { t } = useI18n();
-type ReviewPanel = typeof import('@/components/dlg-editor/ChangeReview.vue')['default'];
+type ReviewPanel = (typeof import('@/components/dlg-editor/ChangeReview.vue'))['default'];
 const reviewPanel = shallowRef<ReviewPanel>();
 const reviewRef = ref<InstanceType<ReviewPanel>>();
 const reviewProject = computed(() => useProjectStore().currentProject || '');
@@ -382,7 +347,6 @@ function onListScroll(event: Event) {
   if (target && target.scrollTop <= 80) emit('reach-top');
 }
 
-// Naive UI 消息提示
 const message = useMessage();
 
 // 双向绑定编辑内容
@@ -397,16 +361,19 @@ const listRef = ref<HTMLElement | null>(null);
  * 将单条消息的正文与 segments 在一个计算周期内只派生一次。
  * 长历史尾部消息可能包含大量思考和工具段，模板重复调用会把同一正文反复扫描多次。
  */
-const renderItems = computed(() => (props.history || []).map((message, index) => {
-  const segments = message?.role === 'assistant' ? getMessageSegments(message) : [];
-  return {
-    message,
-    key: getMessageKey(message, index),
-    displayContent: getDisplayContent(message),
-    segments,
-    renderable: shouldRenderMessage(message, segments),
-  };
-}));
+const renderItems = computed(() =>
+  (props.history || []).map((message, index) => {
+    const segments = message?.role === 'assistant' ? getMessageSegments(message) : [];
+    return {
+      message,
+      key: getMessageKey(message, index),
+      displayContent: getDisplayContent(message),
+      segments,
+      flow: buildReadingFlow(segments, props.sending && index === props.history.length - 1),
+      renderable: shouldRenderMessage(message, segments),
+    };
+  }),
+);
 
 const showPendingThinking = computed(() => {
   if (!props.sending) return false;
@@ -425,11 +392,6 @@ const thinkingDisplayText = computed(() => {
 const thinkingNoticeText = computed(() => t('components.chatMessageList.thinkingNotice'));
 const thinkingNoticeVisible = ref(false);
 
-function getToolNameLabel(toolName: string, metadata: Record<string, unknown> = {}) {
-  const key = getToolNameLabelKey(toolName, metadata);
-  return key ? t(key) : t('components.chatMessageList.toolFallback');
-}
-
 function formatObject(v) {
   try {
     return JSON.stringify(v, null, 2);
@@ -439,10 +401,11 @@ function formatObject(v) {
 }
 
 function getMessageContextWindowStats(message: ChatMessageItem) {
-  const raw = message?.metadata?.context_window_stats
-    || message?.metadata?.contextWindowStats
-    || message?.context_window_stats
-    || message?.contextWindowStats;
+  const raw =
+    message?.metadata?.context_window_stats ||
+    message?.metadata?.contextWindowStats ||
+    message?.context_window_stats ||
+    message?.contextWindowStats;
   if (!raw || typeof raw !== 'object') return null;
   const input = Number(raw.input_tokens ?? raw.inputTokens ?? 0) || 0;
   const output = Number(raw.output_tokens ?? raw.outputTokens ?? 0) || 0;
@@ -462,7 +425,9 @@ function getMessageContextWindowStats(message: ChatMessageItem) {
     maxContext,
     usageRatio: Number.isFinite(usageRatioValue)
       ? Math.max(0, usageRatioValue)
-      : (Number.isFinite(fallbackUsageRatio) ? Math.max(0, fallbackUsageRatio) : null),
+      : Number.isFinite(fallbackUsageRatio)
+        ? Math.max(0, fallbackUsageRatio)
+        : null,
     cacheHitRate: Number.isFinite(cacheHitRateValue) ? Math.max(0, Math.min(1, cacheHitRateValue)) : null,
     model,
   };
@@ -481,9 +446,12 @@ function getMessageWindowTokenLabel(message: ChatMessageItem) {
     input: formatTokenCount(stats.input),
     output: formatTokenCount(stats.output),
   });
-  const usageLabel = stats.usageRatio == null ? '' : ` · ${t('components.chatMessageList.windowUsageLabel', {
-    ratio: formatPercent(stats.usageRatio),
-  })}`;
+  const usageLabel =
+    stats.usageRatio == null
+      ? ''
+      : ` · ${t('components.chatMessageList.windowUsageLabel', {
+          ratio: formatPercent(stats.usageRatio),
+        })}`;
   if (stats.cached <= 0) return `${baseLabel}${usageLabel}`;
   return `${baseLabel}${usageLabel} · ${t('components.chatMessageList.cachedTokenLabel', {
     cached: formatTokenCount(stats.cached),
@@ -494,16 +462,20 @@ function getMessageWindowTokenHint(message: ChatMessageItem) {
   const stats = getMessageContextWindowStats(message);
   if (!stats) return '';
   const modelSuffix = stats.model ? ` · ${stats.model}` : '';
-  const cacheSuffix = stats.cached > 0
-    ? ` · ${t('components.chatMessageList.cachedTokenHint', {
-      cached: formatTokenCount(stats.cached),
-      rate: stats.cacheHitRate == null ? '-' : `${Math.round(stats.cacheHitRate * 100)}%`,
-    })}`
-    : '';
-  const usageSuffix = stats.usageRatio == null ? '' : ` · ${t('components.chatMessageList.windowUsageHint', {
-    ratio: formatPercent(stats.usageRatio),
-    max: stats.maxContext > 0 ? formatTokenCount(stats.maxContext) : '-',
-  })}`;
+  const cacheSuffix =
+    stats.cached > 0
+      ? ` · ${t('components.chatMessageList.cachedTokenHint', {
+          cached: formatTokenCount(stats.cached),
+          rate: stats.cacheHitRate == null ? '-' : `${Math.round(stats.cacheHitRate * 100)}%`,
+        })}`
+      : '';
+  const usageSuffix =
+    stats.usageRatio == null
+      ? ''
+      : ` · ${t('components.chatMessageList.windowUsageHint', {
+          ratio: formatPercent(stats.usageRatio),
+          max: stats.maxContext > 0 ? formatTokenCount(stats.maxContext) : '-',
+        })}`;
   return `${t('components.chatMessageList.windowTokenHint')}${usageSuffix}${cacheSuffix}${modelSuffix}`;
 }
 
@@ -549,63 +521,7 @@ function canMutateMessage(message) {
   return hasPersistedId || hasLocalClientId;
 }
 
-const { getAgentName: _getAgentNameFromRegistry } = useAgentRegistry();
-
-function getAgentName(agentId?: string): string {
-  return _getAgentNameFromRegistry(agentId);
-}
-
-// Agent 头像视觉渲染已统一收口到 AgentAvatar 组件（基于 registry.icon / registry.color）。
-// 旧本地 agentIconMap / agentColorMap / isSparkAgent 等硬编码已迁移；如需扩展请改 server/agents/registry.py。
-
-/**
- * 计算 tool_trace segment 的有效显示状态：
- * 1. 若同条消息中后续已有已完成的 tool_trace，说明此 segment 是孤立的 intent 记录，应显示为 finished
- * 2. 若消息不是当前流式输出的最后一条，也应显示为 finished（历史消息不应出现加载动画）
- */
-function effectiveTraceStatus(messageIdx: number, segIdx: number, allSegs: any[], seg: any): string {
-  const raw = String(seg?.status || 'finished').trim();
-  if (raw !== 'started' && raw !== 'running') return raw;
-  // 如果此 segment 之后存在已完成的 tool_trace，说明此条是孤立的 intent 占位符——应显示已完成
-  const hasLaterFinished = allSegs.slice(segIdx + 1).some(
-    s => s.type === 'tool_trace' && (s.status === 'finished' || s.status === 'failed'),
-  );
-  if (hasLaterFinished) return 'finished';
-  // 历史消息或非最后一条消息，不展示加载动画
-  const isLastMsg = messageIdx === (props.history?.length ?? 0) - 1;
-  if (!props.sending || !isLastMsg) return 'finished';
-  return raw;
-}
-
-function formatToolTraceLabel(trace: any, resolvedStatus?: string) {
-  const toolName = String(trace?.tool_name || '').trim();
-  const duration = Number(trace?.duration || 0) || 0;
-  const status = resolvedStatus ?? String(trace?.status || 'finished').trim();
-  const isRunning = status === 'running' || status === 'started';
-  const isFailed = status === 'failed';
-  const isCancelled = status === 'cancelled';
-  const prefix = isRunning
-    ? t('components.chatMessageList.toolStatus.running')
-    : isFailed
-      ? (trace?.message || t('components.chatMessageList.toolStatus.failed'))
-      : isCancelled
-        ? t('components.chatMessageList.toolStatus.cancelled')
-        : t('components.chatMessageList.toolStatus.finished');
-
-  let label: string;
-  if (toolName === 'delegate_task' && trace?.target_agent) {
-    const targetName = getAgentName(trace.target_agent);
-    label = t('components.chatMessageList.delegateTarget', { target: targetName });
-  } else {
-    label = getToolNameLabel(toolName, trace);
-  }
-
-  const sourceAgent = trace?.source_agent ? getAgentName(trace.source_agent) : '';
-  let text = `${prefix} ${label}`;
-  if (sourceAgent && toolName !== 'delegate_task') text += ` · ${sourceAgent}`;
-  if (duration > 0) text += ` · ${duration}s`;
-  return text;
-}
+const { getAgentName } = useAgentRegistry();
 
 function openThinkingNotice() {
   thinkingNoticeVisible.value = true;
@@ -619,58 +535,37 @@ function toggleThinkingNotice() {
   thinkingNoticeVisible.value = !thinkingNoticeVisible.value;
 }
 
-const toolTraceExpanded = ref({});
 const contextSummaryExpanded = ref({});
 
-function getToolTraceKey(message, idx, segIdx) {
-  return `${getMessageKey(message, idx)}:tool_trace:${segIdx}`;
+function messageOptions(m: ChatMessageItem, index: number) {
+  const mutable = canMutateMessage(m);
+  return [
+    m.role === 'user'
+      ? {
+          key: 'edit',
+          label: t(mutable ? 'common.edit' : 'components.chatMessageList.syncWaitEdit'),
+          icon: () => h(PencilLine, { size: 15 }),
+          disabled: !mutable,
+        }
+      : {
+          key: 'retry',
+          label: t('components.chatMessageList.retry'),
+          icon: () => h(RotateCcw, { size: 15 }),
+          disabled: !canRetry(index),
+        },
+    {
+      key: 'delete',
+      label: t(mutable ? 'common.delete' : 'components.chatMessageList.syncWaitDelete'),
+      icon: () => h(Trash2, { size: 15 }),
+      disabled: !mutable,
+    },
+  ];
 }
-
-function toggleToolTrace(key: string) {
-  toolTraceExpanded.value = { ...toolTraceExpanded.value, [key]: !toolTraceExpanded.value[key] };
-}
-
-function hasVisibleContentAfterSegment(segments, segIdx) {
-  return segments.slice(segIdx + 1).some(seg => (
-    (seg?.type === 'text' && String(seg?.text || '').trim())
-    || seg?.type === 'json'
-  ));
-}
-
-function isReasoningSegmentThinking(message, idx, segIdx, segments) {
-  return Boolean(
-    props.sending
-    && idx === (props.history || []).length - 1
-    && !hasVisibleContentAfterSegment(segments, segIdx)
-  );
-}
-
-function isTextSegmentStreaming(message, idx: number, segIdx: number, segments: any[]): boolean {
-  const segment = segments[segIdx];
-  return Boolean(segment?.type === 'text' && isAgentSegmentActive(message, idx, segIdx, segments));
-}
-
-function isAgentSegmentActive(_message, idx, segIdx, segments) {
-  if (!props.sending) return false;
-  const history = props.history || [];
-  if (idx !== history.length - 1) return false;
-  let lastRenderableIdx = -1;
-  for (let i = segments.length - 1; i >= 0; i -= 1) {
-    const seg = segments[i];
-    if (seg?.type === 'reasoning' && getReasoningSegmentText(seg)) {
-      lastRenderableIdx = i;
-      break;
-    }
-    if (seg?.type === 'text' && String(seg?.text || '').trim()) {
-      lastRenderableIdx = i;
-      break;
-    }
-  }
-  return lastRenderableIdx === segIdx;
-}
-
-function startEdit(m) {
-  emit('start-edit', m);
+function onMessageAction(action: unknown, m: ChatMessageItem, index: number) {
+  if (action === 'retry' && canRetry(index)) retryMessage(index);
+  if (!canMutateMessage(m)) return;
+  if (action === 'edit') emit('start-edit', m);
+  if (action === 'delete') emit('delete-msg', getMutableMessageId(m));
 }
 
 function cancelEdit() {
@@ -721,7 +616,7 @@ function retryMessage(idx) {
   const userMsg = history[idx - 1];
   if (userMsg?.role !== 'user') return;
   const userId = getMutableMessageId(userMsg);
-  if (!userId) return;
+  if (userId == null) return;
   const content = getDisplayContent(userMsg);
   if (!content?.trim()) return;
   // 通过 editMessage 触发重新生成（保持原内容）
@@ -733,44 +628,118 @@ defineExpose({ listRef });
 </script>
 
 <style scoped>
-/* ====================================================================
-   以下样式从 GlobalChatFloat.scoped.css 中搬运，保持原样不动
-   ==================================================================== */
-
-/* Agent 来源头像定位锚点：AgentAvatar 视觉由组件自身负责，本处仅控制绝对定位 */
-.has-agent-avatar {
-  margin-top: 18px;
-  position: relative;
-}
-
-.agent-avatar-anchor {
-  position: absolute;
-  top: -16px;
-  left: 0;
-  z-index: 10;
-  transform: translateX(-50%);
-}
-
-
 .chat-list {
   flex: 1;
-  min-height: 0; /* 关键：允许 flex 子元素收缩 */
+  min-height: 0;
+  min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  border: 1px solid var(--spark-border);
-  border-radius: var(--spark-radius-sm);
-  padding: 10px;
-  background-color: var(--spark-bg);
-  /* 防止滚动条出现/消失导致的布局抖动 */
+  padding: 14px clamp(10px, 2.6%, 40px);
   scrollbar-gutter: stable;
   contain: layout paint style;
+  container: correspondence / inline-size;
 }
-
 .chat-list-content {
   min-height: 100%;
   min-width: 0;
 }
-
+.chat-list:not(:has(.chat-welcome)) .chat-list-content {
+  max-width: var(--letter-width, 960px);
+  margin-inline: auto;
+}
+.manuscript-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  min-height: 32px;
+  color: var(--ink);
+}
+.byline {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  max-width: 42%;
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.byline::after {
+  content: '';
+  position: absolute;
+  inset: 50% -6px 1px 21px;
+  background: linear-gradient(110deg, var(--wash), transparent);
+  z-index: -1;
+  opacity: 0.75;
+  clip-path: polygon(2% 25%, 96% 4%, 100% 80%, 0 100%);
+}
+.manuscript-text {
+  width: 100%;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.manuscript-text :deep(.markdown-content) {
+  font-size: clamp(15px, 1.8cqw, 17px);
+  line-height: 1.86;
+  --ms-leading-body: 1.86;
+  --ms-text-body: clamp(15px, 1.8cqw, 17px);
+  --ms-flow-paragraph-y: 0.55em;
+}
+.manuscript-text :deep(blockquote) {
+  position: relative;
+  color: var(--ink);
+  border: 0;
+  padding: 0.48em 1.2em;
+  background: linear-gradient(100deg, var(--soft), transparent 85%);
+}
+.manuscript-text :deep(blockquote)::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  clip-path: polygon(0 0, 70% 4%, 100% 53%, 35% 100%, 0 98%, 20% 30%);
+  background: var(--spark-primary);
+  opacity: 0.68;
+}
+.manuscript-text :deep(:is(h1, h2, h3)) {
+  color: var(--ink);
+  letter-spacing: 0.02em;
+}
+.manuscript-text.is-writing::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 5px;
+  left: -9px;
+  width: 2px;
+  background: linear-gradient(transparent, var(--spark-primary), transparent);
+  animation: inking 1.65s ease-in-out infinite alternate;
+}
+@keyframes inking {
+  from {
+    opacity: 0.22;
+    transform: scaleY(0.67);
+  }
+  to {
+    opacity: 0.8;
+  }
+}
+@container correspondence (max-width:430px) {
+  .manuscript-line {
+    gap: 8px;
+  }
+  .byline {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .manuscript-text.is-writing::after {
+    animation: none;
+  }
+}
 .chat-hint {
   color: var(--spark-text-muted);
   font-size: var(--spark-fs-xs);
@@ -814,12 +783,12 @@ defineExpose({ listRef });
   contain-intrinsic-size: auto 160px;
 }
 
-/* AI 侧样式 */
 .chat-msg.assistant {
-  display: block; /* 移除独立的一列，让对话框占满 */
-  padding-left: 18px; /* 容纳 28px 头像向左悬挂的半径及脉冲边缘，避免被列表裁剪 */
+  display: block;
 }
-
+.chat-msg:is(.thinking-msg, .retry-msg) {
+  padding-inline-start: 32px;
+}
 .chat-role {
   position: absolute;
   top: -12px;
@@ -830,10 +799,8 @@ defineExpose({ listRef });
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--spark-panel-bg);
-  border: 1px solid var(--spark-border);
-  box-shadow: 0 2px 6px rgba(0,0,0,0.06);
-  border-radius: 6px;
+  background: var(--soft);
+  border-radius: 50%;
   color: var(--spark-primary);
 }
 
@@ -868,88 +835,101 @@ defineExpose({ listRef });
 }
 
 .chat-msg.user .chat-bubble-container {
-  align-items: flex-end;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 10px;
 }
-
-.chat-msg.user .chat-bubble {
-  background-color: rgba(var(--spark-primary-rgb), 0.08); /* 使用带有主题色透明度的背景 */
-  border-color: rgba(var(--spark-primary-rgb), 0.2);
-  border-bottom-right-radius: 4px; /* 产生类似气泡小尾巴的感觉 */
-  color: var(--spark-text);
+.chat-msg.assistant .chat-bubble-container:has(> .manuscript-line:first-child) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 6px;
+}
+.assistant .chat-bubble-container > * {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.assistant .chat-bubble-container:has(> .message-actions) > .manuscript-line:first-child {
+  grid-column: 1;
+  grid-row: 1;
+}
+.assistant .chat-bubble-container:has(> .manuscript-line:first-child) > .message-actions {
+  grid-column: 2;
+  grid-row: 1;
 }
 
 .chat-bubble {
-  max-width: 100%; /* 允许横向占满 */
-  border: 1px solid var(--spark-border);
-  border-radius: 12px;
-  padding: 9px 12px;
-  background-color: var(--spark-panel-bg);
   position: relative;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
-  user-select: text; /* 允许选中消息内容 */
+  max-width: 100%;
+  user-select: text;
 }
-
 .chat-msg.user .chat-bubble {
-  max-width: 90%; /* 用户消息保持气泡感 */
+  min-width: 0;
+  max-width: 90%;
+  padding: 10px 18px;
+  overflow-wrap: anywhere;
+  border-radius: 16px 5px 16px 16px;
+  background: linear-gradient(125deg, var(--soft), color-mix(in oklab, var(--wash) 72%, var(--paper)));
+  color: var(--ink);
 }
-
-.chat-msg.assistant .chat-bubble {
-  border-top-left-radius: 4px;
+.chat-msg.user .chat-bubble::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 6px;
+  width: 3px;
+  height: 17px;
+  background: var(--spark-primary);
+  opacity: 0.48;
+  clip-path: polygon(0 7%, 100% 0, 60% 100%, 10% 82%);
 }
-
-.tool-inline-msg {
-  margin-top: -8px;
-}
-
-.tool-inline-bubble {
-  width: fit-content;
-  max-width: min(100%, 420px);
-}
-
-
-
-.bubble-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 4px;
-  flex-wrap: wrap;
-}
-
-.bubble-actions-assistant {
-  opacity: 1;
-}
-
-.bubble-action-buttons {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.context-window-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: var(--spark-fs-xs);
-  line-height: 1;
-  color: var(--spark-text-secondary);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  white-space: nowrap;
-}
-
-
-
 .message-actions {
   display: flex;
-  flex-direction: row;
-  gap: 4px;
-  opacity: 1;
-  margin-top: -2px;
+  align-items: center;
+  gap: 1px;
+  flex: none;
+  color: var(--spark-text-muted);
 }
-
+.message-actions button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 31px;
+  border-radius: 7px;
+  transition:
+    background 0.22s,
+    color 0.22s;
+}
+.message-actions button:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--spark-primary);
+  background: var(--soft);
+}
+@media (hover: hover) {
+  .message-actions {
+    transition: opacity 0.24s;
+  }
+  .chat-msg:not(:hover, :focus-within, :last-child) .message-actions {
+    opacity: 0.5;
+  }
+}
+.context-window-pill {
+  font-size: 12px;
+  color: var(--spark-text-muted);
+  overflow-wrap: anywhere;
+}
+@container correspondence (max-width:450px) {
+  .chat-msg.user .chat-bubble-container {
+    gap: 3px;
+  }
+  .chat-msg.user .chat-bubble {
+    padding: 9px 11px;
+  }
+  .manuscript-line:has(.notice) {
+    flex-wrap: wrap;
+  }
+  .manuscript-line:has(.notice) :deep(.activity-fold) {
+    flex-basis: 100%;
+  }
+}
 .edit-actions {
   display: flex;
   justify-content: flex-end;
@@ -967,19 +947,13 @@ defineExpose({ listRef });
 
 .tool-live-text {
   font-size: var(--spark-fs-xs);
-  color: var(--spark-text-secondary);
+  color: var(--spark-text-muted);
   opacity: 0.95;
 }
-
 
 /* 思考动画样式 */
 .thinking-msg {
   animation: fadeIn 0.3s ease-out;
-}
-
-.thinking-bubble {
-  background: linear-gradient(135deg, var(--spark-primary-soft) 0%, var(--spark-bg-alt) 100%) !important;
-  border: 1px solid var(--spark-primary-muted) !important;
 }
 
 .thinking-bubble.notice-enabled {
@@ -1005,11 +979,6 @@ defineExpose({ listRef });
   will-change: transform;
 }
 
-.retry-bubble {
-  background: linear-gradient(135deg, rgba(245, 166, 35, 0.08) 0%, var(--spark-bg-alt) 100%) !important;
-  border: 1px solid rgba(245, 166, 35, 0.25) !important;
-}
-
 .retry-indicator {
   display: flex;
   align-items: center;
@@ -1019,21 +988,21 @@ defineExpose({ listRef });
 .retry-spinner {
   width: 18px;
   height: 18px;
-  color: #f5a623;
+  color: var(--spark-primary);
   animation: spin 1s linear infinite;
   will-change: transform;
 }
 
 .retry-text {
   font-size: var(--spark-fs-sm);
-  color: #f5a623;
+  color: var(--spark-primary);
   font-weight: 500;
 }
 
 .retry-error-summary {
   margin-top: 6px;
   font-size: var(--spark-fs-xs);
-  color: var(--spark-text-tertiary);
+  color: var(--spark-text-muted);
   opacity: 0.8;
   word-break: break-word;
 }
@@ -1065,7 +1034,7 @@ defineExpose({ listRef });
 
 .thinking-text {
   font-size: var(--spark-fs-sm);
-  color: var(--spark-text-secondary);
+  color: var(--spark-text-muted);
   font-weight: 500;
 }
 
@@ -1102,18 +1071,37 @@ defineExpose({ listRef });
 }
 
 @keyframes toolCorePulse {
-  0%, 100% { opacity: 0.7; transform: scale(0.9); transform-origin: center; }
-  50% { opacity: 1; transform: scale(1.08); transform-origin: center; }
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(0.9);
+    transform-origin: center;
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+    transform-origin: center;
+  }
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* 移动端聊天列表布局 */
@@ -1136,4 +1124,17 @@ defineExpose({ listRef });
   }
 }
 
+.chat-list:has(.chat-welcome) {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.chat-list:has(.chat-welcome) .chat-list-content,
+.chat-list:has(.chat-welcome) .chat-empty-state {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
 </style>

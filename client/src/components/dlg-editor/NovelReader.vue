@@ -14,25 +14,25 @@
           @pointercancel="handleSwipeCancel"
         >
           <div class="novel-editor-tools">
-            <n-button v-if="sceneStore.currentFilePath" quaternary circle size="small"
+            <ui-button v-if="sceneStore.currentFilePath" quaternary circle size="small"
               :aria-label="t('excerpt.library')" :title="t('excerpt.library')" @click="excerpts?.browse()">
-              <template #icon><n-icon :component="Clapperboard" /></template>
-            </n-button>
+              <template #icon><ui-icon :component="Clapperboard" /></template>
+            </ui-button>
             <NovelSearch ref="lookup" :editor="editorRef" :frame="frameRef" />
-            <n-popover v-if="sceneStore.currentFilePath" trigger="click" placement="bottom-end" :show-arrow="false">
+            <ui-popover v-if="sceneStore.currentFilePath" trigger="click" placement="bottom-end" :show-arrow="false">
               <template #trigger>
-                <n-tooltip trigger="hover">
+                <ui-tooltip trigger="hover">
                   <template #trigger>
-                    <n-button quaternary circle size="small" :aria-label="t('components.novelEditor.conception.button')">
-                      <template #icon><n-icon :component="NotebookPen" /></template>
-                    </n-button>
+                    <ui-button quaternary circle size="small" :aria-label="t('components.novelEditor.conception.button')">
+                      <template #icon><ui-icon :component="NotebookPen" /></template>
+                    </ui-button>
                   </template>
                   {{ t('components.novelEditor.conception.button') }}
-                </n-tooltip>
+                </ui-tooltip>
               </template>
               <div class="conception-editor">
                 <label>{{ t('components.novelEditor.conception.title') }}</label>
-                <n-input
+                <ui-input
                   :value="sceneStore.novelConception"
                   type="textarea"
                   :autosize="{ minRows: 6, maxRows: 14 }"
@@ -41,9 +41,9 @@
                 />
                 <p>{{ t('components.novelEditor.conception.hint') }}</p>
               </div>
-            </n-popover>
+            </ui-popover>
           </div>
-          <div v-if="!localContent" class="editor-placeholder">
+          <div v-if="sceneStore.currentFilePath && !localContent" class="editor-placeholder">
             {{ t('components.novelEditor.placeholderLine1') }}
 
 {{ t('components.novelEditor.placeholderLine2') }}
@@ -51,9 +51,9 @@
           <div v-if="!sceneStore.currentFilePath" class="novel-start">
             <template v-if="recent">
               <strong>{{ recent.path }}</strong>
-              <n-button type="primary" :loading="opening" @click="resume">{{ t('novelSearch.resume') }}</n-button>
+              <ui-button type="primary" :loading="opening" @click="resume">{{ t('novelSearch.resume') }}</ui-button>
             </template>
-            <p v-else>{{ t('novelSearch.chooseChapter') }}</p>
+            <FolioHeading v-else scene="synopsis" :title="t('activityBar.production')" :hint="t('novelSearch.chooseChapter')" />
           </div>
           <div
             v-show="sceneStore.currentFilePath"
@@ -68,13 +68,13 @@
             @paste="handlePaste"
           ></div>
           <div v-if="pageCount > 1" class="mobile-page-nav" :aria-label="t('components.novelEditor.pagination.aria')">
-            <n-button quaternary circle size="small" :disabled="currentPage <= 0" @click="goToPage(currentPage - 1)">
-              <template #icon><n-icon :component="ChevronLeft" /></template>
-            </n-button>
+            <ui-button quaternary circle size="small" :disabled="currentPage <= 0" @click="goToPage(currentPage - 1)">
+              <template #icon><ui-icon :component="ChevronLeft" /></template>
+            </ui-button>
             <span>{{ currentPage + 1 }} / {{ pageCount }}</span>
-            <n-button quaternary circle size="small" :disabled="currentPage >= pageCount - 1" @click="goToPage(currentPage + 1)">
-              <template #icon><n-icon :component="ChevronRight" /></template>
-            </n-button>
+            <ui-button quaternary circle size="small" :disabled="currentPage >= pageCount - 1" @click="goToPage(currentPage + 1)">
+              <template #icon><ui-icon :component="ChevronRight" /></template>
+            </ui-button>
           </div>
         </div>
       </div>
@@ -83,9 +83,10 @@
 </template>
 
 <script setup lang="ts">
+import FolioHeading from '@/components/share/FolioHeading.vue';
 import { computed, ref, watch, onMounted, nextTick, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NIcon, NInput, NPopover, NTooltip } from 'naive-ui';
+import { UiButton, UiIcon, UiInput, UiPopover, UiTooltip } from '@/components/controls';
 import { ChevronLeft, ChevronRight, Clapperboard, NotebookPen } from '@lucide/vue';
 import ExcerptScene from './ExcerptScene.vue';
 import NovelSearch from './NovelSearch.vue';
@@ -269,6 +270,9 @@ onBeforeUnmount(() => {
 }
 
 .novel-start {
+  width:min(100%,740px);
+  margin-inline:auto;
+  grid-template-columns:minmax(0,1fr);
   display: grid;
   justify-items: center;
   align-content: center;

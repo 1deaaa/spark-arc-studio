@@ -8,16 +8,16 @@
         :options="[{value:'visual',label:t('stateEditor.visual')},{value:'json',label:'JSON'}]"
         size="small"
       />
-      <n-tag v-if="parseError" type="error" size="small" style="margin-left:8px">{{ t('stateEditor.error') }}</n-tag>
-      <n-text v-if="!visual && !parseError" depth="3">{{ t('stateEditor.source') }}</n-text>
+      <ui-tag v-if="parseError" type="error" size="small" style="margin-left:8px">{{ t('stateEditor.error') }}</ui-tag>
+      <ui-text v-if="!visual && !parseError" depth="3">{{ t('stateEditor.source') }}</ui-text>
     </div>
 
     <!-- 可视化模式 -->
-    <n-text v-if="mode === 'visual'" depth="3">{{ t('stateEditor.hint') }}</n-text>
+    <ui-text v-if="mode === 'visual'" depth="3">{{ t('stateEditor.hint') }}</ui-text>
     <div v-if="mode === 'visual'" class="ce-visual">
       <!-- 逻辑类型 -->
       <div class="ce-logic-row">
-        <n-text depth="3" class="ce-logic-label">{{ t('stateEditor.logic') }}</n-text>
+        <ui-text depth="3" class="ce-logic-label">{{ t('stateEditor.logic') }}</ui-text>
         <SparkSegment
           :model-value="logicType"
           :options="[{value:'all',label:t('stateEditor.all')},{value:'any',label:t('stateEditor.any')}]"
@@ -27,35 +27,35 @@
       </div>
 
       <!-- 条件为空提示 -->
-      <n-text v-if="conditions.length === 0" depth="3" class="ce-hint">
+      <ui-text v-if="conditions.length === 0" depth="3" class="ce-hint">
         {{ t('stateEditor.open') }}
-      </n-text>
+      </ui-text>
 
       <!-- 条件行列表 -->
       <div v-else class="ce-rows">
         <div v-for="(cond, idx) in conditions" :key="idx" class="ce-row">
-          <n-input
+          <ui-input
             v-model:value="cond.varName"
             :placeholder="t('sandbox.variable')"
             size="small"
             class="ce-var"
             @input="emitChange"
           />
-          <n-select
+          <ui-select
             v-model:value="cond.op"
             :options="opOptions"
             size="small"
             class="ce-op"
             @update:value="emitChange"
           />
-          <n-input
+          <ui-input
             v-model:value="cond.valueStr"
             :placeholder="t('stateEditor.value')"
             size="small"
             class="ce-val"
             @input="emitChange"
           />
-          <n-button
+          <ui-button
             quaternary
             circle
             size="small"
@@ -63,19 +63,19 @@
             style="flex-shrink:0"
             @click="removeCondition(idx)"
           >
-            <template #icon><n-icon :component="X" /></template>
-          </n-button>
+            <template #icon><ui-icon :component="X" /></template>
+          </ui-button>
         </div>
       </div>
 
-      <n-button dashed block size="small" @click="addCondition" style="margin-top:6px">
-        <template #icon><n-icon :component="Plus" /></template>
+      <ui-button dashed block size="small" @click="addCondition" style="margin-top:6px">
+        <template #icon><ui-icon :component="Plus" /></template>
         {{ t('stateEditor.condition') }}
-      </n-button>
+      </ui-button>
     </div>
 
     <!-- JSON 源码模式 -->
-    <n-input
+    <ui-input
       v-else
       v-model:value="jsonText"
       type="textarea"
@@ -93,9 +93,9 @@ import { ref, reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { displayStateValue, isStateRow, parseStateValue } from '@/utils/sceneStateValue';
 import {
-  NInput, NSelect, NButton,
-  NIcon, NText, NTag,
-} from 'naive-ui';
+  UiInput, UiSelect, UiButton,
+  UiIcon, UiText, UiTag,
+} from '@/components/controls';
 import SparkSegment from '../share/SparkSegment.vue';
 import { Plus, X } from '@lucide/vue';
 

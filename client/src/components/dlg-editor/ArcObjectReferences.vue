@@ -1,55 +1,55 @@
 <template>
-  <n-button v-if="store.fileFormat === 'arc'" text type="primary" class="entry" @click="open">
+  <ui-button v-if="store.fileFormat === 'arc'" text type="primary" class="entry" @click="open">
     {{ t('arcRefs.title') }}
-  </n-button>
-  <n-modal :show="visible" preset="card" :title="t('arcRefs.title')" style="width:min(94vw,560px)"
+  </ui-button>
+  <ui-modal :show="visible" preset="card" :title="t('arcRefs.title')" style="width:min(94vw,560px)"
     :closable="!saving" :mask-closable="!saving" :close-on-esc="!saving" @update:show="close">
-    <n-spin :show="busy">
+    <ui-spin :show="busy">
       <div v-if="page">
         <strong>{{ t('arcRefs.count', { total: page.total, pending: page.pending }) }}</strong>
         <p>{{ t('arcRefs.hint') }}</p>
-        <n-alert v-if="page.asset_issues" type="warning">
+        <ui-alert v-if="page.asset_issues" type="warning">
           {{ t('arcRefs.assetIssues', { count: page.asset_issues }) }}
-          <n-button text :disabled="busy" @click="showFirstIssue">{{ t('arcRefs.locate') }} →</n-button>
-        </n-alert>
-        <n-alert v-if="page.ambiguous_jumps || page.missing_jumps" type="warning">
+          <ui-button text :disabled="busy" @click="showFirstIssue">{{ t('arcRefs.locate') }} →</ui-button>
+        </ui-alert>
+        <ui-alert v-if="page.ambiguous_jumps || page.missing_jumps" type="warning">
           {{ t('arcRefs.jumps', { ambiguous: page.ambiguous_jumps, missing: page.missing_jumps }) }}
-        </n-alert>
-        <n-alert v-if="page.blocked_line" type="error">{{ t('arcRefs.blocked', { line: page.blocked_line }) }}</n-alert>
-        <n-alert v-else-if="!ready && !busy" type="warning">{{ t('arcRefs.stale') }}</n-alert>
+        </ui-alert>
+        <ui-alert v-if="page.blocked_line" type="error">{{ t('arcRefs.blocked', { line: page.blocked_line }) }}</ui-alert>
+        <ui-alert v-else-if="!ready && !busy" type="warning">{{ t('arcRefs.stale') }}</ui-alert>
         <div :key="offset" ref="list" class="objects">
           <div v-for="row in page.items" :key="row.line + '-' + row.kind + row.name" class="object">
             <small>{{ row.line }} · {{ t(`arcRefs.${row.kind}`) }}</small>
             <div class="label">
-              <n-ellipsis>{{ row.name }}<template v-if="row.asset?.title"> · {{ row.asset.title }}</template></n-ellipsis>
+              <ui-ellipsis>{{ row.name }}<template v-if="row.asset?.title"> · {{ row.asset.title }}</template></ui-ellipsis>
               <small v-if="row.asset" class="asset" :class="{ issue: !['id', 'legacy'].includes(row.asset.status) }">
                 {{ t(`arcRefs.asset.${row.asset.status}`) }} · {{ row.asset.reference }}
               </small>
             </div>
-            <n-button v-if="row.ref_id" size="tiny" secondary :disabled="!ready || busy" @click="copy(row.ref_id)">
+            <ui-button v-if="row.ref_id" size="tiny" secondary :disabled="!ready || busy" @click="copy(row.ref_id)">
               {{ t('arcRefs.copy') }}
-            </n-button>
+            </ui-button>
             <small v-else>{{ t('arcRefs.pending') }}</small>
           </div>
         </div>
       </div>
-      <n-alert v-if="error" type="error">{{ t(`arcRefs.${error}`) }}</n-alert>
-    </n-spin>
+      <ui-alert v-if="error" type="error">{{ t(`arcRefs.${error}`) }}</ui-alert>
+    </ui-spin>
     <template #footer>
       <div class="controls">
-        <n-button v-if="offset" :disabled="busy" @click="read(Math.max(0, offset - 50))">← {{ t('arcRefs.prev') }}</n-button>
-        <n-button v-if="page?.next_offset" :disabled="busy" @click="read(page.next_offset)">{{ t('arcRefs.next') }} →</n-button>
-        <n-button v-if="page?.pending" type="primary" :disabled="!ready || busy" @click="apply">
+        <ui-button v-if="offset" :disabled="busy" @click="read(Math.max(0, offset - 50))">← {{ t('arcRefs.prev') }}</ui-button>
+        <ui-button v-if="page?.next_offset" :disabled="busy" @click="read(page.next_offset)">{{ t('arcRefs.next') }} →</ui-button>
+        <ui-button v-if="page?.pending" type="primary" :disabled="!ready || busy" @click="apply">
           {{ t('arcRefs.apply', { count: page.pending }) }}
-        </n-button>
+        </ui-button>
       </div>
     </template>
-  </n-modal>
+  </ui-modal>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
-import { NAlert, NButton, NEllipsis, NModal, NSpin } from 'naive-ui';
+import { UiAlert, UiButton, UiEllipsis, UiModal, UiSpin } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import bus from '@/eventBus';
 import { enableObjects, previewObjects, type ObjectPage } from '@/services/sceneReferences';

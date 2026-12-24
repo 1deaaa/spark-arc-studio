@@ -1,8 +1,8 @@
 <template>
-  <n-checkbox v-model:checked="reader">{{ t('storyTime.reader') }}</n-checkbox>
+  <ui-checkbox v-model:checked="reader">{{ t('storyTime.reader') }}</ui-checkbox>
   <p>{{ t(reader ? 'storyTime.scope' : 'notes.guide') }}</p>
   <p v-if="failed" role="alert">{{ t('notes.failed') }}</p>
-  <n-spin v-else-if="loading" />
+  <ui-spin v-else-if="loading" />
   <p v-else-if="!summary.available" role="alert">{{ t('novelSearch.stale') }}</p>
   <section v-else-if="reader">
     <h3>{{ t('storyTime.evidence') }} · {{ summary.evidence.length }}</h3>
@@ -17,11 +17,11 @@
     <section>
       <h3>{{ t('storyTime.title') }} · {{ timeline.length }}</h3>
       <p v-if="!summary.timeline.length">{{ t('storyTime.empty') }}</p>
-      <n-space v-else vertical>
-        <n-checkbox v-model:checked="chronological">{{ t('storyTime.chronological') }}</n-checkbox>
-        <n-select v-if="strands.length" v-model:value="strand" clearable :placeholder="t('storyTime.strand')" :options="strands" />
-        <n-select v-if="subjects.length" v-model:value="subject" filterable clearable :placeholder="t('storyTime.subject')" :options="subjects" />
-      </n-space>
+      <ui-space v-else vertical>
+        <ui-checkbox v-model:checked="chronological">{{ t('storyTime.chronological') }}</ui-checkbox>
+        <ui-select v-if="strands.length" v-model:value="strand" clearable :placeholder="t('storyTime.strand')" :options="strands" />
+        <ui-select v-if="subjects.length" v-model:value="subject" filterable clearable :placeholder="t('storyTime.subject')" :options="subjects" />
+      </ui-space>
       <article v-for="note in timeline" :key="note.id">
         <button :disabled="disabled" @click="emit('open', note.hit)">
           <small>{{ note.moment.order ?? '—' }} · {{ t(`storyTime.${note.moment.aspect}`) }}
@@ -61,7 +61,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NCheckbox, NSelect, NSpace, NSpin } from 'naive-ui';
+import { UiCheckbox, UiSelect, UiSpace, UiSpin } from '@/components/controls';
 import { useStoryFileOptions } from '@/composables/useStoryFileOptions';
 import { readNotes, type NovelNote, type NovelHit } from '@/services/novelSearch';
 import { novelContinuity, storyOrder } from '@/utils/novelContinuity';

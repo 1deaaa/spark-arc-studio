@@ -1,10 +1,16 @@
+body {
+  --action-ink: color-mix(in oklab, var(--spark-primary) 62%, var(--spark-text));
+  --action-edge: color-mix(in oklab, var(--spark-primary) 30%, var(--spark-border));
+  --action-paper: radial-gradient(ellipse at 92% 110%, color-mix(in oklab, var(--spark-primary) 10%, transparent), transparent 62%), var(--spark-bg);
+}
+
 :root {
     /* ==========================================================================
        SparkArc 视觉系统 - "Ignite Your World"
        ========================================================================== */
 
     /* --- 基础种子颜色 (Seed Colors) --- */
-    --seed-primary: #1deaaa;   /* 默认主色：翡翠星火 */
+    --seed-primary: #a0c7ff;   /* 默认主色：月白 */
     --seed-bg: #090b10;        /* 默认背景：深邃虚空蓝 */
     --seed-accent: #bd93f9;    /* 默认强调色：星云紫 */
     
@@ -76,8 +82,8 @@
     --spark-fs-mono: 0.9em;           /* 代码/等宽字体（相对正文缩小） */
 
     /* 阴影系统 */
-    --spark-shadow: 0 8px 32px color-mix(in srgb, black, transparent 30%);
-    --spark-shadow-sm: 0 2px 8px color-mix(in srgb, black, transparent 50%);
+    --spark-shadow: none;
+    --spark-shadow-sm: none;
     --spark-shadow-lg: 0 12px 48px color-mix(in srgb, black, transparent 20%);
     
     /* 圆角系统 */
@@ -166,9 +172,9 @@ body.app-font-ready {
 /* --- 亮色模式覆盖 --- */
 body.light-mode {
     --spark-revision-paper: var(--spark-panel-bg);
-    --seed-primary: #EB9460;
-    --seed-bg: #FAF6EE;
-    --seed-accent: #E27B58;
+    --seed-primary: #335d98;
+    --seed-bg: #fafbfe;
+    --seed-accent: #335d98;
     --seed-text: #5c5c5c;
     --seed-text-inverse: #ffffff;
     --seed-success: #81b29a;
@@ -201,8 +207,8 @@ body.light-mode {
 
     --spark-danger-bg: color-mix(in srgb, var(--spark-danger), transparent 90%);
 
-    --spark-shadow: 0 4px 20px color-mix(in srgb, var(--spark-primary), transparent 85%);
-    --spark-shadow-sm: 0 2px 8px color-mix(in srgb, black, transparent 95%);
+    --spark-shadow: none;
+    --spark-shadow-sm: none;
 }
 
 /* 滚动条样式定制 */

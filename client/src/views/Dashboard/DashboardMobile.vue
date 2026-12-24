@@ -2,70 +2,70 @@
 <template>
   <div class="view-container">
     <div class="mobile-content">
-       <n-spin :show="loading">
-          <n-card :title="t('views.dashboard.mobile.usageOverview')" size="small">
+       <ui-spin :show="loading">
+          <ui-card :title="t('views.dashboard.mobile.usageOverview')" size="small">
              <template #header-extra>
-                <n-space :size="6" align="center">
+                <ui-space :size="6" align="center">
                   <SparkSegment
                     :model-value="usageRange"
                     :options="usageRangeOptions"
                     size="tiny"
                     @update:model-value="handleUsageRangeChange"
                   />
-                  <n-tooltip trigger="hover">
+                  <ui-tooltip trigger="hover">
                     <template #trigger>
-                      <n-button circle quaternary size="tiny" @click="fetchMyUsageOnly()">
-                        <template #icon><n-icon><RefreshCw /></n-icon></template>
-                      </n-button>
+                      <ui-button circle quaternary size="tiny" @click="fetchMyUsageOnly()">
+                        <template #icon><ui-icon><RefreshCw /></ui-icon></template>
+                      </ui-button>
                     </template>
                     {{ t('views.dashboard.desktop.refreshStats') }}
-                  </n-tooltip>
-                </n-space>
+                  </ui-tooltip>
+                </ui-space>
              </template>
-             <n-space vertical>
-               <n-statistic :label="usageRangeLabel">
-                 {{ formatTokenWithCredit(myUsage?.range_stats?.tokens || 0, myUsage?.range_stats?.credit_cost || 0) }}<n-tooltip trigger="hover"><template #trigger><SparkIcon style="cursor:help" /></template>{{ t('views.dashboard.desktop.creditIconHint') }}</n-tooltip>
-               </n-statistic>
-               <n-grid :cols="2" x-gap="8" y-gap="8" style="margin-top: 12px">
-                  <n-gi>
-                  <n-statistic :label="t('views.dashboard.mobile.request')" size="small">{{ myUsage?.range_stats?.requests || 0 }}</n-statistic>
-                  </n-gi>
-                  <n-gi>
-                  <n-statistic :label="t('views.dashboard.mobile.error')" size="small">{{ myUsage?.range_stats?.errors || 0 }}</n-statistic>
-                  </n-gi>
-               </n-grid>
-               <n-grid :cols="2" x-gap="8" y-gap="8" style="margin-top: 12px">
-                  <n-gi>
-                  <n-statistic :label="t('views.dashboard.desktop.systemCreditBalance')" size="small">{{ formatCreditExact(myCreditStatus?.credit_balance || 0) }}<n-tooltip trigger="hover"><template #trigger><SparkIcon style="cursor:help" /></template>{{ t('views.dashboard.desktop.creditIconHint') }}</n-tooltip></n-statistic>
-                  </n-gi>
-                  <n-gi>
-                  <n-statistic :label="t('views.dashboard.desktop.totalGrantedCredit')" size="small">{{ formatCreditExact(myCreditStatus?.credit_total_granted || 0) }}</n-statistic>
-                  </n-gi>
-               </n-grid>
-               <n-grid :cols="2" x-gap="8" y-gap="8" style="margin-top: 12px">
-                  <n-gi>
-                  <n-statistic :label="t('views.dashboard.desktop.systemPaid')" size="small">{{ formatTokenWithCredit(myQuotaStatus?.sys_paid?.total?.usage?.tokens || 0, myCreditStatus?.credit_used_from_usage || 0) }}<n-tooltip trigger="hover"><template #trigger><SparkIcon style="cursor:help" /></template>{{ t('views.dashboard.desktop.creditIconHint') }}</n-tooltip></n-statistic>
-                  </n-gi>
-                  <n-gi>
-                  <n-statistic :label="t('views.dashboard.desktop.selfPaid')" size="small">{{ formatTokenWithCredit(myQuotaStatus?.self_paid?.total?.usage?.tokens || 0, null, true) }}</n-statistic>
-                  </n-gi>
-               </n-grid>
-               <n-grid :cols="2" x-gap="8" y-gap="8" style="margin-top: 12px">
-                  <n-gi>
-                  <n-statistic :label="t('views.dashboard.desktop.systemRequestCount')" size="small">{{ myCreditStatus?.requests || 0 }}</n-statistic>
-                  </n-gi>
-                  <n-gi>
-                  <n-statistic :label="t('views.dashboard.desktop.totalErrorCount')" size="small">{{ myUsage?.range_stats?.errors || 0 }}</n-statistic>
-                  </n-gi>
-               </n-grid>
-             </n-space>
-          </n-card>
+             <ui-space vertical>
+               <ui-statistic :label="usageRangeLabel">
+                 {{ formatTokenWithCredit(myUsage?.range_stats?.tokens || 0, myUsage?.range_stats?.credit_cost || 0) }}<ui-tooltip trigger="hover"><template #trigger><SparkIcon style="cursor:help" /></template>{{ t('views.dashboard.desktop.creditIconHint') }}</ui-tooltip>
+               </ui-statistic>
+               <ui-grid :cols="2" x-gap="8" y-gap="8" style="margin-top: 12px">
+                  <ui-gi>
+                  <ui-statistic :label="t('views.dashboard.mobile.request')" size="small">{{ myUsage?.range_stats?.requests || 0 }}</ui-statistic>
+                  </ui-gi>
+                  <ui-gi>
+                  <ui-statistic :label="t('views.dashboard.mobile.error')" size="small">{{ myUsage?.range_stats?.errors || 0 }}</ui-statistic>
+                  </ui-gi>
+               </ui-grid>
+               <ui-grid :cols="2" x-gap="8" y-gap="8" style="margin-top: 12px">
+                  <ui-gi>
+                  <ui-statistic :label="t('views.dashboard.desktop.systemCreditBalance')" size="small">{{ formatCreditExact(myCreditStatus?.credit_balance || 0) }}<ui-tooltip trigger="hover"><template #trigger><SparkIcon style="cursor:help" /></template>{{ t('views.dashboard.desktop.creditIconHint') }}</ui-tooltip></ui-statistic>
+                  </ui-gi>
+                  <ui-gi>
+                  <ui-statistic :label="t('views.dashboard.desktop.totalGrantedCredit')" size="small">{{ formatCreditExact(myCreditStatus?.credit_total_granted || 0) }}</ui-statistic>
+                  </ui-gi>
+               </ui-grid>
+               <ui-grid :cols="2" x-gap="8" y-gap="8" style="margin-top: 12px">
+                  <ui-gi>
+                  <ui-statistic :label="t('views.dashboard.desktop.systemPaid')" size="small">{{ formatTokenWithCredit(myQuotaStatus?.sys_paid?.total?.usage?.tokens || 0, myCreditStatus?.credit_used_from_usage || 0) }}<ui-tooltip trigger="hover"><template #trigger><SparkIcon style="cursor:help" /></template>{{ t('views.dashboard.desktop.creditIconHint') }}</ui-tooltip></ui-statistic>
+                  </ui-gi>
+                  <ui-gi>
+                  <ui-statistic :label="t('views.dashboard.desktop.selfPaid')" size="small">{{ formatTokenWithCredit(myQuotaStatus?.self_paid?.total?.usage?.tokens || 0, null, true) }}</ui-statistic>
+                  </ui-gi>
+               </ui-grid>
+               <ui-grid :cols="2" x-gap="8" y-gap="8" style="margin-top: 12px">
+                  <ui-gi>
+                  <ui-statistic :label="t('views.dashboard.desktop.systemRequestCount')" size="small">{{ myCreditStatus?.requests || 0 }}</ui-statistic>
+                  </ui-gi>
+                  <ui-gi>
+                  <ui-statistic :label="t('views.dashboard.desktop.totalErrorCount')" size="small">{{ myUsage?.range_stats?.errors || 0 }}</ui-statistic>
+                  </ui-gi>
+               </ui-grid>
+             </ui-space>
+          </ui-card>
 
           <UserRedeemCard style="margin-top: 12px" />
           <FeedbackCard :is-admin="isAdmin" style="margin-top: 12px" />
 
-           <n-card :title="t('views.dashboard.mobile.modelUsage')" size="small" style="margin-top: 12px">
-             <n-data-table
+           <ui-card :title="t('views.dashboard.mobile.modelUsage')" size="small" style="margin-top: 12px">
+             <ui-data-table
                class="usage-model-table"
                :columns="modelColumnsForTable"
                :data="myUsage?.by_model || []"
@@ -73,14 +73,14 @@
                size="small"
                scroll-x="420"
              />
-          </n-card>
+          </ui-card>
 
           <AdminRedeemCodeManager v-if="isAdmin" style="margin-top: 12px" />
 
           <div v-if="isAdmin" class="admin-only-hint">
          {{ t('views.dashboard.mobile.adminOnlyHint') }}
           </div>
-       </n-spin>
+       </ui-spin>
     </div>
   </div>
 </template>
@@ -88,7 +88,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NCard, NButton, NIcon, NStatistic, NGrid, NGi, NDataTable, NSpin, NSpace, NTooltip } from 'naive-ui';
+import { UiCard, UiButton, UiIcon, UiStatistic, UiGrid, UiGi, UiDataTable, UiSpin, UiSpace, UiTooltip } from '@/components/controls';
 import SparkSegment from '../../components/share/SparkSegment.vue';
 import SparkIcon from '../../components/share/CreditIcon.vue';
 import { RefreshCw } from '@lucide/vue';
@@ -177,12 +177,12 @@ function formatTokenWithCredit(tokens, credit, noCredit = false) {
   padding-bottom: calc(var(--mobile-bottom-nav-height, 60px) + var(--sab, 0px));
 }
 
-.usage-model-table :deep(.n-data-table-th),
-.usage-model-table :deep(.n-data-table-td) {
+.usage-model-table :deep(.ui-data-table-th),
+.usage-model-table :deep(.ui-data-table-td) {
   white-space: nowrap;
 }
 
-.usage-model-table :deep(.n-data-table-td__ellipsis) {
+.usage-model-table :deep(.ui-data-table-td__ellipsis) {
   white-space: nowrap;
 }
 

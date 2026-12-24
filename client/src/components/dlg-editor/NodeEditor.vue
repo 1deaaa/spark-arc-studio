@@ -1,13 +1,13 @@
 <template>
   <div id="node-editor" class="right-panel-section">
-    <n-card 
+    <ui-card
       :title="title" 
       :segmented="{ content: true }" 
       :bordered="false"
       size="small"
     >
       <template #header-extra>
-        <n-icon 
+        <ui-icon
           :component="editorType === 'scene' ? Film : editorType === 'dialogue' ? MessageCircle : editorType === 'option' ? CircleDot : CircleHelp"
           size="18" 
         />
@@ -15,24 +15,24 @@
 
       <div id="node-editor-content">
         <!-- 场景编辑器 -->
-        <n-form v-if="editorType === 'scene'" label-placement="top" size="medium">
-          <n-form-item :label="t('nodeEditor.sceneName')">
+        <ui-form v-if="editorType === 'scene'" label-placement="top" size="medium">
+          <ui-form-item :label="t('nodeEditor.sceneName')">
             <SceneRename />
-          </n-form-item>
+          </ui-form-item>
           <div style="display:flex;gap:16px;flex-wrap:wrap"><ArcObjectReferences /><ArcRecut /></div>
 
-          <n-form-item :label="t('nodeEditor.sceneGuide')">
-            <n-input
+          <ui-form-item :label="t('nodeEditor.sceneGuide')">
+            <ui-input
               id="scene-guide"
               v-model:value="sceneDraft.guide"
               @input="applyScene"
               clearable
               :placeholder="t('nodeEditor.sceneGuidePlaceholder')"
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-form-item :label="t('nodeEditor.sceneIntro')">
-            <n-input
+          <ui-form-item :label="t('nodeEditor.sceneIntro')">
+            <ui-input
               id="scene-intro"
               v-model:value="sceneDraft.intro"
               type="textarea"
@@ -40,36 +40,36 @@
               @input="applyScene"
               :placeholder="t('nodeEditor.sceneIntroPlaceholder')"
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-space vertical style="width: 100%" :size="8">
-            <n-button type="primary" @click="addDialogue" block strong>
+          <ui-space vertical style="width: 100%" :size="8">
+            <ui-button type="primary" @click="addDialogue" block strong>
               <template #icon>
-                <n-icon :component="Plus" />
+                <ui-icon :component="Plus" />
               </template>
               {{ t('nodeEditor.addDialogue') }}
-            </n-button>
-            <n-popconfirm
+            </ui-button>
+            <ui-popconfirm
               @positive-click="deleteScene"
               :positive-text="t('nodeEditor.delete')"
               :negative-text="t('nodeEditor.cancel')"
             >
               <template #trigger>
-                <n-button type="error" block>
+                <ui-button type="error" block>
                   <template #icon>
-                    <n-icon :component="Trash" />
+                    <ui-icon :component="Trash" />
                   </template>
                   {{ t('nodeEditor.deleteScene') }}
-                </n-button>
+                </ui-button>
               </template>
               <template #default>
                 {{ t('nodeEditor.confirmDeleteScene') }}
               </template>
-            </n-popconfirm>
-          </n-space>
+            </ui-popconfirm>
+          </ui-space>
 
-          <n-form-item :label="t('nodeEditor.sceneThought')">
-            <n-input
+          <ui-form-item :label="t('nodeEditor.sceneThought')">
+            <ui-input
               v-model:value="sceneDraft.thought"
               type="textarea"
               :autosize="{ minRows: 2, maxRows: 10 }"
@@ -77,19 +77,19 @@
               @input="applyScene"
             />
             <div v-if="!sceneDraft.thought && scriptwriterThought" class="thought-hint" style="margin-top: 8px; opacity: 0.8;">
-              <n-text depth="3" size="small">{{ t('nodeEditor.latestAiThought') }}</n-text>
+              <ui-text depth="3" size="small">{{ t('nodeEditor.latestAiThought') }}</ui-text>
               <div style="padding: 8px; background: rgba(0,0,0,0.05); border-radius: 4px; margin-top: 4px; font-size: var(--spark-fs-xs);">
                 <MarkdownRenderer :content="scriptwriterThought" />
               </div>
             </div>
-          </n-form-item>
+          </ui-form-item>
 
           <!-- 内容编排：把底层触发字段包装成创作者可理解的内容类型。 -->
-          <n-collapse style="margin-top: 8px;">
-            <n-collapse-item name="scene-content">
+          <ui-collapse style="margin-top: 8px;">
+            <ui-collapse-item name="scene-content">
               <template #header>
                 <span class="content-runtime-title">
-                  <n-icon :component="Layers3" size="16" />
+                  <ui-icon :component="Layers3" size="16" />
                   <span>{{ t('nodeEditor.sceneRuntime.title') }}</span>
                 </span>
               </template>
@@ -112,7 +112,7 @@
                     @click="applyContentKindPreset(option.kind)"
                   >
                     <span class="content-kind-card__icon">
-                      <n-icon :component="option.icon" size="16" />
+                      <ui-icon :component="option.icon" size="16" />
                     </span>
                     <span class="content-kind-card__body">
                       <strong>{{ option.label }}</strong>
@@ -133,84 +133,84 @@
                   </SparkTag>
                 </div>
 
-                <n-form label-placement="top" size="small" class="content-runtime-fields">
+                <ui-form label-placement="top" size="small" class="content-runtime-fields">
 
-                <n-form-item>
+                <ui-form-item>
                   <template #label>
                     <div class="content-runtime-label">
                       <span>{{ t('nodeEditor.sceneRuntime.buttonText') }}</span>
-                      <n-text depth="3" class="content-runtime-label__hint">{{ t('nodeEditor.sceneRuntime.buttonTextHint') }}</n-text>
+                      <ui-text depth="3" class="content-runtime-label__hint">{{ t('nodeEditor.sceneRuntime.buttonTextHint') }}</ui-text>
                     </div>
                   </template>
-                  <n-input
+                  <ui-input
                     v-model:value="sceneDraft.button_text"
                     @input="applyScene"
                     clearable
                     :placeholder="t('nodeEditor.sceneRuntime.buttonTextPlaceholder')"
                   />
-                </n-form-item>
+                </ui-form-item>
 
-                <n-form-item>
+                <ui-form-item>
                   <template #label>
                     <div class="content-runtime-label">
                       <span>{{ t('nodeEditor.sceneRuntime.triggerEvent') }}</span>
-                      <n-text depth="3" class="content-runtime-label__hint">{{ t('nodeEditor.sceneRuntime.triggerEventHint') }}</n-text>
+                      <ui-text depth="3" class="content-runtime-label__hint">{{ t('nodeEditor.sceneRuntime.triggerEventHint') }}</ui-text>
                     </div>
                   </template>
-                  <n-input
+                  <ui-input
                     v-model:value="sceneDraft.trigger_event"
                     @input="applyScene"
                     clearable
                     :placeholder="t('nodeEditor.sceneRuntime.triggerEventPlaceholder')"
                   />
-                </n-form-item>
+                </ui-form-item>
 
-                <n-form-item>
+                <ui-form-item>
                   <template #label>
                     <div class="content-runtime-label">
                       <span>{{ t('nodeEditor.sceneRuntime.priority') }}</span>
-                      <n-text depth="3" class="content-runtime-label__hint">{{ t('nodeEditor.sceneRuntime.priorityHint') }}</n-text>
+                      <ui-text depth="3" class="content-runtime-label__hint">{{ t('nodeEditor.sceneRuntime.priorityHint') }}</ui-text>
                     </div>
                   </template>
-                  <n-input-number
+                  <ui-input-number
                     v-model:value="sceneDraft.priority"
                     @update:value="applyScene"
                     :show-button="true"
                     :placeholder="t('nodeEditor.sceneRuntime.priorityPlaceholder')"
                     style="width: 100%"
                   />
-                </n-form-item>
+                </ui-form-item>
 
-                <n-form-item>
+                <ui-form-item>
                   <template #label>
                     <div class="content-runtime-label">
                       <span>{{ t('nodeEditor.sceneRuntime.onceKey') }}</span>
-                      <n-text depth="3" class="content-runtime-label__hint">{{ t('nodeEditor.sceneRuntime.onceKeyHint') }}</n-text>
+                      <ui-text depth="3" class="content-runtime-label__hint">{{ t('nodeEditor.sceneRuntime.onceKeyHint') }}</ui-text>
                     </div>
                   </template>
-                  <n-input
+                  <ui-input
                     v-model:value="sceneDraft.once_key"
                     @input="applyScene"
                     clearable
                     :placeholder="t('nodeEditor.sceneRuntime.onceKeyPlaceholder')"
                   />
-                </n-form-item>
+                </ui-form-item>
 
-                <n-form-item>
+                <ui-form-item>
                   <template #label>
                     <div class="content-runtime-label">
                       <span>{{ t('nodeEditor.sceneRuntime.hiddenScene') }}</span>
-                      <n-text depth="3" class="content-runtime-label__hint">{{ t('nodeEditor.sceneRuntime.hiddenSceneHint') }}</n-text>
+                      <ui-text depth="3" class="content-runtime-label__hint">{{ t('nodeEditor.sceneRuntime.hiddenSceneHint') }}</ui-text>
                     </div>
                   </template>
-                  <n-switch v-model:value="sceneDraft.hiden" @update:value="applyScene" />
-                </n-form-item>
+                  <ui-switch v-model:value="sceneDraft.hiden" @update:value="applyScene" />
+                </ui-form-item>
 
-                <n-form-item>
+                <ui-form-item>
                   <template #label>
                     <div class="content-runtime-label">
                       <span>{{ t('nodeEditor.sceneRuntime.conditions') }}</span>
-                      <n-text depth="3" class="content-runtime-label__hint">{{ t('nodeEditor.sceneRuntime.conditionsHint') }}</n-text>
+                      <ui-text depth="3" class="content-runtime-label__hint">{{ t('nodeEditor.sceneRuntime.conditionsHint') }}</ui-text>
                     </div>
                   </template>
                   <conditions-editor
@@ -218,13 +218,13 @@
                     @update:model-value="applyScene"
                     style="width: 100%"
                   />
-                </n-form-item>
+                </ui-form-item>
 
-                <n-form-item>
+                <ui-form-item>
                   <template #label>
                     <div class="content-runtime-label">
                       <span>{{ t('nodeEditor.sceneRuntime.effects') }}</span>
-                      <n-text depth="3" class="content-runtime-label__hint">{{ t('nodeEditor.sceneRuntime.effectsHint') }}</n-text>
+                      <ui-text depth="3" class="content-runtime-label__hint">{{ t('nodeEditor.sceneRuntime.effectsHint') }}</ui-text>
                     </div>
                   </template>
                   <effects-editor
@@ -232,22 +232,22 @@
                     @update:model-value="applyScene"
                     style="width: 100%"
                   />
-                </n-form-item>
+                </ui-form-item>
 
-                </n-form>
+                </ui-form>
               </div>
-            </n-collapse-item>
-          </n-collapse>
-        </n-form>
+            </ui-collapse-item>
+          </ui-collapse>
+        </ui-form>
 
         <!-- 对话编辑器 -->
-        <n-form v-else-if="editorType === 'dialogue'" label-placement="top" size="medium">
-          <n-form-item :label="t('nodeEditor.dialogueId')">
-            <n-input id="dialogue-id" :value="String(dialogueDraft.id)" disabled />
-          </n-form-item>
+        <ui-form v-else-if="editorType === 'dialogue'" label-placement="top" size="medium">
+          <ui-form-item :label="t('nodeEditor.dialogueId')">
+            <ui-input id="dialogue-id" :value="String(dialogueDraft.id)" disabled />
+          </ui-form-item>
 
-          <n-form-item :label="t('nodeEditor.character')">
-            <n-select
+          <ui-form-item :label="t('nodeEditor.character')">
+            <ui-select
               id="dialogue-chr"
               v-model:value="dialogueDraft.chr"
               @update:value="applyDialogue"
@@ -255,10 +255,10 @@
               filterable
               :options="characterSelectOptions"
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-form-item :label="t('nodeEditor.dialogueText')">
-            <n-input 
+          <ui-form-item :label="t('nodeEditor.dialogueText')">
+            <ui-input
               id="dialogue-txt" 
               v-model:value="dialogueDraft.txt" 
               type="textarea"
@@ -267,10 +267,10 @@
               @keydown.enter.prevent="onEnterAddNextDialogue"
               :placeholder="t('nodeEditor.dialogueTextPlaceholder')"
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-form-item :label="t('nodeEditor.jumpToScene')">
-            <n-select
+          <ui-form-item :label="t('nodeEditor.jumpToScene')">
+            <ui-select
               id="dialogue-next"
               v-model:value="dialogueDraft.next"
               @update:value="applyDialogue"
@@ -279,90 +279,90 @@
               clearable
               :options="sceneSelectOptions"
             />
-          </n-form-item>
+          </ui-form-item>
 
           <!-- 演出画面配置与生图整合模块（背景、立绘、插图、唯一演出构思） -->
           <NodePresentationSection />
 
-          <n-divider />
+          <ui-divider />
 
-          <n-space vertical style="width: 100%" :size="8">
-            <n-button @click="addOptionToDialogue" block>
+          <ui-space vertical style="width: 100%" :size="8">
+            <ui-button @click="addOptionToDialogue" block>
               <template #icon>
-                <n-icon :component="CirclePlus" />
+                <ui-icon :component="CirclePlus" />
               </template>
               {{ t('nodeEditor.addOption') }}
-            </n-button>
-            <n-button @click="addDialogueAfterCurrent" block>
+            </ui-button>
+            <ui-button @click="addDialogueAfterCurrent" block>
               <template #icon>
-                <n-icon :component="ArrowDown" />
+                <ui-icon :component="ArrowDown" />
               </template>
               {{ t('nodeEditor.addNextDialogue') }}
-            </n-button>
-            <n-popconfirm 
+            </ui-button>
+            <ui-popconfirm
               @positive-click="deleteDialogue"
               :positive-text="t('nodeEditor.delete')"
               :negative-text="t('nodeEditor.cancel')"
             >
               <template #trigger>
-                <n-button type="error" block>
+                <ui-button type="error" block>
                   <template #icon>
-                    <n-icon :component="Trash" />
+                    <ui-icon :component="Trash" />
                   </template>
                   {{ t('nodeEditor.deleteDialogue') }}
-                </n-button>
+                </ui-button>
               </template>
               <template #default>
                 {{ t('nodeEditor.confirmDeleteDialogue') }}
               </template>
-            </n-popconfirm>
-          </n-space>
-        </n-form>
+            </ui-popconfirm>
+          </ui-space>
+        </ui-form>
 
         <!-- 选项编辑器 -->
-        <n-form v-else-if="editorType === 'option'" label-placement="top" size="medium">
-          <n-form-item :label="t('nodeEditor.optionText')">
-            <n-input 
+        <ui-form v-else-if="editorType === 'option'" label-placement="top" size="medium">
+          <ui-form-item :label="t('nodeEditor.optionText')">
+            <ui-input
               id="option-text" 
               v-model:value="optionDraft.optn" 
               @input="applyOption"
               clearable
               :placeholder="t('nodeEditor.optionTextPlaceholder')"
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-space vertical style="width: 100%" :size="8">
-            <n-button type="primary" @click="addDialogueToOption" block strong>
+          <ui-space vertical style="width: 100%" :size="8">
+            <ui-button type="primary" @click="addDialogueToOption" block strong>
               <template #icon>
-                <n-icon :component="Plus" />
+                <ui-icon :component="Plus" />
               </template>
               {{ t('nodeEditor.addChildDialogue') }}
-            </n-button>
-            <n-popconfirm 
+            </ui-button>
+            <ui-popconfirm
               @positive-click="deleteOption"
               :positive-text="t('nodeEditor.delete')"
               :negative-text="t('nodeEditor.cancel')"
             >
               <template #trigger>
-                <n-button type="error" block>
+                <ui-button type="error" block>
                   <template #icon>
-                    <n-icon :component="Trash" />
+                    <ui-icon :component="Trash" />
                   </template>
                   {{ t('nodeEditor.deleteOption') }}
-                </n-button>
+                </ui-button>
               </template>
               <template #default>
                 {{ t('nodeEditor.confirmDeleteOption') }}
               </template>
-            </n-popconfirm>
-          </n-space>
-        </n-form>
+            </ui-popconfirm>
+          </ui-space>
+        </ui-form>
 
         <div v-else class="no-selection">
-          <n-empty :description="t('nodeEditor.selectNode')" />
+          <ui-empty :description="t('nodeEditor.selectNode')" />
         </div>
       </div>
-    </n-card>
+    </ui-card>
   </div>
   
 </template>
@@ -372,7 +372,7 @@ import SceneRename from './SceneRename.vue';
 import ArcObjectReferences from './ArcObjectReferences.vue';
 import ArcRecut from './ArcRecut.vue';
 import { computed, reactive, ref, watch, onMounted, onBeforeUnmount, type Component } from 'vue';
-import { NCard, NForm, NFormItem, NInput, NInputNumber, NSwitch, NSelect, NButton, NIcon, NDivider, NSpace, NPopconfirm, NEmpty, NCollapse, NCollapseItem, NText, NTooltip } from 'naive-ui';
+import { UiCard, UiForm, UiFormItem, UiInput, UiInputNumber, UiSwitch, UiSelect, UiButton, UiIcon, UiDivider, UiSpace, UiPopconfirm, UiEmpty, UiCollapse, UiCollapseItem, UiText, UiTooltip } from '@/components/controls';
 import SparkTag from '../share/SparkTag.vue';
 import { ArrowDown, CircleDot, CircleHelp, CirclePlus, Film, Flag, Gamepad2, Layers3, MessageCircle, PanelTopOpen, Plus, RadioTower, Route, Trash, Wand2 } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
@@ -823,7 +823,7 @@ watch(
 }
 
 /* 让 n-card 本体填满右侧面板（flex 子项必须用 flex: 1 而非 height: 100%） */
-#node-editor :deep(.n-card) {
+#node-editor :deep(.ui-card) {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -832,7 +832,7 @@ watch(
 }
 
 /* 让 n-card header 固定，content 区域可滚动 */
-#node-editor :deep(.n-card-content) {
+#node-editor :deep(.ui-card-content) {
   flex: 1;
   overflow-y: auto;
   min-height: 0;
@@ -843,17 +843,17 @@ watch(
   padding: 4px 0 20px;
 }
 
-#node-editor :deep(.n-card-header__main) {
+#node-editor :deep(.ui-card-header__main) {
   font-weight: 700;
 }
 
-#node-editor :deep(.n-form) {
+#node-editor :deep(.ui-form) {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-#node-editor :deep(.n-form-item) {
+#node-editor :deep(.ui-form-item) {
   margin-bottom: 0;
   padding: 12px;
   border: 1px solid color-mix(in srgb, var(--spark-border), transparent 8%);
@@ -861,26 +861,26 @@ watch(
   background: color-mix(in srgb, var(--spark-panel-bg), var(--spark-primary) 2%);
 }
 
-#node-editor :deep(.n-form-item-label) {
+#node-editor :deep(.ui-form-item-label) {
   padding-bottom: 6px !important;
 }
 
-#node-editor :deep(.n-form-item-feedback-wrapper) {
+#node-editor :deep(.ui-form-item-feedback-wrapper) {
   min-height: 0;
 }
 
-#node-editor :deep(.n-collapse-item) {
+#node-editor :deep(.ui-collapse-item) {
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--spark-border), transparent 6%);
   border-radius: 14px;
   background: color-mix(in srgb, var(--spark-panel-bg), var(--spark-primary) 2%);
 }
 
-#node-editor :deep(.n-collapse-item__header) {
+#node-editor :deep(.ui-collapse-item__header) {
   padding: 10px 12px;
 }
 
-#node-editor :deep(.n-collapse-item__content-inner) {
+#node-editor :deep(.ui-collapse-item__content-inner) {
   padding: 0 12px 12px;
 }
 
@@ -890,7 +890,7 @@ watch(
   gap: 8px;
   width: 100%;
 }
-.action-item :deep(.n-input) {
+.action-item :deep(.ui-input) {
   flex: 1;
 }
 .no-selection {

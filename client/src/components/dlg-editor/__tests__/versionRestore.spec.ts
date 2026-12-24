@@ -8,7 +8,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('@/services/api', () => ({ fetchWithAuth: api.fetch }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
-vi.mock('naive-ui', () => ({ useMessage: () => api, useDialog: () => ({ warning: api.dialog }) }));
+vi.mock('@/components/controls', () => ({ useMessage: () => api, useDialog: () => ({ warning: api.dialog }) }));
 
 it('预览后只提交用户看到的基线，项目切换令旧确认失效', async () => {
   const project = ref('甲');

@@ -227,14 +227,14 @@ function makeSection(key: ToolDetailSectionKey, value: unknown, allowedFields?: 
   } satisfies ToolDetailSection;
 }
 
-function getEffectiveToolError(toolName: string, segment: Record<string, unknown>) {
+export function getEffectiveToolError(toolName: unknown, segment: Record<string, unknown>) {
   if (hasOwn(segment, 'tool_error') && hasValue(segment.tool_error)) {
     return segment.tool_error;
   }
 
   // 兼容旧事件：部分链路曾把任务板校验失败文本放在 tool_result 中。
   if (
-    toolName === 'work_tracker'
+    normalizeToolName(toolName) === 'work_tracker'
     && typeof segment.tool_result === 'string'
   ) {
     const toolResult = segment.tool_result;

@@ -1,40 +1,32 @@
 <template>
-  <div
-    class="chat-bubble reasoning-bubble"
-    :class="{ 'has-agent-avatar': !!sourceAgent }"
-  >
-    <AgentAvatar
-      v-if="sourceAgent"
-      class="agent-avatar-anchor"
-      :agent-id="sourceAgent"
-      :size="28"
-      :active="active"
-      :aria-label="avatarAriaLabel"
-    />
-
-    <div
-      class="reasoning-block"
-      :class="{
-        'is-finished': !streaming,
-        'is-revealing': expanded || animating,
-      }"
-    >
-      <div class="reasoning-toggle" :class="{ 'is-thinking': streaming }" @click="toggleReasoning">
-        <svg v-if="streaming" class="reasoning-thinking-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M12 21C16.9706 21 21 16.9706 21 12C21 7.02944 16.9706 3 12 3C7.02944 3 3 7.02944 3 12C3 16.9706 7.02944 21 12 21Z" stroke="currentColor" stroke-width="2" stroke-dasharray="15 30" stroke-linecap="round" class="spinner-ring" />
-          <path d="M12 21C16.9706 21 21 16.9706 21 12C21 7.02944 16.9706 3 12 3C7.02944 3 3 7.02944 3 12C3 16.9706 7.02944 21 12 21Z" stroke="currentColor" stroke-width="2" stroke-dasharray="5 45" stroke-dashoffset="20" stroke-linecap="round" class="spinner-ring-fast" />
-          <circle cx="12" cy="12" r="3.5" fill="currentColor" class="pulse-dot" />
-        </svg>
-        <svg v-else class="reasoning-icon" :class="{ open: expanded }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
-        <span class="reasoning-label">{{ streaming ? t('components.chatMessageList.thinkingDeep') : t('components.chatMessageList.thoughtDeep') }}</span>
-        <span class="reasoning-len">{{ t('components.chatMessageList.charCount', { count: text.length }) }}</span>
-      </div>
-
+  <div class="reasoning-bubble">
+    <div class="reasoning-block" :class="{ 'is-revealing': expanded || animating }">
+      <button
+        type="button"
+        class="reasoning-toggle"
+        :class="{ 'is-thinking': streaming }"
+        :aria-expanded="desiredExpanded"
+        :aria-controls="panelId"
+        @click="toggleReasoning"
+      >
+        <Feather class="pen" :size="16" />
+        <span v-if="agentName">{{ agentName }} · </span>
+        <span>{{
+          t(streaming ? 'components.chatMessageList.thinkingDeep' : 'components.chatMessageList.thoughtDeep')
+        }}</span>
+        <span class="reasoning-len">{{
+          t('components.chatMessageList.charCount', { count: text.length })
+        }}</span>
+        <ChevronDown class="turn" :size="14" />
+      </button>
       <div
+        :id="panelId"
         class="reasoning-content-wrapper"
+        :inert="!desiredExpanded"
         :class="{
           'is-expanded': expanded,
           'is-closing': phase === 'closing',
+          'is-reading': expanded && !streaming && !animating && phase === '',
           'is-auto-streaming': autoExpandedOnce && streaming,
         }"
         :style="panelStyle"
@@ -56,9 +48,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useId, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import AgentAvatar from '@/components/share/AgentAvatar.vue';
+import { Feather, ChevronDown } from '@lucide/vue';
 import MarkdownRenderer from '@/components/share/MarkdownRenderer.vue';
 import { CHAT_LAYOUT_FOLLOW_EVENT } from '@/components/chat/chatScrollEvents';
 import { CHAT_MARKDOWN_MAX_LIVE_NODES } from '../chatMarkdownConfig';
@@ -75,18 +67,17 @@ const DEFERRED_REASONING_CHAR_THRESHOLD = 6000;
 
 const { t } = useI18n();
 
-const props = withDefaults(defineProps<{
-  text: string;
-  sourceAgent?: string;
-  agentName?: string;
-  streaming?: boolean;
-  active?: boolean;
-}>(), {
-  sourceAgent: '',
-  agentName: '',
-  streaming: false,
-  active: false,
-});
+const props = withDefaults(
+  defineProps<{
+    text: string;
+    agentName?: string;
+    streaming?: boolean;
+  }>(),
+  {
+    agentName: '',
+    streaming: false,
+  },
+);
 
 const contentRef = ref<HTMLElement | null>(null);
 const expanded = ref(false);
@@ -103,7 +94,8 @@ let streamingLayoutQueued = false;
 let contentMutationObserver: MutationObserver | null = null;
 let contentResizeObserver: ResizeObserver | null = null;
 
-const avatarAriaLabel = computed(() => `${props.agentName} (${t('components.chatMessageList.thinking')})`);
+const panelId = useId();
+const emit = defineEmits<{ manualToggle: [value: boolean] }>();
 const panelStyle = computed(() => ({
   '--reasoning-panel-height': `${Math.max(0, panelHeight.value)}px`,
 }));
@@ -158,12 +150,11 @@ function measureRenderedContentHeight(root: HTMLElement | null) {
       const markdownStyle = window.getComputedStyle(markdown);
       const markdownHeight = Math.ceil(markdown.getBoundingClientRect().height || 0);
       const childHeight = measureRenderedChildHeight(root);
-      const usesIntrinsicPlaceholder = (
-        markdownStyle.contentVisibility === 'auto'
-        && childHeight > 0
-        && markdownHeight - childHeight >= REASONING_INTRINSIC_PLACEHOLDER_GAP_PX
-        && scrollHeight - childHeight >= REASONING_INTRINSIC_PLACEHOLDER_GAP_PX
-      );
+      const usesIntrinsicPlaceholder =
+        markdownStyle.contentVisibility === 'auto' &&
+        childHeight > 0 &&
+        markdownHeight - childHeight >= REASONING_INTRINSIC_PLACEHOLDER_GAP_PX &&
+        scrollHeight - childHeight >= REASONING_INTRINSIC_PLACEHOLDER_GAP_PX;
       if (usesIntrinsicPlaceholder) return childHeight;
     }
   }
@@ -204,14 +195,13 @@ function measureStreamingContentMaxHeight(root: HTMLElement | null) {
 
   if (lineHeight <= 0) return STREAMING_REASONING_FALLBACK_MAX_HEIGHT;
 
-  const verticalExtra = (
-    parseCssPx(innerStyle.paddingTop)
-    + parseCssPx(innerStyle.paddingBottom)
-    + parseCssPx(innerStyle.borderTopWidth)
-    + parseCssPx(innerStyle.borderBottomWidth)
-  );
+  const verticalExtra =
+    parseCssPx(innerStyle.paddingTop) +
+    parseCssPx(innerStyle.paddingBottom) +
+    parseCssPx(innerStyle.borderTopWidth) +
+    parseCssPx(innerStyle.borderBottomWidth);
 
-  return Math.ceil((lineHeight * STREAMING_REASONING_MAX_LINES) + verticalExtra);
+  return Math.ceil(lineHeight * STREAMING_REASONING_MAX_LINES + verticalExtra);
 }
 
 function measurePanelHeight(streaming = props.streaming) {
@@ -225,7 +215,9 @@ function getTargetHeight(streaming = props.streaming) {
   const measured = measurePanelHeight(streaming);
   if (measured > 0) return measured;
   if (measuredHeight.value > 0) {
-    return streaming ? Math.min(measuredHeight.value, measureStreamingContentMaxHeight(contentRef.value)) : measuredHeight.value;
+    return streaming
+      ? Math.min(measuredHeight.value, measureStreamingContentMaxHeight(contentRef.value))
+      : measuredHeight.value;
   }
   return streaming ? measureStreamingContentMaxHeight(contentRef.value) : 0;
 }
@@ -300,10 +292,12 @@ function scrollToBottom() {
 function requestOuterLayoutFollow(durationMs = 0) {
   const content = contentRef.value;
   if (!content || typeof CustomEvent === 'undefined') return;
-  content.dispatchEvent(new CustomEvent(CHAT_LAYOUT_FOLLOW_EVENT, {
-    bubbles: true,
-    detail: { durationMs },
-  }));
+  content.dispatchEvent(
+    new CustomEvent(CHAT_LAYOUT_FOLLOW_EVENT, {
+      bubbles: true,
+      detail: { durationMs },
+    }),
+  );
 }
 
 function syncStreamingHeight() {
@@ -377,6 +371,7 @@ function openPanel(streaming = props.streaming) {
   }
 
   expanded.value = true;
+  phase.value = 'opening';
   desiredExpanded.value = true;
   panelHeight.value = 0;
 
@@ -420,6 +415,7 @@ function closePanel() {
 }
 
 function toggleReasoning() {
+  emit('manualToggle', !desiredExpanded.value);
   if (desiredExpanded.value) {
     closePanel();
     return;
@@ -427,28 +423,35 @@ function toggleReasoning() {
   openPanel();
 }
 
-watch(() => props.streaming, (streaming, wasStreaming) => {
-  if (streaming) {
-    if (!autoExpandedOnce.value) {
-      autoExpandedOnce.value = true;
-      if (!expanded.value) {
-        openPanel(true);
-        return;
+watch(
+  () => props.streaming,
+  (streaming, wasStreaming) => {
+    if (streaming) {
+      if (!autoExpandedOnce.value) {
+        autoExpandedOnce.value = true;
+        if (!expanded.value) {
+          openPanel(true);
+          return;
+        }
       }
+      scheduleStreamingLayout();
+      return;
     }
+
+    if (wasStreaming && autoExpandedOnce.value && expanded.value && desiredExpanded.value) {
+      closePanel();
+    }
+  },
+  { immediate: true },
+);
+
+watch(
+  () => props.text,
+  () => {
+    if (!props.streaming) return;
     scheduleStreamingLayout();
-    return;
-  }
-
-  if (wasStreaming && autoExpandedOnce.value && expanded.value && desiredExpanded.value) {
-    closePanel();
-  }
-}, { immediate: true });
-
-watch(() => props.text, () => {
-  if (!props.streaming) return;
-  scheduleStreamingLayout();
-});
+  },
+);
 
 onMounted(() => {
   observeStreamingContent();
@@ -465,143 +468,72 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.has-agent-avatar {
-  margin-top: 18px;
-  position: relative;
-}
-
-.agent-avatar-anchor {
-  position: absolute;
-  top: -16px;
-  left: 0;
-  z-index: 10;
-  transform: translateX(-50%);
-}
-
-.chat-bubble {
-  max-width: 100%;
-  border: 1px solid var(--spark-border);
-  border-radius: 12px;
-  padding: 9px 12px;
-  background-color: var(--spark-panel-bg);
-  position: relative;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
-  user-select: text;
-  border-top-left-radius: 4px;
-}
-
-.reasoning-bubble {
-  width: fit-content;
-  min-width: min(1100px, 100%);
-  max-width: 100%;
-  box-sizing: border-box;
-  align-self: flex-start;
-}
-
-.reasoning-block {
-  margin-bottom: 8px;
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  border: 1px solid var(--spark-border);
-  border-radius: 8px;
-  overflow: hidden;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--spark-primary), transparent 94%) 0%, transparent 100%);
-}
-
 .reasoning-block.is-revealing {
   overflow-anchor: none;
 }
-
 .reasoning-block.is-revealing .reasoning-markdown {
   content-visibility: visible;
   contain-intrinsic-size: none;
 }
-
 .reasoning-toggle {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 6px 10px;
-  cursor: pointer;
-  user-select: none;
-  transition: background 0.15s;
-}
-
-.reasoning-toggle:hover {
-  background: color-mix(in srgb, var(--spark-primary), transparent 92%);
-}
-
-.reasoning-icon {
-  width: 14px;
-  height: 14px;
+  gap: 7px;
+  min-height: 32px;
+  max-width: 100%;
+  flex-wrap: wrap;
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--spark-text-muted);
-  transition: transform 0.2s ease;
-  flex-shrink: 0;
+  transition: color 0.18s;
 }
-
-.reasoning-icon.open {
-  transform: rotate(90deg);
-}
-
-.reasoning-thinking-icon {
-  width: 14px;
-  height: 14px;
+.pen,
+.reasoning-toggle:is(:hover, .is-thinking, [aria-expanded='true']) {
   color: var(--spark-primary);
-  flex-shrink: 0;
 }
-
-.reasoning-thinking-icon .spinner-ring {
-  animation: spin 3s linear infinite;
-  transform-origin: center;
+.turn {
+  transition: transform 0.28s var(--ease-paper);
 }
-
-.reasoning-thinking-icon .spinner-ring-fast {
-  animation: spin 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  transform-origin: center;
-  opacity: 0.6;
+[aria-expanded='true'] .turn {
+  transform: rotate(180deg);
 }
-
-.reasoning-thinking-icon .pulse-dot {
-  animation: toolCorePulse 1.5s ease-in-out infinite;
-  transform-origin: center;
-  opacity: 0.8;
+.is-thinking .pen {
+  transform-origin: bottom left;
+  animation: quill 1.4s ease-in-out infinite;
 }
-
-.reasoning-toggle.is-thinking {
-  background: color-mix(in srgb, var(--spark-primary), transparent 95%);
+@keyframes quill {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  30% {
+    transform: translateX(3px) rotate(9deg);
+  }
+  55% {
+    transform: translate(1px, -2px) rotate(-3deg);
+  }
 }
-
-.reasoning-toggle.is-thinking .reasoning-label {
-  color: var(--spark-primary);
-  font-weight: 600;
-}
-
-.reasoning-label {
-  font-size: var(--spark-fs-xs);
-  font-weight: 500;
-  color: var(--spark-text-secondary);
-}
-
 .reasoning-len {
-  font-size: var(--spark-fs-2xs);
+  font-size: 12px;
   color: var(--spark-text-muted);
-  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
-
 .reasoning-content-wrapper {
   position: relative;
   height: 0;
   overflow: hidden;
   contain: layout paint style;
   transition: height 320ms cubic-bezier(0.22, 0.72, 0.16, 1);
-  will-change: height;
+  max-height: min(48dvh, 460px);
 }
 
 .reasoning-content-wrapper.is-expanded {
   height: var(--reasoning-panel-height, auto);
 }
 
+.reasoning-content-wrapper.is-reading {
+  height: auto;
+}
 .reasoning-content-wrapper.is-closing {
   height: 0;
 }
@@ -618,36 +550,30 @@ onBeforeUnmount(() => {
 }
 
 .reasoning-inner {
-  padding: 4px 10px 8px;
-  font-size: var(--spark-fs-xs);
-  line-height: 1.5;
-  color: var(--spark-text-secondary);
-  border-top: 1px solid var(--spark-border);
-  overflow: visible;
+  padding: 5px 15px 9px;
+  border-inline-start: 1px solid var(--rule);
+  background: linear-gradient(100deg, var(--soft), transparent 68%);
+  color: color-mix(in oklab, var(--ink) 72%, var(--paper));
+  user-select: text;
 }
-
 .reasoning-markdown {
-  font-size: var(--spark-fs-base);
-  line-height: 1.32;
+  font-size: 14px;
+  line-height: 1.6;
+  color: inherit;
+  --ms-text-body: 14px;
+  --ms-leading-body: 1.6;
 }
-
-.reasoning-block.is-finished {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 80px;
+.reasoning-content-wrapper.is-expanded:not(.is-auto-streaming) .reasoning-content {
+  max-height: min(48dvh, 460px);
+  overflow: auto;
 }
-
-.reasoning-block.is-finished.is-revealing {
-  content-visibility: visible;
-  contain-intrinsic-size: none;
-}
-
-@keyframes toolCorePulse {
-  0%, 100% { opacity: 0.7; transform: scale(0.9); transform-origin: center; }
-  50% { opacity: 1; transform: scale(1.08); transform-origin: center; }
-}
-
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+@media (prefers-reduced-motion: reduce) {
+  .is-thinking .pen {
+    animation: none;
+  }
+  .reasoning-content-wrapper,
+  .turn {
+    transition: none;
+  }
 }
 </style>

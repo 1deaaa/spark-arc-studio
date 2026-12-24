@@ -3,23 +3,23 @@
     <h3>{{ t('settings.language.title') }}</h3>
     <p class="section-desc">{{ t('settings.language.description') }}</p>
 
-    <n-form label-placement="left" label-width="90">
-      <n-form-item :label="t('settings.language.label')">
-        <n-select
+    <ui-form label-placement="left" label-width="90">
+      <ui-form-item :label="t('settings.language.label')">
+        <ui-select
           v-model:value="selectedLocale"
           :options="localeOptions"
           :consistent-menu-width="false"
         />
-      </n-form-item>
-    </n-form>
+      </ui-form-item>
+    </ui-form>
 
-    <n-text depth="3" class="helper-text">{{ t('settings.language.helper') }}</n-text>
+    <ui-text depth="3" class="helper-text">{{ t('settings.language.helper') }}</ui-text>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { NForm, NFormItem, NSelect, NText } from 'naive-ui';
+import { UiForm, UiFormItem, UiSelect, UiText } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { useLocaleStore } from '../stores/localeStore';
 import type { AppLocale } from '@/i18n/types';

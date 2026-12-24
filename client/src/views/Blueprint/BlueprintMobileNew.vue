@@ -1,7 +1,7 @@
 <template>
   <div class="relation-checker-mobile">
     <header class="relation-control-bar">
-      <n-select
+      <ui-select
         v-model:value="selectedFilePath"
         :options="groupedStoryOptions"
         :placeholder="t('views.blueprint.mobileNew.selectFile')"
@@ -11,7 +11,7 @@
       />
 
       <div v-if="diagnostics.sceneCount" class="relation-health" :class="{ 'has-issues': diagnostics.issueCount > 0 }">
-        <n-icon :component="diagnostics.issueCount > 0 ? TriangleAlert : ShieldCheck" size="18" />
+        <ui-icon :component="diagnostics.issueCount > 0 ? TriangleAlert : ShieldCheck" size="18" />
         <div class="relation-health-copy">
           <strong>
             {{ diagnostics.issueCount > 0
@@ -69,8 +69,8 @@
           <SparkTag v-else-if="item.isolated" type="warning" size="small">
             {{ t('views.blueprint.mobileNew.isolatedScene') }}
           </SparkTag>
-          <n-icon v-else :component="CircleCheck" size="17" class="status-ok" />
-          <n-icon :component="ChevronRight" size="16" class="row-chevron" />
+          <ui-icon v-else :component="CircleCheck" size="17" class="status-ok" />
+          <ui-icon :component="ChevronRight" size="16" class="row-chevron" />
         </span>
       </button>
     </main>
@@ -83,15 +83,15 @@
         ? t('views.blueprint.mobileNew.noIssues')
         : (selectedFilePath ? t('views.blueprint.mobileNew.noScenes') : t('views.blueprint.mobileNew.selectFileFirst'))"
     >
-        <n-button
+        <ui-button
           v-if="filterMode === 'issues' && diagnostics.sceneCount"
           secondary
           size="small"
           @click="filterMode = 'all'"
         >
           {{ t('views.blueprint.mobileNew.showAll') }}
-        </n-button>
-        <n-button
+        </ui-button>
+        <ui-button
           v-else-if="!diagnostics.sceneCount"
           type="primary"
           secondary
@@ -99,11 +99,11 @@
           @click="openSceneInProduction()"
         >
           {{ t('views.blueprint.mobileNew.goProduction') }}
-        </n-button>
+        </ui-button>
     </MobileEmptyState>
 
-    <n-drawer v-model:show="detailVisible" placement="bottom" height="72%" class="relation-detail-drawer">
-      <n-drawer-content closable :native-scrollbar="false">
+    <ui-drawer v-model:show="detailVisible" placement="bottom" height="72%" class="relation-detail-drawer">
+      <ui-drawer-content closable :native-scrollbar="false">
         <template #header>
           <span class="detail-drawer-title">
             {{ selectedDiagnostic?.name || t('views.blueprint.mobileNew.relationDetails') }}
@@ -112,7 +112,7 @@
 
         <div v-if="selectedDiagnostic" class="relation-detail">
           <div v-if="selectedDiagnostic.hasIssue" class="issue-strip">
-            <n-icon :component="TriangleAlert" size="16" />
+            <ui-icon :component="TriangleAlert" size="16" />
             <div class="issue-tags">
               <SparkTag v-if="selectedDiagnostic.brokenTargets.length" type="danger" size="small">
                 {{ t('views.blueprint.mobileNew.brokenJumpCount', { count: selectedDiagnostic.brokenTargets.length }) }}
@@ -128,14 +128,14 @@
 
           <section class="edge-section">
             <div class="edge-section-heading">
-              <n-icon :component="CornerUpLeft" size="16" />
+              <ui-icon :component="CornerUpLeft" size="16" />
               <strong>{{ t('views.blueprint.mobileNew.incoming') }}</strong>
               <span>{{ selectedDiagnostic.incoming.length }}</span>
             </div>
             <div v-if="selectedDiagnostic.incoming.length" class="edge-list">
               <div v-for="source in selectedDiagnostic.incoming" :key="source" class="edge-row">
                 <span>{{ source }}</span>
-                <n-icon :component="ArrowRight" size="15" />
+                <ui-icon :component="ArrowRight" size="15" />
                 <strong>{{ selectedDiagnostic.name }}</strong>
               </div>
             </div>
@@ -144,7 +144,7 @@
 
           <section class="edge-section">
             <div class="edge-section-heading">
-              <n-icon :component="CornerDownRight" size="16" />
+              <ui-icon :component="CornerDownRight" size="16" />
               <strong>{{ t('views.blueprint.mobileNew.outgoing') }}</strong>
               <span>{{ selectedDiagnostic.jumps.length }}</span>
             </div>
@@ -155,7 +155,7 @@
                 class="edge-row"
                 :class="{ 'is-broken': selectedDiagnostic.brokenTargets.includes(jump.target) }"
               >
-                <n-icon :component="ArrowRight" size="15" />
+                <ui-icon :component="ArrowRight" size="15" />
                 <strong>{{ jump.target }}</strong>
                 <SparkTag :type="jump.type === 'option' ? 'success' : 'info'" size="small">
                   {{ jump.type === 'option' ? t('views.blueprint.mobileNew.optionJump') : t('views.blueprint.mobileNew.directJump') }}
@@ -168,19 +168,19 @@
             <p v-else class="edge-empty">{{ t('views.blueprint.mobileNew.noOutgoing') }}</p>
           </section>
 
-          <n-button type="primary" block @click="openSceneInProduction(selectedDiagnostic.scene)">
-            <template #icon><n-icon :component="SquarePen" /></template>
+          <ui-button type="primary" block @click="openSceneInProduction(selectedDiagnostic.scene)">
+            <template #icon><ui-icon :component="SquarePen" /></template>
             {{ t('views.blueprint.mobileNew.openInWriting') }}
-          </n-button>
+          </ui-button>
         </div>
-      </n-drawer-content>
-    </n-drawer>
+      </ui-drawer-content>
+    </ui-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, inject, nextTick, onMounted, ref, watch, type Ref } from 'vue';
-import { NButton, NDrawer, NDrawerContent, NIcon, NSelect } from 'naive-ui';
+import { UiButton, UiDrawer, UiDrawerContent, UiIcon, UiSelect } from '@/components/controls';
 import MobileEmptyState from '../../components/layouts/mobile/MobileEmptyState.vue';
 import {
   ArrowRight,
@@ -521,7 +521,7 @@ watch(diagnostics, nextDiagnostics => {
   font-size: var(--spark-fs-sm);
 }
 
-:global(html.viewport-mobile .relation-detail-drawer .n-drawer-body-content-wrapper) {
+:global(html.viewport-mobile .relation-detail-drawer .ui-drawer-body-content-wrapper) {
   padding: 12px !important;
 }
 </style>

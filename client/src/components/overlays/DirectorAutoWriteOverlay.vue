@@ -19,7 +19,7 @@
         <div class="daw-header">
           <div class="daw-header-left">
             <span class="daw-icon-wrap" aria-hidden="true">
-              <n-icon :component="SquarePen" :size="16" class="daw-pen-icon" />
+              <ui-icon :component="SquarePen" :size="16" class="daw-pen-icon" />
             </span>
             <span class="daw-title">
               {{ showSetup ? t('components.directorAutoWrite.setupTitle') : t('components.directorAutoWrite.writingTitle') }}
@@ -40,7 +40,7 @@
             @click="handleDismiss"
             :aria-label="t('components.directorAutoWrite.closePanel')"
           >
-            <n-icon :component="X" :size="16" />
+            <ui-icon :component="X" :size="16" />
           </button>
         </div>
 
@@ -61,13 +61,13 @@
         <div v-if="showSetup" class="daw-setup">
           <!-- 项目名 -->
           <div class="daw-project-row">
-            <n-icon :component="FolderOpen" :size="13" class="daw-project-icon" />
+            <ui-icon :component="FolderOpen" :size="13" class="daw-project-icon" />
             <span class="daw-project-name">{{ projectStore.currentProject || '—' }}</span>
           </div>
 
           <!-- 恢复提示 -->
           <div v-if="resumeSummary" class="daw-resume-row">
-            <n-icon :component="CircleAlert" :size="13" class="daw-row-icon daw-icon--warning" />
+            <ui-icon :component="CircleAlert" :size="13" class="daw-row-icon daw-icon--warning" />
             <div class="daw-resume-content">
               <span class="daw-resume-text">{{ resumeSummary }}</span>
               <div v-if="resumeActions.length" class="daw-resume-actions">
@@ -86,7 +86,7 @@
 
           <!-- 当前剧情进度 -->
           <div v-if="currentProgressAction" class="daw-resume-row">
-            <n-icon :component="FileText" :size="13" class="daw-row-icon daw-icon--warning" />
+            <ui-icon :component="FileText" :size="13" class="daw-row-icon daw-icon--warning" />
             <div class="daw-resume-content">
               <span class="daw-resume-text">{{ currentProgressSummary }}</span>
               <div class="daw-resume-actions">
@@ -136,7 +136,7 @@
           <!-- 覆盖警告 -->
           <details v-if="overwrites.length" class="daw-overwrite-row">
             <summary class="daw-overwrite-text">
-              <n-icon :component="TriangleAlert" :size="13" class="daw-row-icon daw-icon--warning" />
+              <ui-icon :component="TriangleAlert" :size="13" class="daw-row-icon daw-icon--warning" />
               {{ t('components.directorAutoWrite.overwriteWarning', { count: overwrites.length }) }}
             </summary>
             <ul>
@@ -148,7 +148,7 @@
 
           <!-- 启动失败提示（手动触发 success:false 时展示，不静默） -->
           <div v-if="startError" class="daw-error-row">
-            <n-icon :component="CircleAlert" :size="13" class="daw-row-icon daw-icon--danger" />
+            <ui-icon :component="CircleAlert" :size="13" class="daw-row-icon daw-icon--danger" />
             <span class="daw-error-text">{{ startError }}</span>
           </div>
 
@@ -159,8 +159,8 @@
               :disabled="starting || !autoWriteState || !sceneOptions.length"
               @click="handleStart"
             >
-              <n-icon v-if="starting" :component="RotateCw" :size="16" class="daw-spin" />
-              <n-icon v-else :component="Play" :size="16" />
+              <ui-icon v-if="starting" :component="RotateCw" :size="16" class="daw-spin" />
+              <ui-icon v-else :component="Play" :size="16" />
               <span>{{ starting ? t('components.directorAutoWrite.starting') : overwrites.length ? t('components.directorAutoWrite.overwriteStart') : t('components.directorAutoWrite.startAutoWrite') }}</span>
             </button>
           </div>
@@ -170,7 +170,7 @@
         <div v-else>
           <!-- 项目名 -->
           <div class="daw-project-row">
-            <n-icon :component="FolderOpen" :size="13" class="daw-project-icon" />
+            <ui-icon :component="FolderOpen" :size="13" class="daw-project-icon" />
             <span class="daw-project-name">{{ store.currentTask?.projectName ?? '—' }}</span>
           </div>
 
@@ -192,14 +192,14 @@
           <!-- 当前场景 -->
           <Transition name="daw-row-fade" mode="out-in">
             <div v-if="snapshot?.currentSceneTitle && snapshot?.status === 'running'" class="daw-scene-row">
-              <n-icon :component="FileText" :size="13" class="daw-row-icon" />
+              <ui-icon :component="FileText" :size="13" class="daw-row-icon" />
               <span class="daw-scene-text">{{ snapshot.currentSceneTitle }}</span>
             </div>
           </Transition>
 
           <Transition name="daw-row-fade" mode="out-in">
             <div v-if="snapshot?.phase && snapshot?.status === 'running'" class="daw-phase-row">
-              <n-icon :component="snapshot?.phaseEvent?.includes('failed') ? CircleAlert : Search" :size="13" class="daw-row-icon" />
+              <ui-icon :component="snapshot?.phaseEvent?.includes('failed') ? CircleAlert : Search" :size="13" class="daw-row-icon" />
               <span class="daw-phase-text">
                 {{ lifecycleStatusText }}
               </span>
@@ -208,14 +208,14 @@
 
           <Transition name="daw-row-fade" mode="out-in">
             <div v-if="snapshot?.status === 'running' && snapshot?.phaseError" class="daw-error-row daw-error-row--recoverable">
-              <n-icon :component="CircleAlert" :size="13" class="daw-row-icon daw-icon--danger" />
+              <ui-icon :component="CircleAlert" :size="13" class="daw-row-icon daw-icon--danger" />
               <span class="daw-error-text">{{ snapshot.phaseError }}</span>
             </div>
           </Transition>
 
           <Transition name="daw-row-fade" mode="out-in">
             <div v-if="snapshot?.status === 'running' && snapshot?.phaseEvent === 'tool_succeeded' && snapshot?.phaseResult" class="daw-saved-row">
-              <n-icon :component="CircleCheck" :size="13" class="daw-row-icon daw-icon--success" />
+              <ui-icon :component="CircleCheck" :size="13" class="daw-row-icon daw-icon--success" />
               <span class="daw-saved-text">{{ snapshot.phaseResult }}</span>
             </div>
           </Transition>
@@ -236,7 +236,7 @@
           <!-- 旧服务端只有最后写入的文件名。 -->
           <Transition name="daw-row-fade" mode="out-in">
             <div v-if="!receipts.length && snapshot?.lastSavedFilename" class="daw-saved-row">
-              <n-icon :component="CircleCheck" :size="13" class="daw-row-icon daw-icon--success" />
+              <ui-icon :component="CircleCheck" :size="13" class="daw-row-icon daw-icon--success" />
               <span class="daw-saved-text">{{ snapshot.lastSavedFilename }}</span>
             </div>
           </Transition>
@@ -250,7 +250,7 @@
           </Transition>
           <Transition name="daw-row-fade" mode="out-in">
             <div v-if="snapshot?.lastError" class="daw-error-row">
-              <n-icon :component="CircleAlert" :size="13" class="daw-row-icon daw-icon--danger" />
+              <ui-icon :component="CircleAlert" :size="13" class="daw-row-icon daw-icon--danger" />
               <span class="daw-error-text">{{ snapshot.lastError }}</span>
             </div>
           </Transition>
@@ -261,7 +261,7 @@
           <!-- 底部操作区 -->
           <div class="daw-footer">
             <span class="daw-hint">
-              <n-icon :component="Info" :size="12" class="daw-hint-icon" />
+              <ui-icon :component="Info" :size="12" class="daw-hint-icon" />
               {{ t('components.directorAutoWrite.switchProjectHint') }}
             </span>
             
@@ -272,8 +272,8 @@
               :disabled="pausing"
               @click="handlePause"
             >
-              <n-icon v-if="pausing" :component="RotateCw" :size="14" class="daw-spin" />
-              <n-icon v-else :component="Square" :size="14" />
+              <ui-icon v-if="pausing" :component="RotateCw" :size="14" class="daw-spin" />
+              <ui-icon v-else :component="Square" :size="14" />
               <span>{{ pausing ? t('components.directorAutoWrite.stopping') : t('components.directorAutoWrite.stopWriting') }}</span>
             </button>
 
@@ -284,15 +284,15 @@
                 :disabled="continuing"
                 @click="handleContinue"
               >
-                <n-icon v-if="continuing" :component="RotateCw" :size="14" class="daw-spin" />
-                <n-icon v-else :component="Play" :size="14" />
+                <ui-icon v-if="continuing" :component="RotateCw" :size="14" class="daw-spin" />
+                <ui-icon v-else :component="Play" :size="14" />
                 <span>{{ continuing ? t('components.directorAutoWrite.continuing') : t('components.directorAutoWrite.continueNextChapter') }}</span>
               </button>
               <button
                 class="daw-action-btn"
                 @click="handleDismiss"
               >
-                <n-icon :component="CircleX" :size="14" />
+                <ui-icon :component="CircleX" :size="14" />
                 <span>{{ t('components.directorAutoWrite.closePanel') }}</span>
               </button>
             </template>
@@ -302,7 +302,7 @@
               class="daw-action-btn daw-action-btn--primary"
               @click="handleDismiss"
             >
-              <n-icon :component="CircleX" :size="14" />
+              <ui-icon :component="CircleX" :size="14" />
               <span>{{ t('components.directorAutoWrite.closePanel') }}</span>
             </button>
           </div>
@@ -314,7 +314,7 @@
 
 <script setup lang="ts">
 import { computed, ref, reactive, watch, onMounted, onUnmounted } from 'vue';
-import { NIcon } from 'naive-ui';
+import { UiIcon } from '@/components/controls';
 import { CircleAlert, CircleCheck, CircleX, FileText, FolderOpen, Info, Play, RotateCw, Search, Square, SquarePen, TriangleAlert, X } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import { mergeSavedScenes, useDirectorAutoWriteStore } from '@/components/stores/directorAutoWriteStore';
@@ -1110,8 +1110,9 @@ onUnmounted(() => {
   border-color: var(--spark-primary);
 }
 .daw-action-btn--primary:hover:not(:disabled) {
-  background: var(--spark-primary);
-  color: var(--spark-text-inverse);
+  background: var(--action-paper);
+  color: var(--action-ink);
+  border: 1px solid var(--action-edge);
   box-shadow: 0 4px 12px color-mix(in srgb, var(--spark-primary), transparent 60%);
   transform: translateY(-1px);
 }

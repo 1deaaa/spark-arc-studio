@@ -1,13 +1,13 @@
 <template>
   <div v-if="isScriptMode" class="project-style-toolbox" :class="{ 'is-embedded': embedded }">
-    <n-card
+    <ui-card
       :title="t('components.lorebookEditor.projectStyleTitle')"
       :segmented="{ content: true }"
       :bordered="false"
       size="small"
     >
       <template #header-extra>
-        <n-button
+        <ui-button
           size="tiny"
           type="primary"
           :loading="styleReferenceGenerating"
@@ -15,33 +15,33 @@
           @click="generateStyleReferenceByAI"
         >
           <template #icon>
-            <n-icon :component="Sparkles" />
+            <ui-icon :component="Sparkles" />
           </template>
           {{ t('nodeEditor.presentation.generateStyleReference') }}
-        </n-button>
+        </ui-button>
       </template>
 
       <div class="project-style-body">
         <div class="visual-illustration-setting">
           <div class="visual-illustration-setting__copy">
-            <n-text strong>{{ t('components.lorebookEditor.visualIllustrationTitle') }}</n-text>
-            <n-text depth="3" class="project-style-tip">
+            <ui-text strong>{{ t('components.lorebookEditor.visualIllustrationTitle') }}</ui-text>
+            <ui-text depth="3" class="project-style-tip">
               {{ t('components.lorebookEditor.visualIllustrationHint') }}
-            </n-text>
-            <n-text v-if="missingCharacterSprites.length" type="warning" class="project-style-tip">
+            </ui-text>
+            <ui-text v-if="missingCharacterSprites.length" type="warning" class="project-style-tip">
               {{ t('components.lorebookEditor.missingCharacterSprites', { count: missingCharacterSprites.length }) }}
-            </n-text>
+            </ui-text>
           </div>
-          <n-switch
+          <ui-switch
             v-model:value="visualIllustrationEnabled"
             :loading="presentationSettingsSaving"
             @update:value="saveVisualIllustrationEnabled"
           />
         </div>
 
-        <n-text depth="3" class="project-style-tip">
+        <ui-text depth="3" class="project-style-tip">
           {{ t('components.lorebookEditor.projectStyleHint') }}
-        </n-text>
+        </ui-text>
 
         <div class="style-reference-list">
           <button
@@ -56,14 +56,14 @@
           >
             <img :src="presentationAssetUrl(asset)" :alt="asset.title || asset.id" />
             <span>{{ asset.title || asset.id }}</span>
-            <n-icon v-if="selectedProjectStyleReferenceIds.includes(asset.id)" :component="Check" />
+            <ui-icon v-if="selectedProjectStyleReferenceIds.includes(asset.id)" :component="Check" />
           </button>
-          <n-text v-if="projectStyleReferenceAssets.length === 0" depth="3">
+          <ui-text v-if="projectStyleReferenceAssets.length === 0" depth="3">
             {{ t('components.lorebookEditor.noStyleReferenceAssets') }}
-          </n-text>
+          </ui-text>
         </div>
 
-        <n-select
+        <ui-select
           v-model:value="selectedProjectStyleReferenceIds"
           size="small"
           clearable
@@ -73,7 +73,7 @@
           :placeholder="t('components.lorebookEditor.styleReferencePlaceholder')"
         />
 
-        <n-select
+        <ui-select
           v-model:value="selectedImageModelKey"
           size="small"
           clearable
@@ -81,9 +81,9 @@
           :options="imageModelOptions"
           :placeholder="t('nodeEditor.presentation.imageModelPlaceholder')"
         />
-        <n-text v-if="selectedImageModel && !imageModelSupportsReference(selectedImageModel)" depth="3" class="project-style-tip">
+        <ui-text v-if="selectedImageModel && !imageModelSupportsReference(selectedImageModel)" depth="3" class="project-style-tip">
           {{ t('nodeEditor.presentation.imageModelTextOnlyHint') }}
-        </n-text>
+        </ui-text>
 
         <StudioSeamlessTextarea
           v-model:value="styleReferencePrompt"
@@ -93,21 +93,21 @@
           :maxlength="900"
         />
 
-        <n-space justify="end" :size="8" wrap>
-          <n-button secondary :loading="styleReferenceUploading" @click="triggerStyleReferenceUpload">
+        <ui-space justify="end" :size="8" wrap>
+          <ui-button secondary :loading="styleReferenceUploading" @click="triggerStyleReferenceUpload">
             <template #icon>
-              <n-icon :component="Upload" />
+              <ui-icon :component="Upload" />
             </template>
             {{ t('nodeEditor.presentation.uploadStyleReference') }}
-          </n-button>
-        </n-space>
+          </ui-button>
+        </ui-space>
 
         <section class="background-library-section">
           <div class="background-library-heading">
-            <n-text strong>{{ t('nodeEditor.presentation.backgroundLibraryTitle') }}</n-text>
-            <n-text depth="3" class="project-style-tip">
+            <ui-text strong>{{ t('nodeEditor.presentation.backgroundLibraryTitle') }}</ui-text>
+            <ui-text depth="3" class="project-style-tip">
               {{ t('nodeEditor.presentation.backgroundLibraryHint') }}
-            </n-text>
+            </ui-text>
           </div>
 
           <div class="background-library-list">
@@ -123,11 +123,11 @@
             >
               <img :src="presentationAssetUrl(asset)" :alt="asset.title || asset.id" />
               <span>{{ asset.title || asset.id }}</span>
-              <n-icon v-if="selectedBackgroundReferenceId === asset.id" :component="Check" />
+              <ui-icon v-if="selectedBackgroundReferenceId === asset.id" :component="Check" />
             </button>
-            <n-text v-if="projectBackgroundAssets.length === 0" depth="3">
+            <ui-text v-if="projectBackgroundAssets.length === 0" depth="3">
               {{ t('nodeEditor.presentation.backgroundLibraryEmpty') }}
-            </n-text>
+            </ui-text>
           </div>
 
           <StudioSeamlessTextarea
@@ -138,22 +138,22 @@
             :maxlength="900"
           />
 
-          <n-space justify="end" :size="8" wrap>
-            <n-button secondary :loading="backgroundLibraryUploading" @click="triggerBackgroundLibraryUpload">
-              <template #icon><n-icon :component="Upload" /></template>
+          <ui-space justify="end" :size="8" wrap>
+            <ui-button secondary :loading="backgroundLibraryUploading" @click="triggerBackgroundLibraryUpload">
+              <template #icon><ui-icon :component="Upload" /></template>
               {{ t('nodeEditor.presentation.uploadLibraryBackground') }}
-            </n-button>
-            <n-button
+            </ui-button>
+            <ui-button
               type="primary"
               secondary
               :loading="backgroundLibraryGenerating"
               :disabled="!canGenerateProjectBackground"
               @click="generateProjectBackground"
             >
-              <template #icon><n-icon :component="Sparkles" /></template>
+              <template #icon><ui-icon :component="Sparkles" /></template>
               {{ t('nodeEditor.presentation.generateLibraryBackground') }}
-            </n-button>
-          </n-space>
+            </ui-button>
+          </ui-space>
           <input
             ref="backgroundLibraryFileInputRef"
             class="style-hidden-input"
@@ -171,14 +171,14 @@
           @change="onStyleReferenceFileChange"
         />
       </div>
-    </n-card>
+    </ui-card>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NCard, NIcon, NSelect, NSpace, NSwitch, NText } from 'naive-ui';
+import { UiButton, UiCard, UiIcon, UiSelect, UiSpace, UiSwitch, UiText } from '@/components/controls';
 import { Check, Sparkles, Upload } from '@lucide/vue';
 import StudioSeamlessTextarea from '@/components/editors/StudioSeamlessTextarea.vue';
 import bus from '@/eventBus';
@@ -667,23 +667,23 @@ onActivated(() => {
   padding: 0;
 }
 
-.project-style-toolbox.is-embedded :deep(.n-card) {
+.project-style-toolbox.is-embedded :deep(.ui-card) {
   background-color: var(--spark-panel-bg);
   border: 1px solid var(--spark-border);
   border-radius: var(--spark-radius) !important;
   box-shadow: none !important;
 }
 
-.project-style-toolbox.is-embedded :deep(.n-card__header) {
+.project-style-toolbox.is-embedded :deep(.ui-card__header) {
   padding: 8px 8px 6px !important;
 }
 
-.project-style-toolbox.is-embedded :deep(.n-card-header__main) {
+.project-style-toolbox.is-embedded :deep(.ui-card-header__main) {
   font-size: var(--spark-fs-base);
   line-height: 1.2;
 }
 
-.project-style-toolbox.is-embedded :deep(.n-card-content) {
+.project-style-toolbox.is-embedded :deep(.ui-card-content) {
   padding: 8px !important;
 }
 
@@ -755,7 +755,7 @@ onActivated(() => {
   white-space: nowrap;
 }
 
-.style-reference-candidate > :deep(.n-icon) {
+.style-reference-candidate > :deep(.ui-icon) {
   position: absolute;
   top: 5px;
   right: 5px;

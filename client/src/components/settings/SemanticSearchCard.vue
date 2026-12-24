@@ -17,7 +17,7 @@
                     <span class="embedding-label">{{ t('components.semanticSearchCard.embeddingModel') }}</span>
                     <span class="embedding-value">{{ embeddingReady ? (embeddingModelName || 'OK') : t('components.semanticSearchCard.notConfigured') }}</span>
                 </div>
-                <n-button
+                <ui-button
                     size="tiny"
                     quaternary
                     :loading="testingEmbedding"
@@ -25,7 +25,7 @@
                     type="primary"
                 >
                     {{ t('components.semanticSearchCard.testEmbedding') }}
-                </n-button>
+                </ui-button>
             </div>
 
             <div v-if="isAdmin" class="local-embedding-bar">
@@ -34,7 +34,7 @@
                     <span class="embedding-label">{{ t('components.semanticSearchCard.localEmbedding') }}</span>
                     <span class="embedding-value">{{ localEmbeddingLabel }}</span>
                 </div>
-                <n-switch
+                <ui-switch
                     :value="localEmbeddingSwitchOn"
                     :loading="togglingLocalEmbedding"
                     :disabled="!isAdmin || localEmbeddingEnabled === null"
@@ -91,12 +91,12 @@
                 <div v-if="filteredProjects.length > 0" class="project-list">
                     <div v-for="proj in filteredProjects" :key="proj.projectName" class="project-card">
                         <div class="project-card-header">
-                            <n-tooltip trigger="hover">
+                            <ui-tooltip trigger="hover">
                                 <template #trigger>
                                     <span class="project-name">{{ proj.projectName }}</span>
                                 </template>
                                 {{ proj.projectName }}
-                            </n-tooltip>
+                            </ui-tooltip>
                         </div>
                         <div class="project-card-rows">
                             <ProjectIndexRow
@@ -131,15 +131,15 @@
                         </div>
                     </div>
                 </div>
-                <n-empty v-else :description="t('components.semanticSearchCard.noSearchResults')" size="small" />
+                <ui-empty v-else :description="t('components.semanticSearchCard.noSearchResults')" size="small" />
             </div>
-            <n-empty v-else :description="t('components.semanticSearchCard.noProjects')" size="small" />
+            <ui-empty v-else :description="t('components.semanticSearchCard.noProjects')" size="small" />
 
             <!-- 底部：默认启用 + 自动更新提示 -->
             <div class="card-footer">
                 <div class="default-toggle-group">
                     <div class="default-toggle">
-                        <n-switch
+                        <ui-switch
                             :value="defaultEnabledSemantic"
                             @update:value="handleDefaultSemanticToggle"
                             size="small"
@@ -147,23 +147,23 @@
                         <span class="default-toggle-label">{{ t('components.semanticSearchCard.defaultEnabledSemantic') }}</span>
                     </div>
                     <div class="default-toggle">
-                        <n-switch
+                        <ui-switch
                             :value="defaultEnabledGraphRAG"
                             @update:value="handleDefaultGraphRAGToggle"
                             size="small"
                         />
                         <span class="default-toggle-label">{{ t('components.semanticSearchCard.defaultEnabledGraphRAG') }}</span>
-                        <n-popover trigger="hover" placement="top" style="max-width: 320px;">
+                        <ui-popover trigger="hover" placement="top" style="max-width: 320px;">
                             <template #trigger>
-                                <n-icon :size="14" class="graphrag-fast-tip-icon" :aria-label="t('components.semanticSearchCard.graphragFastModelTipTitle')">
+                                <ui-icon :size="14" class="graphrag-fast-tip-icon" :aria-label="t('components.semanticSearchCard.graphragFastModelTipTitle')">
                                     <Info />
-                                </n-icon>
+                                </ui-icon>
                             </template>
                             <div class="graphrag-fast-tip">
                                 <div class="graphrag-fast-tip-title">{{ t('components.semanticSearchCard.graphragFastModelTipTitle') }}</div>
                                 <div class="graphrag-fast-tip-body">{{ t('components.semanticSearchCard.graphragFastModelTipBody') }}</div>
                             </div>
-                        </n-popover>
+                        </ui-popover>
                     </div>
                 </div>
                 <p class="auto-update-hint">{{ t('components.semanticSearchCard.autoUpdateHint') }}</p>
@@ -175,7 +175,7 @@
 <script setup lang="ts">
 import { computed, ref, onBeforeUnmount, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NSwitch, NEmpty, NTooltip, NPopover, NIcon, useMessage, useDialog } from 'naive-ui';
+import { UiButton, UiSwitch, UiEmpty, UiTooltip, UiPopover, UiIcon, useMessage, useDialog } from '@/components/controls';
 import { Info } from '@lucide/vue';
 import SparkLoaderAnimation from '../share/SparkLoaderAnimation.vue';
 import ProjectIndexRow, { type IndexRowTag } from './ProjectIndexRow.vue';

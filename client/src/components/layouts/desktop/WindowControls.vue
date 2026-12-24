@@ -1,6 +1,6 @@
 <template>
   <div v-if="isTauriDesktop" class="win-controls" :class="variant">
-    <n-tooltip trigger="hover">
+    <ui-tooltip trigger="hover">
       <template #trigger>
         <button
           class="win-btn win-btn--minimize"
@@ -16,8 +16,8 @@
         </button>
       </template>
       {{ t('common.minimize') }}
-    </n-tooltip>
-    <n-tooltip trigger="hover">
+    </ui-tooltip>
+    <ui-tooltip trigger="hover">
       <template #trigger>
         <button
           class="win-btn win-btn--maximize"
@@ -46,8 +46,8 @@
         </button>
       </template>
       {{ isMaximized ? t('common.restore') : t('common.maximize') }}
-    </n-tooltip>
-    <n-tooltip trigger="hover">
+    </ui-tooltip>
+    <ui-tooltip trigger="hover">
       <template #trigger>
         <button
           class="win-btn win-btn--close"
@@ -63,13 +63,13 @@
         </button>
       </template>
       {{ t('common.close') }}
-    </n-tooltip>
+    </ui-tooltip>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { NTooltip } from 'naive-ui';
+import { UiTooltip } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { useWindowControls } from '@/composables/useWindowControls';
 

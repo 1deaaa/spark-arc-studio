@@ -1,254 +1,137 @@
 <template>
   <div class="inspire-tag-selector">
-    <!-- 收纳入口 -->
-    <div class="tags-entry" @click="showTags = !showTags">
-      <div class="entry-left">
-        <n-icon :component="Tag" size="18" class="entry-icon" />
-        <span class="entry-label">{{ title }}</span>
-      </div>
-      <div class="entry-right">
-        <span class="entry-sub" v-if="totalTagsCount > 0">{{ totalTagsCount }} 个参数</span>
-        <span class="entry-sub empty" v-else>未选择</span>
-        <n-icon :component="ChevronDown" size="16" class="entry-arrow" :class="{ expanded: showTags }" />
-      </div>
-    </div>
-
-    <!-- 主体容器 (带折叠动画) -->
+    <button type="button" class="tags-entry" :aria-expanded="showTags" @click="showTags = !showTags">
+      <Tag :size="16" />{{ title || t('components.inspireTagsPanel.title') }}
+      <small>{{
+        totalTagsCount ? t('paper.paramsCount', { count: totalTagsCount }) : t('paper.noParams')
+      }}</small>
+      <ChevronDown :size="16" />
+    </button>
     <SparkCollapseTransition :show="showTags">
       <div class="selector-container">
-      <!-- 标签四维选择：单列布局 -->
-      <div class="selector-grid">
-    <!-- 风格选择 - 点击显示标签面板 -->
-    <div v-if="showStyle" class="selector-row">
-      <n-popover trigger="click" placement="bottom-start" :flip="true" width="trigger">
-        <template #trigger>
-          <div class="selector-trigger">
-            <span v-if="selectedStyles.length === 0" class="placeholder">选择风格</span>
-            <div v-else class="selected-tags">
-              <n-tag v-for="s in selectedStyles" :key="s" size="small" type="primary" round closable @close="removeStyle(s)">{{ s }}</n-tag>
-            </div>
-            <n-icon :component="ChevronDown" class="trigger-icon" />
+        <div v-for="group in groups" :key="group" class="tag-group">
+          <button
+            type="button"
+            class="group-label"
+            :aria-expanded="opened === group"
+            @click="opened = opened === group ? null : group"
+          >
+            {{ t(`paper.${group}`) }} <ChevronDown :size="14" />
+          </button>
+          <div class="picks">
+            <button
+              v-for="value in selected[group].value"
+              :key="value"
+              type="button"
+              @click="toggleTag(group, value)"
+            >
+              {{ value }}<X :size="13" />
+            </button>
+            <button
+              type="button"
+              :aria-label="t('paper.addTag', { label: t(`paper.${group}`) })"
+              @click="
+                opened = group;
+                newTag = '';
+                adding = group;
+              "
+            >
+              <Plus :size="15" />
+            </button>
           </div>
-        </template>
-        <div class="tag-panel">
-          <div class="panel-header">
-            <span>风格</span>
-            <n-button size="tiny" quaternary @click="showAddStyle = true">
-              <template #icon><n-icon :component="Plus" /></template>
-            </n-button>
-          </div>
-          <div class="tag-cloud">
-            <n-tag
-              v-for="tag in allStyleTags"
-              :key="tag"
-              :type="selectedStyles.includes(tag) ? 'primary' : 'default'"
-              :bordered="!selectedStyles.includes(tag)"
-              size="small"
-              round
-              :closable="customTags.styles.includes(tag) && !selectedStyles.includes(tag)"
-              @click="selectStyle(tag)"
-              @close.stop="removeCustomTag('styles', tag)"
-              class="selectable-tag"
-            >{{ tag }}</n-tag>
-          </div>
-        </div>
-      </n-popover>
-    </div>
-
-    <!-- 题材选择 - 点击显示标签面板 -->
-    <div class="selector-row">
-      <n-popover trigger="click" placement="bottom-start" :flip="true" width="trigger">
-        <template #trigger>
-          <div class="selector-trigger">
-            <span v-if="selectedGenres.length === 0" class="placeholder">选择题材</span>
-            <div v-else class="selected-tags">
-              <n-tag v-for="g in selectedGenres.slice(0, 4)" :key="g" size="small" type="success" round closable @close="removeGenre(g)">{{ g }}</n-tag>
-              <span v-if="selectedGenres.length > 4" class="more-count">+{{ selectedGenres.length - 4 }}</span>
-            </div>
-            <n-icon :component="ChevronDown" class="trigger-icon" />
-          </div>
-        </template>
-        <div class="tag-panel">
-          <div class="panel-header">
-            <span>题材 <span class="hint">(可多选)</span></span>
-            <n-button size="tiny" quaternary @click="showAddGenre = true">
-              <template #icon><n-icon :component="Plus" /></template>
-            </n-button>
-          </div>
-          <div class="tag-cloud">
-            <n-tag
-              v-for="tag in allGenreTags"
-              :key="tag"
-              :type="selectedGenres.includes(tag) ? 'success' : 'default'"
-              :bordered="!selectedGenres.includes(tag)"
-              size="small"
-              round
-              :closable="customTags.genres.includes(tag) && !selectedGenres.includes(tag)"
-              @click="toggleGenre(tag)"
-              @close.stop="removeCustomTag('genres', tag)"
-              class="selectable-tag"
-            >{{ tag }}</n-tag>
+          <div v-if="opened === group" class="tag-cloud">
+            <span v-for="value in catalog[group]" :key="value" class="tag-option">
+              <button
+                type="button"
+                :aria-pressed="selected[group].value.includes(value)"
+                @click="toggleTag(group, value)"
+              >
+                <Check v-if="selected[group].value.includes(value)" :size="13" />{{ value }}
+              </button>
+              <button
+                type="button"
+                v-if="customTags[group]?.includes(value) && !selected[group].value.includes(value)"
+                :aria-label="t('common.delete') + ' ' + value"
+                :disabled="saving"
+                @click="removeTag(group, value)"
+              >
+                <X :size="13" />
+              </button>
+            </span>
+            <ui-button
+              size="tiny"
+              quaternary
+              @click="
+                newTag = '';
+                adding = group;
+              "
+              ><Plus />{{ t('paper.addTag', { label: t(`paper.${group}`) }) }}</ui-button
+            >
           </div>
         </div>
-      </n-popover>
-    </div>
-
-    <!-- 基调选择 - 点击显示标签面板 -->
-    <div class="selector-row">
-      <n-popover trigger="click" placement="top-start" width="trigger">
-        <template #trigger>
-          <div class="selector-trigger">
-            <span v-if="selectedTones.length === 0" class="placeholder">选择基调</span>
-            <div v-else class="selected-tags">
-              <n-tag v-for="t in selectedTones" :key="t" size="small" type="warning" round closable @close="removeTone(t)">{{ t }}</n-tag>
-            </div>
-            <n-icon :component="ChevronDown" class="trigger-icon" />
-          </div>
-        </template>
-        <div class="tag-panel">
-          <div class="panel-header">
-            <span>基调 <span class="hint">(流派/氛围)</span></span>
-            <n-button size="tiny" quaternary @click="showAddTone = true">
-              <template #icon><n-icon :component="Plus" /></template>
-            </n-button>
-          </div>
-          <div class="tag-cloud">
-            <n-tag
-              v-for="tag in allToneTags"
-              :key="tag"
-              :type="selectedTones.includes(tag) ? 'warning' : 'default'"
-              :bordered="!selectedTones.includes(tag)"
-              size="small"
-              round
-              :closable="customTags.tones?.includes(tag) && !selectedTones.includes(tag)"
-              @click="toggleTone(tag)"
-              @close.stop="removeCustomTag('tones', tag)"
-              class="selectable-tag"
-            >{{ tag }}</n-tag>
-          </div>
+        <div class="dimension">
+          <small>{{ t('paper.pov') }}</small>
+          <SparkSegment
+            :model-value="selectedPov || ''"
+            :options="perspectives"
+            size="small"
+            block
+            @update:model-value="(v) => (selectedPov = v === selectedPov ? null : v)"
+          />
         </div>
-      </n-popover>
-    </div>
-
-    <!-- 世界观选择 - 点击显示标签面板 -->
-    <div class="selector-row">
-      <n-popover trigger="click" placement="top-start" width="trigger">
-        <template #trigger>
-          <div class="selector-trigger">
-            <span v-if="selectedWorldviews.length === 0" class="placeholder">选择世界观</span>
-            <div v-else class="selected-tags">
-              <n-tag v-for="w in selectedWorldviews" :key="w" size="small" type="info" round closable @close="removeWorldview(w)">{{ w }}</n-tag>
-            </div>
-            <n-icon :component="ChevronDown" class="trigger-icon" />
-          </div>
-        </template>
-        <div class="tag-panel">
-          <div class="panel-header">
-            <span>世界观 <span class="hint">(设定/规则)</span></span>
-            <n-button size="tiny" quaternary @click="showAddWorldview = true">
-              <template #icon><n-icon :component="Plus" /></template>
-            </n-button>
-          </div>
-          <div class="tag-cloud">
-            <n-tag
-              v-for="tag in allWorldviewTags"
-              :key="tag"
-              :type="selectedWorldviews.includes(tag) ? 'info' : 'default'"
-              :bordered="!selectedWorldviews.includes(tag)"
-              size="small"
-              round
-              :closable="customTags.worldviews?.includes(tag) && !selectedWorldviews.includes(tag)"
-              @click="toggleWorldview(tag)"
-              @close.stop="removeCustomTag('worldviews', tag)"
-              class="selectable-tag"
-            >{{ tag }}</n-tag>
-          </div>
+        <div v-if="showLength" class="dimension">
+          <small>{{ t('components.storyTagsPanel.workScale') }}</small>
+          <SparkSegment
+            :model-value="selectedLength || ''"
+            :options="[
+              { value: '短篇', label: t('components.storyTagsPanel.workScaleOptions.short') },
+              { value: '中篇', label: t('components.storyTagsPanel.workScaleOptions.medium') },
+              { value: '长篇', label: t('components.storyTagsPanel.workScaleOptions.long') },
+            ]"
+            size="small"
+            block
+            @update:model-value="(v) => (selectedLength = v === selectedLength ? null : v)"
+          />
         </div>
-      </n-popover>
-    </div>
-    </div><!-- /selector-grid -->
-
-    <!-- 人称视角 -->
-    <div class="selector-row pov-row">
-      <SparkSegment
-        :model-value="selectedPov || ''"
-        :options="[
-          {value:'第一人称',label:'第一人称'},
-          {value:'第三人称有限',label:'第三人称有限'},
-          {value:'第三人称全知',label:'第三人称全知'},
-          {value:'第二人称',label:'第二人称'}
-        ]"
-        size="small"
-        :block="true"
-        @update:model-value="v => selectedPov = v || null"
-      />
-    </div>
-    <!-- 作品规模 -->
-    <div v-if="showLength" class="selector-row length-row">
-      <span class="length-label">{{ t('components.storyTagsPanel.workScale') }}</span>
-      <SparkSegment
-        :model-value="selectedLength || ''"
-        :options="[
-          {value:'短篇',label:t('components.storyTagsPanel.workScaleOptions.short')},
-          {value:'中篇',label:t('components.storyTagsPanel.workScaleOptions.medium')},
-          {value:'长篇',label:t('components.storyTagsPanel.workScaleOptions.long')}
-        ]"
-        size="small"
-        :block="true"
-        @update:model-value="v => selectedLength = v || null"
-      />
-    </div>
       </div>
     </SparkCollapseTransition>
-
-    <!-- 添加自定义标签对话框 -->
-    <n-modal v-model:show="showAddStyle" preset="dialog" title="添加自定义风格">
-      <n-input v-model:value="newStyleTag" placeholder="输入新风格标签" @keyup.enter="addCustomStyle" />
+    <ui-modal
+      :show="!!adding"
+      preset="dialog"
+      :title="adding ? t('paper.addTag', { label: t(`paper.${adding}`) }) : ''"
+      :mask-closable="!saving"
+      :closable="!saving"
+      :close-on-esc="!saving"
+      @update:show="if (!$event) adding = null;"
+    >
+      <ui-input
+        v-model:value="newTag"
+        autofocus
+        :disabled="saving"
+        @keydown.enter="!$event.isComposing && addTag()"
+      />
       <template #action>
-        <n-button @click="showAddStyle = false">取消</n-button>
-        <n-button type="primary" @click="addCustomStyle">添加</n-button>
+        <ui-button :disabled="saving" @click="adding = null">{{ t('common.cancel') }}</ui-button>
+        <ui-button type="primary" :loading="saving" :disabled="!newTag.trim()" @click="addTag">{{
+          t('common.confirm')
+        }}</ui-button>
       </template>
-    </n-modal>
-
-    <n-modal v-model:show="showAddGenre" preset="dialog" title="添加自定义题材">
-      <n-input v-model:value="newGenreTag" placeholder="输入新题材标签" @keyup.enter="addCustomGenre" />
-      <template #action>
-        <n-button @click="showAddGenre = false">取消</n-button>
-        <n-button type="primary" @click="addCustomGenre">添加</n-button>
-      </template>
-    </n-modal>
-
-    <n-modal v-model:show="showAddTone" preset="dialog" title="添加自定义基调">
-      <n-input v-model:value="newToneTag" placeholder="输入新基调标签" @keyup.enter="addCustomTone" />
-      <template #action>
-        <n-button @click="showAddTone = false">取消</n-button>
-        <n-button type="primary" @click="addCustomTone">添加</n-button>
-      </template>
-    </n-modal>
-
-    <n-modal v-model:show="showAddWorldview" preset="dialog" title="添加自定义世界观">
-      <n-input v-model:value="newWorldviewTag" placeholder="输入新世界观标签" @keyup.enter="addCustomWorldview" />
-      <template #action>
-        <n-button @click="showAddWorldview = false">取消</n-button>
-        <n-button type="primary" @click="addCustomWorldview">添加</n-button>
-      </template>
-    </n-modal>
+    </ui-modal>
   </div>
 </template>
-
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
-import { NPopover, NButton, NIcon, NModal, NInput, NTag, useMessage, useDialog } from 'naive-ui';
+import { UiButton, UiModal, UiInput, useMessage, useDialog } from '@/components/controls';
 import SparkSegment from '../share/SparkSegment.vue';
 import SparkCollapseTransition from '../share/SparkCollapseTransition.vue';
-import { ChevronDown, Plus, Tag } from '@lucide/vue';
+import { ChevronDown, Plus, Tag, X, Check } from '@lucide/vue';
 import { fetchWithAuth } from '../../services/api';
 import { useI18n } from 'vue-i18n';
 
 const { t } = useI18n();
 
 const props = defineProps({
-  title: { type: String, default: '故事主题参数' },
+  title: { type: String, default: '' },
   style: { type: String, default: null },
   genres: { type: Array, default: () => [] },
   tones: { type: Array, default: () => [] },
@@ -257,22 +140,21 @@ const props = defineProps({
   lengthHint: { type: String, default: null },
   showLength: { type: Boolean, default: false },
   showStyle: { type: Boolean, default: true },
-  defaultOpen: { type: Boolean, default: false }
+  defaultOpen: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['update:style', 'update:genres', 'update:tones', 'update:worldviews', 'update:pov', 'update:lengthHint']);
+const emit = defineEmits([
+  'update:style',
+  'update:genres',
+  'update:tones',
+  'update:worldviews',
+  'update:pov',
+  'update:lengthHint',
+]);
 
 const message = useMessage();
 const dialog = useDialog();
 const showTags = ref(props.defaultOpen);
-
-const totalTagsCount = computed(() => {
-  return (props.showStyle ? selectedStyles.value.length : 0) + 
-         selectedGenres.value.length + 
-         selectedTones.value.length + 
-         selectedWorldviews.value.length +
-         (selectedPov.value ? 1 : 0);
-});
 
 type TagCatalog = {
   styles: string[];
@@ -287,12 +169,6 @@ const presetTags = ref<TagCatalog>({ styles: [], genres: [], tones: [], worldvie
 // 用户自定义标签
 const customTags = ref<TagCatalog>({ styles: [], genres: [], tones: [], worldviews: [] });
 
-// 合并标签
-const allStyleTags = computed(() => [...presetTags.value.styles, ...customTags.value.styles]);
-const allGenreTags = computed(() => [...presetTags.value.genres, ...customTags.value.genres]);
-const allToneTags = computed(() => [...presetTags.value.tones, ...(customTags.value.tones || [])]);
-const allWorldviewTags = computed(() => [...presetTags.value.worldviews, ...(customTags.value.worldviews || [])]);
-
 // 选中状态
 const selectedStyles = ref<string[]>([]);
 const selectedGenres = ref<string[]>([]);
@@ -301,15 +177,60 @@ const selectedWorldviews = ref<string[]>([]);
 const selectedPov = ref<string | null>(null);
 const selectedLength = ref<string | null>(null);
 
-// 添加标签对话框
-const showAddStyle = ref(false);
-const showAddGenre = ref(false);
-const showAddTone = ref(false);
-const showAddWorldview = ref(false);
-const newStyleTag = ref('');
-const newGenreTag = ref('');
-const newToneTag = ref('');
-const newWorldviewTag = ref('');
+const selected = {
+  styles: selectedStyles,
+  genres: selectedGenres,
+  tones: selectedTones,
+  worldviews: selectedWorldviews,
+};
+type Group = keyof TagCatalog;
+const groups = computed(() =>
+  (Object.keys(selected) as Group[]).filter((group) => group !== 'styles' || props.showStyle),
+);
+const totalTagsCount = computed(
+  () =>
+    groups.value.reduce((sum, group) => sum + selected[group].value.length, 0) +
+    Number(!!selectedPov.value) +
+    Number(props.showLength && !!selectedLength.value),
+);
+const catalog = computed(
+  () =>
+    Object.fromEntries(
+      groups.value.map((group) => [
+        group,
+        [...new Set([...(presetTags.value[group] ?? []), ...(customTags.value[group] ?? [])])],
+      ]),
+    ) as TagCatalog,
+);
+const opened = ref<Group | null>(null);
+const adding = ref<Group | null>(null);
+const newTag = ref('');
+const saving = ref(false);
+// 值由现有创作协议约定，界面切换语言时只替换标签。
+const perspectives = computed(() => [
+  { value: '第一人称', label: t('paper.first') },
+  { value: '第三人称有限', label: t('paper.limited') },
+  { value: '第三人称全知', label: t('paper.omniscient') },
+  { value: '第二人称', label: t('paper.second') },
+]);
+function toggleTag(group: Group, tag: string) {
+  const list = selected[group];
+  if (list.value.includes(tag)) {
+    list.value = list.value.filter((item) => item !== tag);
+    return;
+  }
+  if (group === 'styles' && list.value.length >= 2) {
+    dialog.warning({
+      title: t('paper.styles'),
+      content: t('paper.tagPrompt'),
+      positiveText: t('common.confirm'),
+      negativeText: t('common.cancel'),
+      onPositiveClick: () => {
+        list.value.push(tag);
+      },
+    });
+  } else list.value.push(tag);
+}
 
 // 标签目录缓存
 const TAG_CACHE_KEY = 'spark_tag_catalog_v1';
@@ -356,186 +277,144 @@ async function loadTagCatalog() {
   }
 }
 
-// 保存用户自定义标签
-async function saveCustomTags() {
+async function saveTags(group: Group, items: string[]) {
+  if (saving.value) return false;
+  saving.value = true;
   try {
-    await fetchWithAuth('/api/user/custom-tags', {
+    const response = await fetchWithAuth('/api/user/custom-tags', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(customTags.value)
+      body: JSON.stringify({ ...customTags.value, [group]: items }),
     });
+    if (!response.ok || !(await response.json()).success) throw Error(t('paper.tagError'));
+    customTags.value[group] = items;
     writeTagCache(presetTags.value, customTags.value);
-  } catch (e) {
-    console.error('Failed to save custom tags:', e);
+    return true;
+  } catch {
+    message.error(t('paper.tagError'));
+    return false;
+  } finally {
+    saving.value = false;
+  }
+}
+async function addTag() {
+  const group = adding.value;
+  const value = newTag.value.trim();
+  if (!group || !value || saving.value) return;
+  if (catalog.value[group].includes(value)) {
+    message.warning(t('paper.existsTag'));
+    return;
+  }
+  if (await saveTags(group, [...(customTags.value[group] ?? []), value])) {
+    adding.value = null;
+    message.success(t('paper.tagSaved'));
+  }
+}
+async function removeTag(group: Group, value: string) {
+  if (
+    await saveTags(
+      group,
+      customTags.value[group].filter((v) => v !== value),
+    )
+  ) {
+    selected[group].value = selected[group].value.filter((v) => v !== value);
   }
 }
 
-function selectStyle(tag) {
-  const index = selectedStyles.value.indexOf(tag);
-  if (index >= 0) {
-    selectedStyles.value.splice(index, 1);
-  } else {
-    if (selectedStyles.value.length >= 2) {
-      dialog.warning({
-        title: '风格选择提示',
-        content: '同时选中三种或以上风格可能会导致内容倾向混乱，是否继续添加？',
-        positiveText: '继续选择',
-        negativeText: '取消',
-        onPositiveClick: () => { selectedStyles.value.push(tag); }
-      });
-    } else {
-      selectedStyles.value.push(tag);
+watch(
+  () => props.style,
+  (val) => {
+    const tags = val ? val.split(' + ') : [];
+    if (JSON.stringify(tags) !== JSON.stringify(selectedStyles.value)) {
+      selectedStyles.value = tags;
     }
-  }
-}
+  },
+  { immediate: true },
+);
 
-function removeStyle(tag) {
-  selectedStyles.value = selectedStyles.value.filter(s => s !== tag);
-}
+watch(
+  () => props.genres,
+  (val) => {
+    if (JSON.stringify(val) !== JSON.stringify(selectedGenres.value)) {
+      selectedGenres.value = Array.isArray(val) ? val.map((v) => String(v)) : [];
+    }
+  },
+  { immediate: true, deep: true },
+);
 
-function toggleGenre(tag) {
-  const idx = selectedGenres.value.indexOf(tag);
-  if (idx >= 0) selectedGenres.value.splice(idx, 1);
-  else selectedGenres.value.push(tag);
-}
+watch(
+  () => props.tones,
+  (val) => {
+    if (JSON.stringify(val) !== JSON.stringify(selectedTones.value)) {
+      selectedTones.value = Array.isArray(val) ? val.map((v) => String(v)) : [];
+    }
+  },
+  { immediate: true, deep: true },
+);
 
-function removeGenre(tag) {
-  selectedGenres.value = selectedGenres.value.filter(g => g !== tag);
-}
+watch(
+  () => props.worldviews,
+  (val) => {
+    if (JSON.stringify(val) !== JSON.stringify(selectedWorldviews.value)) {
+      selectedWorldviews.value = Array.isArray(val) ? val.map((v) => String(v)) : [];
+    }
+  },
+  { immediate: true, deep: true },
+);
 
-function toggleTone(tag) {
-  const idx = selectedTones.value.indexOf(tag);
-  if (idx >= 0) selectedTones.value.splice(idx, 1);
-  else selectedTones.value.push(tag);
-}
+watch(
+  () => props.pov,
+  (val) => {
+    if (val !== selectedPov.value) {
+      selectedPov.value = val;
+    }
+  },
+  { immediate: true },
+);
 
-function removeTone(tag) {
-  selectedTones.value = selectedTones.value.filter(t => t !== tag);
-}
-
-function toggleWorldview(tag) {
-  const idx = selectedWorldviews.value.indexOf(tag);
-  if (idx >= 0) selectedWorldviews.value.splice(idx, 1);
-  else selectedWorldviews.value.push(tag);
-}
-
-function removeWorldview(tag) {
-  selectedWorldviews.value = selectedWorldviews.value.filter(w => w !== tag);
-}
-
-async function addCustomStyle() {
-  const tag = newStyleTag.value.trim();
-  if (!tag) return;
-  if (allStyleTags.value.includes(tag)) { message.warning('标签已存在'); return; }
-  customTags.value.styles.push(tag);
-  await saveCustomTags();
-  newStyleTag.value = '';
-  showAddStyle.value = false;
-  message.success('已添加自定义风格');
-}
-
-async function addCustomGenre() {
-  const tag = newGenreTag.value.trim();
-  if (!tag) return;
-  if (allGenreTags.value.includes(tag)) { message.warning('标签已存在'); return; }
-  customTags.value.genres.push(tag);
-  await saveCustomTags();
-  newGenreTag.value = '';
-  showAddGenre.value = false;
-  message.success('已添加自定义题材');
-}
-
-async function addCustomTone() {
-  const tag = newToneTag.value.trim();
-  if (!tag) return;
-  if (allToneTags.value.includes(tag)) { message.warning('标签已存在'); return; }
-  if (!customTags.value.tones) customTags.value.tones = [];
-  customTags.value.tones.push(tag);
-  await saveCustomTags();
-  newToneTag.value = '';
-  showAddTone.value = false;
-  message.success('已添加自定义基调');
-}
-
-async function addCustomWorldview() {
-  const tag = newWorldviewTag.value.trim();
-  if (!tag) return;
-  if (allWorldviewTags.value.includes(tag)) { message.warning('标签已存在'); return; }
-  if (!customTags.value.worldviews) customTags.value.worldviews = [];
-  customTags.value.worldviews.push(tag);
-  await saveCustomTags();
-  newWorldviewTag.value = '';
-  showAddWorldview.value = false;
-  message.success('已添加自定义世界观');
-}
-
-async function removeCustomTag(type, tag) {
-  const idx = customTags.value[type].indexOf(tag);
-  if (idx >= 0) {
-    customTags.value[type].splice(idx, 1);
-    await saveCustomTags();
-    if (type === 'styles') selectedStyles.value = selectedStyles.value.filter(s => s !== tag);
-    if (type === 'genres') selectedGenres.value = selectedGenres.value.filter(g => g !== tag);
-    if (type === 'tones') selectedTones.value = selectedTones.value.filter(t => t !== tag);
-    if (type === 'worldviews') selectedWorldviews.value = selectedWorldviews.value.filter(w => w !== tag);
-  }
-}
-
-// 监听 props 变化，同步到内部状态
-watch(() => props.style, (val) => {
-  const tags = val ? val.split(' + ') : [];
-  if (JSON.stringify(tags) !== JSON.stringify(selectedStyles.value)) {
-    selectedStyles.value = tags;
-  }
-}, { immediate: true });
-
-watch(() => props.genres, (val) => {
-  if (JSON.stringify(val) !== JSON.stringify(selectedGenres.value)) {
-    selectedGenres.value = Array.isArray(val) ? val.map(v => String(v)) : [];
-  }
-}, { immediate: true, deep: true });
-
-watch(() => props.tones, (val) => {
-  if (JSON.stringify(val) !== JSON.stringify(selectedTones.value)) {
-    selectedTones.value = Array.isArray(val) ? val.map(v => String(v)) : [];
-  }
-}, { immediate: true, deep: true });
-
-watch(() => props.worldviews, (val) => {
-  if (JSON.stringify(val) !== JSON.stringify(selectedWorldviews.value)) {
-    selectedWorldviews.value = Array.isArray(val) ? val.map(v => String(v)) : [];
-  }
-}, { immediate: true, deep: true });
-
-watch(() => props.pov, (val) => {
-  if (val !== selectedPov.value) {
-    selectedPov.value = val;
-  }
-}, { immediate: true });
-
-watch(() => props.lengthHint, (val) => {
-  if (val !== selectedLength.value) {
-    selectedLength.value = val;
-  }
-}, { immediate: true });
+watch(
+  () => props.lengthHint,
+  (val) => {
+    if (val !== selectedLength.value) {
+      selectedLength.value = val;
+    }
+  },
+  { immediate: true },
+);
 
 // 监听选中状态变化，emit 给父组件
-watch(selectedStyles, (val) => {
-  const joined = val.length > 0 ? val.join(' + ') : null;
-  if (joined !== props.style) emit('update:style', joined);
-}, { deep: true });
+watch(
+  selectedStyles,
+  (val) => {
+    const joined = val.length > 0 ? val.join(' + ') : null;
+    if (joined !== props.style) emit('update:style', joined);
+  },
+  { deep: true },
+);
 
-watch(selectedGenres, (val) => {
-  if (JSON.stringify(val) !== JSON.stringify(props.genres)) emit('update:genres', [...val]);
-}, { deep: true });
+watch(
+  selectedGenres,
+  (val) => {
+    if (JSON.stringify(val) !== JSON.stringify(props.genres)) emit('update:genres', [...val]);
+  },
+  { deep: true },
+);
 
-watch(selectedTones, (val) => {
-  if (JSON.stringify(val) !== JSON.stringify(props.tones)) emit('update:tones', [...val]);
-}, { deep: true });
+watch(
+  selectedTones,
+  (val) => {
+    if (JSON.stringify(val) !== JSON.stringify(props.tones)) emit('update:tones', [...val]);
+  },
+  { deep: true },
+);
 
-watch(selectedWorldviews, (val) => {
-  if (JSON.stringify(val) !== JSON.stringify(props.worldviews)) emit('update:worldviews', [...val]);
-}, { deep: true });
+watch(
+  selectedWorldviews,
+  (val) => {
+    if (JSON.stringify(val) !== JSON.stringify(props.worldviews)) emit('update:worldviews', [...val]);
+  },
+  { deep: true },
+);
 
 watch(selectedPov, (val) => {
   if (val !== props.pov) emit('update:pov', val);
@@ -545,223 +424,119 @@ watch(selectedLength, (val) => {
   if (val !== props.lengthHint) emit('update:lengthHint', val);
 });
 
-onMounted(() => { loadTagCatalog(); });
+onMounted(() => {
+  loadTagCatalog();
+});
 </script>
 
 <style scoped>
 .inspire-tag-selector {
+  container-type: inline-size;
+}
+.tags-entry,
+.group-label,
+.picks,
+.tag-option,
+.picks button,
+.tag-option button {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 6px;
 }
-
-/* 单列网格布局，增加内边距 */
-.selector-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  background: rgba(var(--spark-primary-rgb, 128, 128, 128), 0.03);
-  border: 1px solid var(--spark-border);
-  padding: 14px;
-  border-radius: 10px;
-  margin-top: 8px;
-  gap: 12px;
-}
-
-/* 折叠容器专属样式 */
 .tags-entry {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 14px;
-  background: var(--spark-panel-bg);
-  border: 1px solid var(--spark-border);
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.tags-entry:hover {
-  border-color: var(--spark-primary);
-}
-.tags-entry:active {
-  background: rgba(var(--spark-primary-rgb), 0.05);
-}
-.entry-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.entry-left .entry-icon {
-  color: var(--spark-primary);
-}
-.entry-label {
-  font-size: var(--spark-fs-base);
-  font-weight: 600;
-  color: var(--spark-text);
-}
-.entry-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.entry-sub {
-  font-size: var(--spark-fs-sm);
-  color: var(--spark-primary);
-  font-weight: 500;
-}
-.entry-sub.empty {
-  color: var(--spark-text-muted);
-  font-weight: normal;
-}
-.entry-arrow {
-  color: var(--spark-text-muted);
-  transition: transform 0.3s;
-}
-.entry-arrow.expanded {
-  transform: rotate(180deg);
-}
-
-.pov-row {
-  padding: 0 4px;
-  margin-top: 4px;
-}
-
-.length-row {
-  padding: 0 4px;
-  margin-top: 8px;
-}
-
-.selector-row {
-  display: flex;
-  align-items: center;
-  min-width: 0; /* 防止内容溢出 */
-}
-
-.selector-trigger {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   width: 100%;
-  min-width: 0;
-  min-height: 28px;
-  padding: 4px 8px;
-  background: var(--spark-input-bg, rgba(255,255,255,0.06));
-  border: 1px solid var(--spark-border, rgba(255,255,255,0.1));
-  border-radius: 6px;
-  cursor: pointer;
-  transition: border-color 0.2s;
-  overflow: hidden;
+  color: var(--ink);
+  padding: 10px 0;
+  border-block: 1px solid var(--rule);
+  font-size: 16px;
 }
-
-.selector-trigger:hover {
-  border-color: var(--spark-primary, #ffaa40);
+.tags-entry small {
+  margin-inline-start: auto;
 }
-
-.selector-trigger .placeholder {
-  color: var(--spark-text-muted, #888);
-  font-size: var(--spark-fs-xs);
+small,
+.group-label {
+  font-size: 14px;
+  color: var(--spark-text-muted);
 }
-
-.selector-trigger .selected-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  flex: 1;
+button[aria-expanded] svg:last-child {
+  transition: rotate 0.24s var(--ease-paper);
 }
-
-.selector-trigger .more-count {
-  font-size: var(--spark-fs-2xs);
-  color: var(--spark-text-muted, #888);
-  margin-left: 4px;
+button[aria-expanded='true'] svg:last-child {
+  rotate: 180deg;
 }
-
-.selector-trigger .trigger-icon {
-  color: var(--spark-text-muted, #888);
-  flex-shrink: 0;
-  margin-left: 4px;
+.tag-group {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--spark-border);
 }
-
-.tag-panel {
-  padding: 8px;
+.group-label {
+  min-height: 29px;
+  color: var(--ink);
 }
-
-.panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  font-size: var(--spark-fs-xs);
-  color: var(--spark-text-muted, #888);
-}
-
-.panel-header .hint {
-  font-size: var(--spark-fs-3xs);
-  opacity: 0.7;
-}
-
+.picks,
 .tag-cloud {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  justify-content: flex-end;
 }
-
-.selectable-tag {
-  cursor: pointer;
-  transition: all 0.2s ease;
+.picks button,
+.tag-option {
+  color: var(--action-ink);
+  font-size: 14px;
+  border-radius: 5px;
+  background: var(--soft);
+  padding: 3px 7px;
+  overflow-wrap: anywhere;
 }
-
-.selectable-tag:hover {
-  transform: scale(1.05);
+.picks button:last-child {
+  background: none;
+  min-height: 28px;
 }
-
-.length-row {
-  margin-top: 0;
-}
-
-/* 标签关闭按钮样式 - 缩小并使用红色 */
-/* 标签关闭按钮样式 - 背景透明，红色圆形图标 */
-.selected-tags :deep(.n-tag__close) {
-  /* 核心修正：清除所有干扰样式 */
-  background-color: transparent !important;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  outline: none !important;
-  padding: 0 !important; /* 关键：去除内边距防止变成椭圆 */
-  
-  color: #ff4d4f !important; /* 鲜艳红色 */
-  
-  /* 强制正圆尺寸 */
-  width: 16px !important;
-  height: 16px !important;
-  min-width: 16px !important;
-  min-height: 16px !important;
-  border-radius: 50% !important;
-  
-  /* 居中对齐 */
-  display: flex !important;
+.tag-cloud {
+  grid-column: 1/-1;
+  justify-content: start;
   align-items: center;
-  justify-content: center;
-
-  font-size: var(--spark-fs-base) !important; /* 图标稍大一点 */
-  margin-left: 2px; /* 与文字的间距 */
-
-  opacity: 0.6;
-  transition: all 0.2s ease;
-  transform: none; /* 防止意外变形 */
+  padding-block: 5px;
+  max-height: clamp(150px, 26vh, 300px);
+  overflow: auto;
+  animation: paper-in 0.25s var(--ease-paper);
 }
-
-.selected-tags :deep(.n-tag__close:hover) {
-  opacity: 1;
-  background-color: rgba(255, 77, 79, 0.1) !important; /* 悬停时显示极淡红色背景 */
-  transform: scale(1.1);
+.tag-option {
+  padding: 0;
+  gap: 0;
+  background: none;
+  border: 1px solid var(--rule);
+  color: var(--ink);
 }
-
-/* 标签整体调整 */
-.selected-tags :deep(.n-tag) {
-  font-size: var(--spark-fs-xs);
-  padding: 0 8px; /* 稍微增加水平内边距 */
-  height: 22px;
-  line-height: 20px;
-  border-radius: 12px; /* 增加圆角，让标签更圆润 */
+.tag-option button {
+  padding: 4px 7px;
+}
+.tag-option:has([aria-pressed='true']),
+.tag-option:hover {
+  color: var(--spark-primary);
+  background: var(--soft);
+  border-color: var(--action-edge);
+}
+.dimension {
+  margin: 14px 0;
+}
+.dimension small {
+  display: block;
+  margin-bottom: 5px;
+}
+.dimension :deep(.spark-seg) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.dimension :deep(.spark-seg:has(:nth-child(4))) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@container (max-width:480px) {
+  .dimension :deep(.spark-seg:has(:nth-child(4))) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

@@ -1,32 +1,32 @@
 <template>
   <details>
     <summary>{{ t('sandbox.title') }}</summary>
-    <n-space vertical>
-      <n-text depth="3">{{ t('sandbox.tip') }}</n-text>
-      <n-space v-for="variant in variants" :key="variant.name" align="center">
-        <n-button size="small" @click="resume(variant)">{{ variant.name }} · #{{ variant.index + 1 }}</n-button>
-        <n-button text @click="remove(variant)">{{ t('routeKnowledge.remove') }}</n-button>
-      </n-space>
+    <ui-space vertical>
+      <ui-text depth="3">{{ t('sandbox.tip') }}</ui-text>
+      <ui-space v-for="variant in variants" :key="variant.name" align="center">
+        <ui-button size="small" @click="resume(variant)">{{ variant.name }} · #{{ variant.index + 1 }}</ui-button>
+        <ui-button text @click="remove(variant)">{{ t('routeKnowledge.remove') }}</ui-button>
+      </ui-space>
       <label>{{ t('sandbox.values') }}
-        <n-input v-model:value="values" type="textarea" :rows="2" :maxlength="16384" placeholder='{"score": 1}' />
+        <ui-input v-model:value="values" type="textarea" :rows="2" :maxlength="16384" placeholder='{"score": 1}' />
       </label>
       <label>{{ t('sandbox.events') }}
-        <n-input v-model:value="events" type="textarea" :rows="2" :maxlength="16512" placeholder="bell" />
+        <ui-input v-model:value="events" type="textarea" :rows="2" :maxlength="16512" placeholder="bell" />
       </label>
       <label>{{ t('sandbox.initialMarks') }}
-        <n-input v-model:value="played" type="textarea" :rows="1" :maxlength="16512" placeholder="intro.seen" />
+        <ui-input v-model:value="played" type="textarea" :rows="1" :maxlength="16512" placeholder="intro.seen" />
       </label>
-      <n-button :loading="busy" @click="simulate('preview')">{{ t('sandbox.run') }}</n-button>
-      <n-text v-if="error" type="error">{{ t(error) }}</n-text>
+      <ui-button :loading="busy" @click="simulate('preview')">{{ t('sandbox.run') }}</ui-button>
+      <ui-text v-if="error" type="error">{{ t(error) }}</ui-text>
       <template v-if="frame">
-        <n-text :type="frame.status === 'ready' ? 'success' : 'warning'">
+        <ui-text :type="frame.status === 'ready' ? 'success' : 'warning'">
           {{ t(`sandbox.${frame.status}`) }} {{ frame.key }}
-        </n-text>
+        </ui-text>
         <code v-if="frame.field">{{ frame.field }}</code>
-        <n-text v-if="frame.marked" type="success">{{ t('sandbox.marked') }} · {{ frame.marked }}</n-text>
-        <n-button v-if="pause != null && pause !== index" size="small" @click="emit('seek', pause)">
+        <ui-text v-if="frame.marked" type="success">{{ t('sandbox.marked') }} · {{ frame.marked }}</ui-text>
+        <ui-button v-if="pause != null && pause !== index" size="small" @click="emit('seek', pause)">
           {{ t('sandbox.seek', { n: pause + 1 }) }}
-        </n-button>
+        </ui-button>
         <div>{{ t('sandbox.used', { n: frame.consumed }) }}</div>
         <table v-if="rows.length">
           <thead>
@@ -36,38 +36,38 @@
             <tr v-for="row in rows" :key="row.key" :class="{ changed: row.changed }">
               <th scope="row">{{ row.key }}</th>
               <td>{{ row.before }}</td>
-              <td><n-text :type="row.changed ? 'success' : 'default'">{{ row.changed ? '→ ' : '' }}{{ row.after }}</n-text></td>
+              <td><ui-text :type="row.changed ? 'success' : 'default'">{{ row.changed ? '→ ' : '' }}{{ row.after }}</ui-text></td>
             </tr>
           </tbody>
         </table>
-        <n-input v-model:value="name" :maxlength="48" :placeholder="t('sandbox.name')" />
-        <n-button :disabled="!name.trim()" @click="save">{{ t('sandbox.save') }}</n-button>
+        <ui-input v-model:value="name" :maxlength="48" :placeholder="t('sandbox.name')" />
+        <ui-button :disabled="!name.trim()" @click="save">{{ t('sandbox.save') }}</ui-button>
       </template>
-      <n-text depth="3">{{ t('sandbox.debugHint') }}</n-text>
-      <n-space>
-        <n-button v-if="currentAddress" size="small" :disabled="busy" @click="togglePoint">
+      <ui-text depth="3">{{ t('sandbox.debugHint') }}</ui-text>
+      <ui-space>
+        <ui-button v-if="currentAddress" size="small" :disabled="busy" @click="togglePoint">
           {{ points.includes(currentAddress) ? t('sandbox.removePoint') : t('sandbox.addPoint') }}
-        </n-button>
-        <n-button size="small" :disabled="busy || index >= steps.length" @click="simulate('step')">
+        </ui-button>
+        <ui-button size="small" :disabled="busy || index >= steps.length" @click="simulate('step')">
           {{ t('sandbox.step') }}
-        </n-button>
-        <n-button size="small" :disabled="busy || index >= steps.length" @click="simulate('continue')">
+        </ui-button>
+        <ui-button size="small" :disabled="busy || index >= steps.length" @click="simulate('continue')">
           {{ t('sandbox.continue') }}
-        </n-button>
-      </n-space>
-      <n-select v-if="hits.length" :disabled="busy" :placeholder="t('sandbox.points', { n: hits.length })"
+        </ui-button>
+      </ui-space>
+      <ui-select v-if="hits.length" :disabled="busy" :placeholder="t('sandbox.points', { n: hits.length })"
         :value="hits.includes(index) ? index : null" :options="hits.map(hit => ({ value: hit, label: '● #' + (hit + 1) }))"
         @update:value="emit('seek', $event)" />
       <RouteChecks v-if="identity" :identity="identity" :revision="revision" :steps="steps" :values="values"
         :events="events" :played="played" @preview="(path, at) => emit('preview', path, at)" @seek="emit('seek', $event)" />
-    </n-space>
+    </ui-space>
   </details>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NInput, NSelect, NSpace, NText } from 'naive-ui';
+import { UiButton, UiInput, UiSelect, UiSpace, UiText } from '@/components/controls';
 import RouteChecks from './RouteChecks.vue';
 import { useSceneStore } from '../stores/sceneStore';
 import { addressOf, requestReplay, sandboxInputs, type SandboxFrame } from '@/services/routeKnowledge';

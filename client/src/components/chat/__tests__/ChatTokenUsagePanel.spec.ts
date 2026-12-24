@@ -48,7 +48,7 @@ describe('聊天任务 Token 明细面板', () => {
         plugins: [i18n],
         stubs: {
           AgentAvatar: defineComponent({ template: '<span class="avatar-stub" />' }),
-          NIcon: true,
+          UiIcon: true,
         },
       },
     });

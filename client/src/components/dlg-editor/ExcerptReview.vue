@@ -84,7 +84,7 @@ button { font: inherit; color: inherit; cursor: pointer; padding: 8px 14px; bord
 .review > .actions:first-child button { padding: 12px 0; border: none; border-radius: 0; background: transparent; }
 .review > .actions:first-child button:last-child:not([aria-pressed]) { margin-inline-start: auto; }
 button[aria-pressed=true] { font-weight: 600; box-shadow: inset 0 -2px var(--spark-revision-mark); }
-.submit { margin-left: auto; background: var(--spark-revision-ink); color: var(--spark-revision-paper); }
+.submit { margin-left: auto; background: var(--action-paper); color: var(--action-ink); border: 1px solid var(--action-edge); }
 button:disabled { opacity: .6; cursor: default; }
 [role=alert] { color: var(--spark-revision-cut); }
 @media (max-width: 680px) {

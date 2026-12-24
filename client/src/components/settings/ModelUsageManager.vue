@@ -2,10 +2,10 @@
     <div class="settings-section model-usage-manager">
         <div class="section-header">
             <h3>{{ t('components.modelUsageManager.title') }}</h3>
-            <n-button class="rank-link" text tag="a" href="https://openlm.ai/chatbot-arena/" target="_blank" rel="noopener noreferrer" type="primary" size="small">
-                <template #icon><n-icon><Trophy /></n-icon></template>
+            <ui-button class="rank-link" text tag="a" href="https://openlm.ai/chatbot-arena/" target="_blank" rel="noopener noreferrer" type="primary" size="small">
+                <template #icon><ui-icon><Trophy /></ui-icon></template>
 
-            </n-button>
+            </ui-button>
         </div>
         <p class="section-desc">{{ t('components.modelUsageManager.subtitle') }}</p>
 
@@ -19,24 +19,24 @@
                     <div class="usage-info">
                         <span class="usage-label">{{ getUsageDisplayLabel(usage) }}</span>
                         <span class="usage-key">{{ usage.usage_key }}</span>
-                        <n-tooltip v-if="getBuiltinUsageDescription(usage.usage_key)" trigger="hover" placement="top" :width="260">
+                        <ui-tooltip v-if="getBuiltinUsageDescription(usage.usage_key)" trigger="hover" placement="top" :width="260">
                             <template #trigger>
-                                <n-icon class="usage-help-icon" :title="t('components.modelUsageManager.usageInfo')">
+                                <ui-icon class="usage-help-icon" :title="t('components.modelUsageManager.usageInfo')">
                                     <CircleHelp />
-                                </n-icon>
+                                </ui-icon>
                             </template>
                             {{ getBuiltinUsageDescription(usage.usage_key) }}
-                        </n-tooltip>
+                        </ui-tooltip>
                     </div>
-                    <n-space :size="6" class="usage-actions">
-                        <n-button class="usage-action-btn" size="tiny" secondary strong @click="openEditUsageModal(usage)" :disabled="isBuiltinUsage(usage.usage_key)">{{ t('components.modelUsageManager.edit') }}</n-button>
-                        <n-button class="usage-action-btn" size="tiny" secondary strong type="error" @click="deleteUsage(usage)" :disabled="isBuiltinUsage(usage.usage_key)">{{ t('views.common.delete') }}</n-button>
-                    </n-space>
+                    <ui-space :size="6" class="usage-actions">
+                        <ui-button class="usage-action-btn" size="tiny" secondary strong @click="openEditUsageModal(usage)" :disabled="isBuiltinUsage(usage.usage_key)">{{ t('components.modelUsageManager.edit') }}</ui-button>
+                        <ui-button class="usage-action-btn" size="tiny" secondary strong type="error" @click="deleteUsage(usage)" :disabled="isBuiltinUsage(usage.usage_key)">{{ t('views.common.delete') }}</ui-button>
+                    </ui-space>
                 </div>
 
                 <div class="usage-controls">
                     <div class="usage-control">
-                        <n-select
+                        <ui-select
                             v-model:value="usage.platform_id"
                             :options="platformOptions"
                             :placeholder="t('components.modelUsageManager.selectPlatform')"
@@ -47,7 +47,7 @@
                     </div>
 
                     <div class="usage-control">
-                        <n-select
+                        <ui-select
                             v-model:value="usage.model_id"
                             :options="getModelsForPlatform(usage.platform_id)"
                             :placeholder="t('components.modelUsageManager.selectModel')"
@@ -68,72 +68,72 @@
 
             <!-- 添加新用途 -->
             <div class="add-usage-box">
-                <n-button dashed block @click="showAddUsageModal = true">
-                    <template #icon><n-icon><Plus /></n-icon></template>
+                <ui-button dashed block @click="showAddUsageModal = true">
+                    <template #icon><ui-icon><Plus /></ui-icon></template>
                     {{ t('components.modelUsageManager.addUsage') }}
-                </n-button>
+                </ui-button>
             </div>
         </div>
 
-        <n-modal v-model:show="showAddUsageModal">
-            <n-card style="width: 600px" :title="t('components.modelUsageManager.addUsage')" :bordered="false" size="huge" role="dialog" aria-modal="true">
-                <n-form>
-                    <n-form-item :label="t('components.modelUsageManager.usageKey')">
-                        <n-input v-model:value="newUsage.key" :placeholder="t('components.modelUsageManager.usageKeyPlaceholder')" />
-                    </n-form-item>
-                    <n-form-item :label="t('components.modelUsageManager.usageLabel')">
-                        <n-input v-model:value="newUsage.label" :placeholder="t('components.modelUsageManager.usageLabelPlaceholder')" />
-                    </n-form-item>
-                    <n-form-item :label="t('components.modelUsageManager.defaultPlatform')">
-                        <n-select 
+        <ui-modal v-model:show="showAddUsageModal">
+            <ui-card style="width: 600px" :title="t('components.modelUsageManager.addUsage')" :bordered="false" size="huge" role="dialog" aria-modal="true">
+                <ui-form>
+                    <ui-form-item :label="t('components.modelUsageManager.usageKey')">
+                        <ui-input v-model:value="newUsage.key" :placeholder="t('components.modelUsageManager.usageKeyPlaceholder')" />
+                    </ui-form-item>
+                    <ui-form-item :label="t('components.modelUsageManager.usageLabel')">
+                        <ui-input v-model:value="newUsage.label" :placeholder="t('components.modelUsageManager.usageLabelPlaceholder')" />
+                    </ui-form-item>
+                    <ui-form-item :label="t('components.modelUsageManager.defaultPlatform')">
+                        <ui-select
                             v-model:value="newUsage.platformId" 
                             :options="platformOptions" 
                             @update:value="handleNewUsagePlatformChange"
                         />
-                    </n-form-item>
-                    <n-form-item :label="t('components.modelUsageManager.defaultModel')">
-                        <n-select 
+                    </ui-form-item>
+                    <ui-form-item :label="t('components.modelUsageManager.defaultModel')">
+                        <ui-select
                             v-model:value="newUsage.modelId" 
                             :options="getModelsForPlatform(newUsage.platformId)" 
                             :disabled="!newUsage.platformId"
                         />
-                    </n-form-item>
-                </n-form>
+                    </ui-form-item>
+                </ui-form>
                 <template #footer>
                     <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                        <n-button @click="showAddUsageModal = false">{{ t('views.common.cancel') }}</n-button>
-                        <n-button type="primary" @click="handleAddUsage" :loading="addingUsage">{{ t('views.common.create') }}</n-button>
+                        <ui-button @click="showAddUsageModal = false">{{ t('views.common.cancel') }}</ui-button>
+                        <ui-button type="primary" @click="handleAddUsage" :loading="addingUsage">{{ t('views.common.create') }}</ui-button>
                     </div>
                 </template>
-            </n-card>
-        </n-modal>
+            </ui-card>
+        </ui-modal>
 
         <!-- 编辑用途弹窗 -->
-        <n-modal v-model:show="showEditUsageModal">
-            <n-card style="width: 520px" :title="t('components.modelUsageManager.editUsage')" :bordered="false" size="huge" role="dialog" aria-modal="true">
-                <n-form>
-                    <n-form-item :label="t('components.modelUsageManager.usageKey')" :description="t('components.modelUsageManager.usageKeyImmutable')">
-                        <n-input v-model:value="editingUsage.usage_key" disabled />
-                    </n-form-item>
-                    <n-form-item :label="t('components.modelUsageManager.usageLabel')">
-                        <n-input v-model:value="editingUsage.usage_label" />
-                    </n-form-item>
-                </n-form>
+        <ui-modal v-model:show="showEditUsageModal">
+            <ui-card style="width: 520px" :title="t('components.modelUsageManager.editUsage')" :bordered="false" size="huge" role="dialog" aria-modal="true">
+                <ui-form>
+                    <ui-form-item :label="t('components.modelUsageManager.usageKey')" :description="t('components.modelUsageManager.usageKeyImmutable')">
+                        <ui-input v-model:value="editingUsage.usage_key" disabled />
+                    </ui-form-item>
+                    <ui-form-item :label="t('components.modelUsageManager.usageLabel')">
+                        <ui-input v-model:value="editingUsage.usage_label" />
+                    </ui-form-item>
+                </ui-form>
                 <template #footer>
                     <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                        <n-button @click="showEditUsageModal = false">{{ t('views.common.cancel') }}</n-button>
-                        <n-button type="primary" @click="handleUpdateUsage">{{ t('views.common.save') }}</n-button>
+                        <ui-button @click="showEditUsageModal = false">{{ t('views.common.cancel') }}</ui-button>
+                        <ui-button type="primary" @click="handleUpdateUsage">{{ t('views.common.save') }}</ui-button>
                     </div>
                 </template>
-            </n-card>
-        </n-modal>
+            </ui-card>
+        </ui-modal>
     </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NIcon, NSpace, NFormItem, NSelect, NModal, NCard, NForm, NInput, NTooltip, useMessage, useDialog } from 'naive-ui';
+import { UiButton, UiIcon, UiSpace, UiFormItem, UiSelect, UiModal, UiCard, UiForm, UiInput, UiTooltip, useMessage, useDialog } from '@/components/controls';
 import SparkAlert from '../share/SparkAlert.vue';
 import SparkLoaderAnimation from '../share/SparkLoaderAnimation.vue';
 import { CircleHelp, Plus, Trophy } from '@lucide/vue';
@@ -461,13 +461,13 @@ async function deleteUsage(usage) {
     min-width: 0;
 }
 
-.usage-control :deep(.n-base-selection) {
+.usage-control :deep(.ui-base-selection) {
     width: 100%;
     font-size: var(--spark-fs-xs);
     min-height: 30px;
 }
 
-.usage-control :deep(.n-base-selection-label) {
+.usage-control :deep(.ui-base-selection-label) {
     height: 30px;
     line-height: 30px;
 }

@@ -1,7 +1,7 @@
 import { getViewportSnapshot } from './responsive';
 
 const TOOLTIP_FOLLOWER_SELECTOR = '.v-binder-follower-content';
-const TOOLTIP_SELECTOR = '.n-popover';
+const TOOLTIP_SELECTOR = '.ui-popover';
 const SHIFT_MARKER = ' translateX(var(--spark-tooltip-shift-x, 0px))';
 const VIEWPORT_MARGIN_PX = 12;
 const MOBILE_POPOVER_FOLLOWER_CLASS = 'spark-mobile-popover-follower';

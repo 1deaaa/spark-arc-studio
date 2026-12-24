@@ -13,11 +13,11 @@ vi.mock('@/components/stores/fileStore', () => ({ useFileStore: () => ({
   confirmedTree: { project: 'demo', format: 'arc' }, pathsByUnit: new Map([['a', '上'], ['b', '下']]),
 }) }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
-vi.mock('naive-ui', () => ({
-  NModal: (props: { show?: boolean }, { slots }: { slots: Slots }) =>
+vi.mock('@/components/controls', () => ({
+  UiModal: (props: { show?: boolean }, { slots }: { slots: Slots }) =>
     props.show ? h('div', [slots.default?.(), slots.footer?.()]) : null,
-  NButton: 'button', NAlert: 'aside',
-  NSelect: { template: '<button @click="$emit(\'update:value\', \'b\')">next</button>' },
+  UiButton: 'button', UiAlert: 'aside',
+  UiSelect: { template: '<button @click="$emit(\'update:value\', \'b\')">next</button>' },
 }));
 
 it('跨稿选场只提交定位信息，调序后必须重新检查，版本冲突保留选择', async () => {

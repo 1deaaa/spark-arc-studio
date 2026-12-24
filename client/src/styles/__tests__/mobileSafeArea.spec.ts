@@ -46,22 +46,22 @@ describe('移动端弹层安全区', () => {
     (rootClass) => {
       const { readMatchedDeclaration } = mountMobileStyles(rootClass);
 
-      expect(readMatchedDeclaration('n-modal-body-wrapper', 'top')).toBe('var(--sat, 0px)');
-      expect(readMatchedDeclaration('n-modal-body-wrapper', 'overflow-y')).toBe('auto');
+      expect(readMatchedDeclaration('ui-modal-body-wrapper', 'top')).toBe('var(--sat, 0px)');
+      expect(readMatchedDeclaration('ui-modal-body-wrapper', 'overflow-y')).toBe('auto');
 
       for (const placement of ['top', 'left', 'right']) {
         expect(readMatchedDeclaration(
-          `n-drawer n-drawer--${placement}-placement`,
+          `ui-drawer ui-drawer--${placement}-placement`,
           'top',
         )).toBe('var(--sat, 0px)');
       }
 
       expect(readMatchedDeclaration(
-        'n-drawer n-drawer--top-placement',
+        'ui-drawer ui-drawer--top-placement',
         'max-height',
       )).toBe('calc(100% - var(--sat, 0px))');
       expect(readMatchedDeclaration(
-        'n-drawer n-drawer--bottom-placement',
+        'ui-drawer ui-drawer--bottom-placement',
         'max-height',
       )).toBe('calc(100% - var(--sat, 0px))');
 
@@ -72,8 +72,8 @@ describe('移动端弹层安全区', () => {
   it('普通浏览器不会命中移动壳安全区规则', () => {
     const { readMatchedDeclaration } = mountMobileStyles('platform-browser viewport-desktop');
 
-    expect(readMatchedDeclaration('n-modal-body-wrapper', 'top')).toBeUndefined();
-    expect(readMatchedDeclaration('n-drawer n-drawer--right-placement', 'top')).toBeUndefined();
+    expect(readMatchedDeclaration('ui-modal-body-wrapper', 'top')).toBeUndefined();
+    expect(readMatchedDeclaration('ui-drawer ui-drawer--right-placement', 'top')).toBeUndefined();
     expect(readMatchedDeclaration('spark-safe-area-popup', 'top')).toBeUndefined();
   });
 

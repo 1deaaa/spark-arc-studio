@@ -1,6 +1,6 @@
 <template>
   <span class="agent-progress-avatar-host">
-    <n-popover
+    <ui-popover
       v-if="hasTracker"
       trigger="click"
       placement="bottom-start"
@@ -21,16 +21,16 @@
       </template>
       <div class="agent-progress-popover" role="region" :aria-label="progressAriaLabel">
         <div class="agent-progress-header">
-          <n-icon :component="ListChecks" :size="15" />
+          <ui-icon :component="ListChecks" :size="15" />
           <span>{{ t('components.chatMessageList.progressBoardTitle', { agent: agentName }) }}</span>
         </div>
         <div class="agent-progress-content">
           <WorkTrackerBoard :result="trackerResult" />
         </div>
       </div>
-    </n-popover>
+    </ui-popover>
 
-    <n-tooltip v-else trigger="hover">
+    <ui-tooltip v-else trigger="hover">
       <template #trigger>
         <AgentAvatar
           :agent-id="agentId"
@@ -40,13 +40,13 @@
         />
       </template>
       {{ ariaLabel || agentName }}
-    </n-tooltip>
+    </ui-tooltip>
   </span>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { NIcon, NPopover, NTooltip } from 'naive-ui';
+import { UiIcon, UiPopover, UiTooltip } from '@/components/controls';
 import { ListChecks } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import AgentAvatar from '@/components/share/AgentAvatar.vue';

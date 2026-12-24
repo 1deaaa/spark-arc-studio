@@ -69,7 +69,7 @@ function save() {
 .package { display: grid; gap: 9px; border-top: 1px solid var(--spark-revision-rule); padding-top: 14px; overflow-wrap: anywhere; }
 .package button, header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .package button { font: inherit; cursor: pointer; justify-content: center; padding: 10px; border: none;
-  border-radius: var(--spark-radius-sm); background: var(--spark-revision-ink); color: var(--spark-revision-paper); }
+  border-radius: var(--spark-radius-sm); background: var(--action-paper); color: var(--action-ink); border: 1px solid var(--action-edge); }
 button:disabled { opacity: .5; cursor: default; }
 p, ol { margin: 0; padding: 0; font-size: 14px; }
 li { list-style: none; padding-block: 6px; border-bottom: 1px solid var(--spark-revision-rule); }

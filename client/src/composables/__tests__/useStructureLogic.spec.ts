@@ -32,7 +32,7 @@ const mocks = vi.hoisted(() => ({
   historyRefresh: vi.fn(),
 }));
 
-vi.mock('naive-ui', () => ({
+vi.mock('@/components/controls', () => ({
   useMessage: () => mocks.message,
   useDialog: () => mocks.dialog,
 }));

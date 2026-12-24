@@ -1,30 +1,30 @@
 <template>
-  <n-card size="small" class="user-redeem-card">
+  <ui-card size="small" class="user-redeem-card">
     <template #header>
       {{ t('views.dashboard.desktop.redeemCode') }} <SparkIcon size="18" />
     </template>
     <div class="redeem-row">
-      <n-input
+      <ui-input
         v-model:value="redeemCodeInput"
         :placeholder="t('views.dashboard.desktop.redeemPlaceholder')"
         size="small"
         clearable
         @keyup.enter="handleRedeem"
       />
-      <n-button
+      <ui-button
         type="primary"
         size="small"
         :loading="redeeming"
         @click="handleRedeem"
-      >{{ t('views.dashboard.desktop.redeemButton') }}</n-button>
+      >{{ t('views.dashboard.desktop.redeemButton') }}</ui-button>
     </div>
-  </n-card>
+  </ui-card>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NCard, NInput, NButton, useMessage } from 'naive-ui';
+import { UiCard, UiInput, UiButton, useMessage } from '@/components/controls';
 import SparkIcon from '@/components/share/CreditIcon.vue';
 import { redeemCode } from '../../services/adminService';
 
@@ -64,7 +64,7 @@ async function handleRedeem() {
   align-items: center;
 }
 
-.redeem-row .n-input {
+.redeem-row .ui-input {
   flex: 1;
 }
 </style>

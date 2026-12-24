@@ -5,8 +5,8 @@
                 <h3>{{ t('components.systemNoticeBoard.title') }}</h3>
             </div>
             <div class="header-right">
-                <n-space :size="4">
-                    <n-button
+                <ui-space :size="4">
+                    <ui-button
                         v-if="isAdmin && !isCollapsed && viewMode === 'latest' && latestNotice?.id"
                         size="tiny"
                         secondary
@@ -15,14 +15,14 @@
                         style="font-size: var(--spark-fs-2xs); padding: 0 6px; height: 20px;"
                     >
                         {{ t('components.systemNoticeBoard.edit') }}
-                    </n-button>
-                    <n-button v-if="isAdmin && !isCollapsed" size="tiny" secondary type="success" @click="showAddModal = true" style="font-size: var(--spark-fs-2xs); padding: 0 6px; height: 20px;">
+                    </ui-button>
+                    <ui-button v-if="isAdmin && !isCollapsed" size="tiny" secondary type="success" @click="showAddModal = true" style="font-size: var(--spark-fs-2xs); padding: 0 6px; height: 20px;">
                         {{ t('components.systemNoticeBoard.add') }}
-                    </n-button>
-                    <n-button v-if="!isCollapsed" size="tiny" quaternary @click="toggleViewMode" style="font-size: var(--spark-fs-2xs); padding: 0 6px; height: 20px;">
+                    </ui-button>
+                    <ui-button v-if="!isCollapsed" size="tiny" quaternary @click="toggleViewMode" style="font-size: var(--spark-fs-2xs); padding: 0 6px; height: 20px;">
                         {{ viewMode === 'latest' ? t('components.systemNoticeBoard.history') : t('components.systemNoticeBoard.latest') }}
-                    </n-button>
-                </n-space>
+                    </ui-button>
+                </ui-space>
                 <i class="ri-arrow-down-s-line collapse-icon" :class="{ rotated: isCollapsed }" @click="toggleCollapse"></i>
             </div>
         </div>
@@ -30,32 +30,32 @@
         <div class="notice-content-wrapper" v-show="!isCollapsed">
             <div v-if="isEditing" class="notice-editor">
                 <div class="editor-toolbar">
-                    <n-button size="tiny" quaternary @click="insertBold">{{ t('components.systemNoticeBoard.toolbar.bold') }}</n-button>
-                    <n-button size="tiny" quaternary @click="insertItalic">{{ t('components.systemNoticeBoard.toolbar.italic') }}</n-button>
-                    <n-button size="tiny" quaternary @click="insertHeading">{{ t('components.systemNoticeBoard.toolbar.heading') }}</n-button>
-                    <n-button size="tiny" quaternary @click="insertList">{{ t('components.systemNoticeBoard.toolbar.list') }}</n-button>
-                    <n-button size="tiny" quaternary @click="insertQuote">{{ t('components.systemNoticeBoard.toolbar.quote') }}</n-button>
-                    <n-button size="tiny" quaternary @click="insertCode">{{ t('components.systemNoticeBoard.toolbar.code') }}</n-button>
-                    <n-button size="tiny" quaternary @click="insertLink">{{ t('components.systemNoticeBoard.toolbar.link') }}</n-button>
-                    <n-button size="tiny" quaternary @click="insertHr">{{ t('components.systemNoticeBoard.toolbar.separator') }}</n-button>
+                    <ui-button size="tiny" quaternary @click="insertBold">{{ t('components.systemNoticeBoard.toolbar.bold') }}</ui-button>
+                    <ui-button size="tiny" quaternary @click="insertItalic">{{ t('components.systemNoticeBoard.toolbar.italic') }}</ui-button>
+                    <ui-button size="tiny" quaternary @click="insertHeading">{{ t('components.systemNoticeBoard.toolbar.heading') }}</ui-button>
+                    <ui-button size="tiny" quaternary @click="insertList">{{ t('components.systemNoticeBoard.toolbar.list') }}</ui-button>
+                    <ui-button size="tiny" quaternary @click="insertQuote">{{ t('components.systemNoticeBoard.toolbar.quote') }}</ui-button>
+                    <ui-button size="tiny" quaternary @click="insertCode">{{ t('components.systemNoticeBoard.toolbar.code') }}</ui-button>
+                    <ui-button size="tiny" quaternary @click="insertLink">{{ t('components.systemNoticeBoard.toolbar.link') }}</ui-button>
+                    <ui-button size="tiny" quaternary @click="insertHr">{{ t('components.systemNoticeBoard.toolbar.separator') }}</ui-button>
                 </div>
-                <n-form :model="editForm" class="editor-form">
-                    <n-form-item :label="t('components.systemNoticeBoard.form.title')">
-                        <n-input v-model:value="editForm.title" :placeholder="t('components.systemNoticeBoard.form.titlePlaceholder')" />
-                    </n-form-item>
-                    <n-form-item :label="t('components.systemNoticeBoard.form.content')">
-                        <n-input
+                <ui-form :model="editForm" class="editor-form">
+                    <ui-form-item :label="t('components.systemNoticeBoard.form.title')">
+                        <ui-input v-model:value="editForm.title" :placeholder="t('components.systemNoticeBoard.form.titlePlaceholder')" />
+                    </ui-form-item>
+                    <ui-form-item :label="t('components.systemNoticeBoard.form.content')">
+                        <ui-input
                             ref="contentInputRef"
                             v-model:value="editForm.content"
                             type="textarea"
                             :autosize="{ minRows: 8, maxRows: 18 }"
                             :placeholder="t('components.systemNoticeBoard.form.contentPlaceholder')"
                         />
-                    </n-form-item>
-                </n-form>
+                    </ui-form-item>
+                </ui-form>
                 <div class="editor-actions">
-                    <n-button size="small" @click="cancelEdit">{{ t('views.common.cancel') }}</n-button>
-                    <n-button size="small" type="primary" @click="submitNotice">{{ t('components.systemNoticeBoard.savePublish') }}</n-button>
+                    <ui-button size="small" @click="cancelEdit">{{ t('views.common.cancel') }}</ui-button>
+                    <ui-button size="small" type="primary" @click="submitNotice">{{ t('components.systemNoticeBoard.savePublish') }}</ui-button>
                 </div>
                 <div class="editor-preview">
                     <div class="preview-title">{{ t('components.systemNoticeBoard.preview') }}</div>
@@ -75,49 +75,49 @@
                     </div>
                 </div>
                 <div v-else-if="loading" class="loading-box" style="padding: 10px 0;">
-                    <n-skeleton :repeat="3" text />
+                    <ui-skeleton :repeat="3" text />
                 </div>
-                <n-text v-else depth="3">{{ t('components.systemNoticeBoard.emptyLatest') }}</n-text>
+                <ui-text v-else depth="3">{{ t('components.systemNoticeBoard.emptyLatest') }}</ui-text>
             </div>
 
             <!-- 公告历史视图 -->
             <div v-else class="history-view">
-                <n-scrollbar style="max-height: 400px">
+                <ui-scrollbar style="max-height: 400px">
                     <div v-if="history.length > 0" class="history-list">
                         <div v-for="item in history" :key="item.id" class="history-item">
                             <div class="history-item-header">
                                 <span class="history-item-title">{{ item.title }}</span>
                                 <div class="history-item-actions">
-                                    <n-text depth="3" class="history-item-time">{{ formatTime(item.timestamp) }}</n-text>
-                                    <n-button-group v-if="isAdmin" size="tiny">
-                                        <n-button quaternary circle type="primary" @click="enterEditMode(item)">
+                                    <ui-text depth="3" class="history-item-time">{{ formatTime(item.timestamp) }}</ui-text>
+                                    <ui-button-group v-if="isAdmin" size="tiny">
+                                        <ui-button quaternary circle type="primary" @click="enterEditMode(item)">
                                             <template #icon><i class="ri-edit-line"></i></template>
-                                        </n-button>
-                                        <n-popconfirm @positive-click="handleDelete(item.id)">
+                                        </ui-button>
+                                        <ui-popconfirm @positive-click="handleDelete(item.id)">
                                             <template #trigger>
-                                                <n-button quaternary circle type="error">
+                                                <ui-button quaternary circle type="error">
                                                     <template #icon><i class="ri-delete-bin-line"></i></template>
-                                                </n-button>
+                                                </ui-button>
                                             </template>
                                             {{ t('components.systemNoticeBoard.confirmDelete') }}
-                                        </n-popconfirm>
-                                    </n-button-group>
+                                        </ui-popconfirm>
+                                    </ui-button-group>
                                 </div>
                             </div>
                             <div class="history-item-preview">
-                                <n-ellipsis :line-clamp="2" expand-triggered>
+                                <ui-ellipsis :line-clamp="2" expand-triggered>
                                     {{ item.content }}
-                                </n-ellipsis>
+                                </ui-ellipsis>
                             </div>
                         </div>
                     </div>
-                    <n-empty v-else :description="t('components.systemNoticeBoard.emptyHistory')" size="small" />
-                </n-scrollbar>
+                    <ui-empty v-else :description="t('components.systemNoticeBoard.emptyHistory')" size="small" />
+                </ui-scrollbar>
             </div>
         </div>
 
         <!-- 使用同一个 modal 处理新增 -->
-        <n-modal
+        <ui-modal
             v-model:show="showAddModal"
             preset="dialog"
             :title="t('components.systemNoticeBoard.newNotice')"
@@ -125,26 +125,26 @@
             :negative-text="t('views.common.cancel')"
             @positive-click="submitNewNotice"
         >
-            <n-form :model="newForm" style="margin-top: 12px">
-                <n-form-item :label="t('components.systemNoticeBoard.form.title')">
-                    <n-input v-model:value="newForm.title" :placeholder="t('components.systemNoticeBoard.form.titlePlaceholder')" />
-                </n-form-item>
-                <n-form-item :label="t('components.systemNoticeBoard.form.content')">
-                    <n-input
+            <ui-form :model="newForm" style="margin-top: 12px">
+                <ui-form-item :label="t('components.systemNoticeBoard.form.title')">
+                    <ui-input v-model:value="newForm.title" :placeholder="t('components.systemNoticeBoard.form.titlePlaceholder')" />
+                </ui-form-item>
+                <ui-form-item :label="t('components.systemNoticeBoard.form.content')">
+                    <ui-input
                         v-model:value="newForm.content"
                         type="textarea"
                         :autosize="{ minRows: 5, maxRows: 15 }"
                         :placeholder="t('components.systemNoticeBoard.form.contentPlaceholder')"
                     />
-                </n-form-item>
-            </n-form>
-        </n-modal>
+                </ui-form-item>
+            </ui-form>
+        </ui-modal>
     </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, reactive, nextTick } from 'vue';
-import { NSkeleton, NText, NButton, NButtonGroup, NSpace, NScrollbar, NEllipsis, NEmpty, NModal, NForm, NFormItem, NInput, NPopconfirm, useMessage } from 'naive-ui';
+import { UiSkeleton, UiText, UiButton, UiButtonGroup, UiSpace, UiScrollbar, UiEllipsis, UiEmpty, UiModal, UiForm, UiFormItem, UiInput, UiPopconfirm, useMessage } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import MarkdownRenderer from '../share/MarkdownRenderer.vue';
 import { fetchWithAuth, getUserInfo } from '../../services/api';
@@ -497,7 +497,7 @@ onMounted(async () => {
     margin-bottom: 10px;
 }
 
-.editor-form :deep(.n-form-item) {
+.editor-form :deep(.ui-form-item) {
     margin-bottom: 8px;
 }
 
@@ -584,7 +584,7 @@ onMounted(async () => {
     opacity: 0.8;
 }
 
-:deep(.n-form-item-blank) {
+:deep(.ui-form-item-blank) {
     display: block;
 }
 

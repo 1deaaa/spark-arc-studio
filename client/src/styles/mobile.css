@@ -1,6 +1,6 @@
 /* 
    SparkArc Mobile Adaptations
-   Overrides for Naive UI and global styles for touch devices 
+   触屏间距与安全区
 */
 
 html.viewport-mobile,
@@ -57,29 +57,27 @@ html.platform-mobile-shell:has(.product-home-mobile) body {
     gap: 8px;
 }
 
-html.viewport-mobile .m-action-bar > .n-button {
-    --n-border-radius: 999px !important;
-    --n-padding: 0 16px !important;
+html.viewport-mobile .m-action-bar > .ui-button {
     min-height: 40px !important;
     font-weight: 500;
 }
 
-html.viewport-mobile .m-action-bar > .n-button.n-button--primary-type:not(.n-button--secondary):not(.n-button--disabled) {
+html.viewport-mobile .m-action-bar > .ui-button.ui-button--primary-type:not(.ui-button--secondary):not(.ui-button--disabled) {
     box-shadow: 0 4px 12px color-mix(in srgb, var(--spark-primary) 26%, transparent);
 }
-html.viewport-mobile .n-button {
+html.viewport-mobile .ui-button {
 
     min-height: 40px !important;
 }
 
 /* tiny/small 按钮在移动端统一 36px：低于 32px 的目标在单手操作时极易误触 */
-html.viewport-mobile .n-button--tiny-type,
-html.viewport-mobile .n-button--small-type {
+html.viewport-mobile .ui-button--tiny-type,
+html.viewport-mobile .ui-button--small-type {
     min-height: 36px !important;
 }
 
-html.viewport-mobile .n-input .n-input__input-el,
-html.viewport-mobile .n-base-selection-label {
+html.viewport-mobile .ui-input .ui-input__input-el,
+html.viewport-mobile .ui-base-selection-label {
     font-size: 16px !important;
 }
 
@@ -87,20 +85,6 @@ html.viewport-mobile ::-webkit-scrollbar,
 html.platform-mobile-shell ::-webkit-scrollbar {
     width: 4px;
     height: 4px;
-}
-
-html.viewport-mobile .n-card {
-    border-radius: var(--spark-radius) !important;
-    box-shadow: 0 8px 24px color-mix(in srgb, #000 14%, transparent) !important;
-    border-color: color-mix(in srgb, var(--spark-border) 84%, transparent) !important;
-}
-
-html.viewport-mobile .n-card > .n-card-header {
-    padding: 12px 16px !important;
-}
-
-html.viewport-mobile .n-card > .n-card-content {
-    padding: 12px 16px !important;
 }
 
 html.viewport-mobile button,
@@ -117,7 +101,7 @@ html.platform-mobile-shell textarea {
     caret-color: var(--spark-primary);
 }
 
-html.viewport-mobile .n-drawer {
+html.viewport-mobile .ui-drawer {
     border-radius: 16px 16px 0 0;
 }
 
@@ -126,37 +110,37 @@ html.viewport-mobile .n-drawer {
  * 遮罩仍覆盖整个视口，仅把可交互内容的定位边界下移到刘海安全区下沿。
  * --sat 在普通移动浏览器中为 0，此时以下规则不会产生额外留白。
  */
-html.viewport-mobile .n-modal-body-wrapper,
-html.platform-mobile-shell .n-modal-body-wrapper,
+html.viewport-mobile .ui-modal-body-wrapper,
+html.platform-mobile-shell .ui-modal-body-wrapper,
 html.viewport-mobile .spark-safe-area-popup,
 html.platform-mobile-shell .spark-safe-area-popup {
     top: var(--sat, 0px);
 }
 
-html.viewport-mobile .n-modal-body-wrapper,
-html.platform-mobile-shell .n-modal-body-wrapper {
+html.viewport-mobile .ui-modal-body-wrapper,
+html.platform-mobile-shell .ui-modal-body-wrapper {
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
 }
 
-html.viewport-mobile .n-drawer--top-placement,
-html.platform-mobile-shell .n-drawer--top-placement,
-html.viewport-mobile .n-drawer--left-placement,
-html.platform-mobile-shell .n-drawer--left-placement,
-html.viewport-mobile .n-drawer--right-placement,
-html.platform-mobile-shell .n-drawer--right-placement {
+html.viewport-mobile .ui-drawer--top-placement,
+html.platform-mobile-shell .ui-drawer--top-placement,
+html.viewport-mobile .ui-drawer--left-placement,
+html.platform-mobile-shell .ui-drawer--left-placement,
+html.viewport-mobile .ui-drawer--right-placement,
+html.platform-mobile-shell .ui-drawer--right-placement {
     top: var(--sat, 0px);
 }
 
-html.viewport-mobile .n-drawer--top-placement,
-html.platform-mobile-shell .n-drawer--top-placement,
-html.viewport-mobile .n-drawer--bottom-placement,
-html.platform-mobile-shell .n-drawer--bottom-placement {
+html.viewport-mobile .ui-drawer--top-placement,
+html.platform-mobile-shell .ui-drawer--top-placement,
+html.viewport-mobile .ui-drawer--bottom-placement,
+html.platform-mobile-shell .ui-drawer--bottom-placement {
     max-height: calc(100% - var(--sat, 0px));
 }
 
-html.viewport-mobile .n-drawer-header {
+html.viewport-mobile .ui-drawer-header {
     border-bottom: 1px solid var(--n-divider-color);
     padding: 16px !important;
 }
@@ -165,7 +149,7 @@ html.viewport-mobile .spark-anim-fade {
     animation: none !important;
 }
 
-html.viewport-mobile .n-message-container {
+html.viewport-mobile .ui-message-container {
     /* 顶栏高度 + 刘海安全区 + 间距，避免提示被顶栏遮挡 */
     top: calc(var(--mobile-header-height, 56px) + var(--sat, 0px) + 8px) !important;
 }

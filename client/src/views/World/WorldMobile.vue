@@ -6,7 +6,7 @@
       <!-- 灵感输入：种子 → 参数 → 点燃。先填写、再配置、最后提交，符合表单阅读顺序 -->
       <div class="flow-section">
         <div class="section-header">
-          <n-icon :component="Zap" size="18" />
+          <ui-icon :component="Zap" size="18" />
           <span>{{ t('views.world.common.seed') }}</span>
         </div>
         <MobileTextArea
@@ -29,35 +29,35 @@
         />
         <!-- 尚无结果时只保留唯一的主操作，“采纳/生成设定”在结果出现后才有意义 -->
         <div class="m-action-bar">
-          <n-button
+          <ui-button
             type="primary"
             :loading="museLoading"
             :disabled="isGenerating"
             @click="handleIgnite"
           >
-            <template #icon><n-icon :component="Zap" /></template>
+            <template #icon><ui-icon :component="Zap" /></template>
             {{ t('views.world.desktop.ignite') }}
-          </n-button>
+          </ui-button>
         </div>
       </div>
 
       <!-- 历史记录快捷入口 -->
       <button type="button" class="history-hint" @click="showHistory = true">
-        <n-icon :component="Clock" size="16" />
+        <ui-icon :component="Clock" size="16" />
         <span class="history-hint-copy">
           <strong>{{ historyEntryTitle }}</strong>
           <span>{{ historyEntrySummary }}</span>
         </span>
-        <n-badge v-if="unreadCount > 0" :value="unreadCount" :max="99" />
-        <n-icon :component="ChevronRight" size="16" />
+        <ui-badge v-if="unreadCount > 0" :value="unreadCount" :max="99" />
+        <ui-icon :component="ChevronRight" size="16" />
       </button>
 
       <!-- 生成结果 -->
       <div v-if="museResult" class="flow-section result-section">
         <div class="section-header">
-          <n-icon :component="Sparkles" size="18" />
+          <ui-icon :component="Sparkles" size="18" />
           <span>{{ t('views.world.mobile.result') }}</span>
-          <n-button class="header-clear" size="small" quaternary @click="museResult = ''">{{ t('views.world.mobile.clear') }}</n-button>
+          <ui-button class="header-clear" size="small" quaternary @click="museResult = ''">{{ t('views.world.mobile.clear') }}</ui-button>
         </div>
         <MobileTextArea
           v-model:value="museResult"
@@ -66,23 +66,23 @@
           :autosize="{ minRows: 6, maxRows: 25 }"
         />
         <div class="m-action-bar">
-          <n-button
+          <ui-button
             type="primary"
             :disabled="!museResult || isGenerating"
             @click="handleGenerateSettingsAndScroll"
           >
-            <template #icon><n-icon :component="ArrowRight" /></template>
+            <template #icon><ui-icon :component="ArrowRight" /></template>
             {{ t('views.world.desktop.generateSettings') }}
-          </n-button>
-          <n-button
+          </ui-button>
+          <ui-button
             type="primary"
             secondary
             :disabled="isGenerating || isCurrentInspirationBound"
             @click="handlePinInspiration"
           >
-            <template #icon><n-icon :component="Pin" /></template>
+            <template #icon><ui-icon :component="Pin" /></template>
             {{ t('views.world.desktop.pinInspiration') }}
-          </n-button>
+          </ui-button>
         </div>
       </div>
 
@@ -108,8 +108,8 @@
       </MobileEmptyState>
 
       <!-- 历史记录抽屉 -->
-      <n-drawer v-model:show="showHistory" placement="bottom" height="70%">
-        <n-drawer-content :title="t('views.world.common.history')" closable>
+      <ui-drawer v-model:show="showHistory" placement="bottom" height="70%">
+        <ui-drawer-content :title="t('views.world.common.history')" closable>
           <HistoryPanel
             ref="museHistoryRef"
             type="muse"
@@ -117,15 +117,15 @@
             @select="handleMobileHistorySelect"
             @unread-change="handleUnreadChange"
           />
-        </n-drawer-content>
-      </n-drawer>
+        </ui-drawer-content>
+      </ui-drawer>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { NBadge, NButton, NIcon, NDrawer, NDrawerContent } from 'naive-ui';
+import { UiBadge, UiButton, UiIcon, UiDrawer, UiDrawerContent } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { ArrowRight, ChevronRight, Clock, Pin, Sparkles, Zap } from '@lucide/vue';
 import HistoryPanel from '../../components/dlg-editor/HistoryPanel.vue';
@@ -223,7 +223,7 @@ function handleGenerateSettingsAndScroll() {
   color: var(--spark-primary);
 }
 
-.section-header > .n-button {
+.section-header > .ui-button {
   margin-left: auto;
 }
 
@@ -324,13 +324,13 @@ function handleGenerateSettingsAndScroll() {
   font-size: var(--spark-fs-xs);
 }
 
-:deep(.n-input-wrapper),
-:deep(.n-input__state-border),
-:deep(.n-input__border) {
+:deep(.ui-input-wrapper),
+:deep(.ui-input__state-border),
+:deep(.ui-input__border) {
   height: 100% !important;
 }
 
-:deep(.n-input__textarea-el) {
+:deep(.ui-input__textarea-el) {
   height: 100% !important;
   overflow-y: auto !important;
 }

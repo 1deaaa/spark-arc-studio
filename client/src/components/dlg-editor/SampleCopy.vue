@@ -1,27 +1,27 @@
 <template>
-  <n-button size="small" secondary :disabled="!project" @click="start">{{ t('sampleCopy.open') }}</n-button>
-  <n-modal v-model:show="visible" :mask-closable="!busy" :close-on-esc="!busy">
-    <n-card class="sample-sheet" role="dialog" aria-modal="true" :title="t('sampleCopy.open') + ' · ' + project">
+  <ui-button size="small" secondary :disabled="!project" @click="start">{{ t('sampleCopy.open') }}</ui-button>
+  <ui-modal v-model:show="visible" :mask-closable="!busy" :close-on-esc="!busy">
+    <ui-card class="sample-sheet" role="dialog" aria-modal="true" :title="t('sampleCopy.open') + ' · ' + project">
       <p>{{ t(mode === 'novel' ? 'sampleCopy.novel' : 'sampleCopy.script') }}</p>
       <p v-if="preview">{{ preview.display_path }} · {{ preview.revision }} · CC0-1.0</p>
       <p v-if="notice" role="status">{{ t(`sampleCopy.${notice}`) }}</p>
       <WorkspaceCheck :key="project" :project="project" />
       <template #footer>
-        <n-space justify="end">
-          <n-button :disabled="busy" @click="visible = false">{{ t('manuscript.close') }}</n-button>
-          <n-button v-if="!preview && !committed" :loading="busy" @click="start">{{ t('reviewDesk.refresh') }}</n-button>
-          <n-button v-else-if="!notice" type="primary" :loading="busy" @click="submit">{{ t('sampleCopy.create') }}</n-button>
-        </n-space>
+        <ui-space justify="end">
+          <ui-button :disabled="busy" @click="visible = false">{{ t('manuscript.close') }}</ui-button>
+          <ui-button v-if="!preview && !committed" :loading="busy" @click="start">{{ t('reviewDesk.refresh') }}</ui-button>
+          <ui-button v-else-if="!notice" type="primary" :loading="busy" @click="submit">{{ t('sampleCopy.create') }}</ui-button>
+        </ui-space>
       </template>
-    </n-card>
-  </n-modal>
+    </ui-card>
+  </ui-modal>
 </template>
 
 <script setup lang="ts">
 import WorkspaceCheck from './WorkspaceCheck.vue';
 import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NCard, NModal, NSpace } from 'naive-ui';
+import { UiButton, UiCard, UiModal, UiSpace } from '@/components/controls';
 import { useFileStore } from '@/components/stores/fileStore';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import { requestSample, sampleError, type SamplePreview } from '@/services/sample';

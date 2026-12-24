@@ -4,7 +4,7 @@
  */
 import { ref, computed, nextTick, onMounted, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useMessage, useDialog } from 'naive-ui';
+import { useMessage, useDialog } from '@/components/controls';
 import {
     fetchWithAuth,
     createModel,

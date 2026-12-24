@@ -336,6 +336,27 @@ describe('useChatActions 聊天自动滚动开关', () => {
     expect(el.scrollTop).toBe(500);
   });
 
+  it('手动查看执行步骤时暂停跟随，返回最新消息后恢复', async () => {
+    const callbacks = installResizeObserverMock();
+    const wrapper = mountHarness();
+    await nextTick();
+    await nextTick();
+    const exposed = wrapper.vm as any;
+    exposed.sending = true;
+    await nextTick();
+    const el = exposed.listEl as HTMLElement;
+    setScrollMetrics(el, { scrollTop: 360, scrollHeight: 1000, clientHeight: 320 });
+    el.dispatchEvent(new CustomEvent(CHAT_LAYOUT_FOLLOW_EVENT, { detail: { intent: 'inspect' } }));
+    callbacks.at(-1)?.();
+    await nextTick();
+    await nextTick();
+    expect(el.scrollTop).toBe(360);
+    el.dispatchEvent(new CustomEvent(CHAT_LAYOUT_FOLLOW_EVENT, { detail: { intent: 'latest' } }));
+    await nextTick();
+    expect(el.scrollTop).toBe(1000);
+    wrapper.unmount();
+  });
+
   it('深度思考块开始高度动画时立即跟随外层列表底部', async () => {
     installResizeObserverMock();
     const wrapper = mountHarness();

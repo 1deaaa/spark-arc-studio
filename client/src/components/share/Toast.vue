@@ -27,17 +27,17 @@ defineExpose({ show });
 .toast { 
   position: fixed; 
   right: 16px; 
-  bottom: 16px; 
+  bottom: calc(22px + var(--mobile-bottom-nav-height,0px) + var(--sab,0px));
   padding: 10px 14px; 
   border-radius: var(--spark-radius); 
-  color: var(--spark-text-inverse); 
-  box-shadow: var(--spark-shadow); 
-  z-index: 9999; 
+  background:var(--paper);border:1px solid var(--rule);box-shadow:0 8px 28px #1017291a;max-width:min(560px,88vw);overflow-wrap:anywhere;
+
+  z-index: 15100;
   font-weight: 500;
 }
-.toast.info { background: var(--spark-primary); }
-.toast.success { background: var(--spark-success); }
-.toast.error { background: var(--spark-danger); }
+.toast.info { color: var(--spark-primary); }
+.toast.success { color: var(--spark-success); }
+.toast.error { color: var(--spark-danger); }
 
 .toast-fade-enter-active,
 .toast-fade-leave-active {

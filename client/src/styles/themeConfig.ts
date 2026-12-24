@@ -1,101 +1,17 @@
 import { computed, watchEffect } from 'vue';
-import { darkTheme } from 'naive-ui';
-import {
-  tokens,
-  type DerivedColors,
-  getDerivedColors,
-  hexToRgb,
-  rgbToHex,
-  mixHex,
-  rgbaFromHex
-} from './tokens';
+import { getDerivedColors } from './tokens';
 import { FONT_PRESET_STACKS, applyAppFontCssVars, normalizeUserFontFamily } from './fontStacks';
-
-const clamp01 = (n) => Math.max(0, Math.min(1, n));
-
-const hexToHsl = (hex) => {
-  const rgb = hexToRgb(hex);
-  if (!rgb) return null;
-  let { r, g, b } = rgb;
-  r /= 255; g /= 255; b /= 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  let h, s, l = (max + min) / 2;
-  if (max === min) {
-    h = s = 0;
-  } else {
-    const d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    switch (max) {
-      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
-      case g: h = (b - r) / d + 2; break;
-      case b: h = (r - g) / d + 4; break;
-    }
-    h /= 6;
-  }
-  return { h: h * 360, s: s * 100, l: l * 100 };
-};
-
-const hslToHex = ({ h, s, l }) => {
-  h /= 360; s /= 100; l /= 100;
-  let r, g, b;
-  if (s === 0) {
-    r = g = b = l;
-  } else {
-    const hue2rgb = (p, q, t) => {
-      if (t < 0) t += 1;
-      if (t > 1) t -= 1;
-      if (t < 1 / 6) return p + (q - p) * 6 * t;
-      if (t < 1 / 2) return q;
-      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
-      return p;
-    };
-    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-    const p = 2 * l - q;
-    r = hue2rgb(p, q, h + 1 / 3);
-    g = hue2rgb(p, q, h);
-    b = hue2rgb(p, q, h - 1 / 3);
-  }
-  const toHex = x => Math.round(x * 255).toString(16).padStart(2, '0');
-  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-};
-
-export const useNaiveTheme = (themeStore) => {
-  const isDark = computed(() =>
-    themeStore.themeMode === 'dark' || (themeStore.themeMode === 'system' && themeStore.prefersDark)
+export const usePaperTheme = (themeStore) => {
+  const isDark = computed(
+    () => themeStore.themeMode === 'dark' || (themeStore.themeMode === 'system' && themeStore.prefersDark),
   );
 
   const colors = computed(() => {
-    const primaryOverride = (isDark.value ? themeStore.primaryColorDark : themeStore.primaryColorLight || '').toString().trim();
-    const c: DerivedColors = getDerivedColors(isDark.value, primaryOverride || null);
-
-    // 统一计算衍生色，确保无论是默认色还是自定义色都能正确联动
-    const p = c.primary;
-    c.primaryHover = mixHex(p, '#000000', isDark.value ? 0.15 : 0.12);
-    c.primaryPressed = mixHex(p, '#000000', isDark.value ? 0.25 : 0.20);
-    c.primaryGlow = rgbaFromHex(p, isDark.value ? 0.35 : 0.25);
-    c.primaryContainer = rgbaFromHex(p, isDark.value ? 0.12 : 0.08);
-
-    // 动态背景色：将背景与主色微量混合，营造整体氛围感
-    // 这里用 mixHex 复现 theme.css 中 color-mix 的逻辑，确保切换主色时背景色同步变化
-    const bgBase = isDark.value ? tokens.bg.dark.main : tokens.bg.light.main;
-    c.body = mixHex(bgBase, p, isDark.value ? 0.02 : 0.03);
-    c.panel = isDark.value
-      ? mixHex(bgBase, p, 0.06)
-      : tokens.bg.light.panel; // 亮色模式面板保持纯白
-    c.modal = isDark.value
-      ? mixHex(bgBase, p, 0.08)
-      : tokens.bg.light.modal; // 亮色模式弹窗保持纯白
-
-    // 边框也应该基于当前主色微调，增加整体感
-    c.border = isDark.value
-      ? rgbaFromHex(p, 0.2)
-      : rgbaFromHex(p, 0.15);
-
-    return c;
+    const primaryOverride = (isDark.value ? themeStore.primaryColorDark : themeStore.primaryColorLight || '')
+      .toString()
+      .trim();
+    return getDerivedColors(isDark.value, primaryOverride);
   });
-
-  // 核心优化：将 JS 中的 Token 实时同步到 CSS 变量中
-  // 这样 theme.css 里的 var(--spark-primary) 就会自动跟随 tokens.js 变化
   watchEffect(() => {
     const body = document.body;
     const c = colors.value;
@@ -144,36 +60,8 @@ export const useNaiveTheme = (themeStore) => {
       document.body.classList.add('light-mode');
       document.body.classList.remove('dark-mode');
     }
+    document.documentElement.classList.toggle('dark', isDark.value);
+    body.style.colorScheme = isDark.value ? 'dark' : 'light';
+    body.style.setProperty('--paper-action', c.primarySuppl);
   });
-
-  const theme = computed(() => (isDark.value ? darkTheme : null));
-
-  const themeOverrides = computed(() => {
-    const c = colors.value;
-    return {
-      common: {
-        primaryColor: c.primary,
-        primaryColorHover: c.primaryHover,
-        primaryColorPressed: c.primaryHover,
-        primaryColorSuppl: c.primary,
-        textColorBase: c.text,
-        bodyColor: c.body,
-        cardColor: c.panel,
-        modalColor: c.modal,
-        popoverColor: c.modal,
-        borderRadius: '12px',
-        fontFamily: 'var(--spark-font)',
-      },
-      Button: {
-        borderRadiusMedium: '6px',
-        fontWeightStrong: '600',
-      },
-      Card: {
-        borderColor: c.border,
-        titleTextColor: c.primary
-      }
-    };
-  });
-
-  return { theme, themeOverrides };
 };

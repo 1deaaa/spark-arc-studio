@@ -1,44 +1,44 @@
 <template>
-  <n-space align="center" class="controls">
-    <n-button v-if="!draft && !listing" size="small" :disabled="disabled" @click="list">
+  <ui-space align="center" class="controls">
+    <ui-button v-if="!draft && !listing" size="small" :disabled="disabled" @click="list">
       {{ t('notes.title') }}
-    </n-button>
-    <n-button v-if="listing || draft" size="small" :disabled="saving" @click="back">
+    </ui-button>
+    <ui-button v-if="listing || draft" size="small" :disabled="saving" @click="back">
       {{ t(draft ? 'notes.cancel' : 'notes.search') }}
-    </n-button>
+    </ui-button>
     <template v-if="listing && !draft">
-      <n-select v-model:value="kind" class="kind" clearable :options="options" :placeholder="t('notes.all')" />
-      <n-checkbox v-model:checked="chapterOnly">{{ t('notes.chapter') }}</n-checkbox>
-      <n-checkbox v-model:checked="pending">{{ t('notes.pending') }}</n-checkbox>
+      <ui-select v-model:value="kind" class="kind" clearable :options="options" :placeholder="t('notes.all')" />
+      <ui-checkbox v-model:checked="chapterOnly">{{ t('notes.chapter') }}</ui-checkbox>
+      <ui-checkbox v-model:checked="pending">{{ t('notes.pending') }}</ui-checkbox>
     </template>
-  </n-space>
+  </ui-space>
   <p v-if="error" role="alert">{{ t(error) }}</p>
   <p v-if="picking">{{ t('notes.pick') }}</p>
   <section v-else-if="draft" class="edit">
     <small>{{ draft.hit.display_path }} · {{ t('reviewDesk.location', draft.hit) }}</small>
     <div>{{ draft.hit.before }}<mark>{{ draft.hit.matched }}</mark>{{ draft.hit.after }}</div>
-    <n-space align="center">
-      <n-select v-model:value="draft.kind" class="kind" :options="options" :disabled="saving" />
-      <n-checkbox v-model:checked="draft.resolved" :disabled="saving">{{ t('notes.resolved') }}</n-checkbox>
-    </n-space>
-    <n-input v-model:value="draft.text" type="textarea" :placeholder="t('notes.hint')" :maxlength="1000"
+    <ui-space align="center">
+      <ui-select v-model:value="draft.kind" class="kind" :options="options" :disabled="saving" />
+      <ui-checkbox v-model:checked="draft.resolved" :disabled="saving">{{ t('notes.resolved') }}</ui-checkbox>
+    </ui-space>
+    <ui-input v-model:value="draft.text" type="textarea" :placeholder="t('notes.hint')" :maxlength="1000"
       :disabled="saving" show-count />
-    <n-checkbox :checked="!!draft.moment" :disabled="saving" @update:checked="setMoment">
+    <ui-checkbox :checked="!!draft.moment" :disabled="saving" @update:checked="setMoment">
       {{ t('storyTime.include') }}
-    </n-checkbox>
+    </ui-checkbox>
     <template v-if="draft.moment">
-      <n-select v-model:value="draft.moment.aspect" :disabled="saving"
+      <ui-select v-model:value="draft.moment.aspect" :disabled="saving"
         :options="storyAspects.map(value => ({ value, label: t(`storyTime.${value}`) }))" />
-      <n-input v-model:value="draft.moment.subject" :maxlength="80" :disabled="saving" :placeholder="t('storyTime.subject')" />
-      <n-input v-model:value="draft.moment.strand" :maxlength="80" :disabled="saving" :placeholder="t('storyTime.strand')" />
-      <n-input-number v-model:value="draft.moment.order" :disabled="saving" clearable :precision="0"
+      <ui-input v-model:value="draft.moment.subject" :maxlength="80" :disabled="saving" :placeholder="t('storyTime.subject')" />
+      <ui-input v-model:value="draft.moment.strand" :maxlength="80" :disabled="saving" :placeholder="t('storyTime.strand')" />
+      <ui-input-number v-model:value="draft.moment.order" :disabled="saving" clearable :precision="0"
         :min="-1000000" :max="1000000" :placeholder="t('storyTime.order')" />
       <small>{{ t('storyTime.help') }}</small>
     </template>
-    <n-space justify="end">
-      <n-button :disabled="saving" @click="picking = true">{{ t('notes.rebind') }}</n-button>
-      <n-button type="primary" :loading="saving" :disabled="!draft.text.trim()" @click="save">{{ t('notes.save') }}</n-button>
-    </n-space>
+    <ui-space justify="end">
+      <ui-button :disabled="saving" @click="picking = true">{{ t('notes.rebind') }}</ui-button>
+      <ui-button type="primary" :loading="saving" :disabled="!draft.text.trim()" @click="save">{{ t('notes.save') }}</ui-button>
+    </ui-space>
   </section>
   <section v-else-if="listing" :aria-busy="loading">
     <p v-if="!filtered.length && !loading && !error">{{ t('notes.empty') }}</p>
@@ -49,7 +49,7 @@
         <span>{{ note.hit.before }}<mark>{{ note.hit.matched }}</mark>{{ note.hit.after }}</span>
         <strong>{{ note.text }}</strong>
       </button>
-      <n-button size="tiny" :disabled="disabled" @click="edit(note)">{{ t('notes.edit') }}</n-button>
+      <ui-button size="tiny" :disabled="disabled" @click="edit(note)">{{ t('notes.edit') }}</ui-button>
     </article>
   </section>
 </template>
@@ -57,7 +57,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NCheckbox, NInput, NInputNumber, NSelect, NSpace } from 'naive-ui';
+import { UiButton, UiCheckbox, UiInput, UiInputNumber, UiSelect, UiSpace } from '@/components/controls';
 import { newRequestId } from '@/utils/requestId';
 import { readNotes, storyAspects, writeNote, type NovelHit, type NovelNote, type NoteKind } from '@/services/novelSearch';
 import { currentChapter } from '@/utils/novelContinuity';

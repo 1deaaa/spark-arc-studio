@@ -28,7 +28,7 @@
         
         <div v-if="progress && progress !== text && progress !== statsText" class="progress-info">{{ progress }}</div>
         
-        <n-button 
+        <ui-button
           v-if="canCancel" 
           size="small" 
           secondary 
@@ -37,7 +37,7 @@
           @click="handleCancel"
         >
           取消生成
-        </n-button>
+        </ui-button>
       </div>
     </div>
   </transition>
@@ -46,7 +46,7 @@
 <script setup lang="ts">
 import SparkLoaderAnimation from './SparkLoaderAnimation.vue';
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
-import { NButton } from 'naive-ui';
+import { UiButton } from '@/components/controls';
 import bus from '@/eventBus';
 
 const visible = ref(false);

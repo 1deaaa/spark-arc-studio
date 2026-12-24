@@ -11,10 +11,10 @@ vi.mock('@/components/stores/sceneStore', () => ({ useSceneStore: () => ({
 }) }));
 vi.mock('@/services/sceneReferences', () => ({ previewObjects: mocks.preview, enableObjects: mocks.save }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
-vi.mock('naive-ui', () => ({
-  NModal: (props: { show?: boolean }, { slots }: { slots: Slots }) =>
+vi.mock('@/components/controls', () => ({
+  UiModal: (props: { show?: boolean }, { slots }: { slots: Slots }) =>
     props.show ? h('div', [slots.default?.(), slots.footer?.()]) : null,
-  NButton: 'button', NSpin: 'section', NEllipsis: 'span', NAlert: 'aside',
+  UiButton: 'button', UiSpin: 'section', UiEllipsis: 'span', UiAlert: 'aside',
 }));
 
 it('从首页跳到有问题的素材引用，显示原始标识和核对结果', async () => {

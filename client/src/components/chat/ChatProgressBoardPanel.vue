@@ -1,7 +1,7 @@
 <template>
   <div class="progress-board-panel" :class="{ 'is-mobile': isMobile }" role="region" :aria-label="t('components.chatPanel.progressBoard')">
     <div v-if="showHeader" class="progress-board-header">
-      <n-icon :component="ListChecks" :size="16" />
+      <ui-icon :component="ListChecks" :size="16" />
       <span>{{ t('components.chatPanel.progressBoard') }}</span>
     </div>
 
@@ -27,7 +27,7 @@
         <span>{{ selectedEntry.agentName }}</span>
       </div>
       <div v-if="loading" class="progress-board-loading">
-        <n-spin size="small" />
+        <ui-spin size="small" />
       </div>
       <WorkTrackerBoard v-else-if="selectedEntry" :result="selectedEntry.result" />
     </div>
@@ -36,7 +36,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { NIcon, NSpin } from 'naive-ui';
+import { UiIcon, UiSpin } from '@/components/controls';
 import { ListChecks } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import AgentAvatar from '@/components/share/AgentAvatar.vue';

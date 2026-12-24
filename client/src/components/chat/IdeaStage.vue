@@ -198,7 +198,7 @@ label { display: grid; gap: 6px; }
 input:not([type=checkbox]), textarea { font: inherit; font-size: 16px; color: inherit; background: transparent; padding: 9px; width: 100%;
   box-sizing: border-box; border: 1px solid var(--spark-revision-rule); border-radius: var(--spark-radius-sm); resize: vertical; }
 small, details { font-size: 13px; color: var(--spark-text); }
-.primary { color: var(--spark-revision-paper); background: var(--spark-revision-ink); }
+.primary { background: var(--action-paper); color: var(--action-ink); border: 1px solid var(--action-edge); }
 details { margin-top: 18px; }
 summary { cursor: pointer; }
 @keyframes enter { from { opacity: 0; transform: translateY(5px); } }

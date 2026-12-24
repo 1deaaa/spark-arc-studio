@@ -1,66 +1,66 @@
 <template>
-  <n-button v-if="scenes.length" size="small" secondary @click="open">{{ t('routeReplay.title') }}</n-button>
-  <n-modal v-model:show="visible" :auto-focus="false">
-    <n-card v-if="run" class="replay" role="dialog" aria-modal="true" :title="t('routeReplay.title')" closable @close="visible = false">
-      <n-text v-if="notice" type="warning">{{ t(notice) }}</n-text>
-      <n-button v-if="prior && !editing && !original" size="small" @click="retest">{{ t('routeReplay.retest') }}</n-button>
-      <n-text v-if="refreshing" role="status">{{ t('routeReplay.refreshing') }}</n-text>
+  <ui-button v-if="scenes.length" size="small" secondary @click="open">{{ t('routeReplay.title') }}</ui-button>
+  <ui-modal v-model:show="visible" :auto-focus="false">
+    <ui-card v-if="run" class="replay" role="dialog" aria-modal="true" :title="t('routeReplay.title')" closable @close="visible = false">
+      <ui-text v-if="notice" type="warning">{{ t(notice) }}</ui-text>
+      <ui-button v-if="prior && !editing && !original" size="small" @click="retest">{{ t('routeReplay.retest') }}</ui-button>
+      <ui-text v-if="refreshing" role="status">{{ t('routeReplay.refreshing') }}</ui-text>
       <template v-else-if="editing && current && identity">
-        <n-text depth="3">{{ current.node.speaker || current.node.chr }}</n-text>
+        <ui-text depth="3">{{ current.node.speaker || current.node.chr }}</ui-text>
         <p>{{ current.node.txt }}</p>
         <RouteLineEdit :project="identity.projectName" :path="identity.filePath" :revision="revision"
           :suggestion="exerciseSuggestion(scenes[current.cursor.scene].scene, current)"
           :steps="steps.slice(0, index)" :current="current" @close="editing = false" @committed="replayCommit" />
       </template>
-      <n-space v-else vertical>
-        <n-button v-if="original" secondary @click="returnToRecording">{{ t('survey.back') }}</n-button>
-        <n-select v-if="options.length" :value="index" :options="options" @update:value="seek" />
-        <n-space v-if="branchStack.length" align="center">
-          <n-text depth="3">{{ t('sandbox.path') }}</n-text>
-          <n-button v-for="branch in branchStack" :key="branch.step" size="tiny" secondary @click="seek(branch.step)">
+      <ui-space v-else vertical>
+        <ui-button v-if="original" secondary @click="returnToRecording">{{ t('survey.back') }}</ui-button>
+        <ui-select v-if="options.length" :value="index" :options="options" @update:value="seek" />
+        <ui-space v-if="branchStack.length" align="center">
+          <ui-text depth="3">{{ t('sandbox.path') }}</ui-text>
+          <ui-button v-for="branch in branchStack" :key="branch.step" size="tiny" secondary @click="seek(branch.step)">
             #{{ branch.step + 1 }} · {{ branch.label }}
-          </n-button>
-        </n-space>
+          </ui-button>
+        </ui-space>
         <template v-if="current">
-          <n-text depth="3">{{ current.node.speaker || current.node.chr }}</n-text>
+          <ui-text depth="3">{{ current.node.speaker || current.node.chr }}</ui-text>
           <p>{{ current.node.txt }}</p>
-          <n-text v-if="current.node.next">→ {{ current.node.next }}</n-text>
+          <ui-text v-if="current.node.next">→ {{ current.node.next }}</ui-text>
           <div v-if="pending">{{ t('fogHarbor.wait') }} · {{ pending }}</div>
           <div v-if="details">{{ t('fogHarbor.simulated') }} · {{ details }}</div>
-          <n-text v-if="failure" type="error">{{ t(`routeReplay.${failure}`) }}</n-text>
-          <n-space v-if="index < maxReplaySteps">
+          <ui-text v-if="failure" type="error">{{ t(`routeReplay.${failure}`) }}</ui-text>
+          <ui-space v-if="index < maxReplaySteps">
             <template v-if="current.node.opt?.length">
-              <n-button v-for="(option, i) in current.node.opt" :key="i" :type="steps[index] === i ? 'primary' : 'default'"
-                @click="advance(i)">{{ option.optn }}</n-button>
+              <ui-button v-for="(option, i) in current.node.opt" :key="i" :type="steps[index] === i ? 'primary' : 'default'"
+                @click="advance(i)">{{ option.optn }}</ui-button>
             </template>
-            <n-button v-else type="primary" @click="advance(null)">{{ t('fogHarbor.next') }}</n-button>
-          </n-space>
-          <n-text v-else type="warning">{{ t('routeReplay.limit') }}</n-text>
+            <ui-button v-else type="primary" @click="advance(null)">{{ t('fogHarbor.next') }}</ui-button>
+          </ui-space>
+          <ui-text v-else type="warning">{{ t('routeReplay.limit') }}</ui-text>
         </template>
-        <n-text v-else>{{ t('fogHarbor.end') }}</n-text>
-        <n-space>
-          <n-button :disabled="previous < 0" @click="seek(previous)">{{ t('fogHarbor.previousChoice') }}</n-button>
-          <n-button v-if="current && revision && identity && !prior && !original" @click="editing = true">{{ t('routeReplay.edit') }}</n-button>
-          <n-button :disabled="!current" @click="visible = false">{{ t('routeReplay.locate') }}</n-button>
-          <n-button @click="reset">{{ t('fogHarbor.restart') }}</n-button>
-        </n-space>
+        <ui-text v-else>{{ t('fogHarbor.end') }}</ui-text>
+        <ui-space>
+          <ui-button :disabled="previous < 0" @click="seek(previous)">{{ t('fogHarbor.previousChoice') }}</ui-button>
+          <ui-button v-if="current && revision && identity && !prior && !original" @click="editing = true">{{ t('routeReplay.edit') }}</ui-button>
+          <ui-button :disabled="!current" @click="visible = false">{{ t('routeReplay.locate') }}</ui-button>
+          <ui-button @click="reset">{{ t('fogHarbor.restart') }}</ui-button>
+        </ui-space>
         <template v-if="revision">
           <RouteSandbox :key="revision" @preview="preview" @resume="replace" :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
           <RouteKnowledge :key="revision" :previous-version="previousVersion" :retested-from="retestedFrom" :trace="trace"
             :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
-          <n-space>
-            <n-button @click="copy">{{ t('fogHarbor.copy') }}</n-button>
-            <n-button @click="importing = !importing">{{ t('routeReplay.import') }}</n-button>
-          </n-space>
+          <ui-space>
+            <ui-button @click="copy">{{ t('fogHarbor.copy') }}</ui-button>
+            <ui-button @click="importing = !importing">{{ t('routeReplay.import') }}</ui-button>
+          </ui-space>
           <template v-if="importing">
-            <n-input v-model:value="raw" type="textarea" :maxlength="65536" />
-            <n-button @click="restore(raw)">{{ t('fogHarbor.replay') }}</n-button>
+            <ui-input v-model:value="raw" type="textarea" :maxlength="65536" />
+            <ui-button @click="restore(raw)">{{ t('fogHarbor.replay') }}</ui-button>
           </template>
         </template>
-        <n-text v-else depth="3">{{ t('routeReplay.local') }}</n-text>
-      </n-space>
-    </n-card>
-  </n-modal>
+        <ui-text v-else depth="3">{{ t('routeReplay.local') }}</ui-text>
+      </ui-space>
+    </ui-card>
+  </ui-modal>
 </template>
 
 <script setup lang="ts">
@@ -70,7 +70,7 @@ import type { ChangeItem } from '@/services/changes';
 import RouteSandbox from './RouteSandbox.vue';
 import RouteKnowledge from './RouteKnowledge.vue';
 import { computed, nextTick, onDeactivated, ref, watch } from 'vue';
-import { NButton, NCard, NInput, NModal, NSelect, NSpace, NText } from 'naive-ui';
+import { UiButton, UiCard, UiInput, UiModal, UiSelect, UiSpace, UiText } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { useSceneStore } from '../stores/sceneStore';
 import { storyReplayKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';

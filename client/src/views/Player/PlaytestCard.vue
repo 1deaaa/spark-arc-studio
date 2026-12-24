@@ -143,9 +143,9 @@ textarea { box-sizing: border-box; width: 100%; resize: vertical; border-radius:
 p, summary { color: var(--muted); font-size: 13px; }
 summary { cursor: pointer; }
 .note { font-size: 16px; white-space: pre-wrap; color: var(--text-color); }
-.primary { background: var(--text-color); color: var(--bg-color); width: 100%; margin-top: 16px; font-weight: 600;
+.primary { background: transparent; border: 1px solid var(--rule); color: var(--text-color); width: 100%; margin-top: 16px; font-weight: 600;
   border-radius: var(--spark-radius-sm); transition: background .16s; }
-.primary:hover { background: var(--accent-secondary); }
+.primary:hover { background: var(--accent-glow); border-color: var(--accent-color); }
 @keyframes enter { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { dialog[open] { animation: none; } .primary { transition: none; } }
 </style>

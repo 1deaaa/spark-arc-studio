@@ -3,33 +3,27 @@
     <!-- Collapsed button -->
     <transition name="chat-float-btn">
       <div v-if="chatFloatSurface.launchVisible" class="chat-float-launch-wrap">
-        <n-tooltip trigger="hover">
+        <ui-tooltip trigger="hover">
           <template #trigger>
             <button
               class="chat-float-launch"
+              :aria-label="t('components.chatPanel.launchHint')"
               type="button"
               @mousedown="startDrag"
               @touchstart.passive="startDrag"
               @click="onLaunchClick"
             >
-              <div class="chat-float-icon">
-                <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path class="spark-main" d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" fill="currentColor" />
-                  <path class="spark-sub-1" d="M19 2L20 5L23 6L20 7L19 10L18 7L15 6L18 5L19 2Z" fill="currentColor" />
-                  <path class="spark-sub-2" d="M5 17L6 19L8 20L6 21L5 23L4 21L2 20L4 19L5 17Z" fill="currentColor" />
-                </svg>
-              </div>
-              <div class="chat-float-glow"></div>
+              <ChatLantern :busy="chat.sending || chat.toolCalling" />
             </button>
           </template>
           {{ t('components.chatPanel.launchHint') }}
-        </n-tooltip>
+        </ui-tooltip>
       </div>
     </transition>
 
     <!-- 桌面端: Expanded panel -->
     <transition name="chat-float-panel" @after-enter="onPanelEntered">
-      <n-card v-if="chatFloatSurface.desktopPanelVisible" size="small" :bordered="true" class="chat-float-panel" :style="panelStyle">
+      <ui-card v-if="chatFloatSurface.desktopPanelVisible" size="small" :bordered="true" class="chat-float-panel" :style="panelStyle">
         <!-- 桌面级八向调整尺寸手柄（四边四角无缝微交互） -->
         <div class="resize-handle resize-handle--n" @mousedown="startResize($event, 'n')" />
         <div class="resize-handle resize-handle--s" @mousedown="startResize($event, 's')" />
@@ -93,46 +87,46 @@
           </template>
           <!-- 新建窗口按钮 -->
           <template #header-actions>
-            <n-tooltip v-if="!isMobile" trigger="hover">
+            <ui-tooltip v-if="!isMobile" trigger="hover">
               <template #trigger>
-                <n-button size="tiny" @click="openInWorkspace" class="btn-action-clear" circle quaternary style="margin-left: 2px;">
+                <ui-button size="tiny" @click="openInWorkspace" class="btn-action-clear" circle quaternary style="margin-left: 2px;">
                   <template #icon>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
                     </svg>
                   </template>
-                </n-button>
+                </ui-button>
               </template>
               {{ t('components.chatPanel.openInWorkspace') }}
-            </n-tooltip>
-            <n-tooltip trigger="hover">
+            </ui-tooltip>
+            <ui-tooltip trigger="hover">
               <template #trigger>
-                <n-button size="tiny" @click="openExtraWindow" class="btn-action-clear" circle quaternary style="margin-left: 2px;" :disabled="!canOpenExtraWindow">
+                <ui-button size="tiny" @click="openExtraWindow" class="btn-action-clear" circle quaternary style="margin-left: 2px;" :disabled="!canOpenExtraWindow">
                   <template #icon>
-                    <n-icon size="14"><CircleUser /></n-icon>
+                    <ui-icon size="14"><CircleUser /></ui-icon>
                   </template>
-                </n-button>
+                </ui-button>
               </template>
               {{ t('components.chatPanel.newWindow') }}
-            </n-tooltip>
+            </ui-tooltip>
           </template>
           <!-- 关闭按钮 -->
           <template #header-right>
-            <n-tooltip trigger="hover">
+            <ui-tooltip trigger="hover">
               <template #trigger>
-                <n-button quaternary circle size="small" @click="close">
+                <ui-button quaternary circle size="small" :aria-label="t('components.chatPanel.collapse')" @click="close">
                   <template #icon>
                     <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                   </template>
-                </n-button>
+                </ui-button>
               </template>
               {{ t('components.chatPanel.collapse') }}
-            </n-tooltip>
+            </ui-tooltip>
           </template>
         </ChatPanel>
-      </n-card>
+      </ui-card>
     </transition>
 
     <!-- 额外聊天窗口 -->
@@ -149,7 +143,7 @@
   </div>
 
   <!-- 移动端: 抽屉式弹出 -->
-  <n-drawer
+  <ui-drawer
     v-model:show="mobileDrawerVisible"
     placement="bottom"
     :height="drawerHeight"
@@ -159,7 +153,7 @@
     @after-enter="onMobileDrawerEntered"
     @after-leave="onDrawerClosed"
   >
-    <n-drawer-content :native-scrollbar="false" body-content-style="padding: 0; display: flex; flex-direction: column; height: 100%;">
+    <ui-drawer-content :native-scrollbar="false" body-content-style="padding: 0; display: flex; flex-direction: column; height: 100%;">
       <div ref="drawerSurfaceEl" class="chat-mobile-drawer-surface" :style="drawerSurfaceStyle">
         <div v-if="!contentReady" class="chat-mobile-drawer-placeholder">
           <GlobalLoading scope="chat" target="chat-primary" variant="card" />
@@ -215,23 +209,23 @@
             <AiSettingsPanel :visible="true" :compact="true" :agent-name="chat.currentAgentId" placement="top-end" trigger="pill" />
           </template>
           <template #header-right>
-            <n-tooltip trigger="hover">
+            <ui-tooltip trigger="hover">
               <template #trigger>
-                <n-button quaternary circle size="small" @click="close">
+                <ui-button quaternary circle size="small" @click="close">
                   <template #icon>
                     <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                   </template>
-                </n-button>
+                </ui-button>
               </template>
               {{ t('components.chatPanel.collapse') }}
-            </n-tooltip>
+            </ui-tooltip>
           </template>
         </ChatPanel>
       </div>
-    </n-drawer-content>
-  </n-drawer>
+    </ui-drawer-content>
+  </ui-drawer>
 </template>
 
 <script setup lang="ts">
@@ -246,9 +240,10 @@
  */
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NCard, NInput, NSpace, NSelect, NDrawer, NDrawerContent, NIcon, NTooltip } from 'naive-ui';
+import { UiButton, UiCard, UiInput, UiSpace, UiSelect, UiDrawer, UiDrawerContent, UiIcon, UiTooltip } from '@/components/controls';
 import { CircleUser } from '@lucide/vue';
 
+import ChatLantern from './ChatLantern.vue';
 import ChatPanel from '@/components/chat/ChatPanel.vue';
 import ChatFileImportButton from '@/components/chat/ChatFileImportButton.vue';
 import AiSettingsPanel from '@/components/lorebook/AiSettingsPanel.vue';
@@ -466,7 +461,7 @@ function measureDrawerNaturalPx(): number {
 /**
  * 设置抽屉目标高度。
  * 性能要点：不再用 RAF 逐帧写高度（那会让 n-drawer 每帧重排整棵聊天列表 +
- * NScrollbar 每帧重算，造成可见卡顿）。改为一次性写入目标高度，由 CSS 的
+ * UiScrollbar 每帧重算，造成可见卡顿）。改为一次性写入目标高度，由 CSS 的
  * height transition 在合成层完成缓动；动画期间用 drawerHeightAnimating 标记，
  * 让内层 surface 暂时固定为目标高度并冻结指针事件，避免子树跟随逐帧重排。
  */
@@ -579,6 +574,7 @@ const drag = reactive({
 // 面板尺寸调整
 const DEFAULT_PANEL_WIDTH = 640;
 const DEFAULT_PANEL_HEIGHT = 500;
+const launchSize = computed(() => isMobile.value ? 56 : 64);
 const MIN_PANEL_WIDTH = 360;
 const MIN_PANEL_HEIGHT = 300;
 const MAX_PANEL_WIDTH = 1200;
@@ -605,7 +601,7 @@ let touchCancelMoveHandler: ((ev: TouchEvent) => void) | null = null;
 // 用于在拖动期间暂停 ResizeObserver 响应
 let isAdjustingLayout = false;
 
-const pos = reactive({ right: 16, top: 80 }); // 改为从顶部定位，向下增长
+const pos = reactive({ right: 16, top: 96 });
 
 // 用于防止 ResizeObserver 循环触发
 let lastKnownHeight = 0;
@@ -613,9 +609,9 @@ let adjustFitRAF: number | null = null;
 
 function getCurrentSize() {
   const el = rootEl.value;
-  if (!el) return { w: 52, h: 52 };
+  if (!el) return { w: launchSize.value, h: launchSize.value };
   const rect = el.getBoundingClientRect();
-  return { w: rect.width || 52, h: rect.height || 52 };
+  return { w: rect.width || launchSize.value, h: rect.height || launchSize.value };
 }
 
 // 计算面板在当前位置最大可用高度
@@ -769,13 +765,9 @@ function loadPos() {
     // ignore
   }
   
-  // 默认位置：移动端在右下角，桌面端在右上角
-  pos.right = 16;
-  if (isMobile.value) {
-    pos.top = Math.round(window.innerHeight * 0.68);
-  } else {
-    pos.top = 80;
-  }
+  // 未拖动时随窗口高度重新停靠，给底部创作操作和移动导航留出空间。
+  pos.right = isMobile.value ? 16 : 10;
+  pos.top = Math.max(96, window.innerHeight - launchSize.value - (isMobile.value ? 82 : 108));
 }
 
 function loadSize() {
@@ -799,8 +791,9 @@ function loadSize() {
 const rootStyle = computed(() => {
   // 统一使用 pos 坐标
   return {
+    '--launch-size': launchSize.value + 'px',
     right: `${pos.right}px`,
-    top: `${pos.top}px`,
+    top: isMobile.value ? `min(${pos.top}px,calc(100dvh - var(--launch-size) - 74px - var(--sab,0px)))` : `${pos.top}px`,
   };
 });
 
@@ -813,14 +806,15 @@ const panelStyle = computed(() => {
       height: `${panelSize.height}px`,
       minHeight: `${MIN_PANEL_HEIGHT}px`,
       maxHeight: '100vh',
-      marginTop: `${fitOffset.value}px` 
+      marginTop: `${fitOffset.value}px`,
+      transformOrigin: `calc(100% - ${launchSize.value / 2}px) ${launchSize.value / 2 - fitOffset.value}px`,
     };
   }
   
   // 移动端：动态计算位置，确保面板不超出屏幕
   const panelWidth = Math.min(window.innerWidth - 32, 400); // 面板宽度
   const buttonRight = pos.right;
-  const buttonSize = 64;
+  const buttonSize = launchSize.value;
   
   // 计算按钮左边缘的位置
   const buttonLeftEdge = window.innerWidth - buttonRight - buttonSize;
@@ -983,7 +977,6 @@ watch(() => chat.expanded, (expanded) => {
 
 let resizeObserver: ResizeObserver | null = null;
 onMounted(() => {
-  loadPos();
   // 监听 rootEl 大小变化（例如内容增多导致高度增加）
   if (window.ResizeObserver && rootEl.value) {
     resizeObserver = new ResizeObserver((entries) => {
@@ -1135,9 +1128,9 @@ function onDragMove(e) {
   }
 
   const el = rootEl.value;
-  const rect = el ? el.getBoundingClientRect() : { width: 52, height: 52 };
+  const rect = el ? el.getBoundingClientRect() : { width: launchSize.value, height: launchSize.value };
   const nextLeft = drag.startLeft + dx;
-  const nextRight = window.innerWidth - (nextLeft + (rect.width || 52));
+  const nextRight = window.innerWidth - (nextLeft + (rect.width || launchSize.value));
   pos.right = nextRight;
   
   // 计算新的 top 位置
@@ -1149,7 +1142,7 @@ function onDragMove(e) {
   
   // 限制下边界：确保面板底部不超出屏幕
   // 展开时使用 panelSize.height，收起时使用按钮高度
-  const currentHeight = chat.expanded ? panelSize.height : 64;
+  const currentHeight = chat.expanded ? panelSize.height : launchSize.value;
   const maxTop = Math.max(minTop, window.innerHeight - currentHeight);
   newTop = Math.min(maxTop, newTop);
   
@@ -1396,7 +1389,6 @@ onMounted(async () => {
   await nextTick();
   clampIntoViewport();
   ensurePanelFitsViewport();
-  persistPos();
 
   // 页面加载时检查是否有后台聊天任务（F5 刷新恢复场景）
   const hasRunning = await chat.checkBackgroundTasks();
@@ -1412,9 +1404,9 @@ function onResize() {
   if (isMobile.value && mobileDrawerVisible.value) {
     syncMobileDrawerHeight();
   }
+  if (!drag.isDragging && !resize.isResizing) loadPos();
   clampIntoViewport();
   ensurePanelFitsViewport();
-  persistPos();
 }
 
 onUnmounted(() => {

@@ -12,7 +12,7 @@ const { fetchWithAuth, getUserInfo } = vi.hoisted(() => ({
 
 vi.mock('@/services/api', () => ({ fetchWithAuth }));
 vi.mock('@/services/authService', () => ({ getUserInfo }));
-vi.mock('naive-ui', () => ({
+vi.mock('@/components/controls', () => ({
     useMessage: () => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }),
     useDialog: () => ({ warning: vi.fn() }),
 }));

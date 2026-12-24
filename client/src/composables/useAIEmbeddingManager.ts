@@ -3,7 +3,7 @@
  * 只负责默认 Embedding 选择、检测和列表合并；模型增删改统一走模型管理器。
  */
 import { ref, type Ref } from 'vue';
-import { useMessage, useDialog } from 'naive-ui';
+import { useMessage, useDialog } from '@/components/controls';
 import {
     fetchPlatformsWithEmbeddings,
     fetchUserEmbeddingSelection,

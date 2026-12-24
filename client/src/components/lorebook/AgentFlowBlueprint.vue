@@ -44,25 +44,25 @@
         @mousedown="startDrag($event, node)"
       >
         <!-- 端口更明显，且始终在最上层 -->
-        <n-tooltip trigger="hover">
+        <ui-tooltip trigger="hover">
           <template #trigger>
             <span class="port port-in"></span>
           </template>
           {{ t('components.agentFlowBlueprint.portInput') }}
-        </n-tooltip>
-        <n-tooltip trigger="hover">
+        </ui-tooltip>
+        <ui-tooltip trigger="hover">
           <template #trigger>
             <span class="port port-out"></span>
           </template>
           {{ t('components.agentFlowBlueprint.portOutput') }}
-        </n-tooltip>
+        </ui-tooltip>
 
         <!-- 允许自由拖拽卡片 -->
         <div class="agent-node-header">
           <div class="agent-node-toprow">
-            <n-tooltip trigger="hover">
+            <ui-tooltip trigger="hover">
               <template #trigger>
-                <n-button
+                <ui-button
                   size="small"
                   secondary
                   circle
@@ -71,11 +71,11 @@
                   @mousedown.stop
                   @click.stop="openPromptPreferenceModal(node)"
                 >
-                  <template #icon><n-icon :component="Pencil" size="16" /></template>
-                </n-button>
+                  <template #icon><ui-icon :component="Pencil" size="16" /></template>
+                </ui-button>
               </template>
               {{ t('components.agentModelCard.promptPreferences') }}
-            </n-tooltip>
+            </ui-tooltip>
             <div class="agent-node-title">{{ node.name }}</div>
             <div v-if="getCurrentModelDisplayName(node.id)" class="agent-node-model">
               {{ getCurrentModelDisplayName(node.id) }}
@@ -85,9 +85,9 @@
               <HornIndicator :agent-id="node.id" />
               <BeaconIndicator :agent-id="node.id" />
             </div>
-            <n-tooltip trigger="hover" placement="top-start">
+            <ui-tooltip trigger="hover" placement="top-start">
               <template #trigger>
-                <n-icon
+                <ui-icon
                   class="agent-description-trigger"
                   :component="Info"
                   size="15"
@@ -97,12 +97,12 @@
               <span class="agent-description-tooltip">
                 {{ node.display || t('components.agentFlowBlueprint.noDescription') }}
               </span>
-            </n-tooltip>
+            </ui-tooltip>
           </div>
         </div>
 
         <div class="agent-node-body">
-          <n-tabs
+          <ui-tabs
             type="segment"
             :animated="false"
             size="small"
@@ -110,26 +110,26 @@
             @update:value="(val) => setBindingMode(node.id, val)"
             class="spark-segment-tabs"
           >
-            <n-tab-pane name="usage" :tab="t('components.agentFlowBlueprint.bindUsageTab')">
+            <ui-tab-pane name="usage" :tab="t('components.agentFlowBlueprint.bindUsageTab')">
               <div class="tab-content">
-                <n-form-item :label="t('components.agentFlowBlueprint.selectUsage')" label-placement="top" size="small">
-                  <n-select
+                <ui-form-item :label="t('components.agentFlowBlueprint.selectUsage')" label-placement="top" size="small">
+                  <ui-select
                     :value="getBoundUsage(node.id)"
                     @update:value="(val) => updateAgentUsageBinding(node.id, val)"
                     :options="usageOptions"
                     :disabled="updating === node.id"
                     :placeholder="t('components.agentFlowBlueprint.selectUsagePlaceholder')"
                   />
-                </n-form-item>
+                </ui-form-item>
 
               </div>
-            </n-tab-pane>
+            </ui-tab-pane>
 
-            <n-tab-pane name="direct" :tab="t('components.agentFlowBlueprint.bindDirectTab')">
+            <ui-tab-pane name="direct" :tab="t('components.agentFlowBlueprint.bindDirectTab')">
               <div class="tab-content">
                 <div class="inline-fields">
-                  <n-form-item :label="t('components.agentFlowBlueprint.platform')" label-placement="top" size="small">
-                    <n-select
+                  <ui-form-item :label="t('components.agentFlowBlueprint.platform')" label-placement="top" size="small">
+                    <ui-select
                       :value="getDirectPlatformId(node.id)"
                       @update:value="(val) => handleDirectPlatformChange(node.id, val)"
                       :options="platformOptions"
@@ -137,9 +137,9 @@
                       :placeholder="t('components.agentFlowBlueprint.selectPlatformPlaceholder')"
                       filterable
                     />
-                  </n-form-item>
-                  <n-form-item :label="t('components.agentFlowBlueprint.model')" label-placement="top" size="small">
-                    <n-select
+                  </ui-form-item>
+                  <ui-form-item :label="t('components.agentFlowBlueprint.model')" label-placement="top" size="small">
+                    <ui-select
                       :value="getDirectModelId(node.id)"
                       @update:value="(val) => updateDirectModel(node.id, val)"
                       :options="getDirectModelOptions(node.id)"
@@ -147,18 +147,21 @@
                       :placeholder="t('components.agentFlowBlueprint.selectModelPlaceholder')"
                       filterable
                     />
-                  </n-form-item>
+                  </ui-form-item>
                 </div>
 
                 <div class="hint-box">{{ t('components.agentFlowBlueprint.directHint') }}</div>
               </div>
-            </n-tab-pane>
-          </n-tabs>
+            </ui-tab-pane>
+          </ui-tabs>
         </div>
       </div>
 
       <div v-if="loading" class="loading-mask">{{ t('components.agentFlowBlueprint.loading') }}</div>
-      <div v-else-if="error" class="error-mask">{{ error }}</div>
+      <div v-else-if="error || !nodes.length" class="error-mask">
+        <p>{{ error || t('paper.agentsEmpty') }}</p>
+        <ui-button type="primary" @click.stop="init(true)">{{ t('views.common.reload') }}</ui-button>
+      </div>
     </div>
 
     <AgentPromptPreferenceModal
@@ -173,7 +176,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NIcon, NTabs, NTabPane, NFormItem, NSelect, NTooltip } from 'naive-ui';
+import { UiButton, UiIcon, UiTabs, UiTabPane, UiFormItem, UiSelect, UiTooltip } from '@/components/controls';
 import { Info, Pencil } from '@lucide/vue';
 import { fetchAgentUsageBindings, getDefaultAgentUsageKey, saveAgentBinding } from '@/services/agentUsage';
 import { useAgentRegistry } from '@/composables/useAgentRegistry';
@@ -340,7 +343,7 @@ const startDrag = createDragHandler({
     const target = e.target as HTMLElement | null;
     // 如果点击的是 select 或 button 等交互元素，不触发拖拽
     if (target && ['SELECT', 'INPUT', 'BUTTON', 'A', 'TEXTAREA', 'SPAN', 'SVG', 'PATH', 'CIRCLE'].includes(target.tagName)) return false;
-    if (target?.closest('.n-tabs') || target?.closest('.indicators')) return false;
+    if (target?.closest('.ui-tabs') || target?.closest('.indicators')) return false;
     return true;
   }
 });
@@ -655,7 +658,7 @@ const checkAndFixBindings = async (agentRegistry: ReadonlyArray<{ key: string }>
   }
 };
 
-async function init() {
+async function init(refreshRegistry = false) {
   loading.value = true;
   error.value = '';
 
@@ -664,7 +667,7 @@ async function init() {
     const runtimeStore = useAgentRuntimeStore();
     await runtimeStore.fetchRuntimeState();
 
-    await loadAgentRegistry();
+    await loadAgentRegistry(refreshRegistry);
     const registry = getRegistry().filter((agent) => agent.visibleInChat !== false);
 
     try {
@@ -955,7 +958,7 @@ onBeforeUnmount(() => {
 }
 
 .error-mask {
-  color: var(--spark-danger);
+  flex-direction: column; gap:16px; color:var(--ink);
 }
 
 </style>

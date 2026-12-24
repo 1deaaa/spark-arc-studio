@@ -116,7 +116,7 @@ button:enabled:hover, button:focus-visible, .wipe:focus-within { outline: 2px so
 .strip button { display: block; flex: 0 0 86px; min-width: 0; padding: 3px; }
 .strip span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .strip img { height: 46px; }
-button[aria-pressed=true], .apply { background: var(--spark-revision-ink); color: var(--spark-revision-paper); }
+button[aria-pressed=true], .apply { background: var(--action-paper); color: var(--action-ink); border: 1px solid var(--action-edge); }
 img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .wipe, figure div { position: relative; overflow: hidden; border-radius: 6px; background: var(--spark-stage-bg); }
 .wipe { aspect-ratio: 16/9; margin: 6px 0; }

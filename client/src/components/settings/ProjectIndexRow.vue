@@ -1,12 +1,12 @@
 <template>
     <div class="index-row" :class="`index-row--${kind}`">
         <span class="index-row-label">
-            <n-icon class="index-row-label-icon" :size="14"><component :is="kindIcon" /></n-icon>
+            <ui-icon class="index-row-label-icon" :size="14"><component :is="kindIcon" /></ui-icon>
             {{ label }}
         </span>
         <div class="index-row-tags">
             <template v-for="tag in tags" :key="tag.key">
-                <n-popover
+                <ui-popover
                     v-if="tag.tone === 'error'"
                     trigger="manual"
                     placement="top"
@@ -33,18 +33,18 @@
                     >
                         {{ tag.title || tag.label }}
                     </div>
-                </n-popover>
-                <n-tooltip v-else trigger="hover">
+                </ui-popover>
+                <ui-tooltip v-else trigger="hover">
                     <template #trigger>
                         <span class="status-pill" :class="`status-pill-${tag.tone}`">
                             {{ tag.label }}
                         </span>
                     </template>
                     {{ tag.title || tag.label }}
-                </n-tooltip>
+                </ui-tooltip>
             </template>
         </div>
-        <n-tooltip trigger="hover" placement="top">
+        <ui-tooltip trigger="hover" placement="top">
             <template #trigger>
                 <button
                     :disabled="!enabled || !refreshable || refreshing"
@@ -53,16 +53,16 @@
                     @click="onRefreshClick"
                     :aria-label="refreshTooltip"
                 >
-                    <n-icon :size="15">
+                    <ui-icon :size="15">
                         <RefreshCw />
-                    </n-icon>
+                    </ui-icon>
                 </button>
             </template>
             {{ enabled
                 ? (refreshable ? refreshTooltip : refreshBusyTooltip || refreshTooltip)
                 : refreshDisabledTooltip }}
-        </n-tooltip>
-        <n-switch
+        </ui-tooltip>
+        <ui-switch
             :value="enabled"
             :loading="loading"
             @update:value="onToggle"
@@ -73,7 +73,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { NSwitch, NTooltip, NPopover, NIcon } from 'naive-ui';
+import { UiSwitch, UiTooltip, UiPopover, UiIcon } from '@/components/controls';
 import { RefreshCw, Search, Network } from '@lucide/vue';
 
 export type IndexKind = 'semantic' | 'graphrag';

@@ -3,28 +3,28 @@
         <h3>{{ t('settings.appearance.title') }}</h3>
         <p class="section-desc">{{ t('settings.appearance.description') }}</p>
 
-        <n-form label-placement="left" label-width="80">
+        <ui-form label-placement="left" label-width="80">
             <div class="appearance-rows">
                 <!-- 暗色主色：自定义布局，色块网格占满整行 -->
                 <div class="color-block">
                     <div class="color-block-header">
                         <span class="color-block-label">{{ t('settings.appearance.darkPrimary') }}</span>
-                        <n-popover trigger="click" placement="bottom-start" :show-arrow="false">
+                        <ui-popover trigger="click" placement="bottom-start" :show-arrow="false">
                             <template #trigger>
                                 <div class="color-swatch" :style="{ backgroundColor: themePrimaryColorDark }">
                                     <span class="swatch-hex">{{ themePrimaryColorDark }}</span>
                                 </div>
                             </template>
-                            <n-color-picker
+                            <ui-color-picker
                                 v-model:value="themePrimaryColorDark"
                                 :show-alpha="false"
                                 :modes="['hex']"
                                 style="width: 240px;"
                             />
-                        </n-popover>
+                        </ui-popover>
                     </div>
                     <div class="color-presets-inline">
-                        <n-tooltip v-for="color in darkPresets" :key="color" trigger="hover">
+                        <ui-tooltip v-for="color in darkPresets" :key="color" trigger="hover">
                             <template #trigger>
                                 <div
                                     class="preset-dot-small"
@@ -34,29 +34,29 @@
                                 ></div>
                             </template>
                             {{ color }}
-                        </n-tooltip>
+                        </ui-tooltip>
                     </div>
                 </div>
                 <!-- 亮色主色：自定义布局，色块网格占满整行 -->
                 <div class="color-block">
                     <div class="color-block-header">
                         <span class="color-block-label">{{ t('settings.appearance.lightPrimary') }}</span>
-                        <n-popover trigger="click" placement="bottom-start" :show-arrow="false">
+                        <ui-popover trigger="click" placement="bottom-start" :show-arrow="false">
                             <template #trigger>
                                 <div class="color-swatch" :style="{ backgroundColor: themePrimaryColorLight }">
                                     <span class="swatch-hex">{{ themePrimaryColorLight }}</span>
                                 </div>
                             </template>
-                            <n-color-picker
+                            <ui-color-picker
                                 v-model:value="themePrimaryColorLight"
                                 :show-alpha="false"
                                 :modes="['hex']"
                                 style="width: 240px;"
                             />
-                        </n-popover>
+                        </ui-popover>
                     </div>
                     <div class="color-presets-inline">
-                        <n-tooltip v-for="color in lightPresets" :key="color" trigger="hover">
+                        <ui-tooltip v-for="color in lightPresets" :key="color" trigger="hover">
                             <template #trigger>
                                 <div
                                     class="preset-dot-small"
@@ -66,14 +66,14 @@
                                 ></div>
                             </template>
                             {{ color }}
-                        </n-tooltip>
+                        </ui-tooltip>
                     </div>
                 </div>
                 <!-- 全局字体：自定义布局，与颜色块样式一致 -->
                 <div class="color-block">
                     <div class="color-block-header">
                         <span class="color-block-label">{{ t('settings.appearance.globalFont') }}</span>
-                        <n-tooltip
+                        <ui-tooltip
                             trigger="manual"
                             placement="top"
                             :show="showFontHint"
@@ -85,10 +85,10 @@
                                 </div>
                             </template>
                             {{ t('settings.appearance.fontTooltip') }}
-                        </n-tooltip>
+                        </ui-tooltip>
                     </div>
                     <div class="font-select-row">
-                        <n-select
+                        <ui-select
                             v-model:value="fontFamily"
                             :options="fontOptions"
                             :render-label="renderFontOptionLabel"
@@ -102,16 +102,17 @@
             </div>
 
             <div class="appearance-preview">
-                <n-text depth="3">{{ t('settings.appearance.preview') }}</n-text>
+                <ui-text depth="3">{{ t('settings.appearance.preview') }}</ui-text>
                 <div class="preview-text">三月秋分 · 1deaaa · 2026</div>
             </div>
-        </n-form>
+        </ui-form>
     </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch, nextTick, h, computed } from 'vue';
-import { NForm, NFormItem, NColorPicker, NSelect, NText, NTooltip, NIcon, NPopover } from 'naive-ui';
+import { tokens } from '@/styles/tokens'
+import { ref, h, computed } from 'vue';
+import { UiForm, UiFormItem, UiColorPicker, UiSelect, UiText, UiTooltip, UiIcon, UiPopover } from '@/components/controls';
 import { Apple, Info, Monitor, Smartphone, Terminal } from '@lucide/vue';
 import { useThemeStore } from '../stores/themeStore';
 import { useI18n } from 'vue-i18n';
@@ -138,28 +139,10 @@ function toggleFontHint() {
 }
 
 // 暗色模式预制颜色 - 适合深色背景，亮度适中不刺眼，覆盖全色系
-const darkPresets = [
-    '#1deaaa', // 翡翠星火 (默认) - 清新活力
-    '#7aa2f7', // 星空蓝 - 经典冷静
-    '#9ece6a', // 抹茶绿 - 自然清新
-    '#ff9e64', // 晚霞橙 - 温暖活力
-    '#f7768e', // 樱花粉 - 浪漫柔美
-    '#2ac3de', // 赛博青 - 科技感
-    '#e0af68', // 琥珀金 - 高贵典雅
-    '#bb9af7', // 薰衣草紫 - 优雅神秘
-];
+const darkPresets = [tokens.primary.dark,'#b8aff5','#ebb6cf','#f1b497','#d4c8be','#8ec2ce','#ced1df','#a8a3bc'];
 
 // 亮色模式预制颜色 - 适合浅色背景，饱和度柔和不刺眼，覆盖全色系
-const lightPresets = [
-    '#EB9460', // 星火橙 (默认) - 灵感之火
-    '#6b9080', // 鼠尾草绿 - 自然平静
-    '#3d5a80', // 靛蓝 - 沉稳专业
-    '#81b29a', // 湖水绿 - 清新自然
-    '#d4a373', // 焦糖色 - 温馨舒适
-    '#7c6a9f', // 紫藤紫 - 优雅含蓄
-    '#2a9d8f', // 孔雀绿 - 活力时尚
-    '#e76f51', // 陶土红 - 热情沉稳
-];
+const lightPresets = [tokens.primary.light,'#725890','#a34461','#a45036','#645353','#387085','#47536e','#22242b'];
 
 const PLATFORM = {
     windows: 'windows',
@@ -175,7 +158,7 @@ const PlatformIcon = (p) => {
         [PLATFORM.ios]: Apple,
         [PLATFORM.linux]: Terminal,
     }[p];
-    return icon ? h(NIcon, { class: 'platform-icon', component: icon, size: 14, title: p, 'aria-label': p }) : null;
+    return icon ? h(UiIcon, { class: 'platform-icon', component: icon, size: 14, title: p, 'aria-label': p }) : null;
 };
 
 const makeFontOption = (label, value, platforms) => ({
@@ -229,43 +212,9 @@ const fontOptions = computed(() => [
     ...baseFontOptions,
 ]);
 
-const themePrimaryColorDark = ref('');
-const themePrimaryColorLight = ref('');
-const fontFamily = ref('');
-
-const syncAppearanceFromStore = async () => {
-    fontFamily.value = themeStore.fontFamily || '';
-    if (themeStore.primaryColorDark) themePrimaryColorDark.value = themeStore.primaryColorDark;
-    if (themeStore.primaryColorLight) themePrimaryColorLight.value = themeStore.primaryColorLight;
-
-    await nextTick();
-    const current = getComputedStyle(document.documentElement).getPropertyValue('--spark-primary').trim();
-    if (!themePrimaryColorDark.value) themePrimaryColorDark.value = current || '#1deaaa';
-    if (!themePrimaryColorLight.value) themePrimaryColorLight.value = '#EB9460';
-};
-
-watch(themePrimaryColorDark, (val) => {
-    themeStore.setPrimaryColorDark((val || '').toString().trim());
-});
-
-watch(themePrimaryColorLight, (val) => {
-    themeStore.setPrimaryColorLight((val || '').toString().trim());
-});
-
-watch(fontFamily, (val) => {
-    themeStore.setFontFamily(val);
-});
-
-onMounted(async () => {
-    await syncAppearanceFromStore();
-});
-
-watch(
-    () => [themeStore.themeMode, themeStore.prefersDark, themeStore.primaryColorDark, themeStore.primaryColorLight, themeStore.fontFamily, themeStore.fontKey],
-    () => {
-        syncAppearanceFromStore();
-    }
-);
+const themePrimaryColorDark=computed({get:()=>themeStore.primaryColorDark||tokens.primary.dark,set:(v:string)=>themeStore.setPrimaryColorDark(v)})
+const themePrimaryColorLight=computed({get:()=>themeStore.primaryColorLight||tokens.primary.light,set:(v:string)=>themeStore.setPrimaryColorLight(v)})
+const fontFamily=computed({get:()=>themeStore.fontFamily||'',set:(v:string)=>themeStore.setFontFamily(v)})
 
 const handleCreateFontOption = (label: string) => {
     const v = (label || '').toString().trim();

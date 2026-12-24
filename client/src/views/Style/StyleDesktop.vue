@@ -1,4 +1,3 @@
-
 <template>
   <div class="view-container">
     <GlobalLoading scope="style" />
@@ -20,119 +19,134 @@
           accept=".md,text/markdown"
           @change="handleStyleProfileImportFile"
         />
-        <n-button
+        <ui-button
+          v-if="styles.length"
           secondary
           :loading="isImportingStyleProfile"
           @click="triggerStyleProfileImport"
         >
-          <template #icon><n-icon><Upload /></n-icon></template>
+          <template #icon
+            ><ui-icon><Upload /></ui-icon
+          ></template>
           {{ t('views.style.common.importProfile') }}
-        </n-button>
-        <n-button
+        </ui-button>
+        <ui-button
+          v-if="styles.length"
           type="primary"
           :disabled="hasRunningAnalysis"
           @click="openCreateModal"
         >
-          <template #icon><n-icon><Plus /></n-icon></template>
+          <template #icon
+            ><ui-icon><Plus /></ui-icon
+          ></template>
           {{ hasRunningAnalysis ? t('views.common.analyzing') : t('views.style.desktop.createStyle') }}
-        </n-button>
-        <n-button secondary circle @click="loadStyles">
-          <template #icon><n-icon><RefreshCw /></n-icon></template>
-        </n-button>
+        </ui-button>
+        <ui-button quaternary circle :aria-label="t('views.common.reload')" @click="loadStyles">
+          <template #icon
+            ><ui-icon><RefreshCw /></ui-icon
+          ></template>
+        </ui-button>
       </div>
     </div>
 
     <!-- Main Content: Grid Layout -->
-    <div class="style-content">
+    <div class="style-content" :class="{ fresh: !styles.length }">
       <div v-if="isLoadingList" class="loading-state">
-        <n-spin size="large" :description="t('views.style.desktop.loadingStyles')" />
-      </div>
-      
-      <div v-else-if="styles.length === 0" class="empty-state">
-        <n-empty :description="t('views.style.desktop.noStyles')" size="large">
-          <template #extra>
-            <div class="empty-actions">
-              <n-button secondary :loading="isImportingStyleProfile" @click="triggerStyleProfileImport">
-                <template #icon><n-icon><Upload /></n-icon></template>
-                {{ t('views.style.common.importProfile') }}
-              </n-button>
-              <n-button type="primary" @click="openCreateModal">
-                {{ t('views.style.desktop.createFirstStyle') }}
-              </n-button>
-            </div>
-          </template>
-        </n-empty>
+        <ui-spin size="large" :description="t('views.style.desktop.loadingStyles')" />
       </div>
 
+      <StyleStart
+        v-else-if="styles.length === 0"
+        :analyzing="hasRunningAnalysis"
+        :importing="isImportingStyleProfile"
+        @create="openCreateModal"
+        @import="triggerStyleProfileImport"
+      />
+
       <div v-else class="style-grid">
-        <div 
-          v-for="style in styles" 
-          :key="style.style_id"
-          class="style-card"
-          @click="openStyleDetails(style)"
-        >
-          <div class="card-preview" :style="{ background: getGradient(style.style_id) }">
-            <div class="card-icon">
-              <n-icon size="48" color="rgba(255,255,255,0.9)"><Palette /></n-icon>
-            </div>
-            <div class="card-name">
-              <h3>{{ style.style_name }}</h3>
-            </div>
-          </div>
+        <div v-for="style in styles" :key="style.style_id" class="style-card">
+          <button type="button" class="card-preview" @click="openStyleDetails(style)">
+            <PaperMotif name="style" />
+            <span>{{ style.style_name }}</span>
+          </button>
           <div class="card-body">
             <div class="card-actions">
-               <n-button
-                 v-if="projectStore.currentProject"
-                 size="small"
-                 secondary
-                 :type="isStyleAppliedToCurrentProject(style) ? 'success' : 'primary'"
-                 :disabled="isApplying"
-                 :loading="isApplying && applyingStyleId === style.style_id"
-                 @click.stop="handleApplyToProject(style)"
-               >
-                 {{ isStyleAppliedToCurrentProject(style) ? t('views.style.common.applied') : t('views.style.desktop.applyToProject') }}
-               </n-button>
-               <n-button
-                 size="small"
-                 quaternary
-                 circle
-                 :title="t('views.style.common.exportProfile')"
-                 @click.stop="handleExportStyle(style)"
-               >
-                 <template #icon><n-icon><Download /></n-icon></template>
-               </n-button>
-                <n-popconfirm @positive-click.stop="handleDelete(style)">
-                   <template #trigger>
-                     <n-button size="small" quaternary circle type="error" @click.stop>
-                      <template #icon><n-icon><Trash /></n-icon></template>
-                    </n-button>
-                  </template>
-                  {{ t('views.style.desktop.confirmDeleteStyle') }}
-               </n-popconfirm>
+              <ui-button
+                v-if="projectStore.currentProject"
+                size="small"
+                secondary
+                :type="isStyleAppliedToCurrentProject(style) ? 'success' : 'primary'"
+                :disabled="isApplying"
+                :loading="isApplying && applyingStyleId === style.style_id"
+                @click.stop="handleApplyToProject(style)"
+              >
+                {{
+                  isStyleAppliedToCurrentProject(style)
+                    ? t('views.style.common.applied')
+                    : t('views.style.desktop.applyToProject')
+                }}
+              </ui-button>
+              <ui-button
+                size="small"
+                quaternary
+                circle
+                :title="t('views.style.common.exportProfile')"
+                @click.stop="handleExportStyle(style)"
+              >
+                <template #icon
+                  ><ui-icon><Download /></ui-icon
+                ></template>
+              </ui-button>
+              <ui-popconfirm @positive-click="handleDelete(style)">
+                <template #trigger>
+                  <ui-button
+                    size="small"
+                    quaternary
+                    circle
+                    type="error"
+                    :aria-label="t('common.delete')"
+                    @click.stop
+                  >
+                    <template #icon
+                      ><ui-icon><Trash /></ui-icon
+                    ></template>
+                  </ui-button>
+                </template>
+                {{ t('views.style.desktop.confirmDeleteStyle') }}
+              </ui-popconfirm>
             </div>
           </div>
         </div>
       </div>
 
       <div class="runtime-panel">
-        <n-collapse class="runtime-collapse">
-          <n-collapse-item :title="t('views.style.desktop.runtimeBindings')" name="runtime-bindings">
+        <ui-collapse class="runtime-collapse">
+          <ui-collapse-item :title="t('views.style.desktop.runtimeBindings')" name="runtime-bindings">
             <BindingEditor />
-          </n-collapse-item>
-        </n-collapse>
+          </ui-collapse-item>
+        </ui-collapse>
       </div>
     </div>
 
     <!-- Create Modal -->
-    <n-modal v-model:show="showCreateModal" preset="card" :title="t('views.style.desktop.createStyleModalTitle')" style="width: 560px" :bordered="false">
+    <ui-modal
+      v-model:show="showCreateModal"
+      preset="card"
+      :title="t('views.style.desktop.createStyleModalTitle')"
+      style="width: 560px"
+      :bordered="false"
+    >
       <div class="create-modal-content">
         <div class="form-group">
-          <label>{{ t('views.style.desktop.styleNameLabel') }}</label>
-          <n-input v-model:value="newStyleName" :placeholder="t('views.style.desktop.styleNamePlaceholder')" size="large" />
+          <label for="style-name">{{ t('views.style.desktop.styleNameLabel') }}</label>
+          <ui-input
+            id="style-name"
+            v-model:value="newStyleName"
+            :placeholder="t('views.style.desktop.styleNamePlaceholder')"
+            size="large"
+          />
         </div>
-        <div 
-          class="upload-zone"
-        >
+        <div>
           <DocumentImportPicker
             usage="style_analysis"
             variant="desktop"
@@ -143,34 +157,32 @@
           />
         </div>
       </div>
-    </n-modal>
+    </ui-modal>
 
     <!-- Details Drawer -->
-    <n-drawer v-model:show="showDetailsDrawer" :width="600" placement="right">
-      <n-drawer-content :title="selectedStyleName" closable>
+    <ui-drawer v-model:show="showDetailsDrawer" :width="600" placement="right">
+      <ui-drawer-content :title="selectedStyleName" closable>
         <!-- @vue-ignore -->
         <template #header-extra>
           <div class="drawer-header-actions">
-            <n-button
-              secondary
-              size="small"
-              @click="handleExportStyle(selectedStyle)"
-            >
-              <template #icon><n-icon><Download /></n-icon></template>
+            <ui-button secondary size="small" @click="handleExportStyle(selectedStyle)">
+              <template #icon
+                ><ui-icon><Download /></ui-icon
+              ></template>
               {{ t('views.style.common.exportProfile') }}
-            </n-button>
+            </ui-button>
           </div>
         </template>
 
         <div v-if="isLoadingProfile" class="loading-profile">
-           <n-spin size="medium" :description="t('views.style.desktop.loadingReport')" />
+          <ui-spin size="medium" :description="t('views.style.desktop.loadingReport')" />
         </div>
-        
+
         <div v-else-if="currentProfile" class="profile-content">
           <div class="profile-markdown" v-html="profileMarkdown"></div>
         </div>
-      </n-drawer-content>
-    </n-drawer>
+      </ui-drawer-content>
+    </ui-drawer>
   </div>
 </template>
 
@@ -178,10 +190,21 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
-  NIcon, NSpin, NButton, NInput, NPopconfirm, NEmpty, NModal, NDrawer, NDrawerContent, NCollapse, NCollapseItem
-} from 'naive-ui';
+  UiIcon,
+  UiSpin,
+  UiButton,
+  UiInput,
+  UiPopconfirm,
+  UiModal,
+  UiDrawer,
+  UiDrawerContent,
+  UiCollapse,
+  UiCollapseItem,
+} from '@/components/controls';
 import DocumentImportPicker from '../../components/import/DocumentImportPicker.vue';
-import { Download, Palette, Plus, RefreshCw, Trash, Upload } from '@lucide/vue';
+import StyleStart from './StyleStart.vue';
+import PaperMotif from '@/components/share/PaperMotif.vue';
+import { Download, Plus, RefreshCw, Trash, Upload } from '@lucide/vue';
 import AiSettingsPanel from '../../components/lorebook/AiSettingsPanel.vue';
 import BindingEditor from '../../components/lorebook/BindingEditor.vue';
 import GlobalLoading from '../../components/share/GlobalLoading.vue';
@@ -217,8 +240,7 @@ const {
   handleApplyToProject,
   handleImportedFile,
   handleInvalidImportedFile,
-  getGradient,
-  projectStore
+  projectStore,
 } = useStyleLogic();
 
 /**
@@ -240,131 +262,74 @@ const profileMarkdown = computed(() => {
   background: var(--bg-color);
 }
 
-.subtitle {
-  margin: 0;
-}
-
-.header-right {
+.header-right,
+.card-actions,
+.drawer-header-actions {
   display: flex;
-  gap: 12px;
   align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-
 .hidden-file-input {
   display: none;
 }
-
-.empty-actions,
-.drawer-header-actions {
+.style-content {
+  flex: 1;
+  width: 100%;
+  overflow: auto;
+  padding: clamp(24px, 5vh, 64px) 5%;
+}
+.style-content.fresh {
+  padding-top: clamp(20px, 10vh, 110px);
+}
+.style-content > * {
+  max-width: 1040px;
+  margin-inline: auto;
+}
+.style-content.fresh > * {
+  max-width: 800px;
+}
+.runtime-panel {
+  margin-block: 28px 12px;
+  color: var(--spark-text-muted);
+}
+.style-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  column-gap: 40px;
+}
+.style-card {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--rule);
 }
-
-.style-content {
-  flex: 1;
-  /* 关键布局修复：防止Flex在无内容时坍缩 */
-  width: 100%;
-  min-width: 0;
-  overflow-y: auto;
-  padding: var(--spark-panel-padding);
-  background-color: var(--bg-color-soft);
-}
-
-.status-bar {
-  max-width: 1600px;
-  margin: 0 auto 24px;
-}
-
-.runtime-panel {
-  max-width: 1600px;
-  margin: 0 auto 24px;
-  padding: 4px 12px;
-  background: var(--panel-bg);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-}
-
-.status-title {
-  font-weight: 600;
-  margin-right: 12px;
-}
-
-.status-desc {
-  opacity: 0.9;
-}
-
-.style-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 24px;
-  max-width: 1600px;
-  margin: 0 auto;
-}
-
-.style-card {
-  background: var(--panel-bg);
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-  transition: transform 0.2s, box-shadow 0.2s;
-  cursor: pointer;
-  border: 1px solid var(--border-color);
-  display: flex;
-  flex-direction: column;
-}
-
-.style-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 24px rgba(0,0,0,0.1);
-}
-
 .card-preview {
-  height: 120px;
   display: flex;
+  flex: 1 1 180px;
+  min-width: 0;
   align-items: center;
-  justify-content: center;
-  position: relative;
+  gap: 14px;
+  text-align: start;
+  font-size: 18px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
-
-.card-name {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 8px 16px;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.5), transparent);
+.card-preview svg {
+  width: 44px;
+  flex: none;
+  transition: rotate 0.3s var(--ease-paper);
 }
-
-.card-name h3 {
-  margin: 0;
-  font-size: var(--spark-fs-lg);
-  font-weight: 600;
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+.card-preview:hover {
+  color: var(--spark-primary);
 }
-
+.card-preview:hover svg {
+  rotate: -8deg;
+}
 .card-body {
-  padding: 10px 16px;
-  display: flex;
-  justify-content: flex-start;
-  align-items: center;
-  background: var(--panel-bg);
-  gap: 8px;
-}
-
-.card-meta {
-  margin: 0;
-  font-size: var(--spark-fs-xs);
-  color: var(--text-color-secondary);
-}
-
-.card-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .create-modal-content {
@@ -380,42 +345,6 @@ const profileMarkdown = computed(() => {
   margin-bottom: 8px;
   font-weight: 500;
   color: var(--text-color);
-}
-
-.upload-zone {
-  border: 2px dashed var(--border-color);
-  border-radius: 12px;
-  padding: 40px;
-  text-align: center;
-  cursor: pointer;
-  transition: all 0.3s;
-  background: var(--bg-color-secondary);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 200px;
-}
-
-.upload-zone:hover, .upload-zone.is-dragover {
-  border-color: var(--primary-color);
-  background: var(--primary-color-alpha-10);
-}
-
-.upload-icon-wrapper {
-  margin-bottom: 16px;
-  color: var(--text-color-secondary);
-}
-
-.upload-text {
-  font-size: var(--spark-fs-md);
-  color: var(--text-color);
-  margin-bottom: 8px;
-}
-
-.upload-sub {
-  font-size: var(--spark-fs-sm);
-  color: var(--text-color-secondary);
 }
 
 .profile-content {
@@ -479,28 +408,10 @@ const profileMarkdown = computed(() => {
   font-weight: 600;
 }
 
-.loading-state, .loading-profile {
+.loading-state,
+.loading-profile {
   display: flex;
   justify-content: center;
   padding: 60px;
-}
-
-.empty-state {
-  padding: 80px 0;
-  text-align: center;
-}
-
-.empty-profile {
-  padding: 40px 0;
-  text-align: center;
-}
-
-.runtime-collapse :deep(.n-collapse-item__header) {
-  user-select: none;
-}
-.runtime-collapse :deep(.n-collapse-item__content-wrapper),
-.runtime-collapse :deep(.n-collapse-item__content-inner) {
-  padding-left: 0 !important;
-  margin-left: 0 !important;
 }
 </style>

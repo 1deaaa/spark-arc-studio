@@ -1,5 +1,5 @@
 <template>
-  <n-modal
+  <ui-modal
     v-model:show="visible"
     :mask-closable="false"
     :close-on-esc="false"
@@ -15,17 +15,17 @@
     </div>
     <template #footer>
       <div class="announcement-footer">
-        <n-button type="primary" @click="handleMarkRead" :loading="loading">
+        <ui-button type="primary" @click="handleMarkRead" :loading="loading">
           {{ t('components.announcement.markRead') }}
-        </n-button>
+        </ui-button>
       </div>
     </template>
-  </n-modal>
+  </ui-modal>
 </template>
 
 <script setup lang="ts">
 import { defineAsyncComponent, ref, computed } from 'vue';
-import { NModal, NButton, useMessage } from 'naive-ui';
+import { UiModal, UiButton, useMessage } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { fetchWithAuth } from '../../services/apiClient';
 

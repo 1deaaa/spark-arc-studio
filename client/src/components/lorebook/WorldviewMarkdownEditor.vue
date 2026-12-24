@@ -4,7 +4,7 @@
     <header class="workbench-toolbar">
       <div class="workbench-summary">
         <div class="workbench-brand-icon">
-          <n-icon :component="Sparkles" />
+          <ui-icon :component="Sparkles" />
         </div>
         <div class="workbench-title-group">
           <span class="workbench-title">{{ t('components.lorebookEditor.worldviewWorkbench') }}</span>
@@ -16,12 +16,12 @@
           <span class="save-state-dot" />
           <span class="save-state-text">{{ saveStatusLabel }}</span>
         </div>
-        <n-dropdown :options="templateOptions" trigger="click" @select="addTemplateSection">
-          <n-button size="small" type="primary" class="add-module-btn">
-            <template #icon><n-icon :component="Plus" /></template>
+        <ui-dropdown :options="templateOptions" trigger="click" @select="addTemplateSection">
+          <ui-button size="small" type="primary" class="add-module-btn">
+            <template #icon><ui-icon :component="Plus" /></template>
             {{ t('components.lorebookEditor.addModule') }}
-          </n-button>
-        </n-dropdown>
+          </ui-button>
+        </ui-dropdown>
       </div>
     </header>
 
@@ -35,8 +35,7 @@
         :aria-label="t('components.lorebookEditor.sectionNavigation')"
       >
         <div class="section-rail-header">
-          <span class="rail-title">设定模块</span>
-          <span class="rail-hint">SECTIONS</span>
+          <span class="rail-title">{{t('components.lorebookEditor.sectionNavigation')}}</span>
         </div>
         <div class="section-rail-list">
           <button
@@ -47,7 +46,7 @@
             :class="{ active: section.index === activeSectionIndex }"
             @click="activeSectionIndex = section.index"
           >
-            <div class="section-nav-accent-bar" />
+
             <div class="section-nav-index-box">
               <span class="section-nav-index-num">{{ formatIndex(section.index + 1) }}</span>
             </div>
@@ -92,7 +91,7 @@
           </div>
 
           <div v-if="!activeSection.legacy" class="section-header-actions-capsule">
-            <n-tooltip trigger="hover">
+            <ui-tooltip trigger="hover">
               <template #trigger>
                 <button
                   type="button"
@@ -100,12 +99,12 @@
                   :disabled="!canMoveUp"
                   @click="moveSection(-1)"
                 >
-                  <n-icon :component="ArrowUp" />
+                  <ui-icon :component="ArrowUp" />
                 </button>
               </template>
               {{ t('components.lorebookEditor.moveSectionUp') }}
-            </n-tooltip>
-            <n-tooltip trigger="hover">
+            </ui-tooltip>
+            <ui-tooltip trigger="hover">
               <template #trigger>
                 <button
                   type="button"
@@ -113,24 +112,24 @@
                   :disabled="!canMoveDown"
                   @click="moveSection(1)"
                 >
-                  <n-icon :component="ArrowDown" />
+                  <ui-icon :component="ArrowDown" />
                 </button>
               </template>
               {{ t('components.lorebookEditor.moveSectionDown') }}
-            </n-tooltip>
+            </ui-tooltip>
             <div class="action-capsule-divider" />
-            <n-popconfirm
+            <ui-popconfirm
               :positive-text="t('common.delete')"
               :negative-text="t('common.cancel')"
               @positive-click="removeSection"
             >
               <template #trigger>
                 <button type="button" class="action-capsule-btn is-danger">
-                  <n-icon :component="Trash2" />
+                  <ui-icon :component="Trash2" />
                 </button>
               </template>
               {{ t('components.lorebookEditor.confirmDeleteSection', { title: activeSection.title }) }}
-            </n-popconfirm>
+            </ui-popconfirm>
           </div>
         </div>
 
@@ -140,11 +139,11 @@
           <div v-if="activeFields.length" class="field-editor">
             <div class="subsection-heading">
               <div class="subsection-title-wrap">
-                <n-icon :component="SlidersHorizontal" class="subsection-icon" />
+                <ui-icon :component="SlidersHorizontal" class="subsection-icon" />
                 <span class="subsection-title">{{ t('components.lorebookEditor.structuredFields') }}</span>
                 <span class="subsection-badge">{{ activeFields.length }} 项要素</span>
               </div>
-              <n-button
+              <ui-button
                 v-if="!activeSection.legacy"
                 size="tiny"
                 secondary
@@ -152,9 +151,9 @@
                 class="add-field-btn"
                 @click="appendField"
               >
-                <template #icon><n-icon :component="Plus" /></template>
+                <template #icon><ui-icon :component="Plus" /></template>
                 {{ t('components.lorebookEditor.addField') }}
-              </n-button>
+              </ui-button>
             </div>
 
             <div class="property-cards-grid">
@@ -176,7 +175,7 @@
                     <span class="sr-only">{{ field.label }}</span>
                   </div>
                   <div class="property-card-actions">
-                    <n-tooltip trigger="hover">
+                    <ui-tooltip trigger="hover">
                       <template #trigger>
                         <button
                           type="button"
@@ -184,15 +183,15 @@
                           :aria-label="t('common.delete')"
                           @click="removeField(field.lineIndex)"
                         >
-                          <n-icon :component="Trash2" />
+                          <ui-icon :component="Trash2" />
                         </button>
                       </template>
                       {{ t('common.delete') }}
-                    </n-tooltip>
+                    </ui-tooltip>
                   </div>
                 </div>
                 <div class="property-card-body">
-                  <n-input
+                  <ui-input
                     :value="field.value"
                     type="textarea"
                     :autosize="{ minRows: 1, maxRows: 6 }"
@@ -209,10 +208,10 @@
           <div class="prose-editor">
             <div class="subsection-heading prose-heading">
               <div class="subsection-title-wrap">
-                <n-icon :component="ScrollText" class="subsection-icon" />
+                <ui-icon :component="ScrollText" class="subsection-icon" />
                 <span class="subsection-title">{{ activeFields.length ? t('components.lorebookEditor.additionalNotes') : t('components.lorebookEditor.sectionContent') }}</span>
               </div>
-              <n-button
+              <ui-button
                 v-if="!activeFields.length && !activeSection.legacy"
                 size="tiny"
                 secondary
@@ -220,9 +219,9 @@
                 class="add-field-btn"
                 @click="appendField"
               >
-                <template #icon><n-icon :component="Plus" /></template>
+                <template #icon><ui-icon :component="Plus" /></template>
                 {{ t('components.lorebookEditor.addField') }}
-              </n-button>
+              </ui-button>
             </div>
             <div class="prose-card-wrap">
               <StudioSeamlessTextarea
@@ -239,16 +238,16 @@
     </div>
 
     <!-- 底部原始 Markdown 专家视图 -->
-    <n-collapse v-model:expanded-names="rawExpanded" class="raw-source-collapse">
-      <n-collapse-item name="raw-source">
+    <ui-collapse v-model:expanded-names="rawExpanded" class="raw-source-collapse">
+      <ui-collapse-item name="raw-source">
         <template #header>
           <div class="raw-source-title">
-            <n-icon :component="FileText" />
+            <ui-icon :component="FileText" />
             <span>{{ t('components.lorebookEditor.rawMarkdown') }}</span>
             <small>{{ t('components.lorebookEditor.rawMarkdownHint') }}</small>
           </div>
         </template>
-        <n-input
+        <ui-input
           :value="modelValue"
           type="textarea"
           :autosize="{ minRows: 7, maxRows: 18 }"
@@ -256,8 +255,8 @@
           class="raw-markdown-input"
           @update:value="emitValue"
         />
-      </n-collapse-item>
-    </n-collapse>
+      </ui-collapse-item>
+    </ui-collapse>
   </div>
 </template>
 
@@ -265,16 +264,16 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
-  NButton,
-  NCollapse,
-  NCollapseItem,
-  NDropdown,
-  NIcon,
-  NInput,
-  NPopconfirm,
-  NTooltip,
+  UiButton,
+  UiCollapse,
+  UiCollapseItem,
+  UiDropdown,
+  UiIcon,
+  UiInput,
+  UiPopconfirm,
+  UiTooltip,
   type DropdownOption,
-} from 'naive-ui';
+} from '@/components/controls';
 import {
   ArrowDown,
   ArrowUp,
@@ -538,10 +537,7 @@ function removeSection() {
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--spark-border);
-  border-radius: var(--spark-radius-sm, 8px);
-  background: var(--spark-panel-bg);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+ background:var(--paper);
 }
 
 /* ==========================================================================
@@ -664,173 +660,20 @@ function removeSection() {
   flex-direction: column;
   min-width: 0;
   width: 100%;
-  background: color-mix(in srgb, var(--spark-panel-bg), var(--spark-bg) 35%);
+  background:var(--paper);
   overflow-y: auto;
   overflow-x: hidden;
 }
 
-.section-rail-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 14px 6px;
-}
-
-.rail-title {
-  color: var(--spark-text);
-  font-size: var(--spark-fs-xs, 12px);
-  font-weight: 700;
-  letter-spacing: 0.05em;
-}
-
-.rail-hint {
-  color: var(--spark-text-muted);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  opacity: 0.6;
-}
-
-.section-rail-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px 8px 12px;
-}
-
-.section-nav-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 50px;
-  padding: 8px 10px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--spark-text);
-  text-align: left;
-  font-family: inherit;
-  cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.section-nav-accent-bar {
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  border-radius: 0 4px 4px 0;
-  background: var(--spark-primary);
-  opacity: 0;
-  transform: scaleY(0.4);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.section-nav-item:hover {
-  background: color-mix(in srgb, var(--spark-primary) 6%, transparent);
-  border-color: color-mix(in srgb, var(--spark-primary) 15%, transparent);
-}
-
-.section-nav-item.active {
-  background: color-mix(in srgb, var(--spark-primary) 12%, var(--spark-panel-bg));
-  border-color: color-mix(in srgb, var(--spark-primary) 30%, transparent);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
-}
-
-.section-nav-item.active .section-nav-accent-bar {
-  opacity: 1;
-  transform: scaleY(1);
-}
-
-.section-nav-index-box {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--spark-text-muted) 12%, transparent);
-  transition: all 0.18s ease;
-}
-
-.section-nav-index-num {
-  font-family: var(--spark-mono, monospace);
-  font-variant-numeric: tabular-nums;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--spark-text-muted);
-  letter-spacing: -0.02em;
-  transition: color 0.18s ease;
-}
-
-.section-nav-item:hover .section-nav-index-box {
-  background: color-mix(in srgb, var(--spark-primary) 15%, transparent);
-}
-
-.section-nav-item:hover .section-nav-index-num {
-  color: var(--spark-text);
-}
-
-.section-nav-item.active .section-nav-index-box {
-  background: var(--spark-primary);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--spark-primary) 40%, transparent);
-}
-
-.section-nav-item.active .section-nav-index-num {
-  color: var(--spark-text-inverse, #090b10);
-  font-weight: 800;
-}
-
-.section-nav-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-  flex: 1;
-}
-
-.section-nav-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--spark-fs-xs, 12px);
-  font-weight: 650;
-  color: var(--spark-text);
-}
-
-.section-nav-item.active .section-nav-title {
-  font-weight: 750;
-}
-
-.section-nav-meta {
-  display: flex;
-  align-items: center;
-}
-
-.section-nav-tag {
-  display: inline-block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--spark-text-muted) 12%, transparent);
-  color: var(--spark-text-muted);
-  font-size: var(--spark-fs-3xs, 10px);
-  font-weight: 500;
-}
-
-.section-nav-item.active .section-nav-tag {
-  background: color-mix(in srgb, var(--spark-primary) 18%, transparent);
-  color: var(--spark-text);
-}
-
-/* ==========================================================================
-   极简 1px 拖拽分割线 (Slim Resizer Divider)
-   ========================================================================== */
+.section-rail-header{font-size:14px;color:var(--spark-text-muted);padding:18px 16px 8px}
+.section-rail-list{padding:0 9px 18px}
+.section-nav-item{display:flex;position:relative;align-items:baseline;text-align:left;width:100%;gap:14px;padding:13px 11px;border-bottom:1px solid var(--spark-border);color:var(--ink)}
+.section-nav-index-num{font:italic 17px Georgia;color:var(--spark-primary)}
+.section-nav-copy{min-width:0;display:grid;gap:3px}
+.section-nav-title{font-size:16px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.section-nav-meta{font-size:13px;color:var(--spark-text-muted)}
+.section-nav-item:is(:hover,.active){background:linear-gradient(110deg,var(--soft),transparent);color:var(--spark-primary)}
+.section-nav-item.active:after{content:'';position:absolute;bottom:-1px;height:3px;width:85%;background:currentColor;clip-path:polygon(0 70%,45% 10%,100% 50%,16% 88%);animation:paper-draw .4s var(--ease-paper)}
 .workbench-resizer {
   position: relative;
   width: 1px;
@@ -1174,23 +1017,23 @@ function removeSection() {
   background: color-mix(in srgb, var(--spark-danger, #ff5555) 15%, transparent);
 }
 
-.property-card-body :deep(.n-input) {
+.property-card-body :deep(.ui-input) {
   border: 1px solid var(--spark-border) !important;
   border-radius: 6px !important;
   background: var(--spark-bg) !important;
   transition: all 0.18s ease;
 }
 
-.property-card-body :deep(.n-input:hover) {
+.property-card-body :deep(.ui-input:hover) {
   border-color: var(--spark-border-hover) !important;
 }
 
-.property-card-body :deep(.n-input.n-input--focus) {
+.property-card-body :deep(.ui-input.ui-input--focus) {
   border-color: var(--spark-primary) !important;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--spark-primary) 20%, transparent) !important;
 }
 
-.property-card-body :deep(.n-input__textarea-el) {
+.property-card-body :deep(.ui-input__textarea-el) {
   font-size: var(--spark-fs-xs, 12px);
   line-height: 1.6;
 }
@@ -1199,18 +1042,18 @@ function removeSection() {
   padding: 2px;
 }
 
-.section-prose-input :deep(.n-input) {
+.section-prose-input :deep(.ui-input) {
   border: 1px solid var(--spark-border) !important;
   border-radius: 8px !important;
   background: var(--spark-panel-bg) !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
-.section-prose-input :deep(.n-input:hover) {
+.section-prose-input :deep(.ui-input:hover) {
   border-color: var(--spark-border-hover) !important;
 }
 
-.section-prose-input :deep(.n-input.n-input--focus) {
+.section-prose-input :deep(.ui-input.ui-input--focus) {
   border-color: var(--spark-primary) !important;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--spark-primary) 20%, transparent) !important;
 }
@@ -1224,12 +1067,12 @@ function removeSection() {
   background: color-mix(in srgb, var(--spark-panel-bg), var(--spark-bg) 20%);
 }
 
-.raw-source-collapse :deep(.n-collapse-item__header) {
+.raw-source-collapse :deep(.ui-collapse-item__header) {
   min-height: 38px;
   padding: 0 !important;
 }
 
-.raw-source-collapse :deep(.n-collapse-item__content-inner) {
+.raw-source-collapse :deep(.ui-collapse-item__content-inner) {
   padding: 0 0 12px !important;
 }
 
@@ -1251,7 +1094,7 @@ function removeSection() {
   opacity: 0.7;
 }
 
-.raw-markdown-input :deep(.n-input__textarea-el) {
+.raw-markdown-input :deep(.ui-input__textarea-el) {
   font-family: var(--spark-mono, monospace);
   font-size: var(--spark-fs-xs, 12px);
   line-height: 1.6;
@@ -1292,4 +1135,12 @@ function removeSection() {
     grid-template-columns: 1fr;
   }
 }
+
+.workbench-toolbar{background:var(--paper);padding-inline:12px;border-block:1px solid var(--spark-border)}
+.section-editor-scroll,.section-editor-header,.section-editor{background:var(--paper)}
+.section-editor-header{padding:20px 5% 16px}
+.section-editor-scroll{padding:16px 5%}
+.section-title-hero-input{font-size:26px;font-weight:400}
+.section-header-actions-capsule,.action-capsule-btn,.property-card{box-shadow:none;background:transparent}
+.section-prose-input :deep(textarea){font-size:18px;line-height:2}
 </style>

@@ -10,7 +10,7 @@ const SparkLoaderAnimationStub = defineComponent({
 });
 
 const NButtonStub = defineComponent({
-  name: 'NButton',
+  name: 'UiButton',
   emits: ['click'],
   template: '<button class="cancel-probe" @click="$emit(\'click\')"><slot /></button>',
 });
@@ -23,7 +23,7 @@ describe('全局加载遮罩目标过滤', () => {
         plugins: [i18n],
         stubs: {
           SparkLoaderAnimation: SparkLoaderAnimationStub,
-          NButton: NButtonStub,
+          UiButton: NButtonStub,
         },
       },
     });

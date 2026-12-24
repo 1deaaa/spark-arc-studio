@@ -1,6 +1,6 @@
 
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
-import { useMessage, useDialog } from 'naive-ui';
+import { useMessage, useDialog } from '@/components/controls';
 import {
     generateOutline,
     getOutline,

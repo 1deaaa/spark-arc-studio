@@ -1,15 +1,15 @@
 
 <template>
-  <n-card class="mcp-card" size="small">
+  <ui-card class="mcp-card" size="small">
     <template #header>
       <div class="card-header" @click="toggleFold">
-        <n-icon size="18" :component="Activity" color="#63e2b7" />
+        <ui-icon size="18" :component="Activity" color="#63e2b7" />
         <span class="title">{{ t('components.mcpConnectCard.title') }}</span>
         <div class="header-controls">
            <SparkTag :type="hasKey ? 'success' : 'default'" size="small">
              {{ hasKey ? t('components.mcpConnectCard.running') : t('components.mcpConnectCard.notConfigured') }}
            </SparkTag>
-           <n-icon size="20" :component="ChevronDown" class="fold-icon" :class="{ folded: isFolded }" />
+           <ui-icon size="20" :component="ChevronDown" class="fold-icon" :class="{ folded: isFolded }" />
         </div>
       </div>
     </template>
@@ -23,64 +23,64 @@
             <!-- API Key 区域 -->
             <div class="key-section">
                 <div class="section-label">{{ t('components.mcpConnectCard.yourApiKey') }}</div>
-                <n-input-group class="key-input-group">
-                    <n-input 
+                <ui-input-group class="key-input-group">
+                    <ui-input
                         :value="displayKey" 
                         readonly 
                         :placeholder="t('components.mcpConnectCard.noKeyGenerated')"
                         :style="{ fontFamily: 'var(--spark-mono)' }"
                     />
-                    <n-button type="primary" secondary @click="copyKey" :disabled="!hasKey">
-                        <template #icon><n-icon :component="Copy" /></template>
-                    </n-button>
-                    <n-popconfirm @positive-click="resetKey">
+                    <ui-button type="primary" secondary @click="copyKey" :disabled="!hasKey">
+                        <template #icon><ui-icon :component="Copy" /></template>
+                    </ui-button>
+                    <ui-popconfirm @positive-click="resetKey">
                         <template #trigger>
-                            <n-button type="error" secondary>
-                                <template #icon><n-icon :component="RefreshCw" /></template>
-                            </n-button>
+                            <ui-button type="error" secondary>
+                                <template #icon><ui-icon :component="RefreshCw" /></template>
+                            </ui-button>
                         </template>
                         {{ t('components.mcpConnectCard.confirmResetKey') }}
-                    </n-popconfirm>
-                </n-input-group>
+                    </ui-popconfirm>
+                </ui-input-group>
             </div>
 
             <!-- 配置指南 -->
             <div class="guide-section">
-                <n-tabs type="segment" v-model:value="activeTab" size="small" class="config-tabs spark-segment-tabs">
-                    <n-tab-pane name="json" :tab="t('components.mcpConnectCard.jsonConfig')">
+                <ui-tabs type="segment" v-model:value="activeTab" size="small" class="config-tabs spark-segment-tabs">
+                    <ui-tab-pane name="json" :tab="t('components.mcpConnectCard.jsonConfig')">
                         <div class="code-wrapper">
-                            <n-code :code="claudeConfigJson" language="json" word-wrap />
-                            <n-button size="tiny" secondary class="copy-btn" @click="copyText(claudeConfigJson)">
-                                <template #icon><n-icon :component="Copy" /></template>
+                            <ui-code :code="claudeConfigJson" language="json" word-wrap />
+                            <ui-button size="tiny" secondary class="copy-btn" @click="copyText(claudeConfigJson)">
+                                <template #icon><ui-icon :component="Copy" /></template>
                                 {{ t('components.mcpConnectCard.copy') }}
-                            </n-button>
+                            </ui-button>
                         </div>
-                    </n-tab-pane>
-                    <n-tab-pane name="cursor" :tab="t('components.mcpConnectCard.textConfig')">
+                    </ui-tab-pane>
+                    <ui-tab-pane name="cursor" :tab="t('components.mcpConnectCard.textConfig')">
                          <div class="info-block">
-                            <n-descriptions label-placement="left" size="small" :column="1" :label-style="{ width: '50px' }">
-                                <n-descriptions-item :label="t('components.mcpConnectCard.typeLabel')">
+                            <ui-descriptions label-placement="left" size="small" :column="1" :label-style="{ width: '50px' }">
+                                <ui-descriptions-item :label="t('components.mcpConnectCard.typeLabel')">
                                     {{ t('components.mcpConnectCard.streamableHttp') }}
-                                </n-descriptions-item>
-                                <n-descriptions-item :label="t('components.mcpConnectCard.unifiedUrlLabel')">
-                                    <n-input-group style="width: 100%">
-                                        <n-input :value="mcpUnifiedUrl" readonly size="small" class="mcp-config-input" />
-                                        <n-button size="small" @click="copyText(mcpUnifiedUrl)">
-                                            <template #icon><n-icon :component="Copy" /></template>
-                                        </n-button>
-                                    </n-input-group>
-                                </n-descriptions-item>
-                                <n-descriptions-item :label="t('components.mcpConnectCard.legacyControlUrlLabel')">
-                                    <n-input-group style="width: 100%">
-                                        <n-input :value="mcpLegacyControlUrl" readonly size="small" class="mcp-config-input" />
-                                        <n-button size="small" @click="copyText(mcpLegacyControlUrl)">
-                                            <template #icon><n-icon :component="Copy" /></template>
-                                        </n-button>
-                                    </n-input-group>
-                                </n-descriptions-item>
-                                <n-descriptions-item :label="t('components.mcpConnectCard.headersLabel')">
-                                    <n-input-group style="width: 100%">
-                                        <n-input
+                                </ui-descriptions-item>
+                                <ui-descriptions-item :label="t('components.mcpConnectCard.unifiedUrlLabel')">
+                                    <ui-input-group style="width: 100%">
+                                        <ui-input :value="mcpUnifiedUrl" readonly size="small" class="mcp-config-input" />
+                                        <ui-button size="small" @click="copyText(mcpUnifiedUrl)">
+                                            <template #icon><ui-icon :component="Copy" /></template>
+                                        </ui-button>
+                                    </ui-input-group>
+                                </ui-descriptions-item>
+                                <ui-descriptions-item :label="t('components.mcpConnectCard.legacyControlUrlLabel')">
+                                    <ui-input-group style="width: 100%">
+                                        <ui-input :value="mcpLegacyControlUrl" readonly size="small" class="mcp-config-input" />
+                                        <ui-button size="small" @click="copyText(mcpLegacyControlUrl)">
+                                            <template #icon><ui-icon :component="Copy" /></template>
+                                        </ui-button>
+                                    </ui-input-group>
+                                </ui-descriptions-item>
+                                <ui-descriptions-item :label="t('components.mcpConnectCard.headersLabel')">
+                                    <ui-input-group style="width: 100%">
+                                        <ui-input
                                             type="textarea"
                                             :autosize="{ minRows: 3, maxRows: 5 }"
                                             :value="mcpHeaderText"
@@ -88,32 +88,32 @@
                                             size="small"
                                             class="mcp-config-input"
                                         />
-                                        <n-button size="small" style="height: auto" @click="copyText(mcpHeaderText)">
-                                            <template #icon><n-icon :component="Copy" /></template>
-                                        </n-button>
-                                    </n-input-group>
-                                </n-descriptions-item>
-                            </n-descriptions>
+                                        <ui-button size="small" style="height: auto" @click="copyText(mcpHeaderText)">
+                                            <template #icon><ui-icon :component="Copy" /></template>
+                                        </ui-button>
+                                    </ui-input-group>
+                                </ui-descriptions-item>
+                            </ui-descriptions>
                             <SparkAlert type="warning" style="margin-top: 8px;">
                                 {{ t('components.mcpConnectCard.cursorWarning') }}
                             </SparkAlert>
                         </div>
-                    </n-tab-pane>
-                </n-tabs>
+                    </ui-tab-pane>
+                </ui-tabs>
             </div>
         </div>
     </SparkCollapseTransition>
-  </n-card>
+  </ui-card>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
-    NCard, NIcon, NInput, NInputGroup, 
-    NButton, NPopconfirm, NTabs, NTabPane, NCode, NDescriptions, NDescriptionsItem,
+    UiCard, UiIcon, UiInput, UiInputGroup,
+    UiButton, UiPopconfirm, UiTabs, UiTabPane, UiCode, UiDescriptions, UiDescriptionsItem,
     useMessage
-} from 'naive-ui';
+} from '@/components/controls';
 import SparkCollapseTransition from '../share/SparkCollapseTransition.vue';
 import SparkTag from '../share/SparkTag.vue';
 import SparkAlert from '../share/SparkAlert.vue';
@@ -326,11 +326,11 @@ onMounted(() => {
         margin-bottom: 14px;
     }
 
-    .key-input-group :deep(.n-input) {
+    .key-input-group :deep(.ui-input) {
         min-width: 0;
     }
 
-    .key-input-group :deep(.n-button) {
+    .key-input-group :deep(.ui-button) {
         width: 40px;
         padding: 0;
         flex: 0 0 40px;
@@ -353,7 +353,7 @@ onMounted(() => {
         margin-left: 8px;
     }
 
-    .info-block :deep(.n-descriptions-table-wrapper) {
+    .info-block :deep(.ui-descriptions-table-wrapper) {
         overflow: visible;
     }
 }

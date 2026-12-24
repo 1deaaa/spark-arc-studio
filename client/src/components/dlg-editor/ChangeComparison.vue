@@ -7,12 +7,12 @@
         <textarea readonly rows="10" :aria-label="label(column)" :value="comparison[column]" />
       </div>
     </div>
-    <n-button size="small" @click="saveCopy">{{ t('reviewDesk.copyCandidate') }}</n-button>
+    <ui-button size="small" @click="saveCopy">{{ t('reviewDesk.copyCandidate') }}</ui-button>
   </section>
 </template>
 
 <script setup lang="ts">
-import { NButton } from 'naive-ui';
+import { UiButton } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import type { Comparison } from '@/services/changes';
 import { downloadBlob } from '@/utils/downloadBlob';

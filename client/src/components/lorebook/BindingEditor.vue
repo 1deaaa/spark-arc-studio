@@ -1,25 +1,25 @@
 <template>
   <div class="binding-editor-container">
-    <n-space vertical :size="16">
+    <ui-space vertical :size="16">
       <!-- 行为函数绑定 -->
-      <n-card 
+      <ui-card
         :segmented="{ content: true }"
         :bordered="false"
         size="small"
       >
         <template #header>
-          <n-space align="center" :size="4">
+          <ui-space align="center" :size="4">
             <span>行为函数绑定 (Unity)</span>
-            <n-tooltip trigger="hover" placement="right">
+            <ui-tooltip trigger="hover" placement="right">
               <template #trigger>
-                <n-icon :component="Info" size="16" style="cursor: pointer; opacity: 0.6; display: flex;" />
+                <ui-icon :component="Info" size="16" style="cursor: pointer; opacity: 0.6; display: flex;" />
               </template>
               配置对话中的 act 行为节点与 Unity C# 函数的映射关系
-            </n-tooltip>
-          </n-space>
+            </ui-tooltip>
+          </ui-space>
         </template>
         <template #header-extra>
-          <n-space align="center" :size="8">
+          <ui-space align="center" :size="8">
             <input
               ref="manifestInputRef"
               type="file"
@@ -27,218 +27,218 @@
               style="display: none"
               @change="importActionManifest"
             />
-            <n-tooltip trigger="hover" placement="top" style="max-width: 320px">
+            <ui-tooltip trigger="hover" placement="top" style="max-width: 320px">
               <template #trigger>
-                <n-icon :component="Info" size="16" style="cursor: pointer; opacity: 0.6; display: flex;" />
+                <ui-icon :component="Info" size="16" style="cursor: pointer; opacity: 0.6; display: flex;" />
               </template>
               导入由 Unity 编辑器导出的行为清单 JSON 文件（在 Unity 菜单中执行 SparkArc -> Actions -> Export Action Manifest 导出）。这能够将 C# 代码中带有 [SparkArcAction] 标记的 Handler 方法自动同步到此处，省去手动创建映射的步骤。
-            </n-tooltip>
-            <n-button size="small" secondary strong @click="openManifestPicker">
+            </ui-tooltip>
+            <ui-button size="small" secondary strong @click="openManifestPicker">
               <template #icon>
-                <n-icon :component="Upload" />
+                <ui-icon :component="Upload" />
               </template>
               {{ t('components.bindingEditor.importUnityManifest') }}
-            </n-button>
-            <n-icon :component="Code" size="20" />
-          </n-space>
+            </ui-button>
+            <ui-icon :component="Code" size="20" />
+          </ui-space>
         </template>
 
-        <n-space vertical :size="12">
+        <ui-space vertical :size="12">
           <!-- 添加行为绑定 -->
-          <n-collapse>
-            <n-collapse-item title="添加新的行为函数" name="add-act">
-              <n-form label-placement="left" label-width="100">
-                <n-form-item label="行为名称">
-                  <n-input 
+          <ui-collapse>
+            <ui-collapse-item title="添加新的行为函数" name="add-act">
+              <ui-form label-placement="left" label-width="100">
+                <ui-form-item label="行为名称">
+                  <ui-input
                     v-model:value="newActName" 
                     placeholder="例如: bgm (播放背景音乐)"
                     clearable
                   />
-                </n-form-item>
-                <n-form-item label="Unity函数名">
-                  <n-input 
+                </ui-form-item>
+                <ui-form-item label="Unity函数名">
+                  <ui-input
                     v-model:value="newActFuncName" 
                     placeholder="例如: PlayBGM (C# 方法名)"
                     clearable
                   />
-                </n-form-item>
-                <n-form-item label="函数类型">
-                  <n-input 
+                </ui-form-item>
+                <ui-form-item label="函数类型">
+                  <ui-input
                     v-model:value="newActType" 
                     placeholder="例如: audio (可选，用于分类)"
                     clearable
                   />
-                </n-form-item>
-                <n-form-item label="描述">
-                  <n-input 
+                </ui-form-item>
+                <ui-form-item label="描述">
+                  <ui-input
                     v-model:value="newActDescription" 
                     type="textarea"
                     :autosize="{ minRows: 2, maxRows: 4 }"
                     placeholder="例如: 播放指定的背景音乐，第一个参数是音乐名称，第二个参数是音量(0-1)"
                   />
-                </n-form-item>
-                <n-form-item label="参数示例">
-                  <n-input 
+                </ui-form-item>
+                <ui-form-item label="参数示例">
+                  <ui-input
                     v-model:value="newActArgsStr" 
                     type="textarea"
                     :autosize="{ minRows: 3, maxRows: 6 }"
                     :placeholder='`{\n  "bgm_name": ["battle_theme", "town_theme", "boss_theme"],\n  "volume": 0.8,\n  "fade_duration": 2.0\n}`'
                   />
-                </n-form-item>
-                <n-button type="primary" @click="addActionBinding" block strong>
+                </ui-form-item>
+                <ui-button type="primary" @click="addActionBinding" block strong>
                   <template #icon>
-                    <n-icon :component="Plus" />
+                    <ui-icon :component="Plus" />
                   </template>
                   添加行为函数
-                </n-button>
-              </n-form>
-            </n-collapse-item>
-          </n-collapse>
+                </ui-button>
+              </ui-form>
+            </ui-collapse-item>
+          </ui-collapse>
 
           <!-- 行为绑定列表 -->
-          <n-collapse>
-            <n-collapse-item 
+          <ui-collapse>
+            <ui-collapse-item
               v-for="act in actionBindings" 
               :key="act.id" 
               :title="`${act.act_name} → ${act.func_name}`"
               :name="String(act.id)"
             >
-              <n-form label-placement="left" label-width="100" size="small">
-                <n-form-item label="行为名称">
-                  <n-input v-model:value="act.act_name" @blur="updateActionBinding(act)" />
-                </n-form-item>
-                <n-form-item label="Unity函数">
-                  <n-input v-model:value="act.func_name" @blur="updateActionBinding(act)" />
-                </n-form-item>
-                <n-form-item label="类型">
-                  <n-input v-model:value="act.act_type" @blur="updateActionBinding(act)" />
-                </n-form-item>
-                <n-form-item label="Handler">
-                  <n-input v-model:value="act.handler_type" @blur="updateActionBinding(act)" />
-                </n-form-item>
-                <n-form-item label="描述">
-                  <n-input 
+              <ui-form label-placement="left" label-width="100" size="small">
+                <ui-form-item label="行为名称">
+                  <ui-input v-model:value="act.act_name" @blur="updateActionBinding(act)" />
+                </ui-form-item>
+                <ui-form-item label="Unity函数">
+                  <ui-input v-model:value="act.func_name" @blur="updateActionBinding(act)" />
+                </ui-form-item>
+                <ui-form-item label="类型">
+                  <ui-input v-model:value="act.act_type" @blur="updateActionBinding(act)" />
+                </ui-form-item>
+                <ui-form-item label="Handler">
+                  <ui-input v-model:value="act.handler_type" @blur="updateActionBinding(act)" />
+                </ui-form-item>
+                <ui-form-item label="描述">
+                  <ui-input
                     v-model:value="act.act_description" 
                     type="textarea"
                     :autosize="{ minRows: 2, maxRows: 4 }"
                     @blur="updateActionBinding(act)"
                   />
-                </n-form-item>
-                <n-form-item label="参数示例">
-                  <n-input 
+                </ui-form-item>
+                <ui-form-item label="参数示例">
+                  <ui-input
                     v-model:value="act.act_args_str" 
                     type="textarea"
                     :autosize="{ minRows: 3, maxRows: 6 }"
                     @blur="updateActionBindingArgs(act)"
                   />
-                </n-form-item>
-                <n-button 
+                </ui-form-item>
+                <ui-button
                   type="error" 
                   @click="deleteActionBinding(act.id)" 
                   block
                 >
                   <template #icon>
-                    <n-icon :component="Trash" />
+                    <ui-icon :component="Trash" />
                   </template>
                   删除此行为函数
-                </n-button>
-              </n-form>
-            </n-collapse-item>
-          </n-collapse>
+                </ui-button>
+              </ui-form>
+            </ui-collapse-item>
+          </ui-collapse>
 
-          <n-empty v-if="actionBindings.length === 0" description="暂无行为函数绑定" />
-        </n-space>
-      </n-card>
+          <ui-empty v-if="actionBindings.length === 0" description="暂无行为函数绑定" />
+        </ui-space>
+      </ui-card>
 
       <!-- 全局注册表 -->
-      <n-card 
+      <ui-card
         :segmented="{ content: true }"
         :bordered="false"
         size="small"
       >
         <template #header>
-          <n-space align="center" :size="4">
+          <ui-space align="center" :size="4">
             <span>全局注册表 (Unity)</span>
-            <n-tooltip trigger="hover" placement="right">
+            <ui-tooltip trigger="hover" placement="right">
               <template #trigger>
-                <n-icon :component="Info" size="16" style="cursor: pointer; opacity: 0.6; display: flex;" />
+                <ui-icon :component="Info" size="16" style="cursor: pointer; opacity: 0.6; display: flex;" />
               </template>
               注册全局变量和枚举列表，可在对话中用 {"{name}"} 占位符引用
-            </n-tooltip>
-          </n-space>
+            </ui-tooltip>
+          </ui-space>
         </template>
         <template #header-extra>
-          <n-icon :component="List" size="20" />
+          <ui-icon :component="List" size="20" />
         </template>
 
-        <n-space vertical :size="12">
+        <ui-space vertical :size="12">
           <!-- 添加注册项 -->
-          <n-collapse>
-            <n-collapse-item title="添加新的注册项" name="add-reg">
-              <n-form label-placement="left" label-width="100">
-                <n-form-item label="变量名">
-                  <n-input 
+          <ui-collapse>
+            <ui-collapse-item title="添加新的注册项" name="add-reg">
+              <ui-form label-placement="left" label-width="100">
+                <ui-form-item label="变量名">
+                  <ui-input
                     v-model:value="newRegName" 
                     placeholder="例如: player_name (对话中用 {player_name} 引用)"
                     clearable
                   />
-                </n-form-item>
-                <n-form-item label="值 (JSON)">
-                  <n-input 
+                </ui-form-item>
+                <ui-form-item label="值 (JSON)">
+                  <ui-input
                     v-model:value="newRegValueStr" 
                     type="textarea"
                     :autosize="{ minRows: 3, maxRows: 8 }"
                     :placeholder='`[\n  "沃森区",\n  "太平洲",\n  "狗镇"\n]`'
                   />
-                </n-form-item>
-                <n-button type="primary" @click="addRegistry" block strong>
+                </ui-form-item>
+                <ui-button type="primary" @click="addRegistry" block strong>
                   <template #icon>
-                    <n-icon :component="Plus" />
+                    <ui-icon :component="Plus" />
                   </template>
                   添加注册项
-                </n-button>
-              </n-form>
-            </n-collapse-item>
-          </n-collapse>
+                </ui-button>
+              </ui-form>
+            </ui-collapse-item>
+          </ui-collapse>
 
           <!-- 注册表列表 -->
-          <n-collapse>
-            <n-collapse-item 
+          <ui-collapse>
+            <ui-collapse-item
               v-for="reg in registries" 
               :key="reg.id" 
               :title="`{${reg.name}}`"
               :name="String(reg.id)"
             >
-              <n-form label-placement="left" label-width="100" size="small">
-                <n-form-item label="变量名">
-                  <n-input v-model:value="reg.name" @blur="updateRegistry(reg)" />
-                </n-form-item>
-                <n-form-item label="值 (JSON)">
-                  <n-input 
+              <ui-form label-placement="left" label-width="100" size="small">
+                <ui-form-item label="变量名">
+                  <ui-input v-model:value="reg.name" @blur="updateRegistry(reg)" />
+                </ui-form-item>
+                <ui-form-item label="值 (JSON)">
+                  <ui-input
                     v-model:value="reg.value_str" 
                     type="textarea"
                     :autosize="{ minRows: 3, maxRows: 8 }"
                     @blur="updateRegistryValue(reg)"
                   />
-                </n-form-item>
-                <n-button 
+                </ui-form-item>
+                <ui-button
                   type="error" 
                   @click="deleteRegistry(reg.id)" 
                   block
                 >
                   <template #icon>
-                    <n-icon :component="Trash" />
+                    <ui-icon :component="Trash" />
                   </template>
                   删除此注册项
-                </n-button>
-              </n-form>
-            </n-collapse-item>
-          </n-collapse>
+                </ui-button>
+              </ui-form>
+            </ui-collapse-item>
+          </ui-collapse>
 
-          <n-empty v-if="registries.length === 0" description="暂无注册项" />
-        </n-space>
-      </n-card>
-    </n-space>
+          <ui-empty v-if="registries.length === 0" description="暂无注册项" />
+        </ui-space>
+      </ui-card>
+    </ui-space>
   </div>
 </template>
 
@@ -247,9 +247,9 @@ import { ref, onMounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import {
-  NCard, NSpace, NInput, NButton, NIcon,
-  NCollapse, NCollapseItem, NForm, NFormItem, NEmpty, NTooltip
-} from 'naive-ui';
+  UiCard, UiSpace, UiInput, UiButton, UiIcon,
+  UiCollapse, UiCollapseItem, UiForm, UiFormItem, UiEmpty, UiTooltip
+} from '@/components/controls';
 import SparkAlert from '@/components/share/SparkAlert.vue';
 import { Code, List, Plus, Trash, Upload, Info } from '@lucide/vue';
 import { useProjectStore } from '@/components/stores/projectStore';

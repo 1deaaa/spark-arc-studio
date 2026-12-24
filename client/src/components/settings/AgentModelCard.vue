@@ -1,16 +1,16 @@
 <template>
-  <n-card class="agent-model-card" size="small">
+  <ui-card class="agent-model-card" size="small">
     <template #header>
       <div class="card-header">
-        <n-icon :component="Rocket" size="18" />
+        <ui-icon :component="Rocket" size="18" />
         <span>{{ t('components.agentModelCard.title') }}</span>
       </div>
     </template>
     <template #header-extra>
-      <n-space align="center" :size="4">
-        <n-tooltip trigger="hover">
+      <ui-space align="center" :size="4">
+        <ui-tooltip trigger="hover">
           <template #trigger>
-            <n-button
+            <ui-button
               text
               size="tiny"
               circle
@@ -19,29 +19,29 @@
               :disabled="!selectedAgentKey"
               @click="openPromptModal"
             >
-              <template #icon><n-icon :component="FilePenLine" /></template>
-            </n-button>
+              <template #icon><ui-icon :component="FilePenLine" /></template>
+            </ui-button>
           </template>
           {{ t('components.agentModelCard.promptPreferences') }}
-        </n-tooltip>
-        <n-button text size="tiny" @click="loadData" :loading="loading">
-          <template #icon><n-icon :component="RefreshCw" /></template>
-        </n-button>
-      </n-space>
+        </ui-tooltip>
+        <ui-button text size="tiny" @click="loadData" :loading="loading">
+          <template #icon><ui-icon :component="RefreshCw" /></template>
+        </ui-button>
+      </ui-space>
     </template>
 
-    <n-spin :show="loading">
+    <ui-spin :show="loading">
       <div v-if="error" class="error-msg">{{ error }}</div>
 
       <!-- Agent 选择器 -->
-      <n-form-item :label="t('components.agentModelCard.selectAgent')" label-placement="top" size="small">
-        <n-select
+      <ui-form-item :label="t('components.agentModelCard.selectAgent')" label-placement="top" size="small">
+        <ui-select
           v-model:value="selectedAgentKey"
           :options="agentOptions"
           :placeholder="t('components.agentModelCard.selectAgentPlaceholder')"
           filterable
         />
-      </n-form-item>
+      </ui-form-item>
 
       <!-- 配置内容 -->
       <div v-if="selectedAgentKey" class="config-content">
@@ -54,7 +54,7 @@
           </div>
         </div>
 
-        <n-tabs
+        <ui-tabs
           type="segment"
           :animated="false"
           v-model:value="bindingMode"
@@ -63,29 +63,29 @@
           class="spark-segment-tabs"
         >
           <!-- 绑定到用途 -->
-          <n-tab-pane name="usage" :tab="t('components.agentModelCard.bindUsage')">
+          <ui-tab-pane name="usage" :tab="t('components.agentModelCard.bindUsage')">
             <div class="tab-content">
-              <n-form-item :label="t('components.agentModelCard.selectUsage')" label-placement="top" size="small">
-                <n-select
+              <ui-form-item :label="t('components.agentModelCard.selectUsage')" label-placement="top" size="small">
+                <ui-select
                   :value="boundUsage"
                   @update:value="updateUsageBinding"
                   :options="usageOptions"
                   :disabled="updating"
                   :placeholder="t('components.agentModelCard.selectUsagePlaceholder')"
                 />
-              </n-form-item>
+              </ui-form-item>
               <div v-if="boundUsage" class="binding-info">
-                <n-icon :component="Link" size="14" />
+                <ui-icon :component="Link" size="14" />
                 <span>{{ t('components.agentModelCard.currentlyPointsTo') }}: {{ getUsageModelName(boundUsage) }}</span>
               </div>
             </div>
-          </n-tab-pane>
+          </ui-tab-pane>
 
           <!-- 指定模型 -->
-          <n-tab-pane name="direct" :tab="t('components.agentModelCard.specifyModel')">
+          <ui-tab-pane name="direct" :tab="t('components.agentModelCard.specifyModel')">
             <div class="tab-content">
-              <n-form-item :label="t('components.agentModelCard.selectPlatform')" label-placement="top" size="small">
-                <n-select
+              <ui-form-item :label="t('components.agentModelCard.selectPlatform')" label-placement="top" size="small">
+                <ui-select
                   :value="directPlatformId"
                   @update:value="handlePlatformChange"
                   :options="platformOptions"
@@ -93,9 +93,9 @@
                   :placeholder="t('components.agentModelCard.selectPlatformPlaceholder')"
                   filterable
                 />
-              </n-form-item>
-              <n-form-item :label="t('components.agentModelCard.selectModel')" label-placement="top" size="small">
-                <n-select
+              </ui-form-item>
+              <ui-form-item :label="t('components.agentModelCard.selectModel')" label-placement="top" size="small">
+                <ui-select
                   :value="directModelId"
                   @update:value="updateDirectModel"
                   :options="directModelOptions"
@@ -103,20 +103,20 @@
                   :placeholder="t('components.agentModelCard.selectModelPlaceholder')"
                   filterable
                 />
-              </n-form-item>
+              </ui-form-item>
               <div class="hint-box">
                 {{ t('components.agentModelCard.directModelHint') }}
               </div>
             </div>
-          </n-tab-pane>
+          </ui-tab-pane>
 
-        </n-tabs>
+        </ui-tabs>
       </div>
 
       <div v-else class="empty-state">
         {{ t('components.agentModelCard.pleaseSelectAgent') }}
       </div>
-    </n-spin>
+    </ui-spin>
 
     <AgentPromptPreferenceModal
       v-model:show="promptModalVisible"
@@ -124,13 +124,13 @@
       :agent-name="currentAgentName"
       @changed="handlePromptPreferenceChanged"
     />
-  </n-card>
+  </ui-card>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NCard, NButton, NIcon, NSelect, NFormItem, NTabs, NTabPane, NSpin, NSpace, NTooltip } from 'naive-ui';
+import { UiCard, UiButton, UiIcon, UiSelect, UiFormItem, UiTabs, UiTabPane, UiSpin, UiSpace, UiTooltip } from '@/components/controls';
 import { FilePenLine, Link, RefreshCw, Rocket } from '@lucide/vue';
 import { fetchAgentUsageBindings, getDefaultAgentUsageKey, saveAgentBinding } from '../../services/agentUsage';
 import {

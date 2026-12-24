@@ -1,5 +1,5 @@
 import { ref, watch, onBeforeUnmount, type ComputedRef } from 'vue';
-import { useDialog, useMessage } from 'naive-ui';
+import { useDialog, useMessage } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { fetchWithAuth } from '@/services/api';
 

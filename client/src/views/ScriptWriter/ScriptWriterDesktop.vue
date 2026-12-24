@@ -3,7 +3,7 @@
     <HeaderToolbar
       :username="username"
       @open-settings="openSettings"
-      @logout="onLogout"
+      @logout="onLogout" @guide="trigger('desktop-workspace')"
       @open-version-manager="openVersionManager"
     />
 
@@ -29,16 +29,16 @@
                     <ChangeReview :project="projectStore.currentProject || ''" />
                     <ManuscriptImport v-if="isNovelWorkspace" :project="projectStore.currentProject || ''" />
                     <NovelExport v-if="isNovelWorkspace" :project="projectStore.currentProject" />
-                    <n-tooltip trigger="hover">
+                    <ui-tooltip trigger="hover">
                       <template #trigger>
-                        <n-button quaternary circle size="tiny" class="sidebar-collapse-btn" @click="toggleSidebar">
+                        <ui-button quaternary circle size="tiny" class="sidebar-collapse-btn" @click="toggleSidebar">
                           <template #icon>
-                            <n-icon :size="14"><PanelLeftClose /></n-icon>
+                            <ui-icon :size="14"><PanelLeftClose /></ui-icon>
                           </template>
-                        </n-button>
+                        </ui-button>
                       </template>
                       {{ t('views.scriptWriter.desktop.collapseSidebar') }}
-                    </n-tooltip>
+                    </ui-tooltip>
                   </div>
                   <FileTree :key="workspaceMode" />
                 </div>
@@ -49,22 +49,22 @@
 
             <div class="panel center-panel" style="position: relative;">
               <div class="center-panel-header">
-                <n-tooltip v-if="!sidebarVisible" trigger="hover">
+                <ui-tooltip v-if="!sidebarVisible" trigger="hover">
                   <template #trigger>
-                    <n-button quaternary circle size="small" class="sidebar-expand-btn" @click="toggleSidebar">
+                    <ui-button quaternary circle size="small" class="sidebar-expand-btn" @click="toggleSidebar">
                       <template #icon>
-                        <n-icon :size="16"><PanelLeftOpen /></n-icon>
+                        <ui-icon :size="16"><PanelLeftOpen /></ui-icon>
                       </template>
-                    </n-button>
+                    </ui-button>
                   </template>
                   {{ t('views.scriptWriter.desktop.expandSidebar') }}
-                </n-tooltip>
+                </ui-tooltip>
                 <h2 v-if="settingsVisible">{{ t('views.scriptWriter.desktop.settingEditor') }}</h2>
                 <h2 v-else-if="!isNovelWorkspace">{{ t('views.scriptWriter.desktop.dialogueTree') }}</h2>
                 <h2 v-else>{{ t('views.scriptWriter.desktop.modeNovel') }}</h2>
                 <OnboardingHelpButton v-if="!settingsVisible" scene-id="page-production" />
                 <StorySaveStatus v-if="!settingsVisible" />
-                <n-tooltip trigger="hover">
+                <ui-tooltip trigger="hover">
                   <template #trigger>
                     <button
                       class="memory-toggle-button"
@@ -79,7 +79,7 @@
                     </button>
                   </template>
                   {{ t('components.storyMemoryPanel.toggleHint') }}
-                </n-tooltip>
+                </ui-tooltip>
               </div>
 
               <Transition name="workspace-mode" mode="out-in">
@@ -192,7 +192,7 @@
                               @click="switchDockTab('scriptwriter')"
                               :title="t('views.scriptWriter.desktop.aiAssistant')"
                             >
-                              <n-icon :component="Feather" :size="13" />
+                              <ui-icon :component="Feather" :size="13" />
                               <span>{{ t('views.scriptWriter.desktop.aiAssistant') }}</span>
                               <span
                                 v-if="chat.sending || chat.toolCalling"
@@ -206,36 +206,36 @@
                               @click="switchDockTab('toolbox')"
                               :title="t('nodeEditor.presentation.toolboxTitle')"
                             >
-                              <n-icon :component="Wrench" :size="13" />
+                              <ui-icon :component="Wrench" :size="13" />
                               <span>{{ t('nodeEditor.presentation.toolboxTitle') }}</span>
                             </button>
                           </div>
 
                           <!-- 在工作区打开按钮（仅编剧） -->
-                          <n-tooltip trigger="hover">
+                          <ui-tooltip trigger="hover">
                             <template #trigger>
-                              <n-button size="tiny" @click="openInWorkspace" class="btn-action-clear" circle quaternary>
+                              <ui-button size="tiny" @click="openInWorkspace" class="btn-action-clear" circle quaternary>
                                 <template #icon>
                                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
                                   </svg>
                                 </template>
-                              </n-button>
+                              </ui-button>
                             </template>
                             {{ t('components.chatPanel.openInWorkspace') }}
-                          </n-tooltip>
+                          </ui-tooltip>
 
                           <!-- 统一收起右侧 Dock 按钮 -->
-                          <n-tooltip trigger="hover">
+                          <ui-tooltip trigger="hover">
                             <template #trigger>
-                              <n-button quaternary circle size="small" @click="toggleRightDock">
+                              <ui-button quaternary circle size="small" @click="toggleRightDock">
                                 <template #icon>
-                                  <n-icon :size="16"><PanelRightClose /></n-icon>
+                                  <ui-icon :size="16"><PanelRightClose /></ui-icon>
                                 </template>
-                              </n-button>
+                              </ui-button>
                             </template>
                             {{ t('views.scriptWriter.desktop.collapseChatSidebar') }}
-                          </n-tooltip>
+                          </ui-tooltip>
                         </template>
                       </ChatPanel>
                     </div>
@@ -255,7 +255,7 @@
                               @click="switchDockTab('scriptwriter')"
                               :title="t('views.scriptWriter.desktop.aiAssistant')"
                             >
-                              <n-icon :component="Feather" :size="13" />
+                              <ui-icon :component="Feather" :size="13" />
                               <span>{{ t('views.scriptWriter.desktop.aiAssistant') }}</span>
                               <span
                                 v-if="chat.sending || chat.toolCalling"
@@ -269,7 +269,7 @@
                               @click="switchDockTab('toolbox')"
                               :title="t('nodeEditor.presentation.toolboxTitle')"
                             >
-                              <n-icon :component="Wrench" :size="13" />
+                              <ui-icon :component="Wrench" :size="13" />
                               <span>{{ t('nodeEditor.presentation.toolboxTitle') }}</span>
                             </button>
                           </div>
@@ -284,7 +284,7 @@
                     <!-- 正方形应用图标栈（体积放大 1.3 倍） -->
                     <div class="dock-square-buttons">
                       <!-- 【编剧】正方形按钮 -->
-                      <n-tooltip trigger="hover" placement="left">
+                      <ui-tooltip trigger="hover" placement="left">
                         <template #trigger>
                           <button
                             type="button"
@@ -295,16 +295,16 @@
                             }"
                             @click="selectDockTab('scriptwriter')"
                           >
-                            <n-icon :component="Feather" :size="28" />
+                            <ui-icon :component="Feather" :size="28" />
                             <!-- 状态脉冲指示灯 -->
                             <span class="square-badge-indicator" :class="{ 'is-busy': chat.sending || chat.toolCalling }"></span>
                           </button>
                         </template>
                         {{ t('views.scriptWriter.desktop.aiAssistant') }}
-                      </n-tooltip>
+                      </ui-tooltip>
 
                       <!-- 【工具箱】正方形按钮 -->
-                      <n-tooltip trigger="hover" placement="left">
+                      <ui-tooltip trigger="hover" placement="left">
                         <template #trigger>
                           <button
                             type="button"
@@ -314,11 +314,11 @@
                             }"
                             @click="selectDockTab('toolbox')"
                           >
-                            <n-icon :component="Wrench" :size="28" />
+                            <ui-icon :component="Wrench" :size="28" />
                           </button>
                         </template>
                         {{ t('nodeEditor.presentation.toolboxTitle') }}
-                      </n-tooltip>
+                      </ui-tooltip>
                     </div>
                   </div>
                 </div>
@@ -327,9 +327,9 @@
           </div>
         </div>
 
-      <n-modal v-model:show="versionManagerVisible" preset="card" :title="t('views.scriptWriter.desktop.versionManager')" style="width: 800px; max-height: 90vh;">
+      <ui-modal v-model:show="versionManagerVisible" preset="card" :title="t('views.scriptWriter.desktop.versionManager')" style="width: 800px; max-height: 90vh;">
         <VersionManager :projectId="projectStore.currentProject || undefined" :content-format="workspaceMode" hide-title />
-      </n-modal>
+      </ui-modal>
 
       <GlobalChatFloat />
     </main>
@@ -338,7 +338,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { NButton, NIcon, NModal, NTooltip } from 'naive-ui';
+import { UiButton, UiIcon, UiModal, UiTooltip } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { useOnboarding } from '../../onboarding';
 import VersionManager from '../../components/dlg-editor/VersionManager.vue';
@@ -581,11 +581,7 @@ watch(
   { immediate: true },
 );
 
-// 首次进入桌面工作台时触发引导（等待登录后检查完成）
-const { triggerIfFirst } = useOnboarding();
-const onPostLoginReady = () => {
-  nextTick(() => triggerIfFirst('desktop-workspace'));
-};
+const { trigger } = useOnboarding();
 const onToggleAiToolboxEvent = () => selectDockTab('toolbox');
 
 onMounted(() => {
@@ -594,13 +590,13 @@ onMounted(() => {
   loadMemoryPanelVisible();
   loadAgentRegistry();
   bus.on('toggle-ai-toolbox', onToggleAiToolboxEvent);
-  bus.on('post-login-ready', onPostLoginReady);
-  // 如果 App.vue 已经发过 post-login-ready（竞态：子组件晚于 App mount），直接触发
-  if ((bus as any).postLoginReadySent) onPostLoginReady();
+
+
+
 });
 onUnmounted(() => {
   bus.off('toggle-ai-toolbox', onToggleAiToolboxEvent);
-  bus.off('post-login-ready', onPostLoginReady);
+
 });
 
 function openVersionManager() {
@@ -976,13 +972,13 @@ main {
   visibility: visible;
 }
 
-.dock-panel-pane :deep(.n-card) {
+.dock-panel-pane :deep(.ui-card) {
   height: 100%;
   display: flex;
   flex-direction: column;
 }
 
-.dock-panel-pane :deep(.n-card__content) {
+.dock-panel-pane :deep(.ui-card-content) {
   flex: 1;
   overflow-y: auto;
 }

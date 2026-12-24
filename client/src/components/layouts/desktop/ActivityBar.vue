@@ -1,84 +1,64 @@
 <template>
-  <div class="activity-bar">
-    <transition-group name="list" tag="div" class="activity-list">
-      <div v-for="item in sortedItems" :key="item.id" class="activity-transition-item">
-        <n-tooltip trigger="hover" placement="right">
-          <template #trigger>
-            <div
-              class="activity-item"
-              :class="{
-                active: viewStore.currentView === item.view,
-                dragging: draggingId === item.id
-              }"
-              :data-view="item.view"
-              @click="viewStore.setView(item.view)"
-              draggable="true"
-              @dragstart="onDragStart($event, item)"
-              @dragenter.prevent="onDragEnter(item)"
-              @dragover.prevent
-              @dragend="onDragEnd"
-            >
-              <n-icon size="24">
-                <component :is="item.icon" />
-              </n-icon>
-            </div>
-          </template>
-          {{ item.title }}
-        </n-tooltip>
-      </div>
-    </transition-group>
-
-    <div style="flex: 1"></div>
-
-    <!-- 创作工具与系统功能的视觉分隔 -->
-    <div class="activity-separator"></div>
-
-    <n-tooltip trigger="hover" placement="right">
-      <template #trigger>
-        <div
-          class="activity-item"
-          :class="{ active: viewStore.currentView === 'dashboard' }"
-          data-view="dashboard"
-          @click="viewStore.setView('dashboard')"
-        >
-          <n-icon size="24">
-            <Gauge />
-          </n-icon>
-        </div>
-      </template>
-      {{ t('activityBar.dashboard') }}
-    </n-tooltip>
-
-    <n-tooltip trigger="hover" placement="right">
-      <template #trigger>
-        <div
-          class="activity-item"
-          :class="{ active: viewStore.currentView === 'settings' }"
-          data-view="settings"
-          @click="viewStore.setView('settings')"
-        >
-          <n-icon size="24">
-            <Settings />
-          </n-icon>
-        </div>
-      </template>
-      {{ t('activityBar.settings') }}
-    </n-tooltip>
-  </div>
+  <nav class="activity-bar" :class="{ compact }" :aria-label="t('paper.tools')">
+    <button
+      class="rail-toggle"
+      type="button"
+      :aria-label="t(compact ? 'paper.expand' : 'paper.collapse')"
+      @click="compact = !compact"
+    >
+      <PanelLeft :size="17" /><span v-if="!compact">{{ t('paper.tools') }}</span>
+    </button>
+    <TransitionGroup tag="div" class="rail-items" name="rail">
+      <button
+        v-for="item in sortedItems"
+        :key="item.id"
+        type="button"
+        class="activity-item"
+        :data-view="item.view"
+        :aria-label="item.title"
+        :title="compact ? item.title : undefined"
+        :aria-current="viewStore.currentView === item.view ? 'page' : undefined"
+        :class="{ active: viewStore.currentView === item.view, dragging: draggingId === item.id }"
+        @click="viewStore.setView(item.view)"
+        draggable="true"
+        @dragstart="onDragStart($event, item)"
+        @dragenter.prevent="onDragEnter(item)"
+        @dragover.prevent
+        @dragend="onDragEnd"
+      >
+        <PaperMotif :name="item.view" /><span>{{ item.title }}</span>
+      </button>
+    </TransitionGroup>
+    <MistHills class="mist" />
+    <div class="rail-meta">
+      <button
+        v-for="entry in utilities"
+        :key="entry.id"
+        class="activity-item"
+        :data-view="entry.id"
+        :aria-label="entry.title"
+        :title="compact ? entry.title : undefined"
+        :aria-current="viewStore.currentView === entry.id ? 'page' : undefined"
+        :class="{ active: viewStore.currentView === entry.id }"
+        @click="viewStore.setView(entry.id)"
+      >
+        <PaperMotif :name="entry.id" /><span>{{ entry.title }}</span>
+      </button>
+    </div>
+  </nav>
 </template>
-
 <script setup lang="ts">
-import { ref, computed, markRaw, watch } from 'vue';
-import { NIcon, NTooltip } from 'naive-ui';
+import PaperMotif from '@/components/share/PaperMotif.vue';
+import MistHills from '@/components/share/MistHills.vue';
+import { ref, computed, watch } from 'vue';
+import { PanelLeft } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
-import { Activity, Code, Gauge, Globe2, Library, List, Map as MapIcon, MessagesSquare, Settings, SquarePen, UsersRound } from '@lucide/vue';
 import { useViewStore, type AppViewKey } from '../../stores/viewStore';
 
 type ActivityItem = {
   id: string;
   view: AppViewKey;
   title: string;
-  icon: unknown;
 };
 
 defineProps({});
@@ -91,18 +71,27 @@ defineEmits(['open-settings']);
 // 统一图标配置 - 双端共用
 function buildDefaultItems(): ActivityItem[] {
   return [
-    { id: 'chat', view: 'chat', title: t('activityBar.chat'), icon: markRaw(MessagesSquare) },
-    { id: 'world', view: 'world', title: t('activityBar.world'), icon: markRaw(Globe2) },
-    { id: 'characters', view: 'characters', title: t('activityBar.characters'), icon: markRaw(UsersRound) },
-    { id: 'synopsis', view: 'synopsis', title: t('activityBar.synopsis'), icon: markRaw(Activity) },
-    { id: 'structure', view: 'structure', title: t('activityBar.structure'), icon: markRaw(List) },
-    { id: 'production', view: 'production', title: t('activityBar.production'), icon: markRaw(SquarePen) },
-    { id: 'blueprint', view: 'blueprint', title: t('activityBar.blueprint'), icon: markRaw(MapIcon) },
-    { id: 'style', view: 'style', title: t('activityBar.style'), icon: markRaw(Library) },
-    { id: 'engine', view: 'engine', title: t('activityBar.engine'), icon: markRaw(Code) }
+    { id: 'chat', view: 'chat', title: t('activityBar.chat') },
+    { id: 'world', view: 'world', title: t('activityBar.world') },
+    { id: 'characters', view: 'characters', title: t('activityBar.characters') },
+    { id: 'synopsis', view: 'synopsis', title: t('activityBar.synopsis') },
+    { id: 'structure', view: 'structure', title: t('activityBar.structure') },
+    { id: 'production', view: 'production', title: t('activityBar.production') },
+    { id: 'blueprint', view: 'blueprint', title: t('activityBar.blueprint') },
+    { id: 'style', view: 'style', title: t('activityBar.style') },
+    { id: 'engine', view: 'engine', title: t('activityBar.engine') },
   ];
 }
 
+const compact = ref(localStorage.getItem('paperRail') === '1');
+watch(compact, (value) => localStorage.setItem('paperRail', value ? '1' : '0'));
+const utilities = computed(
+  () =>
+    [
+      { id: 'dashboard', title: t('activityBar.dashboard') },
+      { id: 'settings', title: t('activityBar.settings') },
+    ] as const,
+);
 const items = ref<ActivityItem[]>(loadInitialItems());
 const draggingId = ref<string | null>(null);
 
@@ -115,15 +104,15 @@ function loadInitialItems(): ActivityItem[] {
       // Sort items based on saved order, append any new items at the end
       const ordered: ActivityItem[] = [];
       const remaining: ActivityItem[] = [...defaultItems];
-      
-      orderIds.forEach(id => {
-        const idx = remaining.findIndex(item => item.id === id);
+
+      orderIds.forEach((id) => {
+        const idx = remaining.findIndex((item) => item.id === id);
         if (idx !== -1) {
           ordered.push(remaining[idx]);
           remaining.splice(idx, 1);
         }
       });
-      
+
       return [...ordered, ...remaining];
     }
   } catch (e: unknown) {
@@ -134,8 +123,8 @@ function loadInitialItems(): ActivityItem[] {
 
 function refreshItemTitles(): void {
   const latest = buildDefaultItems();
-  const titleMap = new Map(latest.map(item => [item.id, item.title]));
-  items.value = items.value.map(item => ({
+  const titleMap = new Map(latest.map((item) => [item.id, item.title]));
+  items.value = items.value.map((item) => ({
     ...item,
     title: titleMap.get(item.id) || item.title,
   }));
@@ -163,15 +152,15 @@ function onDragEnter(targetItem: ActivityItem) {
     return;
   }
 
-  const sourceIndex = items.value.findIndex(i => i.id === draggingId.value);
-  const targetIndex = items.value.findIndex(i => i.id === targetItem.id);
+  const sourceIndex = items.value.findIndex((i) => i.id === draggingId.value);
+  const targetIndex = items.value.findIndex((i) => i.id === targetItem.id);
 
   if (sourceIndex !== -1 && targetIndex !== -1) {
     const newItems = [...items.value];
     const [movedItem] = newItems.splice(sourceIndex, 1);
     newItems.splice(targetIndex, 0, movedItem);
     items.value = newItems;
-    
+
     lastSwapTime = Date.now();
     lastSwappedId = targetItem.id;
   }
@@ -179,7 +168,7 @@ function onDragEnter(targetItem: ActivityItem) {
 
 function onDragEnd() {
   draggingId.value = null;
-  localStorage.setItem('activityBarOrder', JSON.stringify(items.value.map(i => i.id)));
+  localStorage.setItem('activityBarOrder', JSON.stringify(items.value.map((i) => i.id)));
 }
 
 watch(locale, () => {
@@ -188,35 +177,201 @@ watch(locale, () => {
 </script>
 
 <style scoped>
-/* Styles are handled globally in studio.css for .activity-bar and .activity-item */
-
-.activity-list {
+.activity-bar {
+  flex: none;
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  width: 100%;
+  width: clamp(181px, 14.6vw, 235px);
+  padding: 16px 0 11px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background:
+    linear-gradient(173deg, var(--paper) 2%, transparent 36%, var(--paper) 66%, transparent),
+    linear-gradient(92deg, color-mix(in oklab, var(--wash) 41%, var(--paper)), var(--paper) 80%, var(--soft));
+  border-right: 1px solid var(--spark-border);
+  transition: width 0.32s var(--ease-paper);
 }
-
-.activity-transition-item {
+.activity-bar button {
+  position: relative;
+  isolation: isolate;
   display: flex;
-  justify-content: center;
+  align-items: center;
+  gap: 14px;
   width: 100%;
+  text-align: left;
+  white-space: nowrap;
+  min-height: clamp(42px, 5.32vh, 58px);
+  padding: 3px 12px 3px clamp(17px, 1.54vw, 29px);
+  font-size: 16px;
+  color: var(--ink);
+  letter-spacing: 0.035em;
 }
-
-.list-move {
-  transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.5, 1);
+.activity-bar .rail-toggle {
+  gap: 12px;
+  padding-left: 30px;
+  min-height: 27px;
+  font-size: 13px;
+  color: var(--spark-text-muted);
+  letter-spacing: 0.18em;
 }
-
-.activity-item.dragging {
-  opacity: 0.5;
-  background: var(--n-color-hover);
-}
-
-.activity-separator {
-  width: 32px;
+.rail-toggle:after {
+  content: '';
   height: 1px;
-  background: var(--spark-border);
-  margin: 4px 0 12px;
-  opacity: 0.6;
+  background: var(--rule);
+  flex: 1;
+  margin-right: 12px;
+}
+.rail-items {
+  display: grid;
+  gap: 3px;
+  margin-top: 14px;
+}
+.activity-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.activity-item:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 1% 3%;
+  background: linear-gradient(
+    93deg,
+    var(--wash),
+    color-mix(in oklab, var(--spark-primary) 19%, var(--paper)) 50%,
+    transparent
+  );
+  opacity: 0;
+  clip-path: polygon(
+    0 17%,
+    9% 14%,
+    3% 11%,
+    58% 3%,
+    81% 13%,
+    97% 6%,
+    92% 18%,
+    100% 26%,
+    93% 45%,
+    98% 63%,
+    85% 67%,
+    100% 83%,
+    73% 85%,
+    80% 94%,
+    36% 91%,
+    5% 99%,
+    9% 91%,
+    0 88%,
+    4% 57%
+  );
+  transform: scaleX(0.16);
+  transform-origin: left;
+  transition:
+    transform 0.33s var(--ease-paper),
+    opacity 0.22s;
+}
+.activity-item:hover:before {
+  opacity: 0.53;
+  transform: scaleX(0.98);
+}
+.activity-item.active:before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+.activity-item:hover .motif {
+  transform: translateY(-2px) rotate(-10deg) scale(1.12);
+}
+.activity-item.active {
+  color: var(--spark-primary);
+}
+.activity-item.active span:after {
+  content: '';
+  display: block;
+  height: 3px;
+  margin-top: -2px;
+  background: currentColor;
+  opacity: 0.65;
+  clip-path: polygon(0 100%, 62% 0, 100% 63%, 33% 72%);
+  animation: paper-draw 0.4s 0.05s both;
+}
+.activity-item.active:after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  position: absolute;
+  right: 12%;
+  background: var(--spark-danger);
+  border-radius: 45% 57% 43% 56%;
+  rotate: 16deg;
+}
+.mist {
+  margin-top: auto;
+  width: 100%;
+  height: clamp(42px, 16vh, 148px);
+  flex: 0 0 auto;
+  color: var(--spark-primary);
+  mask-image: linear-gradient(transparent, #000 22%, #000 81%, transparent);
+  opacity: 0.84;
+}
+.rail-meta {
+  display: grid;
+  flex: none;
+  gap: 3px;
+}
+.rail-meta::before {
+  content: '';
+  height: 1px;
+  margin: 0 17px 4px;
+  background: linear-gradient(90deg, transparent, var(--rule), transparent);
+}
+.compact .activity-item {
+  justify-content: center;
+  padding-inline: 0;
+}
+.rail-move {
+  transition: transform 0.25s;
+}
+.dragging {
+  opacity: 0.45;
+}
+.compact {
+  width: 74px;
+}
+.compact button span,
+.compact .rail-toggle:after,
+.compact .mist {
+  display: none;
+}
+.compact .rail-meta {
+  margin-top: auto;
+}
+@media (max-height: 800px) {
+  .mist {
+    height: 80px;
+  }
+  .activity-bar button {
+    min-height: 39px;
+  }
+  .rail-items {
+    gap: 1px;
+  }
+}
+@media (max-width: 1100px) {
+  .activity-bar {
+    width: 70px;
+  }
+  .activity-bar span,
+  .rail-toggle.rail-toggle,
+  .mist {
+    display: none;
+  }
+  .rail-meta {
+    margin-top: auto;
+  }
+  .activity-bar button {
+    justify-content: center;
+    padding-inline: 0;
+  }
 }
 </style>

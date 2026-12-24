@@ -454,7 +454,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 button:disabled { opacity: .5; cursor: default; }
 .script button { border: 1px solid var(--spark-revision-rule); }
 .play-excerpt, .script button.save {
-  background: var(--spark-revision-ink); color: var(--spark-revision-paper); display: flex; gap: 8px; align-items: center; justify-content: center;
+  background: var(--action-paper); color: var(--action-ink); border: 1px solid var(--action-edge); display: flex; gap: 8px; align-items: center; justify-content: center;
 }
 .excerpt-actions {
   position: absolute; z-index: 4; right: 16px; bottom: 54px; display: flex; max-width: calc(100% - 32px);

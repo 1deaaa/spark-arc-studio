@@ -1,14 +1,14 @@
 <template>
-  <div class="history-panel">
+  <div class="history-panel" :class="{ 'idea-history': type === 'muse' }">
     <div v-if="showHeader" class="history-header">
       <h3>
-        <n-icon :component="Clock" />
+        <ui-icon :component="Clock" />
         {{ title }}
-        <n-badge v-if="type === 'muse' && unreadCount > 0" :value="unreadCount" :max="99" />
+        <ui-badge v-if="type === 'muse' && unreadCount > 0" :value="unreadCount" :max="99" />
       </h3>
-      <n-button size="tiny" quaternary @click="() => refresh()" :loading="loading">
-        <n-icon :component="RefreshCw" />
-      </n-button>
+      <ui-button size="tiny" quaternary @click="() => refresh()" :loading="loading">
+        <ui-icon :component="RefreshCw" />
+      </ui-button>
     </div>
 
     <!-- 灵感过滤器：三档（全部 / 当前项目 / 草稿），桌面端与移动端均可见 -->
@@ -30,16 +30,16 @@
         :title="option.tooltip"
         @click="setScope(option.value)"
       >
-        <n-icon :component="option.icon" />
+        <ui-icon :component="option.icon" />
         <span class="chip-label">{{ option.label }}</span>
         <span v-if="typeof option.count === 'number'" class="chip-count">{{ option.count }}</span>
       </button>
     </div>
 
     <div class="history-content">
-      <n-empty v-if="!loading && history.length === 0" :description="emptyDescription" size="small" />
+      <ui-empty v-if="!loading && history.length === 0" :description="emptyDescription" size="small" />
 
-      <n-spin v-else-if="loading" size="small" />
+      <ui-spin v-else-if="loading" size="small" />
 
       <div v-else class="history-list">
         <div
@@ -71,65 +71,64 @@
               :class="`badge-${getProjectLinkBadge(item).variant}`"
               :title="getProjectLinkBadge(item).tooltip"
             >
-              <n-icon :component="getProjectLinkBadge(item).icon" :size="12" />
+              <ui-icon :component="getProjectLinkBadge(item).icon" :size="12" />
               <span class="badge-label">{{ getProjectLinkBadge(item).label }}</span>
             </span>
 
             <!-- 标题 -->
-            <span class="item-title">{{ getItemTitle(item) }}</span>
+            <button class="item-title" type="button" :title="getItemTitle(item)">{{ getItemTitle(item) }}</button>
 
             <!-- 右侧：时间 + 操作按钮 -->
             <div class="item-meta" @click.stop>
               <span class="item-time">{{ formatTime(item.timestamp) }}</span>
-              <n-button
+              <ui-button
                 v-if="type === 'outline'"
                 size="tiny"
                 type="primary"
                 @click.stop="handleRestore(item)"
               >
                 {{ t('views.world.history.restore') }}
-              </n-button>
+              </ui-button>
               <!-- 绑定/解绑按钮：仅在有当前项目上下文时可见 -->
-              <n-tooltip
+              <ui-tooltip
                 v-if="type === 'muse' && currentProject"
                 trigger="hover"
                 :show-arrow="false"
                 placement="top"
               >
                 <template #trigger>
-                  <n-button
+                  <ui-button
                     size="tiny"
                     quaternary
                     :type="isBoundToCurrent(item) ? 'warning' : 'primary'"
                     :loading="bindingId === item.id"
                     @click.stop="toggleBind(item)"
                   >
-                    <n-icon :component="isBoundToCurrent(item) ? PinOff : Pin" />
-                  </n-button>
+                    <ui-icon :component="isBoundToCurrent(item) ? PinOff : Pin" />
+                  </ui-button>
                 </template>
                 {{ isBoundToCurrent(item)
                   ? t('views.world.history.unbindTooltip', { project: currentProject })
                   : t('views.world.history.bindTooltip', { project: currentProject }) }}
-              </n-tooltip>
-              <n-button
+              </ui-tooltip>
+              <ui-button
                 size="tiny"
                 quaternary
                 type="error"
-                @click.stop="handleDelete(item)"
+                :aria-label="t('common.delete')" @click.stop="handleDelete(item)"
               >
-                <n-icon :component="Trash" />
-              </n-button>
+                <ui-icon :component="Trash" />
+              </ui-button>
             </div>
           </div>
 
           <!-- 标签展示 -->
           <div v-if="type === 'muse' && hasAnyTags(item)" class="item-tags">
-            <n-tag v-for="tag in getDisplayTags(item)" :key="tag" size="tiny" :bordered="false">{{ tag }}</n-tag>
+            <ui-tag v-for="tag in getDisplayTags(item)" :key="tag" size="tiny" :bordered="false">{{ tag }}</ui-tag>
           </div>
 
-          <!-- 单行预览 -->
           <div class="item-preview">
-            <n-ellipsis :line-clamp="1">{{ getItemPreview(item) }}</n-ellipsis>
+            {{ getItemPreview(item) }}
           </div>
         </div>
       </div>
@@ -139,7 +138,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue';
-import { NButton, NIcon, NEmpty, NSpin, NEllipsis, NTag, NBadge, NTooltip, useMessage } from 'naive-ui';
+import { UiButton, UiIcon, UiEmpty, UiSpin, UiTag, UiBadge, UiTooltip, useMessage } from '@/components/controls';
 import { Clock, FileEdit, Layers, Link2, Pin, PinOff, RefreshCw, Trash } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -644,7 +643,7 @@ defineExpose({ refresh });
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: text;
+  text-align:start;
 }
 
 .item-title:hover {
@@ -670,6 +669,7 @@ defineExpose({ refresh });
 }
 
 .item-preview {
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere;
   font-size: var(--spark-fs-2xs);
   color: var(--spark-text-muted);
   line-height: 1.3;
@@ -697,55 +697,39 @@ defineExpose({ refresh });
 }
 
 /* 过滤器栏：与 history-content 同级，在 flex column 中作为固定头部，滚动发生在下方 history-content 内 */
+.idea-history.history-panel { background:none;border-radius:0; }
+.idea-history .history-content {min-height:0;padding:0;scrollbar-gutter:stable;}
+.idea-history .history-list {gap:0;}
+.idea-history .history-item {border:0;border-radius:0;border-bottom:1px solid var(--spark-border);padding:14px 5px;}
+.idea-history .history-item:is(:hover,:focus-within,.unread) {background:linear-gradient(100deg,var(--soft),transparent);}
+.idea-history .item-header {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;}
+.idea-history .item-title {font-size:16px;font-weight:500;color:var(--ink);grid-column:1/-1;grid-row:2;line-height:1.55;}
+.idea-history .item-meta {grid-column:2;grid-row:1;gap:2px;}
+.idea-history .item-time {font-size:12px;}
+.idea-history .link-badge {background:transparent; padding:0; font-weight:400; font-size:13px;grid-row:1;grid-column:1;max-width:100%;}
+.idea-history .unread-star {grid-area:1/1;}
+.idea-history .unread .link-badge {padding-left:18px;}
+.idea-history .item-preview {font-size:14px;line-height:1.7;}
+.idea-history .item-tags :deep(.ui-tag) {font-size:12px;border-radius:4px; padding:2px 5px}
 .history-filter {
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--spark-border);
-  background: var(--spark-panel-bg);
-  flex-shrink: 0;
+  display:flex; flex-wrap:wrap; gap:4px;
+  border-bottom:1px solid var(--rule); padding-bottom:8px;
 }
-
 .filter-chip {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 6px 8px;
-  font-size: var(--spark-fs-3xs);
-  color: var(--spark-text-muted);
-  background: var(--spark-bg);
-  border: 1px solid var(--spark-border);
-  border-radius: 999px;
-  cursor: pointer;
-  transition: all 0.18s ease;
-  white-space: nowrap;
-  font-family: inherit;
-  line-height: 1.1;
+  display:inline-flex;align-items:center;justify-content:center;
+  gap:5px;flex:auto; padding:7px 4px;
+  font-size:14px;color:var(--spark-text-muted);
+  border-bottom:1px solid transparent;
 }
-
-.filter-chip:hover:not(.active):not(.disabled) {
-  color: var(--spark-text);
-  border-color: rgba(var(--spark-primary-rgb), 0.4);
-  background: rgba(var(--spark-primary-rgb), 0.05);
-}
-
-.filter-chip.active {
-  color: #fff;
-  background: var(--spark-primary);
-  border-color: var(--spark-primary);
-  box-shadow: 0 1px 6px rgba(var(--spark-primary-rgb), 0.32);
-}
-
+.filter-chip:is(:hover,.active) {color:var(--action-ink);}
+.filter-chip.active {border-color:currentColor;background:linear-gradient(0deg,var(--soft),transparent);}
 .filter-chip.disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
 .filter-chip .chip-label {
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .filter-chip .chip-count {
@@ -801,24 +785,4 @@ defineExpose({ refresh });
   border-left: 3px solid rgba(var(--spark-primary-rgb), 0.55);
 }
 
-/* 移动端适配：过滤器与徽标适当缩减留白，避免在窄抽屉中进一步拥挤 */
-@media (max-width: 640px) {
-  .history-filter {
-    padding: 6px 8px;
-    gap: 4px;
-  }
-  .filter-chip {
-    padding: 5px 6px;
-    font-size: 11px;
-    gap: 3px;
-  }
-  .filter-chip .chip-label {
-    /* 移动端不隐藏文字，但限制最小字号以保证可读 */
-    letter-spacing: -0.2px;
-  }
-  .link-badge {
-    max-width: 84px;
-    padding: 1px 6px;
-  }
-}
 </style>

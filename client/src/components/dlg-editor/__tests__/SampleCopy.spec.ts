@@ -14,11 +14,11 @@ vi.mock('@/components/stores/sceneStore', () => ({ useSceneStore: () => mocks.sc
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 
 const plan = { mode: 'novel', revision, display_path: '雾港来信.md', approval: 'sample', writable: true, duplicate: false };
-vi.mock('naive-ui', () => ({
-  NModal: { props: ['show'], template: '<div v-if="show"><slot /></div>' },
-  NButton: { template: '<button><slot /></button>' },
-  NCard: { template: '<div><slot /><slot name="footer" /></div>' },
-  NSpace: { template: '<div><slot /></div>' },
+vi.mock('@/components/controls', () => ({
+  UiModal: { props: ['show'], template: '<div v-if="show"><slot /></div>' },
+  UiButton: { template: '<button><slot /></button>' },
+  UiCard: { template: '<div><slot /><slot name="footer" /></div>' },
+  UiSpace: { template: '<div><slot /></div>' },
 }));
 
 const open = () => mount(SampleCopy, { props: { project: 'demo', mode: 'novel' } });

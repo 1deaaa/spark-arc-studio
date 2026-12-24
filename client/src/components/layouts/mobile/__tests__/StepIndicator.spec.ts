@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flowViewportReady } from '../flowNavigation';
 import StepIndicator from '../StepIndicator.vue';
 import { i18n } from '@/i18n';
 
@@ -19,7 +20,7 @@ function mountIndicator(currentStep = 1) {
   });
 }
 
-describe('StepIndicator 常驻图标竖栏', () => {
+describe('StepIndicator 移动端步骤导航', () => {
   afterEach(() => {
     vi.useRealTimers();
     document.body.innerHTML = '';
@@ -45,6 +46,24 @@ describe('StepIndicator 常驻图标竖栏', () => {
     await wrapper.findAll('.nav-item')[2].trigger('click');
 
     expect(target.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    wrapper.unmount();
+  });
+
+  it('首次全屏切换结束后才滚动到用户选择的步骤', async () => {
+    const target = document.createElement('section');
+    target.id = 'step-2';
+    target.scrollIntoView = vi.fn();
+    document.body.appendChild(target);
+    let finish!: (value: boolean) => void;
+    const pending = new Promise<boolean>(resolve => { finish = resolve; });
+    const wrapper = mount(StepIndicator, {
+      props: { steps, currentStep: 0 },
+      global: { plugins: [i18n], provide: { [flowViewportReady]: () => pending } },
+    });
+    await wrapper.findAll('button')[2].trigger('click');
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
+    finish(true);
+    await vi.waitFor(() => expect(target.scrollIntoView).toHaveBeenCalledTimes(1));
     wrapper.unmount();
   });
 

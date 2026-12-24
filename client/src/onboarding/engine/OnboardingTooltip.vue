@@ -376,12 +376,13 @@ watch(() => engine.targetRect.value, async (rect) => {
 }
 
 .tooltip-btn.primary {
-  background: var(--spark-primary);
-  color: var(--spark-text-inverse);
+  background: var(--action-paper);
+  color: var(--action-ink);
+  border: 1px solid var(--action-edge);
 }
 
 .tooltip-btn.primary:hover {
-  box-shadow: 0 0 12px color-mix(in srgb, var(--spark-primary), transparent 50%);
+  border-color: var(--action-ink);
   transform: translateY(-1px);
 }
 

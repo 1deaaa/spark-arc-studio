@@ -5,17 +5,17 @@
         <h3>{{ t('settings.quota.title') }}</h3>
         <p class="section-desc">{{ t('settings.quota.description') }}</p>
       </div>
-      <n-button quaternary size="small" @click="loadStatus" :loading="loading">
-        <template #icon><n-icon><RefreshCw /></n-icon></template>
+      <ui-button quaternary size="small" @click="loadStatus" :loading="loading">
+        <template #icon><ui-icon><RefreshCw /></ui-icon></template>
         {{ t('settings.quota.refresh') }}
-      </n-button>
+      </ui-button>
     </div>
 
     <SparkAlert type="info" :show-icon="false" style="margin-bottom: 12px;">
       {{ t('settings.quota.info') }}
     </SparkAlert>
 
-    <n-spin :show="loading">
+    <ui-spin :show="loading">
       <div class="scope-switch">
         <SparkSegment
           v-model="selectedScope"
@@ -26,44 +26,44 @@
       <template v-if="quotaStatus">
         <template v-if="selectedScope === 'total'">
           <div class="stats-grid stats-grid--main">
-            <n-card size="small">
-              <n-statistic :label="t('settings.quota.total.balance')">{{ formatTokens(creditStatus?.credit_balance || 0) }}</n-statistic>
-            </n-card>
-            <n-card size="small">
-              <n-statistic :label="t('settings.quota.total.used')">{{ formatTokens(creditStatus?.credit_total_used || 0) }}</n-statistic>
-            </n-card>
-            <n-card size="small">
-              <n-statistic :label="t('settings.quota.total.granted')">{{ formatTokens(creditStatus?.credit_total_granted || 0) }}</n-statistic>
-            </n-card>
+            <ui-card size="small">
+              <ui-statistic :label="t('settings.quota.total.balance')">{{ formatTokens(creditStatus?.credit_balance || 0) }}</ui-statistic>
+            </ui-card>
+            <ui-card size="small">
+              <ui-statistic :label="t('settings.quota.total.used')">{{ formatTokens(creditStatus?.credit_total_used || 0) }}</ui-statistic>
+            </ui-card>
+            <ui-card size="small">
+              <ui-statistic :label="t('settings.quota.total.granted')">{{ formatTokens(creditStatus?.credit_total_granted || 0) }}</ui-statistic>
+            </ui-card>
           </div>
 
           <div class="stats-grid stats-grid--sub">
-            <n-card size="small" :title="t('settings.quota.scope.sysPaid')">
+            <ui-card size="small" :title="t('settings.quota.scope.sysPaid')">
               <div class="sub-line">{{ t('settings.quota.common.tokens') }}：{{ formatTokens(quotaStatus.sys_paid?.total?.usage?.tokens || 0) }}</div>
               <div class="sub-line">{{ t('settings.quota.common.requests') }}：{{ quotaStatus.sys_paid?.total?.usage?.requests || 0 }}</div>
               <div class="sub-line">{{ t('settings.quota.common.creditDeduction') }}：{{ formatTokens(creditStatus?.credit_used_from_usage || 0) }}</div>
-            </n-card>
-            <n-card size="small" :title="t('settings.quota.scope.selfPaid')">
+            </ui-card>
+            <ui-card size="small" :title="t('settings.quota.scope.selfPaid')">
               <div class="sub-line">{{ t('settings.quota.common.tokens') }}：{{ formatTokens(quotaStatus.self_paid?.total?.usage?.tokens || 0) }}</div>
               <div class="sub-line">{{ t('settings.quota.common.requests') }}：{{ quotaStatus.self_paid?.total?.usage?.requests || 0 }}</div>
-            </n-card>
+            </ui-card>
           </div>
         </template>
 
         <template v-else-if="selectedScope === 'sys_paid'">
           <div class="stats-grid stats-grid--main">
-            <n-card size="small">
-              <n-statistic :label="t('settings.quota.total.balance')">{{ formatTokens(creditStatus?.credit_balance || 0) }}</n-statistic>
-            </n-card>
-            <n-card size="small">
-              <n-statistic :label="t('settings.quota.sysPaid.totalDeduction')">{{ formatTokens(creditStatus?.credit_used_from_usage || 0) }}</n-statistic>
-            </n-card>
-            <n-card size="small">
-              <n-statistic :label="t('settings.quota.sysPaid.systemRequests')">{{ creditStatus?.requests || 0 }}</n-statistic>
-            </n-card>
+            <ui-card size="small">
+              <ui-statistic :label="t('settings.quota.total.balance')">{{ formatTokens(creditStatus?.credit_balance || 0) }}</ui-statistic>
+            </ui-card>
+            <ui-card size="small">
+              <ui-statistic :label="t('settings.quota.sysPaid.totalDeduction')">{{ formatTokens(creditStatus?.credit_used_from_usage || 0) }}</ui-statistic>
+            </ui-card>
+            <ui-card size="small">
+              <ui-statistic :label="t('settings.quota.sysPaid.systemRequests')">{{ creditStatus?.requests || 0 }}</ui-statistic>
+            </ui-card>
           </div>
 
-          <n-card size="small" :title="t('settings.quota.sysPaid.overviewTitle')" style="margin-top: 12px;">
+          <ui-card size="small" :title="t('settings.quota.sysPaid.overviewTitle')" style="margin-top: 12px;">
             <div class="detail-grid">
               <div class="detail-item">
                 <span class="detail-label">{{ t('settings.quota.sysPaid.currentBalance') }}</span>
@@ -85,23 +85,23 @@
             <SparkTag :type="(creditStatus?.credit_balance || 0) > 0 ? 'success' : 'danger'" size="small" style="margin-top: 10px;">
               {{ (creditStatus?.credit_balance || 0) > 0 ? t('settings.quota.sysPaid.available') : t('settings.quota.sysPaid.insufficient') }}
             </SparkTag>
-          </n-card>
+          </ui-card>
         </template>
 
         <template v-else>
           <div class="stats-grid stats-grid--main">
-            <n-card size="small">
-              <n-statistic :label="t('settings.quota.selfPaid.totalTokens')">{{ formatTokens(quotaStatus.self_paid?.total?.usage?.tokens || 0) }}</n-statistic>
-            </n-card>
-            <n-card size="small">
-              <n-statistic :label="t('settings.quota.selfPaid.totalRequests')">{{ quotaStatus.self_paid?.total?.usage?.requests || 0 }}</n-statistic>
-            </n-card>
-            <n-card size="small">
-              <n-statistic :label="t('settings.quota.selfPaid.errorCount')">{{ quotaStatus.self_paid?.total?.usage?.errors || 0 }}</n-statistic>
-            </n-card>
+            <ui-card size="small">
+              <ui-statistic :label="t('settings.quota.selfPaid.totalTokens')">{{ formatTokens(quotaStatus.self_paid?.total?.usage?.tokens || 0) }}</ui-statistic>
+            </ui-card>
+            <ui-card size="small">
+              <ui-statistic :label="t('settings.quota.selfPaid.totalRequests')">{{ quotaStatus.self_paid?.total?.usage?.requests || 0 }}</ui-statistic>
+            </ui-card>
+            <ui-card size="small">
+              <ui-statistic :label="t('settings.quota.selfPaid.errorCount')">{{ quotaStatus.self_paid?.total?.usage?.errors || 0 }}</ui-statistic>
+            </ui-card>
           </div>
 
-          <n-card size="small" :title="t('settings.quota.selfPaid.descriptionTitle')" style="margin-top: 12px;">
+          <ui-card size="small" :title="t('settings.quota.selfPaid.descriptionTitle')" style="margin-top: 12px;">
             <div class="detail-grid">
               <div class="detail-item">
                 <span class="detail-label">{{ t('settings.quota.selfPaid.limitLabel') }}</span>
@@ -120,27 +120,27 @@
                 <span class="detail-value">{{ quotaStatus.self_paid?.total?.usage?.requests || 0 }}</span>
               </div>
             </div>
-          </n-card>
+          </ui-card>
         </template>
       </template>
-    </n-spin>
+    </ui-spin>
 
     <!-- 兑换码兑换 -->
     <div class="redeem-section">
       <div class="redeem-row">
-        <n-input
+        <ui-input
           v-model:value="redeemCodeInput"
           :placeholder="t('settings.quota.redeem.placeholder')"
           size="small"
           clearable
           @keyup.enter="handleRedeem"
         />
-        <n-button
+        <ui-button
           type="primary"
           size="small"
           :loading="redeeming"
           @click="handleRedeem"
-        >{{ t('settings.quota.redeem.button') }}</n-button>
+        >{{ t('settings.quota.redeem.button') }}</ui-button>
       </div>
     </div>
   </div>
@@ -148,7 +148,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { NButton, NCard, NIcon, NInput, NSpin, NStatistic, useMessage } from 'naive-ui';
+import { UiButton, UiCard, UiIcon, UiInput, UiSpin, UiStatistic, useMessage } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import SparkTag from '../share/SparkTag.vue';
 import SparkAlert from '../share/SparkAlert.vue';

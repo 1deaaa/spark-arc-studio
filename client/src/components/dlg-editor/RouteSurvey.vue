@@ -1,46 +1,46 @@
 <template>
-  <n-space vertical>
+  <ui-space vertical>
     <strong>{{ t('survey.title') }}</strong>
-    <n-text depth="3">{{ t('survey.hint') }}</n-text>
-    <n-select v-model:value="mode" :options="modes.map(value => ({ value, label: t(`survey.${value}`) }))" />
+    <ui-text depth="3">{{ t('survey.hint') }}</ui-text>
+    <ui-select v-model:value="mode" :options="modes.map(value => ({ value, label: t(`survey.${value}`) }))" />
     <label v-if="mode !== 'search'">{{ t('survey.seed') }}
-      <n-input-number v-model:value="seed" :min="0" :max="2147483647" :precision="0" />
+      <ui-input-number v-model:value="seed" :min="0" :max="2147483647" :precision="0" />
     </label>
-    <n-button secondary type="primary" :loading="busy" :disabled="seed == null && mode !== 'search'" @click="run">
+    <ui-button secondary type="primary" :loading="busy" :disabled="seed == null && mode !== 'search'" @click="run">
       {{ t('survey.run') }}
-    </n-button>
-    <n-text v-if="error" type="error">{{ t(error) }}</n-text>
+    </ui-button>
+    <ui-text v-if="error" type="error">{{ t(error) }}</ui-text>
     <template v-if="survey">
-      <n-space>
-        <n-tag v-for="(counts, area) in survey.coverage" :key="area" :bordered="false"
+      <ui-space>
+        <ui-tag v-for="(counts, area) in survey.coverage" :key="area" :bordered="false"
           :type="counts[0] < counts[1] ? 'warning' : counts[1] ? 'success' : 'default'">
           {{ t(`survey.${area}`) }} {{ counts.join(' / ') }}
-        </n-tag>
-      </n-space>
-      <n-text v-if="survey.limited" type="warning">{{ t('survey.budget') }}</n-text>
-      <n-text v-if="survey.unvisited.length" depth="3">
+        </ui-tag>
+      </ui-space>
+      <ui-text v-if="survey.limited" type="warning">{{ t('survey.budget') }}</ui-text>
+      <ui-text v-if="survey.unvisited.length" depth="3">
         {{ t('survey.missed') }} · {{ survey.unvisited.join(' / ') }}
-      </n-text>
-      <n-space v-for="(trial, i) in survey.trials" :key="i" align="center">
-        <n-button size="small" :disabled="trial.reason === 'invalid' && !trial.steps.length"
+      </ui-text>
+      <ui-space v-for="(trial, i) in survey.trials" :key="i" align="center">
+        <ui-button size="small" :disabled="trial.reason === 'invalid' && !trial.steps.length"
           @click="emit('preview', trial.steps, trial.focus)">
           {{ t('survey.play') }} {{ i + 1 }} · #{{ trial.focus + 1 }}
-        </n-button>
-        <n-text :type="trial.failed.length ? 'error' : trial.reason === 'end' ? 'success' : 'warning'">
+        </ui-button>
+        <ui-text :type="trial.failed.length ? 'error' : trial.reason === 'end' ? 'success' : 'warning'">
           {{ trial.scene }} · {{ reason(trial.reason) }} {{ trial.detail }}
-        </n-text>
-        <n-text v-for="id in trial.failed" :key="id" type="error">
+        </ui-text>
+        <ui-text v-for="id in trial.failed" :key="id" type="error">
           ✗ {{ t(`routeChecks.${checks[id].kind}`) }} · {{ checks[id].key }}
-        </n-text>
-      </n-space>
+        </ui-text>
+      </ui-space>
     </template>
-  </n-space>
+  </ui-space>
 </template>
 
 <script setup lang="ts">
 import { ref, watch, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NInputNumber, NSelect, NSpace, NTag, NText } from 'naive-ui';
+import { UiButton, UiInputNumber, UiSelect, UiSpace, UiTag, UiText } from '@/components/controls';
 import { requestReplay, sandboxInputs, type Exploration, type RouteCheck, type Survey } from '@/services/routeKnowledge';
 import type { ReplayStep } from '@/services/arcReplay';
 

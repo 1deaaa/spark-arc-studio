@@ -1,6 +1,6 @@
 <template>
   <span class="app-brand" :class="{ 'is-icon-only': !showText }">
-    <img class="app-brand__icon" :src="brandLogo" :alt="altText" :style="iconStyle" />
+    <span class="app-brand__icon" role="img" :aria-label="altText" :style="iconStyle"></span>
     <span v-if="showText" class="app-brand__text">{{ displayText }}</span>
   </span>
 </template>
@@ -8,10 +8,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import brandLogoLight from '@/assets/sparkarc-light.png';
-import brandLogoDark from '@/assets/sparkarc-dark.png';
-import { useThemeStore } from '@/components/stores/themeStore';
-
 const { locale } = useI18n();
 
 const props = withDefaults(defineProps<{
@@ -25,14 +21,6 @@ const props = withDefaults(defineProps<{
   showText: true,
   alt: undefined,
 });
-
-const themeStore = useThemeStore();
-
-const isDark = computed(() =>
-  themeStore.themeMode === 'dark' || (themeStore.themeMode === 'system' && themeStore.prefersDark)
-);
-
-const brandLogo = computed(() => isDark.value ? brandLogoDark : brandLogoLight);
 
 const normalizedSize = computed(() => {
   return typeof props.size === 'number' ? `${props.size}px` : props.size;
@@ -82,4 +70,5 @@ const altText = computed(() => props.alt || displayText.value);
   line-height: inherit;
   white-space: nowrap;
 }
+.app-brand__icon{mask:center/contain no-repeat url('@/assets/quill.svg');background:url("@/assets/fibres.svg"),linear-gradient(150deg,var(--spark-primary),var(--ink) 66%,var(--spark-primary));background-blend-mode:soft-light;filter:none;display:inline-block}
 </style>

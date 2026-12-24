@@ -1,14 +1,14 @@
 <template>
-  <n-button v-if="scene.fileFormat === 'arc'" text type="primary" class="entry" @click="open">
+  <ui-button v-if="scene.fileFormat === 'arc'" text type="primary" class="entry" @click="open">
     {{ t('arcCut.title') }}
-  </n-button>
-  <n-modal :show="visible" preset="card" :title="t('arcCut.title')" style="width:min(94vw,760px)"
+  </ui-button>
+  <ui-modal :show="visible" preset="card" :title="t('arcCut.title')" style="width:min(94vw,760px)"
     @update:show="close">
     <div class="body">
       <p>{{ t('arcCut.hint') }}</p>
       <div class="columns">
         <section>
-          <n-select :value="unit" :options="options" filterable :disabled="busy"
+          <ui-select :value="unit" :options="options" filterable :disabled="busy"
             :placeholder="t('manuscript.source')" @update:value="load" />
           <div class="list" :key="unit">
             <p v-if="!busy && !available.length">{{ t('arcCut.empty') }}</p>
@@ -22,48 +22,48 @@
         </section>
         <section>
           <header>{{ t('arcCut.order', { count: rows.length }) }}
-            <n-button text size="small" :disabled="!rows.length || busy" @click="replace([])">{{ t('arcCut.clear') }}</n-button>
+            <ui-button text size="small" :disabled="!rows.length || busy" @click="replace([])">{{ t('arcCut.clear') }}</ui-button>
           </header>
           <div class="list">
             <p v-if="!rows.length">{{ t('arcCut.pick') }}</p>
             <div v-for="(row, index) in rows" :key="key(row)" class="row">
               <b>{{ index + 1 }}</b>
               <span>{{ row.scene }}<small>{{ files.pathsByUnit.get(row.unit_id) }} · {{ row.start }}–{{ row.end }}</small></span>
-              <n-button size="tiny" secondary :aria-label="t('manuscript.up', { title: row.scene })"
-                :disabled="busy || !index" @click="move(index, -1)">↑</n-button>
-              <n-button size="tiny" secondary :aria-label="t('manuscript.down', { title: row.scene })"
-                :disabled="busy || index + 1 === rows.length" @click="move(index, 1)">↓</n-button>
-              <n-button size="tiny" text :aria-label="t('arcCut.remove', { title: row.scene })"
-                :disabled="busy" @click="toggle(row)">×</n-button>
+              <ui-button size="tiny" secondary :aria-label="t('manuscript.up', { title: row.scene })"
+                :disabled="busy || !index" @click="move(index, -1)">↑</ui-button>
+              <ui-button size="tiny" secondary :aria-label="t('manuscript.down', { title: row.scene })"
+                :disabled="busy || index + 1 === rows.length" @click="move(index, 1)">↓</ui-button>
+              <ui-button size="tiny" text :aria-label="t('arcCut.remove', { title: row.scene })"
+                :disabled="busy" @click="toggle(row)">×</ui-button>
             </div>
           </div>
         </section>
       </div>
-      <n-alert v-if="error" type="error">{{ t(error) }}</n-alert>
-      <n-alert v-else-if="report" :type="report.digest ? report.issues.length ? 'warning' : 'success' : 'error'">
+      <ui-alert v-if="error" type="error">{{ t(error) }}</ui-alert>
+      <ui-alert v-else-if="report" :type="report.digest ? report.issues.length ? 'warning' : 'success' : 'error'">
         <strong>{{ t(report.digest ? 'arcCut.ready' : 'arcCut.blocked') }}</strong>
         <div v-for="(issue, i) in report.issues" :key="i">
           {{ t(`arcCut.${issue.code}`, { scene: issue.scene, target: issue.target }) }}
         </div>
-      </n-alert>
+      </ui-alert>
     </div>
     <template #footer>
       <div class="footer">
         <input ref="picker" hidden type="file" accept=".json,application/json" @change="importPlan" />
-        <n-button :disabled="busy" @click="picker?.click()">{{ t('arcCut.import') }}</n-button>
-        <n-button :disabled="busy || !rows.length" @click="exportPlan">{{ t('arcCut.plan') }}</n-button>
-        <n-button :loading="busy" :disabled="!rows.length || busy" @click="run()">{{ t('arcCut.check') }}</n-button>
-        <n-button type="primary" :disabled="busy || !report?.digest" @click="run(report?.digest ?? undefined)">
+        <ui-button :disabled="busy" @click="picker?.click()">{{ t('arcCut.import') }}</ui-button>
+        <ui-button :disabled="busy || !rows.length" @click="exportPlan">{{ t('arcCut.plan') }}</ui-button>
+        <ui-button :loading="busy" :disabled="!rows.length || busy" @click="run()">{{ t('arcCut.check') }}</ui-button>
+        <ui-button type="primary" :disabled="busy || !report?.digest" @click="run(report?.digest ?? undefined)">
           {{ t('arcCut.download') }}
-        </n-button>
+        </ui-button>
       </div>
     </template>
-  </n-modal>
+  </ui-modal>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
-import { NAlert, NButton, NModal, NSelect } from 'naive-ui';
+import { UiAlert, UiButton, UiModal, UiSelect } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { cutPlan, readCutPlan, recutArc, sceneSpans, type SceneSpan, type CutReport } from '@/services/arcRecut';
 import { downloadBlob } from '@/utils/downloadBlob';

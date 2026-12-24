@@ -1,17 +1,17 @@
 <template>
   <details>
     <summary>{{ t('routeKnowledge.title') }} · {{ notes.length }}</summary>
-    <n-space vertical>
-      <n-text depth="3">{{ t('routeKnowledge.local') }}</n-text>
-      <n-space align="center">
-        <n-button size="small" :disabled="busy" @click="pin">{{ t(baseline ? 'routeFacts.replace' : 'routeFacts.pin') }}</n-button>
+    <ui-space vertical>
+      <ui-text depth="3">{{ t('routeKnowledge.local') }}</ui-text>
+      <ui-space align="center">
+        <ui-button size="small" :disabled="busy" @click="pin">{{ t(baseline ? 'routeFacts.replace' : 'routeFacts.pin') }}</ui-button>
         <template v-if="baseline">
-          <n-button text @click="unpin">{{ t('routeFacts.clear') }}</n-button>
-          <n-text depth="3">A · {{ t('routeFacts.steps', { n: baseline.steps.length }) }}</n-text>
+          <ui-button text @click="unpin">{{ t('routeFacts.clear') }}</ui-button>
+          <ui-text depth="3">A · {{ t('routeFacts.steps', { n: baseline.steps.length }) }}</ui-text>
         </template>
-      </n-space>
-      <n-text v-if="baseline" depth="3">{{ t('routeFacts.hint') }}</n-text>
-      <n-text v-if="!stored" type="warning">{{ t('fogHarbor.unavailable') }}</n-text>
+      </ui-space>
+      <ui-text v-if="baseline" depth="3">{{ t('routeFacts.hint') }}</ui-text>
+      <ui-text v-if="!stored" type="warning">{{ t('fogHarbor.unavailable') }}</ui-text>
       <details v-if="staleNotes.length">
         <summary>{{ t('routeFacts.stale') }} · {{ staleNotes.length }}</summary>
         <p>{{ t('routeFacts.staleTip') }} · {{ previousVersion?.slice(0, 10) }}</p>
@@ -29,105 +29,105 @@
           <div :title="issue.revision">
             {{ issue.revision.slice(0, 10) }} · #{{ issue.step + 1 }} · {{ issue.evidence.basis }}
           </div>
-          <n-button v-if="matching" size="tiny" @click="emit('seek', issue.step)">{{ t('routeReplay.locate') }}</n-button>
-          <n-text v-else depth="3">{{ t('routeReplay.changed') }}</n-text>
+          <ui-button v-if="matching" size="tiny" @click="emit('seek', issue.step)">{{ t('routeReplay.locate') }}</ui-button>
+          <ui-text v-else depth="3">{{ t('routeReplay.changed') }}</ui-text>
           <div v-if="issue.resolution" :title="issue.resolution.revision">
             {{ t('routeKnowledge.closed') }} · {{ issue.resolution.revision.slice(0, 10) }}
             · #{{ (issue.resolution.evidence.evidence_step ?? 0) + 1 }} · {{ issue.resolution.evidence.basis }}
           </div>
           <div v-else-if="candidate">
             {{ candidate.evidence.basis }}
-            <n-button size="tiny" @click="closeIssue(issue)">{{ t('routeKnowledge.resolve') }}</n-button>
+            <ui-button size="tiny" @click="closeIssue(issue)">{{ t('routeKnowledge.resolve') }}</ui-button>
           </div>
-          <n-button text @click="forget(issue)">{{ t('routeKnowledge.forget') }}</n-button>
+          <ui-button text @click="forget(issue)">{{ t('routeKnowledge.forget') }}</ui-button>
         </section>
       </details>
       <details v-if="candidates.length">
         <summary>{{ t('routeKnowledge.recheck') }} · {{ candidates.length }}</summary>
         <p>{{ t('routeKnowledge.recheckTip') }} · {{ retestedFrom?.slice(0, 10) }}</p>
         <section v-for="{ step, note } in candidates" :key="noteKey(note)">
-          <n-button text @click="emit('seek', step)">#{{ step + 1 }} · {{ note.character }} · {{ note.fact }}</n-button>
+          <ui-button text @click="emit('seek', step)">#{{ step + 1 }} · {{ note.character }} · {{ note.fact }}</ui-button>
           <div>{{ t(`routeKnowledge.${note.kind}`) }} · {{ note.basis }}</div>
-          <n-button size="tiny" :disabled="step !== index" @click="prefill(note)">
+          <ui-button size="tiny" :disabled="step !== index" @click="prefill(note)">
             {{ t('routeKnowledge.prefill') }}
-          </n-button>
+          </ui-button>
         </section>
       </details>
       <template v-if="cursor">
-        <n-input v-model:value="character" :placeholder="t('routeKnowledge.character')" :maxlength="64" />
-        <n-input v-model:value="fact" :placeholder="t('routeKnowledge.fact')" :maxlength="128" />
-        <n-select v-model:value="kind" :options="options" />
-        <n-select v-model:value="perspective" :options="perspectiveOptions" />
-        <n-checkbox v-if="kind !== 'exception'" v-model:checked="scoped">{{ t('routeFacts.scoped') }}</n-checkbox>
-        <n-input v-model:value="basis" :placeholder="t('routeKnowledge.basis')" :maxlength="512" />
-        <n-button :disabled="!character.trim() || !fact.trim() || (kind === 'exception' && !basis.trim())"
-          @click="add">{{ t(editing ? 'common.save' : 'routeKnowledge.add') }}</n-button>
-        <n-button v-if="editing" text @click="cancelEdit">{{ t('common.cancel') }}</n-button>
+        <ui-input v-model:value="character" :placeholder="t('routeKnowledge.character')" :maxlength="64" />
+        <ui-input v-model:value="fact" :placeholder="t('routeKnowledge.fact')" :maxlength="128" />
+        <ui-select v-model:value="kind" :options="options" />
+        <ui-select v-model:value="perspective" :options="perspectiveOptions" />
+        <ui-checkbox v-if="kind !== 'exception'" v-model:checked="scoped">{{ t('routeFacts.scoped') }}</ui-checkbox>
+        <ui-input v-model:value="basis" :placeholder="t('routeKnowledge.basis')" :maxlength="512" />
+        <ui-button :disabled="!character.trim() || !fact.trim() || (kind === 'exception' && !basis.trim())"
+          @click="add">{{ t(editing ? 'common.save' : 'routeKnowledge.add') }}</ui-button>
+        <ui-button v-if="editing" text @click="cancelEdit">{{ t('common.cancel') }}</ui-button>
         <div v-for="note in here" :key="noteKey(note)">
           {{ t(`routeFacts.${note.perspective ?? 'belief'}`) }} · {{ note.character }} · {{ note.fact }} · {{ t(`routeKnowledge.${note.kind}`) }} {{ note.basis }}
-          <n-text v-if="note.prefix" depth="3">{{ t('routeFacts.scoped') }}</n-text>
-          <n-button size="tiny" @click="prefill(note, true)">{{ t('common.edit') }}</n-button>
-          <n-button size="tiny" :disabled="busy" @click="check(0, note)">{{ t('routeFacts.preview') }}</n-button>
-          <n-button size="tiny" @click="change(notes.filter(item => item !== note))">{{ t('routeKnowledge.remove') }}</n-button>
+          <ui-text v-if="note.prefix" depth="3">{{ t('routeFacts.scoped') }}</ui-text>
+          <ui-button size="tiny" @click="prefill(note, true)">{{ t('common.edit') }}</ui-button>
+          <ui-button size="tiny" :disabled="busy" @click="check(0, note)">{{ t('routeFacts.preview') }}</ui-button>
+          <ui-button size="tiny" @click="change(notes.filter(item => item !== note))">{{ t('routeKnowledge.remove') }}</ui-button>
         </div>
       </template>
       <section v-if="removal">
         <strong>{{ t('routeFacts.preview') }} · {{ removal.note.character }} · {{ removal.note.fact }}</strong>
         <p>{{ t('routeFacts.previewTip') }}</p>
         <RouteImpacts :items="removal.items" :baseline="removal.source" :steps="steps" @seek="emit('seek', $event)" />
-        <n-space>
-          <n-button size="small" type="error" @click="change(notes.filter(item => item !== removal?.note))">
+        <ui-space>
+          <ui-button size="small" type="error" @click="change(notes.filter(item => item !== removal?.note))">
             {{ t('routeKnowledge.remove') }}
-          </n-button>
-          <n-button size="small" @click="invalidate">{{ t('common.cancel') }}</n-button>
-        </n-space>
+          </ui-button>
+          <ui-button size="small" @click="invalidate">{{ t('common.cancel') }}</ui-button>
+        </ui-space>
       </section>
-      <n-button :loading="busy" :disabled="!notes.length && !baseline" @click="check(0)">{{ t(baseline ? 'routeFacts.compare' : 'routeKnowledge.run') }}</n-button>
+      <ui-button :loading="busy" :disabled="!notes.length && !baseline" @click="check(0)">{{ t(baseline ? 'routeFacts.compare' : 'routeKnowledge.run') }}</ui-button>
       <template v-if="notes.length">
-        <n-text depth="3">{{ t('routeFacts.packTip') }}</n-text>
-        <n-space>
-          <n-button size="small" :disabled="busy" @click="copyFacts('current')">{{ t('routeFacts.copyCurrent') }}</n-button>
-          <n-button v-if="baseline" size="small" :disabled="busy" @click="copyFacts('common')">{{ t('routeFacts.copyCommon') }}</n-button>
-        </n-space>
-        <n-text v-if="copied" type="success" role="status">{{ t('routeFacts.copied', { n: copied }) }}</n-text>
+        <ui-text depth="3">{{ t('routeFacts.packTip') }}</ui-text>
+        <ui-space>
+          <ui-button size="small" :disabled="busy" @click="copyFacts('current')">{{ t('routeFacts.copyCurrent') }}</ui-button>
+          <ui-button v-if="baseline" size="small" :disabled="busy" @click="copyFacts('common')">{{ t('routeFacts.copyCommon') }}</ui-button>
+        </ui-space>
+        <ui-text v-if="copied" type="success" role="status">{{ t('routeFacts.copied', { n: copied }) }}</ui-text>
       </template>
-      <n-text v-if="error" type="error">{{ t(error) }}</n-text>
+      <ui-text v-if="error" type="error">{{ t(error) }}</ui-text>
       <template v-if="page">
         <RouteImpacts v-if="page.impacts && baseline" :items="page.impacts" :baseline="baseline"
           :steps="steps" @seek="emit('seek', $event)" />
-        <n-text>{{ t('routeKnowledge.summary', { conflicts: page.conflicts, unknowns: page.unknowns }) }}</n-text>
-        <n-text v-if="!findings.length" depth="3">{{ t('routeKnowledge.none') }}</n-text>
+        <ui-text>{{ t('routeKnowledge.summary', { conflicts: page.conflicts, unknowns: page.unknowns }) }}</ui-text>
+        <ui-text v-if="!findings.length" depth="3">{{ t('routeKnowledge.none') }}</ui-text>
         <div v-for="{ step, item } in findings" :key="JSON.stringify([step, item.perspective, item.character, item.fact])">
-          <n-text depth="3">{{ t(`routeFacts.${item.perspective ?? 'belief'}`) }}</n-text>
-          <n-button text @click="emit('seek', step)">#{{ step + 1 }} · {{ item.character }} · {{ item.fact }}</n-button>
-          <n-text :type="item.result === 'conflict' ? 'error' : 'default'">
+          <ui-text depth="3">{{ t(`routeFacts.${item.perspective ?? 'belief'}`) }}</ui-text>
+          <ui-button text @click="emit('seek', step)">#{{ step + 1 }} · {{ item.character }} · {{ item.fact }}</ui-button>
+          <ui-text :type="item.result === 'conflict' ? 'error' : 'default'">
             {{ t(`routeKnowledge.result_${item.result}`) }} {{ item.exception }}
-          </n-text>
-          <n-button v-if="item.first_step != null" size="tiny" @click="emit('seek', item.first_step)">
+          </ui-text>
+          <ui-button v-if="item.first_step != null" size="tiny" @click="emit('seek', item.first_step)">
             {{ t('routeFacts.first') }} #{{ item.first_step + 1 }}
-          </n-button>
+          </ui-button>
           <div v-if="item.evidence_step !== null">
-            <n-button size="tiny" @click="emit('seek', item.evidence_step)">
+            <ui-button size="tiny" @click="emit('seek', item.evidence_step)">
               {{ t('routeKnowledge.source') }} #{{ item.evidence_step + 1 }}
-            </n-button> {{ item.basis }}
+            </ui-button> {{ item.basis }}
           </div>
           <template v-if="item.result === 'conflict'">
             <p>{{ t('routeKnowledge.fix') }}</p>
-            <n-button v-if="trace" size="small" @click="track(step, item)">{{ t('routeKnowledge.track') }}</n-button>
+            <ui-button v-if="trace" size="small" @click="track(step, item)">{{ t('routeKnowledge.track') }}</ui-button>
           </template>
         </div>
-        <n-button v-if="page.next_offset !== null" :loading="busy" @click="check(page.next_offset)">
+        <ui-button v-if="page.next_offset !== null" :loading="busy" @click="check(page.next_offset)">
           {{ t('routeKnowledge.next') }}
-        </n-button>
+        </ui-button>
       </template>
-    </n-space>
+    </ui-space>
   </details>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NCheckbox, NInput, NSelect, NSpace, NText } from 'naive-ui';
+import { UiButton, UiCheckbox, UiInput, UiSelect, UiSpace, UiText } from '@/components/controls';
 import RouteImpacts from './RouteImpacts.vue';
 import type { Impact, WritingScope } from '@/services/routeKnowledge';
 import { useSceneStore } from '../stores/sceneStore';

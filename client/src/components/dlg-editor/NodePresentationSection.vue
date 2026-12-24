@@ -1,22 +1,22 @@
 <template>
   <div class="node-presentation-section" v-if="canUsePresentationTools && isDialogueSelected">
-    <n-collapse default-expanded-names="presentation-main">
-      <n-collapse-item name="presentation-main">
+    <ui-collapse default-expanded-names="presentation-main">
+      <ui-collapse-item name="presentation-main">
         <template #header>
           <span class="presentation-section-title">
-            <n-icon :component="Images" size="16" />
+            <ui-icon :component="Images" size="16" />
             <span>{{ t('nodeEditor.presentation.visualNovel') || '演出画面' }}</span>
           </span>
         </template>
         <template #header-extra>
-          <n-space :size="4" align="center">
+          <ui-space :size="4" align="center">
             <SparkTag v-if="currentBackgroundId" type="primary" size="small">
               {{ t('nodeEditor.presentation.backgroundShort', { value: currentBackgroundId }) }}
             </SparkTag>
             <SparkTag v-if="currentIllustrationId" type="success" size="small">
               {{ t('nodeEditor.presentation.illustrationShort', { value: currentIllustrationId }) }}
             </SparkTag>
-          </n-space>
+          </ui-space>
         </template>
 
         <div class="presentation-content-stack">
@@ -25,7 +25,7 @@
             <div class="field-label-row">
               <span class="field-label">{{ t('nodeEditor.presentation.imageModelLabel') }}</span>
             </div>
-            <n-select
+            <ui-select
               v-model:value="selectedImageModelKey"
               class="presentation-select"
               size="small"
@@ -35,16 +35,16 @@
               :options="imageModelSelectOptions"
               :placeholder="t('nodeEditor.presentation.imageModelPlaceholder')"
             />
-            <n-text v-if="!imageModelsLoading && availableImageModels.length === 0" depth="3" class="field-hint-text">
+            <ui-text v-if="!imageModelsLoading && availableImageModels.length === 0" depth="3" class="field-hint-text">
               {{ t('nodeEditor.presentation.imageModelMissing') }}
-            </n-text>
+            </ui-text>
           </div>
 
           <!-- 唯一演出构思编辑框 -->
           <div class="presentation-field-group">
             <div class="field-label-row">
               <span class="field-label">{{ t('nodeEditor.presentation.conceptionLabel') }}</span>
-              <n-button
+              <ui-button
                 v-if="currentIllustrationPending"
                 size="tiny"
                 type="primary"
@@ -53,11 +53,11 @@
                 :loading="illustrationConceptionGenerating"
                 @click="generateIllustrationConceptionByAI"
               >
-                <template #icon><n-icon :component="Sparkles" /></template>
+                <template #icon><ui-icon :component="Sparkles" /></template>
                 {{ t('nodeEditor.presentation.generateIllustrationConception') }}
-              </n-button>
+              </ui-button>
             </div>
-            <n-input
+            <ui-input
               v-model:value="illustrationPrompt"
               type="textarea"
               size="small"
@@ -72,7 +72,7 @@
             <div class="field-label-row">
               <span class="field-label">{{ t('nodeEditor.presentation.background') }}</span>
             </div>
-            <n-select
+            <ui-select
               :value="currentBackgroundId || null"
               size="small"
               clearable
@@ -90,23 +90,23 @@
                 @error="backgroundPreviewFailed = true"
               />
               <div v-else class="background-preview-placeholder">
-                <n-icon :component="ImagePlus" :size="20" />
+                <ui-icon :component="ImagePlus" :size="20" />
                 <span>{{ currentBackgroundId ? t('nodeEditor.presentation.backgroundPreviewUnavailable') : t('nodeEditor.presentation.noBackground') }}</span>
               </div>
             </div>
 
             <div class="action-button-row">
-              <n-button
+              <ui-button
                 size="tiny"
                 secondary
                 :disabled="backgroundUploading || presentationGenerationBusy"
                 :loading="backgroundUploading"
                 @click="triggerBackgroundUpload"
               >
-                <template #icon><n-icon :component="Upload" /></template>
+                <template #icon><ui-icon :component="Upload" /></template>
                 {{ t('nodeEditor.presentation.uploadBackground') }}
-              </n-button>
-              <n-button
+              </ui-button>
+              <ui-button
                 v-if="currentBackgroundId"
                 size="tiny"
                 secondary
@@ -114,10 +114,10 @@
                 :disabled="backgroundUploading || presentationGenerationBusy"
                 @click="clearDialogueBackground"
               >
-                <template #icon><n-icon :component="Eraser" /></template>
+                <template #icon><ui-icon :component="Eraser" /></template>
                 {{ t('nodeEditor.presentation.clearBackground') }}
-              </n-button>
-              <n-button
+              </ui-button>
+              <ui-button
                 size="tiny"
                 type="primary"
                 secondary
@@ -125,9 +125,9 @@
                 :loading="backgroundGenerating"
                 @click="generateBackgroundByAI"
               >
-                <template #icon><n-icon :component="Sparkles" /></template>
+                <template #icon><ui-icon :component="Sparkles" /></template>
                 {{ t('nodeEditor.presentation.generateBackground') }}
-              </n-button>
+              </ui-button>
             </div>
             <input
               ref="backgroundFileInputRef"
@@ -143,7 +143,7 @@
             <div class="field-label-row">
               <span class="field-label">{{ t('nodeEditor.presentation.explicitSprite') }}</span>
             </div>
-            <n-select
+            <ui-select
               :value="currentSpriteId || null"
               size="small"
               clearable
@@ -163,7 +163,7 @@
 
             <div class="participants-box">
               <div class="field-sublabel">{{ t('nodeEditor.presentation.participatingCharacters') }}</div>
-              <n-select
+              <ui-select
                 v-model:value="presentationCharacterIds"
                 multiple
                 clearable
@@ -176,17 +176,17 @@
             </div>
 
             <div class="action-button-row">
-              <n-button
+              <ui-button
                 size="tiny"
                 secondary
                 :disabled="illustrationUploading || presentationGenerationBusy"
                 :loading="illustrationUploading"
                 @click="triggerIllustrationUpload"
               >
-                <template #icon><n-icon :component="Upload" /></template>
+                <template #icon><ui-icon :component="Upload" /></template>
                 {{ t('nodeEditor.presentation.uploadIllustration') }}
-              </n-button>
-              <n-button
+              </ui-button>
+              <ui-button
                 v-if="currentIllustrationId"
                 size="tiny"
                 secondary
@@ -194,10 +194,10 @@
                 :disabled="illustrationUploading || presentationGenerationBusy"
                 @click="clearDialogueIllustration"
               >
-                <template #icon><n-icon :component="Eraser" /></template>
+                <template #icon><ui-icon :component="Eraser" /></template>
                 {{ t('nodeEditor.presentation.clearIllustration') }}
-              </n-button>
-              <n-button
+              </ui-button>
+              <ui-button
                 size="tiny"
                 type="primary"
                 secondary
@@ -205,9 +205,9 @@
                 :loading="illustrationGenerating"
                 @click="generateIllustrationByAI"
               >
-                <template #icon><n-icon :component="Sparkles" /></template>
+                <template #icon><ui-icon :component="Sparkles" /></template>
                 {{ t('nodeEditor.presentation.generateIllustration') }}
-              </n-button>
+              </ui-button>
             </div>
             <input
               ref="illustrationFileInputRef"
@@ -218,8 +218,8 @@
             />
           </div>
         </div>
-      </n-collapse-item>
-    </n-collapse>
+      </ui-collapse-item>
+    </ui-collapse>
   </div>
 </template>
 
@@ -227,7 +227,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { indexPresentationAssets } from '@/utils/playerPresentation';
-import { NCollapse, NCollapseItem, NSelect, NInput, NButton, NIcon, NSpace, NText } from 'naive-ui';
+import { UiCollapse, UiCollapseItem, UiSelect, UiInput, UiButton, UiIcon, UiSpace, UiText } from '@/components/controls';
 import SparkTag from '../share/SparkTag.vue';
 import { Eraser, ImagePlus, Images, Sparkles, Upload } from '@lucide/vue';
 import bus from '@/eventBus';

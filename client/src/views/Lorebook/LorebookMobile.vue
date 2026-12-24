@@ -5,7 +5,7 @@
       <!-- 世界观输入 -->
       <div class="flow-section">
       <div class="section-header">
-        <n-icon :component="Globe" size="18" />
+        <ui-icon :component="Globe" size="18" />
         <span>{{ t('views.lorebook.mobile.worldview') }}</span>
       </div>
       <MobileTextArea
@@ -16,14 +16,14 @@
         :autosize="{ minRows: 3, maxRows: 20 }"
       />
       <div v-if="!isWorldviewBlank" class="m-action-bar">
-        <n-button type="primary" @click="goToSynopsisStep">
-          <template #icon><n-icon :component="ArrowRight" /></template>
+        <ui-button type="primary" @click="goToSynopsisStep">
+          <template #icon><ui-icon :component="ArrowRight" /></template>
           {{ t('views.lorebook.mobile.writeSynopsisAndRhythm') }}
-        </n-button>
-        <n-button type="primary" secondary @click="showWorldGen = true">
-          <template #icon><n-icon :component="Sparkles" /></template>
+        </ui-button>
+        <ui-button type="primary" secondary @click="showWorldGen = true">
+          <template #icon><ui-icon :component="Sparkles" /></template>
           {{ t('views.lorebook.mobile.adjustWorldview') }}
-        </n-button>
+        </ui-button>
       </div>
       </div>
 
@@ -48,21 +48,21 @@
             >+ {{ item }}</button>
           </div>
         </div>
-        <n-button type="primary" round @click="showWorldGen = true">
-          <template #icon><n-icon :component="Sparkles" /></template>
+        <ui-button type="primary" round @click="showWorldGen = true">
+          <template #icon><ui-icon :component="Sparkles" /></template>
           {{ t('views.lorebook.mobile.aiDraftWorldview') }}
-        </n-button>
+        </ui-button>
       </MobileEmptyState>
     
     <!-- 角色列表 -->
       <div v-if="!worldOnly" class="flow-section">
       <div class="section-header">
-        <n-icon :component="Users" size="18" />
+        <ui-icon :component="Users" size="18" />
         <span>{{ t('views.lorebook.mobile.characterSettings') }}</span>
         <SparkTag type="info" size="small">{{ characters.length }}</SparkTag>
       </div>
       
-      <n-spin :show="loading">
+      <ui-spin :show="loading">
         <div v-if="characters.length > 0" class="character-list">
           <div 
             v-for="ch in characters.slice(0, 6)" 
@@ -71,13 +71,13 @@
             @click="editCharacter(ch)"
           >
             <div class="char-avatar">
-              <n-icon :component="CircleUser" size="24" />
+              <ui-icon :component="CircleUser" size="24" />
             </div>
             <div class="char-info">
               <div class="char-name">{{ ch.name || t('views.lorebook.mobile.characterDefaultName', { id: ch.id }) }}</div>
               <div class="char-desc">{{ ch.content?.substring(0, 50) || t('views.lorebook.mobile.noCharacterSetting') }}...</div>
             </div>
-            <n-icon :component="ChevronRight" size="18" class="char-arrow" />
+            <ui-icon :component="ChevronRight" size="18" class="char-arrow" />
           </div>
           
           <div v-if="characters.length > 6" class="more-hint" @click="showEditor = true">
@@ -91,43 +91,43 @@
           :icon="Users"
           :title="t('views.lorebook.mobile.noCharacterSettings')"
         >
-          <n-button type="primary" secondary round @click="showEditor = true">
-            <template #icon><n-icon :component="UserPlus" /></template>
+          <ui-button type="primary" secondary round @click="showEditor = true">
+            <template #icon><ui-icon :component="UserPlus" /></template>
             {{ t('views.lorebook.mobile.addCharacter') }}
-          </n-button>
+          </ui-button>
         </MobileEmptyState>
-      </n-spin>
+      </ui-spin>
       </div>
     
     <!-- 快捷工具 -->
       <div v-if="!worldOnly" class="flow-section">
       <div class="section-header">
-        <n-icon :component="Wrench" size="18" />
+        <ui-icon :component="Wrench" size="18" />
         <span>{{ t('views.lorebook.mobile.quickTools') }}</span>
       </div>
       
       <div class="m-action-bar">
-        <n-button type="primary" secondary @click="showCharGen = true">
-          <template #icon><n-icon :component="UserPlus" /></template>
+        <ui-button type="primary" secondary @click="showCharGen = true">
+          <template #icon><ui-icon :component="UserPlus" /></template>
           {{ t('views.lorebook.mobile.aiCharacterGeneration') }}
-        </n-button>
+        </ui-button>
       </div>
       </div>
     
     <!-- 完整编辑器抽屉（仅通过快捷工具访问） -->
-      <n-drawer v-if="!worldOnly" v-model:show="showEditor" placement="bottom" height="90%">
-      <n-drawer-content :title="t('views.lorebook.mobile.settingManagement')" closable>
+      <ui-drawer v-if="!worldOnly" v-model:show="showEditor" placement="bottom" height="90%">
+      <ui-drawer-content :title="t('views.lorebook.mobile.settingManagement')" closable>
         <LorebookEditor :visible="true" :embedded="true" @close="showEditor = false" />
-      </n-drawer-content>
-      </n-drawer>
+      </ui-drawer-content>
+      </ui-drawer>
 
     <!-- 单一角色编辑器抽屉（点击卡片访问） -->
-      <n-drawer v-if="!worldOnly" v-model:show="showSingleCharDrawer" placement="bottom" height="85%" class="mobile-char-drawer">
-      <n-drawer-content :title="editingChar.name || t('views.lorebook.mobile.newCharacter')" closable>
+      <ui-drawer v-if="!worldOnly" v-model:show="showSingleCharDrawer" placement="bottom" height="85%" class="mobile-char-drawer">
+      <ui-drawer-content :title="editingChar.name || t('views.lorebook.mobile.newCharacter')" closable>
         <div class="char-editor-form" v-if="editingChar">
            <div class="form-item">
              <label>{{ t('views.lorebook.mobile.characterName') }}</label>
-             <n-input v-model:value="editingChar.name" :placeholder="t('views.lorebook.mobile.characterNamePlaceholder')" size="large" />
+             <ui-input v-model:value="editingChar.name" :placeholder="t('views.lorebook.mobile.characterNamePlaceholder')" size="large" />
            </div>
            
            <div class="form-item">
@@ -142,32 +142,32 @@
            </div>
 
            <div class="action-bar">
-              <n-button 
+              <ui-button
                 type="error" 
                 ghost 
                 @click="handleDeleteChar" 
                 v-if="editingChar.id !== -1 && editingChar.id"
               >
                 {{ t('views.common.delete') }}
-              </n-button>
+              </ui-button>
            </div>
         </div>
-      </n-drawer-content>
-      </n-drawer>
+      </ui-drawer-content>
+      </ui-drawer>
     
     <!-- 角色生成器抽屉 -->
-      <n-drawer v-if="!worldOnly" v-model:show="showCharGen" placement="bottom" height="80%">
-      <n-drawer-content :title="t('views.lorebook.mobile.aiCharacterGeneration')" closable>
+      <ui-drawer v-if="!worldOnly" v-model:show="showCharGen" placement="bottom" height="80%">
+      <ui-drawer-content :title="t('views.lorebook.mobile.aiCharacterGeneration')" closable>
         <CharacterGeneratorPanel :visible="true" :embedded="true" />
-      </n-drawer-content>
-      </n-drawer>
+      </ui-drawer-content>
+      </ui-drawer>
 
     <!-- 调整世界观抽屉 -->
-      <n-drawer v-model:show="showWorldGen" placement="bottom" height="85%">
-      <n-drawer-content :title="t('views.lorebook.mobile.adjustWorldview')" closable>
+      <ui-drawer v-model:show="showWorldGen" placement="bottom" height="85%">
+      <ui-drawer-content :title="t('views.lorebook.mobile.adjustWorldview')" closable>
         <WorldGeneratorPanel />
-      </n-drawer-content>
-      </n-drawer>
+      </ui-drawer-content>
+      </ui-drawer>
     </div>
   </div>
 </template>
@@ -176,7 +176,7 @@
 import { ref, computed, onMounted, inject, watch, reactive, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import bus from '../../eventBus';
-import { NButton, NIcon, NInput, NSpin, NDrawer, NDrawerContent, useMessage } from 'naive-ui';
+import { UiButton, UiIcon, UiInput, UiSpin, UiDrawer, UiDrawerContent, useMessage } from '@/components/controls';
 import SparkTag from '../../components/share/SparkTag.vue';
 import MobileEmptyState from '../../components/layouts/mobile/MobileEmptyState.vue';
 import { ArrowRight, ChevronRight, CircleUser, Globe, Sparkles, UserPlus, Users, Wrench } from '@lucide/vue';
@@ -490,15 +490,15 @@ watch(projectId, () => {
 /* ... previous styles ... */
 
 .brand-btn {
-  background-color: var(--spark-primary);
-  border-color: var(--spark-primary);
-  color: var(--spark-text-inverse); 
+  background: var(--action-paper);
+  color: var(--action-ink);
+  border: 1px solid var(--action-edge);
 }
 
 .brand-btn:hover, .brand-btn:active {
-  background-color: var(--spark-primary-dim);
-  border-color: var(--spark-primary-dim);
-  color: var(--spark-text-inverse);
+  background: var(--action-paper);
+  color: var(--action-ink);
+  border: 1px solid var(--action-edge);
 }
 
 .char-editor-form {
@@ -673,13 +673,13 @@ watch(projectId, () => {
 
 /* Custom Textarea Heights */
 
-:deep(.n-input-wrapper),
-:deep(.n-input__state-border),
-:deep(.n-input__border) {
+:deep(.ui-input-wrapper),
+:deep(.ui-input__state-border),
+:deep(.ui-input__border) {
   height: 100% !important;
 }
 
-:deep(.n-input__textarea-el) {
+:deep(.ui-input__textarea-el) {
   height: 100% !important;
   overflow-y: auto !important;
 }

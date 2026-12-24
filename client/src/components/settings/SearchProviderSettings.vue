@@ -1,22 +1,22 @@
 <template>
-  <n-card class="search-provider-settings" size="small">
+  <ui-card class="search-provider-settings" size="small">
     <template #header>
       <div class="search-provider-title-row">
         <div class="search-provider-title">
-          <n-icon :size="18"><Search /></n-icon>
+          <ui-icon :size="18"><Search /></ui-icon>
           <span>{{ t('components.aiManager.searchProviders.title') }}</span>
         </div>
-        <n-tag size="small" :type="systemServiceEnabledState ? 'success' : 'warning'">
+        <ui-tag size="small" :type="systemServiceEnabledState ? 'success' : 'warning'">
           {{ systemServiceEnabledState
             ? t('components.aiManager.searchProviders.systemEnabled')
             : t('components.aiManager.searchProviders.systemDisabled') }}
-        </n-tag>
+        </ui-tag>
       </div>
     </template>
 
-    <n-tabs v-model:value="activeTab" class="search-provider-tabs" type="line" :animated="false">
+    <ui-tabs v-model:value="activeTab" class="search-provider-tabs" type="line" :animated="false">
       <template #suffix>
-        <n-button
+        <ui-button
           v-if="activeTab === 'personal'"
           class="search-provider-save"
           size="small"
@@ -27,10 +27,10 @@
           :disabled="loading || !personalCanSave"
           @click="savePersonalSettings"
         >
-          <template #icon><n-icon><Save /></n-icon></template>
+          <template #icon><ui-icon><Save /></ui-icon></template>
           <span class="search-provider-save-label">{{ t('components.aiManager.searchProviders.savePersonal') }}</span>
-        </n-button>
-        <n-button
+        </ui-button>
+        <ui-button
           v-else-if="isAdmin"
           class="search-provider-save"
           size="small"
@@ -41,20 +41,20 @@
           :disabled="loading || !systemCanSave"
           @click="saveSystemSettings"
         >
-          <template #icon><n-icon><Save /></n-icon></template>
+          <template #icon><ui-icon><Save /></ui-icon></template>
           <span class="search-provider-save-label">{{ t('components.aiManager.searchProviders.saveSystem') }}</span>
-        </n-button>
+        </ui-button>
       </template>
 
-      <n-tab-pane name="personal" :tab="t('components.aiManager.searchProviders.personalTab')">
+      <ui-tab-pane name="personal" :tab="t('components.aiManager.searchProviders.personalTab')">
         <div class="search-provider-list">
           <section v-for="provider in providers" :key="`personal-${provider.provider}`" class="search-provider-section">
             <div class="provider-toolbar">
               <div class="provider-header">
                 <strong>{{ providerLabel(provider.provider) }}</strong>
-                <n-tag size="small" :type="effectiveTagType(provider)">
+                <ui-tag size="small" :type="effectiveTagType(provider)">
                   {{ effectiveLabel(provider) }}
-                </n-tag>
+                </ui-tag>
               </div>
 
               <SparkSegment
@@ -65,15 +65,15 @@
               />
             </div>
 
-            <n-form v-if="provider.personalMode === 'custom'" class="provider-form" label-placement="top" :show-feedback="false">
-              <n-form-item :label="t('components.aiManager.searchProviders.urlLabel')">
-                <n-input v-model:value="provider.personalUrl" :placeholder="provider.defaultUrl">
-                  <template #prefix><n-icon><Link2 /></n-icon></template>
-                </n-input>
-              </n-form-item>
+            <ui-form v-if="provider.personalMode === 'custom'" class="provider-form" label-placement="top" :show-feedback="false">
+              <ui-form-item :label="t('components.aiManager.searchProviders.urlLabel')">
+                <ui-input v-model:value="provider.personalUrl" :placeholder="provider.defaultUrl">
+                  <template #prefix><ui-icon><Link2 /></ui-icon></template>
+                </ui-input>
+              </ui-form-item>
               <div class="provider-key-row">
-                <n-form-item class="provider-key-input" :label="t('components.aiManager.searchProviders.apiKeyLabel')">
-                  <n-input
+                <ui-form-item class="provider-key-input" :label="t('components.aiManager.searchProviders.apiKeyLabel')">
+                  <ui-input
                     v-model:value="provider.personalApiKey"
                     type="password"
                     show-password-on="click"
@@ -83,42 +83,42 @@
                       : t('components.aiManager.searchProviders.apiKeyPlaceholder')"
                     @update:value="() => { if (provider.personalApiKey) provider.personalKeyless = false; }"
                   >
-                    <template #prefix><n-icon><KeyRound /></n-icon></template>
-                  </n-input>
-                </n-form-item>
-                <n-checkbox v-model:checked="provider.personalKeyless" class="keyless-checkbox">
+                    <template #prefix><ui-icon><KeyRound /></ui-icon></template>
+                  </ui-input>
+                </ui-form-item>
+                <ui-checkbox v-model:checked="provider.personalKeyless" class="keyless-checkbox">
                   {{ t('components.aiManager.searchProviders.keylessMode') }}
-                </n-checkbox>
+                </ui-checkbox>
               </div>
-            </n-form>
+            </ui-form>
           </section>
         </div>
-      </n-tab-pane>
+      </ui-tab-pane>
 
-      <n-tab-pane v-if="isAdmin" name="system" :tab="t('components.aiManager.searchProviders.systemTab')">
+      <ui-tab-pane v-if="isAdmin" name="system" :tab="t('components.aiManager.searchProviders.systemTab')">
         <div class="search-provider-list">
           <section v-for="provider in providers" :key="`system-${provider.provider}`" class="search-provider-section">
             <div class="provider-toolbar">
               <div class="provider-header">
                 <strong>{{ providerLabel(provider.provider) }}</strong>
-                <n-tag size="small" :type="provider.systemKeyless ? 'default' : 'success'">
+                <ui-tag size="small" :type="provider.systemKeyless ? 'default' : 'success'">
                   {{ provider.systemKeyless
                     ? t('components.aiManager.searchProviders.keylessStatus')
                     : t('components.aiManager.searchProviders.keyConfiguredStatus') }}
-                </n-tag>
+                </ui-tag>
               </div>
-              <n-checkbox v-model:checked="provider.systemKeyless" class="keyless-checkbox keyless-checkbox-toolbar">
+              <ui-checkbox v-model:checked="provider.systemKeyless" class="keyless-checkbox keyless-checkbox-toolbar">
                 {{ t('components.aiManager.searchProviders.keylessMode') }}
-              </n-checkbox>
+              </ui-checkbox>
             </div>
-            <n-form class="provider-form provider-form-system" label-placement="top" :show-feedback="false">
-              <n-form-item :label="t('components.aiManager.searchProviders.urlLabel')">
-                <n-input v-model:value="provider.systemUrl" :placeholder="provider.defaultUrl">
-                  <template #prefix><n-icon><Link2 /></n-icon></template>
-                </n-input>
-              </n-form-item>
-              <n-form-item class="provider-key-input" :label="t('components.aiManager.searchProviders.apiKeyLabel')">
-                <n-input
+            <ui-form class="provider-form provider-form-system" label-placement="top" :show-feedback="false">
+              <ui-form-item :label="t('components.aiManager.searchProviders.urlLabel')">
+                <ui-input v-model:value="provider.systemUrl" :placeholder="provider.defaultUrl">
+                  <template #prefix><ui-icon><Link2 /></ui-icon></template>
+                </ui-input>
+              </ui-form-item>
+              <ui-form-item class="provider-key-input" :label="t('components.aiManager.searchProviders.apiKeyLabel')">
+                <ui-input
                   v-model:value="provider.systemApiKey"
                   type="password"
                   show-password-on="click"
@@ -128,33 +128,33 @@
                     : t('components.aiManager.searchProviders.apiKeyPlaceholder')"
                   @update:value="() => { if (provider.systemApiKey) provider.systemKeyless = false; }"
                 >
-                  <template #prefix><n-icon><KeyRound /></n-icon></template>
-                </n-input>
-              </n-form-item>
-            </n-form>
+                  <template #prefix><ui-icon><KeyRound /></ui-icon></template>
+                </ui-input>
+              </ui-form-item>
+            </ui-form>
           </section>
         </div>
-      </n-tab-pane>
-    </n-tabs>
-  </n-card>
+      </ui-tab-pane>
+    </ui-tabs>
+  </ui-card>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
-  NButton,
-  NCard,
-  NCheckbox,
-  NForm,
-  NFormItem,
-  NIcon,
-  NInput,
-  NTabPane,
-  NTabs,
-  NTag,
+  UiButton,
+  UiCard,
+  UiCheckbox,
+  UiForm,
+  UiFormItem,
+  UiIcon,
+  UiInput,
+  UiTabPane,
+  UiTabs,
+  UiTag,
   useMessage,
-} from 'naive-ui';
+} from '@/components/controls';
 import { KeyRound, Link2, Save, Search } from '@lucide/vue';
 
 import { fetchWithAuth } from '@/services/api';
@@ -372,20 +372,24 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-provider-settings {
+.search-provider-settings.ui-card {
   align-self: flex-start;
   width: 100%;
   height: auto;
   min-height: 0;
   margin: 0;
+  border-top:1px solid var(--rule);
+  padding:20px 0 0;
+  border-radius:0;
+  background:transparent;
 }
 
-.search-provider-settings :deep(.n-card-header) {
-  padding: 14px 16px 8px;
+.search-provider-settings :deep(.ui-card-header) {
+  padding: 0 0 10px;
 }
 
-.search-provider-settings :deep(.n-card__content) {
-  padding: 0 16px 14px;
+.search-provider-settings :deep(.ui-card-content) {
+  padding: 0 0 14px;
 }
 
 .search-provider-title-row,
@@ -404,33 +408,35 @@ onMounted(() => {
 
 .search-provider-title-row {
   min-width: 0;
+  flex-wrap:wrap;
+  font-size:20px;
 }
 
 .search-provider-title {
   gap: 8px;
-  color: var(--spark-text-primary);
-  font-weight: 600;
+  color: var(--ink);
+  font-weight: 400;
 }
 
-.search-provider-tabs :deep(.n-tabs-nav) {
+.search-provider-tabs :deep(.ui-tabs-nav) {
   margin-bottom: 0;
 }
 
-.search-provider-tabs :deep(.n-tabs-nav__suffix) {
+.search-provider-tabs :deep(.ui-tabs-nav__suffix) {
   padding-left: 12px;
 }
 
-.search-provider-tabs :deep(.n-tabs-pane-wrapper) {
+.search-provider-tabs :deep(.ui-tabs-pane-wrapper) {
   flex: none;
   height: auto !important;
   min-height: 0 !important;
 }
 
-.search-provider-tabs :deep(.n-tabs-pane-wrapper > .n-tab-pane) {
+.search-provider-tabs :deep(.ui-tabs-pane-wrapper > .ui-tab-pane) {
   position: static;
 }
 
-.search-provider-tabs :deep(.n-tab-pane) {
+.search-provider-tabs :deep(.ui-tab-pane) {
   min-height: 0;
 }
 
@@ -474,7 +480,7 @@ onMounted(() => {
   max-width: 732px;
 }
 
-.provider-form :deep(.n-form-item) {
+.provider-form :deep(.ui-form-item) {
   margin-bottom: 0;
 }
 
@@ -498,15 +504,7 @@ onMounted(() => {
   min-height: auto;
 }
 
-@media (max-width: 640px) {
-  .search-provider-settings :deep(.n-card-header) {
-    padding: 12px 12px 6px;
-  }
-
-  .search-provider-settings :deep(.n-card__content) {
-    padding: 0 12px 12px;
-  }
-
+@container model-desk (max-width: 640px) {
   .search-provider-title-row {
     align-items: flex-start;
   }

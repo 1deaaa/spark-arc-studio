@@ -17,22 +17,22 @@
 
     <div v-if="fileTreeData.length === 0" class="file-tree-empty">
       <div class="file-tree-empty__icon">
-        <n-icon :component="emptyIcon" :size="36" />
+        <ui-icon :component="emptyIcon" :size="36" />
       </div>
       <div class="file-tree-empty__title">{{ $t('components.fileExplorer.emptyTitle') }}</div>
       <div class="file-tree-empty__hint">{{ isNovelMode ? $t('components.fileExplorer.emptyHintNovel') : $t('components.fileExplorer.emptyHintScript') }}</div>
       <div class="file-tree-empty__actions">
         <button class="file-tree-empty__btn" type="button" @click.stop="handleCreate('story')">
-          <n-icon :component="Plus" :size="13" style="margin-right:4px;" />{{ t(storyTerminologyKey(workspaceMode, 'story', 'create')) }}
+          <ui-icon :component="Plus" :size="13" style="margin-right:4px;" />{{ t(storyTerminologyKey(workspaceMode, 'story', 'create')) }}
         </button>
         <button class="file-tree-empty__btn file-tree-empty__btn--ghost" type="button" @click.stop="handleCreate('folder')">
-          <n-icon :component="FolderPlus" :size="13" style="margin-right:4px;" />{{ t(storyTerminologyKey(workspaceMode, 'folder', 'create')) }}
+          <ui-icon :component="FolderPlus" :size="13" style="margin-right:4px;" />{{ t(storyTerminologyKey(workspaceMode, 'folder', 'create')) }}
         </button>
       </div>
     </div>
 
     <!-- 空白处右键菜单 - Naive UI Dropdown -->
-    <n-dropdown
+    <ui-dropdown
       placement="bottom-start"
       trigger="manual"
       :x="blankMenu.x"
@@ -47,7 +47,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, onMounted, onBeforeUnmount, h, type Component } from 'vue';
-import { NDropdown, NIcon } from 'naive-ui';
+import { UiDropdown, UiIcon } from '@/components/controls';
 import draggable from 'vuedraggable';
 import { BookOpen, Clapperboard, FolderPlus, Plus } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
@@ -76,7 +76,7 @@ const emptyIcon = computed(() => isNovelMode.value ? BookOpen : Clapperboard);
 
 const blankMenu = reactive({ visible: false, x: 0, y: 0 });
 
-const _menuIcon = (comp: Component) => () => h(NIcon, { component: comp, size: 14 });
+const _menuIcon = (comp: Component) => () => h(UiIcon, { component: comp, size: 14 });
 
 // Naive UI 下拉菜单选项
 const blankMenuOptions = computed(() => [
@@ -298,13 +298,13 @@ onBeforeUnmount(() => {
 }
 
 .file-tree-empty__btn {
-  border: none;
   border-radius: 999px;
   padding: 6px 12px;
   font-size: var(--spark-fs-xs);
   cursor: pointer;
-  color: white;
-  background: var(--spark-primary, var(--n-primary-color));
+  color: var(--action-ink);
+  background: var(--action-paper);
+  border: 1px solid var(--action-edge);
   display: inline-flex;
   align-items: center;
 }

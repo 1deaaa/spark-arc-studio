@@ -8,36 +8,36 @@
         :options="[{value:'visual',label:t('stateEditor.visual')},{value:'json',label:'JSON'}]"
         size="small"
       />
-      <n-text v-if="parseError" type="error">{{ t('stateEditor.error') }}</n-text>
-      <n-text v-if="!visual && !parseError" depth="3">{{ t('stateEditor.source') }}</n-text>
+      <ui-text v-if="parseError" type="error">{{ t('stateEditor.error') }}</ui-text>
+      <ui-text v-if="!visual && !parseError" depth="3">{{ t('stateEditor.source') }}</ui-text>
     </div>
 
     <!-- 可视化模式 -->
-    <n-text v-if="mode === 'visual'" depth="3">{{ t('stateEditor.hint') }}</n-text>
+    <ui-text v-if="mode === 'visual'" depth="3">{{ t('stateEditor.hint') }}</ui-text>
     <div v-if="mode === 'visual'" class="ee-visual">
       <!-- 空状态 -->
-      <n-text v-if="effects.length === 0" depth="3" class="ee-hint">
+      <ui-text v-if="effects.length === 0" depth="3" class="ee-hint">
         {{ t('stateEditor.noEffects') }}
-      </n-text>
+      </ui-text>
 
       <!-- 效果行列表 -->
       <div v-else class="ee-rows">
         <div v-for="(effect, idx) in effects" :key="idx" class="ee-row">
-          <n-select
+          <ui-select
             v-model:value="effect.op"
             :options="opOptions"
             size="small"
             class="ee-op"
             @update:value="emitChange"
           />
-          <n-input
+          <ui-input
             v-model:value="effect.key"
             :placeholder="t('sandbox.variable')"
             size="small"
             class="ee-key"
             @input="emitChange"
           />
-          <n-input
+          <ui-input
             v-if="needsValue(effect.op)"
             v-model:value="effect.valueStr"
             :placeholder="t('stateEditor.value')"
@@ -46,7 +46,7 @@
             @input="emitChange"
           />
           <div v-else class="ee-val-placeholder" />
-          <n-button
+          <ui-button
             quaternary
             circle
             size="small"
@@ -54,19 +54,19 @@
             style="flex-shrink:0"
             @click="removeEffect(idx)"
           >
-            <template #icon><n-icon :component="X" /></template>
-          </n-button>
+            <template #icon><ui-icon :component="X" /></template>
+          </ui-button>
         </div>
       </div>
 
-      <n-button dashed block size="small" @click="addEffect" style="margin-top:6px">
-        <template #icon><n-icon :component="Plus" /></template>
+      <ui-button dashed block size="small" @click="addEffect" style="margin-top:6px">
+        <template #icon><ui-icon :component="Plus" /></template>
         {{ t('stateEditor.effect') }}
-      </n-button>
+      </ui-button>
     </div>
 
     <!-- JSON 源码模式 -->
-    <n-input
+    <ui-input
       v-else
       v-model:value="jsonText"
       type="textarea"
@@ -84,8 +84,8 @@ import { computed, ref, reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { displayStateValue, isStateRow, parseStateValue } from '@/utils/sceneStateValue';
 import {
-  NInput, NSelect, NButton, NIcon, NText,
-} from 'naive-ui';
+  UiInput, UiSelect, UiButton, UiIcon, UiText,
+} from '@/components/controls';
 import SparkSegment from '../share/SparkSegment.vue';
 import { Plus, X } from '@lucide/vue';
 

@@ -1,32 +1,32 @@
 <template>
   <div id="ai-screenwriter" class="right-panel-section" v-show="visible">
-    <n-card 
+    <ui-card
       :title="t('nodeEditor.presentation.toolboxTitle')"
       :segmented="{ content: true }" 
       :bordered="false"
       size="small"
     >
       <template #header-extra>
-        <n-space align="center" :size="4">
+        <ui-space align="center" :size="4">
           <slot name="header-extra"></slot>
-          <n-tooltip trigger="hover">
+          <ui-tooltip trigger="hover">
             <template #trigger>
-              <n-button quaternary circle size="small" @click="emit('close')">
+              <ui-button quaternary circle size="small" @click="emit('close')">
                 <template #icon>
-                  <n-icon :size="16"><PanelRightClose /></n-icon>
+                  <ui-icon :size="16"><PanelRightClose /></ui-icon>
                 </template>
-              </n-button>
+              </ui-button>
             </template>
             {{ t('views.scriptWriter.desktop.collapseAiToolbox') }}
-          </n-tooltip>
-        </n-space>
+          </ui-tooltip>
+        </ui-space>
       </template>
 
-      <n-form class="toolbox-form" label-placement="top" size="medium">
+      <ui-form class="toolbox-form" label-placement="top" size="medium">
         <!-- Unity 行为配置（已移入工具箱） -->
         <section v-if="canEditActBinding" class="toolbox-module act-binding-module">
           <div class="toolbox-module-heading">
-            <n-icon :component="Gamepad2" />
+            <ui-icon :component="Gamepad2" />
             <span>{{ t('nodeEditor.actBinding') }}</span>
             <SparkTag v-if="currentActCount > 0" type="info" size="small" style="margin-left: auto;">
               {{ t('nodeEditor.actCount', { count: currentActCount }) }}
@@ -37,33 +37,33 @@
 
         <section class="toolbox-module continuation-module">
           <div class="toolbox-module-heading">
-            <n-icon :component="Zap" />
+            <ui-icon :component="Zap" />
             <span>{{ t('nodeEditor.presentation.continuationModule') }}</span>
           </div>
 
           <!-- 模式选择 -->
-          <n-form-item class="continuation-mode-selector" :label="t('nodeEditor.presentation.modeLabel')" v-if="!hideModeSelector && modeOptions.length > 1">
-            <n-select
+          <ui-form-item class="continuation-mode-selector" :label="t('nodeEditor.presentation.modeLabel')" v-if="!hideModeSelector && modeOptions.length > 1">
+            <ui-select
               v-model:value="mode"
               id="ai-mode-select"
               :placeholder="t('nodeEditor.presentation.modePlaceholder')"
               :options="modeOptions"
             />
-          </n-form-item>
+          </ui-form-item>
 
         <!-- 单段续写控件 -->
         <div v-show="mode === 'single-node'" class="mode-content">
-          <n-form-item label="长度">
-            <n-input-number 
+          <ui-form-item label="长度">
+            <ui-input-number
               id="ai-single-length" 
               v-model:value="singleLength" 
               :min="1" 
               :max="1000"
               style="width: 100%"
             />
-          </n-form-item>
+          </ui-form-item>
           
-          <n-button 
+          <ui-button
             id="ai-generate-single-btn"
             type="primary" 
             :disabled="disableGenerate" 
@@ -73,10 +73,10 @@
             strong
           >
             <template #icon>
-              <n-icon :component="Zap" />
+              <ui-icon :component="Zap" />
             </template>
             {{ generating ? '生成中...' : '生成' }}
-          </n-button>
+          </ui-button>
         </div>
 
                 <!-- 多段续写控件 -->
@@ -84,36 +84,36 @@
                   <SparkAlert v-if="isNovelMode" type="info" style="margin-bottom: 12px;">
                     当前将基于整篇小说正文继续续写，并直接写回当前 `.md` 文件。
                   </SparkAlert>
-                  <n-form-item v-if="!isNovelMode" label="场景思路">
-                    <n-input
+                  <ui-form-item v-if="!isNovelMode" label="场景思路">
+                    <ui-input
                       v-model:value="currentThought"
                       type="textarea"
                       :autosize="{ minRows: 2, maxRows: 6 }"
                       placeholder="AI 将基于此构思生成剧情。留空则自动生成。"
                     />
-                  </n-form-item>
-          <n-form-item :label="isNovelMode ? '续写要求' : '引导提示'">
-            <n-input 
+                  </ui-form-item>
+          <ui-form-item :label="isNovelMode ? '续写要求' : '引导提示'">
+            <ui-input
               id="ai-multi-prompt"
               v-model:value="multiPrompt" 
               type="textarea"
               :autosize="{ minRows: 3, maxRows: 6 }"
               :placeholder="isNovelMode ? '例如：延续当前文风，强化心理描写，并推进到新的冲突节点。' : '给 AI 的额外指示...'"
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-form-item label="段数 (0为无限)">
-            <n-input-number
+          <ui-form-item label="段数 (0为无限)">
+            <ui-input-number
               id="ai-multi-segments"
               v-model:value="multiSegments" 
               :min="0" 
               :max="10"
               style="width: 100%"
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-form-item v-if="!isNovelMode" label="参与角色（1-4）">
-            <n-select 
+          <ui-form-item v-if="!isNovelMode" label="参与角色（1-4）">
+            <ui-select
               id="ai-multi-chars"
               v-model:value="selectedCharacterIds" 
               multiple
@@ -121,9 +121,9 @@
               :options="characterOptions"
               filterable
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-button 
+          <ui-button
             id="ai-generate-multi-btn"
             type="primary" 
             :disabled="disableGenerate || (!isNovelMode && (selectedCharacterIds.length === 0 || selectedCharacterIds.length > 4))" 
@@ -133,26 +133,26 @@
             strong
           >
             <template #icon>
-              <n-icon :component="Zap" />
+              <ui-icon :component="Zap" />
             </template>
             {{ generating ? '生成中...' : '生成' }}
-          </n-button>
+          </ui-button>
 
           <!-- 思维链展示 (多段续写模式) -->
           <div v-if="lastThought && (mode === 'multi-node')" class="thought-process">
-            <n-collapse :default-expanded-names="['thought']">
-              <n-collapse-item name="thought">
+            <ui-collapse :default-expanded-names="['thought']">
+              <ui-collapse-item name="thought">
                 <template #header>
-                  <n-space align="center">
-                    <n-icon :component="ChartColumn" color="var(--primary-color)" />
+                  <ui-space align="center">
+                    <ui-icon :component="ChartColumn" color="var(--primary-color)" />
                     <span>AI 思维链 (Thought Process)</span>
-                  </n-space>
+                  </ui-space>
                 </template>
                 <div class="thought-content">
                   <MarkdownRenderer :content="lastThought" />
                 </div>
-              </n-collapse-item>
-            </n-collapse>
+              </ui-collapse-item>
+            </ui-collapse>
           </div>
         </div>
 
@@ -162,35 +162,35 @@
             {{ isNovelMode ? '此操作将重写当前小说全文，并直接覆盖当前 `.md` 文件。' : '此操作将清空当前场景的所有对话内容，并用 AI 生成的新内容替换。' }}
           </SparkAlert>
 
-          <n-form-item :label="isNovelMode ? '改写目标 (可选)' : '场景构思 (可选)'">
-            <n-input
+          <ui-form-item :label="isNovelMode ? '改写目标 (可选)' : '场景构思 (可选)'">
+            <ui-input
               v-model:value="rewriteThought"
               type="textarea"
               :autosize="{ minRows: 2, maxRows: 4 }"
               :placeholder="isNovelMode ? '描述你希望这一版小说强化什么，例如文风、节奏、心理刻画。' : '描述你希望这个场景如何发展...'"
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-form-item :label="isNovelMode ? '重写要求 (可选)' : '引导提示 (可选)'">
-            <n-input 
+          <ui-form-item :label="isNovelMode ? '重写要求 (可选)' : '引导提示 (可选)'">
+            <ui-input
               v-model:value="rewriteGuidance" 
               type="textarea"
               :autosize="{ minRows: 2, maxRows: 4 }"
               :placeholder="isNovelMode ? '例如：保持剧情不变，但改写得更像悬疑小说。' : '给 AI 的额外指示...'"
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-form-item v-if="!isNovelMode" label="参与角色（1-4）">
-            <n-select 
+          <ui-form-item v-if="!isNovelMode" label="参与角色（1-4）">
+            <ui-select
               v-model:value="selectedCharacterIds" 
               multiple
               placeholder="选择参与角色"
               :options="characterOptions"
               filterable
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-button 
+          <ui-button
             type="warning" 
             :disabled="isNovelMode ? (!fileStore.selectedFile?.path || generating) : (!sceneStore.currentScene || generating || selectedCharacterIds.length === 0 || selectedCharacterIds.length > 4)" 
             :loading="generating"
@@ -199,50 +199,50 @@
             strong
           >
             <template #icon>
-              <n-icon :component="RefreshCw" />
+              <ui-icon :component="RefreshCw" />
             </template>
             {{ generating ? '重写中...' : '重写整个场景' }}
-          </n-button>
+          </ui-button>
         </div>
 
         <!-- 场景衔接控件 (Bridge) -->
 
         <div v-show="mode === 'bridge'" class="mode-content">
-          <n-form-item label="前一场景">
-            <n-select 
+          <ui-form-item label="前一场景">
+            <ui-select
               v-model:value="bridgePrevScene"
               placeholder="选择前一场景"
               :options="sceneOptions"
               filterable
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-form-item label="后一场景">
-            <n-select 
+          <ui-form-item label="后一场景">
+            <ui-select
               v-model:value="bridgeNextScene"
               placeholder="选择后一场景"
               :options="sceneOptions"
               filterable
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-form-item label="节奏">
-            <n-select 
+          <ui-form-item label="节奏">
+            <ui-select
               v-model:value="bridgePacing"
               :options="pacingOptions"
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-form-item label="用户指导（可选）">
-            <n-input 
+          <ui-form-item label="用户指导（可选）">
+            <ui-input
               v-model:value="bridgeGuidance" 
               type="textarea"
               :autosize="{ minRows: 2, maxRows: 4 }"
               placeholder="例如：增加悬念、使用特定角色对话..."
             />
-          </n-form-item>
+          </ui-form-item>
 
-          <n-button 
+          <ui-button
             type="primary" 
             :disabled="!canGenerateBridge" 
             :loading="generating"
@@ -251,26 +251,26 @@
             strong
           >
             <template #icon>
-              <n-icon :component="GitBranch" />
+              <ui-icon :component="GitBranch" />
             </template>
             {{ generating ? '生成中...' : '生成过渡对话' }}
-          </n-button>
+          </ui-button>
 
           <!-- 生成结果预览 -->
           <div v-if="bridgeResult.length > 0" class="bridge-result">
-            <n-divider title-placement="left">生成结果</n-divider>
+            <ui-divider title-placement="left">生成结果</ui-divider>
             <div class="bridge-dialogues">
               <div v-for="(d, idx) in bridgeResult" :key="idx" class="bridge-dialogue-item">
-                <n-tag :type="d.chr === 0 ? 'default' : 'info'" size="small">
+                <ui-tag :type="d.chr === 0 ? 'default' : 'info'" size="small">
                   {{ chrName(d.chr) }}
-                </n-tag>
+                </ui-tag>
                 <span class="dialogue-text">{{ d.txt }}</span>
               </div>
             </div>
-            <n-space justify="end" style="margin-top: 12px;">
-              <n-button @click="bridgeResult = []" secondary size="small">清除</n-button>
-              <n-button type="primary" @click="insertBridgeResult" size="small">插入到场景</n-button>
-            </n-space>
+            <ui-space justify="end" style="margin-top: 12px;">
+              <ui-button @click="bridgeResult = []" secondary size="small">清除</ui-button>
+              <ui-button type="primary" @click="insertBridgeResult" size="small">插入到场景</ui-button>
+            </ui-space>
           </div>
         </div>
         </section>
@@ -278,7 +278,7 @@
         <!-- Critic 手动评审 -->
         <section class="toolbox-module critic-module">
           <div class="toolbox-module-heading">
-            <n-icon :component="CircleCheck" />
+            <ui-icon :component="CircleCheck" />
             <span>{{ t('nodeEditor.presentation.criticModule') }}</span>
           </div>
 
@@ -287,16 +287,16 @@
               {{ criticTargetLabel }}。Critic 会结合当前项目上下文，输出结构化审查意见，但不会自动改稿。
             </SparkAlert>
 
-            <n-form-item label="审查重点（可选）">
-              <n-input
+            <ui-form-item label="审查重点（可选）">
+              <ui-input
                 v-model:value="criticGuidance"
                 type="textarea"
                 :autosize="{ minRows: 3, maxRows: 6 }"
                 :placeholder="isNovelMode ? '例如：重点看是否有解释腔、段尾升华、心理描写假大空。' : '例如：重点看当前场景对白是否像真人说话，是否有 AI 味。'"
               />
-            </n-form-item>
+            </ui-form-item>
 
-            <n-button
+            <ui-button
               type="error"
               :disabled="!canRunCritic"
               :loading="generating"
@@ -305,19 +305,19 @@
               strong
             >
               <template #icon>
-                <n-icon :component="CircleCheck" />
+                <ui-icon :component="CircleCheck" />
               </template>
               {{ generating ? '评审中...' : '开始评审' }}
-            </n-button>
+            </ui-button>
 
             <div v-if="criticResult" class="critic-result">
-              <n-space justify="space-between" align="center">
-                <n-space align="center">
-                  <n-tag :type="criticDecisionTagType" size="small">{{ criticResult.decision || 'PASS' }}</n-tag>
+              <ui-space justify="space-between" align="center">
+                <ui-space align="center">
+                  <ui-tag :type="criticDecisionTagType" size="small">{{ criticResult.decision || 'PASS' }}</ui-tag>
                   <span class="critic-risk-score">总评 {{ criticResult.overall_grade || 'A' }}</span>
-                </n-space>
-                <n-tag size="small" :bordered="false">{{ criticResult.status || 'APPROVE' }}</n-tag>
-              </n-space>
+                </ui-space>
+                <ui-tag size="small" :bordered="false">{{ criticResult.status || 'APPROVE' }}</ui-tag>
+              </ui-space>
 
               <div v-if="criticResult.overall_summary" class="critic-summary">
                 {{ criticResult.overall_summary }}
@@ -327,24 +327,24 @@
                 <strong>修改摘要：</strong>{{ criticResult.rewrite_brief }}
               </div>
 
-              <n-divider title-placement="left">维度等级</n-divider>
+              <ui-divider title-placement="left">维度等级</ui-divider>
               <div class="critic-score-grid">
                 <div v-for="item in criticDimensionItems" :key="item.key" class="critic-score-item">
                   <span class="critic-score-label">{{ item.label }}</span>
-                  <n-tag size="small" :bordered="false">{{ item.value }}</n-tag>
+                  <ui-tag size="small" :bordered="false">{{ item.value }}</ui-tag>
                 </div>
               </div>
 
-              <n-divider title-placement="left">命中问题</n-divider>
+              <ui-divider title-placement="left">命中问题</ui-divider>
               <div v-if="criticHits.length === 0" class="critic-empty-hits">
                 未命中明显问题，当前稿件整体可用。
               </div>
               <div v-else class="critic-hit-list">
                 <div v-for="(hit, idx) in criticHits" :key="`${hit.feature}-${idx}`" class="critic-hit-item">
-                  <n-space align="center" style="margin-bottom: 6px;">
-                    <n-tag size="small" :type="criticSeverityTagType(hit.severity)">{{ formatCriticFeature(hit.feature) }}</n-tag>
-                    <n-tag size="small" :bordered="false">{{ formatCriticSeverity(hit.severity) }}</n-tag>
-                  </n-space>
+                  <ui-space align="center" style="margin-bottom: 6px;">
+                    <ui-tag size="small" :type="criticSeverityTagType(hit.severity)">{{ formatCriticFeature(hit.feature) }}</ui-tag>
+                    <ui-tag size="small" :bordered="false">{{ formatCriticSeverity(hit.severity) }}</ui-tag>
+                  </ui-space>
 
                   <div v-if="hit.reason" class="critic-hit-reason">{{ hit.reason }}</div>
                   <div v-if="hit.suggestion" class="critic-hit-suggestion">建议：{{ hit.suggestion }}</div>
@@ -360,8 +360,8 @@
             </div>
           </div>
         </section>
-      </n-form>
-    </n-card>
+      </ui-form>
+    </ui-card>
   </div>
 </template>
 
@@ -370,7 +370,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { readComposeStream, type ComposeBinding, type ComposeStreamPayload } from '@/services/composeStream';
 import { newRequestId } from '@/utils/requestId';
 import { useI18n } from 'vue-i18n';
-import { NCard, NForm, NFormItem, NSelect, NInputNumber, NButton, NInput, NIcon, NSpace, NTag, NDivider, NText, NRadioButton, NRadioGroup, NCollapse, NCollapseItem, NTooltip, useDialog } from 'naive-ui';
+import { UiCard, UiForm, UiFormItem, UiSelect, UiInputNumber, UiButton, UiInput, UiIcon, UiSpace, UiTag, UiDivider, UiText, UiRadioButton, UiRadioGroup, UiCollapse, UiCollapseItem, UiTooltip, useDialog } from '@/components/controls';
 import SparkAlert from '@/components/share/SparkAlert.vue';
 import SparkTag from '@/components/share/SparkTag.vue';
 import ActEditor from './ActEditor.vue';
@@ -2362,7 +2362,7 @@ function insertBridgeResult() {
 }
 
 /* 与节点编辑器一致：卡片占满面板，标题固定，内容区域独立滚动。 */
-#ai-screenwriter :deep(.n-card) {
+#ai-screenwriter :deep(.ui-card) {
   flex: 1;
   min-height: 0;
   max-height: 100%;
@@ -2371,8 +2371,8 @@ function insertBridgeResult() {
   overflow: hidden;
 }
 
-#ai-screenwriter :deep(.n-card__content),
-#ai-screenwriter :deep(.n-card-content) {
+#ai-screenwriter :deep(.ui-card-content),
+#ai-screenwriter :deep(.ui-card-content) {
   flex: 1;
   min-height: 0;
   overflow-x: hidden;
@@ -2538,7 +2538,7 @@ function insertBridgeResult() {
   text-align: center;
 }
 
-.background-preview-empty .n-icon {
+.background-preview-empty .ui-icon {
   font-size: 24px;
 }
 

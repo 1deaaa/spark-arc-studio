@@ -2,10 +2,10 @@
   <div class="production-mobile">
     <GlobalLoading scope="production" />
 
-    <n-spin :show="loading" class="production-editor-state">
+    <ui-spin :show="loading" class="production-editor-state">
       <header class="workbench-context-bar">
         <div class="file-selector-row">
-          <n-select
+          <ui-select
             v-model:value="selectedFilePath"
             :options="groupedStoryOptions"
             :placeholder="t('views.production.mobile.selectStoryFile')"
@@ -14,7 +14,7 @@
             @update:value="handleFileChange"
           />
           <div class="file-actions">
-            <n-button
+            <ui-button
               v-if="!isNovelMode"
               quaternary
               circle
@@ -22,24 +22,24 @@
               :aria-label="t('views.production.mobile.sceneInfo')"
               @click="showSceneMetaDrawer = true"
             >
-              <template #icon><n-icon :component="SquarePen" /></template>
-            </n-button>
-            <n-dropdown
+              <template #icon><ui-icon :component="SquarePen" /></template>
+            </ui-button>
+            <ui-dropdown
               trigger="click"
               :options="fileActions"
               :disabled="!projectId || creatingFile"
               @select="handleFileAction"
             >
-              <n-button
+              <ui-button
                 quaternary
                 circle
                 :loading="creatingFile"
                 :disabled="!projectId"
                 :aria-label="t('manuscript.actions')"
               >
-                <template #icon><n-icon :component="Ellipsis" /></template>
-              </n-button>
-            </n-dropdown>
+                <template #icon><ui-icon :component="Ellipsis" /></template>
+              </ui-button>
+            </ui-dropdown>
             <ManuscriptImport v-if="isNovelMode" ref="importDialog" :project="projectId || ''" dialog-only />
             <ChangeReview ref="reviewDialog" :project="projectId || ''" dialog-only />
             <NovelExport v-if="isNovelMode" :project="projectId" compact />
@@ -61,28 +61,28 @@
       />
 
       <div v-if="!isNovelMode && selectedFilePath" class="detail-bottom-actions">
-        <n-button quaternary @click="showNodeEditor = true" :disabled="!sceneStore.selectionType">
-          <template #icon><n-icon :component="Pencil" /></template>
+        <ui-button quaternary @click="showNodeEditor = true" :disabled="!sceneStore.selectionType">
+          <template #icon><ui-icon :component="Pencil" /></template>
           {{ t('views.production.mobile.editNode') }}
-        </n-button>
-        <n-button quaternary @click="showRuntimeTestDrawer = true" :disabled="!currentScene">
-          <template #icon><n-icon :component="RadioTower" /></template>
+        </ui-button>
+        <ui-button quaternary @click="showRuntimeTestDrawer = true" :disabled="!currentScene">
+          <template #icon><ui-icon :component="RadioTower" /></template>
           {{ t('views.production.mobile.triggerTest') }}
-        </n-button>
-        <n-button type="primary" @click="showAiDrawer = true" :disabled="!currentScene">
-          <template #icon><n-icon :component="Sparkles" /></template>
+        </ui-button>
+        <ui-button type="primary" @click="showAiDrawer = true" :disabled="!currentScene">
+          <template #icon><ui-icon :component="Sparkles" /></template>
           {{ t('views.production.mobile.sceneGeneration') }}
-        </n-button>
+        </ui-button>
       </div>
-    </n-spin>
+    </ui-spin>
 
     <!-- 场景信息编辑抽屉 -->
-    <n-drawer v-model:show="showSceneMetaDrawer" placement="bottom" height="80%">
-      <n-drawer-content closable>
+    <ui-drawer v-model:show="showSceneMetaDrawer" placement="bottom" height="80%">
+      <ui-drawer-content closable>
         <template #header>{{ t('views.production.mobile.sceneInfo') }}</template>
         <div class="scene-meta-form" v-if="currentScene">
-          <n-tabs type="line" animated>
-            <n-tab-pane name="basic" :tab="t('views.production.mobile.tabBasic')">
+          <ui-tabs type="line" animated>
+            <ui-tab-pane name="basic" :tab="t('views.production.mobile.tabBasic')">
               <div class="form-item">
                 <label>{{ t('views.production.mobile.sceneName') }}</label>
                 <SceneRename />
@@ -117,30 +117,30 @@
                   :autosize="{ minRows: 1, maxRows: 6 }"
                 />
               </div>
-            </n-tab-pane>
-            <n-tab-pane v-if="showRuntimeFields" name="advanced" :tab="t('views.production.mobile.tabAdvanced')">
+            </ui-tab-pane>
+            <ui-tab-pane v-if="showRuntimeFields" name="advanced" :tab="t('views.production.mobile.tabAdvanced')">
               <div class="form-item">
                 <label>{{ t('views.production.mobile.buttonText') }}</label>
-                <n-input v-model:value="sceneButtonText" :placeholder="t('views.production.mobile.buttonTextPlaceholder')" clearable />
+                <ui-input v-model:value="sceneButtonText" :placeholder="t('views.production.mobile.buttonTextPlaceholder')" clearable />
               </div>
               <div class="form-item">
                 <label>{{ t('views.production.mobile.triggerEvent') }}</label>
-                <n-input v-model:value="sceneTriggerEvent" :placeholder="t('views.production.mobile.triggerEventPlaceholder')" clearable />
+                <ui-input v-model:value="sceneTriggerEvent" :placeholder="t('views.production.mobile.triggerEventPlaceholder')" clearable />
               </div>
               <div class="form-item">
                 <label>{{ t('views.production.mobile.priority') }}</label>
-                <n-input-number v-model:value="scenePriority" :show-button="true" style="width: 100%" />
+                <ui-input-number v-model:value="scenePriority" :show-button="true" style="width: 100%" />
               </div>
               <div class="form-item">
                 <label>{{ t('views.production.mobile.onceKey') }}</label>
-                <n-input v-model:value="sceneOnceKey" :placeholder="t('views.production.mobile.onceKeyPlaceholder')" clearable />
+                <ui-input v-model:value="sceneOnceKey" :placeholder="t('views.production.mobile.onceKeyPlaceholder')" clearable />
               </div>
               <div class="form-item inline">
                 <label>{{ t('views.production.mobile.hiddenScene') }}</label>
-                <n-switch v-model:value="sceneHidden" />
+                <ui-switch v-model:value="sceneHidden" />
               </div>
-            </n-tab-pane>
-            <n-tab-pane v-if="showRuntimeFields" name="logic" :tab="t('views.production.mobile.tabLogic')">
+            </ui-tab-pane>
+            <ui-tab-pane v-if="showRuntimeFields" name="logic" :tab="t('views.production.mobile.tabLogic')">
               <div class="form-item">
                 <label>{{ t('views.production.mobile.conditions') }}</label>
                 <ConditionsEditor v-model:model-value="sceneConditions" style="width: 100%" />
@@ -149,15 +149,15 @@
                 <label>{{ t('views.production.mobile.effects') }}</label>
                 <EffectsEditor v-model:model-value="sceneEffects" style="width: 100%" />
               </div>
-            </n-tab-pane>
-          </n-tabs>
+            </ui-tab-pane>
+          </ui-tabs>
         </div>
-      </n-drawer-content>
-    </n-drawer>
+      </ui-drawer-content>
+    </ui-drawer>
 
     <!-- 触发测试抽屉：移动端只读，不编辑运行时参数 -->
-    <n-drawer v-model:show="showRuntimeTestDrawer" placement="bottom" height="58%">
-      <n-drawer-content closable>
+    <ui-drawer v-model:show="showRuntimeTestDrawer" placement="bottom" height="58%">
+      <ui-drawer-content closable>
         <template #header>{{ t('views.production.mobile.triggerTest') }}</template>
         <div class="runtime-test-body" v-if="currentScene">
           <div class="runtime-test-hero">
@@ -175,31 +175,31 @@
             </div>
           </div>
 
-          <n-button
+          <ui-button
             block
             type="primary"
             secondary
             :disabled="!currentRuntimeSummary.triggerEvent"
             @click="copyRuntimeTriggerEvent"
           >
-            <template #icon><n-icon :component="Clipboard" /></template>
+            <template #icon><ui-icon :component="Clipboard" /></template>
             {{ t('views.production.mobile.copyTriggerEvent') }}
-          </n-button>
+          </ui-button>
         </div>
-      </n-drawer-content>
-    </n-drawer>
+      </ui-drawer-content>
+    </ui-drawer>
 
     <!-- AI 生成抽屉 -->
-    <n-drawer v-model:show="showAiDrawer" placement="bottom" height="80%">
-      <n-drawer-content closable>
+    <ui-drawer v-model:show="showAiDrawer" placement="bottom" height="80%">
+      <ui-drawer-content closable>
         <template #header>{{ t('views.production.mobile.sceneGeneration') }}</template>
         <div class="ai-drawer-body">
           <AiPanel
             default-mode="multi-node"
           />
         </div>
-      </n-drawer-content>
-    </n-drawer>
+      </ui-drawer-content>
+    </ui-drawer>
 
     <!-- 移动端节点编辑器 -->
     <MobileNodeEditor v-model:show="showNodeEditor" />
@@ -211,7 +211,7 @@ import SceneRename from '@/components/dlg-editor/SceneRename.vue';
 import ArcObjectReferences from '@/components/dlg-editor/ArcObjectReferences.vue';
 import ArcRecut from '@/components/dlg-editor/ArcRecut.vue';
 import { ref, computed, h, onMounted, onUnmounted, inject, watch, type Ref } from 'vue';
-import { NIcon, NSpin, NButton, NInput, NInputNumber, NSelect, NDrawer, NDrawerContent, NTabs, NTabPane, NSwitch, NDropdown, useMessage, type DropdownOption } from 'naive-ui';
+import { UiIcon, UiSpin, UiButton, UiInput, UiInputNumber, UiSelect, UiDrawer, UiDrawerContent, UiTabs, UiTabPane, UiSwitch, UiDropdown, useMessage, type DropdownOption } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import MobileEmptyState from '../../components/layouts/mobile/MobileEmptyState.vue';
 import { BookOpen, Clapperboard, Clipboard, FilePlus2, FolderPlus, Pencil, Ellipsis, RadioTower, Sparkles, SquarePen } from '@lucide/vue';
@@ -270,19 +270,19 @@ const fileActions = computed<DropdownOption[]>(() => {
     return [{
       key: 'chapter',
       label: t(storyTerminologyKey(workspaceMode.value, 'story', 'create')),
-      icon: () => h(NIcon, null, { default: () => h(FilePlus2) }),
+      icon: () => h(UiIcon, null, { default: () => h(FilePlus2) }),
     }, { key: 'import', label: t('manuscript.open') }, review];
   }
   return [
     {
       key: 'scene',
       label: t(storyTerminologyKey(workspaceMode.value, 'story', 'create')),
-      icon: () => h(NIcon, null, { default: () => h(FilePlus2) }),
+      icon: () => h(UiIcon, null, { default: () => h(FilePlus2) }),
     },
     {
       key: 'chapter',
       label: t(storyTerminologyKey(workspaceMode.value, 'folder', 'create')),
-      icon: () => h(NIcon, null, { default: () => h(FolderPlus) }),
+      icon: () => h(UiIcon, null, { default: () => h(FolderPlus) }),
     },
     review,
   ];
@@ -508,13 +508,13 @@ onUnmounted(() => {
   min-height: 0;
 }
 
-.production-editor-state :deep(.n-spin-container),
-.production-editor-state :deep(.n-spin-content) {
+.production-editor-state :deep(.ui-spin-container),
+.production-editor-state :deep(.ui-spin-content) {
   height: 100%;
   min-height: 0;
 }
 
-.production-editor-state :deep(.n-spin-content) {
+.production-editor-state :deep(.ui-spin-content) {
   display: flex;
   flex-direction: column;
 }
@@ -566,11 +566,11 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
-.detail-bottom-actions :deep(.n-button) {
+.detail-bottom-actions :deep(.ui-button) {
   min-width: 0;
 }
 
-.detail-bottom-actions :deep(.n-button__content) {
+.detail-bottom-actions :deep(.ui-button__content) {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;

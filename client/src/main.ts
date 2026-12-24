@@ -1,12 +1,13 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import './styles/paper.css'
 import './style.css'
 import './styles/base.css'
 import './styles/layout.css'
 import './styles/theme.css'
-import './styles/components.css'
+
 import './styles/mobile.css'
-import './styles/studio.css'
+
 import App from './App.vue'
 import router from './router'
 import { useThemeStore } from './components/stores/themeStore'

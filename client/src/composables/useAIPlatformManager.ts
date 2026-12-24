@@ -4,7 +4,7 @@
  */
 import { ref, watch, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useMessage, useDialog } from 'naive-ui';
+import { useMessage, useDialog } from '@/components/controls';
 import { bus } from '../eventBus';
 import { fetchWithAuth } from '../services/api';
 import { getUserInfo } from '../services/authService';

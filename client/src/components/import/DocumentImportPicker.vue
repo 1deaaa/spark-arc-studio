@@ -15,7 +15,7 @@
     />
     <slot name="icon">
       <div class="document-import-picker__icon">
-        <n-icon :size="iconSize"><CloudUpload /></n-icon>
+        <ui-icon :size="iconSize"><CloudUpload /></ui-icon>
       </div>
     </slot>
     <slot name="title">
@@ -29,7 +29,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
-import { NIcon } from 'naive-ui';
+import { UiIcon } from '@/components/controls';
 import { CloudUpload } from '@lucide/vue';
 import { useDocumentImport } from '@/composables/useDocumentImport';
 import type { ImportUsage } from '@/services/fileImportService';

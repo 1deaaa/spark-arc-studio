@@ -1,5 +1,5 @@
 <template>
-  <n-tooltip trigger="hover">
+  <ui-tooltip trigger="hover">
     <template #trigger>
       <div class="baton-indicator" :class="{ active: hasBaton }">
         <svg viewBox="0 0 24 24" class="comm-svg">
@@ -20,12 +20,12 @@
         {{ hasBaton ? '该 Agent 当前持有旗帜（接力棒），说明这条任务链当前由它继续推进。' : '该 Agent 当前没有持有旗帜，它不是这条任务链的当前推进者。' }}
       </div>
     </div>
-  </n-tooltip>
+  </ui-tooltip>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { NTooltip } from 'naive-ui';
+import { UiTooltip } from '@/components/controls';
 import { useAgentRuntimeStore } from '../stores/agentRuntimeStore';
 
 const props = defineProps({

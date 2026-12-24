@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
 import { nextTick } from 'vue';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { NInput } from 'naive-ui';
+import { UiInput } from '@/components/controls';
 
 import CharacterAtlas from '../CharacterAtlas.vue';
 import type { GraphRAGCharacterGraph } from '@/services/graphragService';
@@ -64,7 +64,7 @@ describe('角色画布 GraphRAG 融合', () => {
     expect(wrapper.findAll('.faction-zone')).toHaveLength(0);
     expect(wrapper.findAll('.character-node')).toHaveLength(2);
 
-    await wrapper.find('.n-checkbox').trigger('click');
+    await wrapper.find('.ui-checkbox').trigger('click');
 
     expect(wrapper.findAll('.faction-zone')).toHaveLength(2);
     expect(wrapper.findAll('.character-node')).toHaveLength(2);
@@ -93,7 +93,7 @@ describe('角色画布 GraphRAG 融合', () => {
     expect(addButton).toBeDefined();
     await addButton!.trigger('click');
 
-    const fields = wrapper.find('.profile-form').findAllComponents(NInput);
+    const fields = wrapper.find('.profile-form').findAllComponents(UiInput);
     expect(fields).toHaveLength(2);
     await fields[0].find('input').setValue('周遥');
     await fields[1].find('textarea').setValue('身份：记者\n动机：查明旧案真相');

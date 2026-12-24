@@ -10,10 +10,10 @@
         </div>
       </div>
       <div class="spark-desktop-header__right">
-        <n-button size="small" secondary @click="toolboxOpen = !toolboxOpen">
-          <template #icon><n-icon :component="toolboxOpen ? PanelRightClose : WandSparkles" /></template>
+        <ui-button size="small" secondary @click="toolboxOpen = !toolboxOpen">
+          <template #icon><ui-icon :component="toolboxOpen ? PanelRightClose : WandSparkles" /></template>
           {{ toolboxOpen ? t('views.characters.hideAiTools') : t('views.characters.showAiTools') }}
-        </n-button>
+        </ui-button>
       </div>
     </header>
 
@@ -41,7 +41,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NIcon } from 'naive-ui';
+import { UiButton, UiIcon } from '@/components/controls';
 import { PanelRightClose, WandSparkles } from '@lucide/vue';
 import LorebookEditor from '../../components/lorebook/LorebookEditor.vue';
 import CharacterGeneratorPanel from '../../components/lorebook/CharacterGeneratorPanel.vue';

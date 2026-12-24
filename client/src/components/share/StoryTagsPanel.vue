@@ -1,6 +1,6 @@
 <template>
   <!-- 桌面端：popover 锚定按钮，bottom-end 对齐避免右侧溢出 -->
-  <n-popover
+  <ui-popover
     v-if="!isMobile"
     trigger="click"
     placement="bottom-end"
@@ -10,14 +10,14 @@
     :style="{ padding: '0' }"
   >
     <template #trigger>
-      <n-tooltip trigger="hover">
+      <ui-tooltip trigger="hover">
         <template #trigger>
-          <n-button quaternary circle :size="buttonSize" :type="emphasized ? 'primary' : 'default'">
-            <template #icon><n-icon :component="Tags" /></template>
-          </n-button>
+          <ui-button quaternary circle :size="buttonSize" :type="emphasized ? 'primary' : 'default'">
+            <template #icon><ui-icon :component="Tags" /></template>
+          </ui-button>
         </template>
         {{ t('components.storyTagsPanel.title') }}
-      </n-tooltip>
+      </ui-tooltip>
     </template>
     <div class="story-tags-popover">
       <div class="popover-body">
@@ -38,11 +38,11 @@
         />
       </div>
     </div>
-  </n-popover>
+  </ui-popover>
 
   <!-- 移动端：脱离按钮锚点，从标题栏下方居中弹出，自适应宽度 -->
   <template v-else>
-    <n-button
+    <ui-button
       quaternary
       circle
       :size="buttonSize"
@@ -51,8 +51,8 @@
       :title="t('components.storyTagsPanel.title')"
       @click="show = !show"
     >
-      <template #icon><n-icon :component="Tags" /></template>
-    </n-button>
+      <template #icon><ui-icon :component="Tags" /></template>
+    </ui-button>
 
     <Teleport to="body">
       <Transition name="story-tags-mobile">
@@ -89,7 +89,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NPopover, NButton, NIcon, NTooltip } from 'naive-ui';
+import { UiPopover, UiButton, UiIcon, UiTooltip } from '@/components/controls';
 import { Tags } from '@lucide/vue';
 import InspireTagSelector from '../lorebook/InspireTagSelector.vue';
 import SceneLengthControl from './SceneLengthControl.vue';
@@ -286,7 +286,7 @@ onBeforeUnmount(() => {
 
 <style>
 /* 全局样式：清除 n-popover 外壳与内部包裹层的所有默认样式 */
-.n-popover:has(.story-tags-popover-raw) {
+.ui-popover:has(.story-tags-popover-raw) {
   background: transparent !important;
   border: none !important;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15) !important;

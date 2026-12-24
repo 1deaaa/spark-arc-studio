@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <transition name="chat-float-panel">
-      <n-card
+      <ui-card
         v-if="session.expanded"
         size="small"
         :bordered="true"
@@ -66,21 +66,21 @@
           </template>
           <!-- 关闭按钮 -->
           <template #header-right>
-            <n-tooltip trigger="hover">
+            <ui-tooltip trigger="hover">
               <template #trigger>
-                <n-button quaternary circle size="small" @click="$emit('close')">
+                <ui-button quaternary circle size="small" @click="$emit('close')">
                   <template #icon>
                     <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                   </template>
-                </n-button>
+                </ui-button>
               </template>
               {{ t('components.chatPanel.closeWindow') }}
-            </n-tooltip>
+            </ui-tooltip>
           </template>
         </ChatPanel>
-      </n-card>
+      </ui-card>
     </transition>
   </Teleport>
 </template>
@@ -96,7 +96,7 @@
  */
 import { computed, onMounted, onUnmounted, reactive, ref, watch, type PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NCard, NTooltip } from 'naive-ui';
+import { UiButton, UiCard, UiTooltip } from '@/components/controls';
 import ChatPanel from '@/components/chat/ChatPanel.vue';
 import ChatFileImportButton from '@/components/chat/ChatFileImportButton.vue';
 import AiSettingsPanel from '@/components/lorebook/AiSettingsPanel.vue';
@@ -187,7 +187,7 @@ const drag = reactive({
 });
 
 function onHeaderDrag(e) {
-  if (e.target.closest('button, input, select, textarea, .n-base-select')) return;
+  if (e.target.closest('button, input, select, textarea, .ui-base-select')) return;
   const isTouch = e.type.startsWith('touch');
   if (!isTouch && e.button !== 0) return;
   e.preventDefault();
@@ -251,7 +251,7 @@ onUnmounted(() => {
   flex-direction: column;
 }
 
-.extra-chat-window :deep(.n-card__content) {
+.extra-chat-window :deep(.ui-card-content) {
   padding: 0;
   height: 100%;
   display: flex;

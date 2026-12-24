@@ -1,16 +1,16 @@
 <template>
-  <n-card :title="t('components.redeemCode.title')" size="small" class="redeem-manager-card">
+  <ui-card :title="t('components.redeemCode.title')" size="small" class="redeem-manager-card">
     <template #header-extra>
-      <n-space>
-        <n-button size="small" @click="showGrantModal = true">
-          <template #icon><n-icon><Gift /></n-icon></template>
+      <ui-space>
+        <ui-button size="small" @click="showGrantModal = true">
+          <template #icon><ui-icon><Gift /></ui-icon></template>
           {{ t('components.redeemCode.grantCredits') }}
-        </n-button>
-        <n-button type="primary" size="small" @click="showCreateModal = true">
-          <template #icon><n-icon><Plus /></n-icon></template>
+        </ui-button>
+        <ui-button type="primary" size="small" @click="showCreateModal = true">
+          <template #icon><ui-icon><Plus /></ui-icon></template>
           {{ t('components.redeemCode.create') }}
-        </n-button>
-      </n-space>
+        </ui-button>
+      </ui-space>
     </template>
 
     <p class="redeem-desc">{{ t('components.redeemCode.description') }}</p>
@@ -19,21 +19,21 @@
       <span class="active-grants-label">{{ t('components.redeemCode.activeFutureGrants') }}</span>
       <div v-for="campaign in activeFutureGrants" :key="campaign.id" class="active-grant-item">
         <span>{{ t('components.redeemCode.futureGrantSummary', { amount: campaign.credit_amount, count: campaign.recipient_count }) }}</span>
-        <n-popconfirm @positive-click="handleRevokeGrant(campaign.id)">
+        <ui-popconfirm @positive-click="handleRevokeGrant(campaign.id)">
           <template #trigger>
-            <n-button type="error" secondary size="small">
-              <template #icon><n-icon><Ban /></n-icon></template>
+            <ui-button type="error" secondary size="small">
+              <template #icon><ui-icon><Ban /></ui-icon></template>
               {{ t('components.redeemCode.stopGrant') }}
-            </n-button>
+            </ui-button>
           </template>
           {{ t('components.redeemCode.stopGrantConfirm') }}
-        </n-popconfirm>
+        </ui-popconfirm>
       </div>
     </div>
 
     <!-- 筛选栏 -->
     <div class="filter-bar">
-      <n-select
+      <ui-select
         v-model:value="filterStatus"
         :options="statusOptions"
         :placeholder="t('components.redeemCode.filterStatus')"
@@ -42,7 +42,7 @@
         class="filter-select"
         @update:value="loadCodes"
       />
-      <n-select
+      <ui-select
         v-model:value="filterType"
         :options="typeOptions"
         :placeholder="t('components.redeemCode.filterType')"
@@ -51,14 +51,14 @@
         class="filter-select"
         @update:value="() => loadCodes()"
       />
-      <n-button quaternary size="small" @click="() => loadCodes()" :loading="loading">
-        <template #icon><n-icon><RefreshCw /></n-icon></template>
-      </n-button>
+      <ui-button quaternary size="small" @click="() => loadCodes()" :loading="loading">
+        <template #icon><ui-icon><RefreshCw /></ui-icon></template>
+      </ui-button>
     </div>
 
     <!-- 兑换码表格 -->
-    <n-spin :show="loading">
-      <n-data-table
+    <ui-spin :show="loading">
+      <ui-data-table
         :columns="columns"
         :data="codes"
         :pagination="pagination"
@@ -67,10 +67,10 @@
         :scroll-x="820"
         :row-key="(row) => row.id"
       />
-    </n-spin>
+    </ui-spin>
 
     <!-- 创建兑换码弹窗 -->
-    <n-modal v-model:show="showCreateModal" preset="card"
+    <ui-modal v-model:show="showCreateModal" preset="card"
       :title="t('components.redeemCode.createTitle')"
       style="width: 520px; max-width: calc(100vw - 48px);"
       :bordered="false"
@@ -78,96 +78,96 @@
       role="dialog"
       aria-modal="true"
     >
-      <n-form :model="createForm" label-placement="top">
-        <n-form-item :label="t('components.redeemCode.creditAmount')">
-          <n-input-number v-model:value="createForm.credit_amount" :min="1" style="width: 100%" />
-        </n-form-item>
-        <n-form-item :label="t('components.redeemCode.codeType')">
-          <n-radio-group v-model:value="createForm.code_type">
-            <n-space>
-              <n-radio value="single">{{ t('components.redeemCode.typeSingle') }}</n-radio>
-              <n-radio value="limited">{{ t('components.redeemCode.typeLimited') }}</n-radio>
-              <n-radio value="per_user">{{ t('components.redeemCode.typePerUser') }}</n-radio>
-            </n-space>
-          </n-radio-group>
-        </n-form-item>
-        <n-form-item
+      <ui-form :model="createForm" label-placement="top">
+        <ui-form-item :label="t('components.redeemCode.creditAmount')">
+          <ui-input-number v-model:value="createForm.credit_amount" :min="1" style="width: 100%" />
+        </ui-form-item>
+        <ui-form-item :label="t('components.redeemCode.codeType')">
+          <ui-radio-group v-model:value="createForm.code_type">
+            <ui-space>
+              <ui-radio value="single">{{ t('components.redeemCode.typeSingle') }}</ui-radio>
+              <ui-radio value="limited">{{ t('components.redeemCode.typeLimited') }}</ui-radio>
+              <ui-radio value="per_user">{{ t('components.redeemCode.typePerUser') }}</ui-radio>
+            </ui-space>
+          </ui-radio-group>
+        </ui-form-item>
+        <ui-form-item
           v-if="createForm.code_type === 'limited'"
           :label="t('components.redeemCode.maxRedemptions')"
         >
-          <n-input-number v-model:value="createForm.max_redemptions" :min="1" :max="1000000" style="width: 100%" />
-        </n-form-item>
-        <n-form-item :label="t('components.redeemCode.customCode')">
-          <n-input
+          <ui-input-number v-model:value="createForm.max_redemptions" :min="1" :max="1000000" style="width: 100%" />
+        </ui-form-item>
+        <ui-form-item :label="t('components.redeemCode.customCode')">
+          <ui-input
             v-model:value="createForm.code"
             :placeholder="t('components.redeemCode.customCodePlaceholder')"
             clearable
           />
-        </n-form-item>
-        <n-form-item :label="t('components.redeemCode.batchCount')">
-          <n-input-number v-model:value="createForm.count" :min="1" :max="100" style="width: 100%" />
-        </n-form-item>
-        <n-form-item :label="t('components.redeemCode.remark')">
-          <n-input
+        </ui-form-item>
+        <ui-form-item :label="t('components.redeemCode.batchCount')">
+          <ui-input-number v-model:value="createForm.count" :min="1" :max="100" style="width: 100%" />
+        </ui-form-item>
+        <ui-form-item :label="t('components.redeemCode.remark')">
+          <ui-input
             v-model:value="createForm.remark"
             :placeholder="t('components.redeemCode.remarkPlaceholder')"
             clearable
           />
-        </n-form-item>
-      </n-form>
+        </ui-form-item>
+      </ui-form>
 
       <template #footer>
         <div style="display: flex; justify-content: flex-end; gap: 12px;">
-          <n-button @click="showCreateModal = false">{{ t('views.common.cancel') }}</n-button>
-          <n-button type="primary" :loading="creating" @click="handleCreate">{{ t('components.redeemCode.create') }}</n-button>
+          <ui-button @click="showCreateModal = false">{{ t('views.common.cancel') }}</ui-button>
+          <ui-button type="primary" :loading="creating" @click="handleCreate">{{ t('components.redeemCode.create') }}</ui-button>
         </div>
       </template>
-    </n-modal>
+    </ui-modal>
 
-    <n-modal v-model:show="showGrantModal" preset="card"
+    <ui-modal v-model:show="showGrantModal" preset="card"
       :title="t('components.redeemCode.grantTitle')"
       style="width: 520px; max-width: calc(100vw - 48px);"
       :bordered="false"
       role="dialog"
       aria-modal="true"
     >
-      <n-form :model="grantForm" label-placement="top">
-        <n-form-item :label="t('components.redeemCode.creditAmount')">
-          <n-input-number v-model:value="grantForm.credit_amount" :min="1" style="width: 100%" />
-        </n-form-item>
-        <n-form-item :label="t('components.redeemCode.grantScope')">
-          <n-radio-group v-model:value="grantForm.grant_scope">
-            <n-space vertical>
-              <n-radio value="current_users">{{ t('components.redeemCode.grantCurrentUsers') }}</n-radio>
-              <n-radio value="future_users">{{ t('components.redeemCode.grantFutureUsers') }}</n-radio>
-            </n-space>
-          </n-radio-group>
-        </n-form-item>
-        <n-form-item :label="t('components.redeemCode.remark')">
-          <n-input v-model:value="grantForm.remark" :placeholder="t('components.redeemCode.grantRemarkPlaceholder')" clearable />
-        </n-form-item>
-      </n-form>
+      <ui-form :model="grantForm" label-placement="top">
+        <ui-form-item :label="t('components.redeemCode.creditAmount')">
+          <ui-input-number v-model:value="grantForm.credit_amount" :min="1" style="width: 100%" />
+        </ui-form-item>
+        <ui-form-item :label="t('components.redeemCode.grantScope')">
+          <ui-radio-group v-model:value="grantForm.grant_scope">
+            <ui-space vertical>
+              <ui-radio value="current_users">{{ t('components.redeemCode.grantCurrentUsers') }}</ui-radio>
+              <ui-radio value="future_users">{{ t('components.redeemCode.grantFutureUsers') }}</ui-radio>
+            </ui-space>
+          </ui-radio-group>
+        </ui-form-item>
+        <ui-form-item :label="t('components.redeemCode.remark')">
+          <ui-input v-model:value="grantForm.remark" :placeholder="t('components.redeemCode.grantRemarkPlaceholder')" clearable />
+        </ui-form-item>
+      </ui-form>
       <template #footer>
         <div style="display: flex; justify-content: flex-end; gap: 12px;">
-          <n-button @click="showGrantModal = false">{{ t('views.common.cancel') }}</n-button>
-          <n-popconfirm
+          <ui-button @click="showGrantModal = false">{{ t('views.common.cancel') }}</ui-button>
+          <ui-popconfirm
             v-if="grantForm.grant_scope === 'current_users'"
             @positive-click="handleCreateGrant"
           >
             <template #trigger>
-              <n-button type="primary" :loading="granting">{{ t('components.redeemCode.grantNow') }}</n-button>
+              <ui-button type="primary" :loading="granting">{{ t('components.redeemCode.grantNow') }}</ui-button>
             </template>
             {{ t('components.redeemCode.grantNowConfirm', { amount: grantForm.credit_amount }) }}
-          </n-popconfirm>
-          <n-button v-else type="primary" :loading="granting" @click="handleCreateGrant">
+          </ui-popconfirm>
+          <ui-button v-else type="primary" :loading="granting" @click="handleCreateGrant">
             {{ t('components.redeemCode.enableGrant') }}
-          </n-button>
+          </ui-button>
         </div>
       </template>
-    </n-modal>
+    </ui-modal>
 
     <!-- 兑换码详情弹窗 -->
-    <n-modal v-model:show="showDetailModal" preset="card"
+    <ui-modal v-model:show="showDetailModal" preset="card"
       :title="t('components.redeemCode.detailTitle')"
       style="width: 600px; max-width: calc(100vw - 48px);"
       :bordered="false"
@@ -176,35 +176,35 @@
       aria-modal="true"
     >
       <template v-if="detailData">
-        <n-descriptions label-placement="left" :column="isMobile ? 1 : 2" bordered size="small">
-          <n-descriptions-item :label="t('components.redeemCode.code')">
-            <n-text code>{{ detailData.code }}</n-text>
-          </n-descriptions-item>
-          <n-descriptions-item :label="t('components.redeemCode.creditAmount')">
+        <ui-descriptions label-placement="left" :column="isMobile ? 1 : 2" bordered size="small">
+          <ui-descriptions-item :label="t('components.redeemCode.code')">
+            <ui-text code>{{ detailData.code }}</ui-text>
+          </ui-descriptions-item>
+          <ui-descriptions-item :label="t('components.redeemCode.creditAmount')">
             {{ detailData.credit_amount }}<SparkIcon />
-          </n-descriptions-item>
-          <n-descriptions-item :label="t('components.redeemCode.codeType')">
+          </ui-descriptions-item>
+          <ui-descriptions-item :label="t('components.redeemCode.codeType')">
             {{ codeTypeLabel(detailData.code_type) }}
-          </n-descriptions-item>
-          <n-descriptions-item :label="t('components.redeemCode.redemptionProgress')">
+          </ui-descriptions-item>
+          <ui-descriptions-item :label="t('components.redeemCode.redemptionProgress')">
             {{ redemptionProgress(detailData) }}
-          </n-descriptions-item>
-          <n-descriptions-item :label="t('components.redeemCode.status')">
+          </ui-descriptions-item>
+          <ui-descriptions-item :label="t('components.redeemCode.status')">
             <SparkTag :type="statusTagType(detailData.status)" size="small">
               {{ statusLabel(detailData.status) }}
             </SparkTag>
-          </n-descriptions-item>
-          <n-descriptions-item :label="t('components.redeemCode.remark')">
+          </ui-descriptions-item>
+          <ui-descriptions-item :label="t('components.redeemCode.remark')">
             {{ detailData.remark || '-' }}
-          </n-descriptions-item>
-          <n-descriptions-item :label="t('components.redeemCode.createdAt')">
+          </ui-descriptions-item>
+          <ui-descriptions-item :label="t('components.redeemCode.createdAt')">
             {{ formatDate(detailData.created_at) }}
-          </n-descriptions-item>
-        </n-descriptions>
+          </ui-descriptions-item>
+        </ui-descriptions>
 
         <!-- 使用记录 -->
-        <n-divider style="margin: 12px 0">{{ t('components.redeemCode.usageRecords') }}</n-divider>
-        <n-data-table
+        <ui-divider style="margin: 12px 0">{{ t('components.redeemCode.usageRecords') }}</ui-divider>
+        <ui-data-table
           v-if="detailData.usages && detailData.usages.length"
           :columns="usageColumns"
           :data="detailData.usages"
@@ -213,22 +213,22 @@
           :max-height="200"
           scroll-x="400"
         />
-        <n-empty v-else :description="t('components.redeemCode.noUsage')" size="small" />
+        <ui-empty v-else :description="t('components.redeemCode.noUsage')" size="small" />
       </template>
 
       <template #footer>
         <div style="display: flex; justify-content: flex-end; gap: 12px;">
-          <n-popconfirm v-if="detailData" @positive-click="handleRevoke(detailData.id)">
+          <ui-popconfirm v-if="detailData" @positive-click="handleRevoke(detailData.id)">
             <template #trigger>
-              <n-button type="warning">{{ t('components.redeemCode.revoke') }}</n-button>
+              <ui-button type="warning">{{ t('components.redeemCode.revoke') }}</ui-button>
             </template>
             {{ t('components.redeemCode.revokeConfirm') }}
-          </n-popconfirm>
-          <n-button @click="showDetailModal = false">{{ t('views.common.cancel') }}</n-button>
+          </ui-popconfirm>
+          <ui-button @click="showDetailModal = false">{{ t('views.common.cancel') }}</ui-button>
         </div>
       </template>
-    </n-modal>
-  </n-card>
+    </ui-modal>
+  </ui-card>
 </template>
 
 <script setup lang="ts">
@@ -236,13 +236,13 @@ import { ref, computed, onMounted, h } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   useMessage,
-  NButton, NIcon, NTag, NPopconfirm, NText,
-  NCard, NSelect, NSpin, NDataTable, NModal,
-  NForm, NFormItem, NInputNumber, NInput,
-  NRadioGroup, NRadio, NSpace,
-  NDescriptions, NDescriptionsItem,
-  NDivider, NEmpty,
-} from 'naive-ui';
+  UiButton, UiIcon, UiTag, UiPopconfirm, UiText,
+  UiCard, UiSelect, UiSpin, UiDataTable, UiModal,
+  UiForm, UiFormItem, UiInputNumber, UiInput,
+  UiRadioGroup, UiRadio, UiSpace,
+  UiDescriptions, UiDescriptionsItem,
+  UiDivider, UiEmpty,
+} from '@/components/controls';
 import { Ban, Copy, Eye, Gift, Plus, RefreshCw } from '@lucide/vue';
 import SparkTag from '../share/SparkTag.vue';
 import SparkIcon from '@/components/share/CreditIcon.vue';
@@ -362,13 +362,13 @@ const columns = computed(() => [
     width: 200,
     render: (row: any) =>
       h('div', { style: 'display: flex; align-items: center; gap: 4px;' }, [
-        h(NText, { code: true }, () => row.code),
-        h(NButton, {
+        h(UiText, { code: true }, () => row.code),
+        h(UiButton, {
           quaternary: true,
           size: 'tiny',
           onClick: () => copyCode(row.code),
         }, {
-          icon: () => h(NIcon, null, () => h(Copy)),
+          icon: () => h(UiIcon, null, () => h(Copy)),
         }),
       ]),
   },
@@ -410,16 +410,16 @@ const columns = computed(() => [
     width: 180,
     render: (row: any) =>
       h('div', { style: 'display: flex; gap: 4px;' }, [
-        h(NButton, {
+        h(UiButton, {
           quaternary: true,
           size: 'tiny',
           onClick: () => handleDetail(row.id),
         }, {
-          icon: () => h(NIcon, null, () => h(Eye)),
+          icon: () => h(UiIcon, null, () => h(Eye)),
         }),
-        h(NPopconfirm, { onPositiveClick: () => handleRevoke(row.id) }, {
-          trigger: () => h(NButton, { quaternary: true, size: 'tiny', type: 'warning' }, {
-            icon: () => h(NIcon, null, () => h(Ban)),
+        h(UiPopconfirm, { onPositiveClick: () => handleRevoke(row.id) }, {
+          trigger: () => h(UiButton, { quaternary: true, size: 'tiny', type: 'warning' }, {
+            icon: () => h(UiIcon, null, () => h(Ban)),
             default: () => t('components.redeemCode.revoke'),
           }),
           default: () => t('components.redeemCode.revokeConfirm'),

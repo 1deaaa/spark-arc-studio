@@ -1,7 +1,7 @@
 <template>
-  <n-button v-if="!dialogOnly" secondary size="small" :disabled="!project" @click="open">{{ t('manuscript.open') }}</n-button>
-  <n-modal :show="visible" @update:show="show => { if (!busy) visible = show; }">
-    <n-card class="sheet" role="dialog" aria-modal="true" :title="t('manuscript.open') + ' · ' + project"
+  <ui-button v-if="!dialogOnly" secondary size="small" :disabled="!project" @click="open">{{ t('manuscript.open') }}</ui-button>
+  <ui-modal :show="visible" @update:show="show => { if (!busy) visible = show; }">
+    <ui-card class="sheet" role="dialog" aria-modal="true" :title="t('manuscript.open') + ' · ' + project"
       :content-style="{ overflowY: 'auto', minHeight: 0 }">
       <fieldset :disabled="busy">
         <select v-model="mode" :aria-label="t('manuscript.source')" @change="reset">
@@ -19,9 +19,9 @@
             </label>
           </div>
           <small v-else>{{ t('manuscript.none') }}</small>
-          <n-button v-if="units.length > 1 && !preview?.committed" size="small" :disabled="busy" @click="mergeAll">
+          <ui-button v-if="units.length > 1 && !preview?.committed" size="small" :disabled="busy" @click="mergeAll">
             {{ t('manuscript.merge') }}
-          </n-button>
+          </ui-button>
         </template>
         <template v-else-if="mode === 'archive'">
           <small>{{ t('manuscript.archiveHint') }}</small>
@@ -87,21 +87,21 @@
         </div>
       </template>
       <template #footer>
-        <n-space justify="end">
-          <n-button :disabled="busy" @click="visible = false">{{ t('manuscript.close') }}</n-button>
-          <n-button :disabled="!ready || busy" @click="run(false)">{{ t('manuscript.preview') }}</n-button>
-          <n-button type="primary" :disabled="busy || !ready || !confirmation?.approval || confirmation.duplicate || confirmation.committed"
-            @click="run(true)">{{ t(mode === 'file' ? 'manuscript.import' : 'manuscript.publish') }}</n-button>
-        </n-space>
+        <ui-space justify="end">
+          <ui-button :disabled="busy" @click="visible = false">{{ t('manuscript.close') }}</ui-button>
+          <ui-button :disabled="!ready || busy" @click="run(false)">{{ t('manuscript.preview') }}</ui-button>
+          <ui-button type="primary" :disabled="busy || !ready || !confirmation?.approval || confirmation.duplicate || confirmation.committed"
+            @click="run(true)">{{ t(mode === 'file' ? 'manuscript.import' : 'manuscript.publish') }}</ui-button>
+        </ui-space>
       </template>
-    </n-card>
-  </n-modal>
+    </ui-card>
+  </ui-modal>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NCard, NModal, NSpace } from 'naive-ui';
+import { UiButton, UiCard, UiModal, UiSpace } from '@/components/controls';
 import { manuscriptRequest, recutChapters, restoreArchive, type ArchiveRestore, type ManuscriptPreview } from '@/services/manuscript';
 import { flattenFileTree, useFileStore } from '@/components/stores/fileStore';
 

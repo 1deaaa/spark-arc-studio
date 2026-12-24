@@ -148,9 +148,8 @@
 }
 
 .btn-retry:hover, .btn-restart:hover {
-    background: var(--accent-color);
-    color: #0a0e1a;
-    box-shadow: 0 0 15px var(--accent-glow);
+    background: var(--accent-glow);
+    color: var(--text-color);
 }
 
 .end-content h1 {

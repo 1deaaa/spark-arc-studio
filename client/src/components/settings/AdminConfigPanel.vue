@@ -10,71 +10,71 @@
 
         <div v-else class="config-grid">
             <!-- 全局配置卡片 -->
-            <n-card :title="t('components.adminConfigPanel.globalConfigTitle')" size="small">
-                <n-form label-placement="left" label-width="auto" :show-feedback="false">
+            <ui-card :title="t('components.adminConfigPanel.globalConfigTitle')" size="small">
+                <ui-form label-placement="left" label-width="auto" :show-feedback="false">
                     <div class="switches-container">
                         <div class="config-item">
                             <div class="item-label-group">
                                 <span>{{ t('components.adminConfigPanel.llmAutoKey.label') }}</span>
-                                <n-tooltip trigger="hover">
-                                    <template #trigger><n-icon class="help-icon"><CircleHelp /></n-icon></template>
+                                <ui-tooltip trigger="hover">
+                                    <template #trigger><ui-icon class="help-icon"><CircleHelp /></ui-icon></template>
                                     {{ t('components.adminConfigPanel.llmAutoKey.help') }}
-                                </n-tooltip>
+                                </ui-tooltip>
                             </div>
-                            <n-switch v-model:value="config.llm_auto_key" @update:value="(val) => updateConfig('llm_auto_key', val)" />
+                            <ui-switch v-model:value="config.llm_auto_key" @update:value="(val) => updateConfig('llm_auto_key', val)" />
                         </div>
 
-                        <n-divider />
+                        <ui-divider />
 
                         <div class="config-item">
                             <div class="item-label-group">
                                 <span>{{ t('components.adminConfigPanel.useSysConfig.label') }}</span>
-                                <n-tooltip trigger="hover">
-                                    <template #trigger><n-icon class="help-icon"><CircleHelp /></n-icon></template>
+                                <ui-tooltip trigger="hover">
+                                    <template #trigger><ui-icon class="help-icon"><CircleHelp /></ui-icon></template>
                                     {{ t('components.adminConfigPanel.useSysConfig.help') }}
-                                </n-tooltip>
+                                </ui-tooltip>
                             </div>
-                            <n-switch v-model:value="config.use_sys_llm_config" @update:value="(val) => updateConfig('use_sys_llm_config', val)" />
+                            <ui-switch v-model:value="config.use_sys_llm_config" @update:value="(val) => updateConfig('use_sys_llm_config', val)" />
                         </div>
 
-                        <n-divider />
+                        <ui-divider />
 
                         <div class="config-item">
                             <div class="item-label-group">
                                 <span>{{ t('components.adminConfigPanel.disablePublicShare.label') }}</span>
-                                <n-tooltip trigger="hover">
-                                    <template #trigger><n-icon class="help-icon"><CircleHelp /></n-icon></template>
+                                <ui-tooltip trigger="hover">
+                                    <template #trigger><ui-icon class="help-icon"><CircleHelp /></ui-icon></template>
                                     {{ t('components.adminConfigPanel.disablePublicShare.help') }}
-                                </n-tooltip>
+                                </ui-tooltip>
                             </div>
-                            <n-switch :value="!config.disable_public_share" @update:value="(val) => updateConfig('disable_public_share', !val)" />
+                            <ui-switch :value="!config.disable_public_share" @update:value="(val) => updateConfig('disable_public_share', !val)" />
                         </div>
 
-                        <n-divider v-if="showMainlandComplianceConfig" />
+                        <ui-divider v-if="showMainlandComplianceConfig" />
 
                         <div v-if="showMainlandComplianceConfig" class="config-item">
                             <div class="item-label-group">
                                 <span>{{ t('components.adminConfigPanel.forcePublicShareReview.label') }}</span>
-                                <n-tooltip trigger="hover">
-                                    <template #trigger><n-icon class="help-icon"><CircleHelp /></n-icon></template>
+                                <ui-tooltip trigger="hover">
+                                    <template #trigger><ui-icon class="help-icon"><CircleHelp /></ui-icon></template>
                                     {{ t('components.adminConfigPanel.forcePublicShareReview.help') }}
-                                </n-tooltip>
+                                </ui-tooltip>
                             </div>
-                            <n-switch v-model:value="config.force_public_share_review" @update:value="(val) => updateConfig('force_public_share_review', val)" />
+                            <ui-switch v-model:value="config.force_public_share_review" @update:value="(val) => updateConfig('force_public_share_review', val)" />
                         </div>
                     </div>
-                </n-form>
-            </n-card>
+                </ui-form>
+            </ui-card>
 
             <!-- 安全密钥卡片 -->
-            <n-card v-if="!policyOnly" :title="t('components.adminConfigPanel.securityKeyTitle')" size="small">
+            <ui-card v-if="!policyOnly" :title="t('components.adminConfigPanel.securityKeyTitle')" size="small">
                 <div class="key-status">
                     <div v-if="config.llm_key_set" class="status-tip success">
-                        <n-icon><CircleCheckBig /></n-icon>
+                        <ui-icon><CircleCheckBig /></ui-icon>
                         <span>{{ t('components.adminConfigPanel.keySet') }}</span>
                     </div>
                     <div v-else class="status-tip warning">
-                        <n-icon><CircleAlert /></n-icon>
+                        <ui-icon><CircleAlert /></ui-icon>
                         <span>{{ t('components.adminConfigPanel.keyNotSet') }}</span>
                     </div>
                 </div>
@@ -85,45 +85,45 @@
                 </SparkAlert>
                 
                 <div class="key-input-section">
-                    <n-input-group>
-                        <n-input 
+                    <ui-input-group>
+                        <ui-input
                             v-model:value="newLLMKey" 
                             type="password" 
                             show-password-on="click" 
                             :placeholder="t('components.adminConfigPanel.keyPlaceholder')"
                         />
-                        <n-button type="primary" @click="setLLMKey" :loading="keySaving" :disabled="!newLLMKey">
+                        <ui-button type="primary" @click="setLLMKey" :loading="keySaving" :disabled="!newLLMKey">
                             {{ t('components.adminConfigPanel.set') }}
-                        </n-button>
-                    </n-input-group>
+                        </ui-button>
+                    </ui-input-group>
                     <div class="key-hint">
-                        <n-text depth="3">
+                        <ui-text depth="3">
                             {{ t('components.adminConfigPanel.keyHint') }}
-                        </n-text>
+                        </ui-text>
                     </div>
                 </div>
 
-                <n-divider style="margin: 24px 0 4px 0;" />
+                <ui-divider style="margin: 24px 0 4px 0;" />
 
                 <div class="config-item">
                     <div class="item-label-group">
                         <span>{{ t('components.adminConfigPanel.registrationVerification.label') }}</span>
-                        <n-tooltip trigger="hover">
-                            <template #trigger><n-icon class="help-icon"><CircleHelp /></n-icon></template>
+                        <ui-tooltip trigger="hover">
+                            <template #trigger><ui-icon class="help-icon"><CircleHelp /></ui-icon></template>
                             {{ t('components.adminConfigPanel.registrationVerification.help') }}
-                        </n-tooltip>
+                        </ui-tooltip>
                     </div>
                     <div class="verification-actions">
-                        <n-button
+                        <ui-button
                             text
                             size="small"
                             type="primary"
                             v-if="verification.secret_key_set"
                             @click="openVerificationDialog('edit')"
                         >
-                            <n-icon :size="16"><Pencil /></n-icon>
-                        </n-button>
-                        <n-switch
+                            <ui-icon :size="16"><Pencil /></ui-icon>
+                        </ui-button>
+                        <ui-switch
                             :value="verification.enabled"
                             :loading="verificationToggling"
                             :disabled="verificationToggling"
@@ -138,7 +138,7 @@
                     :class="verification.enabled ? 'success' : 'warning'"
                     style="margin-top: 4px;"
                 >
-                    <n-icon><CircleCheckBig v-if="verification.enabled" /><CircleAlert v-else /></n-icon>
+                    <ui-icon><CircleCheckBig v-if="verification.enabled" /><CircleAlert v-else /></ui-icon>
                     <span>
                         {{
                             verification.enabled
@@ -148,13 +148,13 @@
                     </span>
                 </div>
                 <div v-else class="status-tip warning" style="margin-top: 4px;">
-                    <n-icon><CircleAlert /></n-icon>
+                    <ui-icon><CircleAlert /></ui-icon>
                     <span>{{ t('components.adminConfigPanel.registrationVerification.statusUnconfigured') }}</span>
                 </div>
-            </n-card>
+            </ui-card>
         </div>
 
-        <n-modal
+        <ui-modal
             v-model:show="masterKeyMigrationDialogShow"
             preset="card"
             :title="t('components.adminConfigPanel.masterKeyMigration.title')"
@@ -168,15 +168,15 @@
             </SparkAlert>
 
             <div class="master-key-migration-body">
-                <n-text depth="3">
+                <ui-text depth="3">
                     {{ t('components.adminConfigPanel.masterKeyMigration.prompt') }}
-                </n-text>
+                </ui-text>
                 <div class="master-key-migration-sample">
-                    <n-text depth="3">
+                    <ui-text depth="3">
                         {{ t('components.adminConfigPanel.masterKeyMigration.sampleLabel', { sample: masterKeyMigrationSample }) }}
-                    </n-text>
+                    </ui-text>
                 </div>
-                <n-input
+                <ui-input
                     v-model:value="masterKeyOldKey"
                     type="password"
                     show-password-on="click"
@@ -187,24 +187,24 @@
 
             <template #footer>
                 <div class="master-key-migration-actions">
-                    <n-button @click="cancelMasterKeyMigration">
+                    <ui-button @click="cancelMasterKeyMigration">
                         {{ t('views.common.cancel') }}
-                    </n-button>
-                    <n-button type="warning" secondary @click="chooseClearMigration">
+                    </ui-button>
+                    <ui-button type="warning" secondary @click="chooseClearMigration">
                         {{ t('components.adminConfigPanel.masterKeyMigration.clearInstead') }}
-                    </n-button>
-                    <n-button
+                    </ui-button>
+                    <ui-button
                         type="primary"
                         :disabled="!canSubmitOldMasterKey"
                         @click="submitOldMasterKey"
                     >
                         {{ t('components.adminConfigPanel.masterKeyMigration.enterOldKey') }}
-                    </n-button>
+                    </ui-button>
                 </div>
             </template>
-        </n-modal>
+        </ui-modal>
 
-        <n-modal
+        <ui-modal
             v-model:show="verificationDialogShow"
             preset="card"
             :title="verificationDialogMode === 'edit'
@@ -218,26 +218,26 @@
                 {{ t('components.adminConfigPanel.registrationVerification.dialog.intro') }}
             </SparkAlert>
 
-            <n-form label-placement="top" :show-feedback="false" class="verification-form">
-                <n-form-item :label="t('components.adminConfigPanel.registrationVerification.dialog.provider')">
-                    <n-select
+            <ui-form label-placement="top" :show-feedback="false" class="verification-form">
+                <ui-form-item :label="t('components.adminConfigPanel.registrationVerification.dialog.provider')">
+                    <ui-select
                         :value="verificationForm.provider"
                         :options="providerOptions"
                         :disabled="providerOptions.length <= 1"
                         @update:value="(v: string) => (verificationForm.provider = v)"
                     />
-                </n-form-item>
-                <n-form-item :label="t('components.adminConfigPanel.registrationVerification.dialog.siteKey')" required>
-                    <n-input
+                </ui-form-item>
+                <ui-form-item :label="t('components.adminConfigPanel.registrationVerification.dialog.siteKey')" required>
+                    <ui-input
                         v-model:value="verificationForm.site_key"
                         :placeholder="t('components.adminConfigPanel.registrationVerification.dialog.siteKeyPlaceholder')"
                     />
-                </n-form-item>
-                <n-form-item
+                </ui-form-item>
+                <ui-form-item
                     :label="t('components.adminConfigPanel.registrationVerification.dialog.secretKey')"
                     :required="verificationDialogMode === 'enable' || !verification.secret_key_set"
                 >
-                    <n-input
+                    <ui-input
                         v-model:value="verificationForm.secret_key"
                         type="password"
                         show-password-on="click"
@@ -245,29 +245,29 @@
                             ? t('components.adminConfigPanel.registrationVerification.dialog.secretKeyEditPlaceholder')
                             : t('components.adminConfigPanel.registrationVerification.dialog.secretKeyPlaceholder')"
                     />
-                </n-form-item>
-            </n-form>
+                </ui-form-item>
+            </ui-form>
 
             <div class="verification-modal-hint">
-                <n-text depth="3">{{ t('components.adminConfigPanel.registrationVerification.dialog.hint') }}</n-text>
+                <ui-text depth="3">{{ t('components.adminConfigPanel.registrationVerification.dialog.hint') }}</ui-text>
             </div>
 
             <template #footer>
                 <div class="verification-modal-actions">
-                    <n-button @click="cancelVerificationDialog" :disabled="verificationSaving">
+                    <ui-button @click="cancelVerificationDialog" :disabled="verificationSaving">
                         {{ t('components.adminConfigPanel.registrationVerification.dialog.cancel') }}
-                    </n-button>
-                    <n-button
+                    </ui-button>
+                    <ui-button
                         type="primary"
                         @click="saveVerificationDialog"
                         :loading="verificationSaving"
                         :disabled="!canSaveVerification"
                     >
                         {{ t('components.adminConfigPanel.registrationVerification.dialog.save') }}
-                    </n-button>
+                    </ui-button>
                 </div>
             </template>
-        </n-modal>
+        </ui-modal>
     </div>
 </template>
 
@@ -275,10 +275,10 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { 
-    NCard, NForm, NFormItem, NSwitch, NTooltip, NIcon, 
-    NInputGroup, NInput, NButton, NText, useMessage,
-    NDivider, useDialog, NModal, NSelect
-} from 'naive-ui';
+    UiCard, UiForm, UiFormItem, UiSwitch, UiTooltip, UiIcon,
+    UiInputGroup, UiInput, UiButton, UiText, useMessage,
+    UiDivider, useDialog, UiModal, UiSelect
+} from '@/components/controls';
 import SparkAlert from '../share/SparkAlert.vue';
 import SparkLoaderAnimation from '../share/SparkLoaderAnimation.vue';
 import { CircleAlert, CircleCheckBig, CircleHelp, Pencil } from '@lucide/vue';
@@ -815,7 +815,7 @@ function handleRemoteUpdate(payload: unknown) {
     font-weight: 500;
 }
 
-.n-divider {
+.ui-divider {
     margin: 0 !important;
     opacity: 0.6;
 }
@@ -840,7 +840,7 @@ function handleRemoteUpdate(payload: unknown) {
     color: #f0a020;
 }
 
-.status-tip .n-icon {
+.status-tip .ui-icon {
     font-size: var(--spark-fs-h3);
     flex-shrink: 0;
 }
@@ -856,7 +856,7 @@ function handleRemoteUpdate(payload: unknown) {
     gap: 6px;
 }
 
-.key-hint .n-text {
+.key-hint .ui-text {
     line-height: 1.5;
     font-size: var(--spark-fs-xs);
 }

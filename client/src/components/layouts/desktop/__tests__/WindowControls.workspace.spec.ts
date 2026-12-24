@@ -13,7 +13,7 @@ function mountControls() {
   return mount(WindowControls, {
     global: {
       plugins: [createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': {} } })],
-      stubs: { NTooltip: TooltipStub },
+      stubs: { UiTooltip: TooltipStub },
     },
   });
 }

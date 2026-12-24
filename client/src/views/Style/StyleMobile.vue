@@ -1,4 +1,3 @@
-
 <template>
   <div class="mobile-style-view">
     <GlobalLoading scope="style" />
@@ -10,142 +9,156 @@
       @change="handleStyleProfileImportFile"
     />
     <div class="mobile-header">
-       <n-button circle quaternary size="small" @click="loadStyles">
-         <template #icon><n-icon><RefreshCw /></n-icon></template>
-       </n-button>
+      <ui-button circle quaternary size="small" :aria-label="t('views.common.reload')" @click="loadStyles">
+        <template #icon
+          ><ui-icon><RefreshCw /></ui-icon
+        ></template>
+      </ui-button>
     </div>
 
     <!-- Content -->
     <div class="style-list-mobile">
-        <n-spin v-if="isLoadingList" />
-        <MobileEmptyState
-          v-else-if="styles.length === 0"
-          fill
-          :icon="Palette"
-          :title="t('views.style.mobile.noLocalStyle')"
-        />
-        <div 
-          v-else 
-          v-for="style in styles" 
-          :key="style.style_id"
-          class="mobile-style-item"
-          @click="openStyleDetails(style)"
-        >
-           <div class="style-indicator" :style="{ background: getGradient(style.style_id) }"></div>
-           <div class="style-info">
-              <span class="style-name">{{ style.style_name }}</span>
-            </div>
-            <div class="mobile-style-actions">
-             <n-button
-               v-if="projectStore.currentProject"
-               size="tiny"
-               secondary
-               :type="isStyleAppliedToCurrentProject(style) ? 'success' : 'primary'"
-               :disabled="isApplying"
-               :loading="isApplying && applyingStyleId === style.style_id"
-               @click.stop="handleApplyToProject(style)"
-             >
-               {{ isStyleAppliedToCurrentProject(style) ? t('views.style.common.applied') : t('views.style.common.apply') }}
-             </n-button>
-             <n-button
-               size="tiny"
-               quaternary
-               circle
-               :title="t('views.style.common.exportProfile')"
-               @click.stop="handleExportStyle(style)"
-             >
-               <template #icon><n-icon><Download /></n-icon></template>
-             </n-button>
-            </div>
-            <n-icon class="chevron"><ChevronRight /></n-icon>
-         </div>
-     </div>
+      <ui-spin v-if="isLoadingList" />
+      <StyleStart
+        v-else-if="styles.length === 0"
+        :analyzing="hasRunningAnalysis"
+        :importing="isImportingStyleProfile"
+        @create="openCreateModal"
+        @import="triggerStyleProfileImport"
+      />
+      <div
+        v-else
+        v-for="style in styles"
+        :key="style.style_id"
+        class="mobile-style-item"
+        @click="openStyleDetails(style)"
+      >
+        <PaperMotif name="style" class="style-indicator" />
+        <div class="style-info">
+          <span class="style-name">{{ style.style_name }}</span>
+        </div>
+        <div class="mobile-style-actions">
+          <ui-button
+            v-if="projectStore.currentProject"
+            size="tiny"
+            secondary
+            :type="isStyleAppliedToCurrentProject(style) ? 'success' : 'primary'"
+            :disabled="isApplying"
+            :loading="isApplying && applyingStyleId === style.style_id"
+            @click.stop="handleApplyToProject(style)"
+          >
+            {{
+              isStyleAppliedToCurrentProject(style)
+                ? t('views.style.common.applied')
+                : t('views.style.common.apply')
+            }}
+          </ui-button>
+          <ui-button
+            size="tiny"
+            quaternary
+            circle
+            :title="t('views.style.common.exportProfile')"
+            @click.stop="handleExportStyle(style)"
+          >
+            <template #icon
+              ><ui-icon><Download /></ui-icon
+            ></template>
+          </ui-button>
+        </div>
+        <ui-icon class="chevron"><ChevronRight /></ui-icon>
+      </div>
+    </div>
 
-     <div class="mobile-footer-actions m-action-bar">
-       <n-button
-         secondary
-                  :loading="isImportingStyleProfile"
-         @click="triggerStyleProfileImport"
-       >
-         <template #icon><n-icon><Upload /></n-icon></template>
-         {{ t('views.style.common.importProfile') }}
-       </n-button>
-       <n-button
-         type="primary"
-                  :disabled="hasRunningAnalysis"
-         @click="openCreateModal"
-       >
-         <template #icon><n-icon><Plus /></n-icon></template>
-         {{ hasRunningAnalysis ? t('views.common.analyzing') : t('views.common.create') }}
-       </n-button>
+    <div v-if="styles.length" class="mobile-footer-actions m-action-bar">
+      <ui-button secondary :loading="isImportingStyleProfile" @click="triggerStyleProfileImport">
+        <template #icon
+          ><ui-icon><Upload /></ui-icon
+        ></template>
+        {{ t('views.style.common.importProfile') }}
+      </ui-button>
+      <ui-button type="primary" :disabled="hasRunningAnalysis" @click="openCreateModal">
+        <template #icon
+          ><ui-icon><Plus /></ui-icon
+        ></template>
+        {{ hasRunningAnalysis ? t('views.common.analyzing') : t('views.common.create') }}
+      </ui-button>
     </div>
 
     <!-- Details Sidebar (using full screen for mobile or adjusted drawer) -->
-    <n-drawer v-model:show="showDetailsDrawer" width="100%" placement="right">
-       <n-drawer-content :title="selectedStyleName" closable>
-         <!-- @vue-ignore -->
-         <template #header-extra>
-             <div class="mobile-drawer-actions">
-               <n-button
-                 secondary
-                 size="small"
-                 @click="handleExportStyle(selectedStyle)"
-               >
-                 <template #icon><n-icon><Download /></n-icon></template>
-                 {{ t('views.style.common.exportProfile') }}
-               </n-button>
-             </div>
-          </template>
+    <ui-drawer v-model:show="showDetailsDrawer" width="100%" placement="right">
+      <ui-drawer-content :title="selectedStyleName" closable>
+        <!-- @vue-ignore -->
+        <template #header-extra>
+          <div class="mobile-drawer-actions">
+            <ui-button secondary size="small" @click="handleExportStyle(selectedStyle)">
+              <template #icon
+                ><ui-icon><Download /></ui-icon
+              ></template>
+              {{ t('views.style.common.exportProfile') }}
+            </ui-button>
+          </div>
+        </template>
 
-         <div v-if="isLoadingProfile" class="loading-state">
-            <n-spin size="medium" />
-         </div>
+        <div v-if="isLoadingProfile" class="loading-state">
+          <ui-spin size="medium" />
+        </div>
 
-         <div v-else-if="currentProfile" class="mobile-profile-content">
-            <div class="mobile-profile-markdown" v-html="profileMarkdown"></div>
-         </div>
-       </n-drawer-content>
-    </n-drawer>
+        <div v-else-if="currentProfile" class="mobile-profile-content">
+          <div class="mobile-profile-markdown" v-html="profileMarkdown"></div>
+        </div>
+      </ui-drawer-content>
+    </ui-drawer>
 
     <!-- Simple Create Modal for Mobile -->
-     <n-modal v-model:show="showCreateModal" preset="card" :title="t('views.style.mobile.createStyle')" style="width: 90vw">
-       <div class="mobile-form">
-         <n-form-item :label="t('views.style.desktop.styleNameLabel')">
-           <n-input v-model:value="newStyleName" :placeholder="t('views.style.mobile.styleName')" />
-          </n-form-item>
-          
-          <div
-            class="mobile-upload-zone"
-          >
-            <DocumentImportPicker
-              usage="style_analysis"
-              variant="mobile"
-              :icon-size="32"
-              :title="t('views.style.mobile.selectFile')"
-              :subtitle="t('views.style.mobile.uploadHint')"
-              @select="handleImportedFile"
-              @invalid="handleInvalidImportedFile"
-            />
-          </div>
+    <ui-modal
+      v-model:show="showCreateModal"
+      preset="card"
+      :title="t('views.style.mobile.createStyle')"
+      style="width: 90vw"
+    >
+      <div class="mobile-form">
+        <ui-form-item :label="t('views.style.desktop.styleNameLabel')">
+          <ui-input v-model:value="newStyleName" :placeholder="t('views.style.mobile.styleName')" />
+        </ui-form-item>
 
-       </div>
-    </n-modal>
+        <div class="mobile-upload-zone">
+          <DocumentImportPicker
+            usage="style_analysis"
+            variant="mobile"
+            :icon-size="32"
+            :title="t('views.style.mobile.selectFile')"
+            :subtitle="t('views.style.mobile.uploadHint')"
+            @select="handleImportedFile"
+            @invalid="handleInvalidImportedFile"
+          />
+        </div>
+      </div>
+    </ui-modal>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NIcon, NSpin, NButton, NInput, NDrawer, NDrawerContent, NModal, NFormItem } from 'naive-ui';
+import {
+  UiIcon,
+  UiSpin,
+  UiButton,
+  UiInput,
+  UiDrawer,
+  UiDrawerContent,
+  UiModal,
+  UiFormItem,
+} from '@/components/controls';
 import DocumentImportPicker from '../../components/import/DocumentImportPicker.vue';
-import MobileEmptyState from '../../components/layouts/mobile/MobileEmptyState.vue';
-import { ChevronRight, Download, Palette, Plus, RefreshCw, Upload } from '@lucide/vue';
+import PaperMotif from '@/components/share/PaperMotif.vue';
+import StyleStart from './StyleStart.vue';
+import { ChevronRight, Download, Plus, RefreshCw, Upload } from '@lucide/vue';
 import GlobalLoading from '../../components/share/GlobalLoading.vue';
 import { useStyleLogic } from '../../composables/useStyleLogic';
 import { renderStyleMarkdown } from '../../utils/styleMarkdown';
 
 const { t } = useI18n();
-
 
 const {
   styles,
@@ -172,8 +185,7 @@ const {
   handleApplyToProject,
   handleImportedFile,
   handleInvalidImportedFile,
-  getGradient,
-  projectStore
+  projectStore,
 } = useStyleLogic();
 
 const profileMarkdown = computed(() => {
@@ -268,9 +280,7 @@ const profileMarkdown = computed(() => {
 }
 
 .mobile-style-item {
-  background: var(--spark-panel-bg);
-  border: 1px solid var(--spark-border);
-  border-radius: 12px;
+  border-bottom: 1px solid var(--rule);
   padding: 12px;
   display: flex;
   align-items: center;
@@ -324,7 +334,7 @@ const profileMarkdown = computed(() => {
   gap: 8px;
 }
 
-.mobile-footer-actions :deep(.n-button) {
+.mobile-footer-actions :deep(.ui-button) {
   flex: 1;
   min-width: 0;
 }

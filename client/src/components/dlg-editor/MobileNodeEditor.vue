@@ -1,12 +1,12 @@
 <template>
-  <n-drawer v-model:show="visible" class="mobile-node-editor" placement="bottom" :height="drawerHeight" :auto-size="true" :max-height="85">
-    <n-drawer-content closable>
+  <ui-drawer v-model:show="visible" class="mobile-node-editor" placement="bottom" :height="drawerHeight" :auto-size="true" :max-height="85">
+    <ui-drawer-content closable>
       <template #header>
         <div class="drawer-header-inner">
-          <n-icon :component="headerIcon" size="20" />
+          <ui-icon :component="headerIcon" size="20" />
           <span class="drawer-header-title">{{ headerTitle }}</span>
           <div class="drawer-history-actions">
-            <n-button
+            <ui-button
               quaternary
               circle
               size="small"
@@ -14,9 +14,9 @@
               :aria-label="t('components.headerToolbar.undo')"
               @click.stop="sceneStore.undoStoryEdit()"
             >
-              <template #icon><n-icon :component="Undo2" /></template>
-            </n-button>
-            <n-button
+              <template #icon><ui-icon :component="Undo2" /></template>
+            </ui-button>
+            <ui-button
               quaternary
               circle
               size="small"
@@ -24,8 +24,8 @@
               :aria-label="t('components.headerToolbar.redo')"
               @click.stop="sceneStore.redoStoryEdit()"
             >
-              <template #icon><n-icon :component="Redo2" /></template>
-            </n-button>
+              <template #icon><ui-icon :component="Redo2" /></template>
+            </ui-button>
           </div>
         </div>
       </template>
@@ -34,7 +34,7 @@
       <div v-if="type === 'scene' && currentScene" class="editor-form">
         <div class="form-item">
           <label>{{ t('mobileNodeEditor.sceneName') }}</label>
-          <n-input v-model:value="sceneDraft.scene" :placeholder="t('mobileNodeEditor.sceneName')" @input="applyScene" />
+          <ui-input v-model:value="sceneDraft.scene" :placeholder="t('mobileNodeEditor.sceneName')" @input="applyScene" />
         </div>
         <div class="form-item">
           <label>{{ t('mobileNodeEditor.sceneIntro') }}</label>
@@ -66,7 +66,7 @@
             @input="applyScene"
           />
           <div v-if="!sceneDraft.thought && scriptwriterThought" class="thought-hint">
-            <n-text depth="3" size="small">{{ t('mobileNodeEditor.lastAiThought') }}</n-text>
+            <ui-text depth="3" size="small">{{ t('mobileNodeEditor.lastAiThought') }}</ui-text>
             <div class="thought-preview">
               <MarkdownRenderer :content="scriptwriterThought" />
             </div>
@@ -74,33 +74,33 @@
         </div>
 
         <!-- 高级配置（折叠） -->
-        <n-collapse v-if="showRuntimeFields">
-          <n-collapse-item name="scene-advanced">
+        <ui-collapse v-if="showRuntimeFields">
+          <ui-collapse-item name="scene-advanced">
             <template #header>
-              <n-space align="center" :size="6">
-                <n-icon :component="Settings" size="16" />
+              <ui-space align="center" :size="6">
+                <ui-icon :component="Settings" size="16" />
                 <span class="collapse-label">{{ t('mobileNodeEditor.advancedConfig') }}</span>
-              </n-space>
+              </ui-space>
             </template>
             <div class="form-item">
               <label>{{ t('mobileNodeEditor.buttonText') }}</label>
-              <n-input v-model:value="sceneDraft.button_text" :placeholder="t('mobileNodeEditor.buttonTextPlaceholder')" @input="applyScene" clearable />
+              <ui-input v-model:value="sceneDraft.button_text" :placeholder="t('mobileNodeEditor.buttonTextPlaceholder')" @input="applyScene" clearable />
             </div>
             <div class="form-item">
               <label>{{ t('mobileNodeEditor.triggerEvent') }}</label>
-              <n-input v-model:value="sceneDraft.trigger_event" :placeholder="t('mobileNodeEditor.triggerEventPlaceholder')" @input="applyScene" clearable />
+              <ui-input v-model:value="sceneDraft.trigger_event" :placeholder="t('mobileNodeEditor.triggerEventPlaceholder')" @input="applyScene" clearable />
             </div>
             <div class="form-item">
               <label>{{ t('mobileNodeEditor.priority') }}</label>
-              <n-input-number v-model:value="sceneDraft.priority" :show-button="true" :placeholder="'0'" style="width: 100%" @update:value="applyScene" />
+              <ui-input-number v-model:value="sceneDraft.priority" :show-button="true" :placeholder="'0'" style="width: 100%" @update:value="applyScene" />
             </div>
             <div class="form-item">
               <label>{{ t('mobileNodeEditor.onceKey') }}</label>
-              <n-input v-model:value="sceneDraft.once_key" :placeholder="t('mobileNodeEditor.onceKeyPlaceholder')" @input="applyScene" clearable />
+              <ui-input v-model:value="sceneDraft.once_key" :placeholder="t('mobileNodeEditor.onceKeyPlaceholder')" @input="applyScene" clearable />
             </div>
             <div class="form-item inline">
               <label>{{ t('mobileNodeEditor.hiddenScene') }}</label>
-              <n-switch v-model:value="sceneDraft.hiden" @update:value="applyScene" />
+              <ui-switch v-model:value="sceneDraft.hiden" @update:value="applyScene" />
             </div>
             <div class="form-item">
               <label>{{ t('mobileNodeEditor.conditions') }}</label>
@@ -110,23 +110,23 @@
               <label>{{ t('mobileNodeEditor.effects') }}</label>
               <EffectsEditor v-model:model-value="sceneDraft.effects" @update:model-value="applyScene" style="width: 100%" />
             </div>
-          </n-collapse-item>
-        </n-collapse>
+          </ui-collapse-item>
+        </ui-collapse>
 
         <div class="form-actions">
-          <n-button type="primary" block @click="addDialogue">
-            <template #icon><n-icon :component="Plus" /></template>
+          <ui-button type="primary" block @click="addDialogue">
+            <template #icon><ui-icon :component="Plus" /></template>
             {{ t('mobileNodeEditor.addDialogue') }}
-          </n-button>
-          <n-popconfirm @positive-click="deleteScene" :positive-text="t('mobileNodeEditor.delete')" :negative-text="t('mobileNodeEditor.cancel')">
+          </ui-button>
+          <ui-popconfirm @positive-click="deleteScene" :positive-text="t('mobileNodeEditor.delete')" :negative-text="t('mobileNodeEditor.cancel')">
             <template #trigger>
-              <n-button type="error" block>
-                <template #icon><n-icon :component="Trash" /></template>
+              <ui-button type="error" block>
+                <template #icon><ui-icon :component="Trash" /></template>
                 {{ t('mobileNodeEditor.deleteScene') }}
-              </n-button>
+              </ui-button>
             </template>
             <template #default>{{ t('mobileNodeEditor.confirmDeleteScene') }}</template>
-          </n-popconfirm>
+          </ui-popconfirm>
         </div>
       </div>
 
@@ -134,11 +134,11 @@
       <div v-else-if="type === 'dialogue' && isDialogueNode(currentNode)" class="editor-form">
         <div class="form-item">
           <label>{{ t('mobileNodeEditor.dialogueId') }}</label>
-          <n-input :value="String(dialogueDraft.id)" disabled />
+          <ui-input :value="String(dialogueDraft.id)" disabled />
         </div>
         <div class="form-item">
           <label>{{ t('mobileNodeEditor.character') }}</label>
-          <n-select
+          <ui-select
             v-model:value="dialogueDraft.chr"
             :options="characterSelectOptions"
             :placeholder="t('mobileNodeEditor.selectCharacter')"
@@ -158,7 +158,7 @@
         </div>
         <div class="form-item">
           <label>{{ t('mobileNodeEditor.jumpToScene') }}</label>
-          <n-select
+          <ui-select
             v-model:value="dialogueDraft.next"
             :options="sceneSelectOptions"
             :placeholder="t('mobileNodeEditor.selectJumpScene')"
@@ -168,39 +168,39 @@
         </div>
 
         <!-- 行为绑定（折叠） -->
-        <n-collapse v-if="showRuntimeFields">
-          <n-collapse-item name="dialogue-act">
+        <ui-collapse v-if="showRuntimeFields">
+          <ui-collapse-item name="dialogue-act">
             <template #header>
-              <n-space align="center" :size="6">
-                <n-icon :component="Gamepad2" size="16" />
+              <ui-space align="center" :size="6">
+                <ui-icon :component="Gamepad2" size="16" />
                 <span class="collapse-label">{{ t('mobileNodeEditor.actBinding') }}</span>
-              </n-space>
+              </ui-space>
             </template>
             <template #header-extra>
               <SparkTag v-if="currentActCount > 0" type="info" size="small">{{ currentActCount }}</SparkTag>
             </template>
             <ActEditor :node="currentNode" @change="sceneStore.updateCurrentDialogue" />
-          </n-collapse-item>
-        </n-collapse>
+          </ui-collapse-item>
+        </ui-collapse>
 
         <div class="form-actions">
-          <n-button type="primary" block @click="addOptionToDialogue">
-            <template #icon><n-icon :component="CirclePlus" /></template>
+          <ui-button type="primary" block @click="addOptionToDialogue">
+            <template #icon><ui-icon :component="CirclePlus" /></template>
             {{ t('mobileNodeEditor.addOption') }}
-          </n-button>
-          <n-button block @click="addDialogueAfterCurrent">
-            <template #icon><n-icon :component="ArrowDown" /></template>
+          </ui-button>
+          <ui-button block @click="addDialogueAfterCurrent">
+            <template #icon><ui-icon :component="ArrowDown" /></template>
             {{ t('mobileNodeEditor.addNextDialogue') }}
-          </n-button>
-          <n-popconfirm @positive-click="deleteDialogue" :positive-text="t('mobileNodeEditor.delete')" :negative-text="t('mobileNodeEditor.cancel')">
+          </ui-button>
+          <ui-popconfirm @positive-click="deleteDialogue" :positive-text="t('mobileNodeEditor.delete')" :negative-text="t('mobileNodeEditor.cancel')">
             <template #trigger>
-              <n-button type="error" block>
-                <template #icon><n-icon :component="Trash" /></template>
+              <ui-button type="error" block>
+                <template #icon><ui-icon :component="Trash" /></template>
                 {{ t('mobileNodeEditor.deleteDialogue') }}
-              </n-button>
+              </ui-button>
             </template>
             <template #default>{{ t('mobileNodeEditor.confirmDeleteDialogue') }}</template>
-          </n-popconfirm>
+          </ui-popconfirm>
         </div>
       </div>
 
@@ -208,36 +208,36 @@
       <div v-else-if="type === 'option' && isOptionNode(currentNode)" class="editor-form">
         <div class="form-item">
           <label>{{ t('mobileNodeEditor.optionText') }}</label>
-          <n-input v-model:value="optionDraft.optn" :placeholder="t('mobileNodeEditor.optionTextPlaceholder')" @input="applyOption" />
+          <ui-input v-model:value="optionDraft.optn" :placeholder="t('mobileNodeEditor.optionTextPlaceholder')" @input="applyOption" />
         </div>
         <div class="form-actions">
-          <n-button type="primary" block @click="addDialogueToOption">
-            <template #icon><n-icon :component="Plus" /></template>
+          <ui-button type="primary" block @click="addDialogueToOption">
+            <template #icon><ui-icon :component="Plus" /></template>
             {{ t('mobileNodeEditor.addChildDialogue') }}
-          </n-button>
-          <n-popconfirm @positive-click="deleteOption" :positive-text="t('mobileNodeEditor.delete')" :negative-text="t('mobileNodeEditor.cancel')">
+          </ui-button>
+          <ui-popconfirm @positive-click="deleteOption" :positive-text="t('mobileNodeEditor.delete')" :negative-text="t('mobileNodeEditor.cancel')">
             <template #trigger>
-              <n-button type="error" block>
-                <template #icon><n-icon :component="Trash" /></template>
+              <ui-button type="error" block>
+                <template #icon><ui-icon :component="Trash" /></template>
                 {{ t('mobileNodeEditor.deleteOption') }}
-              </n-button>
+              </ui-button>
             </template>
             <template #default>{{ t('mobileNodeEditor.confirmDeleteOption') }}</template>
-          </n-popconfirm>
+          </ui-popconfirm>
         </div>
       </div>
 
       <!-- 无选中 -->
       <div v-else class="no-selection">
-        <n-empty :description="t('mobileNodeEditor.selectNode')" />
+        <ui-empty :description="t('mobileNodeEditor.selectNode')" />
       </div>
-    </n-drawer-content>
-  </n-drawer>
+    </ui-drawer-content>
+  </ui-drawer>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
-import { NDrawer, NDrawerContent, NInput, NInputNumber, NSelect, NButton, NIcon, NSwitch, NCollapse, NCollapseItem, NPopconfirm, NEmpty, NSpace, NText } from 'naive-ui';
+import { UiDrawer, UiDrawerContent, UiInput, UiInputNumber, UiSelect, UiButton, UiIcon, UiSwitch, UiCollapse, UiCollapseItem, UiPopconfirm, UiEmpty, UiSpace, UiText } from '@/components/controls';
 import { ArrowDown, CircleDot, CirclePlus, Film, Gamepad2, MessageCircle, Plus, Redo2, Settings, Trash, Undo2 } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import { useSceneStore, type SceneWithClientId } from '../stores/sceneStore';

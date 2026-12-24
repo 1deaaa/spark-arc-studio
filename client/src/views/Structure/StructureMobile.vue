@@ -4,14 +4,15 @@
     <div class="flow-section">
       <!-- 通用全局加载遮罩 -->
       <GlobalLoading scope="outline" variant="card" />
-      <div class="section-header">
-        <n-icon :component="List" size="18" />
+      <FolioHeading v-if="!outlineChapters.length" scene="structure" :title="t('paper.structureTitle')" :hint="t('paper.structureHint')" />
+      <div v-else class="section-header">
+        <ui-icon :component="List" size="18" />
         <span>{{ t('views.structure.mobile.outlinePlanning') }}</span>
       </div>
       
       <MobileTextArea 
         v-model:value="context" 
-        :autosize="{ minRows: 4, maxRows: 15 }"
+        :autosize="{ minRows: 2, maxRows: 10 }"
         customClass="context-input"
         :title="t('views.structure.mobile.storyBackground')"
         :placeholder="t('views.structure.mobile.storyBackgroundPlaceholder')" 
@@ -31,18 +32,18 @@
       <div class="length-preset-group">
         <div class="setting-label-row">
           <span class="setting-label">{{ t('views.structure.mobile.lengthPreset') }}</span>
-          <n-tooltip trigger="click" placement="top">
+          <ui-tooltip trigger="click" placement="top">
             <template #trigger>
               <button
                 type="button"
                 class="length-help-button"
                 :aria-label="t('views.structure.lengthPresetTooltipLabel')"
               >
-                <n-icon :component="Info" size="14" />
+                <ui-icon :component="Info" size="14" />
               </button>
             </template>
             <div class="length-help-text">{{ t('views.structure.lengthPresetTooltip') }}</div>
-          </n-tooltip>
+          </ui-tooltip>
         </div>
         <div class="preset-grid">
           <button
@@ -50,6 +51,7 @@
             :key="option.value"
             type="button"
             class="preset-chip"
+            :aria-pressed="lengthType === option.value"
             :class="{ 'is-active': lengthType === option.value }"
             @click="lengthType = option.value"
           >
@@ -62,26 +64,26 @@
       <div class="custom-setting-grid" v-if="lengthType === 'custom'">
         <label class="custom-setting-card">
           <span class="custom-setting-label">{{ t(`views.structure.mobile.${workspaceMode}.plannedGroupCount`) }}</span>
-          <n-input-number v-model:value="chapterCount" :min="1" :max="50" size="small" class="compact-number-input" />
+          <ui-input-number v-model:value="chapterCount" :min="1" :max="50" size="small" class="compact-number-input" />
         </label>
         <label class="custom-setting-card">
           <span class="custom-setting-label">{{ t(`views.structure.mobile.${workspaceMode}.unitsPerGroup`) }}</span>
-          <n-input-number v-model:value="sceneCount" :min="1" :max="30" size="small" class="compact-number-input" />
+          <ui-input-number v-model:value="sceneCount" :min="1" :max="30" size="small" class="compact-number-input" />
         </label>
       </div>
       
       <div class="m-action-bar">
-        <n-button type="primary" :loading="isLoading" :disabled="!context?.trim()" @click="handleGenerateOutlineClick">
-          <template #icon><n-icon :component="Sparkles" /></template>
+        <ui-button type="primary" :loading="isLoading" :disabled="!context?.trim() && !guidance?.trim()" @click="handleGenerateOutlineClick">
+          <template #icon><ui-icon :component="Sparkles" /></template>
           {{ t('views.structure.mobile.generateOutline') }}
-        </n-button>
+        </ui-button>
       </div>
     </div>
     
     <!-- 大纲列表 -->
     <div class="flow-section" v-if="outlineChapters.length > 0">
       <div class="section-header">
-        <n-icon :component="Files" size="18" />
+        <ui-icon :component="Files" size="18" />
         <span>{{ t(`views.structure.mobile.${workspaceMode}.groupOutline`) }}</span>
         <SparkTag type="info" size="small">{{ t(`views.structure.mobile.${workspaceMode}.groupCountLabel`, { count: outlineChapters.length }) }}</SparkTag>
         <!-- 自动写作入口见列表下方操作栏 -->
@@ -106,32 +108,25 @@
         </div>
       </div>
       <div class="m-action-bar">
-        <n-button type="primary" secondary @click="openAutoWrite">
-          <template #icon><n-icon :component="ArrowRight" /></template>
+        <ui-button type="primary" secondary @click="openAutoWrite">
+          <template #icon><ui-icon :component="ArrowRight" /></template>
           {{ t(structureKey('startAutoWrite')) }}
-        </n-button>
+        </ui-button>
       </div>
       
     </div>
     
 
-    <MobileEmptyState
-      v-else
-      :icon="Files"
-      :title="t('views.structure.mobile.noOutline')"
-      :hint="t('views.structure.mobile.emptyHint')"
-    />
-    
     <!-- 历史入口 -->
     <div class="history-hint" @click="showHistory = true">
-      <n-icon :component="Clock" size="16" />
+      <ui-icon :component="Clock" size="16" />
       <span>{{ t('views.structure.mobile.history') }}</span>
-      <n-icon :component="ChevronRight" size="16" />
+      <ui-icon :component="ChevronRight" size="16" />
     </div>
     
     <!-- 完整列表抽屉 -->
-    <n-drawer v-model:show="showFullList" placement="bottom" height="85%">
-      <n-drawer-content :title="t(`views.structure.mobile.${workspaceMode}.allGroups`)" closable>
+    <ui-drawer v-model:show="showFullList" placement="bottom" height="85%">
+      <ui-drawer-content :title="t(`views.structure.mobile.${workspaceMode}.allGroups`)" closable>
         <div class="full-chapter-list">
           <div 
             v-for="(chapter, idx) in outlineChapters" 
@@ -150,12 +145,12 @@
             />
           </div>
         </div>
-      </n-drawer-content>
-    </n-drawer>
+      </ui-drawer-content>
+    </ui-drawer>
     
     <!-- 历史抽屉 -->
-    <n-drawer v-model:show="showHistory" placement="bottom" height="70%">
-      <n-drawer-content :title="t('views.structure.mobile.history')" closable>
+    <ui-drawer v-model:show="showHistory" placement="bottom" height="70%">
+      <ui-drawer-content :title="t('views.structure.mobile.history')" closable>
         <HistoryPanel 
           ref="outlineHistoryRef"
           type="outline" 
@@ -163,19 +158,19 @@
           @select="handleOutlineHistorySelect"
           @restore="handleOutlineRestore"
         />
-      </n-drawer-content>
-    </n-drawer>
+      </ui-drawer-content>
+    </ui-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { NButton, NIcon, NInputNumber, NDrawer, NDrawerContent, NTooltip } from 'naive-ui';
+import { UiButton, UiIcon, UiInputNumber, UiDrawer, UiDrawerContent, UiTooltip } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import SparkTag from '../../components/share/SparkTag.vue';
 import GlobalLoading from '../../components/share/GlobalLoading.vue';
 import MobileTextArea from '../../components/editors/mobile/MobileTextArea.vue';
-import MobileEmptyState from '../../components/layouts/mobile/MobileEmptyState.vue';
+import FolioHeading from '@/components/share/FolioHeading.vue';
 import { ArrowRight, ChevronRight, Clock, Files, Info, List, Sparkles } from '@lucide/vue';
 import HistoryPanel from '../../components/dlg-editor/HistoryPanel.vue';
 import { useStructureLogic } from '../../composables/useStructureLogic';
@@ -281,10 +276,8 @@ function openAutoWrite() {
 
 .control-section {
   gap: 10px;
-  padding: 10px 12px 12px;
-  background: var(--spark-panel-bg);
-  border: 1px solid var(--spark-border);
-  border-radius: 10px;
+  padding-block: 12px;
+  border-top: 1px solid var(--rule);
 }
 
 .length-preset-group {
@@ -316,7 +309,7 @@ function openAutoWrite() {
 
 .preset-chip.is-active {
   border-color: color-mix(in srgb, var(--spark-primary), transparent 20%);
-  background: color-mix(in srgb, var(--spark-primary), white 88%);
+  background: var(--action-paper);
   color: var(--spark-primary);
   box-shadow: none;
 }
@@ -512,13 +505,13 @@ function openAutoWrite() {
   height: 15vh;
 }
 
-:deep(.n-input-wrapper),
-:deep(.n-input__state-border),
-:deep(.n-input__border) {
+:deep(.ui-input-wrapper),
+:deep(.ui-input__state-border),
+:deep(.ui-input__border) {
   height: 100% !important;
 }
 
-:deep(.n-input__textarea-el) {
+:deep(.ui-input__textarea-el) {
   height: 100% !important;
   overflow-y: auto !important;
 }

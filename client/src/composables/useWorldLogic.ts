@@ -1,6 +1,6 @@
 
 import { ref, watch, onBeforeUnmount, onMounted, h, nextTick, computed } from 'vue';
-import { useMessage, useDialog, NButton, NSpace } from 'naive-ui';
+import { useMessage, useDialog, UiButton, UiSpace } from '@/components/controls';
 import { useProjectStore } from '../components/stores/projectStore';
 import { useViewStore } from '../components/stores/viewStore';
 import { igniteMuse, fetchWithAuth, createInspiration, updateInspiration, getInspirations, bindInspiration, fetchSynopsis, fetchBeatSheet } from '../services/api';
@@ -497,15 +497,15 @@ export function useWorldLogic() {
             title: i18n.global.t('views.world.worldOverwriteTitle'),
             content: i18n.global.t('views.world.worldOverwriteContent'),
             action: () => h(
-                NSpace,
+                UiSpace,
                 { justify: 'end' },
                 {
                     default: () => [
-                        h(NButton, {
+                        h(UiButton, {
                             size: 'small',
                             onClick: () => dialogReactive?.destroy()
                         }, { default: () => i18n.global.t('common.cancel') }),
-                        h(NButton, {
+                        h(UiButton, {
                             size: 'small',
                             class: 'btn-harmonious',
                             onClick: async () => {
@@ -516,7 +516,7 @@ export function useWorldLogic() {
                                 await startGenerateFromMuse();
                             }
                         }, { default: () => i18n.global.t('views.world.createProjectAndGenerate') }),
-                        h(NButton, {
+                        h(UiButton, {
                             size: 'small',
                             type: 'primary',
                             onClick: async () => {

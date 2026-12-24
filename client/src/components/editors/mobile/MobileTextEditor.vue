@@ -1,13 +1,13 @@
 <template>
   <!-- 使用 height="auto" 让抽屉高度完全跟随内容（textarea）高度自适应 -->
-  <n-drawer
+  <ui-drawer
     v-model:show="isVisible"
     placement="bottom"
     height="auto"
     class="mobile-text-editor-drawer"
     @after-enter="focusEditor"
   >
-    <n-drawer-content
+    <ui-drawer-content
       closable
       :body-style="{
         padding: 0,
@@ -19,7 +19,7 @@
       <template #header>
         <div class="editor-header">
           <span class="editor-title">{{ title }}</span>
-          <span class="editor-word-count">{{ wordCount }}字</span>
+          <span class="editor-word-count">{{ $t('components.chatMessageList.charCount', { count: wordCount }) }}</span>
         </div>
       </template>
       <textarea
@@ -29,13 +29,13 @@
         :placeholder="placeholder"
         @input="adjustHeight"
       />
-    </n-drawer-content>
-  </n-drawer>
+    </ui-drawer-content>
+  </ui-drawer>
 </template>
 
 <script setup lang="ts">
 import { ref, watch, nextTick, computed } from 'vue';
-import { NDrawer, NDrawerContent } from 'naive-ui';
+import { UiDrawer, UiDrawerContent } from '@/components/controls';
 
 const props = defineProps({
   show: { type: Boolean, default: false },
@@ -108,17 +108,17 @@ defineExpose({
 <!-- 非 scoped 全局样式块，只覆盖本组件的抽屉内层 -->
 <style>
 /* 强制限制 auto 模式的抽屉突破屏幕 */
-.mobile-text-editor-drawer.n-drawer {
+.mobile-text-editor-drawer.ui-drawer {
   max-height: 90dvh !important;
 }
 
-.mobile-text-editor-drawer .n-drawer-body-content-wrapper {
+.mobile-text-editor-drawer .ui-drawer-body-content-wrapper {
   padding: 0 !important;
   display: flex !important;
   flex-direction: column !important;
 }
 
-.mobile-text-editor-drawer .n-drawer-body {
+.mobile-text-editor-drawer .ui-drawer-body {
   flex: 1 !important;
   display: flex !important;
   flex-direction: column !important;

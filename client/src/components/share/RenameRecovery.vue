@@ -1,26 +1,26 @@
 <template>
-  <n-modal :show="!!pending" :mask-closable="false" :close-on-esc="false">
-    <n-card v-if="pending" class="recovery" role="dialog" aria-modal="true"
+  <ui-modal :show="!!pending" :mask-closable="false" :close-on-esc="false">
+    <ui-card v-if="pending" class="recovery" role="dialog" aria-modal="true"
       :title="t('renameRecovery.title') + ' · ' + pending.project">
       <p v-if="pending.receipt">{{ t('renameRecovery.detail', { count: pending.receipt.count }) }}</p>
       <p v-if="failed || !pending.receipt" role="alert">{{ t('renameRecovery.failed') }}</p>
       <template #footer>
-        <n-space justify="end">
-          <n-button :disabled="busy" @click="files.recovery = null">{{ t('manuscript.close') }}</n-button>
-          <n-button :disabled="busy" @click="check(false)">{{ t('reviewDesk.refresh') }}</n-button>
-          <n-button v-if="pending.receipt" type="primary" :loading="busy" @click="check(true)">
+        <ui-space justify="end">
+          <ui-button :disabled="busy" @click="files.recovery = null">{{ t('manuscript.close') }}</ui-button>
+          <ui-button :disabled="busy" @click="check(false)">{{ t('reviewDesk.refresh') }}</ui-button>
+          <ui-button v-if="pending.receipt" type="primary" :loading="busy" @click="check(true)">
             {{ t('renameRecovery.recover') }}
-          </n-button>
-        </n-space>
+          </ui-button>
+        </ui-space>
       </template>
-    </n-card>
-  </n-modal>
+    </ui-card>
+  </ui-modal>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NCard, NModal, NSpace } from 'naive-ui';
+import { UiButton, UiCard, UiModal, UiSpace } from '@/components/controls';
 import { useProjectStore } from '../stores/projectStore';
 import { useFileStore } from '../stores/fileStore';
 import { getUserId } from '@/services/apiClient';

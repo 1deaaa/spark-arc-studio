@@ -1,16 +1,20 @@
 <template>
   <div class="story-blueprint">
-    <div class="blueprint-toolbar">
-       <n-button v-if="viewMode === 'scenes'" @click="showFileView" secondary>返回全局</n-button>
+    <div v-if="viewMode === 'scenes'" class="blueprint-toolbar">
+       <ui-button @click="showFileView" secondary>返回全局</ui-button>
        <span v-if="viewMode === 'scenes' && currentFileId" class="current-file-name">
          当前文件: {{ currentFileId }}
        </span>
        <div class="toolbar-right-group">
          <RouteReplay v-if="viewMode === 'scenes' && currentFileId === sceneStore.currentFilePath" @focus="focusReplay" />
-         <n-button v-if="viewMode === 'scenes'" @click="addSceneNode" type="primary" strong>添加场景</n-button>
+         <ui-button @click="addSceneNode" type="primary" strong>添加场景</ui-button>
        </div>
     </div>
-    <div class="blueprint-canvas" ref="canvasRef" @click="onCanvasClick" @contextmenu.prevent="onCanvasContextMenu">
+    <div class="blueprint-canvas" :class="{ fresh: noFiles }" ref="canvasRef" @click="onCanvasClick" @contextmenu.prevent="onCanvasContextMenu">
+      <section v-if="noFiles" class="blank-blueprint" @click.stop @contextmenu.stop>
+        <FolioHeading scene="blueprint" :title="t('paper.blueprintTitle')" :hint="t('paper.blueprintHint')" />
+        <ui-button type="primary" @click="viewStore.setView('production')">{{ t('activityBar.production') }} <ArrowRight /></ui-button>
+      </section>
       <svg class="connections-layer" ref="svgRef">
         <defs>
           <marker id="arrowhead" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -57,7 +61,7 @@
         @mousedown="startDrag($event, node)"
         @contextmenu.stop.prevent="onNodeContextMenu($event, node)"
       >
-        <n-tooltip trigger="hover">
+        <ui-tooltip trigger="hover">
           <template #trigger>
             <span
               class="port port-in"
@@ -66,8 +70,8 @@
             ></span>
           </template>
           {{ t('components.agentFlowBlueprint.portInput') }}
-        </n-tooltip>
-        <n-tooltip trigger="hover">
+        </ui-tooltip>
+        <ui-tooltip trigger="hover">
           <template #trigger>
             <span
               class="port port-out"
@@ -76,7 +80,7 @@
             ></span>
           </template>
           {{ t('components.agentFlowBlueprint.portOutput') }}
-        </n-tooltip>
+        </ui-tooltip>
         <div class="node-header">
           <span class="node-title">{{ node.name }}</span>
         </div>
@@ -95,7 +99,7 @@
       <!-- Context Menu is now handled by n-dropdown -->
     </div>
     <SceneRename v-if="viewMode === 'scenes'" ref="rename" headless @changed="onRenamed" />
-    <n-dropdown
+    <ui-dropdown
       placement="bottom-start"
       trigger="manual"
       :x="contextMenu.x"
@@ -109,11 +113,14 @@
 </template>
 
 <script setup lang="ts">
+import FolioHeading from '@/components/share/FolioHeading.vue';
+import { useViewStore } from '@/components/stores/viewStore';
+import { ArrowRight } from '@lucide/vue';
 import RouteReplay from './RouteReplay.vue';
 import SceneRename from './SceneRename.vue';
 import { ref, onMounted, onBeforeUnmount, watch, h, onActivated, computed, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NDropdown, NIcon, NTooltip, type DropdownOption } from 'naive-ui';
+import { UiButton, UiDropdown, UiIcon, UiTooltip, type DropdownOption } from '@/components/controls';
 import { Pencil, Plus, Sparkles, Trash2 } from '@lucide/vue';
 import { useRoute } from 'vue-router';
 import { useSceneStore } from '../stores/sceneStore';
@@ -178,6 +185,7 @@ type ConnectState = {
   sourceType: 'out' | 'in';
 };
 
+const viewStore = useViewStore();
 const sceneStore = useSceneStore();
 const fileStore = useFileStore();
 const { t } = useI18n();
@@ -206,6 +214,8 @@ const currentFileId = ref<string | null>(null);
 
 // 节点数据
 const nodes = ref<BlueprintCanvasNode[]>([]);
+const ready = ref(false);
+const noFiles = computed(() => ready.value && viewMode.value === 'files' && nodes.value.length === 0);
 const connections = ref<BlueprintCanvasConnection[]>([]);
 const selectedNode = ref<string | null>(null);
 const selectedConnection = ref<BlueprintCanvasConnection | null>(null);
@@ -244,7 +254,7 @@ const contextMenu = ref<ContextMenuState>({
 });
 
 function renderIcon(icon: unknown) {
-  return () => h(NIcon, null, { default: () => h(icon as never) });
+  return () => h(UiIcon, null, { default: () => h(icon as never) });
 }
 
 function onCanvasContextMenu(e: MouseEvent) {
@@ -531,6 +541,7 @@ function showFileView() {
 onMounted(async () => {
   await blueprintStore.loadBlueprint(props.projectId);
   await initializeNodes();
+  ready.value = true;
   window.addEventListener('keydown', handleKeyDown);
 });
 
@@ -784,6 +795,8 @@ function onConnectionDblClick(conn: BlueprintCanvasConnection | null) {
   text-align: center;
 }
 
+.blueprint-canvas.fresh { background-image:none; }
+.blank-blueprint { width:min(90%,800px); margin:clamp(20px,10vh,110px) auto; animation:paper-in .3s var(--ease-paper); }
 .blueprint-canvas {
   position: relative;
   width: 100%;
@@ -872,8 +885,9 @@ function onConnectionDblClick(conn: BlueprintCanvasConnection | null) {
 
 .node-header {
   padding: 8px 12px;
-  background-color: var(--node-dialogue);
-  color: var(--spark-text-inverse);
+  background: linear-gradient(115deg, var(--wash), var(--paper));
+  color: var(--ink);
+  border-bottom: 1px solid var(--rule);
   border-top-left-radius: 4px;
   border-top-right-radius: 4px;
   font-weight: bold;

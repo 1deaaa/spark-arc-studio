@@ -11,35 +11,26 @@
   pointer-events: none;
 }
 
-/* Animations - 只针对 opacity 和 scale，不包括 transform（避免 fitOffset 导致抖动） */
 .chat-float-btn-enter-active,
-.chat-float-btn-leave-active {
-  transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
+.chat-float-btn-leave-active,
 .chat-float-panel-enter-active,
 .chat-float-panel-leave-active {
-  /* 添加 transform 过渡，避免面板 scale 瞬变导致左边界跳动 */
-  transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: opacity .2s ease, transform .36s var(--ease-paper);
 }
-
-.chat-float-btn-enter-from,
-.chat-float-btn-leave-to {
+.chat-float-panel-leave-active, .chat-float-btn-leave-active { transition-duration: .18s; }
+.chat-float-btn-enter-from, .chat-float-btn-leave-to {
   opacity: 0;
-  transform: scale(0.5);
+  transform: scale(.58) rotate(-12deg);
 }
-
-.chat-float-panel-enter-from,
-.chat-float-panel-leave-to {
+.chat-float-panel-enter-from, .chat-float-panel-leave-to {
   opacity: 0;
-  transform: scale(0.8);
+  transform: scale(.82,.7);
 }
 
 .chat-float-panel {
   grid-area: 1 / 1;
   pointer-events: auto;
-  transform-origin: top right;
-  /* 改为从顶部向下展开 */
+  padding: 4px;
   position: relative;
   /* 用于定位调整尺寸手柄 */
 
@@ -47,10 +38,10 @@
   max-width: calc(100vw - 32px);
   display: flex;
   flex-direction: column;
-  background-color: var(--spark-panel-bg);
-  border-color: var(--spark-border);
-  border-radius: var(--spark-radius);
-  box-shadow: var(--spark-shadow);
+  background: linear-gradient(145deg, var(--soft), var(--paper) 42%);
+  border: 1px solid var(--rule);
+  border-radius: 15px;
+  box-shadow: 0 14px 55px color-mix(in oklab,var(--ink) 14%, transparent);
   overflow: visible;
   /* 允许手柄可见 */
   /* 防止布局抖动 */
@@ -60,11 +51,11 @@
 .chat-float-launch-wrap {
   grid-area: 1 / 1;
   pointer-events: auto;
-  transform-origin: bottom right;
+  transform-origin: center;
 }
 
-/* 关键：让 Naive UI Card 的内部容器也变成 flex 布局 */
-:deep(.n-card-content) {
+/* 保留面板内部消息列表的独立滚动。 */
+:deep(.ui-card-content) {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -77,104 +68,19 @@
 }
 
 .chat-float-launch {
-  grid-area: 1 / 1;
-  pointer-events: auto;
-  transform-origin: bottom right;
-
-  touch-action: pan-y;
-
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  border: 1px solid var(--spark-border);
-  background: var(--spark-panel-bg);
-  color: var(--spark-primary);
-  box-shadow: var(--spark-shadow-lg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  outline: none;
-  position: relative;
-  overflow: hidden;
+  display:grid;
+  place-items:center;
+  width:var(--launch-size);
+  height:var(--launch-size);
+  padding:0;
+  border-radius:50%;
+  color:var(--spark-primary);
+  touch-action:pan-y;
+  transition:transform .42s var(--ease-paper);
 }
-
-.chat-float-root.is-dragging .chat-float-launch {
-  touch-action: none;
-}
-
-.chat-float-launch:hover {
-  border-color: var(--spark-primary);
-  /* 保持背景颜色不变，覆盖全局 button:not(.n-button):hover 样式 */
-  background: var(--spark-panel-bg);
-  /* 恢复外部发光效果 */
-  box-shadow: 0 0 24px -2px color-mix(in srgb, var(--spark-primary), transparent 40%), var(--spark-shadow-lg);
-  transform: translateY(-2px);
-}
-
-.chat-float-launch:active {
-  transform: translateY(0) scale(0.95);
-}
-
-.chat-float-icon {
-  width: 32px;
-  height: 32px;
-  z-index: 2;
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.chat-float-launch:hover .chat-float-icon {
-  transform: scale(1.1) rotate(5deg);
-}
-
-.chat-float-icon svg {
-  width: 100%;
-  height: 100%;
-}
-
-/* Sparkle Animation */
-.spark-main {
-  transform-origin: center;
-  transition: transform 0.4s ease;
-}
-
-.spark-sub-1 {
-  transform-origin: center;
-  opacity: 0.6;
-  transition: transform 0.5s ease 0.1s;
-}
-
-.spark-sub-2 {
-  transform-origin: center;
-  opacity: 0.4;
-  transition: transform 0.6s ease 0.2s;
-}
-
-.chat-float-launch:hover .spark-main {
-  transform: scale(1.1);
-}
-
-.chat-float-launch:hover .spark-sub-1 {
-  transform: translate(2px, -2px) scale(1.2);
-}
-
-.chat-float-launch:hover .spark-sub-2 {
-  transform: translate(-2px, 2px) scale(0.8);
-}
-
-.chat-float-glow {
-  position: absolute;
-  inset: 0;
-  /* 增强内部光晕：从 10% 不透明度提升到 30% */
-  background: radial-gradient(circle at center, color-mix(in srgb, var(--spark-primary), transparent 70%) 0%, transparent 70%);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  z-index: 1;
-}
-
-.chat-float-launch:hover .chat-float-glow {
-  opacity: 1;
-}
+.chat-float-launch:hover, .chat-float-launch:focus-visible { transform:translateY(-3px) scale(1.06); }
+.chat-float-launch:active, .is-long-pressing .chat-float-launch { transform:scale(.91); }
+.is-dragging .chat-float-launch { transform:scale(1.1) rotate(-7deg); touch-action:none; }
 
 /* Header Icon */
 .chat-header-icon {
@@ -192,75 +98,6 @@
 .chat-float-root.is-dragging .chat-float-launch,
 .chat-float-root.is-dragging .chat-float-panel {
   cursor: grabbing;
-}
-
-/* 长按时的视觉反馈动画 */
-.chat-float-root.is-long-pressing .chat-float-launch {
-  transform: scale(0.92);
-  border-color: var(--spark-primary);
-  box-shadow: 0 0 0 4px rgba(var(--spark-primary-rgb), 0.2), var(--spark-shadow-lg);
-}
-
-.chat-float-root.is-long-pressing .chat-float-glow {
-  opacity: 1;
-  animation: long-press-pulse 0.3s ease-out;
-}
-
-.chat-float-root.is-long-pressing .chat-float-icon svg {
-  animation: long-press-spin 0.4s ease-out;
-}
-
-@keyframes long-press-pulse {
-  0% {
-    transform: scale(0.8);
-    opacity: 0;
-  }
-
-  50% {
-    opacity: 1;
-  }
-
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-@keyframes long-press-spin {
-  0% {
-    transform: rotate(0deg) scale(1);
-  }
-
-  50% {
-    transform: rotate(10deg) scale(1.1);
-  }
-
-  100% {
-    transform: rotate(0deg) scale(1);
-  }
-}
-
-/* 拖动激活状态 */
-.chat-float-root.is-dragging .chat-float-launch {
-  transform: scale(1.05);
-  border-color: var(--spark-primary);
-  box-shadow: 0 0 24px -2px color-mix(in srgb, var(--spark-primary), transparent 30%), var(--spark-shadow-lg);
-}
-
-.chat-float-root.is-dragging .spark-main,
-.chat-float-root.is-dragging .spark-sub-1,
-.chat-float-root.is-dragging .spark-sub-2 {
-  animation: drag-sparkle 0.6s ease-in-out infinite alternate;
-}
-
-@keyframes drag-sparkle {
-  0% {
-    transform: scale(1) rotate(0deg);
-  }
-
-  100% {
-    transform: scale(1.15) rotate(5deg);
-  }
 }
 
 .chat-header {
@@ -483,14 +320,14 @@
 }
 
 /* 抽屉高度变化时由 CSS 在合成层平滑过渡，替代逐帧 JS 写高度（消除卡顿主因）。
-   naive-ui 把高度作为内联 style 写在 .n-drawer（即 .chat-mobile-drawer）本身，
+   @/components/controls 把高度作为内联 style 写在 .ui-drawer（即 .chat-mobile-drawer）本身，
    故过渡直接挂在该元素上；时长须与 DRAWER_HEIGHT_ANIM_MS 保持一致。 */
 .chat-mobile-drawer.chat-mobile-drawer--anim {
   transition: height 320ms cubic-bezier(0.22, 0.72, 0.16, 1);
   will-change: height;
 }
 
-.chat-mobile-drawer :deep(.n-drawer-content) {
+.chat-mobile-drawer :deep(.ui-drawer-content) {
   overflow: hidden;
 }
 
@@ -550,7 +387,7 @@
 }
 
 /* 移动端抽屉 footer 区域样式 */
-:deep(.n-drawer-footer) {
+:deep(.ui-drawer-footer) {
   padding: 12px 16px !important;
 }
 

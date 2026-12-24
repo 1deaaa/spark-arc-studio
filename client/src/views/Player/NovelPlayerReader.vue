@@ -30,17 +30,17 @@
             <h1 class="topbar-title">{{ meta.title || t('views.player.novelReader.untitledNovel') }}</h1>
           </div>
           <div class="topbar-center" v-if="readingMode === 'page'">
-            <button class="topbar-icon-btn" :disabled="currentPage === 0 && activeChapterIndex === 0" @click.stop="goPrevPage"><n-icon :component="ChevronLeft" :size="18" /></button>
+            <button class="topbar-icon-btn" :disabled="currentPage === 0 && activeChapterIndex === 0" @click.stop="goPrevPage"><ui-icon :component="ChevronLeft" :size="18" /></button>
             <span class="topbar-page-info">{{ currentPage + 1 }} / {{ totalPages }}</span>
-            <button class="topbar-icon-btn" :disabled="currentPage >= totalPages - 1 && activeChapterIndex >= chapters.length - 1" @click.stop="goNextPage"><n-icon :component="ChevronRight" :size="18" /></button>
+            <button class="topbar-icon-btn" :disabled="currentPage >= totalPages - 1 && activeChapterIndex >= chapters.length - 1" @click.stop="goNextPage"><ui-icon :component="ChevronRight" :size="18" /></button>
           </div>
           <div class="topbar-right">
-            <n-tooltip trigger="hover">
+            <ui-tooltip trigger="hover">
               <template #trigger>
-                <button class="topbar-icon-btn" @click.stop="showSettings = !showSettings"><n-icon :component="Settings" :size="18" /></button>
+                <button class="topbar-icon-btn" @click.stop="showSettings = !showSettings"><ui-icon :component="Settings" :size="18" /></button>
               </template>
               {{ t('views.player.novelReader.readingSettings') }}
-            </n-tooltip>
+            </ui-tooltip>
           </div>
         </div>
       </header>
@@ -50,7 +50,7 @@
         <aside v-if="showSettings" class="settings-drawer" @click.stop>
           <div class="drawer-header">
             <span class="drawer-title">{{ t('views.player.novelReader.readingSettings') }}</span>
-            <button class="topbar-icon-btn" @click="showSettings = false"><n-icon :component="X" :size="18" /></button>
+            <button class="topbar-icon-btn" @click="showSettings = false"><ui-icon :component="X" :size="18" /></button>
           </div>
 
           <div class="drawer-body">
@@ -127,7 +127,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import ZhOnlyTag from '@/components/player/shared/ZhOnlyTag.vue';
 import BookNavButton from '@/components/player/shared/BookNavButton.vue';
-import { NIcon, NTooltip } from 'naive-ui';
+import { UiIcon, UiTooltip } from '@/components/controls';
 import { ChevronLeft, ChevronRight, Settings, X } from '@lucide/vue';
 import type { NavItem } from '@/components/player/shared/SceneNavPanel.vue';
 import { addVisitedIndex, filterItemsByVisited, normalizeVisitedIndexes } from '@/utils/playerProgress';
@@ -1058,9 +1058,8 @@ onBeforeUnmount(() => {
 }
 
 .action-btn:hover {
-  background: var(--accent-color);
-  color: var(--bg-color);
-  box-shadow: 0 0 15px var(--accent-glow);
+  background: var(--accent-glow);
+  color: var(--text-color);
 }
 
 /* ====== 沉浸式阅读屏幕 ====== */

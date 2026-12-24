@@ -3,8 +3,8 @@ import { mount } from '@vue/test-utils';
 import ChatPanel from '@/components/chat/ChatPanel.vue';
 import { i18n } from '@/i18n';
 
-vi.mock('naive-ui', async () => {
-  const actual = await vi.importActual<typeof import('naive-ui')>('naive-ui');
+vi.mock('@/components/controls', async () => {
+  const actual = await vi.importActual<typeof import('@/components/controls')>('@/components/controls');
   return {
     ...actual,
     useMessage: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }),
@@ -46,11 +46,11 @@ describe('ChatPanel 长历史组件集成', () => {
           AgentRadialPicker: true,
           ChatProgressBoardPopover: true,
           GlobalLoading: true,
-          NButton: true,
-          NInput: true,
-          NPopconfirm: true,
-          NTooltip: true,
-          NPopover: true,
+          UiButton: true,
+          UiInput: true,
+          UiPopconfirm: true,
+          UiTooltip: true,
+          UiPopover: true,
           SparkAlert: true,
           SparkLoaderAnimation: true,
           ContextCompactionSegment: true,
@@ -81,11 +81,11 @@ describe('ChatPanel 长历史组件集成', () => {
           AgentRadialPicker: true,
           ChatProgressBoardPopover: true,
           GlobalLoading: true,
-          NButton: true,
-          NInput: true,
-          NPopconfirm: true,
-          NTooltip: true,
-          NPopover: true,
+          UiButton: true,
+          UiInput: true,
+          UiPopconfirm: true,
+          UiTooltip: true,
+          UiPopover: true,
           SparkAlert: true,
           SparkLoaderAnimation: true,
           ContextCompactionSegment: true,

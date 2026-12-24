@@ -1,7 +1,7 @@
 import { defineComponent } from 'vue';
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { NDropdown } from 'naive-ui';
+import { UiDropdown } from '@/components/controls';
 
 const mocks = vi.hoisted(() => ({
   createFile: vi.fn(),
@@ -87,7 +87,7 @@ vi.mock('@/services/api', () => ({
 import HeaderToolbar from '../HeaderToolbar.vue';
 
 const ButtonStub = defineComponent({
-  name: 'NButton',
+  name: 'UiButton',
   emits: ['click'],
   template: '<button type="button" @click="$emit(\'click\')"><slot name="icon" /><slot /></button>',
 });
@@ -96,10 +96,10 @@ function mountToolbar() {
   return mount(HeaderToolbar, {
     global: {
       stubs: {
-        NButton: ButtonStub,
-        NTooltip: { template: '<div><slot name="trigger" /><slot /></div>' },
-        NIcon: { template: '<i><slot /></i>' },
-        NText: { template: '<span><slot /></span>' },
+        UiButton: ButtonStub,
+        UiTooltip: { template: '<div><slot name="trigger" /><slot /></div>' },
+        UiIcon: { template: '<i><slot /></i>' },
+        UiText: { template: '<span><slot /></span>' },
         ProjectSelector: true,
         AppBrand: true,
         WindowControls: true,
@@ -131,7 +131,7 @@ describe('HeaderToolbar 文件入口', () => {
 
   it('文件菜单同时承载故事文件与项目导入导出操作', () => {
     const wrapper = mountToolbar();
-    const fileDropdown = wrapper.findAllComponents(NDropdown).find((item) => (
+    const fileDropdown = wrapper.findAllComponents(UiDropdown).find((item) => (
       (item.props('options') as Array<{ key?: string }>).some((option) => option.key === 'export_arc')
     ));
 

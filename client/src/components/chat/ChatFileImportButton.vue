@@ -9,7 +9,7 @@
       @change="handleFileChange"
     />
     <!-- 已附加文件：点击按钮弹出附件管理面板（多附件场景下展示列表 + chunk size 设置）-->
-    <n-popover
+    <ui-popover
       v-if="hasAttachment && !importing"
       v-model:show="popoverShow"
       trigger="click"
@@ -18,7 +18,7 @@
       :show-arrow="false"
     >
       <template #trigger>
-        <n-button
+        <ui-button
           quaternary
           circle
           size="small"
@@ -26,10 +26,10 @@
           :title="attachmentBadgeTitle"
         >
           <template #icon>
-            <n-icon :size="16"><FileText /></n-icon>
+            <ui-icon :size="16"><FileText /></ui-icon>
           </template>
           <span v-if="attachmentCount > 1" class="chat-file-import-button__badge">{{ attachmentCount }}</span>
-        </n-button>
+        </ui-button>
       </template>
       <div class="chat-attachment-popover">
         <div class="chat-attachment-popover__title">{{ panelTitle }}</div>
@@ -45,7 +45,7 @@
               <div class="chat-attachment-item__name" :title="item.filename">{{ item.filename }}</div>
               <div class="chat-attachment-item__desc">{{ attachmentDescriptions[idx] }}</div>
             </div>
-            <n-button
+            <ui-button
               size="tiny"
               quaternary
               circle
@@ -53,16 +53,16 @@
               @click="onRemoveAttachmentClick(item.attachmentId)"
             >
               <template #icon>
-                <n-icon :size="14"><X /></n-icon>
+                <ui-icon :size="14"><X /></ui-icon>
               </template>
-            </n-button>
+            </ui-button>
           </li>
         </ul>
 
         <div class="chat-attachment-popover__actions">
-          <n-button size="small" @click="onAddMoreClick">
+          <ui-button size="small" @click="onAddMoreClick">
             {{ t('components.chatPanel.addMoreAttachment') }}
-          </n-button>
+          </ui-button>
         </div>
 
         <!-- 项目级滑动窗口（chunk size）设置 -->
@@ -74,7 +74,7 @@
           {{ chunkTokensHintText }}
         </div>
         <div class="chat-attachment-popover__chunk-row">
-          <n-input-number
+          <ui-input-number
             v-model:value="chunkTokensDraft"
             :min="chunkTokensSetting.min"
             :max="chunkTokensSetting.max"
@@ -83,7 +83,7 @@
             :disabled="chunkTokensSettingLoading || chunkTokensSettingSaving"
             class="chat-attachment-popover__chunk-input"
           />
-          <n-button
+          <ui-button
             size="small"
             type="primary"
             :loading="chunkTokensSettingSaving"
@@ -91,15 +91,15 @@
             @click="onSaveChunkTokens"
           >
             {{ t('components.chatPanel.chunkTokensSaveButton') }}
-          </n-button>
+          </ui-button>
         </div>
       </div>
-    </n-popover>
+    </ui-popover>
 
     <!-- 无附件 / 正在导入：保持原 paperclip 按钮 + tooltip -->
-    <n-tooltip v-else trigger="hover">
+    <ui-tooltip v-else trigger="hover">
       <template #trigger>
-        <n-button
+        <ui-button
           quaternary
           circle
           size="small"
@@ -108,19 +108,19 @@
           @click="onClickButton"
         >
           <template #icon>
-            <n-icon :size="16"><Paperclip /></n-icon>
+            <ui-icon :size="16"><Paperclip /></ui-icon>
           </template>
-        </n-button>
+        </ui-button>
       </template>
       {{ importing ? t('components.chatPanel.cancelImport') : t('components.chatPanel.attachFile') }}
-    </n-tooltip>
+    </ui-tooltip>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NIcon, NInputNumber, NPopover, NTooltip } from 'naive-ui';
+import { UiButton, UiIcon, UiInputNumber, UiPopover, UiTooltip } from '@/components/controls';
 import { FileText, Paperclip, X } from '@lucide/vue';
 import { useChatFileImport } from '@/composables/useChatFileImport';
 

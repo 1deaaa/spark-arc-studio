@@ -53,11 +53,11 @@ function mountPanel() {
         ChatMessageList: ChatMessageListStub,
         ChatTokenUsagePanel: ChatTokenUsagePanelStub,
         GlobalLoading: true,
-        NButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
-        NInput: defineComponent({ template: '<textarea />' }),
-        NPopconfirm: defineComponent({ template: '<div><slot name="trigger" /><slot /></div>' }),
-        NPopover: defineComponent({ name: 'NPopover', template: '<div><slot name="trigger" /><slot /></div>' }),
-        NTooltip: defineComponent({ template: '<div><slot name="trigger" /><slot /></div>' }),
+        UiButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
+        UiInput: defineComponent({ template: '<textarea />' }),
+        UiPopconfirm: defineComponent({ template: '<div><slot name="trigger" /><slot /></div>' }),
+        UiPopover: defineComponent({ name: 'UiPopover', template: '<div><slot name="trigger" /><slot /></div>' }),
+        UiTooltip: defineComponent({ template: '<div><slot name="trigger" /><slot /></div>' }),
       },
     },
   });
@@ -76,7 +76,7 @@ describe('ChatPanel 移动端 Token 明细弹层', () => {
 
     expect(document.body.querySelector('.chat-token-usage-mobile-panel')).not.toBeNull();
     expect(document.body.querySelector('.token-usage-panel-probe')).not.toBeNull();
-    expect(wrapper.findComponent({ name: 'NPopover' }).exists()).toBe(false);
+    expect(wrapper.findComponent({ name: 'UiPopover' }).exists()).toBe(false);
 
     await wrapper.get('.chat-token-chip').trigger('click');
     await nextTick();

@@ -1,12 +1,12 @@
 <template>
   <div class="scene-list-wrapper">
     <div class="scene-actions">
-      <n-button block dashed size="small" @click="createNewScene" class="add-scene-btn">
+      <ui-button block dashed size="small" @click="createNewScene" class="add-scene-btn">
         <template #icon>
-          <n-icon :component="Plus" />
+          <ui-icon :component="Plus" />
         </template>
         新建场景
-      </n-button>
+      </ui-button>
     </div>
     <div id="scene-list" class="scene-list">
       <Draggable
@@ -22,12 +22,12 @@
           :class="{ selected: scene === sceneStore.currentScene }"
           @click="onSelectScene(scene)"
         >
-          <n-tooltip trigger="hover">
+          <ui-tooltip trigger="hover">
             <template #trigger>
               <span class="drag-handle">≡</span>
             </template>
             {{ t('components.aiManager.tooltips.dragSort') }}
-          </n-tooltip>
+          </ui-tooltip>
           <span class="scene-title">{{ scene.scene }}</span>
         </div>
       </template>
@@ -39,7 +39,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NIcon, NTooltip } from 'naive-ui';
+import { UiButton, UiIcon, UiTooltip } from '@/components/controls';
 import { Plus } from '@lucide/vue';
 import bus from '@/eventBus';
 import { useSceneStore, type SceneWithClientId } from '@/components/stores/sceneStore';

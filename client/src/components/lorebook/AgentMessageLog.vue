@@ -1,12 +1,12 @@
 <template>
-  <n-drawer 
+  <ui-drawer
     :show="!!selectedAgentId" 
     @update:show="handleClose"
     :width="400" 
     placement="right"
     class="agent-message-log-drawer"
   >
-    <n-drawer-content closable>
+    <ui-drawer-content closable>
       <template #header>
         <div class="drawer-header">
           <div class="agent-info">
@@ -14,7 +14,7 @@
             <span class="agent-label">消息日志</span>
           </div>
           <div class="beacon-toggle">
-            <n-switch 
+            <ui-switch
               :value="isBeaconOpen" 
               @update:value="toggleBeacon" 
               size="small"
@@ -22,14 +22,14 @@
             >
               <template #checked>信标开启</template>
               <template #unchecked>信标关闭</template>
-            </n-switch>
+            </ui-switch>
           </div>
         </div>
       </template>
 
       <div class="message-list" ref="listRef">
         <div v-if="messages.length === 0" class="empty-state">
-          <n-empty description="暂无消息记录" />
+          <ui-empty description="暂无消息记录" />
         </div>
         <div 
           v-for="(msg, index) in messages" 
@@ -39,9 +39,9 @@
         >
           <div class="message-meta">
             <span class="sender">{{ msg.sender }}</span>
-            <n-tag v-if="msg.intent" size="tiny" :bordered="false" type="info" class="intent-tag">
+            <ui-tag v-if="msg.intent" size="tiny" :bordered="false" type="info" class="intent-tag">
               {{ msg.intent }}
-            </n-tag>
+            </ui-tag>
             <span class="timestamp">{{ formatTime(msg.timestamp) }}</span>
           </div>
           <div class="message-content">
@@ -53,17 +53,17 @@
 
       <template #footer>
         <div class="drawer-footer">
-          <n-button size="small" quaternary @click="clearLogs">清空日志</n-button>
-          <n-button size="small" tertiary @click="handleClose">关闭</n-button>
+          <ui-button size="small" quaternary @click="clearLogs">清空日志</ui-button>
+          <ui-button size="small" tertiary @click="handleClose">关闭</ui-button>
         </div>
       </template>
-    </n-drawer-content>
-  </n-drawer>
+    </ui-drawer-content>
+  </ui-drawer>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch, nextTick } from 'vue';
-import { NDrawer, NDrawerContent, NSwitch, NEmpty, NTag, NButton } from 'naive-ui';
+import { UiDrawer, UiDrawerContent, UiSwitch, UiEmpty, UiTag, UiButton } from '@/components/controls';
 import { useAgentRuntimeStore } from '../stores/agentRuntimeStore';
 import type { AgentMessage, AgentSignalState } from '../stores/agentRuntimeStore';
 

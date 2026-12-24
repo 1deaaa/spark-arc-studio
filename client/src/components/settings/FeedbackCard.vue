@@ -1,32 +1,32 @@
 <template>
-  <n-card class="feedback-card" size="small">
+  <ui-card class="feedback-card" size="small">
     <template #header>
       <div class="card-header" @click="toggleFold">
-        <n-icon size="18" :component="MessagesSquare" style="color: var(--spark-primary)" />
+        <ui-icon size="18" :component="MessagesSquare" style="color: var(--spark-primary)" />
         <span class="title">{{ isAdmin ? t('components.feedbackCard.titleAdmin') : t('components.feedbackCard.title') }}</span>
         <div class="header-controls" @click.stop>
           <!-- 未读角标 -->
           <span v-if="unreadCount > 0" class="unread-badge">{{ unreadCount }}</span>
           <!-- 普通用户：提交反馈 -->
-          <n-tooltip v-if="!isAdmin" trigger="hover">
+          <ui-tooltip v-if="!isAdmin" trigger="hover">
             <template #trigger>
-              <n-button quaternary circle size="tiny" @click="openModal('submit')">
-                <template #icon><n-icon size="16" :component="Plus" /></template>
-              </n-button>
+              <ui-button quaternary circle size="tiny" @click="openModal('submit')">
+                <template #icon><ui-icon size="16" :component="Plus" /></template>
+              </ui-button>
             </template>
             {{ t('components.feedbackCard.submitFeedback') }}
-          </n-tooltip>
+          </ui-tooltip>
           <!-- 查看详情 -->
-          <n-tooltip trigger="hover">
+          <ui-tooltip trigger="hover">
             <template #trigger>
-              <n-button quaternary circle size="tiny" @click="openModal('view')">
-                <template #icon><n-icon size="16" :component="ExternalLink" /></template>
-              </n-button>
+              <ui-button quaternary circle size="tiny" @click="openModal('view')">
+                <template #icon><ui-icon size="16" :component="ExternalLink" /></template>
+              </ui-button>
             </template>
             {{ isAdmin ? t('components.feedbackCard.viewAll') : t('components.feedbackCard.viewDetails') }}
-          </n-tooltip>
+          </ui-tooltip>
           <!-- 折叠箭头 -->
-          <n-icon size="20" :component="ChevronDown" class="fold-icon" :class="{ folded: isFolded }" />
+          <ui-icon size="20" :component="ChevronDown" class="fold-icon" :class="{ folded: isFolded }" />
         </div>
       </div>
     </template>
@@ -56,13 +56,13 @@
       :initial-tab="modalInitialTab"
       @refresh="refreshData"
     />
-  </n-card>
+  </ui-card>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NCard, NIcon, NButton, NTooltip, useMessage } from 'naive-ui';
+import { UiCard, UiIcon, UiButton, UiTooltip, useMessage } from '@/components/controls';
 import SparkCollapseTransition from '../share/SparkCollapseTransition.vue';
 import SparkTag from '../share/SparkTag.vue';
 import { ChevronDown, ExternalLink, MessagesSquare, Plus } from '@lucide/vue';

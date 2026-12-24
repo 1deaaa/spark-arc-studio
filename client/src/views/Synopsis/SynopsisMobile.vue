@@ -3,7 +3,7 @@
     <!-- Logline 区 -->
     <div class="flow-section">
       <div class="section-header">
-        <n-icon :component="FileText" size="18" />
+        <ui-icon :component="FileText" size="18" />
         <span>{{ t('views.synopsis.common.logline') }}</span>
       </div>
       <MobileTextArea
@@ -18,7 +18,7 @@
     <!-- 生成引导 -->
     <div class="flow-section">
       <div class="section-header">
-        <n-icon :component="MessagesSquare" size="18" />
+        <ui-icon :component="MessagesSquare" size="18" />
         <span>{{ t('views.synopsis.common.guidance') }}</span>
       </div>
       <MobileTextArea
@@ -29,15 +29,15 @@
         :placeholder="t('views.synopsis.common.guidancePlaceholder')"
       />
       <div class="m-action-bar">
-        <n-button
+        <ui-button
           type="primary"
           :loading="isGenerating"
           :disabled="!synopsisData.logline?.trim()"
           @click="handleGenerateSynopsisClick"
         >
-          <template #icon><n-icon :component="Sparkles" /></template>
+          <template #icon><ui-icon :component="Sparkles" /></template>
           {{ t('views.synopsis.mobile.generateFullSynopsis') }}
-        </n-button>
+        </ui-button>
       </div>
     </div>
     
@@ -45,9 +45,9 @@
     <div class="flow-section content-section" v-if="synopsisData.synopsis_text || isGenerating">
       <GlobalLoading scope="synopsis" target="content" variant="card" />
         <div class="section-header">
-        <n-icon :component="BookOpen" size="18" />
+        <ui-icon :component="BookOpen" size="18" />
         <span>{{ t('views.synopsis.mobile.storySynopsis') }}</span>
-        <n-button class="header-clear" size="small" quaternary @click="synopsisData.synopsis_text = ''">{{ t('views.world.mobile.clear') }}</n-button>
+        <ui-button class="header-clear" size="small" quaternary @click="synopsisData.synopsis_text = ''">{{ t('views.world.mobile.clear') }}</ui-button>
       </div>
       <MobileTextArea
         v-model:value="synopsisData.synopsis_text"
@@ -57,10 +57,10 @@
         :autosize="{ minRows: 4, maxRows: 25 }"
       />
       <div class="m-action-bar">
-        <n-button type="primary" @click="goToStructureStep">
-          <template #icon><n-icon :component="ArrowRight" /></template>
+        <ui-button type="primary" @click="goToStructureStep">
+          <template #icon><ui-icon :component="ArrowRight" /></template>
           {{ t('views.structure.mobile.generateOutline') }}
-        </n-button>
+        </ui-button>
       </div>
     </div>
     
@@ -68,11 +68,11 @@
     <div class="flow-section beat-section">
       <GlobalLoading scope="synopsis" target="beats" variant="card" />
       <div class="section-header">
-        <n-icon :component="Activity" size="18" />
+        <ui-icon :component="Activity" size="18" />
         <span>{{ t('views.synopsis.common.beatSheet') }}</span>
       </div>
       <div class="m-action-bar">
-        <n-button
+        <ui-button
           type="primary"
           secondary
           :loading="isGeneratingBeats"
@@ -80,7 +80,7 @@
           @click="handleGenerateBeatsClick"
         >
           {{ t('views.synopsis.mobile.generateBeat') }}
-        </n-button>
+        </ui-button>
       </div>
       
       <!-- Mini 情绪曲线 -->
@@ -109,16 +109,16 @@
       
       <!-- 展开详情按钮 -->
       <div v-if="beatSheet.beats?.length > 0" class="m-action-bar">
-        <n-button secondary type="primary" @click="showBeatDetail = true">
+        <ui-button secondary type="primary" @click="showBeatDetail = true">
           {{ t('views.synopsis.mobile.viewDetailedBeat') }}
-        </n-button>
+        </ui-button>
       </div>
     </div>
     
     
     <!-- 节拍详情抽屉 -->
-    <n-drawer v-model:show="showBeatDetail" placement="bottom" height="85%">
-      <n-drawer-content :title="t('views.synopsis.mobile.editBeatSheet')" closable>
+    <ui-drawer v-model:show="showBeatDetail" placement="bottom" height="85%">
+      <ui-drawer-content :title="t('views.synopsis.mobile.editBeatSheet')" closable>
         <div class="beat-detail-list">
           <div 
             v-for="(beat, index) in beatSheet.beats" 
@@ -127,16 +127,16 @@
           >
             <div class="beat-header">
               <SparkTag type="info" size="small">#{{ Number(index) + 1 }}</SparkTag>
-              <n-input v-model:value="beat.beat_type" :placeholder="t('views.synopsis.desktop.beatType')" size="small" style="flex: 1" />
-              <n-select 
+              <ui-input v-model:value="beat.beat_type" :placeholder="t('views.synopsis.desktop.beatType')" size="small" style="flex: 1" />
+              <ui-select
                 v-model:value="beat.tension_level" 
                 :options="tensionOptions" 
                 size="small"
                 style="width: 70px"
               />
-              <n-button quaternary circle size="small" @click="removeBeat(index)">
-                <template #icon><n-icon :component="X" /></template>
-              </n-button>
+              <ui-button quaternary circle size="small" @click="removeBeat(index)">
+                <template #icon><ui-icon :component="X" /></template>
+              </ui-button>
             </div>
             <MobileTextArea 
               v-model:value="beat.narrative_action" 
@@ -146,16 +146,16 @@
               :autosize="{ minRows: 2, maxRows: 5 }"
             />
           </div>
-          <n-button block dashed @click="addBeat">{{ t('views.synopsis.desktop.addBeat') }}</n-button>
+          <ui-button block dashed @click="addBeat">{{ t('views.synopsis.desktop.addBeat') }}</ui-button>
         </div>
-      </n-drawer-content>
-    </n-drawer>
+      </ui-drawer-content>
+    </ui-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { NInput, NSelect, NButton, NIcon, NDrawer, NDrawerContent } from 'naive-ui';
+import { UiInput, UiSelect, UiButton, UiIcon, UiDrawer, UiDrawerContent } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import SparkTag from '../../components/share/SparkTag.vue';
 import MobileEmptyState from '../../components/layouts/mobile/MobileEmptyState.vue';
@@ -233,7 +233,7 @@ function goToStructureStep() {
   color: var(--spark-primary);
 }
 
-.section-header > .n-button {
+.section-header > .ui-button {
   margin-left: auto;
 }
 
@@ -288,13 +288,13 @@ function goToStructureStep() {
 
 /* Custom Textarea Heights */
 
-:deep(.n-input-wrapper),
-:deep(.n-input__state-border),
-:deep(.n-input__border) {
+:deep(.ui-input-wrapper),
+:deep(.ui-input__state-border),
+:deep(.ui-input__border) {
   height: 100% !important;
 }
 
-:deep(.n-input__textarea-el) {
+:deep(.ui-input__textarea-el) {
   height: 100% !important;
   overflow-y: auto !important;
 }

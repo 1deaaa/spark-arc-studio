@@ -234,6 +234,16 @@ export function useChatActions(adapter: ChatActionsAdapter, options: UseChatActi
 
             const layoutFollowHandler: EventListener = (event) => {
                 const detail = (event as CustomEvent<ChatLayoutFollowDetail>).detail;
+                // 用户主动翻看过程时，展开动画引起的高度变化不能把视口拽回末尾。
+                if (detail?.intent === 'inspect') {
+                    autoScrollEnabled.value = false;
+                    interruptCurrentResponse();
+                    return;
+                }
+                if (detail?.intent === 'latest') {
+                    scrollToBottom(true);
+                    return;
+                }
                 scheduleLayoutFollow(Number(detail?.durationMs || 0));
             };
             el.addEventListener(CHAT_LAYOUT_FOLLOW_EVENT, layoutFollowHandler);

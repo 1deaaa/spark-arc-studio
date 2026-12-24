@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   warning: vi.fn(),
 }));
 
-vi.mock('naive-ui', () => ({
+vi.mock('@/components/controls', () => ({
   useMessage: () => ({
     success: mocks.success,
     error: mocks.error,

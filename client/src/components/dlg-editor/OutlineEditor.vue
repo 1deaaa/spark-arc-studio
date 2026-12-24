@@ -5,14 +5,14 @@
       <div class="header-row">
         <div class="title-display">{{ localOutline.title || t('components.outlineEditor.untitledStory') }}</div>
         <div class="header-actions">
-          <n-button @click="saveToHistory" secondary>
-            <template #icon><n-icon :component="Clock" /></template>
+          <ui-button @click="saveToHistory" secondary>
+            <template #icon><ui-icon :component="Clock" /></template>
             {{ t('components.outlineEditor.saveToHistory') }}
-          </n-button>
-          <n-button @click="handleExportToFiles" tertiary :loading="exporting">
-            <template #icon><n-icon :component="FileText" /></template>
+          </ui-button>
+          <ui-button @click="handleExportToFiles" tertiary :loading="exporting">
+            <template #icon><ui-icon :component="FileText" /></template>
             {{ t('components.outlineEditor.exportToFiles') }}
-          </n-button>
+          </ui-button>
         </div>
       </div>
       
@@ -25,16 +25,7 @@
 
     <!-- 大纲树 -->
     <div class="outline-tree">
-      <div v-if="!localOutline.nodes || localOutline.nodes.length === 0" class="empty-state">
-        <n-icon size="48" :component="Workflow" />
-        <p>{{ t('components.outlineEditor.noOutlineNodes') }}</p>
-        <n-button type="primary" @click="addRootNode">
-          <template #icon><n-icon :component="Plus" /></template>
-          {{ t('components.outlineEditor.addFirstGroup', { label: groupLabel }) }}
-        </n-button>
-      </div>
-      
-      <div v-else class="tree-container">
+      <div class="tree-container">
         <OutlineNode
           v-for="(node, index) in localOutline.nodes"
           :key="node.id"
@@ -50,15 +41,15 @@
         />
         
         <!-- 添加新的故事分组；node.type='chapter' 是历史兼容类型名。 -->
-        <n-button 
+        <ui-button
           class="add-chapter-btn" 
           dashed 
           block 
           @click="addRootNode"
         >
-          <template #icon><n-icon :component="Plus" /></template>
+          <template #icon><ui-icon :component="Plus" /></template>
           {{ t('components.outlineEditor.addNewGroup', { label: groupLabel }) }}
-        </n-button>
+        </ui-button>
       </div>
     </div>
 
@@ -69,10 +60,10 @@
 
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue';
-import { NButton, NIcon, useMessage, useDialog } from 'naive-ui';
+import { UiButton, UiIcon, useMessage, useDialog } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import SparkTag from '../share/SparkTag.vue';
-import { Clock, FileText, Plus, Sparkles, Workflow } from '@lucide/vue';
+import { Clock, FileText, Plus } from '@lucide/vue';
 import OutlineNode from './OutlineNode.vue';
 // Auto Write 统一由 DirectorAutoWriteOverlay 承载
 import { exportOutlineToFiles } from '@/services/api';
@@ -182,6 +173,7 @@ async function handleExportToFiles() {
 
 // 添加根节点。chapter/type 字段是历史兼容结构名，界面按模式显示为剧幕或分卷。
 function addRootNode() {
+  localOutline.value.nodes ??= [];
   const groupNum = localOutline.value.nodes.length + 1;
   const newNode = {
     id: generateId('chapter'),
@@ -281,6 +273,7 @@ function openAutoWriteModal() {
 }
 
 defineExpose({
+    addRootNode,
     openAutoWriteModal
 });
 </script>
@@ -296,7 +289,7 @@ defineExpose({
 .outline-header {
   padding: 16px;
   border-bottom: 1px solid var(--spark-border);
-  background: var(--spark-panel-bg);
+  background: linear-gradient(115deg, var(--soft), transparent 68%);
 }
 
 .header-row {
@@ -312,9 +305,9 @@ defineExpose({
 
 .title-display {
   flex: 1;
-  font-size: var(--spark-fs-display);
-  line-height: 1.2;
-  font-weight: 700;
+  font-size: 22px;
+  line-height: 1.4;
+  font-weight: 500;
   color: var(--spark-text);
   padding: 4px 0;
   min-width: 0;
@@ -338,16 +331,6 @@ defineExpose({
   flex: 1;
   overflow-y: auto;
   padding: 16px;
-}
-
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 300px;
-  gap: 16px;
-  color: var(--spark-text-muted);
 }
 
 .tree-container {

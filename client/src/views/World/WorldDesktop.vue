@@ -1,8 +1,7 @@
-
 <template>
   <div class="world-view">
     <GlobalLoading scope="world" />
-    
+
     <!-- 顶部标题栏 -->
     <header class="world-header spark-desktop-header">
       <div class="spark-desktop-header__left">
@@ -12,94 +11,71 @@
           <span class="spark-desktop-subtitle">{{ t('views.world.desktop.subtitle') }}</span>
         </div>
       </div>
+      <nav class="paper-tabs">
+        <button data-section="world-seed" :aria-pressed="!editing" @click="editing = false">
+          {{ t('views.world.desktop.workshop') }}
+        </button>
+        <button data-section="world-edit" :aria-pressed="editing" @click="editing = true">
+          {{ t('views.world.desktop.worldview') }}
+        </button>
+      </nav>
       <div class="spark-desktop-header__right">
-        <n-button :disabled="!museResult || isGenerating" size="small" secondary type="primary" @click="goToSynopsis({ autoGenerateSynopsis: true, autoGenerateBeats: true })">
+        <ui-button
+          v-if="museResult"
+          :disabled="isGenerating"
+          size="small"
+          secondary
+          type="primary"
+          @click="goToSynopsis({ autoGenerateSynopsis: true, autoGenerateBeats: true })"
+        >
           {{ t('views.world.desktop.nextStep') }}
-          <template #icon><n-icon :component="ArrowRight" /></template>
-        </n-button>
+          <template #icon><ui-icon :component="ArrowRight" /></template>
+        </ui-button>
       </div>
     </header>
-    
-    <!-- 四栏布局容器 -->
-    <main class="world-body" :class="{ 'toolbox-open': toolboxOpen }">
-      <!-- 左栏：灵感引擎 -->
-      <aside class="world-panel world-panel-left">
-        <div class="world-panel-content inspire-layout">
-          <!-- 上半部分：输入区域 -->
-          <div class="inspire-split-top" :class="{ 'expanded': isHistoryCollapsed }">
-            <div class="world-panel-title-row">
-              <h3 class="world-panel-title"><n-icon :component="Zap" /> {{ t('views.world.common.seed') }}</h3>
-              <AiSettingsPanel :visible="true" :compact="true" agent-name="agent_muse" />
-            </div>
-            <n-input
-              v-model:value="museInput"
-              type="textarea"
-              :placeholder="t('views.world.common.seedPlaceholder')"
-              class="inspire-textarea"
-              :disabled="isGenerating"
-            />
-          </div>
-          
-          <!-- 下半部分：历史记录 -->
-          <div class="inspire-split-bottom" :class="{ 'collapsed': isHistoryCollapsed }">
-            <div class="history-header">
-              <h3 class="world-panel-title">
-                <n-icon :component="Clock" />
-                {{ projectStore.currentProject
-                  ? t('views.world.history.projectInspiration')
-                  : t('views.world.history.inspirationDrafts') }}
-                <span v-if="projectStore.currentProject" class="history-project-name">
-                  {{ projectStore.currentProject }}
-                </span>
-                <n-badge v-if="unreadCount > 0" :value="unreadCount" :max="99" class="unread-badge" />
-              </h3>
-              <div class="history-actions">
-                <n-button size="tiny" quaternary circle @click.stop="museHistoryRef?.refresh?.()">
-                  <template #icon><n-icon :component="RefreshCw" /></template>
-                </n-button>
-                <n-button size="tiny" quaternary circle @click="toggleHistoryCollapse">
-                  <template #icon><n-icon :component="isHistoryCollapsed ? ChevronUp : ChevronDown" /></template>
-                </n-button>
-              </div>
-            </div>
-            <div class="history-content" v-show="!isHistoryCollapsed">
-              <HistoryPanel ref="museHistoryRef" type="muse" :show-header="false" @select="handleMuseHistorySelect" @unread-change="handleUnreadChange" />
-            </div>
-          </div>
-        </div>
-      </aside>
 
-      <!-- 灵感精选结果 -->
-      <aside class="world-panel world-panel-result" style="position: relative;">
-        <GlobalLoading scope="muse" variant="card" />
-        <div class="world-panel-content result-layout">
-          <div class="result-split-top">
-            <div class="result-header">
-              <h3 class="world-panel-title"><n-icon :component="Sparkles" /> {{ t('views.world.desktop.workshop') }}</h3>
-              <div class="header-actions">
-                <n-button v-if="museResult" size="tiny" quaternary @click="museResult = ''">
-                  <n-icon :component="X" />
-                </n-button>
+    <main class="world-body" :class="{ 'toolbox-open': toolboxOpen }">
+      <div v-show="!editing" class="workshop">
+        <div
+          class="workshop-sheet"
+          :class="{
+            'has-result': showResult,
+            focused: focusMode && showResult,
+            folded: isHistoryCollapsed,
+            'history-active': historyActive,
+          }"
+        >
+          <div v-if="showResult" class="paper-tabs workshop-tabs">
+            <button :aria-pressed="!historyActive" @click="historyActive = false">
+              {{ t('views.world.common.seed') }}
+            </button>
+            <button :aria-pressed="historyActive" @click="showIdeaHistory">
+              {{ t('views.world.common.history') }}
+              <ui-badge v-if="unreadCount" :value="unreadCount" :max="99" />
+            </button>
+          </div>
+          <div class="seed-desk">
+            <FolioHeading
+              v-if="!showResult"
+              scene="world"
+              :title="t('paper.worldTitle')"
+              :hint="t('paper.worldHint')"
+            />
+            <section class="world-panel-left">
+              <div class="world-panel-title-row">
+                <label for="muse-seed" class="world-panel-title">{{ t('views.world.common.seed') }}</label>
+                <AiSettingsPanel :visible="true" compact agent-name="agent_muse" />
               </div>
-            </div>
-            
-            <div class="result-body">
-              <n-input
-                v-if="museResult !== null"
-                v-model:value="museResult"
+              <ui-input
+                id="muse-seed"
+                v-model:value="museInput"
                 type="textarea"
-                :placeholder="t('views.world.desktop.resultPlaceholder')"
-                class="result-textarea"
+                :autosize="{ minRows: 3, maxRows: 8 }"
+                :placeholder="t('views.world.common.seedPlaceholder')"
                 :disabled="isGenerating"
               />
-              <div v-else class="empty-placeholder">
-                <n-empty :description="t('views.world.desktop.emptyResult')" />
-              </div>
-            </div>
-          </div>
-
-          <div class="result-split-bottom">
-            <div class="controls-scroll">
+            </section>
+            <section class="world-panel-result">
               <InspireTagSelector
                 :title="t('components.inspireTagsPanel.title')"
                 v-model:genres="selectedGenres"
@@ -110,45 +86,133 @@
                 :show-style="false"
                 :show-length="true"
               />
-              <div class="action-buttons-row">
-                <n-button
+              <div class="muse-actions">
+                <ui-button v-if="!showResult" secondary @click="writeIdea">
+                  <PenLine /> {{ t('paper.writeResult') }}
+                </ui-button>
+                <ui-button
                   type="primary"
-                  class="action-btn"
                   :loading="museLoading"
                   :disabled="isGenerating"
                   @click="handleIgnite"
                 >
-                  <template #icon><n-icon :component="Zap" /></template>
-                  {{ t('views.world.desktop.ignite') }}
-                </n-button>
-                
-                <n-button
-                  type="primary" secondary
-                  class="action-btn"
-                  :disabled="!museResult || isGenerating || isCurrentInspirationBound"
-                  @click="handlePinInspiration"
-                >
-                  <template #icon><n-icon :component="Pin" /></template>
-                  {{ t('views.world.desktop.pinInspiration') }}
-                </n-button>
-                
-                <n-button
-                  type="primary" secondary
-                  class="action-btn"
-                  :disabled="!museResult || isGenerating"
-                  @click="handleGenerateFromMuseClick"
-                >
-                  <template #icon><n-icon :component="Sparkles" /></template>
-                  {{ t('views.world.desktop.generateSettings') }}
-                </n-button>
+                  <Zap /> {{ t('views.world.desktop.ignite') }}
+                </ui-button>
               </div>
+            </section>
+          </div>
+          <section v-if="showResult" class="muse-manuscript">
+            <GlobalLoading scope="muse" variant="card" />
+            <div class="world-panel-title-row">
+              <label for="muse-output" class="world-panel-title">{{
+                t('views.world.desktop.workshop')
+              }}</label>
+              <ui-button
+                class="focus-mode"
+                size="small"
+                quaternary
+                @click="focusMode = !focusMode"
+                :aria-pressed="focusMode"
+              >
+                <component :is="focusMode ? Minimize2 : Maximize2" />
+                {{ t(focusMode ? 'paper.showTools' : 'paper.focusIdea') }}
+              </ui-button>
+              <ui-button
+                v-if="!isGenerating"
+                size="tiny"
+                circle
+                quaternary
+                :aria-label="t('views.world.mobile.clear')"
+                @click="
+                  museResult = '';
+                  direct = false;
+                "
+              >
+                <X />
+              </ui-button>
+            </div>
+            <ui-input
+              id="muse-output"
+              ref="manuscript"
+              v-model:value="museResult"
+              @focus="direct = true"
+              type="textarea"
+              :rows="8"
+              class="muse-paper"
+              :placeholder="t('views.world.desktop.resultPlaceholder')"
+              :disabled="isGenerating"
+            />
+            <div class="muse-actions">
+              <ui-button
+                secondary
+                :disabled="!museResult || isGenerating || isCurrentInspirationBound"
+                @click="handlePinInspiration"
+              >
+                <Pin /> {{ t('views.world.desktop.pinInspiration') }}
+              </ui-button>
+              <ui-button
+                type="primary"
+                :disabled="!museResult || isGenerating"
+                @click="handleGenerateFromMuseClick"
+              >
+                <Sparkles /> {{ t('views.world.desktop.generateSettings') }}
+              </ui-button>
+            </div>
+          </section>
+          <div class="inspire-split-bottom" :class="{ collapsed: isHistoryCollapsed }">
+            <div class="history-header">
+              <h3 class="world-panel-title">
+                <ui-icon :component="Clock" />
+                {{
+                  projectStore.currentProject
+                    ? t('views.world.history.projectInspiration')
+                    : t('views.world.history.inspirationDrafts')
+                }}
+                <span v-if="projectStore.currentProject" class="history-project-name">
+                  {{ projectStore.currentProject }}
+                </span>
+                <ui-badge v-if="unreadCount > 0" :value="unreadCount" :max="99" class="unread-badge" />
+              </h3>
+              <div class="history-actions">
+                <ui-button
+                  size="tiny"
+                  quaternary
+                  circle
+                  :aria-label="t('views.common.reload')"
+                  @click.stop="museHistoryRef?.refresh?.()"
+                >
+                  <template #icon><ui-icon :component="RefreshCw" /></template>
+                </ui-button>
+                <ui-button
+                  size="tiny"
+                  quaternary
+                  circle
+                  class="history-toggle"
+                  :aria-label="t('paper.historyToggle')"
+                  :aria-expanded="!isHistoryCollapsed"
+                  @click="toggleHistoryCollapse"
+                >
+                  <template #icon
+                    ><ui-icon :component="isHistoryCollapsed ? ChevronUp : ChevronDown"
+                  /></template>
+                </ui-button>
+              </div>
+            </div>
+            <div class="history-content" v-show="!isHistoryCollapsed">
+              <HistoryPanel
+                ref="museHistoryRef"
+                type="muse"
+                :show-header="false"
+                @select="handleMuseHistorySelect"
+                @unread-change="handleUnreadChange"
+              />
             </div>
           </div>
         </div>
-      </aside>
-      
+      </div>
+
       <!-- 中栏：设定集 -->
-      <section class="world-panel world-panel-center">
+      <section v-show="editing" class="world-panel world-panel-center">
         <div class="world-panel-content">
           <div class="lorebook-section">
             <div class="world-panel-title-row">
@@ -161,31 +225,43 @@
           </div>
         </div>
       </section>
-      
+
       <!-- 右栏：工具箱 -->
       <aside class="world-panel world-panel-right">
-        <n-tooltip placement="left" trigger="hover">
+        <ui-tooltip placement="left" trigger="hover">
           <template #trigger>
             <button
               type="button"
               class="toolbox-rail"
               :class="{ active: toolboxOpen }"
-              :aria-label="toolboxOpen ? t('views.world.desktop.collapseToolbox') : t('views.world.desktop.expandToolbox')"
+              :aria-label="
+                toolboxOpen
+                  ? t('views.world.desktop.collapseToolbox')
+                  : t('views.world.desktop.expandToolbox')
+              "
               @click="toolboxOpen = !toolboxOpen"
             >
-              <n-icon :component="toolboxOpen ? PanelRightClose : PanelLeftOpen" />
+              <ui-icon :component="toolboxOpen ? PanelRightClose : PanelLeftOpen" />
               <span>{{ t('views.world.desktop.toolbox') }}</span>
             </button>
           </template>
-          {{ toolboxOpen ? t('views.world.desktop.collapseToolbox') : t('views.world.desktop.expandToolbox') }}
-        </n-tooltip>
+          {{
+            toolboxOpen ? t('views.world.desktop.collapseToolbox') : t('views.world.desktop.expandToolbox')
+          }}
+        </ui-tooltip>
         <Transition name="toolbox-content">
           <div v-show="toolboxOpen" class="world-panel-content toolbox-content">
             <div class="toolbox-title-row">
               <h3 class="world-panel-title">{{ t('views.world.desktop.toolbox') }}</h3>
-              <n-button quaternary circle size="tiny" :aria-label="t('views.world.desktop.collapseToolbox')" @click="toolboxOpen = false">
-                <template #icon><n-icon :component="X" /></template>
-              </n-button>
+              <ui-button
+                quaternary
+                circle
+                size="tiny"
+                :aria-label="t('views.world.desktop.collapseToolbox')"
+                @click="toolboxOpen = false"
+              >
+                <template #icon><ui-icon :component="X" /></template>
+              </ui-button>
             </div>
             <ProjectStyleToolbox :embedded="true" />
             <WorldGeneratorPanel :embedded="true" />
@@ -197,10 +273,26 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { NInput, NButton, NIcon, NEmpty, NBadge, NTooltip } from 'naive-ui';
+import { computed, nextTick, ref, watch } from 'vue';
+import FolioHeading from '@/components/share/FolioHeading.vue';
+import { UiInput, UiButton, UiIcon, UiBadge, UiTooltip } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
-import { ArrowRight, ChevronDown, ChevronUp, Clock, PanelLeftOpen, PanelRightClose, Pin, RefreshCw, Sparkles, X, Zap } from '@lucide/vue';
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  PenLine,
+  Maximize2,
+  Minimize2,
+  PanelLeftOpen,
+  PanelRightClose,
+  Pin,
+  RefreshCw,
+  Sparkles,
+  X,
+  Zap,
+} from '@lucide/vue';
 import LorebookEditor from '../../components/lorebook/LorebookEditor.vue';
 import AiSettingsPanel from '../../components/lorebook/AiSettingsPanel.vue';
 import WorldGeneratorPanel from '../../components/lorebook/WorldGeneratorPanel.vue';
@@ -215,8 +307,10 @@ import { useProjectStore } from '../../components/stores/projectStore';
 const { t } = useI18n();
 const projectStore = useProjectStore();
 const toolboxOpen = ref(false);
+const editing = ref(false);
 
 function handleGenerateFromMuseClick() {
+  if (museResult.value?.trim()) editing.value = true;
   void handleGenerateFromMuse();
 }
 
@@ -240,8 +334,40 @@ const {
   handleMuseHistorySelect,
   handleGenerateFromMuse,
   handlePinInspiration,
-  goToSynopsis
+  goToSynopsis,
 } = useWorldLogic();
+
+const historyActive = ref(false);
+function showIdeaHistory() {
+  isHistoryCollapsed.value = false;
+  historyActive.value = true;
+}
+watch(isHistoryCollapsed, (collapsed) => {
+  if (collapsed) historyActive.value = false;
+});
+const focusMode = ref(false);
+const direct = ref(false);
+const manuscript = ref<InstanceType<typeof UiInput>>();
+const showResult = computed(() => direct.value || museLoading.value || !!museResult.value);
+watch(showResult, (visible) => {
+  if (!visible) {
+    focusMode.value = false;
+    historyActive.value = false;
+  }
+});
+watch(
+  () => projectStore.currentProject,
+  () => {
+    focusMode.value = false;
+    direct.value = false;
+    historyActive.value = false;
+  },
+);
+async function writeIdea() {
+  direct.value = true;
+  await nextTick();
+  manuscript.value?.focus();
+}
 </script>
 
 <style scoped>
@@ -255,37 +381,193 @@ const {
   position: relative;
 }
 
-
-
 .world-body {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(190px, 0.78fr) minmax(200px, 0.86fr) minmax(440px, 2.36fr) 42px;
+  grid-template-columns: minmax(0, 1fr) 42px;
   min-height: 0;
   overflow: hidden;
   width: 100%;
-  transition: grid-template-columns 240ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-
 .world-body.toolbox-open {
-  grid-template-columns: minmax(190px, 0.72fr) minmax(200px, 0.8fr) minmax(400px, 2.2fr) minmax(260px, 0.95fr);
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 30%);
+}
+.workshop {
+  container: workshop / inline-size;
+  overflow: auto;
+  padding: clamp(20px, 3.3vh, 44px) clamp(18px, 2.4vw, 62px);
+}
+.workshop-sheet {
+  --gutter: clamp(20px, 2.1cqw, 50px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 840px;
+  gap: var(--gutter);
+  animation: paper-in 0.32s var(--ease-paper);
+}
+.seed-desk,
+.muse-manuscript,
+.inspire-split-bottom {
+  min-width: 0;
+  min-height: 0;
+}
+.world-panel-result {
+  margin-top: 16px;
+}
+.muse-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.workshop :deep(textarea) {
+  font-size: 16px;
+  line-height: 1.85;
+  padding: 10px 4px;
+}
+.muse-manuscript {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: clamp(380px, 62dvh, 820px);
+  animation: paper-in 0.32s var(--ease-paper);
+}
+.focus-mode {
+  margin-left: auto;
+}
+.muse-paper {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  border-block: 1px solid var(--rule);
+  border-radius: 0;
+  background: linear-gradient(165deg, var(--soft), transparent 120px);
+  padding: 0;
+}
+.muse-paper:focus-within {
+  border-color: var(--action-edge);
+  box-shadow: none;
+}
+.muse-paper :deep(textarea) {
+  padding: 14px clamp(6px, 1.2cqw, 22px) 28px;
+  min-height: 0;
+  resize: none;
+  font-size: clamp(16px, 1.05cqw, 19px);
+  line-height: 2;
+  scrollbar-gutter: stable;
+}
+.inspire-split-bottom {
+  display: flex;
+  flex-direction: column;
+}
+.history-content {
+  min-height: 0;
+  height: clamp(270px, 46dvh, 580px);
+}
+.inspire-split-bottom.collapsed {
+  align-self: start;
+}
+.workshop-tabs {
+  display: none;
+}
+@container workshop (min-width:880px) {
+  .workshop-sheet {
+    max-width: 1550px;
+    grid-template-columns: minmax(0, 1fr) clamp(310px, 32cqw, 490px);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+    min-height: 450px;
+  }
+  .seed-desk {
+    overflow-y: auto;
+    padding: 3px 5px;
+  }
+  .inspire-split-bottom {
+    border-inline-start: 1px solid var(--rule);
+    padding-inline-start: var(--gutter);
+  }
+  .history-content {
+    flex: 1;
+    height: auto;
+  }
+  .workshop-sheet.has-result {
+    grid-template-columns: clamp(326px, 33cqw, 440px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .has-result .muse-manuscript {
+    grid-column: 2;
+    grid-row: 1/-1;
+    height: 100%;
+  }
+  .has-result .inspire-split-bottom {
+    grid-column: 1;
+    border: 0;
+    padding: 0;
+  }
+}
+@container workshop (880px <= width < 1350px) {
+  .has-result:not(.focused) .workshop-tabs {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    border-bottom: 1px solid var(--rule);
+  }
+  .has-result .history-toggle,
+  .has-result.history-active .seed-desk,
+  .has-result:not(.history-active) .inspire-split-bottom {
+    display: none;
+  }
+  .has-result .seed-desk,
+  .has-result .inspire-split-bottom {
+    grid-area: 2/1;
+    animation: paper-in 0.3s var(--ease-paper);
+  }
+}
+@container workshop (min-width:1350px) {
+  .workshop-sheet.has-result:not(.folded) {
+    max-width: 2180px;
+    grid-template-columns: clamp(330px, 22cqw, 450px) minmax(0, 1fr) clamp(345px, 23cqw, 490px);
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 450px;
+  }
+  .has-result.folded {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .has-result:not(.folded) .inspire-split-bottom {
+    grid-column: 3;
+    border: 0;
+    border-inline-start: 1px solid var(--rule);
+    padding: 0 0 0 var(--gutter);
+  }
+}
+.workshop-sheet.has-result.focused {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  min-height: 360px;
+  max-width: 1150px;
+}
+.workshop-sheet.focused .muse-manuscript {
+  grid-column: 1;
+  height: 100%;
+}
+.focused .seed-desk,
+.focused .inspire-split-bottom {
+  display: none;
 }
 
+.world-panel-result,
+.world-panel-center {
+  animation: paper-in 0.32s var(--ease-paper);
+}
 .world-panel {
   display: flex;
   flex-direction: column;
   overflow: hidden;
   min-width: 0;
-}
-
-.world-panel-left {
-  background: var(--spark-panel-bg);
-  border-right: 1px solid var(--spark-border);
-}
-
-.world-panel-result {
-  background: var(--spark-bg);
-  border-right: 1px solid var(--spark-border);
 }
 
 .world-panel-center {
@@ -319,7 +601,9 @@ const {
   color: var(--spark-text-muted);
   background: transparent;
   cursor: pointer;
-  transition: color 160ms ease, background 160ms ease;
+  transition:
+    color 160ms ease,
+    background 160ms ease;
 }
 
 .toolbox-rail:hover,
@@ -348,7 +632,9 @@ const {
 
 .toolbox-content-enter-active,
 .toolbox-content-leave-active {
-  transition: opacity 180ms ease, transform 220ms ease;
+  transition:
+    opacity 180ms ease,
+    transform 220ms ease;
 }
 
 .toolbox-content-enter-from,
@@ -386,6 +672,7 @@ const {
 
 .world-panel-title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -407,65 +694,6 @@ const {
   padding: 0 20px;
 }
 
-.inspire-layout {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.inspire-split-top {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--spark-border);
-  transition: flex 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  flex: 1;
-  min-height: 40%;
-  overflow: hidden;
-}
-
-.inspire-split-top > * {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.inspire-split-top > .inspire-textarea {
-  flex: 1;
-  min-height: 0;
-}
-
-.inspire-split-top.expanded {
-  flex: 1;
-  border-bottom: none;
-}
-
-.inspire-split-bottom {
-  display: flex;
-  flex-direction: column;
-  padding-top: 12px;
-  flex: 1;
-  min-height: 0;
-  transition: flex 0.3s cubic-bezier(0.4, 0, 0.2, 1), padding 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  overflow: hidden;
-}
-
-.inspire-split-bottom > * {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.inspire-split-bottom > .history-content {
-  flex: 1;
-  min-height: 0;
-}
-
-.inspire-split-bottom.collapsed {
-  flex: 0 0 auto;
-  padding-top: 0;
-  border-top: 1px solid var(--spark-border);
-}
-
 .history-header {
   display: flex;
   justify-content: space-between;
@@ -476,7 +704,6 @@ const {
 
 .inspire-split-bottom.collapsed .history-header {
   margin-bottom: 0;
-  height: 100%;
   cursor: pointer;
 }
 
@@ -490,26 +717,6 @@ const {
   gap: 4px;
 }
 
-.inspire-textarea {
-  flex: 1;
-  min-height: 0;
-}
-
-.inspire-textarea :deep(.n-input__textarea-el) {
-  height: 100% !important;
-  min-height: 100% !important;
-}
-
-.inspire-textarea :deep(.n-input-wrapper) {
-  height: 100%;
-}
-
-.history-content {
-  flex: 1;
-  overflow-y: auto;
-  min-height: 0;
-}
-
 .history-project-name {
   min-width: 0;
   max-width: 88px;
@@ -519,106 +726,6 @@ const {
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.result-layout {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.result-split-top {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--spark-border);
-  min-height: 0;
-}
-
-.result-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.result-header .world-panel-title {
-  margin: 0;
-}
-
-.result-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-}
-
-.result-textarea {
-  flex: 1;
-  min-height: 0;
-}
-
-.result-textarea :deep(.n-input__textarea-el) {
-  height: 100% !important;
-  min-height: 100% !important;
-}
-
-.result-textarea :deep(.n-input-wrapper) {
-  height: 100%;
-}
-
-.result-actions {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.empty-placeholder {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.5;
-}
-
-.result-split-bottom {
-  height: auto;
-  max-height: 50%;
-  flex-shrink: 0;
-  padding-top: 12px;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.controls-scroll {
-  flex: 1;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.action-buttons-row {
-  display: flex;
-  gap: 8px;
-  width: 100%;
-  margin-top: auto;
-}
-
-.action-btn {
-  flex: 1;
-  height: 34px; /* 略微缩减高度 */
 }
 
 .lorebook-section {

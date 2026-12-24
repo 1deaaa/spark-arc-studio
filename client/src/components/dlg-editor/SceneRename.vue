@@ -1,7 +1,7 @@
 <template>
-  <n-button v-if="!headless && store.currentScene" block secondary @click="open(store.currentScene)">
-    <n-ellipsis>{{ store.currentScene.scene }}</n-ellipsis> · {{ t('sceneRename.title') }}
-  </n-button>
+  <ui-button v-if="!headless && store.currentScene" block secondary @click="open(store.currentScene)">
+    <ui-ellipsis>{{ store.currentScene.scene }}</ui-ellipsis> · {{ t('sceneRename.title') }}
+  </ui-button>
   <SceneRenameDialog v-if="plan && Array.isArray(store.scriptData)" :plan="plan" :scenes="store.scriptData"
     :project="store._currentStoryIdentity()?.projectName"
     @cancel="plan = null" @apply="confirm" />
@@ -10,7 +10,7 @@
 <script setup lang="ts">
 import { shallowRef, watch, onDeactivated } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NEllipsis } from 'naive-ui';
+import { UiButton, UiEllipsis } from '@/components/controls';
 import type { ArcScene } from '@/services/arcParser';
 import { applySceneRename, previewSceneRename, type RenamePlan } from '@/services/sceneRename';
 import { useSceneStore } from '../stores/sceneStore';

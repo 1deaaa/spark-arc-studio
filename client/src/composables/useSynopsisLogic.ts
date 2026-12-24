@@ -1,6 +1,6 @@
 
 import { ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue';
-import { useMessage, useDialog } from 'naive-ui';
+import { useMessage, useDialog } from '@/components/controls';
 import {
     fetchSynopsis, saveSynopsis, generateSynopsis, generateSynopsisStream,
     fetchBeatSheet, saveBeatSheet, generateBeatSheet,

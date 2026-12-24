@@ -1,13 +1,13 @@
 <template>
-  <n-modal :show="!!protectedArc" @update:show="open => { if (!open) store.protectedArc = null; }">
-    <n-card v-if="protectedArc" class="compare" role="dialog" aria-modal="true" :title="protectedArc.filePath">
+  <ui-modal :show="!!protectedArc" @update:show="open => { if (!open) store.protectedArc = null; }">
+    <ui-card v-if="protectedArc" class="compare" role="dialog" aria-modal="true" :title="protectedArc.filePath">
       <p>{{ t('storyConflict.protected', { line: protectedArc.issue.line }) }}</p>
       <pre>{{ protectedArc.content }}</pre>
-      <n-button @click="store.protectedArc = null">{{ t('manuscript.close') }}</n-button>
-    </n-card>
-  </n-modal>
-  <n-modal :show="!!conflict" :mask-closable="false" :close-on-esc="false">
-    <n-card v-if="conflict" class="compare" role="dialog" aria-modal="true"
+      <ui-button @click="store.protectedArc = null">{{ t('manuscript.close') }}</ui-button>
+    </ui-card>
+  </ui-modal>
+  <ui-modal :show="!!conflict" :mask-closable="false" :close-on-esc="false">
+    <ui-card v-if="conflict" class="compare" role="dialog" aria-modal="true"
       :title="t('storyConflict.title') + ' · ' + conflict.filePath">
       <div class="columns">
         <section v-for="column in columns" :key="column">
@@ -18,20 +18,20 @@
       <p v-if="conflict.current?.edit_issue">{{ t('storyConflict.protected', { line: conflict.current.edit_issue.line }) }}</p>
       <p v-if="failed" role="alert">{{ t('storyConflict.failed') }}</p>
       <template #footer>
-        <n-space>
-          <n-button @click="download">{{ t('storyConflict.copy') }}</n-button>
-          <n-button :disabled="busy" @click="resolve('compare')">{{ t('storyConflict.compare') }}</n-button>
-          <n-button :disabled="busy" @click="resolve('discard')">{{ t('storyConflict.discard') }}</n-button>
-          <n-button type="warning" :disabled="busy || !conflict.current || !!conflict.current.edit_issue" @click="resolve('apply')">{{ t('storyConflict.apply') }}</n-button>
-        </n-space>
+        <ui-space>
+          <ui-button @click="download">{{ t('storyConflict.copy') }}</ui-button>
+          <ui-button :disabled="busy" @click="resolve('compare')">{{ t('storyConflict.compare') }}</ui-button>
+          <ui-button :disabled="busy" @click="resolve('discard')">{{ t('storyConflict.discard') }}</ui-button>
+          <ui-button type="warning" :disabled="busy || !conflict.current || !!conflict.current.edit_issue" @click="resolve('apply')">{{ t('storyConflict.apply') }}</ui-button>
+        </ui-space>
       </template>
-    </n-card>
-  </n-modal>
+    </ui-card>
+  </ui-modal>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { NButton, NCard, NModal, NSpace } from 'naive-ui';
+import { UiButton, UiCard, UiModal, UiSpace } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { useSceneStore } from '@/components/stores/sceneStore';
 

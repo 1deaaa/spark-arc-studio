@@ -14,25 +14,25 @@ const { fetchWithAuth } = vi.hoisted(() => ({
 
 vi.mock('@/services/api', () => ({ fetchWithAuth }));
 
-vi.mock('naive-ui', async () => {
+vi.mock('@/components/controls', async () => {
   const { defineComponent } = await import('vue');
   const createStub = (name: string) => defineComponent({
     name,
     template: '<div><slot name="header" /><slot name="prefix" /><slot name="icon" /><slot /><slot name="suffix" /></div>',
   });
   return {
-    NButton: createStub('NButton'),
-    NCard: createStub('NCard'),
-    NCheckbox: createStub('NCheckbox'),
-    NForm: createStub('NForm'),
-    NFormItem: createStub('NFormItem'),
-    NIcon: createStub('NIcon'),
-    NInput: createStub('NInput'),
-    NRadioButton: createStub('NRadioButton'),
-    NRadioGroup: createStub('NRadioGroup'),
-    NTabPane: createStub('NTabPane'),
-    NTabs: createStub('NTabs'),
-    NTag: createStub('NTag'),
+    UiButton: createStub('UiButton'),
+    UiCard: createStub('UiCard'),
+    UiCheckbox: createStub('UiCheckbox'),
+    UiForm: createStub('UiForm'),
+    UiFormItem: createStub('UiFormItem'),
+    UiIcon: createStub('UiIcon'),
+    UiInput: createStub('UiInput'),
+    UiRadioButton: createStub('UiRadioButton'),
+    UiRadioGroup: createStub('UiRadioGroup'),
+    UiTabPane: createStub('UiTabPane'),
+    UiTabs: createStub('UiTabs'),
+    UiTag: createStub('UiTag'),
     useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
   };
 });
@@ -80,7 +80,7 @@ describe('联网搜索配置模块', () => {
     const adminSource = readFileSync(resolve(process.cwd(), 'src/components/settings/AdminConfigPanel.vue'), 'utf8');
 
     const moduleIndex = aiManagerSource.indexOf('<SearchProviderSettings');
-    expect(moduleIndex).toBeGreaterThan(aiManagerSource.lastIndexOf('</n-modal>'));
+    expect(moduleIndex).toBeGreaterThan(aiManagerSource.lastIndexOf('</ui-modal>'));
     expect(aiManagerSource.indexOf('</template>', moduleIndex)).toBeGreaterThan(moduleIndex);
     expect(aiManagerSource).toMatch(/<\/div>\s*<SearchProviderSettings/);
     expect(adminSource).not.toContain('SearchProviderSettings');
@@ -113,11 +113,11 @@ describe('联网搜索配置模块', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/components/settings/SearchProviderSettings.vue'), 'utf8');
 
     expect(source).toContain('<SparkSegment');
-    expect(source).not.toContain('<n-radio-button');
+    expect(source).not.toContain('<ui-radio-button');
     expect(source).toContain(':animated="false"');
     expect(source).toContain('repeat(auto-fit, minmax(min(260px, 100%), 1fr))');
     expect(source).toContain('repeat(auto-fit, minmax(min(240px, 100%), 360px))');
-    expect(source).toContain('.n-tabs-pane-wrapper');
+    expect(source).toContain('.ui-tabs-pane-wrapper');
     expect(source).toContain('height: auto !important');
   });
 });

@@ -1,13 +1,13 @@
 <template>
   <div class="world-gen-panel" :class="{ 'is-embedded': embedded }">
-    <n-card 
+    <ui-card
       title="调整世界观" 
       :segmented="{ content: true }" 
       :bordered="false"
       size="small"
     >
       <template #header-extra>
-        <n-button 
+        <ui-button
           size="tiny" 
           type="primary" 
           @click="handleAdjust"
@@ -15,13 +15,13 @@
           :disabled="!suggestion.trim()"
         >
           <template #icon>
-            <n-icon :component="Zap" />
+            <ui-icon :component="Zap" />
           </template>
           调整
-        </n-button>
+        </ui-button>
       </template>
 
-      <n-form label-placement="top" size="medium">
+      <ui-form label-placement="top" size="medium">
           <StudioSeamlessTextarea
             v-model:value="suggestion"
             :autosize="{ minRows: 12, maxRows: 15 }"
@@ -30,14 +30,14 @@
             :maxlength="800"
           />
         
-      </n-form>
-    </n-card>
+      </ui-form>
+    </ui-card>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { NCard, NForm, NButton, NIcon } from 'naive-ui';
+import { UiCard, UiForm, UiButton, UiIcon } from '@/components/controls';
 import { Zap } from '@lucide/vue';
 import StudioSeamlessTextarea from '@/components/editors/StudioSeamlessTextarea.vue';
 import { fetchWithAuth } from '@/services/api';
@@ -232,32 +232,32 @@ async function handleAdjust() {
   margin-top: 0;
 }
 
-.world-gen-panel:not(.is-embedded) :deep(.n-card) {
+.world-gen-panel:not(.is-embedded) :deep(.ui-card) {
   border: 1px solid var(--spark-border);
   background-color: var(--spark-panel-bg);
 }
 
-.world-gen-panel.is-embedded :deep(.n-card) {
+.world-gen-panel.is-embedded :deep(.ui-card) {
   background-color: var(--spark-panel-bg);
   border: 1px solid var(--spark-border);
   border-radius: var(--spark-radius) !important;
   box-shadow: none !important;
 }
 
-.world-gen-panel.is-embedded :deep(.n-card__header) {
+.world-gen-panel.is-embedded :deep(.ui-card__header) {
   padding: 8px 8px 6px !important;
 }
 
-.world-gen-panel.is-embedded :deep(.n-card-header__main) {
+.world-gen-panel.is-embedded :deep(.ui-card-header__main) {
   font-size: var(--spark-fs-base);
   line-height: 1.2;
 }
 
-.world-gen-panel.is-embedded :deep(.n-card-content) {
+.world-gen-panel.is-embedded :deep(.ui-card-content) {
   padding: 0 !important;
 }
 
-.world-gen-panel.is-embedded :deep(.n-card__action) {
+.world-gen-panel.is-embedded :deep(.ui-card__action) {
   padding: 8px 8px 8px !important;
 }
 

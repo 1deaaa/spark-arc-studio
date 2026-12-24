@@ -1,512 +1,607 @@
 <template>
-    <div class="settings-section ai-manager">
-        <div class="section-header">
-            <div class="header-title-group">
-                <h3>{{ t('components.aiManager.title') }}</h3>
-                <n-tooltip 
-                    trigger="manual" 
-                    placement="top" 
-                    :show="showHeaderHint"
-                    :show-arrow="true"
-                >
-                    <template #trigger>
-                        <n-icon 
-                            class="info-icon"
-                            @mouseenter="onHeaderHintEnter"
-                            @mouseleave="onHeaderHintLeave"
-                            @click.stop="toggleHeaderHint"
-                        >
-                            <Info />
-                        </n-icon>
-                    </template>
-                    {{ t('components.aiManager.adminHint') }}
-                </n-tooltip>
+  <div class="model-desk">
+    <div class="ai-manager">
+      <div class="section-header">
+        <div class="header-title-group">
+          <h3>{{ t('components.aiManager.title') }}</h3>
+          <ui-tooltip trigger="manual" placement="top" :show="showHeaderHint" :show-arrow="true">
+            <template #trigger>
+              <ui-icon
+                class="info-icon"
+                @mouseenter="onHeaderHintEnter"
+                @mouseleave="onHeaderHintLeave"
+                @click.stop="toggleHeaderHint"
+              >
+                <Info />
+              </ui-icon>
+            </template>
+            {{ t('components.aiManager.adminHint') }}
+          </ui-tooltip>
+        </div>
+        <div class="header-billing-switch">
+          <ui-tooltip trigger="hover" placement="top">
+            <template #trigger>
+              <div class="status-icon-wrapper" :class="{ active: systemConfig.billing_enabled }">
+                <SparkIcon :size="16" color="auto" />
+                {{ t('paper.billing') }}
+                <span class="status-text">
+                  {{
+                    systemConfig.billing_enabled
+                      ? t('components.aiManager.status.billingOn')
+                      : t('components.aiManager.status.billingOff')
+                  }}
+                </span>
+                <ui-switch
+                  v-if="isAdmin"
+                  size="small"
+                  :value="systemConfig.billing_enabled"
+                  @click.stop
+                  @update:value="toggleBillingEnabled"
+                />
+              </div>
+            </template>
+            <div class="status-tooltip">
+              <div class="tooltip-title">
+                {{
+                  systemConfig.billing_enabled
+                    ? t('components.aiManager.status.billingOnTitle')
+                    : t('components.aiManager.status.billingOffTitle')
+                }}
+              </div>
+              <div class="tooltip-desc">
+                {{
+                  systemConfig.billing_enabled
+                    ? t('components.aiManager.status.billingOnDesc')
+                    : t('components.aiManager.status.billingOffDesc')
+                }}
+              </div>
             </div>
-            <div class="header-billing-switch">
-                <n-tooltip trigger="hover" placement="top">
-                    <template #trigger>
-                        <div class="status-icon-wrapper" :class="{ active: systemConfig.billing_enabled }">
-                            <SparkIcon :size="16" color="auto" />
-                            <span class="status-text">
-                                {{ systemConfig.billing_enabled ? t('components.aiManager.status.billingOn') : t('components.aiManager.status.billingOff') }}
-                            </span>
-                            <n-switch
-                                v-if="isAdmin"
-                                size="small"
-                                :value="systemConfig.billing_enabled"
-                                @click.stop
-                                @update:value="toggleBillingEnabled"
-                            />
-                        </div>
-                    </template>
-                    <div class="status-tooltip">
-                        <div class="tooltip-title">
-                            {{ systemConfig.billing_enabled ? t('components.aiManager.status.billingOnTitle') : t('components.aiManager.status.billingOffTitle') }}
-                        </div>
-                        <div class="tooltip-desc">
-                            {{ systemConfig.billing_enabled
-                                ? t('components.aiManager.status.billingOnDesc')
-                                : t('components.aiManager.status.billingOffDesc')
-                            }}
-                        </div>
-                    </div>
-                </n-tooltip>
+          </ui-tooltip>
+        </div>
+      </div>
+      <div class="status-bar">
+        <div class="status-item">
+          <ui-tooltip trigger="hover" placement="top">
+            <template #trigger>
+              <div class="status-icon-wrapper" :class="{ active: systemConfig.llm_auto_key }">
+                <ui-icon size="16">
+                  <Server v-if="systemConfig.llm_auto_key" />
+                  <User v-else />
+                </ui-icon>
+                <span class="status-text">
+                  {{
+                    systemConfig.llm_auto_key
+                      ? t('components.aiManager.status.managed')
+                      : t('components.aiManager.status.selfManaged')
+                  }}
+                </span>
+              </div>
+            </template>
+            <div class="status-tooltip">
+              <div class="tooltip-title">
+                {{
+                  systemConfig.llm_auto_key
+                    ? t('components.aiManager.status.managedInference')
+                    : t('components.aiManager.status.selfKeyTitle')
+                }}
+              </div>
+              <div class="tooltip-desc">
+                {{
+                  systemConfig.llm_auto_key
+                    ? t('components.aiManager.status.managedInferenceDesc')
+                    : t('components.aiManager.status.selfKeyDesc')
+                }}
+              </div>
             </div>
+          </ui-tooltip>
         </div>
-        
-        <div style="margin-bottom: 16px;">
-             <!-- 状态指示栏 -->
-             <div class="status-bar">
-                 <div class="status-item">
-                    <n-tooltip trigger="hover" placement="top">
-                        <template #trigger>
-                            <div class="status-icon-wrapper" :class="{ active: systemConfig.llm_auto_key }">
-                                <n-icon size="20">
-                                    <Server v-if="systemConfig.llm_auto_key" />
-                                    <User v-else />
-                                </n-icon>
-                                <span class="status-text">
-                                    {{ systemConfig.llm_auto_key ? t('components.aiManager.status.managed') : t('components.aiManager.status.selfManaged') }}
-                                </span>
-                            </div>
-                        </template>
-                        <div class="status-tooltip">
-                            <div class="tooltip-title">
-                                {{ systemConfig.llm_auto_key ? t('components.aiManager.status.managedInference') : t('components.aiManager.status.selfKeyTitle') }}
-                            </div>
-                            <div class="tooltip-desc">
-                                {{ systemConfig.llm_auto_key
-                                    ? t('components.aiManager.status.managedInferenceDesc')
-                                    : t('components.aiManager.status.selfKeyDesc')
-                                }}
-                            </div>
-                        </div>
-                    </n-tooltip>
-                 </div>
 
-                 <div class="status-item">
-                    <n-tooltip trigger="hover" placement="top">
-                        <template #trigger>
-                            <div class="status-icon-wrapper" :class="{ warning: systemConfig.use_sys_llm_config, free: !systemConfig.use_sys_llm_config }">
-                                <n-icon size="20">
-                                    <Lock v-if="systemConfig.use_sys_llm_config" />
-                                    <Unlock v-else />
-                                </n-icon>
-                                <span class="status-text">
-                                    {{ systemConfig.use_sys_llm_config ? t('components.aiManager.status.locked') : t('components.aiManager.status.freeMode') }}
-                                    </span>
-                                </div>
-                            </template>
-                            <div class="status-tooltip">
-                                <div class="tooltip-title">
-                                    {{ systemConfig.use_sys_llm_config ? t('components.aiManager.status.lockedTitle') : t('components.aiManager.status.freeModeTitle') }}
-                                </div>
-                                <div class="tooltip-desc">
-                                    {{ systemConfig.use_sys_llm_config
-                                        ? t('components.aiManager.status.lockedDesc')
-                                        : t('components.aiManager.status.freeModeDesc')
-                                    }}
-                                </div>
-                            </div>
-                        </n-tooltip>
-                 </div>
+        <div class="status-item">
+          <ui-tooltip trigger="hover" placement="top">
+            <template #trigger>
+              <div
+                class="status-icon-wrapper"
+                :class="{ warning: systemConfig.use_sys_llm_config, free: !systemConfig.use_sys_llm_config }"
+              >
+                <ui-icon size="16">
+                  <Lock v-if="systemConfig.use_sys_llm_config" />
+                  <Unlock v-else />
+                </ui-icon>
+                <span class="status-text">
+                  {{
+                    systemConfig.use_sys_llm_config
+                      ? t('components.aiManager.status.locked')
+                      : t('components.aiManager.status.freeMode')
+                  }}
+                </span>
+              </div>
+            </template>
+            <div class="status-tooltip">
+              <div class="tooltip-title">
+                {{
+                  systemConfig.use_sys_llm_config
+                    ? t('components.aiManager.status.lockedTitle')
+                    : t('components.aiManager.status.freeModeTitle')
+                }}
+              </div>
+              <div class="tooltip-desc">
+                {{
+                  systemConfig.use_sys_llm_config
+                    ? t('components.aiManager.status.lockedDesc')
+                    : t('components.aiManager.status.freeModeDesc')
+                }}
+              </div>
+            </div>
+          </ui-tooltip>
+        </div>
 
-                 <div class="status-actions">
-                    <n-tooltip v-if="isAdmin" trigger="hover">
-                        <template #trigger>
-                            <n-button size="small" quaternary class="action-btn icon-btn" style="color: var(--spark-text) !important;" @click="downloadSysConfig">
-                                <template #icon><n-icon><Download /></n-icon></template>
-                            </n-button>
-                        </template>
-                        {{ t('components.aiManager.actions.exportDownloadHint') }}
-                    </n-tooltip>
-                    <n-tooltip v-if="isAdmin" trigger="hover">
-                        <template #trigger>
-                            <n-button size="small" quaternary class="action-btn icon-btn" style="color: var(--spark-text) !important;" @click="openImportYaml">
-                                <template #icon><n-icon><Upload /></n-icon></template>
-                            </n-button>
-                        </template>
-                        {{ t('components.aiManager.actions.importConfigHint') }}
-                    </n-tooltip>
-                    <input
-                        ref="importYamlInput"
-                        type="file"
-                        accept=".yaml,.yml,.matchbox"
-                        style="display: none;"
-                        @change="handleImportYamlSelected"
-                    />
-                    <n-tooltip v-if="systemConfig.use_sys_llm_config && !isAdmin" trigger="hover">
-                        <template #trigger>
-                            <n-button size="small" quaternary class="action-btn icon-btn btn-gray" disabled>
-                                <template #icon><n-icon><Plus /></n-icon></template>
-                            </n-button>
-                        </template>
-                        {{ t('components.aiManager.actions.addPlatformDisabledHint') }}
-                    </n-tooltip>
-                    <n-tooltip v-else trigger="hover">
-                        <template #trigger>
-                            <n-button size="small" quaternary class="action-btn icon-btn btn-blue" @click="showAddPlatformModal = true">
-                                <template #icon><n-icon><Plus /></n-icon></template>
-                            </n-button>
-                        </template>
-                        {{ t('components.aiManager.actions.addPlatform') }}
-                    </n-tooltip>
-                 </div>
-             </div>
+        <div class="status-actions">
+          <ui-tooltip v-if="isAdmin" trigger="hover">
+            <template #trigger>
+              <ui-button
+                size="small"
+                quaternary
+                class="icon-btn"
+                :aria-label="t('components.aiManager.actions.exportDownloadHint')"
+                @click="downloadSysConfig"
+              >
+                <template #icon
+                  ><ui-icon><Download /></ui-icon
+                ></template>
+              </ui-button>
+            </template>
+            {{ t('components.aiManager.actions.exportDownloadHint') }}
+          </ui-tooltip>
+          <ui-tooltip v-if="isAdmin" trigger="hover">
+            <template #trigger>
+              <ui-button
+                size="small"
+                quaternary
+                class="icon-btn"
+                :aria-label="t('components.aiManager.actions.importConfigHint')"
+                @click="openImportYaml"
+              >
+                <template #icon
+                  ><ui-icon><Upload /></ui-icon
+                ></template>
+              </ui-button>
+            </template>
+            {{ t('components.aiManager.actions.importConfigHint') }}
+          </ui-tooltip>
+          <input
+            ref="importYamlInput"
+            type="file"
+            accept=".yaml,.yml,.matchbox"
+            style="display: none"
+            @change="handleImportYamlSelected"
+          />
+
+          <ui-button
+            size="small"
+            type="primary"
+            :disabled="systemConfig.use_sys_llm_config && !isAdmin"
+            :title="
+              systemConfig.use_sys_llm_config && !isAdmin
+                ? t('components.aiManager.actions.addPlatformDisabledHint')
+                : undefined
+            "
+            @click="showAddPlatformModal = true"
+          >
+            <template #icon
+              ><ui-icon><Plus /></ui-icon></template
+            >{{ t('components.aiManager.actions.addPlatform') }}
+          </ui-button>
         </div>
-        
-        <div v-if="loading" class="loading-state">
-            <SparkLoaderAnimation />
-        </div>
-        
-        <div v-else>
-            <n-collapse 
-                v-if="platforms.length > 0" 
-                arrow-placement="left" 
-                v-model:expanded-names="expandedNames"
-                v-sortable="{ disabled: !isAdmin, onEnd: onPlatformSortEnd }"
+      </div>
+
+      <div v-if="loading" class="loading-state">
+        <SparkLoaderAnimation />
+      </div>
+
+      <div v-else-if="selectedPlatform" class="model-directory">
+        <aside class="platform-index">
+          <h4>
+            <PaperMotif name="engine" />{{ t('paper.platforms') }} <small>{{ platforms.length }}</small>
+          </h4>
+          <div ref="platformList" class="platform-list" v-sortable="{ disabled: !isAdmin, onEnd: onPlatformSortEnd }">
+            <div
+              v-for="item in platforms"
+              :key="item.platform_id"
+              :data-id="item.platform_id"
+              class="index-entry"
+              :class="{ current: item === selectedPlatform }"
             >
-                <n-collapse-item 
-                    v-for="(plat, platIdx) in platforms" 
-                    :key="plat.platform_id"
-                    :name="plat.platform_id"
-                    :data-id="plat.platform_id"
-                    class="plat-draggable-item"
-                >
-                    <template #header>
-                        <div class="platform-row">
-                            <!-- 管理员拖拽手柄 -->
-                            <n-tooltip v-if="isAdmin" trigger="hover">
-                                <template #trigger>
-                                    <n-icon
-                                        class="drag-handle"
-                                        @mousedown.stop
-                                    >
-                                        <Menu />
-                                    </n-icon>
-                                </template>
-                                {{ t('components.aiManager.tooltips.dragSort') }}
-                            </n-tooltip>
-                            <div class="platform-left">
-                                <n-tooltip v-if="plat.is_sys" trigger="hover">
-                                    <template #trigger>
-                                        <SparkTag size="small" :type="platKeyTagType(plat)">{{ t('components.aiManager.tags.system') }}</SparkTag>
-                                    </template>
-                                    <div style="max-width: 220px">
-                                        <div>{{ t('components.aiManager.tooltips.systemPlatformReadonly') }}</div>
-                                        <div style="margin-top: 6px; font-size: var(--spark-fs-xs); opacity: 0.85">
-                                            {{ platKeyTagTip(plat) }}
-                                        </div>
-                                    </div>
-                                </n-tooltip>
-                                <SparkTag v-else-if="!plat.is_sys" size="small" type="default">{{ t('components.aiManager.tags.custom') }}</SparkTag>
-                                <n-tooltip v-if="plat.is_sys" trigger="hover">
-                                    <template #trigger>
-                                        <SparkTag class="platform-credit-tag" size="small" :type="platformCreditTagType(plat)">
-                                            {{ platformCreditText(plat) }}<SparkIcon />
-                                        </SparkTag>
-                                    </template>
-                                    {{ platformCreditTagTitle(plat) }}
-                                </n-tooltip>
-                                <n-tooltip
-                                    v-if="editingPlatformId !== plat.platform_id"
-                                    trigger="hover"
-                                    :disabled="!(!plat.is_sys || isAdmin)"
-                                >
-                                    <template #trigger>
-                                        <span
-                                            class="platform-name"
-                                            :class="{ 'can-edit': !plat.is_sys || isAdmin }"
-                                            @click="(!plat.is_sys || isAdmin) && startEditPlatformName(plat)"
-                                        >{{ plat.name }}</span>
-                                    </template>
-                                    {{ t('components.aiManager.tooltips.clickToEditDisplayName') }}
-                                </n-tooltip>
-                                <n-input
-                                    v-else
-                                    v-model:value="editingPlatformNameValue"
-                                    size="small"
-                                    class="inline-input"
-                                    @blur="confirmEditPlatformName(plat)"
-                                    @keyup.enter="confirmEditPlatformName(plat)"
-                                    @keyup.esc="cancelEditPlatformName"
-                                    ref="platformInlineInputRef"
-                                    autofocus
-                                />
-                            </div>
-                            <div class="platform-actions" @click.stop>
-                                <n-tooltip trigger="hover">
-                                    <template #trigger>
-                                        <n-button size="tiny" quaternary class="action-btn icon-btn btn-blue" @click="openEditPlatformModal(plat)">
-                                            <template #icon><n-icon><SquarePen /></n-icon></template>
-                                        </n-button>
-                                    </template>
-                                    {{ t('components.aiManager.actions.editPlatform') }}
-                                </n-tooltip>
-                                <n-tooltip v-if="!plat.is_sys" trigger="hover">
-                                    <template #trigger>
-                                        <n-button size="tiny" quaternary class="action-btn icon-btn btn-red" @click="confirmDeletePlatform(plat)">
-                                            <template #icon><n-icon><Trash /></n-icon></template>
-                                        </n-button>
-                                    </template>
-                                    {{ t('components.aiManager.actions.deletePlatform') }}
-                                </n-tooltip>
-                                <n-tooltip v-if="plat.is_sys && isAdmin" trigger="hover">
-                                    <template #trigger>
-                                        <n-button size="tiny" quaternary class="action-btn icon-btn btn-red" @click="confirmDeletePlatform(plat)">
-                                            <template #icon><n-icon><Trash /></n-icon></template>
-                                        </n-button>
-                                    </template>
-                                    {{ t('components.aiManager.actions.deletePlatform') }}
-                                </n-tooltip>
-                                <n-tooltip v-if="!plat.is_sys || isAdmin" trigger="hover">
-                                    <template #trigger>
-                                        <n-button size="tiny" quaternary class="action-btn icon-btn btn-green" @click="openAddModelModal(plat)">
-                                            <template #icon><n-icon><Plus /></n-icon></template>
-                                        </n-button>
-                                    </template>
-                                    {{ t('components.aiManager.actions.addModel') }}
-                                </n-tooltip>
-                            </div>
-                        </div>
+              <ui-icon v-if="isAdmin" class="drag-handle" :title="t('components.aiManager.tooltips.dragSort')"
+                ><Menu
+              /></ui-icon>
+              <button
+                type="button"
+                :aria-pressed="item === selectedPlatform"
+                @click="expandedNames = [item.platform_id]"
+              >
+                <span>{{ item.name }}</span>
+                <small :title="t('paper.modelCount', { count: item.models?.length || 0 })">{{
+                  item.models?.length || 0
+                }}</small>
+              </button>
+            </div>
+          </div>
+        </aside>
+        <section class="model-sheet" :key="selectedPlatform.platform_id">
+          <header class="platform-row">
+            <div class="platform-left">
+              <ui-tooltip
+                v-if="editingPlatformId !== selectedPlatform.platform_id"
+                trigger="hover"
+                :disabled="!(!selectedPlatform.is_sys || isAdmin)"
+              >
+                <template #trigger>
+                  <span
+                    class="platform-name"
+                    :class="{ 'can-edit': !selectedPlatform.is_sys || isAdmin }"
+                    @click="(!selectedPlatform.is_sys || isAdmin) && startEditPlatformName(selectedPlatform)"
+                    >{{ selectedPlatform.name }}</span
+                  >
+                </template>
+                {{ t('components.aiManager.tooltips.clickToEditDisplayName') }}
+              </ui-tooltip>
+              <ui-input
+                v-else
+                v-model:value="editingPlatformNameValue"
+                size="small"
+                class="inline-input"
+                @blur="confirmEditPlatformName(selectedPlatform)"
+                @keyup.enter="confirmEditPlatformName(selectedPlatform)"
+                @keyup.esc="cancelEditPlatformName"
+                ref="platformInlineInputRef"
+                autofocus
+              />
+              <ui-tooltip v-if="selectedPlatform.is_sys" trigger="hover">
+                <template #trigger>
+                  <SparkTag size="small" :type="platKeyTagType(selectedPlatform)">{{
+                    t('components.aiManager.tags.system')
+                  }}</SparkTag>
+                </template>
+                <div style="max-width: 220px">
+                  <div>{{ t('components.aiManager.tooltips.systemPlatformReadonly') }}</div>
+                  <div style="margin-top: 6px; font-size: var(--spark-fs-xs); opacity: 0.85">
+                    {{ platKeyTagTip(selectedPlatform) }}
+                  </div>
+                </div>
+              </ui-tooltip>
+              <SparkTag v-else-if="!selectedPlatform.is_sys" size="small" type="default">{{
+                t('components.aiManager.tags.custom')
+              }}</SparkTag>
+              <ui-tooltip v-if="selectedPlatform.is_sys" trigger="hover">
+                <template #trigger>
+                  <SparkTag
+                    class="platform-credit-tag"
+                    size="small"
+                    :type="platformCreditTagType(selectedPlatform)"
+                  >
+                    {{ platformCreditText(selectedPlatform) }}<SparkIcon />
+                  </SparkTag>
+                </template>
+                {{ platformCreditTagTitle(selectedPlatform) }}
+              </ui-tooltip>
+            </div>
+            <div class="platform-actions" @click.stop>
+              <ui-tooltip trigger="hover">
+                <template #trigger>
+                  <ui-button
+                    size="tiny"
+                    quaternary
+                    class="icon-btn"
+                    :aria-label="t('components.aiManager.actions.editPlatform')"
+                    @click="openEditPlatformModal(selectedPlatform)"
+                  >
+                    <template #icon
+                      ><ui-icon><SquarePen /></ui-icon
+                    ></template>
+                  </ui-button>
+                </template>
+                {{ t('components.aiManager.actions.editPlatform') }}
+              </ui-tooltip>
+              <ui-tooltip v-if="!selectedPlatform.is_sys || isAdmin" trigger="hover">
+                <template #trigger>
+                  <ui-button
+                    size="tiny"
+                    quaternary
+                    class="icon-btn danger"
+                    :aria-label="t('components.aiManager.actions.deletePlatform')"
+                    @click="confirmDeletePlatform(selectedPlatform)"
+                  >
+                    <template #icon
+                      ><ui-icon><Trash /></ui-icon
+                    ></template>
+                  </ui-button>
+                </template>
+                {{ t('components.aiManager.actions.deletePlatform') }}
+              </ui-tooltip>
+              <ui-tooltip v-if="!selectedPlatform.is_sys || isAdmin" trigger="hover">
+                <template #trigger>
+                  <ui-button size="small" type="primary" @click="openAddModelModal(selectedPlatform)">
+                    <template #icon
+                      ><ui-icon><Plus /></ui-icon
+                    ></template>
+                    {{ t('components.aiManager.actions.addModel') }}
+                  </ui-button>
+                </template>
+                {{ t('components.aiManager.actions.addModel') }}
+              </ui-tooltip>
+            </div>
+          </header>
+          <div class="model-tools">
+            <span>{{ t('paper.modelCount', { count: filteredModels.length }) }}</span>
+            <ui-input
+              v-if="selectedPlatform.models?.length || modelQuery"
+              v-model:value="modelQuery"
+              clearable
+              size="small"
+              :aria-label="t('paper.modelsFilter')"
+              :placeholder="t('paper.modelsFilter')"
+            >
+              <template #prefix><Search :size="15" /></template>
+            </ui-input>
+          </div>
+          <div
+            v-if="filteredModels.length"
+            class="model-list"
+            v-sortable="{
+              disabled: !isAdmin || !selectedPlatform.is_sys || !!modelQuery.trim(),
+              onEnd: (evt) => onModelSortEnd(evt, selectedPlatform),
+            }"
+          >
+            <div
+              class="model-row"
+              v-for="model in filteredModels"
+              :key="model.model_id"
+              :data-id="model.model_id"
+            >
+              <div class="model-info">
+                <!-- 管理员模型拖拽手柄 -->
+                <ui-tooltip v-if="isAdmin && selectedPlatform.is_sys && !modelQuery.trim()" trigger="hover">
+                  <template #trigger>
+                    <ui-icon class="drag-handle drag-handle-sm" @mousedown.stop>
+                      <Menu />
+                    </ui-icon>
+                  </template>
+                  {{ t('components.aiManager.tooltips.dragSort') }}
+                </ui-tooltip>
+                <div class="model-identity">
+                  <!-- 可编辑的模型显示名称 -->
+                  <ui-tooltip
+                    v-if="editingDisplayNameModelId !== model.model_id"
+                    trigger="hover"
+                    :disabled="!(!selectedPlatform.is_sys || isAdmin)"
+                  >
+                    <template #trigger>
+                      <span
+                        class="model-display-name editable-name"
+                        :class="{ 'can-edit': !selectedPlatform.is_sys || isAdmin }"
+                        @click="
+                          (!selectedPlatform.is_sys || isAdmin) &&
+                          startEditDisplayName(selectedPlatform, model)
+                        "
+                        >{{ model.display_name || model.model_name }}</span
+                      >
                     </template>
-                    
-                    <!-- 模型列表 -->
-                    <div class="model-section">
-                        <div
-                            v-if="plat.models && plat.models.length > 0" 
-                            class="model-list"
-                            v-sortable="{ disabled: !isAdmin || !plat.is_sys, onEnd: (evt) => onModelSortEnd(evt, plat) }"
-                        >
-                            <div class="model-row" v-for="(model, modelIdx) in plat.models" :key="model.model_id" :data-id="model.model_id">
-                                <div class="model-info">
-                                    <!-- 管理员模型拖拽手柄 -->
-                                    <n-tooltip v-if="isAdmin && plat.is_sys" trigger="hover">
-                                        <template #trigger>
-                                            <n-icon
-                                                class="drag-handle drag-handle-sm"
-                                                @mousedown.stop
-                                            >
-                                                <Menu />
-                                            </n-icon>
-                                        </template>
-                                        {{ t('components.aiManager.tooltips.dragSort') }}
-                                    </n-tooltip>
-                                    <!-- 可编辑的模型显示名称 -->
-                                    <n-tooltip
-                                        v-if="editingDisplayNameModelId !== model.model_id"
-                                        trigger="hover"
-                                        :disabled="!(!plat.is_sys || isAdmin)"
-                                    >
-                                        <template #trigger>
-                                    <span
-                                        class="model-display-name editable-name"
-                                        :class="{ 'can-edit': !plat.is_sys || isAdmin }"
-                                        @click="(!plat.is_sys || isAdmin) && startEditDisplayName(plat, model)"
-                                    >{{ model.display_name }}</span>
-                                        </template>
-                                        {{ t('components.aiManager.tooltips.clickToEditDisplayName') }}
-                                    </n-tooltip>
-                                    <n-input
-                                        v-else
-                                        v-model:value="editingDisplayNameValue"
-                                        size="small"
-                                        class="inline-input"
-                                        @blur="confirmEditDisplayName(plat, model)"
-                                        @keyup.enter="confirmEditDisplayName(plat, model)"
-                                        @keyup.esc="cancelEditDisplayName"
-                                        ref="inlineInputRef"
-                                        autofocus
-                                    />
-                                    <div class="model-capability-badges" aria-label="model capabilities">
-                                        <n-tooltip
-                                            v-for="badge in modelCapabilityBadges(model)"
-                                            :key="badge.key"
-                                            trigger="hover"
-                                        >
-                                            <template #trigger>
-                                                <SparkTag
-                                                    class="model-capability-badge"
-                                                    size="small"
-                                                    :type="badge.type"
-                                                >{{ badge.text }}</SparkTag>
-                                            </template>
-                                            {{ badge.title }}
-                                        </n-tooltip>
-                                    </div>
-                                    <n-tooltip v-if="model.extra_body" trigger="hover">
-                                        <template #trigger>
-                                            <SparkTag class="extra-tag-desktop" size="small" type="primary">{{ t('components.aiManager.badges.extraBodyBadge') }}</SparkTag>
-                                        </template>
-                                        {{ t('components.aiManager.badges.extraBodyTooltip') }}
-                                    </n-tooltip>
-                                    <n-tooltip v-if="plat.is_sys && isTextModel(model)" trigger="hover">
-                                        <template #trigger>
-                                            <SparkTag
-                                                class="model-credit-tag"
-                                                size="small"
-                                                :type="modelCreditTagMeta(plat, model).type"
-                                            >{{ modelCreditTagMeta(plat, model).text }}<SparkIcon /></SparkTag>
-                                        </template>
-                                        {{ modelCreditTagMeta(plat, model).title }}
-                                    </n-tooltip>
-                                </div>
-                                <div class="model-actions" @click.stop>
-                                    <n-tooltip v-if="model.extra_body" trigger="hover">
-                                        <template #trigger>
-                                            <SparkTag class="extra-tag-mobile" size="small" type="primary">{{ t('components.aiManager.badges.extraBodyBadge') }}</SparkTag>
-                                        </template>
-                                        {{ t('components.aiManager.badges.extraBodyTooltip') }}
-                                    </n-tooltip>
-                                    <n-tooltip v-if="plat.is_sys && isTextModel(model)" trigger="hover">
-                                        <template #trigger>
-                                            <SparkTag
-                                                class="model-credit-tag-mobile"
-                                                size="small"
-                                                :type="modelCreditTagMeta(plat, model).type"
-                                            >{{ modelCreditTagMeta(plat, model).text }}<SparkIcon /></SparkTag>
-                                        </template>
-                                        {{ modelCreditTagMeta(plat, model).title }}
-                                    </n-tooltip>
-                                    <!-- 测速结果标签 - 正在测速时显示等待状态 -->
-                                    <n-tag
-                                        v-if="speedTestingModelIds.has(model.model_id) && !speedResults[model.model_id]?.speed"
-                                        :bordered="false"
-                                        type="warning"
-                                        size="small"
-                                        class="speed-tag testing"
-                                    >
-                                        <template #icon>
-                                            <n-spin size="small" stroke="#e6a23c" />
-                                        </template>
-                                        {{ t('components.aiManager.speed.waitingResponse') }}
-                                    </n-tag>
-                                    
-                                    <!-- 测速结果标签 - 有结果时显示，点击可关闭 -->
-                                    <n-tooltip v-else-if="speedResults[model.model_id]" trigger="hover">
-                                        <template #trigger>
-                                            <n-tag
-                                                :bordered="false"
-                                                type="success"
-                                                size="small"
-                                                class="speed-tag"
-                                                :class="{ 'testing': speedTestingModelIds.has(model.model_id) }"
-                                                @click.stop="clearSpeedResult(model.model_id)"
-                                            >
-                                                <template #icon v-if="speedTestingModelIds.has(model.model_id)">
-                                                    <n-spin size="small" stroke="#67c23a" />
-                                                </template>
-                                                {{ speedResults[model.model_id].speed.toFixed(1) }} token/s
-                                            </n-tag>
-                                        </template>
-                                        <div style="text-align: left">
-                                            <div>{{ t('components.aiManager.speed.avgSpeed') }}: {{ speedResults[model.model_id].speed.toFixed(1) }} token/s</div>
-                                            <div>{{ t('components.aiManager.speed.firstTokenLatency') }}: {{ speedResults[model.model_id].ftl ? speedResults[model.model_id].ftl.toFixed(0) + 'ms' : t('components.aiManager.speed.waiting') }} <span style="font-size: var(--spark-fs-3xs); opacity: 0.8">({{ t('components.aiManager.speed.withReasoning') }})</span></div>
-                                        </div>
-                                    </n-tooltip>
+                    {{ t('components.aiManager.tooltips.clickToEditDisplayName') }}
+                  </ui-tooltip>
+                  <ui-input
+                    v-else
+                    v-model:value="editingDisplayNameValue"
+                    size="small"
+                    class="inline-input"
+                    @blur="confirmEditDisplayName(selectedPlatform, model)"
+                    @keyup.enter="confirmEditDisplayName(selectedPlatform, model)"
+                    @keyup.esc="cancelEditDisplayName"
+                    ref="inlineInputRef"
+                    autofocus
+                  />
 
-                                    <!-- 测速按钮 -->
-                                    <n-tooltip v-if="isTextModel(model)" trigger="hover">
-                                        <template #trigger>
-                                            <n-button
-                                                size="tiny"
-                                                quaternary
-                                                class="action-btn icon-btn btn-yellow"
-                                                @click="speedTestModel(plat, model)"
-                                                :loading="speedTestingModelIds.has(model.model_id)"
-                                                :disabled="testingModelId === model.model_id"
-                                            >
-                                                <template #icon><n-icon><Activity /></n-icon></template>
-                                            </n-button>
-                                        </template>
-                                        {{ t('components.aiManager.actions.speedTest') }}
-                                    </n-tooltip>
+                  <small v-if="model.display_name && model.display_name !== model.model_name">{{
+                    model.model_name
+                  }}</small>
+                </div>
+                <span class="model-kind">{{ modelTypeLabel(model) }}</span>
+                <ui-tooltip v-if="model.extra_body" trigger="hover">
+                  <template #trigger>
+                    <SparkTag size="small" type="primary">{{
+                      t('components.aiManager.badges.extraBodyBadge')
+                    }}</SparkTag>
+                  </template>
+                  {{ t('components.aiManager.badges.extraBodyTooltip') }}
+                </ui-tooltip>
+                <ui-tooltip v-if="selectedPlatform.is_sys && isTextModel(model)" trigger="hover">
+                  <template #trigger>
+                    <SparkTag
+                      class="model-credit-tag"
+                      size="small"
+                      :type="modelCreditTagMeta(selectedPlatform, model).type"
+                      >{{ modelCreditTagMeta(selectedPlatform, model).text }}<SparkIcon
+                    /></SparkTag>
+                  </template>
+                  {{ modelCreditTagMeta(selectedPlatform, model).title }}
+                </ui-tooltip>
+              </div>
+              <div class="model-actions" @click.stop>
+                <!-- 测速结果标签 - 正在测速时显示等待状态 -->
+                <ui-tag
+                  v-if="speedTestingModelIds.has(model.model_id) && !speedResults[model.model_id]?.speed"
+                  :bordered="false"
+                  type="warning"
+                  size="small"
+                  class="speed-tag testing"
+                >
+                  <template #icon>
+                    <ui-spin size="small" stroke="currentColor" />
+                  </template>
+                  {{ t('components.aiManager.speed.waitingResponse') }}
+                </ui-tag>
 
-                                    <!-- 测试按钮 -->
-                                    <n-tooltip v-if="isTextModel(model)" trigger="hover">
-                                        <template #trigger>
-                                            <n-button
-                                                size="tiny"
-                                                quaternary
-                                                class="action-btn icon-btn btn-green"
-                                                @click="testExistingModel(plat, model)"
-                                                :loading="testingModelId === model.model_id"
-                                                :disabled="speedTestingModelIds.has(model.model_id)"
-                                            >
-                                                <template #icon><n-icon><CircleCheck /></n-icon></template>
-                                            </n-button>
-                                        </template>
-                                        {{ t('components.aiManager.actions.testConnection') }}
-                                    </n-tooltip>
-                                    <n-tooltip v-if="isEmbeddingModel(model)" trigger="hover">
-                                        <template #trigger>
-                                            <n-button
-                                                size="tiny"
-                                                quaternary
-                                                class="action-btn icon-btn btn-green"
-                                                @click="saveUserEmbeddingSelection(plat.platform_id, model.model_id)"
-                                                :loading="embeddingSaving"
-                                                :disabled="embeddingSelection.platform_id === plat.platform_id && embeddingSelection.model_id === model.model_id"
-                                            >
-                                                <template #icon><n-icon><Zap /></n-icon></template>
-                                            </n-button>
-                                        </template>
-                                        {{ t('components.aiManager.embedding.setDefault') }}
-                                    </n-tooltip>
-                                    <n-tooltip v-if="isEmbeddingModel(model)" trigger="hover">
-                                        <template #trigger>
-                                            <n-button size="tiny" quaternary class="action-btn icon-btn btn-green" @click="testEmbeddingModel(plat, model)">
-                                                <template #icon><n-icon><CircleCheck /></n-icon></template>
-                                            </n-button>
-                                        </template>
-                                        {{ t('components.aiManager.actions.testConnection') }}
-                                    </n-tooltip>
-
-                                    <!-- 编辑按钮 -->
-                                    <n-tooltip v-if="!plat.is_sys || isAdmin" trigger="hover">
-                                        <template #trigger>
-                                            <n-button
-                                                size="tiny"
-                                                quaternary
-                                                class="action-btn icon-btn btn-blue"
-                                                @click="openEditModelModal(plat, model)"
-                                            >
-                                                <template #icon><n-icon><SquarePen /></n-icon></template>
-                                            </n-button>
-                                        </template>
-                                        {{ t('components.aiManager.actions.editModel') }}
-                                    </n-tooltip>
-
-                                    <!-- 删除按钮 -->
-                                    <n-tooltip v-if="!plat.is_sys || isAdmin" trigger="hover">
-                                        <template #trigger>
-                                            <n-button
-                                                size="tiny"
-                                                quaternary
-                                                class="action-btn icon-btn btn-red"
-                                                @click="confirmDeleteModel(model, plat)"
-                                            >
-                                                <template #icon><n-icon><Trash /></n-icon></template>
-                                            </n-button>
-                                        </template>
-                                        {{ t('components.aiManager.actions.deleteModel') }}
-                                    </n-tooltip>
-                                </div>
-                            </div>
-                        </div>
-                        <n-text v-else depth="3" style="font-size: var(--spark-fs-xs);">{{ t('components.aiManager.empty.noModels') }}</n-text>
+                <!-- 测速结果标签 - 有结果时显示，点击可关闭 -->
+                <ui-tooltip v-else-if="speedResults[model.model_id]" trigger="hover">
+                  <template #trigger>
+                    <ui-tag
+                      :bordered="false"
+                      type="success"
+                      size="small"
+                      class="speed-tag"
+                      :class="{ testing: speedTestingModelIds.has(model.model_id) }"
+                      @click.stop="clearSpeedResult(model.model_id)"
+                    >
+                      <template #icon v-if="speedTestingModelIds.has(model.model_id)">
+                        <ui-spin size="small" stroke="currentColor" />
+                      </template>
+                      {{ speedResults[model.model_id].speed.toFixed(1) }} token/s
+                    </ui-tag>
+                  </template>
+                  <div style="text-align: left">
+                    <div>
+                      {{ t('components.aiManager.speed.avgSpeed') }}:
+                      {{ speedResults[model.model_id].speed.toFixed(1) }} token/s
                     </div>
+                    <div>
+                      {{ t('components.aiManager.speed.firstTokenLatency') }}:
+                      {{
+                        speedResults[model.model_id].ftl
+                          ? speedResults[model.model_id].ftl.toFixed(0) + 'ms'
+                          : t('components.aiManager.speed.waiting')
+                      }}
+                      <span style="font-size: var(--spark-fs-3xs); opacity: 0.8"
+                        >({{ t('components.aiManager.speed.withReasoning') }})</span
+                      >
+                    </div>
+                  </div>
+                </ui-tooltip>
 
-                </n-collapse-item>
-            </n-collapse>
-            
-            <n-empty v-else :description="t('components.aiManager.empty.noPlatforms')" />
-            
-        </div>
+                <!-- 测速按钮 -->
+                <ui-tooltip v-if="isTextModel(model)" trigger="hover">
+                  <template #trigger>
+                    <ui-button
+                      size="tiny"
+                      quaternary
+                      class="icon-btn"
+                      :aria-label="t('components.aiManager.actions.speedTest')"
+                      @click="speedTestModel(selectedPlatform, model)"
+                      :loading="speedTestingModelIds.has(model.model_id)"
+                      :disabled="testingModelId === model.model_id"
+                    >
+                      <template #icon
+                        ><ui-icon><Activity /></ui-icon
+                      ></template>
+                    </ui-button>
+                  </template>
+                  {{ t('components.aiManager.actions.speedTest') }}
+                </ui-tooltip>
+
+                <!-- 测试按钮 -->
+                <ui-tooltip v-if="isTextModel(model)" trigger="hover">
+                  <template #trigger>
+                    <ui-button
+                      size="tiny"
+                      quaternary
+                      class="icon-btn"
+                      :aria-label="t('components.aiManager.actions.testConnection')"
+                      @click="testExistingModel(selectedPlatform, model)"
+                      :loading="testingModelId === model.model_id"
+                      :disabled="speedTestingModelIds.has(model.model_id)"
+                    >
+                      <template #icon
+                        ><ui-icon><CircleCheck /></ui-icon
+                      ></template>
+                    </ui-button>
+                  </template>
+                  {{ t('components.aiManager.actions.testConnection') }}
+                </ui-tooltip>
+                <ui-tooltip v-if="isEmbeddingModel(model)" trigger="hover">
+                  <template #trigger>
+                    <ui-button
+                      size="tiny"
+                      quaternary
+                      class="icon-btn"
+                      :aria-label="t('components.aiManager.embedding.setDefault')"
+                      @click="saveUserEmbeddingSelection(selectedPlatform.platform_id, model.model_id)"
+                      :loading="embeddingSaving"
+                      :disabled="
+                        embeddingSelection.platform_id === selectedPlatform.platform_id &&
+                        embeddingSelection.model_id === model.model_id
+                      "
+                    >
+                      <template #icon
+                        ><ui-icon><Zap /></ui-icon
+                      ></template>
+                    </ui-button>
+                  </template>
+                  {{ t('components.aiManager.embedding.setDefault') }}
+                </ui-tooltip>
+                <ui-tooltip v-if="isEmbeddingModel(model)" trigger="hover">
+                  <template #trigger>
+                    <ui-button
+                      size="tiny"
+                      quaternary
+                      class="icon-btn"
+                      :aria-label="t('components.aiManager.actions.testConnection')"
+                      @click="testEmbeddingModel(selectedPlatform, model)"
+                    >
+                      <template #icon
+                        ><ui-icon><CircleCheck /></ui-icon
+                      ></template>
+                    </ui-button>
+                  </template>
+                  {{ t('components.aiManager.actions.testConnection') }}
+                </ui-tooltip>
+
+                <!-- 编辑按钮 -->
+                <ui-tooltip v-if="!selectedPlatform.is_sys || isAdmin" trigger="hover">
+                  <template #trigger>
+                    <ui-button
+                      size="tiny"
+                      quaternary
+                      class="icon-btn"
+                      :aria-label="t('components.aiManager.actions.editModel')"
+                      @click="openEditModelModal(selectedPlatform, model)"
+                    >
+                      <template #icon
+                        ><ui-icon><SquarePen /></ui-icon
+                      ></template>
+                    </ui-button>
+                  </template>
+                  {{ t('components.aiManager.actions.editModel') }}
+                </ui-tooltip>
+
+                <!-- 删除按钮 -->
+                <ui-tooltip v-if="!selectedPlatform.is_sys || isAdmin" trigger="hover">
+                  <template #trigger>
+                    <ui-button
+                      size="tiny"
+                      quaternary
+                      class="icon-btn danger"
+                      :aria-label="t('components.aiManager.actions.deleteModel')"
+                      @click="confirmDeleteModel(model, selectedPlatform)"
+                    >
+                      <template #icon
+                        ><ui-icon><Trash /></ui-icon
+                      ></template>
+                    </ui-button>
+                  </template>
+                  {{ t('components.aiManager.actions.deleteModel') }}
+                </ui-tooltip>
+              </div>
+            </div>
+          </div>
+
+          <p v-else class="models-empty">
+            {{ t(modelQuery.trim() ? 'paper.modelsNone' : 'paper.modelsEmpty') }}
+          </p>
+        </section>
+      </div>
+      <ui-empty v-else :description="t('components.aiManager.empty.noPlatforms')" />
 
         <!-- 添加平台弹窗 -->
-        <n-modal v-model:show="showAddPlatformModal">
-            <n-card 
+        <ui-modal v-model:show="showAddPlatformModal">
+            <ui-card
                 style="width: 500px" 
                 :title="newPlatform.isSys ? t('components.aiManager.modal.addSystemPlatformTitle') : t('components.aiManager.modal.addCustomPlatformTitle')" 
                 :bordered="false" 
@@ -514,18 +609,18 @@
                 header-style="padding-bottom: 8px;"
                 content-style="padding-top: 0;"
             >
-                <n-form>
-                    <n-form-item :label="t('components.aiManager.form.platformName')">
-                        <n-input v-model:value="newPlatform.name" :placeholder="t('components.aiManager.form.platformNamePlaceholder')" />
-                    </n-form-item>
-                    <n-form-item :label="t('components.aiManager.form.baseUrl')">
-                        <n-input v-model:value="newPlatform.baseUrl" placeholder="https://api.example.com/v1" :input-props="{ autocomplete: 'off' }" />
-                    </n-form-item>
-                    <n-form-item :label="t('components.aiManager.form.apiKeyForAll')">
-                        <n-input v-model:value="newPlatform.apiKey" type="password" show-password-on="click" :placeholder="t('components.aiManager.form.apiKeyPlaceholder')" :input-props="{ autocomplete: 'new-password' }" />
-                    </n-form-item>
-                    <n-form-item v-if="isAdmin && newPlatform.isSys" :label="t('components.aiManager.form.platformCreditBalance')">
-                        <n-input-number
+                <ui-form>
+                    <ui-form-item :label="t('components.aiManager.form.platformName')">
+                        <ui-input v-model:value="newPlatform.name" :placeholder="t('components.aiManager.form.platformNamePlaceholder')" />
+                    </ui-form-item>
+                    <ui-form-item :label="t('components.aiManager.form.baseUrl')">
+                        <ui-input v-model:value="newPlatform.baseUrl" placeholder="https://api.example.com/v1" :input-props="{ autocomplete: 'off' }" />
+                    </ui-form-item>
+                    <ui-form-item :label="t('components.aiManager.form.apiKeyForAll')">
+                        <ui-input v-model:value="newPlatform.apiKey" type="password" show-password-on="click" :placeholder="t('components.aiManager.form.apiKeyPlaceholder')" :input-props="{ autocomplete: 'new-password' }" />
+                    </ui-form-item>
+                    <ui-form-item v-if="isAdmin && newPlatform.isSys" :label="t('components.aiManager.form.platformCreditBalance')">
+                        <ui-input-number
                             v-model:value="newPlatform.sysCreditBalance"
                             :min="0"
                             :precision="2"
@@ -534,46 +629,46 @@
                             style="width: 100%"
                             :placeholder="t('components.aiManager.form.platformCreditUnlimited')"
                         />
-                    </n-form-item>
-                    <n-form-item :label="t('components.aiManager.form.rechargeUrl')">
-                        <n-input
+                    </ui-form-item>
+                    <ui-form-item :label="t('components.aiManager.form.rechargeUrl')">
+                        <ui-input
                             v-model:value="newPlatform.rechargeUrl"
                             :placeholder="t('components.aiManager.form.rechargeUrlPlaceholder')"
                             :input-props="{ autocomplete: 'off' }"
                         />
-                    </n-form-item>
+                    </ui-form-item>
 
                     <!-- 管理员专属：系统平台开关 -->
-                    <n-form-item v-if="isAdmin" :show-feedback="false" style="margin-top: 10px;">
+                    <ui-form-item v-if="isAdmin" :show-feedback="false" style="margin-top: 10px;">
                         <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
                             <div style="display: flex; align-items: center; gap: 6px;">
                                 <span style="font-weight: 500; font-size: var(--spark-fs-sm); opacity: 0.8;">{{ t('components.aiManager.form.setAsSystemPlatform') }}</span>
-                                <n-tooltip trigger="hover" placement="top" :width="240">
+                                <ui-tooltip trigger="hover" placement="top" :width="240">
                                     <template #trigger>
-                                        <n-icon size="16" style="cursor: help; opacity: 0.6; display: flex;">
+                                        <ui-icon size="16" style="cursor: help; opacity: 0.6; display: flex;">
                                             <Info />
-                                        </n-icon>
+                                        </ui-icon>
                                     </template>
                                     {{ t('components.aiManager.form.setAsSystemPlatformHint') }}
-                                </n-tooltip>
+                                </ui-tooltip>
                             </div>
-                            <n-switch size="small" v-model:value="newPlatform.isSys" />
+                            <ui-switch size="small" v-model:value="newPlatform.isSys" />
                         </div>
-                    </n-form-item>
-                </n-form>
+                    </ui-form-item>
+                </ui-form>
                 <template #footer>
                     <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                        <n-button @click="showAddPlatformModal = false">{{ t('views.common.cancel') }}</n-button>
-                        <n-button type="primary" @click="handleAddPlatform" :loading="saving">{{ t('views.common.create') }}</n-button>
+                        <ui-button @click="showAddPlatformModal = false">{{ t('views.common.cancel') }}</ui-button>
+                        <ui-button type="primary" @click="handleAddPlatform" :loading="saving">{{ t('views.common.create') }}</ui-button>
                     </div>
                 </template>
-            </n-card>
-        </n-modal>
+            </ui-card>
+        </ui-modal>
 
         <!-- 编辑平台弹窗（含密钥配置） -->
-        <n-modal v-model:show="showEditPlatformModal">
-            <n-card style="width: 500px" :title="t('components.aiManager.modal.editPlatformTitle')" :bordered="false" size="huge">
-                <n-form>
+        <ui-modal v-model:show="showEditPlatformModal">
+            <ui-card style="width: 500px" :title="t('components.aiManager.modal.editPlatformTitle')" :bordered="false" size="huge">
+                <ui-form>
                     <SparkAlert
                         v-if="keyAlertMeta(editingPlatform)"
                         style="margin-bottom: 14px"
@@ -582,40 +677,40 @@
                     >
                         {{ keyAlertMeta(editingPlatform)?.message || '' }}
                     </SparkAlert>
-                    <n-form-item :label="t('components.aiManager.form.platformName')">
-                        <n-input-group>
-                            <n-input v-model:value="editingPlatform.name" :disabled="editingPlatform.is_sys && !isAdmin" />
-                            <n-tooltip v-if="editingPlatform.rechargeUrl && editingPlatform.rechargeUrl.trim()" trigger="hover">
+                    <ui-form-item :label="t('components.aiManager.form.platformName')">
+                        <ui-input-group>
+                            <ui-input v-model:value="editingPlatform.name" :disabled="editingPlatform.is_sys && !isAdmin" />
+                            <ui-tooltip v-if="editingPlatform.rechargeUrl && editingPlatform.rechargeUrl.trim()" trigger="hover">
                                 <template #trigger>
-                                    <n-button class="recharge-link-btn" secondary @click="openRechargeUrl(editingPlatform.rechargeUrl)">
-                                        <template #icon><n-icon><CreditCard /></n-icon></template>
-                                    </n-button>
+                                    <ui-button class="recharge-link-btn" secondary @click="openRechargeUrl(editingPlatform.rechargeUrl)">
+                                        <template #icon><ui-icon><CreditCard /></ui-icon></template>
+                                    </ui-button>
                                 </template>
                                 {{ t('components.aiManager.actions.openRechargeUrl') }}
-                            </n-tooltip>
-                        </n-input-group>
-                    </n-form-item>
-                    <n-form-item v-if="!(editingPlatform.is_sys && !isAdmin)" :label="t('components.aiManager.form.baseUrl')">
-                        <n-input v-model:value="editingPlatform.baseUrl" :input-props="{ autocomplete: 'off' }" :disabled="editingPlatform.is_sys && !isAdmin" />
-                    </n-form-item>
-                    <n-form-item v-if="!(editingPlatform.is_sys && !isAdmin)" :label="t('components.aiManager.form.rechargeUrl')">
-                        <n-input
+                            </ui-tooltip>
+                        </ui-input-group>
+                    </ui-form-item>
+                    <ui-form-item v-if="!(editingPlatform.is_sys && !isAdmin)" :label="t('components.aiManager.form.baseUrl')">
+                        <ui-input v-model:value="editingPlatform.baseUrl" :input-props="{ autocomplete: 'off' }" :disabled="editingPlatform.is_sys && !isAdmin" />
+                    </ui-form-item>
+                    <ui-form-item v-if="!(editingPlatform.is_sys && !isAdmin)" :label="t('components.aiManager.form.rechargeUrl')">
+                        <ui-input
                             v-model:value="editingPlatform.rechargeUrl"
                             :placeholder="t('components.aiManager.form.rechargeUrlPlaceholder')"
                             :input-props="{ autocomplete: 'off' }"
                             :disabled="editingPlatform.is_sys && !isAdmin"
                         />
-                    </n-form-item>
-                    <n-form-item :label="t('components.aiManager.form.apiKey')">
-                        <n-input v-model:value="editingApiKey" type="password" show-password-on="click" :placeholder="t('components.aiManager.form.enterApiKey')" :input-props="{ autocomplete: 'new-password' }" />
+                    </ui-form-item>
+                    <ui-form-item :label="t('components.aiManager.form.apiKey')">
+                        <ui-input v-model:value="editingApiKey" type="password" show-password-on="click" :placeholder="t('components.aiManager.form.enterApiKey')" :input-props="{ autocomplete: 'new-password' }" />
                         <template #feedback>
                             <span v-if="editingPlatform.is_sys && !editingApiKey" style="color: var(--spark-primary); font-size: var(--spark-fs-xs); opacity: 0.8;">
                                 {{ t('components.aiManager.form.managedKeyHint') }}
                             </span>
                         </template>
-                    </n-form-item>
-                    <n-form-item v-if="editingPlatform.is_sys && isAdmin" :label="t('components.aiManager.form.platformCreditBalance')">
-                        <n-input-number
+                    </ui-form-item>
+                    <ui-form-item v-if="editingPlatform.is_sys && isAdmin" :label="t('components.aiManager.form.platformCreditBalance')">
+                        <ui-input-number
                             v-model:value="editingPlatform.sysCreditBalance"
                             :min="0"
                             :precision="2"
@@ -624,45 +719,45 @@
                             style="width: 100%"
                             :placeholder="t('components.aiManager.form.platformCreditUnlimited')"
                         />
-                    </n-form-item>
-                </n-form>
+                    </ui-form-item>
+                </ui-form>
                 <template #footer>
                     <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                        <n-button @click="showEditPlatformModal = false">{{ t('views.common.cancel') }}</n-button>
-                        <n-button type="primary" @click="handleUpdatePlatform" :loading="saving">{{ t('views.common.save') }}</n-button>
+                        <ui-button @click="showEditPlatformModal = false">{{ t('views.common.cancel') }}</ui-button>
+                        <ui-button type="primary" @click="handleUpdatePlatform" :loading="saving">{{ t('views.common.save') }}</ui-button>
                     </div>
                 </template>
-            </n-card>
-        </n-modal>
+            </ui-card>
+        </ui-modal>
 
         <!-- 添加模型弹窗 -->
-        <n-modal v-model:show="showAddModelModal">
-            <n-card style="width: 680px" :title="t('components.aiManager.modal.addModelFor', { platform: currentPlatform?.name || '' })" :bordered="false" size="huge" header-style="padding-bottom: 8px;" content-style="padding-top: 0;">
+        <ui-modal v-model:show="showAddModelModal">
+            <ui-card style="width: 680px" :title="t('components.aiManager.modal.addModelFor', { platform: currentPlatform?.name || '' })" :bordered="false" size="huge" header-style="padding-bottom: 8px;" content-style="padding-top: 0;">
                 <template #header-extra>
-                    <n-tooltip trigger="hover">
+                    <ui-tooltip trigger="hover">
                         <template #trigger>
-                            <n-button quaternary circle size="small" @click="showAddModelModal = false">
-                                <template #icon><n-icon><X /></n-icon></template>
-                            </n-button>
+                            <ui-button quaternary circle size="small" @click="showAddModelModal = false">
+                                <template #icon><ui-icon><X /></ui-icon></template>
+                            </ui-button>
                         </template>
                         {{ t('common.close') }}
-                    </n-tooltip>
+                    </ui-tooltip>
                 </template>
-                <n-form style="display: flex; flex-direction: column;">
-                    <n-form-item :label="t('components.aiManager.form.modelCapabilities')">
+                <ui-form style="display: flex; flex-direction: column;">
+                    <ui-form-item :label="t('components.aiManager.form.modelCapabilities')">
                         <div class="capability-check-row">
-                            <n-checkbox
+                            <ui-checkbox
                                 v-for="option in modelAbilityOptions"
                                 :key="option.value"
                                 :checked="isModelAbilityChecked(newModel, option.value)"
                                 @update:checked="checked => toggleModelAbility(newModel, option.value, checked)"
                             >
                                 {{ option.label }}
-                            </n-checkbox>
+                            </ui-checkbox>
                         </div>
-                    </n-form-item>
-                    <n-form-item v-if="isImageModel(newModel)" :label="t('components.aiManager.form.imageAdapter')">
-                        <n-select
+                    </ui-form-item>
+                    <ui-form-item v-if="isImageModel(newModel)" :label="t('components.aiManager.form.imageAdapter')">
+                        <ui-select
                             v-model:value="newModel.imageAdapter"
                             :options="imageAdapterOptions"
                             :placeholder="t('components.aiManager.form.imageAdapterPlaceholder')"
@@ -670,30 +765,30 @@
                         <template #feedback>
                             <span class="form-hint">{{ t('components.aiManager.form.imageAdapterHint') }}</span>
                         </template>
-                    </n-form-item>
+                    </ui-form-item>
                     <!-- 搜索框 + 探测按钮（仅文本模型显示） -->
-                    <n-form-item v-if="isNewModelText" :label="t('components.aiManager.form.searchModel')">
-                        <n-input-group>
-                            <n-input v-model:value="searchKeyword" :placeholder="t('components.aiManager.form.searchModelPlaceholder')" clearable />
-                            <n-button @click="fetchRemoteModels(true)" :loading="fetching" type="info" ghost>
+                    <ui-form-item v-if="isNewModelText" :label="t('components.aiManager.form.searchModel')">
+                        <ui-input-group>
+                            <ui-input v-model:value="searchKeyword" :placeholder="t('components.aiManager.form.searchModelPlaceholder')" clearable />
+                            <ui-button @click="fetchRemoteModels(true)" :loading="fetching" type="info" ghost>
                                 {{ remoteModels.length > 0 ? t('components.aiManager.actions.refresh') : t('components.aiManager.actions.probeList') }}
-                            </n-button>
-                        </n-input-group>
-                    </n-form-item>
+                            </ui-button>
+                        </ui-input-group>
+                    </ui-form-item>
                     
                     <SparkCollapseTransition :show="isNewModelText && remoteModels.length > 0">
                         <div class="remote-models-box">
                             <div class="remote-models-header">
-                                <n-text depth="3" style="font-size: var(--spark-fs-xs);">
+                                <ui-text depth="3" style="font-size: var(--spark-fs-xs);">
                                     {{ t('components.aiManager.remoteModels.foundCount', { count: remoteModels.length }) }}
                                     <span v-if="searchKeyword && filteredRemoteModels.length !== remoteModels.length">
                                         ({{ t('components.aiManager.remoteModels.matchCount', { count: filteredRemoteModels.length }) }})
                                     </span>
-                                </n-text>
-                                <n-button size="tiny" text @click="remoteModels = []">{{ t('views.common.close') }}</n-button>
+                                </ui-text>
+                                <ui-button size="tiny" text @click="remoteModels = []">{{ t('views.common.close') }}</ui-button>
                             </div>
-                            <n-space v-if="filteredRemoteModels.length > 0" :size="4" style="flex-wrap: wrap;">
-                                <n-tag 
+                            <ui-space v-if="filteredRemoteModels.length > 0" :size="4" style="flex-wrap: wrap;">
+                                <ui-tag
                                     v-for="m in filteredRemoteModels" 
                                     :key="m.id" 
                                     size="small"
@@ -702,42 +797,42 @@
                                     :type="newModel.modelName === m.id ? 'primary' : 'default'"
                                 >
                                     {{ m.id }}
-                                </n-tag>
-                            </n-space>
-                            <n-text v-else depth="3" style="font-size: var(--spark-fs-xs);">{{ t('components.aiManager.remoteModels.noMatch') }}</n-text>
+                                </ui-tag>
+                            </ui-space>
+                            <ui-text v-else depth="3" style="font-size: var(--spark-fs-xs);">{{ t('components.aiManager.remoteModels.noMatch') }}</ui-text>
                         </div>
                     </SparkCollapseTransition>
 
                     <!-- 模型ID（可编辑） -->
-                    <n-form-item :label="t('components.aiManager.form.modelNameLabel')">
-                        <n-input 
+                    <ui-form-item :label="t('components.aiManager.form.modelNameLabel')">
+                        <ui-input
                             v-model:value="newModel.modelName" 
                             :placeholder="t('components.aiManager.form.modelNamePlaceholder')" 
                         />
-                    </n-form-item>
+                    </ui-form-item>
 
-                    <n-form-item :label="t('components.aiManager.form.displayName')">
-                        <n-input v-model:value="newModel.displayName" :placeholder="t('components.aiManager.form.displayNamePlaceholder')" />
-                    </n-form-item>
-                    <n-form-item v-if="currentPlatform?.is_sys && isNewModelText" :label="t('components.aiManager.form.modelPricing')">
+                    <ui-form-item :label="t('components.aiManager.form.displayName')">
+                        <ui-input v-model:value="newModel.displayName" :placeholder="t('components.aiManager.form.displayNamePlaceholder')" />
+                    </ui-form-item>
+                    <ui-form-item v-if="currentPlatform?.is_sys && isNewModelText" :label="t('components.aiManager.form.modelPricing')">
                         <div class="compact-field-row compact-field-row--triple">
-                            <n-input-number v-model:value="newModel.inputPricePerMillion" :min="0" :precision="2" :step="0.01" :placeholder="t('components.aiManager.form.modelInputPriceShort')" :disabled="!systemConfig.billing_enabled" />
-                            <n-input-number v-model:value="newModel.cachedInputPricePerMillion" :min="0" :precision="2" :step="0.01" :placeholder="t('components.aiManager.form.modelCachedInputPriceShort')" :disabled="!systemConfig.billing_enabled" />
-                            <n-input-number v-model:value="newModel.outputPricePerMillion" :min="0" :precision="2" :step="0.01" :placeholder="t('components.aiManager.form.modelOutputPriceShort')" :disabled="!systemConfig.billing_enabled" />
+                            <ui-input-number v-model:value="newModel.inputPricePerMillion" :min="0" :precision="2" :step="0.01" :placeholder="t('components.aiManager.form.modelInputPriceShort')" :disabled="!systemConfig.billing_enabled" />
+                            <ui-input-number v-model:value="newModel.cachedInputPricePerMillion" :min="0" :precision="2" :step="0.01" :placeholder="t('components.aiManager.form.modelCachedInputPriceShort')" :disabled="!systemConfig.billing_enabled" />
+                            <ui-input-number v-model:value="newModel.outputPricePerMillion" :min="0" :precision="2" :step="0.01" :placeholder="t('components.aiManager.form.modelOutputPriceShort')" :disabled="!systemConfig.billing_enabled" />
                         </div>
                         <template #feedback>
                             <span v-if="!systemConfig.billing_enabled" class="form-hint">{{ t('components.aiManager.form.enableBillingBeforePricing') }}</span>
                         </template>
-                    </n-form-item>
-                    <n-form-item v-if="isNewModelText" :label="t('components.aiManager.form.temperatureOptional')">
-                        <n-space vertical :size="6" class="temp-setting-block">
+                    </ui-form-item>
+                    <ui-form-item v-if="isNewModelText" :label="t('components.aiManager.form.temperatureOptional')">
+                        <ui-space vertical :size="6" class="temp-setting-block">
                             <div class="temp-setting-row">
-                                <n-switch v-model:value="newModel.temperatureEnabled">
+                                <ui-switch v-model:value="newModel.temperatureEnabled">
                                     <template #checked>{{ t('components.aiManager.form.enabled') }}</template>
                                     <template #unchecked>{{ t('components.aiManager.form.disabled') }}</template>
-                                </n-switch>
-                                <n-space align="center" :size="8" class="temp-input-group">
-                                    <n-input-number
+                                </ui-switch>
+                                <ui-space align="center" :size="8" class="temp-input-group">
+                                    <ui-input-number
                                         v-model:value="newModel.temperature"
                                         :min="TEMP_MIN"
                                         :max="TEMP_MAX"
@@ -746,20 +841,20 @@
                                         placeholder="Temperature"
                                         style="width: 160px"
                                     />
-                                    <n-text depth="3" class="temp-range-text">{{ TEMP_MIN }} - {{ TEMP_MAX }}</n-text>
-                                </n-space>
+                                    <ui-text depth="3" class="temp-range-text">{{ TEMP_MIN }} - {{ TEMP_MAX }}</ui-text>
+                                </ui-space>
                             </div>
                             <div class="temp-hint-line">
-                                <n-icon class="temp-hint-icon"><CircleAlert /></n-icon>
-                                <n-text depth="3" class="temp-hint-text">
+                                <ui-icon class="temp-hint-icon"><CircleAlert /></ui-icon>
+                                <ui-text depth="3" class="temp-hint-text">
                                     {{ t('components.aiManager.form.temperatureHint') }}
-                                </n-text>
+                                </ui-text>
                             </div>
-                        </n-space>
-                    </n-form-item>
-                    <n-form-item v-if="isNewModelText" :label="t('components.aiManager.form.tokenLimits')">
+                        </ui-space>
+                    </ui-form-item>
+                    <ui-form-item v-if="isNewModelText" :label="t('components.aiManager.form.tokenLimits')">
                         <div class="compact-field-row compact-field-row--double">
-                            <n-input
+                            <ui-input
                                 v-model:value="tokenTexts.addContext"
                                 :placeholder="t('components.aiManager.form.maxContextTokens')"
                                 clearable
@@ -767,8 +862,8 @@
                                 @clear="onTokenClear('addContext', newModel as any, 'maxContextTokens')"
                             >
                                 <template #suffix><span class="token-unit-badge">K</span></template>
-                            </n-input>
-                            <n-input
+                            </ui-input>
+                            <ui-input
                                 v-model:value="tokenTexts.addOutput"
                                 :placeholder="t('components.aiManager.form.maxOutputTokens')"
                                 clearable
@@ -776,24 +871,24 @@
                                 @clear="onTokenClear('addOutput', newModel as any, 'maxOutputTokens')"
                             >
                                 <template #suffix><span class="token-unit-badge">K</span></template>
-                            </n-input>
+                            </ui-input>
                         </div>
                         <template #feedback>
                             <span class="token-range-hint">
-                                <n-icon><CircleAlert /></n-icon>
+                                <ui-icon><CircleAlert /></ui-icon>
                                 {{ t('components.aiManager.form.maxTokensAutoHint') }}
                             </span>
                         </template>
-                    </n-form-item>
-                    <n-form-item class="add-model-extra-body" :show-feedback="false" :label="t('components.aiManager.form.extraBodyOptional')">
+                    </ui-form-item>
+                    <ui-form-item class="add-model-extra-body" :show-feedback="false" :label="t('components.aiManager.form.extraBodyOptional')">
                         <div class="extra-body-editor">
                             <div class="extra-body-toolbar">
-                                <n-button size="tiny" secondary @click="formatExtraBody(newModel)">
-                                    <template #icon><n-icon><Braces /></n-icon></template>
+                                <ui-button size="tiny" secondary @click="formatExtraBody(newModel)">
+                                    <template #icon><ui-icon><Braces /></ui-icon></template>
                                     {{ t('components.aiManager.form.formatJson') }}
-                                </n-button>
+                                </ui-button>
                                 <template v-if="isNewModelText">
-                                    <n-button
+                                    <ui-button
                                         v-for="effort in reasoningEffortOptions"
                                         :key="effort"
                                         size="tiny"
@@ -801,54 +896,54 @@
                                         @click="setReasoningEffort(newModel, effort)"
                                     >
                                         {{ t('components.aiManager.form.addReasoningEffort', { effort }) }}
-                                    </n-button>
+                                    </ui-button>
                                 </template>
                             </div>
-                            <n-input
+                            <ui-input
                                 v-model:value="newModel.extraBody"
                                 type="textarea"
                                 :autosize="{ minRows: 2, maxRows: 10 }"
                                 :placeholder="addModelExtraBodyPlaceholder"
                             />
                         </div>
-                    </n-form-item>
-                </n-form>
+                    </ui-form-item>
+                </ui-form>
                 <template #footer>
                     <div style="display: flex; justify-content: space-between;">
-                        <n-button @click="testModelConnection" :loading="testing" type="info" secondary :disabled="!newModel.modelName">{{ t('components.aiManager.actions.test') }}</n-button>
+                        <ui-button @click="testModelConnection" :loading="testing" type="info" secondary :disabled="!newModel.modelName">{{ t('components.aiManager.actions.test') }}</ui-button>
                         <div style="display: flex; gap: 10px;">
-                            <n-button @click="showAddModelModal = false">{{ t('views.common.cancel') }}</n-button>
-                            <n-button type="primary" @click="handleAddModel" :loading="saving">{{ t('views.common.create') }}</n-button>
+                            <ui-button @click="showAddModelModal = false">{{ t('views.common.cancel') }}</ui-button>
+                            <ui-button type="primary" @click="handleAddModel" :loading="saving">{{ t('views.common.create') }}</ui-button>
                         </div>
                     </div>
                 </template>
-            </n-card>
-        </n-modal>
+            </ui-card>
+        </ui-modal>
 
         <!-- 编辑模型弹窗 -->
-        <n-modal v-model:show="showEditModelModal">
-            <n-card style="width: 680px" :title="t('components.aiManager.modal.editModelTitle')" :bordered="false" size="huge">
-                <n-form>
-                    <n-form-item :label="t('components.aiManager.form.modelIdentifier')">
-                        <n-input :value="editingModel.modelName" disabled />
-                    </n-form-item>
-                    <n-form-item :label="t('components.aiManager.form.displayName')">
-                        <n-input v-model:value="editingModel.displayName" />
-                    </n-form-item>
-                    <n-form-item :label="t('components.aiManager.form.modelCapabilities')">
+        <ui-modal v-model:show="showEditModelModal">
+            <ui-card style="width: 680px" :title="t('components.aiManager.modal.editModelTitle')" :bordered="false" size="huge">
+                <ui-form>
+                    <ui-form-item :label="t('components.aiManager.form.modelIdentifier')">
+                        <ui-input :value="editingModel.modelName" disabled />
+                    </ui-form-item>
+                    <ui-form-item :label="t('components.aiManager.form.displayName')">
+                        <ui-input v-model:value="editingModel.displayName" />
+                    </ui-form-item>
+                    <ui-form-item :label="t('components.aiManager.form.modelCapabilities')">
                         <div class="capability-check-row">
-                            <n-checkbox
+                            <ui-checkbox
                                 v-for="option in modelAbilityOptions"
                                 :key="option.value"
                                 :checked="isModelAbilityChecked(editingModel, option.value)"
                                 @update:checked="checked => toggleModelAbility(editingModel, option.value, checked)"
                             >
                                 {{ option.label }}
-                            </n-checkbox>
+                            </ui-checkbox>
                         </div>
-                    </n-form-item>
-                    <n-form-item v-if="isImageModel(editingModel)" :label="t('components.aiManager.form.imageAdapter')">
-                        <n-select
+                    </ui-form-item>
+                    <ui-form-item v-if="isImageModel(editingModel)" :label="t('components.aiManager.form.imageAdapter')">
+                        <ui-select
                             v-model:value="editingModel.imageAdapter"
                             :options="imageAdapterOptions"
                             :placeholder="t('components.aiManager.form.imageAdapterPlaceholder')"
@@ -856,26 +951,26 @@
                         <template #feedback>
                             <span class="form-hint">{{ t('components.aiManager.form.imageAdapterHint') }}</span>
                         </template>
-                    </n-form-item>
-                    <n-form-item v-if="currentPlatform?.is_sys && isEditModelText" :label="t('components.aiManager.form.modelPricing')">
+                    </ui-form-item>
+                    <ui-form-item v-if="currentPlatform?.is_sys && isEditModelText" :label="t('components.aiManager.form.modelPricing')">
                         <div class="compact-field-row compact-field-row--triple">
-                            <n-input-number v-model:value="editingModel.inputPricePerMillion" :min="0" :precision="2" :step="0.01" :placeholder="t('components.aiManager.form.modelInputPriceShort')" :disabled="!systemConfig.billing_enabled" />
-                            <n-input-number v-model:value="editingModel.cachedInputPricePerMillion" :min="0" :precision="2" :step="0.01" :placeholder="t('components.aiManager.form.modelCachedInputPriceShort')" :disabled="!systemConfig.billing_enabled" />
-                            <n-input-number v-model:value="editingModel.outputPricePerMillion" :min="0" :precision="2" :step="0.01" :placeholder="t('components.aiManager.form.modelOutputPriceShort')" :disabled="!systemConfig.billing_enabled" />
+                            <ui-input-number v-model:value="editingModel.inputPricePerMillion" :min="0" :precision="2" :step="0.01" :placeholder="t('components.aiManager.form.modelInputPriceShort')" :disabled="!systemConfig.billing_enabled" />
+                            <ui-input-number v-model:value="editingModel.cachedInputPricePerMillion" :min="0" :precision="2" :step="0.01" :placeholder="t('components.aiManager.form.modelCachedInputPriceShort')" :disabled="!systemConfig.billing_enabled" />
+                            <ui-input-number v-model:value="editingModel.outputPricePerMillion" :min="0" :precision="2" :step="0.01" :placeholder="t('components.aiManager.form.modelOutputPriceShort')" :disabled="!systemConfig.billing_enabled" />
                         </div>
                         <template #feedback>
                             <span v-if="!systemConfig.billing_enabled" class="form-hint">{{ t('components.aiManager.form.enableBillingBeforePricing') }}</span>
                         </template>
-                    </n-form-item>
-                    <n-form-item v-if="isEditModelText" :label="t('components.aiManager.form.temperatureOptional')">
-                        <n-space vertical :size="6" class="temp-setting-block">
+                    </ui-form-item>
+                    <ui-form-item v-if="isEditModelText" :label="t('components.aiManager.form.temperatureOptional')">
+                        <ui-space vertical :size="6" class="temp-setting-block">
                             <div class="temp-setting-row">
-                                <n-switch v-model:value="editingModel.temperatureEnabled">
+                                <ui-switch v-model:value="editingModel.temperatureEnabled">
                                     <template #checked>{{ t('components.aiManager.form.enabled') }}</template>
                                     <template #unchecked>{{ t('components.aiManager.form.disabled') }}</template>
-                                </n-switch>
-                                <n-space align="center" :size="8" class="temp-input-group">
-                                    <n-input-number
+                                </ui-switch>
+                                <ui-space align="center" :size="8" class="temp-input-group">
+                                    <ui-input-number
                                         v-model:value="editingModel.temperature"
                                         :min="TEMP_MIN"
                                         :max="TEMP_MAX"
@@ -884,20 +979,20 @@
                                         placeholder="Temperature"
                                         style="width: 160px"
                                     />
-                                    <n-text depth="3" class="temp-range-text">{{ TEMP_MIN }} - {{ TEMP_MAX }}</n-text>
-                                </n-space>
+                                    <ui-text depth="3" class="temp-range-text">{{ TEMP_MIN }} - {{ TEMP_MAX }}</ui-text>
+                                </ui-space>
                             </div>
                             <div class="temp-hint-line">
-                                <n-icon class="temp-hint-icon"><CircleAlert /></n-icon>
-                                <n-text depth="3" class="temp-hint-text">
+                                <ui-icon class="temp-hint-icon"><CircleAlert /></ui-icon>
+                                <ui-text depth="3" class="temp-hint-text">
                                     {{ t('components.aiManager.form.temperatureHint') }}
-                                </n-text>
+                                </ui-text>
                             </div>
-                        </n-space>
-                    </n-form-item>
-                    <n-form-item v-if="isEditModelText" :label="t('components.aiManager.form.tokenLimits')">
+                        </ui-space>
+                    </ui-form-item>
+                    <ui-form-item v-if="isEditModelText" :label="t('components.aiManager.form.tokenLimits')">
                         <div class="compact-field-row compact-field-row--double">
-                            <n-input
+                            <ui-input
                                 v-model:value="tokenTexts.editContext"
                                 :placeholder="t('components.aiManager.form.maxContextTokens')"
                                 clearable
@@ -905,8 +1000,8 @@
                                 @clear="onTokenClear('editContext', editingModel as any, 'maxContextTokens')"
                             >
                                 <template #suffix><span class="token-unit-badge">K</span></template>
-                            </n-input>
-                            <n-input
+                            </ui-input>
+                            <ui-input
                                 v-model:value="tokenTexts.editOutput"
                                 :placeholder="t('components.aiManager.form.maxOutputTokens')"
                                 clearable
@@ -914,24 +1009,24 @@
                                 @clear="onTokenClear('editOutput', editingModel as any, 'maxOutputTokens')"
                             >
                                 <template #suffix><span class="token-unit-badge">K</span></template>
-                            </n-input>
+                            </ui-input>
                         </div>
                         <template #feedback>
                             <span class="token-range-hint">
-                                <n-icon><CircleAlert /></n-icon>
+                                <ui-icon><CircleAlert /></ui-icon>
                                 {{ t('components.aiManager.form.maxTokensAutoHint') }}
                             </span>
                         </template>
-                    </n-form-item>
-                    <n-form-item :show-feedback="false" :label="t('components.aiManager.form.extraBody')">
+                    </ui-form-item>
+                    <ui-form-item :show-feedback="false" :label="t('components.aiManager.form.extraBody')">
                         <div class="extra-body-editor">
                             <div class="extra-body-toolbar">
-                                <n-button size="tiny" secondary @click="formatExtraBody(editingModel)">
-                                    <template #icon><n-icon><Braces /></n-icon></template>
+                                <ui-button size="tiny" secondary @click="formatExtraBody(editingModel)">
+                                    <template #icon><ui-icon><Braces /></ui-icon></template>
                                     {{ t('components.aiManager.form.formatJson') }}
-                                </n-button>
+                                </ui-button>
                                 <template v-if="isEditModelText">
-                                    <n-button
+                                    <ui-button
                                         v-for="effort in reasoningEffortOptions"
                                         :key="effort"
                                         size="tiny"
@@ -939,32 +1034,32 @@
                                         @click="setReasoningEffort(editingModel, effort)"
                                     >
                                         {{ t('components.aiManager.form.addReasoningEffort', { effort }) }}
-                                    </n-button>
+                                    </ui-button>
                                 </template>
                             </div>
-                            <n-input
+                            <ui-input
                                 v-model:value="editingModel.extraBody"
                                 type="textarea"
                                 :autosize="{ minRows: 2, maxRows: 10 }"
                                 :placeholder="editModelExtraBodyPlaceholder"
                             />
                         </div>
-                    </n-form-item>
-                </n-form>
+                    </ui-form-item>
+                </ui-form>
                 <template #footer>
                     <div style="display: flex; justify-content: flex-end; gap: 10px;">
-                        <n-button @click="showEditModelModal = false">{{ t('views.common.cancel') }}</n-button>
-                        <n-button type="primary" @click="handleUpdateModel" :loading="saving">{{ t('views.common.save') }}</n-button>
+                        <ui-button @click="showEditModelModal = false">{{ t('views.common.cancel') }}</ui-button>
+                        <ui-button type="primary" @click="handleUpdateModel" :loading="saving">{{ t('views.common.save') }}</ui-button>
                     </div>
                 </template>
-            </n-card>
-        </n-modal>
+            </ui-card>
+        </ui-modal>
     </div>
-
     <SearchProviderSettings
         :is-admin="isAdmin"
         :system-service-enabled="systemConfig.llm_auto_key"
     />
+</div>
 </template>
 
 
@@ -979,13 +1074,14 @@
 import { computed, ref, reactive, watch, onMounted, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
-    NSpin, NCollapse, NCollapseItem, NText, NSpace, NButton, NIcon, NModal, NCard,
-    NForm, NFormItem, NInput, NInputGroup, NInputNumber, NEmpty, NTooltip, NPopconfirm,
-    NSwitch, NTag, NCheckbox, NSelect, useDialog, useMessage,
-} from 'naive-ui';
+    UiSpin, UiText, UiSpace, UiButton, UiIcon, UiModal, UiCard,
+    UiForm, UiFormItem, UiInput, UiInputGroup, UiInputNumber, UiEmpty, UiTooltip, UiPopconfirm,
+    UiSwitch, UiTag, UiCheckbox, UiSelect, useDialog, useMessage,
+} from '@/components/controls';
 import SparkAlert from '@/components/share/SparkAlert.vue';
 import SparkCollapseTransition from '@/components/share/SparkCollapseTransition.vue';
-import { Activity, Braces, CircleAlert, CircleCheck, CreditCard, Download, Info, Key, Lock, Menu, Plus, Server, SquarePen, Trash, Unlock, Upload, User, X, Zap } from '@lucide/vue';
+import PaperMotif from '@/components/share/PaperMotif.vue';
+import { Search, Activity, Braces, CircleAlert, CircleCheck, CreditCard, Download, Info, Key, Lock, Menu, Plus, Server, SquarePen, Trash, Unlock, Upload, User, X, Zap } from '@lucide/vue';
 import SparkTag from '@/components/share/SparkTag.vue';
 import SparkIcon from '@/components/share/CreditIcon.vue';
 import SparkLoaderAnimation from '@/components/share/SparkLoaderAnimation.vue';
@@ -1042,13 +1138,6 @@ type CreditTagMeta = {
     title: string;
 };
 
-type CapabilityBadgeMeta = {
-    key: string;
-    text: string;
-    title: string;
-    type: TagKind;
-};
-
 type ModelAbilityKey = 'vision' | 'image' | 'embedding';
 
 const modelAbilityOptions = computed<{ label: string; value: ModelAbilityKey }[]>(() => [
@@ -1065,38 +1154,13 @@ const imageAdapterOptions = computed(() => [
     { label: t('components.aiManager.imageAdapters.grokImage'), value: 'xai_images' },
 ]);
 
-function modelCapabilityBadges(model: AiModelItem): CapabilityBadgeMeta[] {
-    const type = modalitiesToModelType(model);
-    if (type === 'embedding') {
-        return [{
-            key: 'embedding',
-            text: 'E',
-            title: t('components.aiManager.modelTypes.embedding'),
-            type: 'error',
-        }];
+function modelTypeLabel(model: AiModelItem): string {
+    switch (modalitiesToModelType(model)) {
+        case 'embedding': return t('components.aiManager.modelTypes.embedding');
+        case 'image_generation': return t('components.aiManager.modelTypes.imageGeneration');
+        case 'vision_text': return t('components.aiManager.modelTypes.visionText');
+        case 'text': return t('components.aiManager.modelTypes.text');
     }
-    if (type === 'image_generation') {
-        return [{
-            key: 'image',
-            text: 'I',
-            title: t('components.aiManager.modelTypes.imageGeneration'),
-            type: 'success',
-        }];
-    }
-    if (type === 'vision_text') {
-        return [{
-            key: 'vision',
-            text: 'V',
-            title: t('components.aiManager.modelTypes.visionText'),
-            type: 'info',
-        }];
-    }
-    return [{
-        key: 'text',
-        text: 'T',
-        title: t('components.aiManager.modelTypes.text'),
-        type: 'default',
-    }];
 }
 
 function extraBodyPlaceholderForModel(model: ModelModalitiesLike): string {
@@ -1420,6 +1484,30 @@ const {
     reorderModels
 } = useAIPlatformManager({ syncAiStoreSilently });
 
+// 沿用原有展开记录，优先展示上次查看的平台。
+const selectedPlatform = computed(() =>
+    platforms.value.find(item => item.platform_id === expandedNames.value[0]) ?? platforms.value[0]
+);
+const platformList = ref<HTMLElement>();
+// 仅滚动目录本身，避免手机打开设置或恢复选择时整页跳动。
+watch([platformList, selectedPlatform], ([list]) => {
+    const row = list?.querySelector<HTMLElement>('.current');
+    if (!list || !row) return;
+    const bounds = list.getBoundingClientRect();
+    const item = row.getBoundingClientRect();
+    if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
+}, { flush: 'post' });
+
+const modelQuery = ref('');
+watch(() => selectedPlatform.value?.platform_id, () => { modelQuery.value = ''; });
+const filteredModels = computed(() => {
+    const models = selectedPlatform.value?.models ?? [];
+    const query = modelQuery.value.trim().toLowerCase();
+    if (!query) return models;
+    return models.filter(model => [model.display_name, model.model_name].some(name => name?.toLowerCase().includes(query)));
+});
+
 // === 平台名内联编辑 ===
 const editingPlatformId = ref<ApiId | null>(null);
 const editingPlatformNameValue = ref('');
@@ -1548,6 +1636,7 @@ function onModelSortEnd(evt, plat) {
     if (evt.oldIndex === evt.newIndex) return;
     revertDOM(evt);
     
+    if (modelQuery.value.trim()) return;
     const moved = plat.models.splice(evt.oldIndex, 1)[0];
     plat.models.splice(evt.newIndex, 0, moved);
     

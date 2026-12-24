@@ -1,47 +1,47 @@
 <template>
   <details>
     <summary>{{ t('routeChecks.title') }} · {{ checks.length }}</summary>
-    <n-space vertical>
-      <n-text depth="3">{{ t('routeChecks.hint') }}</n-text>
-      <n-select v-model:value="kind" :options="kinds.map(value => ({ label: t(`routeChecks.${value}`), value }))" />
-      <n-text v-if="kind === 'present'" depth="3">{{ t('routeChecks.presence') }}</n-text>
-      <n-input v-model:value="target" :maxlength="kind === 'present' ? 120 : 128" :placeholder="t(`routeChecks.${kind}`)" />
-      <n-input v-if="needsValue" v-model:value="expected" :placeholder="t('routeChecks.value')" />
-      <n-space>
-        <n-button :disabled="!target.trim() || checks.length >= 32" @click="add">{{ t('routeChecks.add') }}</n-button>
-        <n-button type="primary" :loading="busy" :disabled="!checks.length" @click="run">{{ t('routeChecks.run') }}</n-button>
-      </n-space>
-      <n-text v-if="error" type="warning">{{ t(error) }}</n-text>
-      <n-button v-if="pause != null" @click="emit('seek', pause)">{{ t('sandbox.seek', { n: pause + 1 }) }}</n-button>
-      <n-space v-if="results.length" align="center">
-        <n-text :type="failed.length ? 'error' : 'success'">
+    <ui-space vertical>
+      <ui-text depth="3">{{ t('routeChecks.hint') }}</ui-text>
+      <ui-select v-model:value="kind" :options="kinds.map(value => ({ label: t(`routeChecks.${value}`), value }))" />
+      <ui-text v-if="kind === 'present'" depth="3">{{ t('routeChecks.presence') }}</ui-text>
+      <ui-input v-model:value="target" :maxlength="kind === 'present' ? 120 : 128" :placeholder="t(`routeChecks.${kind}`)" />
+      <ui-input v-if="needsValue" v-model:value="expected" :placeholder="t('routeChecks.value')" />
+      <ui-space>
+        <ui-button :disabled="!target.trim() || checks.length >= 32" @click="add">{{ t('routeChecks.add') }}</ui-button>
+        <ui-button type="primary" :loading="busy" :disabled="!checks.length" @click="run">{{ t('routeChecks.run') }}</ui-button>
+      </ui-space>
+      <ui-text v-if="error" type="warning">{{ t(error) }}</ui-text>
+      <ui-button v-if="pause != null" @click="emit('seek', pause)">{{ t('sandbox.seek', { n: pause + 1 }) }}</ui-button>
+      <ui-space v-if="results.length" align="center">
+        <ui-text :type="failed.length ? 'error' : 'success'">
           {{ t('routeChecks.passed') }} {{ results.length - failed.length }} / {{ checks.length }}
-        </n-text>
-        <n-button v-if="first != null" size="small" @click="emit('seek', first)">
+        </ui-text>
+        <ui-button v-if="first != null" size="small" @click="emit('seek', first)">
           {{ t('routeChecks.first') }} #{{ first + 1 }}
-        </n-button>
-      </n-space>
-      <n-space v-for="(check, i) in checks" :key="i" align="center">
-        <n-text>{{ t(`routeChecks.${check.kind}`) }} · {{ check.key }}
+        </ui-button>
+      </ui-space>
+      <ui-space v-for="(check, i) in checks" :key="i" align="center">
+        <ui-text>{{ t(`routeChecks.${check.kind}`) }} · {{ check.key }}
           {{ check.value === undefined ? '' : '= ' + JSON.stringify(check.value) }}
-        </n-text>
-        <n-button v-if="results[i]" text :type="results[i].passed ? 'success' : 'error'"
+        </ui-text>
+        <ui-button v-if="results[i]" text :type="results[i].passed ? 'success' : 'error'"
           :disabled="results[i].step == null" @click="jump(results[i])">
           {{ results[i].passed ? '✓' : '✗' }} {{ JSON.stringify(results[i].actual) }}
           {{ results[i].step == null ? '' : '#' + (Number(results[i].step) + 1) }}
-        </n-button>
-        <n-button text @click="save(checks.filter((_, j) => j !== i))">{{ t('routeKnowledge.remove') }}</n-button>
-      </n-space>
+        </ui-button>
+        <ui-button text @click="save(checks.filter((_, j) => j !== i))">{{ t('routeKnowledge.remove') }}</ui-button>
+      </ui-space>
       <RouteSurvey :identity="identity" :revision="revision" :values="values" :events="events" :played="played"
         :checks="checks" @preview="(steps, at) => emit('preview', steps, at)" />
-    </n-space>
+    </ui-space>
   </details>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { NButton, NInput, NSelect, NSpace, NText } from 'naive-ui';
+import { UiButton, UiInput, UiSelect, UiSpace, UiText } from '@/components/controls';
 import { buildCreativeCacheKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
 import { requestReplay, sandboxInputs, type RouteCheck, type RouteVerdict } from '@/services/routeKnowledge';
 import RouteSurvey from './RouteSurvey.vue';
