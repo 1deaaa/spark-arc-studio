@@ -10,6 +10,7 @@
       <div class="chat-panel-header-left">
         <AgentRadialPicker
           :value="agentId"
+          :running="sending"
           :options="agentOptions"
           :disabled="sending && !allowAgentSwitchWhileSending"
           @update:value="onAgentSelected"
@@ -172,6 +173,7 @@
       <!-- 消息列表 -->
       <ChatMessageList
         ref="chatListRef"
+        :agent-id="agentId"
         :history="visibleHistory"
         :loading="loading || agentContentPending"
         :last-error="lastError"
@@ -1241,6 +1243,9 @@ defineExpose({ listRef: chatListRef });
 
 .spark-send-btn:not(.is-working):hover .send-glyph--ready {
   transform: translate(2px, -2px) rotate(-6deg);
+}
+.spark-send-btn:not(.is-working) .send-glyph--working * {
+  animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {
   .chat-input-wrapper::before,

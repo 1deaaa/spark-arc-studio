@@ -270,8 +270,9 @@ function toggleTool(index: number) {
   min-height: 0;
   position: relative;
   margin-top: 2px;
-  padding-left: 24px;
-  background: linear-gradient(var(--rule), var(--rule)) 11px 0/1px 100% no-repeat;
+  margin-inline: calc(-1 * var(--ink-gutter));
+  padding-inline: calc(24px + var(--ink-gutter)) var(--ink-gutter);
+  background: linear-gradient(var(--rule), var(--rule)) calc(11px + var(--ink-gutter)) 0/1px 100% no-repeat;
 }
 .grouped .fold-lines > * {
   position: relative;

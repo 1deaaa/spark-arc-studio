@@ -16,18 +16,15 @@
         <!-- 桌面纹理渐变 -->
         <radialGradient id="tbl-grad" cx="50%" cy="50%" r="55%">
           <stop offset="0%" stop-color="var(--paper)" />
-          <stop offset="60%" stop-color="var(--paper-deep)" />
-          <stop offset="100%" stop-color="var(--paper-deep)" />
+          <stop offset="60%" stop-color="var(--paper-deep, var(--soft))" />
+          <stop offset="100%" stop-color="var(--paper-deep, var(--soft))" />
         </radialGradient>
-        <!-- 呼吸光晕 -->
-        <filter id="rt-glow">
-          <feGaussianBlur stdDeviation="4" />
-        </filter>
+
       </defs>
 
       <!-- 圆桌 -->
-      <circle :cx="cx" :cy="cy" :r="tableR" fill="url(#tbl-grad)" stroke="var(--ink-ghost)" stroke-width="1.2" />
-      <circle :cx="cx" :cy="cy" :r="tableR - 8" fill="none" stroke="var(--ink-ghost)" stroke-width="0.8" stroke-dasharray="2 3" />
+      <circle :cx="cx" :cy="cy" :r="tableR" fill="url(#tbl-grad)" stroke="var(--ink-ghost, var(--rule))" stroke-width="1.2" />
+      <circle :cx="cx" :cy="cy" :r="tableR - 8" fill="none" stroke="var(--ink-ghost, var(--rule))" stroke-width="0.8" stroke-dasharray="2 3" />
 
       <!-- 中心徽记 -->
       <g :transform="`translate(${cx},${cy})`" class="table-crest" v-if="size === 'full'">
@@ -52,100 +49,30 @@
 
       <!-- 六把椅子 + Agent 独特图标 -->
       <g
-        v-for="(seat, i) in seats"
+        v-for="seat in seats"
         :key="seat.agent.key"
-        :class="['seat', `seat-${seat.agent.key}`, { 'is-active': activeKey === seat.agent.key, 'is-director': seat.agent.key === 'director' }]"
+        class="seat"
+        role="button"
+        tabindex="0"
+        :aria-label="seat.agent.zh"
+        :aria-pressed="activeKey === seat.agent.key"
+        @keydown.enter.prevent="onClick(seat.agent.key)"
+        @keydown.space.prevent="onClick(seat.agent.key)"
+        @keydown.esc="onLeave"
         :transform="`translate(${seat.x},${seat.y})`"
         @mouseenter="onHover(seat.agent.key)"
         @mouseleave="onLeave"
         @click="onClick(seat.agent.key)"
-        :style="{ '--i': i }"
       >
-        <!-- 呼吸光 -->
-        <circle :r="seatR + 8" class="breath" fill="var(--ember-glow)" filter="url(#rt-glow)" />
-        <!-- 椅子底 -->
-        <circle :r="seatR" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.4" />
-
-        <!-- Director · 导演 — 场记板 -->
-        <template v-if="seat.agent.key === 'director'">
-          <rect :x="-seatR*0.42" :y="-seatR*0.35" :width="seatR*0.84" :height="seatR*0.7" rx="2"
-            fill="none" stroke="var(--ink)" stroke-width="1.3" />
-          <line :x1="-seatR*0.42" :y1="-seatR*0.08" :x2="seatR*0.42" :y2="-seatR*0.08"
-            stroke="var(--ink)" stroke-width="0.8" />
-          <line :x1="-seatR*0.42" :y1="seatR*0.18" :x2="seatR*0.42" :y2="seatR*0.18"
-            stroke="var(--ink)" stroke-width="0.8" />
-          <rect :x="-seatR*0.28" :y="-seatR*0.52" :width="seatR*0.56" :height="seatR*0.2" rx="1"
-            fill="var(--ember)" opacity="0.7" />
-        </template>
-
-        <!-- Muse · 灵感 — 灯泡 -->
-        <template v-else-if="seat.agent.key === 'muse'">
-          <circle :r="seatR*0.32" :cy="-seatR*0.12" fill="none" stroke="var(--ember)" stroke-width="1.3" />
-          <path :d="`M ${-seatR*0.16} ${seatR*0.08} Q 0 ${seatR*0.22} ${seatR*0.16} ${seatR*0.08}`"
-            fill="none" stroke="var(--ember)" stroke-width="1" />
-          <line :x1="-seatR*0.08" :y1="seatR*0.14" :x2="-seatR*0.08" :y2="seatR*0.26"
-            stroke="var(--ember)" stroke-width="0.8" />
-          <line :x1="seatR*0.08" :y1="seatR*0.14" :x2="seatR*0.08" :y2="seatR*0.26"
-            stroke="var(--ember)" stroke-width="0.8" />
-          <!-- 灯丝 -->
-          <path :d="`M 0 ${-seatR*0.28} Q ${seatR*0.08} ${-seatR*0.15} 0 ${-seatR*0.02}`"
-            fill="none" stroke="var(--ember-deep)" stroke-width="0.7" opacity="0.6" />
-        </template>
-
-        <!-- Lorebook · 世界观 — 地球/书页 -->
-        <template v-else-if="seat.agent.key === 'lorebook'">
-          <circle :r="seatR*0.36" :cy="-seatR*0.08" fill="none" stroke="var(--moss)" stroke-width="1.2" />
-          <ellipse :rx="seatR*0.15" :ry="seatR*0.36" :cy="-seatR*0.08" fill="none" stroke="var(--moss)" stroke-width="0.7" />
-          <line :x1="-seatR*0.36" :y1="-seatR*0.08" :x2="seatR*0.36" :y2="-seatR*0.08"
-            stroke="var(--moss)" stroke-width="0.6" />
-          <!-- 底部书脊 -->
-          <path :d="`M ${-seatR*0.2} ${seatR*0.32} L 0 ${seatR*0.22} L ${seatR*0.2} ${seatR*0.32}`"
-            fill="none" stroke="var(--moss)" stroke-width="1" stroke-linecap="round" />
-        </template>
-
-        <!-- Showrunner · 策划 — 骨架/节拍表 -->
-        <template v-else-if="seat.agent.key === 'showrunner'">
-          <!-- 三根竖线（幕柱） -->
-          <line :x1="-seatR*0.3" :y1="-seatR*0.35" :x2="-seatR*0.3" :y2="seatR*0.35"
-            stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" />
-          <line x1="0" :y1="-seatR*0.35" x2="0" :y2="seatR*0.35"
-            stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" />
-          <line :x1="seatR*0.3" :y1="-seatR*0.35" :x2="seatR*0.3" :y2="seatR*0.35"
-            stroke="var(--ink)" stroke-width="1.2" stroke-linecap="round" />
-          <!-- 横梁 -->
-          <line :x1="-seatR*0.3" :y1="-seatR*0.1" :x2="seatR*0.3" :y2="-seatR*0.1"
-            stroke="var(--ink-soft)" stroke-width="0.8" />
-          <line :x1="-seatR*0.3" :y1="seatR*0.15" :x2="seatR*0.3" :y2="seatR*0.15"
-            stroke="var(--ink-soft)" stroke-width="0.8" />
-        </template>
-
-        <!-- Scriptwriter · 编剧 — 羽毛笔 -->
-        <template v-else-if="seat.agent.key === 'scriptwriter'">
-          <!-- 笔杆 -->
-          <line :x1="seatR*0.15" :y1="-seatR*0.38" :x2="-seatR*0.15" :y2="seatR*0.35"
-            stroke="var(--ink)" stroke-width="1.3" stroke-linecap="round" />
-          <!-- 笔尖 -->
-          <path :d="`M ${-seatR*0.15} ${seatR*0.35} L ${-seatR*0.24} ${seatR*0.22} L ${-seatR*0.06} ${seatR*0.22} Z`"
-            fill="var(--ink)" />
-          <!-- 羽毛 -->
-          <path :d="`M ${seatR*0.15} ${-seatR*0.38} Q ${seatR*0.35} ${-seatR*0.2} ${seatR*0.08} ${-seatR*0.05}`"
-            fill="none" stroke="var(--ink-soft)" stroke-width="0.9" />
-          <path :d="`M ${seatR*0.15} ${-seatR*0.38} Q ${-seatR*0.05} ${-seatR*0.25} ${seatR*0.02} ${-seatR*0.12}`"
-            fill="none" stroke="var(--ink-ghost)" stroke-width="0.7" />
-        </template>
-
-        <!-- Critic · 审稿 — 印章 -->
-        <template v-else-if="seat.agent.key === 'critic'">
-          <!-- 印面 -->
-          <rect :x="-seatR*0.32" :y="-seatR*0.32" :width="seatR*0.64" :height="seatR*0.64" rx="2"
-            fill="none" stroke="var(--crimson)" stroke-width="1.3" />
-          <!-- 印内文字 -->
-          <text text-anchor="middle" :y="seatR*0.06" :style="{ fontSize: `${seatR*0.28}px`, fontFamily: 'var(--font-display)' }"
-            fill="var(--crimson)" opacity="0.7">审</text>
-          <!-- 手柄 -->
-          <rect :x="-seatR*0.12" :y="-seatR*0.48" :width="seatR*0.24" :height="seatR*0.18" rx="1"
-            fill="var(--crimson)" opacity="0.35" />
-        </template>
+        <circle :r="seatR" fill="var(--paper)" />
+        <g :transform="`translate(${-seatR * 0.83},${-seatR * 0.83})`">
+          <AgentAvatar
+            as="g"
+            :agent-id="'agent_' + seat.agent.key"
+            :size="seatR * 1.66"
+            :active="activeKey === seat.agent.key"
+          />
+        </g>
 
         <!-- 名字（full 尺寸才显示完整） -->
         <text
@@ -183,6 +110,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import AgentAvatar from '@/components/share/AgentAvatar.vue';
 import { ensemble } from '../../homeContent';
 
 const props = withDefaults(defineProps<{ size?: 'mini' | 'full' }>(), {
@@ -197,7 +125,7 @@ const cy = 210;
 const tableR = computed(() => (props.size === 'mini' ? 140 : 160));
 const seatR = computed(() => (props.size === 'mini' ? 22 : 34));
 const orbitR = computed(() => (props.size === 'mini' ? 165 : 192));
-const viewBox = '0 0 420 420';
+const viewBox = computed(() => props.size === 'mini' ? '0 0 420 420' : '-46 -24 512 512');
 
 /** 6 位 Agent 环形排布：Director 在顶部，其他五位环绕 */
 const seats = computed(() => {
@@ -244,35 +172,8 @@ function onClick(key: string) {
   display: block;
 }
 
-/* 呼吸光：错开六个 Agent 的相位，避免一致闪烁 */
-.seat .breath {
-  opacity: 0;
-  animation: breath 4.2s ease-in-out infinite;
-  animation-delay: calc(var(--i) * 0.7s);
-  transform-origin: center;
-}
-.seat.is-director .breath {
-  fill: var(--gold);
-  opacity: 0.22;
-  animation-duration: 3.2s;
-}
-.seat.is-active .breath {
-  opacity: 0.8;
-  animation-duration: 1.6s;
-}
-@keyframes breath {
-  0%, 100% { opacity: 0.1; transform: scale(0.9); }
-  50%      { opacity: 0.6; transform: scale(1.15); }
-}
-
 .seat {
   cursor: pointer;
-  transition: transform 320ms cubic-bezier(0.22, 0.61, 0.36, 1),
-              filter 320ms cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-.round-table.is-full .seat:hover {
-  transform: translate(var(--hx, 0), var(--hy, 0)) scale(1.04);
-  filter: drop-shadow(0 0 6px var(--ember-glow));
 }
 
 .crest-text {
@@ -282,7 +183,7 @@ function onClick(key: string) {
 }
 .crest-sub {
   font-family: var(--font-mono);
-  fill: var(--ink-soft);
+  fill: var(--ink-soft, var(--ink));
   letter-spacing: 0.2em;
 }
 
@@ -295,7 +196,14 @@ function onClick(key: string) {
 .seat-zh {
   font-family: var(--font-hand);
   font-size: 13px;
-  fill: var(--ink-soft);
+  fill: var(--ink-soft, var(--ink));
+}
+
+.seat:focus-visible {
+  outline: none;
+}
+.seat:focus-visible > circle {
+  stroke: var(--spark-primary);
 }
 
 /* 悬停信息卡 */
@@ -308,8 +216,8 @@ function onClick(key: string) {
   min-height: 110px;
   padding: 1rem 1.2rem;
   background: var(--paper);
-  border: 1px solid var(--ink);
-  box-shadow: 3px 3px 0 var(--ink), 0 12px 32px rgba(42, 36, 32, 0.18);
+  border: 1px solid var(--ink-ghost, var(--rule));
+  border-radius: 10px;
   pointer-events: none;
   opacity: 0;
   transition: opacity 180ms ease;
@@ -322,7 +230,7 @@ function onClick(key: string) {
   justify-content: center;
   gap: 0.6rem;
   margin-bottom: 0.6rem;
-  border-bottom: 1px dashed var(--ink-ghost);
+  border-bottom: 1px dashed var(--ink-ghost, var(--rule));
   padding-bottom: 0.5rem;
 }
 .info-name {
@@ -344,7 +252,7 @@ function onClick(key: string) {
 }
 .info-work {
   font-size: 0.85rem;
-  color: var(--ink-soft);
+  color: var(--ink-soft, var(--ink));
   margin: 0 0 0.5rem;
   line-height: 1.6;
 }
@@ -353,7 +261,7 @@ function onClick(key: string) {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   color: var(--moss);
-  background: var(--paper-deep);
+  background: var(--paper-deep, var(--soft));
   padding: 2px 8px;
   border-radius: 2px;
   letter-spacing: 0.05em;
@@ -361,7 +269,7 @@ function onClick(key: string) {
 .info-hint {
   font-family: var(--font-hand);
   font-size: 0.95rem;
-  color: var(--ink-soft);
+  color: var(--ink-soft, var(--ink));
   margin: 0;
   opacity: 0.8;
 }

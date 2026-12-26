@@ -1,11 +1,11 @@
 <template>
   <div class="reasoning-bubble">
-    <div class="reasoning-block" :class="{ 'is-revealing': expanded || animating }">
+    <div class="reasoning-block">
       <button
         type="button"
         class="reasoning-toggle"
         :class="{ 'is-thinking': streaming }"
-        :aria-expanded="desiredExpanded"
+        :aria-expanded="expanded"
         :aria-controls="panelId"
         @click="toggleReasoning"
       >
@@ -22,25 +22,34 @@
       <div
         :id="panelId"
         class="reasoning-content-wrapper"
-        :inert="!desiredExpanded"
+        :inert="!expanded"
         :class="{
           'is-expanded': expanded,
-          'is-closing': phase === 'closing',
-          'is-reading': expanded && !streaming && !animating && phase === '',
-          'is-auto-streaming': autoExpandedOnce && streaming,
+          'is-closing': closing,
+          'is-auto-streaming': streaming,
         }"
         :style="panelStyle"
       >
-        <div ref="contentRef" class="reasoning-content">
-          <div v-if="streaming || expanded || animating" class="reasoning-inner">
-            <MarkdownRenderer
-              class="reasoning-markdown"
-              :content="text"
-              :streaming="streaming"
-              :deferred="!streaming && text.length > DEFERRED_REASONING_CHAR_THRESHOLD"
-              :max-live-nodes="CHAT_MARKDOWN_MAX_LIVE_NODES"
-            />
+        <div v-if="closing && !pressing" ref="paperRef" class="retiring-paper"></div>
+        <div class="ink-window" :class="{ 'is-pressing': pressing }">
+          <div ref="sheetRef" class="reasoning-sheet">
+            <div ref="pageRef" class="ink-page">
+              <div ref="contentRef" class="reasoning-content" :class="{ 'is-long': deferred }">
+                <div v-if="expanded || closing" class="reasoning-inner">
+                  <MarkdownRenderer
+                    class="reasoning-markdown"
+                    :content="text"
+                    :streaming="streaming"
+                    :deferred="deferred"
+                    :max-live-nodes="CHAT_MARKDOWN_MAX_LIVE_NODES"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
+        </div>
+        <div v-if="pressing" class="ink-impact" aria-hidden="true">
+          <div ref="sprayRef" class="ink-spray"></div>
         </div>
       </div>
     </div>
@@ -54,16 +63,14 @@ import { Feather, ChevronDown } from '@lucide/vue';
 import MarkdownRenderer from '@/components/share/MarkdownRenderer.vue';
 import { CHAT_LAYOUT_FOLLOW_EVENT } from '@/components/chat/chatScrollEvents';
 import { CHAT_MARKDOWN_MAX_LIVE_NODES } from '../chatMarkdownConfig';
-
-type RevealPhase = '' | 'opening' | 'closing';
+import { createInkBloom, pressInk, spillInk, warmInkStamps } from './inkBloom';
+import { captureReadingFlow } from './settleReadingFlow';
 
 const STREAMING_REASONING_MAX_LINES = 5;
 const STREAMING_REASONING_FALLBACK_MAX_HEIGHT = 108;
-const REASONING_REVEAL_TIMER_MS = 360;
-const REASONING_HEIGHT_STABLE_FRAMES = 2;
-const REASONING_HEIGHT_MAX_SAMPLES = 5;
-const REASONING_INTRINSIC_PLACEHOLDER_GAP_PX = 32;
 const DEFERRED_REASONING_CHAR_THRESHOLD = 6000;
+const DEFERRED_REASONING_PARAGRAPHS = 24;
+const BLOOM_MS = 540;
 
 const { t } = useI18n();
 
@@ -80,15 +87,27 @@ const props = withDefaults(
 );
 
 const contentRef = ref<HTMLElement | null>(null);
+const sheetRef = ref<HTMLElement | null>(null);
+const pageRef = ref<HTMLElement | null>(null);
+const paperRef = ref<HTMLElement | null>(null);
+const sprayRef = ref<HTMLElement | null>(null);
+const pressing = ref(false);
 const expanded = ref(false);
-const autoExpandedOnce = ref(false);
-const animating = ref(false);
-const phase = ref<RevealPhase>('');
-const desiredExpanded = ref(false);
+const closing = ref(false);
 const panelHeight = ref(0);
-const measuredHeight = ref(0);
-const layoutVersion = ref(0);
-let animationTimer = 0;
+// 大量短段落的挂载开销也很高。只在阅读时判断，避免在每个流式增量上扫描全文。
+const deferred = computed(() => {
+  if (props.streaming || (!expanded.value && !closing.value)) return false;
+  if (closing.value && panelHeight.value > 0) return false;
+  return (
+    props.text.length > DEFERRED_REASONING_CHAR_THRESHOLD ||
+    props.text.split(/\r?\n(?:[ \t]*\r?\n)+/, DEFERRED_REASONING_PARAGRAPHS).length === DEFERRED_REASONING_PARAGRAPHS
+  );
+});
+let bloom: Animation | undefined;
+let pressure: ReturnType<typeof pressInk>;
+let spill: AbortController | undefined;
+let wash: ReturnType<typeof createInkBloom> | undefined;
 let streamingLayoutRaf = 0;
 let streamingLayoutQueued = false;
 let contentMutationObserver: MutationObserver | null = null;
@@ -97,70 +116,8 @@ let contentResizeObserver: ResizeObserver | null = null;
 const panelId = useId();
 const emit = defineEmits<{ manualToggle: [value: boolean] }>();
 const panelStyle = computed(() => ({
-  '--reasoning-panel-height': `${Math.max(0, panelHeight.value)}px`,
+  '--reasoning-panel-height': panelHeight.value ? `${panelHeight.value}px` : undefined,
 }));
-
-function clearAnimationTimer() {
-  if (!animationTimer) return;
-  window.clearTimeout(animationTimer);
-  animationTimer = 0;
-}
-
-function bumpLayoutVersion() {
-  layoutVersion.value += 1;
-  return layoutVersion.value;
-}
-
-function isLayoutVersionCurrent(version: number) {
-  return layoutVersion.value === version;
-}
-
-function getWrapperElement() {
-  return contentRef.value?.closest('.reasoning-content-wrapper') as HTMLElement | null;
-}
-
-function getVisibleHeight() {
-  const wrapper = getWrapperElement();
-  if (!wrapper) return panelHeight.value;
-  return Math.max(0, Math.round(wrapper.getBoundingClientRect().height));
-}
-
-function measureRenderedChildHeight(root: HTMLElement) {
-  const inner = (root.querySelector('.reasoning-inner') as HTMLElement | null) || root;
-  const markdown = (inner.querySelector('.reasoning-markdown') as HTMLElement | null) || inner;
-  const innerRect = inner.getBoundingClientRect();
-  const paddingBottom = parseCssPx(window.getComputedStyle(inner).paddingBottom);
-  let bottom = 0;
-
-  for (const child of Array.from(markdown.children || []) as HTMLElement[]) {
-    const rect = child.getBoundingClientRect();
-    if (rect.width <= 0 && rect.height <= 0) continue;
-    bottom = Math.max(bottom, rect.bottom - innerRect.top);
-  }
-
-  return bottom > 0 ? Math.ceil(bottom + paddingBottom) : 0;
-}
-
-function measureRenderedContentHeight(root: HTMLElement | null) {
-  if (!root) return 0;
-  const scrollHeight = Math.ceil(root.scrollHeight || 0);
-  if (scrollHeight > 0 && typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
-    const markdown = root.querySelector('.reasoning-markdown') as HTMLElement | null;
-    if (markdown) {
-      const markdownStyle = window.getComputedStyle(markdown);
-      const markdownHeight = Math.ceil(markdown.getBoundingClientRect().height || 0);
-      const childHeight = measureRenderedChildHeight(root);
-      const usesIntrinsicPlaceholder =
-        markdownStyle.contentVisibility === 'auto' &&
-        childHeight > 0 &&
-        markdownHeight - childHeight >= REASONING_INTRINSIC_PLACEHOLDER_GAP_PX &&
-        scrollHeight - childHeight >= REASONING_INTRINSIC_PLACEHOLDER_GAP_PX;
-      if (usesIntrinsicPlaceholder) return childHeight;
-    }
-  }
-  if (scrollHeight > 0) return scrollHeight;
-  return Math.ceil(root.getBoundingClientRect().height || 0);
-}
 
 function parseCssPx(value: string | null | undefined) {
   const parsed = Number.parseFloat(value || '');
@@ -204,113 +161,28 @@ function measureStreamingContentMaxHeight(root: HTMLElement | null) {
   return Math.ceil(lineHeight * STREAMING_REASONING_MAX_LINES + verticalExtra);
 }
 
-function measurePanelHeight(streaming = props.streaming) {
-  const fullHeight = measureRenderedContentHeight(contentRef.value);
-  if (!streaming) return fullHeight;
-  if (fullHeight <= 0) return 0;
-  return Math.min(fullHeight, measureStreamingContentMaxHeight(contentRef.value));
-}
-
-function getTargetHeight(streaming = props.streaming) {
-  const measured = measurePanelHeight(streaming);
-  if (measured > 0) return measured;
-  if (measuredHeight.value > 0) {
-    return streaming
-      ? Math.min(measuredHeight.value, measureStreamingContentMaxHeight(contentRef.value))
-      : measuredHeight.value;
-  }
-  return streaming ? measureStreamingContentMaxHeight(contentRef.value) : 0;
-}
-
-function finishRevealAnimation(nextHeight: number) {
-  clearAnimationTimer();
-  animating.value = false;
-  phase.value = '';
-  panelHeight.value = nextHeight;
-}
-
-function animateReveal(nextPhase: Exclude<RevealPhase, ''>, nextHeight: number, onDone?: () => void) {
-  clearAnimationTimer();
-  animating.value = true;
-  phase.value = nextPhase;
-  panelHeight.value = nextHeight;
-  animationTimer = window.setTimeout(() => {
-    if (onDone) {
-      onDone();
-    } else {
-      finishRevealAnimation(nextHeight);
-    }
-    animationTimer = 0;
-  }, REASONING_REVEAL_TIMER_MS);
-}
-
-function flushLayout() {
-  void getWrapperElement()?.offsetHeight;
-}
-
-function waitAnimationFrame() {
-  return new Promise<void>((resolve) => {
-    if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
-      resolve();
-      return;
-    }
-    window.requestAnimationFrame(() => resolve());
-  });
-}
-
-async function measureStableTargetHeight(streaming = props.streaming, version: number) {
-  let lastHeight = 0;
-  let stableFrames = 0;
-
-  for (let index = 0; index < REASONING_HEIGHT_MAX_SAMPLES; index += 1) {
-    await waitAnimationFrame();
-    if (!isLayoutVersionCurrent(version)) return 0;
-
-    const nextHeight = getTargetHeight(streaming);
-    if (lastHeight > 0 && nextHeight > 0 && Math.abs(nextHeight - lastHeight) <= 1) {
-      stableFrames += 1;
-    } else {
-      stableFrames = 0;
-    }
-    lastHeight = nextHeight;
-
-    if (stableFrames >= REASONING_HEIGHT_STABLE_FRAMES - 1) {
-      break;
-    }
-  }
-
-  return lastHeight || getTargetHeight(streaming);
-}
-
-function scrollToBottom() {
-  const content = contentRef.value;
-  if (!content) return;
-  content.scrollTop = content.scrollHeight;
-}
-
-/** 通知外层聊天列表在高度动画期间持续跟随底部。 */
-function requestOuterLayoutFollow(durationMs = 0) {
+// 面板高度只变一次，列表在下一帧同步一次即可。
+function requestOuterLayoutFollow() {
   const content = contentRef.value;
   if (!content || typeof CustomEvent === 'undefined') return;
   content.dispatchEvent(
     new CustomEvent(CHAT_LAYOUT_FOLLOW_EVENT, {
       bubbles: true,
-      detail: { durationMs },
+      detail: { durationMs: 0 },
     }),
   );
 }
 
 function syncStreamingHeight() {
   const content = contentRef.value;
-  if (!content) return;
+  if (!content) return false;
   const contentHeight = Math.ceil(content.scrollHeight || 0);
   const nextHeight = Math.min(contentHeight, measureStreamingContentMaxHeight(content));
-  if (nextHeight <= 0) return;
+  if (nextHeight <= 0) return false;
   const heightChanged = Math.abs(nextHeight - panelHeight.value) > 1;
   panelHeight.value = nextHeight;
-  measuredHeight.value = nextHeight;
   content.scrollTop = contentHeight;
-  if (heightChanged) requestOuterLayoutFollow(REASONING_REVEAL_TIMER_MS);
+  return heightChanged;
 }
 
 function cancelStreamingLayout() {
@@ -322,17 +194,17 @@ function cancelStreamingLayout() {
 
 /** 将密集流式 chunk 的布局读取合并为每帧至多一次。 */
 function scheduleStreamingLayout() {
-  if (streamingLayoutQueued) return;
+  if (!expanded.value || streamingLayoutQueued) return;
   streamingLayoutQueued = true;
   nextTick(() => {
-    if (!props.streaming) {
+    if (!props.streaming || !expanded.value) {
       streamingLayoutQueued = false;
       return;
     }
     streamingLayoutRaf = window.requestAnimationFrame(() => {
       streamingLayoutRaf = 0;
       streamingLayoutQueued = false;
-      syncStreamingHeight();
+      if (syncStreamingHeight()) requestOuterLayoutFollow();
     });
   });
 }
@@ -344,6 +216,9 @@ function observeStreamingContent() {
   if (typeof MutationObserver !== 'undefined') {
     contentMutationObserver = new MutationObserver(() => {
       if (props.streaming) scheduleStreamingLayout();
+      if (bloom?.playState === 'paused' && expanded.value && !preparingMarkdown()) {
+        bloom.play();
+      }
     });
     contentMutationObserver.observe(content, {
       childList: true,
@@ -360,90 +235,113 @@ function observeStreamingContent() {
   }
 }
 
-function openPanel(streaming = props.streaming) {
-  clearAnimationTimer();
-  const version = bumpLayoutVersion();
-  const wrapper = getWrapperElement();
-  if (wrapper) {
-    wrapper.style.height = '';
-    wrapper.style.overflow = '';
-    wrapper.style.transition = '';
-  }
-
-  expanded.value = true;
-  phase.value = 'opening';
-  desiredExpanded.value = true;
-  panelHeight.value = 0;
-
-  nextTick(async () => {
-    // 先让展开态真正落到 DOM，再测目标高度，避免折叠态窄宽度把首展高度量虚高。
-    if (!isLayoutVersionCurrent(version) || !expanded.value || !desiredExpanded.value) return;
-
-    const targetHeight = await measureStableTargetHeight(streaming, version);
-    if (!isLayoutVersionCurrent(version) || !expanded.value || !desiredExpanded.value) return;
-
-    flushLayout();
-    animateReveal('opening', targetHeight, () => {
-      // 动画结束后再按最终布局落一次实高，防止流式 Markdown 首次成型时高度仍有轻微漂移。
-      const nextMeasuredHeight = measurePanelHeight(streaming) || targetHeight;
-      measuredHeight.value = nextMeasuredHeight;
-      finishRevealAnimation(nextMeasuredHeight);
-      requestOuterLayoutFollow();
-    });
-    requestOuterLayoutFollow(REASONING_REVEAL_TIMER_MS);
-    scrollToBottom();
-  });
+function preparingMarkdown() {
+  return deferred.value && contentRef.value?.querySelector('.reasoning-markdown[aria-busy="true"]');
 }
 
-function closePanel() {
-  clearAnimationTimer();
-  bumpLayoutVersion();
-
-  desiredExpanded.value = false;
-  expanded.value = true;
-  panelHeight.value = getVisibleHeight();
-
-  flushLayout();
-  animateReveal('closing', 0, () => {
-    expanded.value = false;
-    finishRevealAnimation(0);
-    // 收起完成后 content-visibility 和正文布局可能再次改变，继续通知外层跟随最终底部。
-    requestOuterLayoutFollow();
-  });
-  // 收起动画期间列表高度持续变化，外层必须逐帧跟随，避免滚动位置停在旧底部。
-  requestOuterLayoutFollow(REASONING_REVEAL_TIMER_MS);
+function clearInk() {
+  bloom?.cancel();
+  pressure?.layers.forEach(layer => layer.cancel());
+  sheetRef.value?.style.removeProperty('mask-image');
+  sheetRef.value?.style.removeProperty('mask-position');
+  sheetRef.value?.style.removeProperty('mask-size');
+  bloom = undefined;
+  pressure = undefined;
 }
 
-function toggleReasoning() {
-  emit('manualToggle', !desiredExpanded.value);
-  if (desiredExpanded.value) {
-    closePanel();
+function finishBloom() {
+  clearInk();
+  pressing.value = false;
+  closing.value = false;
+  if (!expanded.value) panelHeight.value = 0;
+}
+
+function playBloom(sheet: HTMLElement, opening: boolean) {
+  if (
+    !sheet.animate ||
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+    (!opening && bloom?.currentTime === 0) ||
+    (opening && pressure?.retreat.currentTime === 0)
+  ) {
+    finishBloom();
     return;
   }
-  openPanel();
+  if (pressing.value && sprayRef.value && pageRef.value) {
+    if (pressure) {
+      // 连点时两层从同一个时间点折返，避免浏览器在边界自动跳到另一端。
+      for (const layer of pressure.layers) {
+        layer.playbackRate = opening ? -1 : 1;
+        layer.play();
+      }
+    } else {
+      pressure = pressInk(sheet, pageRef.value, sprayRef.value);
+      if (pressure) pressure.retreat.onfinish = finishBloom;
+      else finishBloom();
+    }
+    // 退墨结束时正文已归位，纸边落下的墨滴可以继续走完自己的轨迹。
+    if (!opening && pressure) spill = spillInk(pageRef.value, sprayRef.value);
+    return;
+  }
+  if (!wash || (opening && !bloom)) wash = createInkBloom(wash?.first);
+  if (!bloom) {
+    sheet.style.setProperty('--ink-origin', wash.origin);
+    sheet.style.maskImage = wash.image;
+    sheet.style.maskPosition = wash.position;
+    bloom = sheet.animate(wash.frames, { duration: BLOOM_MS, fill: 'both' });
+    if (!opening) bloom.currentTime = BLOOM_MS;
+    bloom.onfinish = finishBloom;
+  }
+  // 连点只改变播放方向，保留水痕当前的扩散进度。
+  bloom.playbackRate = opening ? 1 : -1.8;
+  // 阅读窗口已经就位。等后台解析的占位节点换成正文再落墨，避免对着骨架播放动画。
+  if (opening && contentMutationObserver && preparingMarkdown()) {
+    bloom.pause();
+    bloom.currentTime = 0;
+    return;
+  }
+  bloom.play();
+  // 下方正文已就位，让底纸比墨迹晚一点退去，避免半透明边缘处叠字。
+  if (!opening && paperRef.value) {
+    const paper = paperRef.value;
+    paper.style.maskImage = sheet.style.maskImage;
+    paper.style.maskPosition = wash.position;
+    const backing = paper.animate(wash.frames, {
+      duration: BLOOM_MS,
+      fill: 'both',
+      easing: 'cubic-bezier(.25, .61, .45, 1)',
+    });
+    backing.currentTime = bloom.currentTime;
+    backing.playbackRate = bloom.playbackRate;
+  }
 }
 
-watch(
-  () => props.streaming,
-  (streaming, wasStreaming) => {
-    if (streaming) {
-      if (!autoExpandedOnce.value) {
-        autoExpandedOnce.value = true;
-        if (!expanded.value) {
-          openPanel(true);
-          return;
-        }
-      }
-      scheduleStreamingLayout();
-      return;
-    }
+function setExpanded(opening: boolean) {
+  if (opening === expanded.value) return;
+  spill?.abort();
+  spill = undefined;
+  // 已铺满的墨面从下往上瓦解；还在洇开的局部笔触沿原路径收回，避免突然补全。
+  if (!opening && !bloom) pressing.value = true;
+  expanded.value = opening;
+  closing.value = !opening;
+  if (opening && !props.streaming) panelHeight.value = 0;
+  if (!opening) cancelStreamingLayout();
+  nextTick(() => {
+    const sheet = sheetRef.value;
+    if (!sheet || expanded.value !== opening) return;
+    if (opening && props.streaming) syncStreamingHeight();
+    requestOuterLayoutFollow();
+    playBloom(sheet, opening);
+  });
+}
 
-    if (wasStreaming && autoExpandedOnce.value && expanded.value && desiredExpanded.value) {
-      closePanel();
-    }
-  },
-  { immediate: true },
-);
+function toggleReasoning(event: MouseEvent) {
+  const settle = captureReadingFlow(event.currentTarget as HTMLElement);
+  emit('manualToggle', !expanded.value);
+  setExpanded(!expanded.value);
+  void settle?.();
+}
+
+watch(() => props.streaming, setExpanded, { immediate: true });
 
 watch(
   () => props.text,
@@ -454,11 +352,13 @@ watch(
 );
 
 onMounted(() => {
+  warmInkStamps();
   observeStreamingContent();
 });
 
 onBeforeUnmount(() => {
-  clearAnimationTimer();
+  spill?.abort();
+  clearInk();
   cancelStreamingLayout();
   contentMutationObserver?.disconnect();
   contentMutationObserver = null;
@@ -468,11 +368,11 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.reasoning-block.is-revealing,
-.reasoning-block.is-revealing .reasoning-content-wrapper {
+.reasoning-block,
+.reasoning-content-wrapper {
   overflow-anchor: none;
 }
-.reasoning-block.is-revealing .reasoning-markdown {
+.reasoning-markdown {
   content-visibility: visible;
   contain-intrinsic-size: none;
 }
@@ -521,41 +421,122 @@ onBeforeUnmount(() => {
 }
 .reasoning-content-wrapper {
   position: relative;
+  display: grid;
+  grid-template: max-content / minmax(0, 1fr);
   height: 0;
-  overflow: hidden;
-  contain: layout paint style;
-  transition: height 320ms cubic-bezier(0.22, 0.72, 0.16, 1);
-  max-height: min(48dvh, 460px);
+  visibility: hidden;
 }
-
 .reasoning-content-wrapper.is-expanded {
-  height: var(--reasoning-panel-height, auto);
-}
-
-.reasoning-content-wrapper.is-reading {
   height: auto;
+  visibility: visible;
 }
 .reasoning-content-wrapper.is-closing {
-  height: 0;
+  visibility: visible;
+  pointer-events: none;
+  z-index: 2;
 }
-
+.ink-page {
+  position: relative;
+  isolation: isolate;
+}
+.retiring-paper,
+.ink-window {
+  grid-area: 1 / 1;
+  mask-repeat: no-repeat;
+}
+.ink-window {
+  display: grid;
+  grid-template: max-content / minmax(0, 1fr);
+  overflow: clip;
+}
+.reasoning-sheet {
+  min-width: 0;
+  mask-repeat: no-repeat;
+}
+/* 多出的半页只用来容纳断边，网格行高始终由正文决定。 */
+.is-pressing .reasoning-sheet {
+  height: 150%;
+}
+.ink-impact {
+  /* 字迹留在原页，残墨可以进到纸边留白；不让溢出的笔触改变列表滚动宽度。 */
+  --bleed: var(--ink-gutter, 8px);
+  grid-area: 1 / 1;
+  margin-inline: calc(-1 * var(--bleed));
+  position: relative;
+  overflow: clip;
+  pointer-events: none;
+  mask-image:
+    linear-gradient(to right, transparent, black var(--bleed), black calc(100% - var(--bleed)), transparent),
+    linear-gradient(transparent, black 11%, black 91%, transparent);
+  mask-composite: intersect;
+}
+.ink-spray {
+  position: absolute;
+  inset: 0 var(--bleed) auto;
+  height: 60%;
+  opacity: 0;
+  color: var(--spark-primary);
+}
+.ink-spray::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mask: var(--ink-edge) center / 100% 100% no-repeat;
+  background: color-mix(in oklab, currentColor 70%, var(--ink));
+}
+.retiring-paper,
+.is-closing .reasoning-sheet {
+  background: var(--paper);
+}
 .reasoning-content {
-  overflow: hidden;
-  min-height: auto;
-}
-
-.reasoning-content-wrapper.is-auto-streaming .reasoning-content {
-  height: 100%;
-  overflow-y: auto;
+  --reading-height: min(48dvh, 460px);
+  max-height: var(--reading-height);
+  overflow: auto;
   overscroll-behavior: contain;
 }
-
+/* 后台解析和分批渲染期间沿用同一个阅读窗口，正文只需定位一次。 */
+.reasoning-content.is-long {
+  height: var(--reading-height);
+}
+.is-auto-streaming .reasoning-content {
+  max-height: min(var(--reasoning-panel-height, 108px), 48dvh);
+}
+.is-closing .reasoning-content {
+  max-height: min(var(--reasoning-panel-height, 460px), 48dvh);
+  scrollbar-color: transparent transparent;
+}
 .reasoning-inner {
-  padding: 5px 15px 9px;
-  border-inline-start: 1px solid var(--rule);
-  background: linear-gradient(100deg, var(--soft), transparent 68%);
-  color: color-mix(in oklab, var(--ink) 72%, var(--paper));
+  padding: 10px 18px 13px;
+  color: color-mix(in oklab, var(--ink) 77%, var(--paper));
   user-select: text;
+}
+.ink-page::before,
+.ink-page::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  mask: url('./ink-paper.svg') center / 100% 100% no-repeat;
+}
+.ink-page::before {
+  background:
+    radial-gradient(ellipse at 0% 27%, var(--wash), transparent 68%),
+    radial-gradient(ellipse at 96% 100%, var(--wash), transparent 55%),
+    var(--soft);
+}
+.ink-page::after {
+  opacity: 0.025;
+  background: radial-gradient(ellipse at var(--ink-origin, 0% 0%), var(--spark-primary), transparent 69%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-expanded .ink-page::after {
+    animation: dry-ink 780ms ease-out both;
+  }
+  @keyframes dry-ink {
+    0%, 18% { opacity: 0.25; }
+    100% { opacity: 0.025; }
+  }
 }
 .reasoning-markdown {
   font-size: 14px;
@@ -564,15 +545,10 @@ onBeforeUnmount(() => {
   --ms-text-body: 14px;
   --ms-leading-body: 1.6;
 }
-.reasoning-content-wrapper.is-expanded:not(.is-auto-streaming) .reasoning-content {
-  max-height: min(48dvh, 460px);
-  overflow: auto;
-}
 @media (prefers-reduced-motion: reduce) {
   .is-thinking .pen {
     animation: none;
   }
-  .reasoning-content-wrapper,
   .turn {
     transition: none;
   }

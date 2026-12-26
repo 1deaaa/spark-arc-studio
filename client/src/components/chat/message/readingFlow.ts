@@ -19,6 +19,7 @@ interface FlowLine {
 export function buildReadingFlow(segments: MessageSegment[], live: boolean) {
   const lines: FlowLine[] = [];
   let previousAuthor = '';
+  let bylineIndex = -1;
   for (const [index, segment] of segments.entries()) {
     const thought = segment.type === 'reasoning' ? getReasoningSegmentText(segment) : '';
     if (segment.type === 'reasoning' && !thought.trim()) continue;
@@ -42,11 +43,17 @@ export function buildReadingFlow(segments: MessageSegment[], live: boolean) {
       if (!live && isRunning(status)) status = 'unconfirmed';
       row.steps.push({ index, segment, thought, status });
     }
-    if (!line && source) previousAuthor = source;
+    if (!line && stepAuthor) {
+      previousAuthor = stepAuthor;
+      bylineIndex = index;
+    }
   }
   const tail = lines.at(-1);
   const active = live && tail ? (tail.steps.at(-1)?.index ?? tail.index) : -1;
-  return { lines, active };
+  // 连续段落共用一个署名，正文接上思考后仍应点亮同一个头像。
+  const activeAuthor = segments[active]?.source_agent || previousAuthor;
+  const activeAuthorIndex = active >= 0 && activeAuthor === previousAuthor ? bylineIndex : -1;
+  return { lines, active, activeAuthorIndex };
 }
 
 export function isRunning(status: string) {

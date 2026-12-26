@@ -24,6 +24,7 @@
             <div class="agent-item">
               <div class="agent-info">
                 <div class="agent-title">
+                  <AgentAvatar :agent-id="agent.key" :size="28" />
                   <span class="agent-name">{{ agent.name }}</span>
                 </div>
                 <p class="agent-description">{{ agent.display }}</p>
@@ -108,6 +109,7 @@ import SparkAlert from '@/components/share/SparkAlert.vue';
 import { Link, RefreshCw } from '@lucide/vue';
 import { fetchAgentUsageBindings, getDefaultAgentUsageKey, saveAgentBinding } from '../../services/agentUsage';
 import { useAgentRegistry } from '@/composables/useAgentRegistry';
+import AgentAvatar from '@/components/share/AgentAvatar.vue';
 import { useUsageDisplay } from '@/composables/useUsageDisplay';
 import { useAiStore } from '../stores/aiStore';
 

@@ -91,6 +91,16 @@ const ink = useId();
         <path d="M70 29L82 40M70 41L83 28" />
       </template>
       <template v-else-if="name === 'synopsis'">
+        <g transform="rotate(-6 50 50)">
+          <path class="paint" d="M8 38Q30 34 50 50Q70 34 92 38L90 79Q68 76 50 87Q32 76 10 79Z" />
+          <path class="page" d="M15 28Q35 30 50 46Q65 30 85 28L83 70Q65 71 50 82Q35 71 17 70Z" />
+          <path class="paint" stroke="none" d="M50 46Q65 30 85 28L83 39Q64 43 50 60Z" />
+          <path d="M50 46V82M24 43Q34 45 42 52M25 54Q33 56 38 60M58 60Q68 53 76 52" />
+          <path d="M25 25Q36 12 47 18T73 17" stroke-dasharray="3 6" />
+          <path class="story-star" fill="currentColor" stroke="none" d="M54 6Q55 18 67 21Q55 22 52 35Q51 23 39 20Q51 19 54 6Z" />
+        </g>
+      </template>
+      <template v-else-if="name === 'letter'">
         <g transform="rotate(-12 50 50)">
           <path class="page" d="M8 22H92V81H8Z" />
           <path class="paint" d="M9 24L50 58L91 24Z" />
@@ -161,8 +171,18 @@ const ink = useId();
   color: oklch(from var(--spark-primary) l c calc(h + 47));
 }
 [data-art='synopsis'],
+[data-art='letter'],
 [data-art='engine'] {
   color: color-mix(in oklab, var(--spark-primary) 39%, var(--spark-danger));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .story-star {
+    transform-origin: 53px 21px;
+    transition: transform 0.45s var(--ease-paper);
+  }
+  .activity-item:hover .story-star {
+    transform: translateY(-3px) rotate(18deg) scale(1.14);
+  }
 }
 .needle,
 .cog {

@@ -7,7 +7,8 @@
     class="picker-trigger"
     :class="[$attrs.class, { 'is-open': isOpen }]"
     :agent-id="value"
-    :size="26"
+    :size="31"
+    :active="running || isOpen"
     :disabled="disabled"
     :aria-haspopup="'listbox'"
     :aria-expanded="isOpen"
@@ -115,7 +116,7 @@
               />
             </svg>
 
-            <!-- 中央枢纽：当前选中的 Agent 头像（支持抓取拖拽，主题色呼吸光晕） -->
+            <!-- 中央头像可抓取拖拽。 -->
             <div
               class="agent-radial-hub"
               :class="{ 'is-active': pointerDownOnTrigger }"
@@ -125,8 +126,8 @@
               <AgentAvatar
                 :agent-id="value"
                 :size="isCompactViewport ? 36 : 44"
+                active
               />
-              <div class="hub-pulse-ring"></div>
             </div>
 
             <!-- 扇片：圆形头像 + 放射状散开的名字 -->
@@ -155,6 +156,7 @@
               <AgentAvatar
                 :agent-id="opt.value"
                 :size="effectiveSlotSize"
+                :active="opt.running || hoverIndex === idx"
                 :disabled="isOptionDisabled(opt)"
               />
               <span
@@ -200,6 +202,7 @@ const props = defineProps({
   value: { type: String, default: '' },
   options: { type: Array as PropType<RadialOption[]>, default: () => [] },
   disabled: { type: Boolean, default: false },
+  running: { type: Boolean, default: false },
   sweepAngle: { type: Number, default: 180 },
   startAngle: { type: Number, default: -45 },
   radius: { type: Number, default: 130 },
@@ -887,7 +890,7 @@ onBeforeUnmount(() => {
 }
 
 /*
- * 透明 hit area 扩展：在不改变头像视觉尺寸的前提下，把可点击区域从 26x26 拓到 ≈34x34。
+ * 透明 hit area 扩展：在不改变头像视觉尺寸的前提下，把可点击区域在图案四周各扩 4px。
  * 伪元素不会成为 event.target，鼠标命中 ::before 时事件仍会派发到父 button 上，onTriggerPointerDown 正常触发。
  * inset -4px 与两侧兄弟元素的 gap 8px 不产生重叠，不会误伤邻居点击区。
  */
@@ -900,7 +903,6 @@ onBeforeUnmount(() => {
 
 .picker-trigger:hover:not(:disabled),
 .picker-trigger.is-open {
-  /* 微放大＋内层头像光环表达高亮，不需要外层边框 */
   transform: scale(1.06);
 }
 
@@ -921,13 +923,7 @@ onBeforeUnmount(() => {
   cursor: not-allowed;
 }
 
-.picker-trigger:hover:not(:disabled),
-.picker-trigger.is-open {
-  /* 高亮通过头像自身的光环表达——不是外层多一圈边框，而是头像本身“亮起来” */
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--spark-primary) 32%, transparent),
-    0 6px 14px rgba(0, 0, 0, 0.16);
-}
+
 
 /* ============ 轮盘 Overlay ============ */
 .agent-radial-overlay {
@@ -1033,27 +1029,6 @@ onBeforeUnmount(() => {
   }
 }
 
-.hub-pulse-ring {
-  position: absolute;
-  inset: -4px;
-  border: 1px solid color-mix(in srgb, var(--hub-color, var(--spark-primary)) 30%, transparent);
-  border-radius: 50%;
-  animation: hubBreathe 2.4s ease-in-out infinite;
-  transition: border-color 0.25s ease;
-}
-
-@keyframes hubBreathe {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.35;
-  }
-  50% {
-    transform: scale(1.16);
-    opacity: 0.85;
-    border-color: color-mix(in srgb, var(--hub-color, var(--spark-primary)) 60%, transparent);
-  }
-}
-
 /* ============ SVG 连线画布 ============ */
 .radial-connector-svg {
   position: absolute;
@@ -1117,9 +1092,9 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   padding: 0;
-  background: var(--spark-panel-bg);
-  border: 1px solid var(--spark-border);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12);
+  background: var(--paper);
+  border: none;
+  box-shadow: none;
   cursor: pointer;
   font-family: inherit;
   color: var(--spark-text);
@@ -1131,10 +1106,7 @@ onBeforeUnmount(() => {
 
 .agent-radial-slot:hover:not(:disabled),
 .agent-radial-slot.is-hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--slot-color) 60%, var(--spark-border));
-  box-shadow:
-    0 10px 24px rgba(0, 0, 0, 0.18),
-    0 0 0 3.5px color-mix(in srgb, var(--slot-color) 25%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--slot-color) 14%, transparent);
 }
 
 .agent-radial-slot:focus-visible {
@@ -1167,12 +1139,6 @@ onBeforeUnmount(() => {
     calc(var(--slot-size) / -2 - 3px)
   );
   pointer-events: none;
-  animation: agent-running-pulse 1.4s ease-in-out infinite;
-}
-
-@keyframes agent-running-pulse {
-  0%, 100% { opacity: 0.72; box-shadow: 0 0 0 2px color-mix(in srgb, var(--slot-color, var(--spark-primary)) 20%, transparent); }
-  50% { opacity: 1; box-shadow: 0 0 0 5px color-mix(in srgb, var(--slot-color, var(--spark-primary)) 8%, transparent); }
 }
 
 /* 名字悬浮在外侧，高亮时体现专属主题色 */

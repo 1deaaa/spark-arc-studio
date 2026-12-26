@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { defineComponent, nextTick } from 'vue';
 import ChatMessageList from '../ChatMessageList.vue';
+import ReasoningSegmentBubble from '../message/ReasoningSegmentBubble.vue';
+import * as inkBloom from '../message/inkBloom';
 import { i18n } from '@/i18n';
-import { CHAT_LAYOUT_FOLLOW_EVENT } from '@/components/chat/chatScrollEvents';
+import { CHAT_LAYOUT_FOLLOW_EVENT } from '../chatScrollEvents';
 
 vi.mock('@/components/controls', async () => {
   const actual = await vi.importActual<typeof import('@/components/controls')>('@/components/controls');
@@ -27,6 +29,7 @@ vi.mock('@/components/share/MarkdownRenderer.vue', () => ({
     props: {
       content: { type: String, default: '' },
       streaming: { type: Boolean, default: false },
+      deferred: { type: Boolean, default: false },
       maxLiveNodes: { type: Number, default: 320 },
     },
     template: '<div class="mock-markdown"><div class="node-slot">{{ content }}</div></div>',
@@ -47,6 +50,14 @@ afterEach(() => {
 });
 
 describe('ChatMessageList 深度思考块展开性能契约', () => {
+  it('相邻两次独立展开换落点，连续相同的随机值也不会将笔触固定在一角', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const first = inkBloom.createInkBloom();
+    const second = inkBloom.createInkBloom(first.first);
+    expect(second.origin).not.toBe(first.origin);
+  });
+
   it('等待回复时将思考图标放在消息盒内部，避免绘制包含裁掉上半部分', () => {
     const wrapper = mount(ChatMessageList, {
       props: { history: [], sending: true, thinkingSeconds: 1 },
@@ -182,7 +193,10 @@ describe('ChatMessageList 深度思考块展开性能契约', () => {
   });
 
   it('展开动画过程中再次点击可以立即切换为收起状态', async () => {
-    vi.useFakeTimers();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const ink = { currentTime: 120, playbackRate: 1, play: vi.fn(), cancel: vi.fn(), onfinish: vi.fn() };
+    const animate = vi.fn(() => ({ ...ink }));
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
     const wrapper = mount(ChatMessageList, {
       props: {
         history: [
@@ -216,17 +230,76 @@ describe('ChatMessageList 深度思考块展开性能契约', () => {
     });
 
     const toggle = wrapper.find('.reasoning-toggle');
+    const content = wrapper.get('.reasoning-content').element;
+    const saved = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'animate');
+    Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value: animate });
+    onTestFinished(() => {
+      if (saved) Object.defineProperty(HTMLElement.prototype, 'animate', saved);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    });
     await toggle.trigger('click');
     await nextTick();
+    const animation = animate.mock.results[0].value;
+    const sheet = wrapper.get('.reasoning-sheet').element as HTMLElement;
+    const origin = sheet.style.getPropertyValue('--ink-origin');
+    expect(origin).not.toBe('');
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+
     await toggle.trigger('click');
     await nextTick();
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    expect(wrapper.get('.reasoning-content-wrapper').classes()).not.toContain('is-expanded');
+    expect(wrapper.get('.reasoning-content-wrapper').classes()).toContain('is-closing');
+    expect(animation.playbackRate).toBeLessThan(0);
+    expect(content.textContent).toContain('第三行');
 
-    const panel = wrapper.find('.reasoning-content-wrapper');
-    expect(panel.classes()).toContain('is-closing');
-
-    vi.runOnlyPendingTimers();
+    await toggle.trigger('click');
     await nextTick();
-    expect(wrapper.find('.reasoning-content-wrapper').classes()).not.toContain('is-expanded');
+    expect(animation.playbackRate).toBeGreaterThan(0);
+    expect(animation.currentTime).toBe(120);
+    expect(sheet.style.getPropertyValue('--ink-origin')).toBe(origin);
+    expect(animate.mock.contexts.filter(element => element === sheet)).toHaveLength(1);
+
+    await toggle.trigger('click');
+    await nextTick();
+    animation.onfinish();
+    await nextTick();
+    expect(content.textContent).toBe('');
+    wrapper.unmount();
+  });
+
+  it('墨迹退到一半时重开，原文和滚动容器保持挂载，各层从当前进度返回', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const layer = () => ({
+      currentTime: 90, playbackRate: 1, play: vi.fn(), cancel: vi.fn(),
+    } as unknown as Animation);
+    const opening = layer();
+    const layers = [layer(), layer(), layer()];
+    const press = vi.spyOn(inkBloom, 'pressInk').mockReturnValue({ retreat: layers[0], layers });
+    const wrapper = mount(ReasoningSegmentBubble, {
+      props: { text: '信箱里的雪' },
+      global: { plugins: [i18n] },
+    });
+    const sheet = wrapper.get('.reasoning-sheet').element;
+    Object.defineProperty(sheet, 'animate', { value: () => opening });
+    const toggle = wrapper.get('button');
+    await toggle.trigger('click');
+    await nextTick();
+    opening.onfinish?.call(opening, {} as AnimationPlaybackEvent);
+    const original = wrapper.get('.mock-markdown').element;
+    await toggle.trigger('click');
+    await nextTick();
+    expect(press).toHaveBeenCalledOnce();
+    await toggle.trigger('click');
+    await nextTick();
+    expect(layers.every(item => item.playbackRate < 0 && item.currentTime === 90)).toBe(true);
+    layers[0].onfinish?.call(layers[0], {} as AnimationPlaybackEvent);
+    await nextTick();
+    expect(wrapper.get('.mock-markdown').element).toBe(original);
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+    for (const item of layers) expect(item.cancel).toHaveBeenCalled();
+    wrapper.unmount();
   });
 
   it('流式思考首次自动展开，并在正文开始输出后自动收起', async () => {
@@ -279,7 +352,7 @@ describe('ChatMessageList 深度思考块展开性能契约', () => {
 
     expect(wrapper.find('.reasoning-content-wrapper').classes()).toContain('is-expanded');
     expect(layoutFollowListener).toHaveBeenCalledTimes(1);
-    expect((layoutFollowListener.mock.calls[0]?.[0] as CustomEvent).detail.durationMs).toBe(360);
+    expect((layoutFollowListener.mock.calls[0]?.[0] as CustomEvent).detail.durationMs).toBe(0);
 
     const closeFollowListener = vi.fn();
     document.addEventListener(CHAT_LAYOUT_FOLLOW_EVENT, closeFollowListener, { once: true });
@@ -309,7 +382,7 @@ describe('ChatMessageList 深度思考块展开性能契约', () => {
     expect(wrapper.find('.reasoning-content-wrapper').classes()).not.toContain('is-expanded');
     expect(wrapper.find('.reasoning-bubble .mock-markdown').exists()).toBe(false);
     expect(closeFollowListener).toHaveBeenCalledTimes(1);
-    expect((closeFollowListener.mock.calls[0]?.[0] as CustomEvent).detail.durationMs).toBe(360);
+    expect((closeFollowListener.mock.calls[0]?.[0] as CustomEvent).detail.durationMs).toBe(0);
     wrapper.unmount();
   });
 
@@ -545,155 +618,57 @@ describe('ChatMessageList 深度思考块展开性能契约', () => {
     expect(wrapper.find('.reasoning-content-wrapper').attributes('style')).toContain('--reasoning-panel-height: 113px');
   });
 
-  it('首次展开按实际渲染节点高度落定，且测量时不把真实面板改成 auto', async () => {
-    vi.useFakeTimers();
-    const rafCallbacks: FrameRequestCallback[] = [];
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback: FrameRequestCallback) => {
-      rafCallbacks.push(callback);
-      return rafCallbacks.length;
+  it('阅读态首帧就能查看全文，不等待多帧测高，也不把 Markdown 的固有占位锁成高度', async () => {
+    const frames = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 1);
+    const wrapper = mount(ReasoningSegmentBubble, {
+      props: { text: '第一行\n\n第二行' },
+      global: { plugins: [i18n] },
     });
-
-    let livePanel: HTMLElement | null = null;
-    let livePanelAutoSeen = false;
-
-    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function getMockScrollHeight(this: HTMLElement) {
-      return this.classList?.contains('reasoning-content') ? 314 : 0;
-    });
-
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function getMockRect(this: HTMLElement) {
-      const el = this;
-      const panel = el.closest?.('.reasoning-content-wrapper') as HTMLElement | null;
-      if (livePanel && panel === livePanel && panel.style.height === 'auto') {
-        livePanelAutoSeen = true;
-      }
-      return { width: 420, height: 0, top: 0, left: 0, right: 420, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
-    });
-
-    const wrapper = mount(ChatMessageList, {
-      props: {
-        history: [
-          {
-            id: 'assistant-3',
-            role: 'assistant',
-            content: '',
-            segments: [
-              {
-                type: 'reasoning',
-                text: '第一段较长推理内容\n\n第二段较长推理内容',
-                source_agent: 'agent_director',
-              },
-            ],
-          },
-        ],
-        sending: false,
-      },
-      global: {
-        plugins: [i18n],
-        stubs: {
-          UiButton: defineComponent({ template: '<button><slot /><slot name="icon" /></button>' }),
-          UiTooltip: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          UiPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          UiInput: defineComponent({ template: '<textarea />' }),
-          SparkAlert: defineComponent({ template: '<div><slot /></div>' }),
-          ContextCompactionSegment: true,
-          ToolTraceSegment: true,
-        },
-      },
-    });
-
-    livePanel = wrapper.find('.reasoning-content-wrapper').element as HTMLElement;
-
-    await wrapper.find('.reasoning-toggle').trigger('click');
+    const panel = wrapper.get('.reasoning-content-wrapper');
+    const content = wrapper.get('.reasoning-content').element;
+    const measure = vi.spyOn(content, 'scrollHeight', 'get').mockReturnValue(613);
+    await wrapper.get('button').trigger('click');
     await nextTick();
-    expect(livePanel.style.height).not.toBe('auto');
-
-    for (let frame = 0; frame < 2; frame += 1) {
-      const callback = rafCallbacks.shift();
-      expect(callback).toBeTruthy();
-      callback?.(performance.now());
-      await Promise.resolve();
-      await Promise.resolve();
-      await nextTick();
-    }
-
-    expect(livePanelAutoSeen).toBe(false);
-    expect(livePanel.getAttribute('style')).toContain('--reasoning-panel-height: 314px');
-
-    vi.runOnlyPendingTimers();
-    await nextTick();
-    expect(wrapper.find('.reasoning-content-wrapper').classes()).toContain('is-expanded');
+    expect(wrapper.get('button').attributes('aria-expanded')).toBe('true');
+    expect(panel.text()).toContain('第二行');
+    expect(frames).not.toHaveBeenCalled();
+    expect(measure).not.toHaveBeenCalled();
+    expect(panel.attributes('style') || '').not.toContain('613px');
+    await wrapper.setProps({ text: '真实内容' });
+    expect(panel.text()).toBe('真实内容');
+    wrapper.unmount();
   });
 
-  it('首次展开忽略 Markdown content-visibility 的 600px 固有占位', async () => {
-    vi.useFakeTimers();
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback: FrameRequestCallback) => {
-      callback(performance.now());
-      return 1;
+  it('减少动态效果时直接切换并卸载内容', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const wrapper = mount(ReasoningSegmentBubble, {
+      props: { text: '短思考内容' },
+      global: { plugins: [i18n] },
     });
-    const actualGetComputedStyle = window.getComputedStyle.bind(window);
-    vi.spyOn(window, 'getComputedStyle').mockImplementation((element: Element) => {
-      const style = actualGetComputedStyle(element);
-      return new Proxy(style, {
-        get(target, property, receiver) {
-          if (element.classList?.contains('reasoning-markdown') && property === 'contentVisibility') {
-            return 'auto';
-          }
-          if (element.classList?.contains('reasoning-inner') && property === 'paddingBottom') {
-            return '8px';
-          }
-          const value = Reflect.get(target, property, receiver);
-          return typeof value === 'function' ? value.bind(target) : value;
-        },
-      }) as CSSStyleDeclaration;
-    });
-    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function getMockScrollHeight(this: HTMLElement) {
-      return this.classList?.contains('reasoning-content') ? 613 : 0;
-    });
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function getMockRect(this: HTMLElement) {
-      if (this.classList?.contains('reasoning-markdown')) {
-        return { width: 420, height: 600, top: 0, left: 0, right: 420, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
-      }
-      if (this.classList?.contains('node-slot')) {
-        return { width: 420, height: 18, top: 4, left: 0, right: 420, bottom: 22, x: 0, y: 4, toJSON: () => ({}) } as DOMRect;
-      }
-      return { width: 420, height: 0, top: 0, left: 0, right: 420, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
-    });
-
-    const wrapper = mount(ChatMessageList, {
-      props: {
-        history: [{
-          id: 'assistant-intrinsic-placeholder',
-          role: 'assistant',
-          content: '',
-          segments: [{
-            type: 'reasoning',
-            text: '短思考内容',
-            source_agent: 'agent_director',
-          }],
-        }],
-        sending: false,
-      },
-      global: {
-        plugins: [i18n],
-        stubs: {
-          UiButton: true,
-          UiTooltip: true,
-          UiPopover: defineComponent({ template: '<span><slot name="trigger" /><slot /></span>' }),
-          UiInput: true,
-          SparkAlert: true,
-          ContextCompactionSegment: true,
-          ToolTraceSegment: true,
-        },
-      },
-    });
-
-    await wrapper.find('.reasoning-toggle').trigger('click');
+    const animate = vi.fn();
+    const content = wrapper.get('.reasoning-content').element;
+    Object.defineProperty(wrapper.get('.reasoning-sheet').element, 'animate', { value: animate });
+    const toggle = wrapper.get('button');
+    await toggle.trigger('click');
+    expect(content.textContent).toContain('短思考内容');
+    await toggle.trigger('click');
     await nextTick();
-    await Promise.resolve();
-    await nextTick();
+    expect(content.textContent).toBe('');
+    expect(animate).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
 
-    const panelStyle = wrapper.find('.reasoning-content-wrapper').attributes('style');
-    expect(panelStyle).toContain('--reasoning-panel-height: 30px');
-    expect(panelStyle).not.toContain('613px');
+  it('多段落思考在阅读时分批渲染，短文仍直接展示', async () => {
+    const wrapper = mount(ReasoningSegmentBubble, {
+      props: { text: Array.from({ length: 60 }, (_, i) => `第 ${i + 1} 段`).join('\r\n\r\n') },
+      global: { plugins: [i18n] },
+    });
+    await wrapper.get('button').trigger('click');
+    const markdown = wrapper.getComponent({ name: 'MarkdownRenderer' });
+    expect(markdown.props('deferred')).toBe(true);
+    expect(markdown.text()).toContain('第 60 段');
+    await wrapper.setProps({ text: '短文' });
+    expect(markdown.props('deferred')).toBe(false);
+    wrapper.unmount();
   });
 });

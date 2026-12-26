@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 180" preserveAspectRatio="none">
+  <filter id="wet" x="-5%" y="-10%" width="110%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency=".038 .105" numOctaves="3" seed="23" result="fiber"/>
+    <feDisplacementMap in="SourceGraphic" in2="fiber" scale="19" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <g filter="url(#wet)">
+    <path opacity=".38" d="M6 32Q14 2 102 9T302 7T521 22T789 11Q833 6 820 61L837 149Q811 181 748 165T471 171T305 157T105 168Q-5 181 15 137Z"/>
+    <path opacity=".4" d="M14 9Q78 18 151 10T354 18T584 16T831 27L816 167Q733 149 648 164T413 156T128 160L30 168Q-3 159 10 112Z"/>
+    <path opacity=".36" d="M13 25Q119 8 239 16L564 30L277 119Q180 161 19 156Z"/>
+    <path opacity=".8" d="M7 18Q11 38 6 64T8 144L14 158L13 39Z"/>
+    <path opacity=".28" d="M23 21Q117 7 167 16T382 18L130 36L31 59ZM799 157Q689 179 576 148T405 160L626 119L814 78Z"/>
+    <g opacity=".56" stroke="black" fill="none">
+      <path d="M8 32Q19 4 122 10T331 8M809 34Q829 100 820 151Q800 179 721 166T594 162"/>
+      <path d="M15 54Q8 100 14 145T165 159M654 13Q751 2 780 12"/>
+    </g>
+  </g>
+  <g opacity=".72">
+    <circle cx="17" cy="10" r="2.4"/><circle cx="24" cy="6" r="1"/>
+    <circle cx="6" cy="118" r="1.8"/><circle cx="9" cy="157" r="2.5"/>
+    <circle cx="686" cy="170" r="2"/><circle cx="691" cy="174" r=".9"/>
+    <circle cx="823" cy="18" r="3"/><circle cx="829" cy="26" r="1.4"/>
+  </g>
+</svg>

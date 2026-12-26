@@ -10,6 +10,12 @@ const tool = { type: 'tool_trace', tool_name: 'read_worldview', status: 'finishe
 const body = { type: 'text', text: '正文', source_agent: 'agent_director' };
 
 describe('按阅读顺序展示执行记录', () => {
+  it('连续正文沿用首段的作者头像，切换作者和完成时停止旧头像的动效', () => {
+    const draft = [thought, tool, body];
+    expect(buildReadingFlow(draft, true).activeAuthorIndex).toBe(0);
+    expect(buildReadingFlow([...draft, { ...body, source_agent: 'agent_critic' }], true).activeAuthorIndex).toBe(3);
+    expect(buildReadingFlow(draft, false).activeAuthorIndex).toBe(-1);
+  });
   it('仅归并连续过程，保留正文、跨代理切换、上下文和原始索引', () => {
     const segments = [
       thought,

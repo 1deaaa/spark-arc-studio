@@ -47,6 +47,7 @@
       <div v-if="selectedAgentKey" class="config-content">
         <div class="agent-desc-block">
           <div class="agent-desc-header">
+            <AgentAvatar :agent-id="selectedAgentKey" :size="32" />
             <div class="agent-desc-copy">
               <div class="agent-desc-title">{{ t('components.agentModelCard.promptPreferences') }}</div>
               <div class="agent-desc">{{ currentAgentDesc }}</div>
@@ -138,6 +139,7 @@ import {
   type PromptPreferenceState,
 } from '@/services/agentPromptPreferences';
 import { useAgentRegistry } from '@/composables/useAgentRegistry';
+import AgentAvatar from '@/components/share/AgentAvatar.vue';
 import { useAiStore } from '../stores/aiStore';
 import { useUsageDisplay } from '@/composables/useUsageDisplay';
 import AgentPromptPreferenceModal from './AgentPromptPreferenceModal.vue';

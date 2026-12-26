@@ -48,7 +48,7 @@
               <template v-for="{ segment: seg, index: segIdx, steps, author } in flow.lines" :key="segIdx">
                 <div v-if="author || steps.length" class="manuscript-line">
                   <span v-if="author" class="byline">
-                    <AgentAvatar as="span" :agent-id="author" :size="23" :active="flow.active === segIdx" />
+                    <AgentAvatar as="span" :agent-id="author" :size="26" :active="flow.activeAuthorIndex === segIdx" />
                     {{ getAgentName(author) }}
                   </span>
                   <ActivityFold v-if="steps.length" :steps="steps" :active="flow.active" :author="author" />
@@ -155,11 +155,7 @@
 
       <!-- 重试状态提示 -->
       <div v-if="retryAttempt != null && sending" class="chat-msg assistant retry-msg">
-        <div class="chat-role">
-          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="ai-icon">
-            <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" fill="currentColor" />
-          </svg>
-        </div>
+        <AgentAvatar class="chat-role" :agent-id="agentId" :size="26" active />
         <div class="chat-bubble-container">
           <div class="chat-bubble retry-bubble">
             <div class="retry-indicator">
@@ -197,11 +193,7 @@
 
       <!-- 思考中动画 -->
       <div v-if="showPendingThinking" class="chat-msg assistant thinking-msg">
-        <div class="chat-role">
-          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="ai-icon">
-            <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" fill="currentColor" />
-          </svg>
-        </div>
+        <AgentAvatar class="chat-role" :agent-id="agentId" :size="26" active />
         <div class="chat-bubble-container">
           <ui-popover
             v-if="!toolCalling"
@@ -322,6 +314,7 @@ async function openReview(id: string) {
 const DEFERRED_MARKDOWN_CHAR_THRESHOLD = 6000;
 
 const props = defineProps({
+  agentId: { type: String, default: 'agent_director' },
   /** 消息历史列表 */
   history: { type: Array as PropType<ChatMessageItem[]>, default: () => [] },
   /** 是否正在加载 */
@@ -659,6 +652,8 @@ defineExpose({ listRef });
   container: correspondence / inline-size;
 }
 .chat-list-content {
+  --ink-gutter: clamp(8px, 2.5cqw, 36px);
+  position: relative;
   min-height: 100%;
   min-width: 0;
 }
@@ -812,22 +807,17 @@ defineExpose({ listRef });
 .chat-msg.assistant {
   display: block;
 }
+/* 收墨期间允许已脱离布局的笔迹和正在归位的正文越过消息的新边界。 */
+.chat-msg.assistant:has(.reasoning-content-wrapper.is-closing) {
+  content-visibility: visible;
+}
 .chat-msg:is(.thinking-msg, .retry-msg) {
   padding-inline-start: 32px;
 }
-.chat-role {
+.chat-msg .chat-role {
   position: absolute;
-  top: -12px;
   left: 0;
-  width: 24px;
-  height: 24px;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--soft);
-  border-radius: 50%;
-  color: var(--spark-primary);
+  z-index: 1;
 }
 
 /* 等待态仍受 chat-msg 的绘制包含约束，必须在盒内为悬浮图标预留空间。 */
@@ -839,11 +829,6 @@ defineExpose({ listRef });
 .thinking-msg .chat-role,
 .retry-msg .chat-role {
   top: 0;
-}
-
-.ai-icon {
-  width: 14px;
-  height: 14px;
 }
 
 .chat-bubble-container {
@@ -1157,6 +1142,9 @@ defineExpose({ listRef });
 }
 
 @media (max-width: 640px) {
+  .chat-list-content {
+    --ink-gutter: 8px;
+  }
   .chat-list {
     padding-left: 18px;
     padding-right: 8px;

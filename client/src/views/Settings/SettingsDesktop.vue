@@ -19,7 +19,7 @@
           :aria-pressed="active === i"
           @click="active = i"
         >
-          <PaperMotif :name="['style', 'engine', 'structure', 'synopsis'][i]" />{{ t(section) }}
+          <PaperMotif :name="['style', 'engine', 'structure', 'letter'][i]" />{{ t(section) }}
         </button>
         <UiButton quaternary @click="replayOnboarding">{{ t('onboarding.common.restartGuide') }}</UiButton>
       </nav>

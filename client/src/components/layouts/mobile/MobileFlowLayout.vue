@@ -622,6 +622,10 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+/* 聊天抽屉挂在工作台之外。暂停被覆盖页面内的插画与导航动画，避免后台 SVG 持续布局。 */
+body:has(.chat-mobile-drawer) .mobile-flow-shell :deep(svg *) {
+  animation-play-state: paused;
+}
 .mobile-flow-shell {
   height: 100vh;
   height: 100dvh;

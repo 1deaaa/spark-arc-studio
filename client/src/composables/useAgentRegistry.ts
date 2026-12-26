@@ -23,7 +23,7 @@ export type AgentRegistryEntry = {
   visibleInChat?: boolean;
   visibleInModelBinding?: boolean;
   visibleInUsage?: boolean;
-  /** Lucide 图标名（PascalCase），由后端 registry.py 提供，前端 AgentAvatar 通过映射表转为组件 */
+  /** 保留服务端图标标识，由 AgentAvatar 统一绘制对应的图案与动态版本。 */
   icon?: string;
   /** Agent 专属主题色（hex），由后端 registry.py 提供 */
   color?: string;

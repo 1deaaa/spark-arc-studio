@@ -140,7 +140,7 @@
               <PaperMotif name="chat" /><PaperMotif
                 v-if="impression"
                 :key="impression"
-                name="synopsis"
+                name="letter"
                 class="incoming"
               /><span>{{ t('views.home.recentMuses') }}</span>
               <button @click="goMuseWorkshop">{{ t('views.home.viewAll') }}</button>

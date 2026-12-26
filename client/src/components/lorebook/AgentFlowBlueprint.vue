@@ -76,6 +76,7 @@
               </template>
               {{ t('components.agentModelCard.promptPreferences') }}
             </ui-tooltip>
+            <AgentAvatar :agent-id="node.id" :size="25" />
             <div class="agent-node-title" :title="node.name">{{ node.name }}</div>
             <div
               v-if="getCurrentModelDisplayName(node.id)"
@@ -184,6 +185,7 @@ import { UiButton, UiIcon, UiTabs, UiTabPane, UiFormItem, UiSelect, UiTooltip } 
 import { Info, Pencil } from '@lucide/vue';
 import { fetchAgentUsageBindings, getDefaultAgentUsageKey, saveAgentBinding } from '@/services/agentUsage';
 import { useAgentRegistry } from '@/composables/useAgentRegistry';
+import AgentAvatar from '@/components/share/AgentAvatar.vue';
 import { useAiStore } from '@/components/stores/aiStore';
 import { useUsageDisplay } from '@/composables/useUsageDisplay';
 import { useAgentRuntimeStore } from '../stores/agentRuntimeStore';
