@@ -2,7 +2,7 @@
 
 改稿时为 game handoff 附上实际起稿用的 --parent 原交接单.json。工程接收新版先用 game sync 预览。来源不明或两边都改过时，按 sparkarc-game「已有游戏收到改稿」核对并向作者说明取舍。
 
-接入已有游戏的背包和任务存档时，优先阅读随附 sparkarc-game 的「接到已有游戏的存档」。两端样例通过 SparkSession 收集当步动作，宿主同意提交后再更新游标。默认播放器用内存槽。以独立包自带的 presenter/Portable/examples/clocktown 为源执行 game init，还会生成可单独运行的公会存档演练。它仅用于可写的隔离工程，正式游戏需接入自己的存档服务。
+接入已有游戏的背包和任务存档时，优先阅读随附 sparkarc-game 的「接到已有游戏的存档」。两端样例通过 SparkSession 收集当步动作，宿主同意提交后再更新游标。Unity 默认播放器用内存槽，Godot 可手动留本机书签。以独立包自带的 presenter/Portable/examples/clocktown 为源执行 game init，还会生成可单独运行的公会存档演练。它仅用于可写的隔离工程，正式游戏需接入自己的存档服务。
 
 多场剧本用 `game handoff --source demo/source --intent "本次希望试走的分支" --output demo.handoff.json --json` 交回作者在首页「试演灵感 → 打开作品」试玩。保留原动作清单供开发侧复测，详见 sparkarc-game 的「多场作品交回作者」。
 

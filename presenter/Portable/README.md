@@ -53,7 +53,13 @@ source_revision 是去掉 UTF-8 BOM 后原稿的 SHA-256，包含原始换行和
 | Godot 标准版 | 复制本目录下的 Godot 文件夹到独立工程，两份 JSON 放在 project.godot 旁边 | 用 Godot 打开工程并运行主场景，或在该目录运行 godot --path . |
 | Unity | 把 Unity 目录下的文件连同 Editor 子目录复制到空工程 Assets/SparkArcPortable，两份 JSON 放在 Assets 根目录 | 在场景空物体上挂载 FogHarborSample，拖入 story.json，可选绑定 Light，按 Play |
 
-Godot 侧使用标准 GDScript。样例附带 Windows x86_64 导出预设，包含 story.json、主场景和三个运行脚本。自有工程请合并必要资源，保留自己的预设。Unity 使用 TextAsset、JsonUtility 和 IMGUI。使用精简工程时启用 com.unity.modules.jsonserialize 和 com.unity.modules.imgui。该示例不依赖原有 SQLite SDK。中文显示需要有相应字形的字体。
+Godot 侧使用标准 GDScript。样例附带 Windows x86_64 导出预设，包含 story.json、主场景和四个运行脚本。自有工程请合并必要资源，保留自己的预设。Unity 使用 TextAsset、JsonUtility 和 IMGUI。使用精简工程时启用 com.unity.modules.jsonserialize 和 com.unity.modules.imgui。该示例不依赖原有 SQLite SDK。中文显示需要有相应字形的字体。
+
+### 关掉游戏，回来接着玩
+
+在 Godot 样例里点「留下书签」，下次启动相同版本后点「回到书签」。书签保存剧情位置、当前是否等待、灯和通知等样例状态。读档不会重复发放之前的奖励。书签按剧情文件内容分目录，修改剧情后旧书签仍留在旧目录。最近一份损坏时回退并提示。没有自动存档，读档会放弃当前未留书签的进度。
+
+手动保存会在 Godot 的 `user://sparkarc-preview/` 下追加一份文件，不自动删除旧记录。仅用于本地样例。正式游戏请使用宿主存档服务，不能把玩家能自行修改的文件作为奖励凭据。
 
 ### 交给没有编辑器的 Windows 玩家
 
@@ -110,7 +116,7 @@ python -m commands game check --package new/story.json --previous-package old/st
 
 每个游戏存档槽创建一个会话。新局从游戏读取起始库存。读档用 Load 或 load_slot 直接恢复，不能同时传入起始库存。会话沿用原来的进入、事件与离场判定，先在候选游标上推进，再让游戏同步处理旧版本号、候选存档与这一刻的动作。提交失败保留原游标。未提交前不要做不可撤销的外部操作。游戏负责版本冲突、存储事务和动作幂等。详情见[开发 Agent 接入指南](../../server/skills/sparkarc-game/SKILL.md#接到已有游戏的存档)。
 
-可运行的[公会示例（Unity）](examples/clocktown/GuildHost.cs)与[公会示例（Godot）](examples/clocktown/guild_host.gd)演示两个会话争用同一份存档。引擎验证脚本还会逐步拒写一次、重试并比较动作、库存与任务进度。以随包的 `presenter/Portable/examples/clocktown` 目录作为 game init 的源，会额外带上这两份脚本。脚本在隔离工程自己的 .sparkarc-guild 目录逐版本保存世界和剧情，临时文件读回一致后才发布。默认播放器仍使用内存槽。
+可运行的[公会示例（Unity）](examples/clocktown/GuildHost.cs)与[公会示例（Godot）](examples/clocktown/guild_host.gd)演示两个会话争用同一份存档。引擎验证脚本还会逐步拒写一次、重试并比较动作、库存与任务进度。以随包的 `presenter/Portable/examples/clocktown` 目录作为 game init 的源，会额外带上这两份脚本。脚本在隔离工程自己的 .sparkarc-guild 目录逐版本保存世界和剧情，临时文件读回一致后才发布。Unity 默认播放器仍使用内存槽。Godot 默认播放器可手动留本机书签。
 
 按[开发 Agent 接入指南](../../server/skills/sparkarc-game/SKILL.md#接到已有游戏的存档)分别启动交信、结算和核账三个进程。核账可反复执行，不应再次扣信件或发银币。另有单次故障演练，在独立临时槽模拟写入失败、重试和损坏记录。出现异常请保留现场。此演练仅供本地单写者使用，不负责硬件故障恢复、并行事务、归档清理或游戏正式存档。
 

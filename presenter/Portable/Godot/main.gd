@@ -1,7 +1,10 @@
 extends CenterContainer
 
 const Session = preload("res://spark_session.gd")
+const Bookmarks = preload("res://sample_bookmarks.gd")
 var story: Session
+var source := ""
+var bookmarks: Bookmarks
 var game: Dictionary
 var panel := VBoxContainer.new()
 var scheduled: RefCounted
@@ -19,6 +22,8 @@ func _notify_later(wait: RefCounted, event: String) -> void:
 
 
 func _ready() -> void:
+	source = FileAccess.get_file_as_string("res://story.json")
+	bookmarks = Bookmarks.new(source)
 	add_child(panel)
 	panel.custom_minimum_size.x = 680
 	panel.add_theme_constant_override("separation", 16)
@@ -26,12 +31,31 @@ func _ready() -> void:
 
 
 func _start() -> void:
+	scheduled = null
 	game = {"slot": {"version": 0}, "lamp": false, "notice": ""}
 	story = Session.new(_commit)
-	if not story.start(FileAccess.get_file_as_string("res://story.json")):
+	if not story.start(source):
 		_label("无法载入 story.json，请按示例说明编译剧情包。", 22)
 		return
 	_render()
+
+
+func _remember() -> void:
+	_render("已在本机留下书签。" if bookmarks.save(game) else "书签写入失败，先前的进度仍保留。")
+
+
+func _resume() -> void:
+	var result := bookmarks.latest(source, _commit)
+	match result.status:
+		"empty":
+			_render("这版故事还没有本机书签。")
+		"ok":
+			scheduled = null
+			story = result.session
+			game = result.game
+			_render("最新书签无法读取，已回到较早的书签。" if result.older else "已回到上次留下的书签。")
+		_:
+			_render("书签无法读取，当前进度未改变。")
 
 
 ## 正式项目在自己的保存事务中提交候选状态，成功后再更新画面。
@@ -71,11 +95,22 @@ func _next(index: int) -> void:
 		_render()
 
 
-func _render() -> void:
+func _render(message: String = "") -> void:
 	for child in panel.get_children():
 		panel.remove_child(child)
 		child.queue_free()
 	var line := story.current()
+	var tools := HBoxContainer.new()
+	panel.add_child(tools)
+	tools.add_theme_constant_override("separation", 12)
+	for action in [["留下书签", _remember], ["回到书签", _resume]]:
+		var button := Button.new()
+		button.text = action[0]
+		button.flat = true
+		button.pressed.connect(action[1], CONNECT_ONE_SHOT)
+		tools.add_child(button)
+	if not message.is_empty():
+		_label(message, 17)
 	var status := PackedStringArray()
 	if game.lamp: status.append("灯已点亮")
 	if not game.notice.is_empty(): status.append(game.notice)
