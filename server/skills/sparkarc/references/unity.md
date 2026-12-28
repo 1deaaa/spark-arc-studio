@@ -8,7 +8,7 @@
 
 新项目先用 `game init --output demo --json`，已有作品用 `game init --source demo/source --output trial-02 --json`。可编辑文件在 source。对照随附的 skills/sparkarc-game/SKILL.md 设计分支和验收路线。输出目录只可新建。
 
-- Godot 4 打开 Godot/project.godot 运行主场景。进入 Godot 目录运行 `godot --headless --path . --script verify.gd` 验证路线。打包时包含 story.json。
+- Godot 4 打开 Godot/project.godot 运行主场景。进入 Godot 目录运行 `godot --headless --path . --script verify.gd` 验证路线。给玩家的 Windows 样例有专用导出预设与包外核验脚本，见随附游戏接入 Skill 的「导出 Godot 试玩包」。只发送已验证的同名 exe 和 pck，不发送开发工程。
 - Unity 将 Unity/Assets 的内容导入空工程，在空物体挂 FogHarborSample 并拖入 story.json。菜单 SparkArc → Verify Fog Harbor 核对路线。需要 JSON 序列化和 IMGUI 模块。已有项目先检查同名文件。
 - 两端样例演示 light:main 和单参数 notice。参考 presenter/Portable/examples/clocktown 的交信、解谜、守桥、经营、调兵和遭遇路线，验证缺失数据、门槛不足、等待信号及重复领奖。自定义动作需在宿主实现并实测。routes.json 是测试答案，发行时移除。
 - 修改原稿后用 `game sync --directory demo --json` 预览，收到新版交接单可加 --handoff。仅在核对预览后追加 --apply --plan 和计划摘要。保留宿主代码和 .sparkarc-delivery.json，冲突时另建对照目录。旧存档须核对版本。再跑两端验证，用 game report --previous 对比上一版交接单。

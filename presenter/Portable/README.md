@@ -53,7 +53,13 @@ source_revision 是去掉 UTF-8 BOM 后原稿的 SHA-256，包含原始换行和
 | Godot 标准版 | 复制本目录下的 Godot 文件夹到独立工程，两份 JSON 放在 project.godot 旁边 | 用 Godot 打开工程并运行主场景，或在该目录运行 godot --path . |
 | Unity | 把 Unity 目录下的文件连同 Editor 子目录复制到空工程 Assets/SparkArcPortable，两份 JSON 放在 Assets 根目录 | 在场景空物体上挂载 FogHarborSample，拖入 story.json，可选绑定 Light，按 Play |
 
-Godot 侧使用标准 GDScript，导出游戏时在非资源文件过滤器里包含 story.json。Unity 使用 TextAsset、JsonUtility 和 IMGUI。使用精简工程时启用 com.unity.modules.jsonserialize 和 com.unity.modules.imgui。该示例不依赖原有 SQLite SDK。中文显示需要有相应字形的字体。
+Godot 侧使用标准 GDScript。样例附带 Windows x86_64 导出预设，包含 story.json、主场景和三个运行脚本。自有工程请合并必要资源，保留自己的预设。Unity 使用 TextAsset、JsonUtility 和 IMGUI。使用精简工程时启用 com.unity.modules.jsonserialize 和 com.unity.modules.imgui。该示例不依赖原有 SQLite SDK。中文显示需要有相应字形的字体。
+
+### 交给没有编辑器的 Windows 玩家
+
+请开发 Agent 按[游戏接入指南](../../server/skills/sparkarc-game/SKILL.md#导出-godot-试玩包)操作。使用同版本官方导出模板，把导出的同名 exe 和 pck 放在一起。玩家运行 exe 即可，不需要安装引擎。单独的 pck 不能直接运行。不要把整个开发工程或验收路线发给玩家。包内故事包含所有分支，不能当作保密手段。
+
+Godot 4.8 stable 标准版已在 Windows 隔离样例导出并无界面启动。验证脚本检查包内剧情版本、运行脚本、主场景、首个存档重载和开发文件排除。它不代替全部路线回放、图形设备测试或正式游戏存档。其他平台和引擎版本需单独验收。
 
 ## 一致性验收
 

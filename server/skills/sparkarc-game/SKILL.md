@@ -204,6 +204,24 @@ v2 先检查 Pending 或 pending，等待时不要把空台词判成结束。用
 
 分别报告离线通过的路线、真实引擎运行结果、手工绑定和未覆盖项。实际测试一次选错、一次读档、一次重复进入。仅分发运行资源，路线答案、作者原稿和技能留在开发目录。
 
-### 作者已有 Yarn 工程
+## 导出 Godot 试玩包
+
+仅对刚从可信模板生成的隔离工程执行。不要运行外部发来的项目、脚本或 PCK。先完成路线验收。Godot 标准版使用同版本的 Windows x86_64 官方导出模板。开发者自有项目请保留原预设和资源规则。样例的预设只包括主场景、主脚本、剧情与会话脚本和 story.json。
+
+从交付目录运行以下 PowerShell 命令。确认输出目录不存在，路径用本机实际的 Godot 可执行文件。缺少发行模板时可用 `--export-pack` 生成 PCK 检查资源，但要明确告知尚无独立播放器。
+
+```powershell
+$game = (Resolve-Path ./Godot).Path
+$out = (New-Item -ItemType Directory ./preview -ErrorAction Stop).FullName
+$hash = (Get-FileHash "$game/story.json" -Algorithm SHA256).Hash.ToLowerInvariant()
+godot --headless --path "$game" --export-release "SparkArc Windows" "$out/Story.exe"
+if ($LASTEXITCODE -ne 0 -or !(Test-Path "$out/Story.exe") -or !(Test-Path "$out/Story.pck")) { throw "导出失败" }
+$log = godot --headless --main-pack "$out/Story.pck" --script "$game/verify_pack.gd" -- $hash 2>&1
+if ($LASTEXITCODE -ne 0 -or $log -notcontains "SPARKARC_PACK_OK $hash" -or ($log -match "ERROR:")) { throw "包内核验失败" }
+```
+
+给命令设置外部超时，超时不得视作成功。最后在不含源工程的目录用导出程序启动，检查日志和交互。验收通过后将同名 exe 和 pck 一并交给玩家。不要交出验收脚本、答案、凭据或交接原稿。发行包内的剧情分支可被读取。对外发布前另核对引擎与素材许可、签名和目标设备。每次更改剧情都要重新导出、核验。
+
+## 作者已有 Yarn 工程
 
 保留原稿，确认入口是首节点。用 Node.js 24 环境下的引火终端运行 yarn build --source story.yarn --output story.handoff.json --json。只支持单文件、单层末尾选择、对白和跳转。先告诉作者 notes 中的差异。pause 表示纯跳转选项会多出一拍停顿，limit 表示仅列出部分路线。遇到未支持的条件、命令或外部节点，回到原工程处理，禁止直接删掉条件。成功且 delivery.output 有值才继续 game init。作者可在首页「试演灵感 → 打开作品」打开原始 .yarn 改句，带回 Yarn 保留行标。不能用交接单反推原文件。

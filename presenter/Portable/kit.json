@@ -1,8 +1,10 @@
 {
   "Godot/project.godot": "Godot/project.godot",
+  "Godot/export_presets.cfg": "Godot/export_presets.cfg",
   "Godot/main.tscn": "Godot/main.tscn",
   "Godot/main.gd": "Godot/main.gd",
   "Godot/verify.gd": "Godot/verify.gd",
+  "Godot/verify_pack.gd": "Godot/verify_pack.gd",
   "Godot/spark_story.gd": "Godot/spark_story.gd",
   "Godot/spark_session.gd": "Godot/spark_session.gd",
   "Unity/SparkSession.cs": "Unity/Assets/SparkArcPortable/SparkSession.cs",
