@@ -1535,9 +1535,9 @@ const enUS = {
   revisit: {
     save: "Keep this route for the next edition",
     open: "Retest an earlier route",
-    privacy: "This private file contains the lines, route and issue type, without player comments. Keep it private.",
+    privacy: "Private file with lines, route, issue type and visual cue fingerprints. No images or player comments. Keep it private.",
     download: "Save private test case",
-    check: "Choose your saved case from an earlier edition. This compares text and navigation only. Check art and game state separately.",
+    check: "Compare dialogue and explicit cues on the same route. Check image files, automatic sprites and game state separately.",
     select: "Open case",
     invalid: "Could not read this file or it exceeds 2 MB.",
     same: "This is the original snapshot. Open the file in another edition.",
@@ -1548,6 +1548,10 @@ const enUS = {
     before: "Earlier",
     after: "This edition",
     end: "Go to the matching line",
+    noVisual: "Visuals not checked. The file or browser lacks cue fingerprints.",
+    visualDiff: "Visual cues changed at {count} steps.",
+    visualSame: "Explicit visual cues are unchanged.",
+    changedCue: "Visual changes",
   },
   journey: {
     include: "Add a place and journey",

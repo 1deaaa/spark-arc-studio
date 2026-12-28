@@ -12,9 +12,30 @@ const start = { sceneIndex:0, dialogueIndex:0, branch:[] };
 const card = encodeCard('earlier', { ...start, dialogueIndex:1 }, 'logic', '私人留言', '雨停了。',
   { start, steps:[1] });
 
+it('文字未变也可定位画面变化，不泄露地址与构思，旧格式仍支持文字复测',async()=>{
+  const old=stories('雨停了。');
+  Object.assign(old[0].dlg[1],{show:{bg:'private.png',sprite:'hide',img:'秘密提示'}});
+  const blob=await exportRevisit(previous,old,card);
+  const raw=await new Promise<string>((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result));
+    reader.onerror=reject;
+    reader.readAsText(blob);
+  });
+  expect(raw).not.toMatch(/private.png|秘密提示|私人留言/);
+  const revised=stories('雨停了。');
+  Object.assign(revised[0].dlg[1],{presentation:{bg:'sun',sprite:'clear',illustration:'sea'}});
+  const report=await checkRevisit(next,revised,raw);
+  expect(report.changes).toEqual([]);
+  expect(report.visuals).toEqual([{index:1,tracks:['bg','illustration']}]);
+  const {visual,...legacy}=JSON.parse(raw);
+  await expect(checkRevisit(next,revised,JSON.stringify({...legacy,visual:[visual[0]]}))).rejects.toThrow('invalid');
+  expect((await checkRevisit(next,revised,JSON.stringify({...legacy,format:'sparkarc.revisit.v1'}))).visuals).toBeUndefined();
+});
+
 it('在旧版核对反馈后只导出沿途信息，新版逐句比较，路径错位时不套用', async () => {
   const old = stories('雨停了。');
-  const blob = exportRevisit(previous, old, card);
+  const blob = await exportRevisit(previous, old, card);
   const raw = await new Promise<string>((resolve,reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -22,13 +43,13 @@ it('在旧版核对反馈后只导出沿途信息，新版逐句比较，路径�
     reader.readAsText(blob);
   });
   expect(raw).not.toMatch(/私人留言|私有构思|未选中的结局|离开/);
-  expect(checkRevisit(next, stories('雪停了。'), raw).changes).toEqual([
+  expect((await checkRevisit(next, stories('雪停了。'), raw)).changes).toEqual([
     { index:1, before:'雨停了。', after:'雪停了。' },
   ]);
-  expect(checkRevisit(next, old, raw).changes).toEqual([]);
-  expect(() => exportRevisit({ ...previous, owner:false }, old, card)).toThrow();
-  expect(() => exportRevisit(next, old, card)).toThrow();
-  expect(() => checkRevisit(previous, old, raw)).toThrow('same');
-  expect(() => checkRevisit({ ...next, owner:false }, old, raw)).toThrow();
-  expect(() => checkRevisit(next, stories('雪停了。', '出发'), raw)).toThrow('route');
+  expect((await checkRevisit(next, old, raw)).changes).toEqual([]);
+  await expect(exportRevisit({ ...previous, owner:false }, old, card)).rejects.toThrow();
+  await expect(exportRevisit(next, old, card)).rejects.toThrow();
+  await expect(checkRevisit(previous, old, raw)).rejects.toThrow('same');
+  await expect(checkRevisit({ ...next, owner:false }, old, raw)).rejects.toThrow();
+  await expect(checkRevisit(next, stories('雪停了。', '出发'), raw)).rejects.toThrow('route');
 });

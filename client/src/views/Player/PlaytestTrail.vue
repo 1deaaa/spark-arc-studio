@@ -4,13 +4,17 @@
       <small>{{ t('choiceTrail.frame', { n: index + 1, total: history.length }) }}</small>
       <small v-if="at.visit > 1">{{ t('choiceTrail.visit', { n: at.visit }) }}</small>
     </div>
-    <div v-if="changes?.length" class="turns edits">
-      <button v-for="change in changes" :key="change.index" :aria-pressed="index === change.index" @click="index = change.index">
-        {{ t('revisit.change', { n: change.index + 1 }) }}
+    <div v-if="differences.length" class="turns edits">
+      <button v-for="step in differences" :key="step" :aria-pressed="index === step" @click="index = step">
+        {{ t('revisit.change', { n: step + 1 }) }}
+        <span v-for="track in images.get(step)" :key="track">{{ t('shots.'+track) }}</span>
       </button>
     </div>
     <div class="sheet" :key="index">
       <small>{{ line.scene }}</small>
+      <strong v-if="images.has(index)">{{ t('revisit.changedCue') }} ·
+        {{ images.get(index)?.map(track=>t('shots.'+track)).join(' / ') }}
+      </strong>
       <template v-if="changed">
         <small>{{ t('revisit.before') }}</small><p class="old">{{ changed.before || '…' }}</p>
         <small>{{ t('revisit.after') }}</small><p>{{ changed.after || '…' }}</p>
@@ -41,18 +45,23 @@ import { useI18n } from 'vue-i18n';
 import { ChevronLeft, ChevronRight, LocateFixed } from '@lucide/vue';
 import { describePoint, jumpFromHistory, type PlaytestJump, type replayTrail } from '@/services/playtestCard';
 import type { StoryScene } from '@/utils/scriptProgress';
+import type { VisualChange } from '@/services/playtestRevisit';
 
 const props = defineProps<{
   stories: StoryScene[];
   history: NonNullable<ReturnType<typeof replayTrail>>;
   canJump: boolean;
   changes?: { index: number; before: string; after: string }[];
+  visuals?: VisualChange[];
 }>();
 const emit = defineEmits<{ jump: [point: PlaytestJump] }>();
 const { t } = useI18n();
-const index = ref(props.changes?.[0]?.index ?? 0);
+const images = computed(()=>new Map(props.visuals?.map(change=>[change.index,change.tracks])));
+const differences = computed(()=>[...new Set([...(props.changes ?? []).map(change=>change.index),
+  ...images.value.keys()])].sort((a,b)=>a-b));
+const index = ref(differences.value[0] ?? 0);
 const destination = computed(()=>jumpFromHistory(props.history,index.value));
-watch(() => props.history, () => { index.value = props.changes?.[0]?.index ?? 0; });
+watch(() => props.history, () => { index.value = differences.value[0] ?? 0; });
 const changed = computed(() => props.changes?.find(row => row.index === index.value));
 const at = computed(() => props.history[index.value]);
 const line = computed(() => at.value && describePoint(props.stories, at.value.point));

@@ -3,7 +3,8 @@
     <summary>{{ t(raw ? 'revisit.save' : 'revisit.open') }}</summary>
     <template v-if="raw">
       <p>{{ t('revisit.privacy') }}</p>
-      <button @click="save"><Download :size="15" />{{ t('revisit.download') }}</button>
+      <p v-if="!canDigest">{{ t('revisit.noVisual') }}</p>
+      <button :disabled="loading" @click="save"><Download :size="15" />{{ t('revisit.download') }}</button>
     </template>
     <template v-else>
       <p>{{ t('revisit.check') }}</p>
@@ -17,7 +18,9 @@
         <code>{{ result.previous.slice(0, 8) }} → {{ snapshot.snapshot.slice(0, 8) }}</code>
       </header>
       <p>{{ t(result.changes.length ? 'revisit.diff' : 'revisit.equal', { count: result.changes.length }) }}</p>
-      <PlaytestTrail :stories="stories" :history="result.history" :changes="result.changes" can-jump @jump="emit('jump', $event)" />
+      <p>{{ t(result.visuals ? (result.visuals.length ? 'revisit.visualDiff' : 'revisit.visualSame') : 'revisit.noVisual',
+        {count:result.visuals?.length ?? 0}) }}</p>
+      <PlaytestTrail :stories="stories" :history="result.history" :changes="result.changes" :visuals="result.visuals" can-jump @jump="emit('jump', $event)" />
       <p>{{ t('playtest.resume') }}</p>
       <button @click="emit('jump', jumpFromHistory(result.history,result.history.length-1))">
         <LocateFixed :size="15" />{{ t('revisit.end') }}
@@ -40,7 +43,8 @@ const props = defineProps<{ snapshot: PlaytestSnapshot; stories: StoryScene[]; r
 const emit = defineEmits<{ jump: [point: PlaytestJump] }>();
 const { t } = useI18n();
 const error = ref('');
-const result = shallowRef<ReturnType<typeof checkRevisit>>();
+const result = shallowRef<Awaited<ReturnType<typeof checkRevisit>>>();
+const canDigest = !!globalThis.crypto?.subtle;
 const picker = ref<HTMLInputElement>();
 const loading = ref(false);
 let generation = 0;
@@ -56,13 +60,19 @@ function clearWhenClosed(event: Event) {
 watch(() => [props.raw, props.snapshot.snapshot], reset);
 onBeforeUnmount(reset);
 
-function save() {
+async function save() {
+  if (loading.value) return;
+  const id = generation;
+  loading.value = true;
   error.value = '';
   try {
-    const blob = exportRevisit(props.snapshot, props.stories, props.raw || '');
+    const blob = await exportRevisit(props.snapshot, props.stories, props.raw || '');
+    if (id !== generation) return;
     downloadBlob(blob, 'SparkArc.revisit.json');
   } catch {
-    error.value = 'revisit.invalid';
+    if (id === generation) error.value = 'revisit.invalid';
+  } finally {
+    if (id === generation) loading.value = false;
   }
 }
 
@@ -76,7 +86,9 @@ async function read() {
   try {
     if (file.size > caseLimit) throw new Error('size');
     const text = await file.text();
-    if (id === generation) result.value = checkRevisit(props.snapshot, props.stories, text);
+    if (id !== generation) return;
+    const checked = await checkRevisit(props.snapshot, props.stories, text);
+    if (id === generation) result.value = checked;
   } catch (e) {
     if (id !== generation) return;
     const code = e instanceof Error ? e.message : '';
