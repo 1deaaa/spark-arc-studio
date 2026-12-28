@@ -190,9 +190,27 @@ export function validConsequence(value: Consequence) {
 // 首页用双引擎样例已有的灯光绑定演示分支动作。动作不进入作者的选段草稿协议。
 export type StageBranch = ExcerptBranch & { lightMain?: boolean };
 
+// 只移动结果的后半段，保留第一句作为玩家作出选择后的即时回应。
+export function deferOutcome(branch: StageBranch, firstDeferred: number, event: string): StageBranch | null {
+  if (!Number.isInteger(firstDeferred) || firstDeferred < 1) return null;
+  const row = excerptRows(branch.outcome)[firstDeferred];
+  if (!row) return null;
+  const before = branch.outcome.split('\n', row.id).join('\n');
+  const moved = branch.outcome.slice(before.length + 1);
+  const prior = branch.consequence;
+  const consequence = {
+    cost: '', reward: '', ...prior,
+    event: prior?.event.trim() ? prior.event : event.trim(),
+    text: prior?.text ? moved + '\n' + prior.text : moved,
+  };
+  if (!validConsequence(consequence)) return null;
+  return { ...branch, outcome: before.replace(/\r$/, ''), consequence };
+}
+
 interface GateRoute {
   id: string;
   choices: string[];
+  ending: string;
   stop_scene: string;
   stop: 'blocked' | 'event';
   initial: {key:string;value:number}[];
@@ -329,8 +347,10 @@ export function compileExcerpt(title: string, speaker: string, text: string, bra
       ...(cost && owned.has(cost) ? [{id:'empty',key:cost,value:0}] : []),
       ...(quest?.blocked ?? []),
     ];
-    if (!checks.length) return;
-    const route = { choices:[labels[index]], stop_scene:'branch_' + (index+1), actions:[] as never[], marks:[] as never[] };
+    // 即使没有背包或任务门槛，也要证明等候事件时没有提前播出后文或执行动作。
+    if (!checks.length && !branch.consequence?.event.trim()) return;
+    const route = { choices:[labels[index]], stop_scene:'branch_' + (index+1),
+      ending:excerptRows(branch.outcome).at(-1)!.text.trim(), actions:[] as never[], marks:[] as never[] };
     for (const check of checks) {
       const stopped = new Map(before);
       stopped.set(check.key,check.value);

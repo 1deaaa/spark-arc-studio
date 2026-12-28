@@ -30,6 +30,7 @@
             </button>
           </div>
         </div>
+        <RevealTiming :branch="branch" @change="update(i, $event)" />
         <label v-if="lighting" class="toggle">
           <input type="checkbox" :checked="branch.lightMain" @change="update(i, { lightMain: !branch.lightMain })" />
           {{ t(branch.consequence ? 'consequence.light' : 'ideaStage.light') }}
@@ -59,7 +60,8 @@
             <small v-if="!owned.has(branch.consequence.cost.trim())">{{ t('consequence.inventory') }}</small>
           </template>
           <QuestEditor :quest="branch.consequence.quest" @change="setQuest(i,$event)" />
-          <ConsequenceTrial v-if="branch.consequence.quest || owned.has(branch.consequence.cost.trim())"
+          <ConsequenceTrial v-if="branch.consequence.quest || owned.has(branch.consequence.cost.trim()) || branch.consequence.event.trim()"
+            :event-only="!branch.consequence.quest && !owned.has(branch.consequence.cost.trim())"
             :draft="draft" :index="i" :change="branch.consequence" @revise="reviseOutcome" />
           <small role="status" v-if="!validConsequence(branch.consequence)">{{ t('consequence.invalid') }}</small>
           <button type="button" class="muted" @click="remove(i)">{{ t('consequence.remove') }}</button>
@@ -76,6 +78,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
 import QuestEditor from './QuestEditor.vue';
+import RevealTiming from './RevealTiming.vue';
 import ConsequenceTrial from './ConsequenceTrial.vue';
 import { useI18n } from 'vue-i18n';
 import { ChevronDown, GitFork, Plus, Play } from '@lucide/vue';

@@ -1,8 +1,8 @@
 <template>
   <div class="test">
-    <small>{{ t(change.quest ? 'quest.testHint' : 'inventoryTrial.info') }}</small>
-    <button :disabled="!draft || pending" @click="run"><Backpack :size="16"/>
-      {{ t(pending ? 'excerpt.loading' : rows.length ? 'inventoryTrial.again' : change.quest ? 'quest.test' : 'inventoryTrial.test') }}
+    <small>{{ t(eventOnly ? 'consequence.waitHint' : change.quest ? 'quest.testHint' : 'inventoryTrial.info') }}</small>
+    <button :disabled="!draft || pending" @click="run"><component :is="eventOnly ? Clock3 : Backpack" :size="16"/>
+      {{ t(pending ? 'excerpt.loading' : rows.length ? 'inventoryTrial.again' : eventOnly ? 'consequence.testWait' : change.quest ? 'quest.test' : 'inventoryTrial.test') }}
     </button>
     <p v-if="failed" role="alert">{{ t('inventoryTrial.failed') }}</p>
     <div v-if="rows.length" role="status">
@@ -13,7 +13,7 @@
           <b v-if="row.block">{{ t('quest.blocked',{name:row.block.name,state:t('quest.'+row.block.state)}) }}</b>
           <b v-else>{{ t(row.stop === 'blocked' ? 'inventoryTrial.before' : row.stop === 'event' ?
             'quest.waiting' : 'inventoryTrial.after', { item:change.cost, event:row.key }) }}</b>
-          <button v-if="row.stop === 'blocked' && row === firstBlocked" class="line" @click="emit('revise')">
+          <button v-if="row === firstBlocked" class="line" @click="emit('revise')">
             <span>{{ row.text }}</span><PenLine :size="15" />{{ t('inventoryTrial.revise') }}
           </button>
           <p v-else-if="!row.stop || row.text !== firstBlocked?.text">{{ row.text }}</p>
@@ -37,11 +37,11 @@ import type { CompiledExcerpt, Consequence } from '@/services/excerptScene';
 import { playCases, trialPath } from '@/services/gameTrial';
 
 const emit = defineEmits<{ revise:[] }>();
-const props = defineProps<{ draft?:CompiledExcerpt|null; index:number; change:Consequence }>();
+const props = defineProps<{ draft?:CompiledExcerpt|null; index:number; change:Consequence; eventOnly?:boolean }>();
 const { t } = useI18n();
 type Result = { id:string; stop?:string; key:string; text:string; left:number; block?:ReturnType<typeof questBlock>; state?:string };
 const rows = ref<Result[]>([]);
-const firstBlocked = computed(()=>rows.value.find(row=>row.stop==='blocked'));
+const firstBlocked = computed(()=>rows.value.find(row=>row.stop==='blocked' || row.stop==='event'));
 const pending = ref(false);
 const failed = ref(false);
 let controller:AbortController | undefined;
@@ -74,12 +74,13 @@ async function run() {
       const expected = route.counters ?? [];
       if (!result.text || result.actions !== route.actions.length || result.status !== (stop ?? 'end') ||
           ('stop_scene' in route && result.pending_scene !== route.stop_scene) ||
-          ('ending' in route && result.text !== route.ending) ||
+          result.text !== route.ending ||
           expected.length !== Object.keys(result.counters).length || expected.some(c => result.counters[c.key] !== c.value)) {
         throw new Error('unexpected_result');
       }
       const block = quest && stop==='blocked' ? questBlock(quest,path.initial) : undefined;
       if (stop==='blocked' && result.key !== (block?.key ?? cost.trim())) throw new Error('wrong_condition');
+      if (stop==='event' && result.key !== props.change.event.trim()) throw new Error('wrong_event');
       return { id:route.id, stop, key:result.key, text:result.text, left:result.counters[cost.trim()], block,
         state:quest ? questStates[result.counters[questKey(quest.name)]] : undefined };
     });
