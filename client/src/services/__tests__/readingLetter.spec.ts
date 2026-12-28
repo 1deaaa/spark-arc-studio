@@ -71,3 +71,24 @@ it('同稿不同试读范围分别接收，不能借另一条路线的长度越�
   expect(()=>read(near.version)).toThrow('invalid');
   expect(()=>read('旧稿')).toThrow('different');
 });
+
+it('截稿不嵌入后文或路线，隐藏内容改写也不影响回信',async()=>{
+  const full=readerCopy(compileExcerpt('开场','','收到车票。\n明天见。\n车站已经废弃。',[
+    {label:'登车',outcome:'驶向终点。'},{label:'退票',outcome:'售票员消失。'},
+  ])!.scenes,1);
+  for(const n of [undefined,0,-1,1.5,3,999])expect(letterEdition(full,'prefix',1,n)).toBeNull();
+  const sent=letterEdition(full,'prefix',1,2)!;
+  expect(sent.indices).toEqual([]);
+  expect(sent.copy.pause).toBe(2);
+  const version=await letterVersion(sent.copy);
+  const html=printLetter(sent.copy,version,{title:'票',question:'',locale:'zh-CN',color:'#334455',words:{} as never});
+  expect(html).toContain('明天见。');
+  expect(html).not.toMatch(/废弃|登车|退票|终点|售票员/);
+  full.lines[2]='已拆除。';
+  const editions=await letterEditions(full,1,2);
+  const read=(at:number)=>parseReply(JSON.stringify({format:replyFormat,id:'f'.repeat(32),version,
+    pause:2,branch:null,line:1,question:'',before:'',after:'',margins:[{at,comment:'好',suggestion:''}]}),
+    editions[0].version,full,editions);
+  expect(read(1).line).toBe(1);
+  expect(()=>read(2)).toThrow('invalid');
+});

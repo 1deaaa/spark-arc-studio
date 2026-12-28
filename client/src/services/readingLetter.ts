@@ -23,9 +23,14 @@ export type ReaderCopy = Omit<ReturnType<typeof readerCopy>,'branches'> & {
 };
 
 // 读者编号从零开始，只有作者端保留到原稿选项的对应关系。改名后禁止回退到全部路线。
-export function letterEdition(source:ReaderCopy,scope:string,pause?:number) {
+export function letterEdition(source:ReaderCopy,scope:string,pause?:number,limit?:number) {
   const indices=source.branches.map((_,index)=>index);
   if (scope==='all') return {copy:source,indices};
+  if (scope==='prefix') {
+    // 截稿和停笔是两件事。截稿后的读者文件、链接和回信校验均只使用已寄出的段落。
+    if (limit===undefined || !Number.isSafeInteger(limit) || limit<1 || limit>=source.lines.length) return null;
+    return {copy:{...source,lines:source.lines.slice(0,limit),branches:[],pause:limit},indices:[]};
+  }
   if (scope==='opening') {
     const end=source.lines.length;
     return {copy:{...source,branches:[],pause:Math.max(1,Math.min(pause ?? end,end))},indices:[]};
@@ -51,10 +56,11 @@ export async function letterVersion(copy: ReaderCopy) {
 }
 
 // 只为手头稿的几种可发范围建索引。不尝试猜测其他稿件或扫描全部停笔位置。
-export async function letterEditions(source:ReaderCopy,pause?:number) {
+export async function letterEditions(source:ReaderCopy,pause?:number,limit?:number) {
   const scopes=source.branches.length ? ['all','opening',...source.branches.map(b=>'only:'+b.label)] : ['all'];
+  if (letterEdition(source,'prefix',pause,limit)) scopes.push('prefix');
   return Promise.all(scopes.map(async scope=>{
-    const edition=letterEdition(source,scope,pause);
+    const edition=letterEdition(source,scope,pause,limit);
     if (!edition) throw new Error('invalid_scope');
     return {scope,copy:edition.copy,version:await letterVersion(edition.copy)};
   }));

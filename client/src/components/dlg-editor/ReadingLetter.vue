@@ -1,18 +1,26 @@
 <template>
   <section v-show="active" class="letter">
     <div v-if="opened" class="sheet">
-      <label v-if="original && (original.branches.length || scope!=='all')" class="scope">
+      <label v-if="original && (original.lines.length>1 || original.branches.length || scope!=='all')" class="scope">
         {{ t('letter.sendScope') }}
         <select v-model="scope" :disabled="busy">
-          <option v-if="!edition" :value="scope" disabled>{{ t('letter.missingScope') }}</option>
-          <option value="all">{{ original.branches[0]?.turns ? t('sequenceMail.included',{n:original.branches.length}) : t('letter.allPaths') }}</option>
-          <option value="opening">{{ t('letter.openingOnly') }}</option>
+          <option v-if="!edition && scope!=='prefix'" :value="scope" disabled>{{ t('letter.missingScope') }}</option>
+          <option value="all">{{ fullLabel }}</option>
+          <option v-if="original.lines.length>1 || scope==='prefix'" value="prefix">{{ t('letter.prefix') }}</option>
+          <option v-if="original.branches.length" value="opening">{{ t('letter.openingOnly') }}</option>
           <option v-for="branch in original.branches" :key="branch.label" :value="'only:'+branch.label">
             {{ t('letter.onePath',{label:branch.label}) }}
           </option>
         </select>
       </label>
-      <p v-if="!copy" role="alert">{{ t(original ? 'letter.missingScope' : 'batch.incomplete') }}</p>
+      <label v-if="original && scope==='prefix' && original.lines.length>1">
+        {{ t('letter.lastSent') }}
+        <select v-model="limit" :disabled="busy">
+          <option v-if="!edition" :value="limit" disabled>{{ t('letter.cutChanged') }}</option>
+          <option v-for="(line,i) in original.lines.slice(0,-1)" :key="i" :value="i+1">{{ i+1 }} · {{ line.slice(0,30) }}</option>
+        </select>
+      </label>
+      <p v-if="!copy" role="alert">{{ t(!original ? 'batch.incomplete' : scope==='prefix' ? 'letter.cutChanged' : 'letter.missingScope') }}</p>
       <template v-else>
         <div class="switch">
           <button v-for="item in panes" :key="item" :aria-pressed="pane === item" @click="pane=item">
@@ -24,12 +32,14 @@
           <label>{{ t('letter.heading') }}
             <input v-model="title" maxlength="80" :placeholder="t('letter.letter')"/>
           </label>
-          <label v-if="!copy.branches.length && copy.lines.length > 1">
+          <label v-if="scope!=='prefix' && !copy.branches.length && copy.lines.length > 1">
             {{ t('letter.stop') }}
             <select :value="copy.pause" @change="pause = Number(($event.target as HTMLSelectElement).value)">
               <option v-for="(line,i) in copy.lines" :value="i+1" :key="i">{{ i+1 }} · {{ line.slice(0,30) }}</option>
             </select>
+            <small v-if="copy.pause<copy.lines.length">{{ t('letter.revealLater',{n:copy.lines.length-copy.pause}) }}</small>
           </label>
+          <small v-if="scope==='prefix'" role="status">{{ t('letter.excluded',{n:copy.lines.length}) }}</small>
           <label>{{ t('letter.ask') }}
             <textarea v-model="question" rows="2" maxlength="240" :placeholder="suggestion"/>
           </label>
@@ -43,7 +53,7 @@
           </details>
           <small v-if="copy.imprint">{{ t('studioTask.extras') }} · {{ copy.imprint }}</small>
           <small>{{ t(copy.branches[0]?.turns?'sequenceMail.scope':'letter.scope', { lines:copy.lines.length, forks:copy.branches.length }) }}</small>
-          <details v-if="passage || copy.branches.length || scope!=='all'" class="enclosure">
+          <details class="enclosure">
             <summary><BookOpen :size="15"/>{{ t(copy.branches[0]?.turns?'sequenceMail.proof':'letter.checkScope') }}</summary>
             <small>{{ t('letter.manualScope') }}</small>
             <label v-if="proofSteps.length">
@@ -230,6 +240,7 @@ const pause = ref<number>();
 const viewer = ref<HTMLDialogElement>();
 const page = ref('');
 const scope=ref('all');
+const limit=ref(1);
 const versions=shallowRef<Awaited<ReturnType<typeof letterEditions>>>([]);
 const version=computed(()=>versions.value.find(entry=>entry.scope===scope.value)?.version ?? '');
 const unavailable = ref(false);
@@ -264,7 +275,12 @@ const original = computed<ReaderCopy|null>(() => {
   if (imprint.value.trim()) result.imprint = imprint.value.trim();
   return result;
 });
-const edition=computed(()=>original.value && letterEdition(original.value,scope.value,pause.value));
+const fullLabel=computed(()=>{
+  const branches=original.value?.branches;
+  if (!branches?.length) return t('letter.whole');
+  return branches[0].turns ? t('sequenceMail.included',{n:branches.length}) : t('letter.allPaths');
+});
+const edition=computed(()=>original.value && letterEdition(original.value,scope.value,pause.value,limit.value));
 const copy=computed(()=>edition.value?.copy ?? null);
 const proofBox=ref<HTMLDivElement>();
 const proofIndex=ref(0);
@@ -280,7 +296,7 @@ const retestRoutes=computed(()=>{
   return included.every((route,i)=>route && JSON.stringify(route.choices)===
     JSON.stringify(copy.branches[i]?.turns?.map(turn=>turn.label))) ? included : [];
 });
-const canRetest=computed(()=>!!props.arc && !!retestRoutes.value.length && scope.value!=='opening');
+const canRetest=computed(()=>!!props.arc && !!retestRoutes.value.length && scope.value!=='opening' && scope.value!=='prefix');
 function branchMark(index:number) {
   return copy.value?.branches[index]?.turns ? String(sourceBranch(index)+1) : String.fromCharCode(65+sourceBranch(index));
 }
@@ -329,7 +345,8 @@ const bundles=computed(()=>{
     const count=totals.get(entry.version);
     if (!count || entry.version===version.value) continue;
     totals.delete(entry.version);
-    const label=entry.scope==='all' ? t('letter.allPaths') : entry.scope==='opening'
+    const label=entry.scope==='all' ? fullLabel.value : entry.scope==='prefix'
+      ? t('letter.firstLines',{n:entry.copy.lines.length}) : entry.scope==='opening'
       ? t('letter.openingOnly') : entry.copy.branches[0].label;
     rows.push({scope:entry.scope,label,count});
   }
@@ -343,15 +360,15 @@ watch(version,()=>{
   status.value='';
 },{flush:'sync'});
 // 切换页签仍保留作者选好的回信，只有稿件内容变化才让原版本失效。
-watch([()=>opened.value ? original.value : null,()=>props.active], async ([data,active], previous, cleanup) => {
-  if (data===previous?.[0] && versions.value.length) return;
+watch([()=>opened.value ? original.value : null,()=>props.active,pause,limit], async ([data,active,stop,end], previous, cleanup) => {
+  if (data===previous?.[0] && stop===previous?.[2] && end===previous?.[3] && versions.value.length) return;
   versions.value=[];
   unavailable.value = false;
   if (!data || !active) return;
   let cancelled = false;
   cleanup(() => { cancelled = true; });
   try {
-    const entries=await letterEditions(data,pause.value);
+    const entries=await letterEditions(data,stop,end);
     if (!cancelled) versions.value=entries;
   } catch {
     if (!cancelled) unavailable.value = true;

@@ -70,3 +70,27 @@ it('选取中段发信，批注定位到同一场的第二次访问，回到原�
   expect(view.getComponent(ReadingLetter).props('passage')?.lines).toHaveLength(3);
   view.unmount();
 });
+
+it('先停笔能揭晓后文，截稿时预览只到选定段落，缩稿后不会默发全文',async()=>{
+  const passage={lines:['风声','月光','阁楼里的信'],speaker:'',pause:3,branches:[]};
+  const view=mount(ReadingLetter,{props:{active:true,passage}});
+  try {
+    await view.findAll('select')[1].setValue('1');
+    expect(view.text()).toContain('letter.revealLater');
+    await view.get('select').setValue('prefix');
+    await view.findAll('select')[1].setValue('2');
+    const preview=()=>view.findAll('button').find(b=>b.text()==='letter.preview');
+    await vi.waitFor(()=>expect(preview()?.element.disabled).toBe(false));
+    const dialog=view.get('dialog').element as HTMLDialogElement;
+    dialog.showModal=()=>{dialog.open=true;};
+    dialog.close=()=>{dialog.open=false;};
+    await preview()!.trigger('click');
+    const page=view.get('iframe').attributes('srcdoc');
+    expect(page).toContain('月光');
+    expect(page).not.toContain('阁楼里的信');
+    await view.setProps({passage:{...passage,lines:['风声','月光']}});
+    expect(view.text()).toContain('letter.cutChanged');
+    expect(preview()).toBeUndefined();
+    expect(dialog.open).toBe(false);
+  } finally {view.unmount();}
+});

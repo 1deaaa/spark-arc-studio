@@ -289,6 +289,13 @@ const enUS = {
     fileError: 'Choose an ARC or a handoff file. Limit 65,536 script characters and 2 MiB per file.',
   },
   letter: {
+    whole: "Full text",
+    prefix: "Send only the first passages",
+    lastSent: "Last passage to include",
+    cutChanged: "The text length changed. Choose the reading range again.",
+    revealLater: "Readers can reveal {n} more passages after answering. Use “Send only the first passages” to withhold them.",
+    excluded: "Only the first {n} passages are included. Later text and branches are left out.",
+    firstLines: "First {n} passages",
     tapNote: "Select a line to leave a note. Select it again to keep writing.",
     marginFull: "Four notes already. Remove one to add another.",
     marginFocus: "Comment on this line",
