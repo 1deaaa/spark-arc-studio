@@ -1471,6 +1471,12 @@ const zhCN = {
     none: "没有符合的项目",
   },
   chatActivity: {
+    tasks: "项目任务",
+    writing: "最近一次自动写作",
+    verify: "核对已保存稿件",
+    chapter_paused: "章节间暂停",
+    interrupted: "已中断",
+    noReceipts: "本轮还没有可核对的保存回执。",
     title: "聊天任务",
     scope: "仅列出本项目中你正在进行或刚结束的聊天。完成不代表已保存稿件。",
     empty: "暂无近期聊天任务。",

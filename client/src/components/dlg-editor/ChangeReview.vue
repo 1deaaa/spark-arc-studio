@@ -9,7 +9,7 @@
         <BlindReading v-if="visible && pending.length" :items="pending" :disabled="busy || newer || unavailable"
           :name="displayName" :label="sourceLabel" @inspect="inspectReceipt" />
         <ui-button size="small" :aria-expanded="showTasks" @click="showTasks = !showTasks">
-          {{ t('chatActivity.title') }}
+          {{ t('chatActivity.tasks') }}
         </ui-button>
         <ui-button size="small" :loading="busy" @click="run()">{{ t('reviewDesk.refresh') }}</ui-button>
       </div>
@@ -18,7 +18,10 @@
         <ui-button size="tiny" :disabled="busy" @click="reference=undefined">{{ t('wording.unpin') }}</ui-button>
       </div>
       <p v-else-if="referenceLost" role="status">{{ t('wording.lost') }}</p>
-      <ChatActivityList v-if="visible && showTasks" :key="project" :project="project" />
+      <template v-if="visible && showTasks" :key="project">
+        <WritingActivity :project="project" />
+        <ChatActivityList :project="project" />
+      </template>
       <p v-if="newer || unavailable" role="status" class="notice">{{ t(newer ? 'reviewActivity.newer' : 'reviewActivity.offline') }}</p>
       <details class="access" ref="accessPanel">
         <summary>{{ t('reviewActivity.access') }}
@@ -203,6 +206,7 @@ import ChangeRelocation from './ChangeRelocation.vue';
 import ChangeComparison from './ChangeComparison.vue';
 import { relocateChange, type TargetChoice, compareChange, type Comparison, applyBatch, getOriginal, getReviewActivity, type ReviewActivity, type BatchRow, decide, getInbox, setAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
 
+const WritingActivity = defineAsyncComponent(() => import('./WritingActivity.vue'));
 const ChatActivityList = defineAsyncComponent(() => import('./ChatActivityList.vue'));
 const props = defineProps<{ project: string; dialogOnly?: boolean }>();
 const { t } = useI18n();

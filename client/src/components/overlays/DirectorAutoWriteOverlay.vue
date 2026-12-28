@@ -348,7 +348,7 @@ import { useI18n } from 'vue-i18n';
 import { mergeSavedScenes, useDirectorAutoWriteStore } from '@/components/stores/directorAutoWriteStore';
 import { getToolNameLabelKey } from '@/components/stores/chat/toolUi';
 import { useProjectStore } from '@/components/stores/projectStore';
-import { fetchWithAuth } from '@/services/apiClient';
+import { readAutoWriteState, type ScenePlanItem } from '@/services/autoWriteStatus';
 import SparkLoaderAnimation from '@/components/share/SparkLoaderAnimation.vue';
 import SparkSegment from '@/components/share/SparkSegment.vue';
 import bus from '@/eventBus';
@@ -436,15 +436,6 @@ const resumeActions = computed(() => {
   }
   return actions;
 });
-
-type ScenePlanItem = {
-  chapterIndex: number;
-  sceneIndex: number;
-  sceneTitle?: string;
-  filename: string;
-  exists?: boolean;
-  recovery?: 'changed'|'verified'|'missing'|'existing'|'unchecked'|'pending'|'ambiguous';
-};
 
 type StartAction = {
   key: string;
@@ -627,9 +618,7 @@ async function openSetup(): Promise<void> {
   const proj = projectStore.currentProject;
   if (!proj) return;
   try {
-    const response = await fetchWithAuth(`/api/outline/${encodeURIComponent(proj)}/auto-write-state?verify_saved=true`);
-    if (!response.ok) throw new Error('读取自动写作进度失败');
-    const state = await response.json();
+    const state = await readAutoWriteState(proj, true);
     if (!setupVisible.value || proj !== projectStore.currentProject) return;
     autoWriteState.value = state;
   } catch {

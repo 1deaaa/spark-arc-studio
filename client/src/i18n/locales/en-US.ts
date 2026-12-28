@@ -1471,6 +1471,12 @@ const enUS = {
     none: "No matching projects",
   },
   chatActivity: {
+    tasks: "Project tasks",
+    writing: "Latest auto-writing run",
+    verify: "Check saved drafts",
+    chapter_paused: "Paused between chapters",
+    interrupted: "Interrupted",
+    noReceipts: "No save receipts for this run yet.",
     title: "Chat tasks",
     scope: "Your active and recently ended chats in this project. Completion does not confirm a draft was saved.",
     empty: "No recent chat tasks.",

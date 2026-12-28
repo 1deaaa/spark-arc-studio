@@ -16,6 +16,7 @@
  * - 导演与手动触发统一走可恢复 SSE 观察者，轮询只负责状态兜底
  */
 
+import { readAutoWriteState } from '@/services/autoWriteStatus';
 import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
 import { fetchWithAuth, resolveApiUrl, getSessionToken } from '@/services/apiClient';
@@ -272,11 +273,7 @@ export const useDirectorAutoWriteStore = defineStore('directorAutoWrite', () => 
     const requested = tasks.value[projectName];
     const initialStatus = requested?.snapshot.status;
     try {
-      const res = await fetchWithAuth(
-        `/api/outline/${encodeURIComponent(projectName)}/auto-write-state`,
-      );
-      if (!res.ok) return;
-      const data = await res.json();
+      const data = await readAutoWriteState(projectName);
       if (latestSnapshot.get(projectName) !== request || requested !== tasks.value[projectName]) return;
       if (requested && initialStatus !== requested.snapshot.status) return;
       const current = requested?.snapshot;

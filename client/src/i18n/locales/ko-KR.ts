@@ -1471,6 +1471,12 @@ const koKR = {
     none: "일치하는 프로젝트가 없습니다",
   },
   chatActivity: {
+    tasks: "프로젝트 작업",
+    writing: "최근 자동 집필",
+    verify: "저장 원고 확인",
+    chapter_paused: "장 사이 일시 정지",
+    interrupted: "중단됨",
+    noReceipts: "이번 작업의 저장 기록이 아직 없습니다.",
     title: "채팅 작업",
     scope: "이 프로젝트에서 진행 중이거나 방금 끝난 내 채팅입니다. 완료가 원고 저장을 뜻하지는 않습니다.",
     empty: "최근 채팅 작업이 없습니다.",

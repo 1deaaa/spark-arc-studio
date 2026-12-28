@@ -1471,6 +1471,12 @@ const jaJP = {
     none: "該当するプロジェクトはありません",
   },
   chatActivity: {
+    tasks: "プロジェクトのタスク",
+    writing: "直近の自動執筆",
+    verify: "保存済み原稿を照合",
+    chapter_paused: "章の間で一時停止",
+    interrupted: "中断",
+    noReceipts: "今回の保存記録はまだありません。",
     title: "チャットのタスク",
     scope: "このプロジェクトで実行中または終了直後の自分のチャットです。完了は原稿の保存を保証しません。",
     empty: "最近のチャットタスクはありません。",
