@@ -6,6 +6,7 @@ var story: Session
 var source := ""
 var bookmarks: Bookmarks
 var game: Dictionary
+var decision: Dictionary = {}
 var panel := VBoxContainer.new()
 var scroll := ScrollContainer.new()
 var first_action: Button
@@ -86,6 +87,7 @@ func _ready() -> void:
 
 
 func _start() -> void:
+	decision = {}
 	scheduled = null
 	game = {"slot": {"version": 0}, "lamp": false, "notice": ""}
 	story = Session.new(_commit)
@@ -106,6 +108,7 @@ func _resume() -> void:
 			_render("这版故事还没有本机书签。")
 		"ok":
 			scheduled = null
+			decision = {}
 			story = result.session
 			game = result.game
 			_render("最新书签无法读取，已回到较早的书签。" if result.older else "已回到上次留下的书签。")
@@ -176,8 +179,24 @@ func _button(title: String, callback: Callable) -> void:
 
 
 func _next(index: int) -> void:
+	# 提交成功会整体替换 game，保留选择前的世界状态，不逆向重放事件。
+	var previous := game
 	if story.advance(index):
+		if index >= 0:
+			decision = previous
 		_render()
+
+
+func _reconsider() -> void:
+	var restored := Session.new(_commit)
+	if decision.is_empty() or not restored.load_slot(source, decision.slot):
+		_render("无法回到上个选择，当前进度未改变。")
+		return
+	scheduled = null
+	story = restored
+	game = decision
+	decision = {}
+	_render()
 
 
 func _render(message: String = "") -> void:
@@ -187,10 +206,13 @@ func _render(message: String = "") -> void:
 		panel.remove_child(child)
 		child.queue_free()
 	var line := story.current()
-	var tools := HBoxContainer.new()
+	var tools := HFlowContainer.new()
 	panel.add_child(tools)
-	tools.add_theme_constant_override("separation", 12)
-	for action in [["留下书签", _remember], ["回到书签", _resume]]:
+	tools.add_theme_constant_override("h_separation", 12)
+	var actions := [["留下书签", _remember], ["回到书签", _resume]]
+	if not decision.is_empty():
+		actions.append(["回到上个选择", _reconsider])
+	for action in actions:
 		var button := Button.new()
 		button.text = action[0]
 		button.flat = true
