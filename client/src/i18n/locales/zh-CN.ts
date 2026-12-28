@@ -1038,6 +1038,7 @@ const zhCN = {
     task: "「{name}」尚未满足条件",
   },
   loadingArt: {
+    languageFailed: "语言包未能加载，请检查连接后重新选择语言。",
     unavailable: "这个页面还没加载成功。可以单独重试，已打开的稿件会保留。",
     creating: "正在创作中…",
     cancel: "取消生成",

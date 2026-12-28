@@ -1038,6 +1038,7 @@ const koKR = {
     task: "‘{name}’ 조건 미충족",
   },
   loadingArt: {
+    languageFailed: "언어 파일을 불러오지 못했습니다. 연결을 확인하고 언어를 다시 선택하세요.",
     unavailable: "페이지를 불러오지 못했습니다. 열어 둔 원고를 유지한 채 다시 시도할 수 있습니다.",
     creating: "집필 중…",
     cancel: "생성 취소",

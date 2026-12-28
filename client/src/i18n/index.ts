@@ -1,12 +1,6 @@
 import { createI18n } from 'vue-i18n';
 import zhCN from './locales/zh-CN';
-import enUS from './locales/en-US';
-import jaJP from './locales/ja-JP';
-import koKR from './locales/ko-KR';
 import onboardingZhCN from '../onboarding/i18n/onboarding.zh-CN';
-import onboardingEnUS from '../onboarding/i18n/onboarding.en-US';
-import onboardingJaJP from '../onboarding/i18n/onboarding.ja-JP';
-import onboardingKoKR from '../onboarding/i18n/onboarding.ko-KR';
 import {
   DEFAULT_LOCALE,
   LOCALE_QUERY_PARAM,
@@ -19,17 +13,6 @@ import {
 } from './types';
 
 export type LocaleMessages = typeof zhCN;
-
-const localeMessages: Record<string, LocaleMessages> = {
-  'zh-CN': zhCN,
-  'zh': zhCN,    // BCP 47 语言标签回退别名
-  'en-US': enUS,
-  'en': enUS,    // BCP 47 语言标签回退别名
-  'ja-JP': jaJP,
-  'ja': jaJP,    // BCP 47 语言标签回退别名
-  'ko-KR': koKR,
-  'ko': koKR,    // BCP 47 语言标签回退别名
-};
 
 function resolveInitialLocale(): AppLocale {
   if (typeof window === 'undefined') {
@@ -78,26 +61,26 @@ export const i18n = createI18n({
   messages: {},
 });
 
-// createI18n 对大型嵌套 messages 做深拷贝时会丢失深层 key
-// 改用 setLocaleMessage 逐个注册，确保完整注册
-for (const [locale, msg] of Object.entries(localeMessages)) {
-  i18n.global.setLocaleMessage(locale, msg);
+const registered = new Set<AppLocale>();
+
+function register(locale:AppLocale, messages:LocaleMessages, onboarding:Record<string,unknown>) {
+  const complete={...messages,...onboarding};
+  i18n.global.setLocaleMessage(locale,complete);
+  i18n.global.setLocaleMessage(locale.split('-')[0],complete);
+  registered.add(locale);
 }
 
-// 合并 onboarding 引导词条到各语言消息
-const onboardingMessages: Record<string, Record<string, unknown>> = {
-  'zh-CN': onboardingZhCN,
-  'zh': onboardingZhCN,
-  'en-US': onboardingEnUS,
-  'en': onboardingEnUS,
-  'ja-JP': onboardingJaJP,
-  'ja': onboardingJaJP,
-  'ko-KR': onboardingKoKR,
-  'ko': onboardingKoKR,
+// 中文始终可用。其余语言的界面和引导作为一次切换同时生效。
+register('zh-CN',zhCN,onboardingZhCN);
+const loaders={
+  'en-US':()=>Promise.all([import('./locales/en-US'),import('../onboarding/i18n/onboarding.en-US')]),
+  'ja-JP':()=>Promise.all([import('./locales/ja-JP'),import('../onboarding/i18n/onboarding.ja-JP')]),
+  'ko-KR':()=>Promise.all([import('./locales/ko-KR'),import('../onboarding/i18n/onboarding.ko-KR')]),
 };
-for (const [locale, onboardingMsg] of Object.entries(onboardingMessages)) {
-  const existing = i18n.global.getLocaleMessage(locale);
-  i18n.global.setLocaleMessage(locale, { ...existing, ...onboardingMsg });
+export async function ensureLocale(locale:AppLocale) {
+  if (locale==='zh-CN' || registered.has(locale))return;
+  const [messages,onboarding]=await loaders[locale]();
+  register(locale,messages.default,onboarding.default);
 }
 
 export function setI18nLocale(locale: AppLocale, source: LocaleSource = 'manual'): void {

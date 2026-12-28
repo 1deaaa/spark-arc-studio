@@ -1038,6 +1038,7 @@ const jaJP = {
     task: "「{name}」の条件が未達成",
   },
   loadingArt: {
+    languageFailed: "言語ファイルを読み込めません。接続を確認して言語を選び直してください。",
     unavailable: "ページを読み込めませんでした。開いている原稿を残したまま再試行できます。",
     creating: "執筆中…",
     cancel: "生成を中止",

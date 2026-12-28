@@ -1,62 +1,45 @@
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
-import { i18n, setI18nLocale } from '@/i18n';
-import {
-  DEFAULT_LOCALE,
-  LOCALE_SOURCE_STORAGE_KEY,
-  LOCALE_STORAGE_KEY,
-  isPersistentLocaleSource,
-  normalizeLocale,
-  type LocaleSource,
-  type AppLocale,
-} from '@/i18n/types';
-
-function readStoredLocale(): AppLocale {
-  if (typeof window === 'undefined') {
-    return DEFAULT_LOCALE;
-  }
-
-  try {
-    const source = localStorage.getItem(LOCALE_SOURCE_STORAGE_KEY);
-    const stored = localStorage.getItem(LOCALE_STORAGE_KEY);
-    if (stored && isPersistentLocaleSource(source)) {
-      return normalizeLocale(stored);
-    }
-  } catch {
-    // ignore
-  }
-
-  return normalizeLocale(navigator.languages?.[0] || navigator.language);
-}
+import { computed } from 'vue';
+import { ensureLocale, i18n, setI18nLocale } from '@/i18n';
+import bus from '@/eventBus';
+import { DEFAULT_LOCALE, LOCALE_SOURCE_STORAGE_KEY, normalizeLocale, type LocaleSource } from '@/i18n/types';
 
 export const useLocaleStore = defineStore('locale', () => {
-  const locale = ref<AppLocale>(readStoredLocale());
+  const locale=computed(()=>normalizeLocale(i18n.global.locale.value));
+  let request=0;
 
-  function applyLocale(nextLocale: AppLocale, source: LocaleSource = 'manual'): void {
-    locale.value = nextLocale;
-    setI18nLocale(nextLocale, source);
-  }
-
-  function setLocale(nextLocale: string): void {
-    applyLocale(normalizeLocale(nextLocale), 'manual');
-  }
-
-  const currentLocale = computed(() => locale.value);
-
-  // 初始化时强制同步一次，确保 i18n / html lang / localStorage 一致。
-  let initialSource: LocaleSource = 'auto';
-  try {
-    const storedSource = localStorage.getItem(LOCALE_SOURCE_STORAGE_KEY);
-    if (storedSource === 'manual' || storedSource === 'launcher') {
-      initialSource = storedSource;
+  async function setLocale(value:string) {
+    const next=normalizeLocale(value);
+    const ticket=++request;
+    try {
+      await ensureLocale(next);
+      if(ticket===request)setI18nLocale(next,'manual');
+    } catch {
+      if(ticket===request)bus.emit('toast',{type:'error',message:i18n.global.t('loadingArt.languageFailed')});
     }
-  } catch {
-    // ignore
   }
-  applyLocale(normalizeLocale(i18n.global.locale.value), initialSource);
 
-  return {
-    locale: currentLocale,
-    setLocale,
-  };
+  async function initialize() {
+    const ticket=++request;
+    let source:LocaleSource='auto';
+    try {
+      const stored=localStorage.getItem(LOCALE_SOURCE_STORAGE_KEY);
+      if(stored==='manual'||stored==='launcher')source=stored;
+    } catch {
+      // 受限浏览器仍可在本次会话切换语言。
+    }
+    const initial=locale.value;
+    try {
+      await ensureLocale(initial);
+      if(ticket===request)setI18nLocale(initial,source);
+      return true;
+    } catch {
+      if(ticket!==request)return true;
+      // 首启无法获取语言包时保留上次偏好，联网后仍可按原语言启动。
+      i18n.global.locale.value=DEFAULT_LOCALE;
+      document.documentElement.lang=DEFAULT_LOCALE;
+      return false;
+    }
+  }
+  return {locale,setLocale,initialize};
 });

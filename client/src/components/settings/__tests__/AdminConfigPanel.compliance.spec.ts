@@ -2,7 +2,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import AdminConfigPanel from '../AdminConfigPanel.vue';
-import { i18n } from '@/i18n';
+import { ensureLocale,i18n } from '@/i18n';
 
 const { fetchWithAuth } = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
@@ -82,6 +82,7 @@ describe('管理员公开分享审核开关', () => {
     zhWrapper.unmount();
 
     for (const locale of ['en-US', 'ja-JP', 'ko-KR'] as const) {
+      await ensureLocale(locale);
       i18n.global.locale.value = locale;
       const wrapper = mount(AdminConfigPanel, { global: { plugins: [i18n] } });
       await flushPromises();

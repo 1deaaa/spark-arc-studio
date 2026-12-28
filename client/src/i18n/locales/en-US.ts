@@ -1038,6 +1038,7 @@ const enUS = {
     task: "Not ready for “{name}”",
   },
   loadingArt: {
+    languageFailed: "Could not load this language. Check your connection and select it again.",
     unavailable: "This page could not load. Retry it without closing your open drafts.",
     creating: "Creating…",
     cancel: "Cancel generation",

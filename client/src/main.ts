@@ -20,7 +20,7 @@ import './composables/useMobile' // 早期触发 safe-area 兜底检测
 import './composables/usePlatform' // 早期同步平台壳类名，供响应式样式复用
 import { collectFontWarmupText, ensureAppFontReadyForText } from './utils/fontWarmup'
 import { ensureFullAppFontCss, hasAppFontWarmCacheHint, markAppFontWarmCacheHint } from './utils/fontAssets'
-import { SUPPORTED_LOCALES } from './i18n/types'
+import bus from './eventBus'
 
 const pinia = createPinia()
 const app = createApp(App)
@@ -32,25 +32,22 @@ app.use(i18n)
 const themeStore = useThemeStore()
 const localeStore = useLocaleStore()
 void themeStore
-void localeStore
+const languageReady = localeStore.initialize()
 
-app.use(router) // Use the router
 setupExternalLinkHandling()
 setupTauriOfflineFallback()
 setupMobileTooltipGuard()
 
 async function bootstrap() {
   const hadWarmCacheHint = hasAppFontWarmCacheHint()
+  const fonts = ensureFullAppFontCss({ timeoutMs: hadWarmCacheHint ? 1500 : 3500 })
+  const ready = await languageReady
+  app.use(router)
+  const messages = i18n.global.getLocaleMessage(localeStore.locale) as Record<string, unknown>
   const loginFontText = collectFontWarmupText(
-    '2024-2026 1deaaa AIdeaStudio SparkArc',
-    ...SUPPORTED_LOCALES.flatMap((locale) => {
-      const messages = i18n.global.getLocaleMessage(locale) as Record<string, unknown>
-      return [messages.locale, messages.login]
-    }),
+    '2024-2026 1deaaa AIdeaStudio SparkArc', messages.locale, messages.login,
   )
-
-  // 登录页允许四语即时切换，挂载前只加载这些少量字形；全量常用字仍在登录后后台预热。
-  const fontCssReady = await ensureFullAppFontCss({ timeoutMs: hadWarmCacheHint ? 1500 : 3500 })
+  const fontCssReady = await fonts
   const loginFontReady = fontCssReady
     ? await ensureAppFontReadyForText(loginFontText, {
         fontFamily: 'LXGW WenKai Screen',
@@ -64,6 +61,7 @@ async function bootstrap() {
   }
 
   app.mount('#app')
+  if (!ready) bus.emit('toast',{type:'error',message:i18n.global.t('loadingArt.languageFailed')})
 }
 
 void bootstrap()
