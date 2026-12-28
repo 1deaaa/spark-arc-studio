@@ -1,4 +1,10 @@
 const enUS = {
+  loadingArt: {
+    creating: "Creating…",
+    cancel: "Cancel generation",
+    stats: "{count} characters · {speed} chars/sec",
+    busy: "Loading",
+  },
   workspaceCheck: {
     run: 'Check workspace', copy: 'Copy sanitized report', auth: 'Sign in again and check permissions.', offline: 'Check server address and network.', unavailable: 'Check project and server version.',
     storage: { ready: 'Draft folder permission check passed.', new: 'Saving the first draft will create a folder.', readonly: 'Check project read and write access.', invalid: 'Back up and check draft storage.' },

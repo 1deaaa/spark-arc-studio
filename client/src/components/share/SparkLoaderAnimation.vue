@@ -1,669 +1,241 @@
-<template>
-  <div class="spark-loader-wrapper" ref="wrapperRef">
-    <!-- 隐藏色彩探针：让浏览器 CSS 引擎直接完成任意 CSS 变量与主题色的真实 RGB 求值 -->
-    <span ref="colorProbeRef" class="flame-color-probe" aria-hidden="true"></span>
+<script lang="ts">
+const illustrations = ['quill', 'crane', 'sail'] as const;
+type Illustration = typeof illustrations[number];
+let remaining: Illustration[] = [];
+let last: Illustration | undefined;
 
-    <div class="spark-loader-stage">
-      <!-- 柔和热浪呼吸晕光 -->
-      <div class="flame-heat-aura"></div>
-
-      <!-- 优雅起伏律动弧光 (Dramatic Rhythmic Arcs) -->
-      <svg class="flame-arc-svg" viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="globalFlameArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="var(--loader-primary)" />
-            <stop offset="60%" stop-color="var(--loader-core-bright)" />
-            <stop offset="100%" stop-color="var(--loader-core-bright)" stop-opacity="0" />
-          </linearGradient>
-          <linearGradient id="globalFlameInnerArcGrad" x1="100%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="var(--loader-orbit-inner)" stop-opacity="0.85" />
-            <stop offset="70%" stop-color="var(--loader-primary)" stop-opacity="0.35" />
-            <stop offset="100%" stop-color="var(--loader-primary)" stop-opacity="0" />
-          </linearGradient>
-        </defs>
-        <!-- 内圈逆向错相节奏弧 -->
-        <circle cx="90" cy="90" r="62" class="arc-track arc-track-inner" />
-        <!-- 外圈主剧作起伏加速弧 -->
-        <circle cx="90" cy="90" r="62" class="arc-track arc-track-outer" />
-      </svg>
-
-      <!-- 五重慢速有机流体火舌 + 发光火滴粒子 Canvas -->
-      <canvas ref="canvasRef" class="flame-particle-canvas"></canvas>
-    </div>
-  </div>
-</template>
+// 每轮都能看到三幅画，换轮时也不连抽同一幅。
+function drawIllustration() {
+  if (!remaining.length) remaining = [...illustrations];
+  const candidates = remaining.filter(item => item !== last);
+  const choice = candidates[Math.floor(Math.random() * candidates.length)];
+  remaining.splice(remaining.indexOf(choice), 1);
+  last = choice;
+  return choice;
+}
+</script>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { useId } from 'vue';
 
-const wrapperRef = ref<HTMLElement | null>(null);
-const colorProbeRef = ref<HTMLElement | null>(null);
-const canvasRef = ref<HTMLCanvasElement | null>(null);
-
-let animFrameId: number | null = null;
-let time = 0;
-let themeObserver: MutationObserver | null = null;
-let paletteUpdateFrame: number | null = null;
-
-// ==========================================================================
-// 顶级色彩美学色彩空间计算工具 (Color Science & Palette Harmonizer)
-// ==========================================================================
-interface RgbColor {
-  r: number;
-  g: number;
-  b: number;
-}
-
-interface HslColor {
-  h: number;
-  s: number;
-  l: number;
-}
-
-function rgbToHsl(r: number, g: number, b: number): HslColor {
-  r /= 255; g /= 255; b /= 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  let h = 0;
-  let s = 0;
-  const l = (max + min) / 2;
-
-  if (max !== min) {
-    const d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    switch (max) {
-      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
-      case g: h = (b - r) / d + 2; break;
-      case b: h = (r - g) / d + 4; break;
-    }
-    h /= 6;
-  }
-  return { h: h * 360, s, l };
-}
-
-function hslToRgb(h: number, s: number, l: number): RgbColor {
-  h = ((h % 360) + 360) % 360;
-  h /= 360;
-  let r: number, g: number, b: number;
-
-  if (s === 0) {
-    r = g = b = l;
-  } else {
-    const hue2rgb = (p: number, q: number, t: number) => {
-      if (t < 0) t += 1;
-      if (t > 1) t -= 1;
-      if (t < 1 / 6) return p + (q - p) * 6 * t;
-      if (t < 1 / 2) return q;
-      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
-      return p;
-    };
-    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-    const p = 2 * l - q;
-    r = hue2rgb(p, q, h + 1 / 3);
-    g = hue2rgb(p, q, h);
-    b = hue2rgb(p, q, h - 1 / 3);
-  }
+const uid = 'leaf-' + useId();
+const scene = drawIllustration();
+const wash = 'url(#' + uid + '-wash)';
+const pigment = 'url(#' + uid + '-pigment)';
+const leaf = 'url(#' + uid + '-leaf)';
+const rhythm = (4.6 + Math.random() * 1.1).toFixed(2) + 's';
+const grain = Math.floor(Math.random() * 127);
+const tilt = Math.random() * 10 - 5;
+// 墨点避开画心，沿两翼聚散。随机只在装裱时取一次。
+const spatters = Array.from({ length: 22 }, (_, i) => {
+  const angle = (Math.random() - .6) * 1.65;
+  const r = 63 + Math.random() * 34;
+  const x = 110 + (i % 2 ? -1 : 1) * r * Math.cos(angle);
+  const y = 93 + r * Math.sin(angle);
   return {
-    r: Math.round(r * 255),
-    g: Math.round(g * 255),
-    b: Math.round(b * 255)
+    transform: 'translate(' + x + ' ' + y + ') rotate(' + Math.random()*180 + ') scale(' + (.35 + Math.random()**3 * 1.65) + ')',
+    opacity: .25 + Math.random() * .55,
   };
-}
-
-// 基于主色衍生完整火苗美学光谱
-interface AestheticFlamePalette {
-  whiteIncandescent: RgbColor; // 底部纯白白炽
-  coreWarmGlow: RgbColor;      // 前景白炽温润金辉 (基于主色调配)
-  primaryMain: RgbColor;       // 主火色
-  tipPlasma: RgbColor;         // 尖端色偏等离子色
-  innerCoreBright: RgbColor;   // 内核光斑色
-  isLight: boolean;
-}
-
-let flamePalette: AestheticFlamePalette = {
-  whiteIncandescent: { r: 255, g: 255, b: 255 },
-  coreWarmGlow: { r: 255, g: 240, b: 200 },
-  primaryMain: { r: 29, g: 234, b: 170 },
-  tipPlasma: { r: 126, g: 255, b: 220 },
-  innerCoreBright: { r: 255, g: 250, b: 230 },
-  isLight: false,
-};
-
-// 简单 RGB/HEX 格式解析
-function parseSimpleRgb(str: string): RgbColor | null {
-  if (!str) return null;
-  const s = str.trim();
-  if (s.startsWith('#')) {
-    let hex = s.slice(1);
-    if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
-    if (hex.length === 6) {
-      const num = parseInt(hex, 16);
-      return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
-    }
-  }
-  const match = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
-  if (match) {
-    return { r: Number(match[1]), g: Number(match[2]), b: Number(match[3]) };
-  }
-  return null;
-}
-
-// 利用 DOM 探针精确求值 CSS 变量或颜色表达式（Computed Color）
-function extractComputedRgb(el: HTMLElement | null, fallback: RgbColor): RgbColor {
-  if (typeof window === 'undefined' || !el) return fallback;
-  try {
-    const colorVal = window.getComputedStyle(el).color;
-    const parsed = parseSimpleRgb(colorVal);
-    if (parsed) return parsed;
-  } catch {}
-  return fallback;
-}
-
-// 实时美学计算：从当前主题色衍生出火苗所有层次的前景色
-function computeFlamePalette() {
-  const isLight = (typeof document !== 'undefined' && document.body.classList.contains('light-mode')) || 
-                  (typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light');
-
-  const defaultPrimary = isLight ? { r: 235, g: 148, b: 96 } : { r: 29, g: 234, b: 170 };
-
-  // 1. 优先通过组件探针直接获取浏览器计算后的 Computed Color
-  let primaryRgb = extractComputedRgb(colorProbeRef.value, defaultPrimary);
-
-  // 2. 如果探针未求值成功，尝试从 wrapper 样式或 body 样式解析
-  if (primaryRgb.r === defaultPrimary.r && primaryRgb.g === defaultPrimary.g && primaryRgb.b === defaultPrimary.b) {
-    if (wrapperRef.value) {
-      const style = window.getComputedStyle(wrapperRef.value);
-      const str = style.getPropertyValue('--loader-primary') || style.getPropertyValue('--spark-primary');
-      const parsed = parseSimpleRgb(str);
-      if (parsed) primaryRgb = parsed;
-    }
-  }
-
-  const hsl = rgbToHsl(primaryRgb.r, primaryRgb.g, primaryRgb.b);
-
-  // 1. 白炽前景色：将主色极度提亮与低饱和化，保留微妙的主色色调韵味
-  const coreWarmHsl: HslColor = {
-    h: hsl.h,
-    s: Math.max(0.15, hsl.s * 0.45),
-    l: isLight ? 0.88 : 0.92
-  };
-  const coreWarmGlow = hslToRgb(coreWarmHsl.h, coreWarmHsl.s, coreWarmHsl.l);
-
-  // 2. 尖端等离子色：色相微偏转，模拟高温等离子色相漂移
-  const hueShift = isLight ? (hsl.h >= 25 && hsl.h <= 85 ? -8 : 10) : 14;
-  const tipHsl: HslColor = {
-    h: hsl.h + hueShift,
-    s: Math.min(1, hsl.s * 1.05),
-    l: isLight ? Math.max(0.42, hsl.l * 0.92) : Math.min(0.85, hsl.l * 1.2)
-  };
-  const tipPlasma = hslToRgb(tipHsl.h, tipHsl.s, tipHsl.l);
-
-  // 3. 内焰高亮核：高明度纯净色
-  const innerCoreHsl: HslColor = {
-    h: hsl.h,
-    s: Math.max(0.12, hsl.s * 0.25),
-    l: 0.96
-  };
-  const innerCoreBright = hslToRgb(innerCoreHsl.h, innerCoreHsl.s, innerCoreHsl.l);
-
-  flamePalette = {
-    whiteIncandescent: { r: 255, g: 255, b: 255 },
-    coreWarmGlow,
-    primaryMain: primaryRgb,
-    tipPlasma,
-    innerCoreBright,
-    isLight
-  };
-}
-
-function scheduleFlamePaletteUpdate(): void {
-  if (paletteUpdateFrame !== null) return;
-
-  const update = () => {
-    paletteUpdateFrame = null;
-    computeFlamePalette();
-  };
-  paletteUpdateFrame = typeof requestAnimationFrame === 'function'
-    ? requestAnimationFrame(update)
-    : window.setTimeout(update, 0);
-}
-
-function observeThemeChanges(): void {
-  if (typeof MutationObserver === 'undefined') return;
-
-  themeObserver = new MutationObserver(scheduleFlamePaletteUpdate);
-  for (const element of [document.documentElement, document.body]) {
-    if (!element) continue;
-    themeObserver.observe(element, {
-      attributes: true,
-      attributeFilter: ['class', 'style', 'data-theme'],
-    });
-  }
-}
-
-// 强化版多阶多频湍流噪声
-function deepTurbulence(t: number, seed: number = 0) {
-  return (
-    Math.sin(t * 0.7 + seed) * 0.45 +
-    Math.sin(t * 1.6 + seed * 1.7) * 0.3 +
-    Math.sin(t * 3.1 + seed * 2.3) * 0.15 +
-    Math.sin(t * 5.7 + seed * 3.1) * 0.1
-  );
-}
-
-// ==========================================================================
-// 饱满大号发光火滴粒子类 (与主题色彩美学实时同步)
-// ==========================================================================
-class FlameEmberDroplet {
-  x: number = 90;
-  y: number = 114;
-  vx: number = 0;
-  vy: number = 0;
-  baseRadius: number = 3;
-  radius: number = 3;
-  maxLife: number = 100;
-  life: number = 0;
-  colorType: number = 0;
-  seed: number = 0;
-
-  constructor(initial: boolean = false) {
-    this.reset(initial);
-  }
-
-  reset(initial: boolean = false) {
-    const spreadX = (Math.random() - 0.5) * 28;
-    this.x = 90 + spreadX;
-    this.y = 114 - 16 - Math.random() * 38;
-    this.vx = spreadX * 0.012 + (Math.random() - 0.5) * 0.2;
-    this.vy = -(0.22 + Math.random() * 0.35);
-    this.baseRadius = 2.2 + Math.random() * 4.0;
-    this.radius = this.baseRadius;
-    this.maxLife = 90 + Math.random() * 80;
-    this.life = initial ? Math.floor(Math.random() * this.maxLife) : 0;
-    this.colorType = Math.random();
-    this.seed = Math.random() * 20;
-  }
-
-  update() {
-    this.life++;
-    const progress = this.life / this.maxLife;
-    this.x += this.vx + deepTurbulence(this.life * 0.025, this.seed) * 0.35;
-    this.y += this.vy;
-    this.radius = this.baseRadius * (1 - progress * 0.55);
-
-    if (this.life >= this.maxLife || this.radius < 0.5) {
-      this.reset();
-    }
-  }
-
-  draw(ctx: CanvasRenderingContext2D) {
-    const progress = this.life / this.maxLife;
-    const envelope = Math.sin(progress * Math.PI);
-    const alpha = Math.max(0, envelope * 0.85);
-
-    const grad = ctx.createRadialGradient(
-      this.x, this.y, 0,
-      this.x, this.y, Math.max(1, this.radius)
-    );
-
-    const p = flamePalette.primaryMain;
-    const core = flamePalette.coreWarmGlow;
-    const tip = flamePalette.tipPlasma;
-
-    if (this.colorType < 0.55) {
-      // 主火色微火滴
-      grad.addColorStop(0, `rgba(255, 255, 255, ${alpha * 0.95})`);
-      grad.addColorStop(0.35, `rgba(${tip.r}, ${tip.g}, ${tip.b}, ${alpha * 0.8})`);
-      grad.addColorStop(0.75, `rgba(${p.r}, ${p.g}, ${p.b}, ${alpha * 0.4})`);
-      grad.addColorStop(1, `rgba(${p.r}, ${p.g}, ${p.b}, 0)`);
-    } else {
-      // 白炽温润火滴 (基于主题色衍生)
-      grad.addColorStop(0, `rgba(255, 255, 255, ${alpha * 0.98})`);
-      grad.addColorStop(0.4, `rgba(${core.r}, ${core.g}, ${core.b}, ${alpha * 0.85})`);
-      grad.addColorStop(0.8, `rgba(${p.r}, ${p.g}, ${p.b}, ${alpha * 0.4})`);
-      grad.addColorStop(1, `rgba(${p.r}, ${p.g}, ${p.b}, 0)`);
-    }
-
-    ctx.save();
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.ellipse(this.x, this.y, this.radius * 0.85, this.radius * 1.15, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-}
-
-const embers: FlameEmberDroplet[] = [];
-for (let i = 0; i < 26; i++) {
-  embers.push(new FlameEmberDroplet(true));
-}
-
-// 绘制单支流体火舌 (完全基于主题色美学光谱)
-function drawOrganicTongue(
-  ctx: CanvasRenderingContext2D,
-  startX: number,
-  startY: number,
-  baseW: number,
-  tipTargetX: number,
-  heightLen: number,
-  swaySeed: number,
-  alphaMax: number
-) {
-  const tipX = startX + tipTargetX;
-  const tipY = startY - heightLen;
-  const bLeftX = startX - baseW;
-  const bRightX = startX + baseW;
-
-  const tTurb1 = deepTurbulence(time, swaySeed);
-  const tTurb2 = deepTurbulence(time + 1.8, swaySeed + 3.2);
-
-  const cp1X = startX - baseW * 1.3 + tTurb1 * 5.0;
-  const cp1Y = startY - heightLen * 0.35;
-  const cp2X = startX - baseW * 0.4 + tTurb2 * 5.5;
-  const cp2Y = startY - heightLen * 0.72;
-
-  const cp3X = startX + baseW * 0.4 + tTurb2 * 5.5;
-  const cp3Y = startY - heightLen * 0.72;
-  const cp4X = startX + baseW * 1.3 + tTurb1 * 5.0;
-  const cp4Y = startY - heightLen * 0.35;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(startX, startY + 2);
-  ctx.quadraticCurveTo(bLeftX, startY + 1, bLeftX, startY - 4);
-  ctx.bezierCurveTo(cp1X, cp1Y, cp2X, cp2Y, tipX, tipY);
-  ctx.bezierCurveTo(cp3X, cp3Y, cp4X, cp4Y, bRightX, startY - 4);
-  ctx.quadraticCurveTo(bRightX, startY + 1, startX, startY + 2);
-  ctx.closePath();
-
-  const grad = ctx.createLinearGradient(startX, startY, tipX, tipY);
-  const white = flamePalette.whiteIncandescent;
-  const core = flamePalette.coreWarmGlow;
-  const p = flamePalette.primaryMain;
-  const tip = flamePalette.tipPlasma;
-
-  // 全面融入主题色前景色渐变计算
-  grad.addColorStop(0, `rgba(${white.r}, ${white.g}, ${white.b}, ${alphaMax * 0.98})`);
-  grad.addColorStop(0.22, `rgba(${core.r}, ${core.g}, ${core.b}, ${alphaMax * 0.9})`);
-  grad.addColorStop(0.58, `rgba(${p.r}, ${p.g}, ${p.b}, ${alphaMax * 0.8})`);
-  grad.addColorStop(0.88, `rgba(${tip.r}, ${tip.g}, ${tip.b}, ${alphaMax * 0.45})`);
-  grad.addColorStop(1, `rgba(${p.r}, ${p.g}, ${p.b}, 0)`);
-
-  ctx.fillStyle = grad;
-  ctx.shadowColor = `rgb(${p.r}, ${p.g}, ${p.b})`;
-  ctx.shadowBlur = 12;
-  ctx.fill();
-  ctx.restore();
-}
-
-// 核心绘制：五重非对称多层有机自然火苗群
-function drawFiveTendrilFlames(ctx: CanvasRenderingContext2D, t: number) {
-  const cx = 90;
-  const baseY = 114;
-
-  // 1. 远景极左微火舌
-  const farLeftTipX = -20 + deepTurbulence(t * 0.8, 11.2) * 6;
-  const farLeftHeight = 28 + deepTurbulence(t * 1.0, 13.5) * 5;
-  drawOrganicTongue(ctx, cx - 9, baseY, 5, farLeftTipX, farLeftHeight, 11.0, 0.55);
-
-  // 2. 远景极右逸散火舌
-  const farRightTipX = 18 + deepTurbulence(t * 0.75, 17.8) * 6;
-  const farRightHeight = 26 + deepTurbulence(t * 1.1, 19.4) * 5;
-  drawOrganicTongue(ctx, cx + 9, baseY, 5, farRightTipX, farRightHeight, 17.0, 0.52);
-
-  // 3. 近景左侧火舌
-  const leftTipX = -11 + deepTurbulence(t * 0.9, 1.4) * 6;
-  const leftHeight = 42 + deepTurbulence(t * 1.05, 2.7) * 6;
-  drawOrganicTongue(ctx, cx - 5, baseY, 8, leftTipX, leftHeight, 1.0, 0.75);
-
-  // 4. 近景右侧火舌
-  const rightTipX = 9 + deepTurbulence(t * 1.15, 5.9) * 5;
-  const rightHeight = 35 + deepTurbulence(t * 0.85, 3.8) * 6;
-  drawOrganicTongue(ctx, cx + 6, baseY, 7, rightTipX, rightHeight, 5.0, 0.72);
-
-  // 5. 中央高耸主火舌
-  const centerTipX = deepTurbulence(t * 0.7, 8.4) * 5;
-  const centerHeight = 54 + deepTurbulence(t * 0.9, 4.2) * 5;
-  drawOrganicTongue(ctx, cx, baseY, 10, centerTipX, centerHeight, 8.0, 0.95);
-
-  // 6. 中心白炽火核 (融合主题色前景色)
-  const inTipX = centerTipX * 0.35;
-  const inHeight = 28 + deepTurbulence(t * 0.95, 9.5) * 2;
-  
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(cx, baseY + 1);
-  ctx.quadraticCurveTo(cx - 6, baseY, cx - 6, baseY - 3);
-  ctx.bezierCurveTo(
-    cx - 7 + deepTurbulence(t * 1.1, 2.3) * 2, baseY - 8,
-    cx - 3 + deepTurbulence(t * 1.3, 4.5) * 2.5, baseY - 18,
-    cx + inTipX, baseY - inHeight
-  );
-  ctx.bezierCurveTo(
-    cx + 3 + deepTurbulence(t * 1.2, 6.7) * 2.5, baseY - 18,
-    cx + 7 + deepTurbulence(t * 1.0, 8.9) * 2, baseY - 8,
-    cx + 6, baseY - 3
-  );
-  ctx.quadraticCurveTo(cx + 6, baseY, cx, baseY + 1);
-  ctx.closePath();
-
-  const innerGrad = ctx.createLinearGradient(cx, baseY, cx, baseY - inHeight);
-  const white = flamePalette.whiteIncandescent;
-  const innerCore = flamePalette.innerCoreBright;
-  const core = flamePalette.coreWarmGlow;
-
-  innerGrad.addColorStop(0, `rgba(${white.r}, ${white.g}, ${white.b}, 0.98)`);
-  innerGrad.addColorStop(0.35, `rgba(${innerCore.r}, ${innerCore.g}, ${innerCore.b}, 0.94)`);
-  innerGrad.addColorStop(0.8, `rgba(${core.r}, ${core.g}, ${core.b}, 0.6)`);
-  innerGrad.addColorStop(1, `rgba(${white.r}, ${white.g}, ${white.b}, 0)`);
-
-  ctx.fillStyle = innerGrad;
-  ctx.shadowColor = '#ffffff';
-  ctx.shadowBlur = 8;
-  ctx.fill();
-  ctx.restore();
-
-  // 焰心白炽亮点
-  ctx.save();
-  ctx.fillStyle = '#ffffff';
-  ctx.shadowColor = '#ffffff';
-  ctx.shadowBlur = 6;
-  ctx.beginPath();
-  ctx.arc(cx, baseY - 5, 2.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
-function renderLoop() {
-  if (!canvasRef.value) return;
-  const canvas = canvasRef.value;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  time += 0.014;
-  ctx.clearRect(0, 0, 180, 180);
-
-  // 1. 绘制五重非对称流体火舌主体
-  drawFiveTendrilFlames(ctx, time);
-
-  // 2. 加色模式渲染大号发光火滴粒子
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (let e of embers) {
-    e.update();
-    e.draw(ctx);
-  }
-  ctx.restore();
-
-  animFrameId = requestAnimationFrame(renderLoop);
-}
-
-onMounted(() => {
-  if (!canvasRef.value) return;
-  const canvas = canvasRef.value;
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = 180 * dpr;
-  canvas.height = 180 * dpr;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.scale(dpr, dpr);
-  }
-
-  computeFlamePalette();
-  observeThemeChanges();
-  renderLoop();
-});
-
-onBeforeUnmount(() => {
-  if (animFrameId !== null) {
-    cancelAnimationFrame(animFrameId);
-    animFrameId = null;
-  }
-  themeObserver?.disconnect();
-  themeObserver = null;
-  if (paletteUpdateFrame !== null) {
-    if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(paletteUpdateFrame);
-    else clearTimeout(paletteUpdateFrame);
-    paletteUpdateFrame = null;
-  }
 });
 </script>
 
+<template>
+  <div class="spark-loader-wrapper" aria-hidden="true" :style="{ '--verse': rhythm }">
+    <svg viewBox="0 0 220 190" fill="none" stroke-linejoin="round" stroke-linecap="round"
+      focusable="false" :data-illustration="scene">
+      <defs>
+        <linearGradient :id="uid+'-wash'" x1="0" y1="0" x2=".88" y2="1">
+          <stop stop-color="var(--mist)" stop-opacity=".1"/>
+          <stop offset=".43" stop-color="var(--mist)" stop-opacity=".34"/>
+          <stop offset=".74" stop-color="var(--dye)" stop-opacity=".31"/>
+          <stop offset="1" stop-color="var(--violet)" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient :id="uid+'-pigment'" x1=".12" y1=".12" x2=".74" y2=".96">
+          <stop stop-color="var(--mist)"/>
+          <stop offset=".43" stop-color="var(--dye)"/>
+          <stop offset=".8" stop-color="var(--violet)"/>
+          <stop offset="1" stop-color="currentColor"/>
+        </linearGradient>
+        <linearGradient :id="uid+'-leaf'" x1=".28" y1=".1" x2=".35" y2="1">
+          <stop stop-color="var(--sheet)"/>
+          <stop offset=".58" stop-color="var(--tint)"/>
+          <stop offset="1" stop-color="var(--dye)" stop-opacity=".69"/>
+        </linearGradient>
+        <!-- 只在静止的底色上造纸纹。活动的纸页和笔尖不重算噪声。 -->
+        <filter :id="uid+'-paper'" x="-15%" y="-20%" width="130%" height="140%" color-interpolation-filters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency=".052 .072" numOctaves="3" :seed="grain" result="fibres"/>
+          <feDisplacementMap in="SourceGraphic" in2="fibres" scale="17" xChannelSelector="R" yChannelSelector="B" result="edge"/>
+          <feColorMatrix in="fibres" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.5 1 0 0 -0.54" />
+          <feComposite in="edge" operator="in"/>
+        </filter>
+        <path :id="uid+'-star'" d="M0-11C1 -3 2 -1 8 0C2 1 1 3 0 11C-1 3-2 1-8 0C-2-1-1-3 0-11Z"/>
+      </defs>
+
+      <g :transform="'rotate('+tilt+' 110 95)'">
+        <g :filter="'url(#'+uid+'-paper)'">
+          <path :fill="wash" fill-rule="evenodd" d="M27 120Q7 93 40 89T48 66Q30 53 66 51C73 22 101 41 117 29S167 30 161 58Q191 54 182 79C218 88 171 105 196 127Q163 160 116 147L48 151Z M53 93Q90 33 139 56L165 74Q104 61 98 104Z"/>
+          <path :fill="wash" d="M16 110C57 107 44 64 76 75C100 81 139 49 171 59L146 74Q130 98 202 96L181 125L49 147Z"/>
+          <path fill="var(--violet)" opacity=".34" d="M11 151Q66 139 81 147L189 136L173 145L200 147L113 166L39 156L59 152Z"/>
+          <path fill="var(--mist)" opacity=".27" d="M29 96Q60 52 96 66L146 49Q126 64 83 78L44 111Z"/>
+        </g>
+        <g :fill="pigment">
+          <path v-for="(s,i) in spatters" :key="i" v-bind="s" d="M-1 .4Q-1.7-1.5 .1-1Q1.6-1 1 .6Q0 1.8-1 .4Z"/>
+        </g>
+      </g>
+      <g stroke="var(--dye)">
+        <path opacity=".42" stroke-width=".9" d="M47 88Q51 54 89 36M41 83L44 76M166 58Q175 67 178 80"/>
+        <path class="trace" stroke-width="1.5" stroke-dasharray="42 58" pathLength="100" d="M26 115C13 80 104 6 165 43Q199 63 153 104"/>
+        <path opacity=".47" stroke-width=".8" stroke-dasharray="1 5" d="M35 101C27 68 110-3 165 44"/>
+      </g>
+
+      <g stroke="var(--dye)" stroke-width=".95">
+        <path opacity=".47" d="M14 132L24 133M9 137L43 139M183 144L207 141M179 148L191 147M75 164L130 166M98 170H121"/>
+        <path opacity=".62" d="M22 92Q25 95 31 93L57 91M168 72Q178 76 195 71M189 75L202 74"/>
+        <path stroke-width=".7" d="M56 155L90 161M129 160L145 156M141 162L147 160"/>
+      </g>
+      <g fill="var(--dye)">
+        <path class="fleck" d="M25 119Q19 117 21 114Q26 111 25 119ZM30 112Q29 110 31 109L32 111Z"/>
+        <path class="fleck late" d="M196 111Q191 108 195 106Q199 106 196 111ZM201 116L203 112L205 114Z"/>
+      </g>
+      <!-- 暗衬、书脊、层叠页口与藏在纸页间的丝带。 -->
+      <g stroke="currentColor" stroke-width="1.65">
+        <path :fill="pigment" d="M25 134L49 110Q91 108 110 133Q139 105 171 111L197 134L120 158Q111 167 101 158Z"/>
+        <path :fill="leaf" d="M33 122L30 133Q69 139 104 155Q110 161 116 155Q149 140 190 132L187 120Z"/>
+        <path stroke-width=".95" opacity=".72" d="M34 129Q75 135 101 150M44 133Q79 142 97 150M119 151Q142 138 180 132M140 141L187 127"/>
+        <path :fill="pigment" stroke-width="1.2" d="M145 135Q161 147 162 162L154 158L151 167Q151 149 137 139Z"/>
+        <path :fill="leaf" d="M110 149C95 132 43 126 29 125Q39 113 43 102Q83 100 110 128Q133 102 177 103L191 124C165 127 134 131 110 149Z"/>
+        <path fill="var(--sheet)" d="M110 148Q78 124 35 121Q49 105 51 96Q88 98 110 126Q133 100 170 96L185 120Q139 123 110 148Z"/>
+        <path fill="var(--tint)" stroke="none" d="M48 118L57 102Q97 112 110 143Q123 116 165 103L178 118Q139 120 110 147Q81 122 48 118Z"/>
+        <path stroke-width="1.12" d="M110 126L110 147M58 106Q73 108 83 115M54 111Q68 113 77 117M50 115L62 117M138 117Q151 110 161 108M144 119L165 113M156 119L169 116"/>
+        <path stroke="var(--sheet)" stroke-width=".95" d="M51 143L93 154M127 153L144 148M164 142L183 136M152 147L156 155"/>
+      </g>
+      <g v-if="scene==='quill'" stroke="currentColor">
+        <path class="writing" pathLength="100" stroke-width="1.7" d="M90 133C68 130 99 106 94 121S79 133 88 123Q97 111 100 120L111 114"/>
+        <g class="pen" stroke-width="1.8">
+          <path :fill="pigment" d="M102 108Q95 92 106 72L106 82Q109 58 132 46L128 54Q145 36 178 21Q166 36 164 52L153 63L163 58Q157 80 135 89L142 88Q132 98 111 100Z"/>
+          <path fill="var(--tint)" stroke="none" opacity=".78" d="M104 101Q117 67 171 27Q148 52 144 67L124 81L136 77Q120 93 104 101Z"/>
+          <path stroke="var(--sheet)" stroke-width="1.4" d="M111 90Q122 67 160 41M113 83L118 65M124 69L129 57M129 74L151 65M121 84L133 81"/>
+          <path fill="currentColor" stroke-width=".5" d="M95 124C108 90 132 61 162 38Q119 76 98 123L94 127Z"/>
+          <path fill="var(--sheet)" stroke-width="1.3" d="M95 124L96 114L102 106L106 108L104 116Z"/>
+          <path stroke-width="1.2" d="M96 123L100 115M99 110L104 112"/>
+        </g>
+      </g>
+      <g v-else-if="scene==='crane'" class="bird" stroke="currentColor" stroke-width="1.9">
+        <path :fill="pigment" d="M95 84L70 31L126 75L171 60L118 106Z"/>
+        <path :fill="leaf" d="M38 85L61 65L74 65L105 83L170 61L113 110L83 93L68 72L62 76Z"/>
+        <path fill="var(--dye)" d="M38 85L61 65L65 75Z"/>
+        <path fill="var(--sheet)" stroke-width="1.3" d="M68 72L74 65L93 79L85 92Z"/>
+        <path :fill="pigment" d="M84 93L104 81L113 109Z"/>
+        <g class="wing">
+          <path :fill="leaf" d="M93 90L115 53L158 19L137 80L113 109Z"/>
+          <path :fill="pigment" d="M93 90L158 19L116 87L113 109Z"/>
+          <path stroke="var(--sheet)" stroke-width="1.1" d="M104 82L141 41M110 97L114 88"/>
+        </g>
+        <path stroke-width="1" d="M77 96L88 103M144 84L154 77M69 96L74 100"/>
+      </g>
+      <g v-else>
+        <path :fill="pigment" d="M87 32A29 29 0 1 0 109 76C79 89 63 54 87 32Z"/>
+        <path stroke="currentColor" stroke-width="1.5" d="M132 41Q138 38 141 43Q143 36 151 36M152 53Q156 50 159 53Q160 49 166 48"/>
+        <g class="ship" stroke="currentColor" stroke-width="1.8">
+          <path :fill="pigment" d="M64 96Q112 105 157 94L138 112Q116 116 84 112Z"/>
+          <path :fill="leaf" d="M111 39Q92 76 76 91L109 94Z"/>
+          <path :fill="pigment" d="M116 46Q143 65 151 88L115 94Q125 74 116 46Z"/>
+          <path fill="var(--sheet)" stroke="none" opacity=".74" d="M119 51Q143 79 146 86L137 87Q134 71 119 51"/>
+          <path stroke="var(--sheet)" stroke-width="1.2" d="M79 102Q111 107 143 101M126 65Q132 80 129 86"/>
+          <path fill="var(--dye)" d="M112 100L114 30L92 36L113 41"/>
+        </g>
+        <path fill="var(--tint)" stroke="currentColor" stroke-width="1.6" d="M58 111Q74 104 93 113T128 112T165 108Q151 106 134 118L111 133Q88 113 58 111Z"/>
+        <path class="writing" stroke="var(--dye)" stroke-width="1.7" pathLength="100" d="M73 116C95 109 100 134 131 118Q143 111 158 112"/>
+      </g>
+
+      <g :fill="pigment">
+        <g transform="translate(51 57)"><use class="flare" :href="'#'+uid+'-star'"/></g>
+        <g transform="translate(180 89) scale(.68)"><use class="flare late" :href="'#'+uid+'-star'"/></g>
+        <g transform="translate(94 19) scale(.45)"><use class="flare" :href="'#'+uid+'-star'"/></g>
+        <g transform="translate(110 129)">
+          <use class="ember" :href="'#'+uid+'-star'" stroke="var(--sheet)" stroke-width="1" paint-order="stroke"/>
+        </g>
+      </g>
+    </svg>
+  </div>
+</template>
+
 <style scoped>
 .spark-loader-wrapper {
-  --loader-primary: var(--spark-primary, #1deaaa);
-  --loader-core-bright: var(--spark-primary-light, color-mix(in srgb, var(--loader-primary), white 40%));
-  --loader-glow: var(--spark-primary-glow, color-mix(in srgb, var(--loader-primary), transparent 65%));
-  --loader-orbit-outer: var(--loader-primary);
-  --loader-orbit-inner: var(--spark-harmonious-a, var(--spark-accent, color-mix(in srgb, var(--loader-primary), #bd93f9 45%)));
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-/* 隐藏探针：由浏览器负责解析变量与继承链 */
-.flame-color-probe {
-  position: absolute;
-  width: 0;
-  height: 0;
-  opacity: 0;
-  pointer-events: none;
-  visibility: hidden;
-  color: var(--loader-primary, var(--spark-primary, #1deaaa));
-}
-
-.spark-loader-stage {
-  position: relative;
-  width: 140px;
-  height: 140px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 20px;
-}
-
-/* 居中沉静热浪呼吸 */
-.flame-heat-aura {
-  position: absolute;
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 50%, var(--loader-glow) 0%, rgba(255, 209, 102, 0.08) 45%, transparent 70%);
-  filter: blur(16px);
-  animation: auraBreath 5.6s ease-in-out infinite alternate;
+  --sheet: var(--paper, var(--spark-bg, Canvas));
+  --dye: var(--spark-primary, currentColor);
+  --tint: color-mix(in oklab, var(--dye) 23%, var(--sheet));
+  --violet: var(--spark-harmonious-a, var(--dye));
+  --mist: var(--spark-harmonious-b, var(--dye));
+  color: color-mix(in oklab, var(--spark-primary, currentColor) 40%, var(--ink, var(--spark-text, CanvasText)));
+  width: 204px;
+  aspect-ratio: 220 / 190;
+  max-width: 100%;
+  flex: none;
   pointer-events: none;
 }
-
-.flame-arc-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-  z-index: 2;
+svg { display: block; width: 100%; height: 100%; }
+.pen { transform-origin: 96px 123px; animation: dip var(--verse) ease-in-out infinite; }
+.bird { transform-origin: 110px 74px; animation: glide var(--verse) ease-in-out infinite; }
+.wing { transform-origin: 102px 96px; animation: fold calc(var(--verse) / 2) ease-in-out infinite; }
+.ship { transform-origin: 111px 107px; animation: tide var(--verse) ease-in-out infinite; }
+.writing { stroke-dasharray: 100; animation: write var(--verse) ease-in-out infinite; }
+.trace { opacity: .63; animation: trail var(--verse) ease-in-out infinite; }
+.flare { animation: glint calc(var(--verse) / 2) ease-in-out infinite; }
+.fleck { animation: drift var(--verse) ease-in-out infinite; }
+.late { animation-delay: -1.3s; }
+@keyframes drift {
+  0%, 100% { transform: translateY(1px); opacity: .15; }
+  44% { opacity: .84; }
+  85% { transform: translateY(-14px); opacity: 0; }
 }
+.ember { animation: kindling var(--verse) ease-in-out infinite; }
 
-.arc-track {
-  fill: none;
-  stroke-linecap: round;
+@keyframes dip {
+  0%, 100% { transform: translate(-8px, 7px) rotate(-4deg); }
+  14% { transform: translate(-4px, -6px) rotate(3deg); }
+  25% { transform: translate(-8px, 3px) rotate(-2deg); }
+  42% { transform: translate(4px, -4px) rotate(4deg); }
+  54% { transform: translate(14px, -9px) rotate(8deg); }
+  73% { transform: translate(7px, -14px) rotate(1deg); }
 }
-
-/* ==========================================================================
-   【戏剧张力起伏节奏弧】(Dramatic Rhythmic Surge Arcs)
-   非匀速律动：平稳蓄能 -> 瞬间加速流转 -> 优雅减速滑行，周期调快至 4.6s / 3.4s
-   ========================================================================== */
-.arc-track-outer {
-  stroke: url(#globalFlameArcGrad);
-  stroke-width: 1.8;
-  stroke-dasharray: 120 180;
-  transform-origin: 90px 90px;
-  animation: outerArcRhythm 4.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  filter: drop-shadow(0 0 5px var(--loader-primary));
+@keyframes glide {
+  0%, 100% { transform: translate(2px, 4px) rotate(-3deg); }
+  45% { transform: translate(-5px, -5px) rotate(3deg); }
+  73% { transform: translate(-1px, 1px) rotate(-1deg); }
 }
-
-.arc-track-inner {
-  stroke: url(#globalFlameInnerArcGrad);
-  stroke-width: 1.2;
-  stroke-dasharray: 55 180;
-  transform-origin: 90px 90px;
-  opacity: 0.65;
-  animation: innerArcRhythm 3.4s cubic-bezier(0.45, 0.05, 0.25, 0.95) infinite;
+@keyframes fold {
+  0%, 100% { transform: scaleY(.99); }
+  54% { transform: rotate(45deg) scaleY(.65) rotate(-45deg); }
 }
-
-.flame-particle-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 3;
-  pointer-events: none;
+@keyframes tide {
+  0%, 100% { transform: translate(-5px, 1px) rotate(-4deg); }
+  28% { transform: translate(0, -4px) rotate(1deg); }
+  55% { transform: translate(6px, 2px) rotate(5deg); }
+  78% { transform: translate(1px, -2px) rotate(-1deg); }
 }
-
-/* 外弧起伏呼吸加速律动 (4.6s 周期) */
-@keyframes outerArcRhythm {
-  0% {
-    transform: rotate(0deg) scale(0.96);
-    stroke-dasharray: 110 190;
-    opacity: 0.8;
-  }
-  35% {
-    /* 蓄能加速流转 */
-    transform: rotate(140deg) scale(1.03);
-    stroke-dasharray: 145 155;
-    opacity: 1;
-  }
-  70% {
-    /* 平滑减速滑行 */
-    transform: rotate(270deg) scale(0.98);
-    stroke-dasharray: 125 175;
-    opacity: 0.85;
-  }
-  100% {
-    transform: rotate(360deg) scale(0.96);
-    stroke-dasharray: 110 190;
-    opacity: 0.8;
-  }
+@keyframes write {
+  0% { stroke-dashoffset: 100; opacity: 1; }
+  54%, 76% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
 }
-
-/* 内弧错相反转律动 (3.4s 周期) */
-@keyframes innerArcRhythm {
-  0% {
-    transform: rotate(360deg) scale(1.02);
-    stroke-dasharray: 50 190;
-  }
-  50% {
-    transform: rotate(160deg) scale(0.95);
-    stroke-dasharray: 75 165;
-  }
-  100% {
-    transform: rotate(0deg) scale(1.02);
-    stroke-dasharray: 50 190;
-  }
+@keyframes trail {
+  0% { stroke-dashoffset: 42; opacity: 0; }
+  30% { opacity: .68; }
+  84%, 100% { stroke-dashoffset: -58; opacity: 0; }
 }
-
-@keyframes auraBreath {
-  0% { transform: scale(0.88); opacity: 0.35; }
-  100% { transform: scale(1.18); opacity: 0.75; }
+@keyframes glint {
+  0%, 100% { opacity: .52; transform: scale(.68); }
+  45% { opacity: 1; transform: scale(1.1); }
+}
+@keyframes kindling {
+  0%, 42%, 100% { opacity: 0; transform: scale(.2); }
+  55% { opacity: 1; transform: translate(-2px, -6px) scale(1); }
+  75% { opacity: .84; transform: translate(-11px, -19px) scale(.7); }
+  94% { opacity: 0; transform: translate(-8px, -32px) scale(.25); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spark-loader-wrapper svg * { animation: none; }
+  .trace { opacity: 0; }
 }
 </style>

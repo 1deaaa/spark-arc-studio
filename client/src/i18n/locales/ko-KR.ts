@@ -1,4 +1,10 @@
 const koKR = {
+  loadingArt: {
+    creating: "집필 중…",
+    cancel: "생성 취소",
+    stats: "{count}자 작성 · 초당 {speed}자",
+    busy: "불러오는 중",
+  },
   workspaceCheck: {
     run: '작업 환경 점검', copy: '개인정보 제외 보고서 복사', auth: '다시 로그인하고 권한을 확인하세요.', offline: '서버 주소와 네트워크를 확인하세요.', unavailable: '작품과 서버 버전을 확인하세요.',
     storage: { ready: '원고 폴더 권한 점검을 통과했습니다.', new: '첫 저장 시 원고 폴더를 만듭니다.', readonly: '작품 읽기 및 쓰기 권한을 확인하세요.', invalid: '백업 후 저장소를 확인하세요.' },

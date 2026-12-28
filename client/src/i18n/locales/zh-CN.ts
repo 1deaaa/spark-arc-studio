@@ -1,4 +1,10 @@
 const zhCN = {
+  loadingArt: {
+    creating: "正在创作中…",
+    cancel: "取消生成",
+    stats: "已撰写 {count} 字 · {speed} 字/秒",
+    busy: "正在加载",
+  },
   workspaceCheck: {
     run: '工作区自检', copy: '复制脱敏报告', auth: '请重新登录后检查工作区权限。', offline: '服务不可达，请核对实例地址与网络。', unavailable: '工作区或诊断接口不可用，请检查项目及服务版本。',
     storage: { ready: '正文目录权限预检通过。', new: '保存首稿时将创建正文目录。', readonly: '请检查作品目录读写权限。', invalid: '正文目录异常，请先备份并检查存储。' },

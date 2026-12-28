@@ -1,4 +1,10 @@
 const jaJP = {
+  loadingArt: {
+    creating: "執筆中…",
+    cancel: "生成を中止",
+    stats: "{count} 字執筆 · 毎秒 {speed} 字",
+    busy: "読み込み中",
+  },
   workspaceCheck: {
     run: '作業環境を確認', copy: '匿名化した結果をコピー', auth: '再ログインして権限を確認してください。', offline: '接続先とネットワークを確認してください。', unavailable: '作品とサーバーのバージョンを確認してください。',
     storage: { ready: '原稿フォルダーの権限確認に成功しました。', new: '初回保存時に原稿フォルダーを作成します。', readonly: '作品の読み書き権限を確認してください。', invalid: 'バックアップして保存先を確認してください。' },

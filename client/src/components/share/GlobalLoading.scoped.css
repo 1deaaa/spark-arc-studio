@@ -1,38 +1,7 @@
-/* ==========================================================================
-   GlobalLoading 「灵感星河」主题样式
-   
-   视觉叙事层级：
-   1. 背景层 — 漂浮微光粒子（灵感碎屑在虚空中升腾）
-   2. 脉冲层 — 涟漪从核心扩散（灵感之心的心跳节律）
-   3. 轨道层 — 双弧星河轨道（灵感流动的路径）
-   4. 卫星层 — 3颗思绪流星沿轨道穿行（创意碎片在汇聚）
-   5. 汇聚层 — 4个方位节点脉冲（能量向核心涌入）
-   6. 核心层 — 四角星呼吸律动（灵感之心正在酝酿创作）
-   
-   配色策略：统一基于主题色体系，用已有变体做层次
-   ========================================================================== */
-
-/* ===== 遮罩层自身颜色变量 ===== */
 .loading-overlay {
-  /* 背景遮罩 */
-  --loader-bg: color-mix(in srgb, var(--spark-bg), transparent 8%);
-  /* 文字色 */
+  --loader-bg: color-mix(in srgb, var(--spark-bg), transparent 6%);
   --loader-text: var(--spark-text);
-  /* 背景粒子色 */
-  --loader-particle: var(--spark-primary-glow);
-}
-
-/* 亮色模式适配 */
-:root[data-theme="light"] .loading-overlay,
-.light .loading-overlay,
-body.light-mode .loading-overlay {
-  --loader-bg: color-mix(in srgb, var(--spark-bg), transparent 5%);
-  --loader-particle: color-mix(in srgb, var(--spark-primary), transparent 60%);
-}
-
-
-/* ===== 遮罩容器 ===== */
-.loading-overlay {
+  --loader-primary: var(--spark-primary);
   position: absolute;
   inset: 0;
   width: 100%;
@@ -46,7 +15,8 @@ body.light-mode .loading-overlay {
   align-items: center;
   border-radius: inherit;
   overflow: hidden;
-  touch-action: none;
+  container-type: size;
+  touch-action: pan-y;
   user-select: none;
 }
 
@@ -60,10 +30,14 @@ body.light-mode .loading-overlay {
   backdrop-filter: blur(8px);
 }
 
-.loading-overlay--card .spark-loader {
-  width: 86px;
-  height: 86px;
-  margin-bottom: 16px;
+.loading-content .loading-art {
+  width: min(204px, 52cqh);
+  margin-bottom: 8px;
+}
+
+.loading-overlay--card .loading-art {
+  width: min(100px, 42cqh);
+  margin-bottom: 4px;
 }
 
 .loading-overlay--card .loading-text {
@@ -75,43 +49,6 @@ body.light-mode .loading-overlay {
 }
 
 
-/* ===== 第1层：背景漂浮粒子 ===== */
-.particle-field {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.floating-particle {
-  position: absolute;
-  background: radial-gradient(circle, var(--loader-particle) 0%, transparent 70%);
-  border-radius: 50%;
-  opacity: 0;
-  animation: particle-rise linear infinite;
-}
-
-@keyframes particle-rise {
-  0% {
-    transform: translateY(0) translateX(0) scale(1);
-    opacity: 0;
-  }
-
-  12% {
-    opacity: var(--particle-opacity, 0.12);
-  }
-
-  88% {
-    opacity: var(--particle-opacity, 0.12);
-  }
-
-  100% {
-    transform: translateY(-80px) translateX(10px) scale(0.4);
-    opacity: 0;
-  }
-}
-
-
 /* ===== 内容区域 ===== */
 .loading-content {
   display: flex;
@@ -120,60 +57,84 @@ body.light-mode .loading-overlay {
   color: var(--loader-text);
   position: relative;
   z-index: 1;
+  max-width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: 6px 12px;
+  text-align: center;
   pointer-events: auto;
 }
 
 /* ===== 文字与信息 ===== */
 .loading-text {
-  font-size: 0.95rem;
-  font-weight: 500;
-  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  line-height: 1.6;
+  font-size: 1.06rem;
+  letter-spacing: .06em;
   font-family: var(--spark-font);
   margin-bottom: 8px;
   color: var(--loader-text);
-  animation: text-breathe 4s ease-in-out infinite;
 }
 
-/* 文字柔和呼吸 */
-@keyframes text-breathe {
-  0%, 100% {
-    opacity: 0.7;
-  }
-  50% {
-    opacity: 1;
-  }
+.loading-text::before,
+.loading-text::after {
+  content: "";
+  flex: 0 1 32px;
+  width: 32px;
+  height: 8px;
+  background: linear-gradient(90deg, transparent, var(--loader-primary));
+  clip-path: polygon(0 61%, 78% 38%, 86% 0, 91% 36%, 100% 49%, 91% 58%, 86% 100%, 78% 58%);
 }
+.loading-text::after { transform: scaleX(-1); }
 
 .progress-info {
-  font-size: 0.82rem;
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
   color: var(--loader-text);
-  opacity: 0.55;
-  margin-bottom: 14px;
+  opacity: 0.78;
+  margin-bottom: 5px;
   font-family: var(--spark-font);
+}
+
+@container (height < 245px) and (width >= 300px) {
+  .loading-content {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-items: center;
+    column-gap: 12px;
+  }
+  .loading-content:has(> :only-child) { grid-template-columns: auto; }
+  .loading-content .loading-art { grid-row: 1 / span 4; margin: 0; width: min(105px, 65cqh); }
+  .loading-content > :not(.loading-art) { grid-column: 2; margin-block: 3px; }
 }
 
 /* ===== 取消按钮 ===== */
 .cancel-btn {
   margin-top: 14px;
   opacity: 1;
-  transition: all 0.3s ease;
-  background: color-mix(in srgb, var(--loader-primary), transparent 88%);
-  border: 1px solid color-mix(in srgb, var(--loader-primary), transparent 50%);
+  transition: border-color .2s ease, color .2s ease;
+  background: radial-gradient(ellipse at 80% 110%, color-mix(in oklab, var(--loader-primary) 15%, transparent), transparent 76%);
+  border: 1px solid color-mix(in oklab, var(--loader-primary) 32%, transparent);
+  font-family: var(--spark-font);
   color: var(--loader-text);
   padding: 8px 20px;
   height: auto;
 }
 
 .cancel-btn:hover {
-  background: color-mix(in srgb, var(--loader-primary), transparent 70%);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 16px var(--loader-glow);
+  border-color: var(--loader-primary);
+  color: var(--action-ink);
 }
 
 /* ===== 淡入淡出 ===== */
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.5s ease;
+  transition: opacity .18s ease;
 }
 
 .fade-enter-from,
@@ -181,3 +142,7 @@ body.light-mode .loading-overlay {
   opacity: 0;
 }
 
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-enter-active, .fade-leave-active, .cancel-btn { transition: none; }
+}
