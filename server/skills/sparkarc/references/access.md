@@ -37,6 +37,8 @@
 
 人物设定沿用改稿授权。用 story context 的 cast 核对角色编号，遇到同名需确认具体人物。用 character:数字编号（例如 character:7）作 inspect 和 propose 的 path，只提议设定正文的单行替换，不能改名或改关系。每批只处理一份角色提案。角色库变动后重新核对，不猜测旧编号指向谁。
 
+核对立绘和镜头时，按清单 ID 调用 work images 或 list_image_references。核对 kind、visibility、choices 和 skipped。沿用背景或插图与按句选择的默认立绘含义不同。分支汇合后画面可能随路线变化，复测时保留各自选择。不能把绑定记录当成已下载图片或已发布的画面。
+
 核对人物改动的影响时，在作者允许的阅读范围内分别查原设定的关键短语、新设定与姓名。允许查完整作品时用 work search 的 all 范围。按章节列出原句、说话人或时间线索，区分同名、回忆和不同路线。文字相同不等于矛盾。仅提交人物提案不会修改正文，勿把全文命中当作批量替换授权。
 
 作者按项目和入口临时授权。先核对当前入口可用命令，权限不足时停止改稿，不切换入口绕过限制。使用 CLI 时，使用 change inspect 获取正文与 revision，按 change.propose 的 schema 组织 edits，先用 change propose --dry-run 预览。确认符合用户意图后再提交待审提案。保留 request_id，用 change status 查询采纳结果。使用 MCP 时，传 project_name 和 path 获取基线。提交参数含 project_name 和 request，request 内放 request_id、dry_run 和 input 对象。input 含 path、base（刚读到的 revision）、edits（每项有 search 和 replacement）。先将 dry_run 设为 true，确认预览后再设为 false。超时用 project_name 与 request_id 查询。只有 committed 才报告已写入，核对 selected 中从零开始的条目。冲突后重新比较，禁止强制覆盖。

@@ -182,7 +182,7 @@ def preview_scene_links(project_name: str, path: str, offset: int = 0, limit: in
 
 @mcp.tool(name=IMAGES.mcp_name)
 def list_image_references(project_name: str, asset: str, cursor: str = "0:0", limit: int = 30) -> str:
-    """按素材清单 ID 查找已保存 ARC 的指定用图和默认立绘。检查 skipped 并按 next_cursor 继续。"""
+    """查已保存 ARC 的指定画面、默认立绘和沿用画面，按分支核对遮挡。检查 skipped 并按 next_cursor 继续。"""
     return _work_query(IMAGES, project_name, asset=asset, cursor=cursor, limit=limit)
 
 

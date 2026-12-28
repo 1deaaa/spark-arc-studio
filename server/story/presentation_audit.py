@@ -1,4 +1,4 @@
-"""按网页演出的实际取值核对显式素材引用，不按标题猜测身份。"""
+"""按网页演出的实际取值核对素材引用，不按标题猜测身份。"""
 from collections import defaultdict
 import re
 from pathlib import Path
@@ -82,7 +82,10 @@ class ImageReferenceInput(BaseModel, extra="forbid"):
 
 
 class ImageReference(BaseModel):
-    kind: Literal["explicit", "automatic"]
+    kind: Literal["explicit", "automatic", "inherited"]
+    visibility: Literal["shown", "covered", "conditional", "off_path", "unavailable"]
+    speaker: str
+    choices: list[str]
     path: str
     display_path: str
     revision: str
@@ -134,22 +137,93 @@ def _default_owner(assets, key):
     return owner
 
 
-def _automatic_lines(nodes, owner):
-    for node in nodes:
-        show = node.get("show") or node.get("presentation") or {}
-        if ("sprite" not in show and _character_key(node.get("chr")) == owner
-                and node.get("speaker") not in {"旁白", "-1"}):
-            yield node
-        for option in node.get("opt", []):
-            yield from _automatic_lines(option["dia"], owner)
+def _cue_text(value):
+    if isinstance(value, list):
+        value = value[0] if value else None
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _frame_references(scene, track, key, owner, index, web_index):
+    """只跟踪所查背景是否在场及插图遮挡情况，汇合处最多六种组合，不枚举路线。"""
+    from story.arc_parser import format_speaker_marker
+
+    result = []
+
+    def matches(cue):
+        if not cue or _is_directive(track, cue):
+            return False
+        found = index.get(cue, [])
+        if len(found) > 1 and any(candidate == key for candidate, _ in found):
+            raise ValueError("素材引用不唯一")
+        return bool(found and found[0][0] == key)
+
+    def web_key(cue, kind):
+        found = web_index.get(cue, [])
+        if len(found) == 1 and found[0][1].get("type") == kind:
+            return found[0][0]
+        return None
+
+    def visit(nodes, states, choices):
+        for node in nodes:
+            show = node.get("show") or node.get("presentation") or {}
+            bg = _cue_text(show.get("bg"))
+            if bg:
+                active = track == "bg" and matches(bg) and web_key(bg, "background") == key
+                states = {(active, None) for _ in states}
+            if "illustration" in show:
+                cue = _cue_text(show["illustration"])
+                art = None if _is_directive("illustration", cue) else web_key(cue, "scene_illustration")
+                layer = ("target" if art == key else "other") if art else None
+                states = {(background, layer) for background, _ in states}
+
+            direct = matches(_cue_text(show.get(track)))
+            automatic = (owner is not None and "sprite" not in show and _character_key(node.get("chr")) == owner
+                         and node.get("speaker") not in {"旁白", "-1"})
+            if track == "sprite":
+                # 网页播放器逐句解析立绘。主动隐藏、旁白或另一位角色不会沿用上一句立绘。
+                present = automatic or (direct and web_key(_cue_text(show.get(track)), "character_sprite") == key)
+                uses = {(present, present and layer is None) for _, layer in states}
+            elif track == "bg":
+                uses = {(active, active and layer is None) for active, layer in states}
+            else:
+                uses = {(layer == "target", layer == "target") for _, layer in states}
+
+            if direct or automatic or any(active for active, _ in uses):
+                line = node.get("show_lines", {}).get(track) if direct else node.get("source_line")
+                if not line:
+                    raise ValueError("缺少原稿行号")
+                if not uses:
+                    visibility = "off_path"
+                elif len(uses) > 1:
+                    visibility = "conditional"
+                elif (True, True) in uses:
+                    visibility = "shown"
+                elif (True, False) in uses:
+                    visibility = "covered"
+                else:
+                    visibility = "unavailable"
+                kind = "explicit" if direct else "automatic" if automatic else "inherited"
+                result.append((line, dict(kind=kind, visibility=visibility, choices=list(choices),
+                                          speaker=format_speaker_marker(node.get("chr"), node.get("speaker") or "")[1:-1],
+                                          scene=scene["scene"], quote=(node.get("txt") or "")[:120])))
+            if node.get("opt"):
+                merged = set()
+                for option in node["opt"]:
+                    merged.update(visit(option["dia"], states, (*choices, option["optn"])))
+                states = merged
+            elif node.get("next"):
+                states = set()
+        return states
+
+    visit(scene["dia"], {(False, None)}, ())
+    return result
 
 
 def image_references(user_id: str, project: str, *, asset: str, cursor: str, limit: int) -> ImageReferencePage:
-    """区分作者指定的素材与网页播放器为每句对白选取的默认立绘。"""
+    """按场景推演网页画面。仅核对清单绑定，不判断素材能否下载或场景能否从入口抵达。"""
     from core.character_store import existing_character_records
     from story.presentation_manifest import web_manifest
     from story.arc_compatibility import inspect_arc
-    from story.arc_parser import iter_arc_objects
     from story.arc_references import scan_arc_references
 
     manifest = load_manifest_from_root(get_project_path(user_id, project), strict=True)
@@ -162,30 +236,21 @@ def image_references(user_id: str, project: str, *, asset: str, cursor: str, lim
     tracks = {name for name, spec in bindings.items() if spec["type"] == record.get("type")}
     if not tracks:
         raise ValueError("不支持的演出素材类型")
-    owner = _default_owner(web_manifest(manifest)["assets"], key) if "sprite" in tracks else None
+    track, = tracks
+    web_assets = web_manifest(manifest)["assets"]
+    web_index = _asset_index(web_assets)
+    owner = _default_owner(web_assets, key) if track == "sprite" else None
     characters = {int(cid): value["name"] for cid, value in existing_character_records(user_id, project).items()} if owner else None
 
     def collect(content):
         parsed = inspect_arc(content, track_lines=True, chr_map=characters)
         if parsed.issue:
             return None
-        rows = []
-        for scene in parsed.scenes:
-            if owner:
-                for node in _automatic_lines(scene["dia"], owner):
-                    if not node.get("source_line"):
-                        return None
-                    rows.append((node["source_line"], dict(kind="automatic", scene=scene["scene"], quote=node["txt"][:120])))
-            for obj in iter_arc_objects([scene]):
-                if obj.kind != "show" or obj.name not in tracks or not obj.cue or _is_directive(obj.name, obj.cue):
-                    continue
-                matches = index.get(obj.cue, [])
-                if len(matches) > 1 and any(candidate == key for candidate, _ in matches):
-                    return None
-                if matches and matches[0][0] == key:
-                    if not obj.line:
-                        return None
-                    rows.append((obj.line, dict(kind="explicit", scene=scene["scene"], quote=(obj.dialogue or "")[:120])))
+        try:
+            rows = [row for scene in parsed.scenes
+                    for row in _frame_references(scene, track, key, owner, index, web_index)]
+        except (ValueError, RecursionError):
+            return None
         return sorted(rows, key=lambda row: row[0])
 
     return scan_arc_references(user_id, project, cursor, limit, ImageReferencePage(), ImageReference, collect)

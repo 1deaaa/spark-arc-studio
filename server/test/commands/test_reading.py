@@ -1240,6 +1240,97 @@ def test_default_sprite_uses_visible_dialogue_and_character_identity(api):
     assert uses(other) == [("explicit", 9, "笑")]
 
 
+def test_image_layers_keep_branches_distinct_and_reset_on_scene_entry(api):
+    from pathlib import Path
+    from core.character_store import upsert_character
+    from core.utils import get_project_path
+    from story.presentation_audit import image_references
+    from story.presentation_manifest import upload_character_sprite_asset, upload_presentation_asset
+
+    upsert_character("7", "demo", 0, name="青", content="不公开")
+    args = dict(user_id="7", project_name="demo", data=b"image", content_type="image/png")
+    actor = upload_character_sprite_asset(**args, character_id="00", expression="default")["id"]
+    bg = upload_presentation_asset(**args, asset_type="background")["id"]
+    art = upload_presentation_asset(**args, asset_type="scene_illustration")["id"]
+    path = Path(get_project_path("7", "demo")) / "stories" / "渡口.arc"
+    path.write_text(f"""# 渡口
+[旁白]
+决定
+@show bg:{bg}
+<choice>
+<opt text="留">
+[青]
+信
+@show illustration:{art}
+[青]
+信背面
+</opt>
+<opt text="走">
+[青]
+船
+</opt>
+</choice>
+[青]
+汇合
+[青]
+清场
+@show illustration:clear
+[旁白]
+再选
+<choice>
+<opt text="回家">
+[青]
+离场
+@show illustration:{art}
+@next 家
+</opt>
+<opt text="等">
+[青]
+等待
+</opt>
+</choice>
+[青]
+仍在渡口
+[旁白]
+换景
+@show bg:#223344
+[青]
+天亮
+# 家
+[青]
+到家""", encoding="utf8")
+
+    def rows(asset):
+        cursor = "0:0"
+        result = {}
+        while cursor:
+            page = image_references("7", "demo", asset=asset, cursor=cursor, limit=2)
+            assert not page.skipped and page.next_cursor != cursor
+            for row in page.items:
+                assert row.quote not in result
+                result[row.quote] = row
+            cursor = page.next_cursor
+        return result
+
+    sprites = rows(actor)
+    assert sprites["信背面"].choices == ["留"] and sprites["信背面"].visibility == "covered"
+    assert sprites["船"].visibility == "shown" and sprites["船"].speaker == "青"
+    assert sprites["汇合"].visibility == "conditional"
+    assert sprites["清场"].visibility == sprites["仍在渡口"].visibility == sprites["到家"].visibility == "shown"
+    assert "再选" not in sprites
+    illustrations = rows(art)
+    assert illustrations["信"].kind == "explicit"
+    assert illustrations["信背面"].kind == "inherited"
+    assert illustrations["汇合"].visibility == "conditional"
+    assert set(illustrations) == {"信", "信背面", "汇合", "离场"}
+    backgrounds = rows(bg)
+    assert backgrounds["决定"].kind == "explicit"
+    assert backgrounds["信背面"].visibility == "covered"
+    assert backgrounds["汇合"].visibility == "conditional"
+    assert backgrounds["清场"].visibility == "shown"
+    assert "换景" not in backgrounds and "天亮" not in backgrounds and "到家" not in backgrounds
+
+
 def test_asset_identity_in_object_preview(api):
     from pathlib import Path
     from core.utils import get_project_path

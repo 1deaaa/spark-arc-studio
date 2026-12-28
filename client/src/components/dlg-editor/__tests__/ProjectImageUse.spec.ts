@@ -29,6 +29,28 @@ it('展开才核对剧本，翻页保留已查台词和无法核对的稿件',as
   view.unmount();
 });
 
+it('显示分支来源和遮挡，按需只看需要核对的镜头', async () => {
+  vi.mocked(fetchWithAuth).mockResolvedValueOnce(Response.json({items:[
+    {path:'夜.arc',line:3,scene:'渡口',quote:'信背面',kind:'inherited',choices:['留'],speaker:'青',visibility:'covered'},
+    {path:'夜.arc',line:7,scene:'渡口',quote:'等船',kind:'explicit',choices:['走'],visibility:'shown'},
+    {path:'夜.arc',line:9,scene:'渡口',quote:'相遇',kind:'automatic',choices:[],visibility:'conditional'},
+  ],skipped:[],next_cursor:null}));
+  const view=mount(ScriptImageReferences,{props:{project:'书',asset:'rain'}});
+  const details=view.get('details');
+  details.element.open=true;
+  await details.trigger('toggle');
+  await flushPromises();
+  expect(view.text()).toContain('imageUse.inherited');
+  expect(view.text()).toContain('等船');
+  await view.get('button').trigger('click');
+  expect(view.text()).not.toContain('等船');
+  expect(view.text()).toContain('› 留');
+  expect(view.text()).toContain('青');
+  expect(view.text()).toContain('imageUse.covered');
+  expect(view.text()).toContain('imageUse.conditional');
+  view.unmount();
+});
+
 async function inspect(view:ReturnType<typeof mount>) {
   expect(document.querySelector('dialog')).toBeNull();
   const proto=window.HTMLDialogElement.prototype;

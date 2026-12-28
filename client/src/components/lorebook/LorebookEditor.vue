@@ -236,6 +236,7 @@ import { useRoute } from 'vue-router';
 import { UiCard, UiInput, UiButton, UiIcon, UiSpace, UiPopconfirm, UiModal, UiSelect, UiText, UiTag, UiTooltip } from '@/components/controls';
 import { ImagePlus, Plus, Scissors, Sparkles, SquarePen, Trash, Upload } from '@lucide/vue';
 import StudioSeamlessTextarea from '../editors/StudioSeamlessTextarea.vue';
+import { normalizeCharacterKey } from '@/utils/playerPresentation';
 import ProjectImageUse from '../dlg-editor/ProjectImageUse.vue';
 import { ProfileChanged, type ProfileBase } from '@/services/storyService';
 import ProfileConflict from './ProfileConflict.vue';
@@ -331,11 +332,11 @@ const activeCharacterSpriteAssets = computed(() => {
   const characterKeys = new Set(
     [activeSpriteCharacter.value?.name, activeSpriteCharacter.value?.id]
       .filter(value => value !== undefined && value !== null && String(value).trim())
-      .map(value => String(value).trim()),
+      .map(normalizeCharacterKey),
   );
   if (characterKeys.size === 0) return [];
   return Object.values(manifestAssets.value)
-    .filter(asset => asset.type === 'character_sprite' && characterKeys.has(String(asset.characterId || '').trim()))
+    .filter(asset => asset.type === 'character_sprite' && characterKeys.has(normalizeCharacterKey(asset.characterId)))
     .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 });
 

@@ -38,7 +38,7 @@ function normalizeText(value: unknown): string {
   return String(value ?? '').trim();
 }
 
-function normalizeCharacterKey(value: unknown): string {
+export function normalizeCharacterKey(value: unknown): string {
   const text = normalizeText(value);
   if (/^-?\d+$/.test(text)) return String(Number(text));
   return text;
