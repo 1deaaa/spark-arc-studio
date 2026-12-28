@@ -31,6 +31,29 @@ def test_script_snapshot_revision_tracks_nested_choices():
     engine.dispose()
 
 
+def test_public_story_keeps_choice_positions_without_editor_fields():
+    engine = create_engine("sqlite://")
+    for model in (Story, Registry, BindChr):
+        model.__table__.create(engine)
+    with Session(engine) as session:
+        session.add(Story(chapter=1, scene_name="码头", guide="秘密", dlg_json=[
+            {"thought": "秘密", "opt": [{"optn": "离开", "dia": [
+                {"txt": "走吧", "thought": "秘密", "presentation": {"sprite": "s1", "img": "秘密"},
+                 "act": {"shake": "light", "private": "秘密"}}
+            ]}]}
+        ]))
+        session.add(Registry(name="伏笔", value="秘密"))
+        session.commit()
+        public = playtest_snapshot(session, source="share:1", owner=False)
+        author = playtest_snapshot(session, source="share:1", owner=True)
+        assert "秘密" not in str(public) and "秘密" in str(author)
+        assert public["playtest"]["snapshot"] == author["playtest"]["snapshot"]
+        assert public["stories"][0]["dlg"][0]["opt"][0]["dia"] == [
+            {"txt": "走吧", "presentation": {"sprite": "s1"}, "act": {"shake": "light"}}
+        ]
+    engine.dispose()
+
+
 def test_feedback_metadata_follows_snapshot_access(tmp_path, monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import MagicMock

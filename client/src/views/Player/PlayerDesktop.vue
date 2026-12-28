@@ -1,12 +1,16 @@
 <template>
-  <div class="player-container" :class="{ 'loading': loading }" :style="playerPresentationStyle">
+  <NovelPlayerReader v-if="novel && !loading && !error" :initial-data="novel" />
+  <div v-else class="player-container" :class="{ loading, still, contrast: options.contrast }" :style="playerPresentationStyle">
     
     <!-- 0. 常驻免责标签（仅简体中文可见） -->
     <ZhOnlyTag type="disclaimer" class="persistent-disclaimer"><template v-if="disclaimerParts">{{ disclaimerParts.before }}<a :href="SPARKARC_GITHUB_URL" target="_blank" rel="noopener" class="disclaimer-brand-link">SparkArc</a>{{ disclaimerParts.after }}</template><template v-else>{{ t('views.player.desktop.zhDisclaimer') }}</template></ZhOnlyTag>
 
     <!-- 1. 背景层：氛围动画 -->
-    <PlayerAmbient />
-    <transition name="fade-slow">
+    <PlayerAmbient v-if="!still && !loading && !error" />
+    <div v-else-if="!activeStageImageUrl && !stageBackgroundColor" class="quiet-sky" aria-hidden="true"></div>
+    <ReadingOptions v-if="!loading && !error && !gameEnded" v-model="options"
+      :reduced="reduced" :sample="displayedText.slice(0, 48)" />
+    <transition name="fade-slow" :css="!still">
       <div v-if="activeStageImageUrl" class="presentation-bg-layer" :class="{ 'is-illustration': !!activeIllustrationUrl }" aria-hidden="true">
         <div class="presentation-bg-blur" :style="presentationBackgroundImageStyle"></div>
         <div class="presentation-bg-image" :style="presentationBackgroundImageStyle"></div>
@@ -39,21 +43,9 @@
       </div>
     </transition>
 
-    <transition name="fade-slow">
-      <div v-if="!loading && !error && contentFormat === 'novel'" class="screen novel-screen">
-        <div class="novel-shell">
-          <div class="novel-header">
-            <h1>{{ titleText }}</h1>
-            <p>{{ t('views.player.desktop.publicNovelPreview') }}</p>
-          </div>
-          <div class="novel-body">{{ novelContent }}</div>
-        </div>
-      </div>
-    </transition>
-
     <!-- 4. 游戏主舞台 -->
-    <transition name="fade-slow">
-      <div v-if="!loading && !error && contentFormat !== 'novel' && !gameEnded" ref="stageRef" class="game-stage" @click="handleStageClick">
+    <transition name="fade-slow" :css="!still">
+      <div v-if="!loading && !error && !gameEnded" ref="stageRef" class="game-stage" tabindex="0" :aria-label="t('playerReading.keys')" @click="handleStageClick">
 
         <!-- 场景翻页按钮（左上角） -->
         <div class="scene-book-nav" @click.stop>
@@ -67,7 +59,8 @@
         </div>
 
         <PlaytestCard v-if="playtest && currentDialogue && !showTitle && !isTyping" :key="playtest.snapshot"
-          :snapshot="playtest" :stories="storyData" :point="feedbackPoint" @jump="jumpToFeedback" />
+          :snapshot="playtest" :stories="storyData" :point="feedbackPoint" :capture="trail.capture" :recording="recording"
+          @record="setRecording" @jump="jumpToFeedback" />
 
         <!-- 角色层 (预留) -->
         <div class="layer characters">
@@ -79,7 +72,7 @@
         </div>
 
         <!-- 章节标题 -->
-        <transition name="fade-slide-up">
+        <transition name="fade-slide-up" :css="!still">
             <div v-if="showTitle" class="chapter-title-overlay">
                 <div class="title-content">
                   <span class="chapter-label">{{ t('views.player.desktop.chapterLabel', { chapter: currentScene?.chapter || '1' }) }}</span>
@@ -93,57 +86,59 @@
         <!-- UI 层 -->
         <div class="layer ui">
           
-          <!-- 对话框 -->
-          <transition name="slide-up">
-            <div class="dialogue-container" v-show="currentDialogue && !showTitle">
-              <div class="dialogue-box">
-                <!-- 名字标签 -->
-                <div class="name-tag-wrapper" v-if="currentSpeakerName">
-                  <div class="name-tag">
-                    {{ currentSpeakerName }}
+          <div class="reading-flow" :class="{ deciding: waitingForChoice }" :inert="showTitle || showThought">
+            <!-- 对话框 -->
+            <transition name="slide-up">
+              <div class="dialogue-container" v-show="currentDialogue && !showTitle">
+                <div class="dialogue-box">
+                  <!-- 名字标签 -->
+                  <div class="name-tag-wrapper" v-if="currentSpeakerName">
+                    <div class="name-tag">
+                      {{ currentSpeakerName }}
+                    </div>
+                  </div>
+
+                  <!-- 文本内容 -->
+                  <div ref="textBox" class="text-content" tabindex="0">
+                    {{ displayedText }}<span class="cursor" v-if="isTyping"></span>
+                  </div>
+
+                  <span class="sr-only" aria-live="polite" aria-atomic="true">{{ !isTyping && !showTitle ? displayedText : '' }}</span>
+                  <button v-if="playtest?.owner && currentDialogue?.thought" :aria-label="t('views.player.desktop.thoughtProcess')" class="thought-toggle" @click.stop="showThought = !showThought">
+                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none">
+                      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+                    </svg>
+                  </button>
+
+                  <!-- 继续指示器 -->
+                  <div class="next-indicator" v-if="!isTyping && !waitingForChoice">
+                    <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
                   </div>
                 </div>
-                
-                <!-- 文本内容 -->
-                <div class="text-content">
-                  {{ displayedText }}<span class="cursor" v-if="isTyping"></span>
-                </div>
+              </div>
+            </transition>
 
-                <!-- 思维链按钮 -->
-                <div v-if="currentDialogue?.thought" class="thought-toggle" @click.stop="showThought = !showThought">
-                  <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none">
-                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
-                  </svg>
-                </div>
-
-                <!-- 继续指示器 -->
-                <div class="next-indicator" v-if="!isTyping && !waitingForChoice">
-                  <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none">
-                    <polyline points="6 9 12 15 18 9"></polyline>
-                  </svg>
+            <!-- 选项层 -->
+            <transition name="fade">
+              <div class="choices-overlay" v-if="waitingForChoice" v-show="!showTitle">
+                <div class="choices-container">
+                  <button
+                    v-for="(opt, idx) in currentChoices"
+                    :key="idx"
+                    class="choice-btn"
+                    @click.stop="handleChoice(opt, idx)"
+                  >
+                    <span class="choice-no" aria-hidden="true"></span>
+                    <span class="choice-text">{{ opt.optn }}</span>
+                  </button>
                 </div>
               </div>
-            </div>
-          </transition>
+            </transition>
 
-          <!-- 选项层 -->
-          <transition name="fade">
-            <div class="choices-overlay" v-if="waitingForChoice">
-              <div class="choices-container">
-                <div 
-                  v-for="(opt, idx) in currentChoices" 
-                  :key="idx" 
-                  class="choice-btn"
-                  @click.stop="handleChoice(opt, idx)"
-                >
-                  <span class="choice-text">{{ opt.optn }}</span>
-                  <div class="choice-bg"></div>
-                </div>
-              </div>
-            </div>
-          </transition>
-
-          <!-- 思维链弹窗 -->
+          </div>
+          <!-- 仅作者查看旧快照中的构思 -->
           <transition name="fade">
             <div class="thought-overlay" v-if="showThought" @click.stop="showThought = false">
               <div class="thought-panel" @click.stop>
@@ -163,7 +158,7 @@
     </transition>
 
     <!-- 5. 结束界面 -->
-    <transition name="fade-slow">
+    <transition name="fade-slow" :css="!still">
       <div v-if="gameEnded" class="screen end-screen">
         <div class="end-content">
           <div class="end-icon">
@@ -182,20 +177,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { fetchWithAuth } from '@/services/apiClient';
 import type { PresentationAsset, PresentationManifest, PresentationPayload } from '@/services/presentationService';
 import PlaytestCard from './PlaytestCard.vue';
-import type { PlaytestPoint, PlaytestSnapshot } from '@/services/playtestCard';
+import { createTrail, type PlaytestPoint, type PlaytestSnapshot } from '@/services/playtestCard';
 import PlayerAmbient from './PlayerAmbient.vue';
 import ZhOnlyTag from '@/components/player/shared/ZhOnlyTag.vue';
 import BookNavButton from '@/components/player/shared/BookNavButton.vue';
 import type { NavItem } from '@/components/player/shared/SceneNavPanel.vue';
 import { addVisitedIndex, filterItemsByVisited, normalizeVisitedIndexes } from '@/utils/playerProgress';
 import { indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
-import { ensureAppFontReadyForText, warmupAppFontInBackground } from '@/utils/fontWarmup';
+import ReadingOptions from './ReadingOptions.vue';
+import { useReadingOptions } from '@/composables/useReadingOptions';
 import { SPARKARC_GITHUB_URL } from '@/config';
 
 import { resolveSceneTarget } from '@/services/arcReplay';
@@ -295,9 +291,8 @@ const activeSprite = ref<{
   name: string;
   position: string;
 } | null>(null);
-const contentFormat = ref('script');
-const novelContent = ref('');
-const titleText = ref(t('views.player.desktop.publicContent'));
+const NovelPlayerReader = defineAsyncComponent(() => import('./NovelPlayerReader.vue'));
+const novel = ref<PlayerDataResponse>();
 const showFullDirectory = ref(true);
 
 // Game State
@@ -337,7 +332,10 @@ const sceneNavCurrentId = computed(() => `scene-${currentSceneIndex.value}`);
 
 function handleSceneNavSelect(item: NavItem) {
   const idx = Number(String(item.id).replace('scene-', ''));
-  if (Number.isSafeInteger(idx) && idx >= 0 && idx < storyData.value.length) enterScene(idx);
+  if (Number.isSafeInteger(idx) && idx >= 0 && idx < storyData.value.length) {
+    setRecording(false);
+    enterScene(idx);
+  }
 }
 
 const currentDialogue = computed(() => {
@@ -372,10 +370,18 @@ const currentChoices = computed(() => {
 const currentCharacter = computed(() => activeIllustrationUrl.value ? null : activeSprite.value);
 const activeStageImageUrl = computed(() => activeIllustrationUrl.value || activeBackgroundUrl.value);
 
-const playerPresentationStyle = computed<Record<string, string>>(() => {
-  if (!stageBackgroundColor.value) return {} as Record<string, string>;
-  return { '--presentation-bg-color': stageBackgroundColor.value };
+const { options, still, instant, reduced } = useReadingOptions();
+const textBox = ref<HTMLElement>();
+const playerPresentationStyle = computed(() => ({
+  '--presentation-bg-color': stageBackgroundColor.value || undefined,
+  '--read-scale': options.scale / 100,
+}));
+watch(instant, enabled => {
+  if (enabled && isTyping.value) skipTyping();
 });
+watch(currentDialogue, () => {
+  if (textBox.value) textBox.value.scrollTop = 0;
+}, { flush: 'post' });
 
 const presentationBackgroundImageStyle = computed<Record<string, string>>(() => {
   if (!activeStageImageUrl.value) return {} as Record<string, string>;
@@ -529,29 +535,6 @@ function clearTitleTimer() {
   }
 }
 
-function collectSceneText(scene: StoryScene | null): string {
-  if (!scene) return '';
-  const parts: string[] = [];
-  if (scene.scene_name) parts.push(scene.scene_name);
-  for (const d of scene.dlg || []) {
-    if (d.txt) parts.push(d.txt);
-    if (d.thought) parts.push(d.thought);
-    for (const o of d.opt || []) {
-      if (o.optn) parts.push(o.optn);
-    }
-  }
-  return parts.join('');
-}
-
-// 场景预热已注释：LXGW WenKai Lite CDN 加载 + font-display:swap 已保证非阻塞
-// function warmupSceneFonts(sceneIndex: number) {
-//   const scene = storyData.value[sceneIndex];
-//   if (!scene) return;
-//   const text = collectSceneText(scene);
-//   if (!text) return;
-//   warmupAppFontInBackground(text, { maxChars: 500, timeoutMs: 5000 });
-// }
-
 function showSceneTitle() {
   clearTitleTimer();
   showTitle.value = true;
@@ -577,23 +560,13 @@ function invalidateTypingJob() {
   isTyping.value = false;
 }
 
-async function presentNodeText(text: string) {
+function presentNodeText(text: string) {
   invalidateTypingJob();
-  const jobId = typingJobId.value;
-  displayedText.value = '';
-  if (!text) {
+  if (!text || instant.value || waitingForChoice.value) {
+    displayedText.value = text;
     return;
   }
-  isTyping.value = true;
-  // 字体预热已注释：CDN font-display:swap 保证非阻塞，不再 await
-  // await ensureAppFontReadyForText(`${currentSpeakerName.value}${text}`, {
-  //   timeoutMs: 150,
-  //   maxChars: 140,
-  // });
-  if (jobId !== typingJobId.value) {
-    return;
-  }
-  typeText(text, jobId);
+  typeText(text, typingJobId.value);
 }
 
 function readScriptProgressFromStorage(): ScriptProgressState | null {
@@ -691,6 +664,12 @@ function syncScriptProgressToQuery(progress: ScriptProgressState) {
   });
 }
 
+const trail = createTrail();
+const recording = ref(false);
+function setRecording(enabled: boolean) {
+  trail.reset();
+  recording.value = enabled;
+}
 const feedbackPoint = computed<PlaytestPoint>(() => ({
   sceneIndex: currentSceneIndex.value,
   dialogueIndex: currentDialogueIndex.value,
@@ -703,7 +682,7 @@ function jumpToFeedback(point: PlaytestPoint) {
 }
 
 function persistScriptProgress() {
-  if (loading.value || error.value || contentFormat.value !== 'script' || storyData.value.length === 0) {
+  if (loading.value || error.value || novel.value || storyData.value.length === 0) {
     return;
   }
   const progress = clampScriptProgress({
@@ -720,6 +699,7 @@ function persistScriptProgress() {
 // Methods
 async function loadGame() {
   const sequence = ++loadSequence;
+  setRecording(false);
   loading.value = true;
   error.value = null;
   invalidateTypingJob();
@@ -728,7 +708,8 @@ async function loadGame() {
   showThought.value = false;
   gameEnded.value = false;
   try {
-    const apiUrl = isVersionPlay.value ? `/api/play/v/${shareId.value}/data` : `/api/play/${shareId.value}/data`;
+    const id = encodeURIComponent(shareId.value);
+    const apiUrl = isVersionPlay.value ? `/api/play/v/${id}/data` : `/api/play/${id}/data`;
 
     const res = await fetchWithAuth(apiUrl);
     if (!res.ok) {
@@ -738,20 +719,18 @@ async function loadGame() {
     if (sequence !== loadSequence) return;
     scriptRevision = data.script_revision || '';
     playtest.value = data.playtest;
-    contentFormat.value = data.format || 'script';
+    novel.value = data.format === 'novel' ? data : undefined;
     showFullDirectory.value = data.show_full_directory !== false;
     const presentation = data.presentation || {};
     presentationManifest.value = presentation.manifest || null;
     presentationAssetBaseUrl.value = String(
       presentation.assetBaseUrl || (presentation as Record<string, unknown>).asset_base_url || ''
     );
-    if (contentFormat.value === 'novel') {
-      novelContent.value = data.content || '';
+    if (novel.value) {
       storyData.value = [];
       charMap.value = {};
       registry.value = {};
       resetPresentationBackground();
-      titleText.value = t('views.player.desktop.publicNovel');
       return;
     }
     storyData.value = data.stories || [];
@@ -768,6 +747,7 @@ async function loadGame() {
 }
 
 function startGame(initialProgress: ScriptProgressState | null = null) {
+  setRecording(false);
   const progress = initialProgress
     ? clampScriptProgress(initialProgress)
     : { sceneIndex: 0, dialogueIndex: 0, updatedAt: Date.now(), visitedSceneIndexes: [] };
@@ -814,22 +794,16 @@ function processCurrentNode(restoring = false) {
   }
   applyCurrentNodePresentation(node);
 
-  if (node.opt && node.opt.length > 0) {
-    waitingForChoice.value = true;
-    void presentNodeText(node.txt || '');
-  } else {
-    waitingForChoice.value = false;
-    void presentNodeText(node.txt || '');
-  }
+  waitingForChoice.value = !!node.opt?.length;
+  presentNodeText(node.txt || '');
 
   persistScriptProgress();
 }
 
 function executeAction(key: string, value: unknown) {
-  console.log(`[Action] ${key}:`, value);
-
   switch (key.toLowerCase()) {
     case 'shake': {
+      if (still.value) return;
       const stage = stageRef.value;
       if (stage) {
         stage.classList.add('shake-anim');
@@ -847,14 +821,15 @@ function typeText(text: string, jobId: number) {
   displayedText.value = '';
   isTyping.value = true;
   let i = 0;
+  const glyphs = Array.from(text);
   const speed = 30;
 
   function type() {
     if (jobId !== typingJobId.value) {
       return;
     }
-    if (i < text.length) {
-      displayedText.value += text.charAt(i);
+    if (i < glyphs.length) {
+      displayedText.value += glyphs[i];
       i++;
       typingTimerId.value = window.setTimeout(type, speed);
     } else {
@@ -881,13 +856,14 @@ function handleStageClick() {
     return;
   }
 
-  if (waitingForChoice.value) return;
+  if (waitingForChoice.value || showThought.value) return;
   if (isTyping.value) {
     skipTyping();
     return;
   }
 
   const node = currentDialogue.value;
+  if (node && recording.value) trail.record(feedbackPoint.value, null);
   if (node && node.next) {
     jumpToScene(node.next);
   } else {
@@ -906,6 +882,9 @@ function advanceIndex() {
 }
 
 function handleChoice(opt: StoryChoice, via: number) {
+  if (!waitingForChoice.value || currentChoices.value[via] !== opt) return;
+  if (recording.value) trail.record(feedbackPoint.value, via);
+  if (document.activeElement?.classList.contains('choice-btn')) stageRef.value?.focus({ preventScroll: true });
   if (opt.dia && opt.dia.length > 0) {
     dialogueStack.value.push({
       list: opt.dia,
@@ -973,7 +952,7 @@ watch(
 watch(
   () => [route.query.scene, route.query.dia],
   () => {
-    if (loading.value || error.value || contentFormat.value !== 'script' || storyData.value.length === 0) {
+    if (loading.value || error.value || novel.value || storyData.value.length === 0) {
       return;
     }
 
@@ -989,53 +968,39 @@ watch(
   },
 );
 
+function handleReadingKey(event: KeyboardEvent) {
+  const stage = stageRef.value;
+  if (!stage || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.isComposing
+      || (event.target !== document.body && event.target !== stage && event.target !== textBox.value)) return;
+  if (showThought.value) {
+    if (event.key === 'Escape') showThought.value = false;
+    return;
+  }
+  if (event.repeat || document.querySelector('dialog[open]')) return;
+  if (!showTitle.value && waitingForChoice.value && /^[1-9]$/.test(event.key)) {
+    const index = Number(event.key) - 1;
+    const choice = currentChoices.value[index];
+    if (choice) {
+      event.preventDefault();
+      handleChoice(choice, index);
+    }
+  } else if ([' ', 'Enter', 'ArrowRight'].includes(event.key)) {
+    event.preventDefault();
+    handleStageClick();
+  }
+}
+
 onMounted(() => {
+  window.addEventListener('keydown', handleReadingKey);
   loadGame();
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleReadingKey);
   ++loadSequence;
   clearTitleTimer();
   invalidateTypingJob();
 });
 </script>
-
-<style scoped>
-.novel-screen {
-  display: flex;
-  align-items: stretch;
-  justify-content: center;
-  padding: 32px 20px;
-}
-
-.novel-shell {
-  width: min(920px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 24px 28px 36px;
-  border: 1px solid rgba(255,255,255,0.08);
-  background: rgba(10, 14, 24, 0.56);
-  backdrop-filter: blur(10px);
-  border-radius: 18px;
-  box-shadow: 0 12px 40px rgba(0,0,0,0.28);
-}
-
-.novel-header h1 {
-  margin: 0 0 8px;
-  font-size: var(--spark-fs-display);
-}
-
-.novel-header p {
-  margin: 0;
-  opacity: 0.72;
-}
-
-.novel-body {
-  white-space: pre-wrap;
-  line-height: 1.95;
-  font-size: var(--spark-fs-lg);
-}
-</style>
 
 <style scoped src="./PlayerDesktop.scoped.css"></style>

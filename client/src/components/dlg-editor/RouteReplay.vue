@@ -14,7 +14,8 @@
       </template>
       <ui-space v-else vertical>
         <ui-button v-if="original" secondary @click="returnToRecording">{{ t('survey.back') }}</ui-button>
-        <ui-select v-if="options.length" :value="index" :options="options" @update:value="seek" />
+        <small v-if="original && revision">{{ t('routeReplay.temporary') }}</small>
+        <RouteReadingHistory v-if="run.history.length" :history="run.history" :scenes="scenes" :index="index" @seek="seek"/>
         <ui-space v-if="branchStack.length" align="center">
           <ui-text depth="3">{{ t('sandbox.path') }}</ui-text>
           <ui-button v-for="branch in branchStack" :key="branch.step" size="tiny" secondary @click="seek(branch.step)">
@@ -22,15 +23,22 @@
           </ui-button>
         </ui-space>
         <template v-if="current">
-          <ui-text depth="3">{{ current.node.speaker || current.node.chr }}</ui-text>
-          <p>{{ current.node.txt }}</p>
-          <ui-text v-if="current.node.next">→ {{ current.node.next }}</ui-text>
-          <div v-if="pending">{{ t('fogHarbor.wait') }} · {{ pending }}</div>
-          <div v-if="details">{{ t('fogHarbor.simulated') }} · {{ details }}</div>
+          <section class="page" tabindex="0" aria-live="polite" @keydown="readKey"
+            :class="{contrast:options.contrast,still}" :style="{fontSize:options.scale+'%'}">
+            <small>{{ scenes[current.cursor.scene].scene }} · {{ formatSpeakerMarker(current.node.chr,current.node.speaker).slice(1,-1) }}</small>
+            <p :key="index">{{ current.node.txt }}</p>
+          </section>
+          <div v-if="index<steps.length">
+            <ui-button text @click="seek(steps.length)">{{ t('routeReplay.resume') }}</ui-button>
+            <ui-button v-if="skipTo>index+1" text :title="t('routeReplay.here')" @click="seek(skipTo)">{{ t('routeReplay.skip') }}</ui-button>
+            <small v-if="current.node.opt?.length"> · {{ t('routeReplay.reroute') }}</small>
+            <ui-button v-if="!original && !prior && current.node.opt?.length" size="small" secondary
+              @click="preview(steps.slice(0,index),index)">{{ t('routeReplay.tryFork') }}</ui-button>
+          </div>
           <ui-text v-if="failure" type="error">{{ t(`routeReplay.${failure}`) }}</ui-text>
           <ui-space v-if="index < maxReplaySteps">
             <template v-if="current.node.opt?.length">
-              <ui-button v-for="(option, i) in current.node.opt" :key="i" :type="steps[index] === i ? 'primary' : 'default'"
+              <ui-button v-for="(option, i) in current.node.opt" :key="i"
                 @click="advance(i)">{{ option.optn }}</ui-button>
             </template>
             <ui-button v-else type="primary" @click="advance(null)">{{ t('fogHarbor.next') }}</ui-button>
@@ -39,23 +47,45 @@
         </template>
         <ui-text v-else>{{ t('fogHarbor.end') }}</ui-text>
         <ui-space>
-          <ui-button :disabled="previous < 0" @click="seek(previous)">{{ t('fogHarbor.previousChoice') }}</ui-button>
+          <ui-button v-if="previous >= 0" @click="seek(previous)">{{ t('fogHarbor.previousChoice') }}</ui-button>
           <ui-button v-if="current && revision && identity && !prior && !original" @click="editing = true">{{ t('routeReplay.edit') }}</ui-button>
           <ui-button :disabled="!current" @click="visible = false">{{ t('routeReplay.locate') }}</ui-button>
           <ui-button @click="reset">{{ t('fogHarbor.restart') }}</ui-button>
         </ui-space>
+        <details class="reading-settings">
+          <summary>{{ t('playerReading.title') }}</summary>
+          <label>{{ t('playerReading.size') }}
+            <select v-model="options.scale">
+              <option v-for="size in sizes" :key="size" :value="size">{{ size }}%</option>
+            </select>
+          </label>
+          <label><input type="checkbox" v-model="options.contrast"/> {{ t('playerReading.contrast') }}</label>
+          <label><input type="checkbox" :checked="still" :disabled="reduced" @change="options.still=!options.still"/>
+            {{ t(reduced?'playerReading.system':'playerReading.motion') }}
+          </label>
+          <small>{{ t('playerReading.keys') }}</small>
+        </details>
+        <details v-if="pending || details || current?.node.next">
+          <summary>{{ t('routeReplay.signals') }}</summary>
+          <div v-if="current?.node.next">→ {{ current.node.next }}</div>
+          <div v-if="pending">{{ pending }}</div>
+          <div v-if="details">{{ details }}</div>
+        </details>
         <template v-if="revision">
-          <RouteSandbox :key="revision" @preview="preview" @resume="replace" :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
+          <RouteSandbox :line="current?.node.txt" :key="revision" @preview="preview" @resume="replace" :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
           <RouteKnowledge :key="revision" :previous-version="previousVersion" :retested-from="retestedFrom" :trace="trace"
             :revision="revision" :steps="steps" :index="index" :cursors="run.history.map(h => h.position.cursor)" @seek="seek" />
-          <ui-space>
-            <ui-button @click="copy">{{ t('fogHarbor.copy') }}</ui-button>
-            <ui-button @click="importing = !importing">{{ t('routeReplay.import') }}</ui-button>
-          </ui-space>
-          <template v-if="importing">
-            <ui-input v-model:value="raw" type="textarea" :maxlength="65536" />
-            <ui-button @click="restore(raw)">{{ t('fogHarbor.replay') }}</ui-button>
-          </template>
+          <details :open="importing || undefined">
+            <summary>{{ t('routeReplay.exchange') }}</summary>
+            <ui-space>
+              <ui-button @click="copy">{{ t('fogHarbor.copy') }}</ui-button>
+              <ui-button @click="importing = !importing">{{ t('routeReplay.import') }}</ui-button>
+            </ui-space>
+            <template v-if="importing">
+              <ui-input v-model:value="raw" type="textarea" :maxlength="65536" />
+              <ui-button @click="restore(raw)">{{ t('fogHarbor.replay') }}</ui-button>
+            </template>
+          </details>
         </template>
         <ui-text v-else depth="3">{{ t('routeReplay.local') }}</ui-text>
       </ui-space>
@@ -66,18 +96,22 @@
 <script setup lang="ts">
 import { exerciseSuggestion } from '@/examples/fog-harbor/exercise';
 import RouteLineEdit from './RouteLineEdit.vue';
+import RouteReadingHistory from './RouteReadingHistory.vue';
+import {formatSpeakerMarker} from '@/services/arcParser';
+import {sizes,useReadingOptions} from '@/composables/useReadingOptions';
 import type { ChangeItem } from '@/services/changes';
 import RouteSandbox from './RouteSandbox.vue';
 import RouteKnowledge from './RouteKnowledge.vue';
 import { computed, nextTick, onDeactivated, ref, watch } from 'vue';
-import { UiButton, UiCard, UiInput, UiModal, UiSelect, UiSpace, UiText } from '@/components/controls';
+import { UiButton, UiCard, UiInput, UiModal, UiSpace, UiText } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { useSceneStore } from '../stores/sceneStore';
 import { storyReplayKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
-import { advanceReplay, inspectReplay, maxReplaySteps, replayIndex, replayTrace, restoreReplay, retestReplay, type LocalReplay, type ReplayStep, type ReplayRecord } from '@/services/arcReplay';
+import { recordedDialogueEnd, advanceReplay, inspectReplay, maxReplaySteps, replayIndex, replayTrace, restoreReplay, retestReplay, type LocalReplay, type ReplayStep, type ReplayRecord } from '@/services/arcReplay';
 
 const emit = defineEmits<{ focus: [sceneIndex: number] }>();
 const { t } = useI18n();
+const {options,still,reduced}=useReadingOptions();
 const store = useSceneStore();
 const scenes = computed(() => Array.isArray(store.scriptData) ? store.scriptData : []);
 const visible = ref(false);
@@ -98,6 +132,7 @@ const key = computed(() => storyReplayKey(identity.value?.key ?? ''));
 const run = computed(() => visible.value ? inspectReplay(scenes.value, steps.value) : null);
 const trace = computed(() => run.value && revision.value ? replayTrace(scenes.value, run.value) : '');
 const current = computed(() => run.value?.history[index.value]?.position);
+const skipTo=computed(()=>recordedDialogueEnd(run.value?.history??[],index.value));
 const branchStack = computed(() => {
   const stack: { step: number; label: string }[] = [];
   const history = run.value?.history;
@@ -112,9 +147,6 @@ const branchStack = computed(() => {
   }
   return stack;
 });
-const options = computed(() => run.value?.history.map(({ position, visit, choice }, value) => ({
-  value, label: [value + 1, scenes.value[position.cursor.scene].scene, t('fogHarbor.visit', { n: visit }), choice].filter(Boolean).join(' · '),
-})) ?? []);
 const previous = computed(() => {
   for (let i = index.value - 1; i >= 0; i--) if (steps.value[i] !== null) return i;
   return -1;
@@ -173,6 +205,7 @@ function returnToRecording() {
   steps.value = original.value.steps;
   focusStep(original.value.index);
   original.value = null;
+  notice.value = '';
 }
 
 function persist() {
@@ -248,8 +281,26 @@ function open() {
   focusStep(loaded && saved ? replayIndex(saved, loaded.length) : 0);
 }
 
+function readKey(event:KeyboardEvent) {
+  if (event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+      !current.value || index.value>=maxReplaySteps) return;
+  const choices=current.value.node.opt;
+  if (choices?.length) {
+    if (!/^[1-9]$/.test(event.key) || !choices[Number(event.key)-1]) return;
+    event.preventDefault();
+    advance(Number(event.key)-1);
+  } else if ([' ','Enter','ArrowRight'].includes(event.key)) {
+    event.preventDefault();
+    advance(null);
+  }
+}
+
 function advance(step: ReplayStep) {
   if (!current.value || index.value >= maxReplaySteps) return;
+  if (steps.value[index.value]===step) {
+    seek(index.value+1);
+    return;
+  }
   const result = advanceReplay(scenes.value, current.value, step ?? undefined);
   if (result.kind === 'invalid') {
     failure.value = result.reason;
@@ -283,6 +334,19 @@ function restore(text: string) {
 </script>
 
 <style scoped>
-.replay { width: min(94vw, 600px); max-height: 88dvh; overflow: auto; overflow-wrap: anywhere; }
+.replay { width: min(94vw, 680px); max-height: 88dvh; overflow: auto; overflow-wrap: anywhere; }
+.page {padding:16px clamp(12px,3vw,24px);background:linear-gradient(112deg,var(--spark-revision-wash),transparent 90%);border-radius:14px 3px 22px 7px}
+.page small {color:var(--action-ink)}
+.page:focus-visible {outline:2px solid var(--action-ink)}
+.page.contrast {background:Canvas;color:CanvasText;border:1px solid currentColor}
+.page.contrast small {color:inherit}
+.reading-settings label {display:block;padding:5px 0}
+.reading-settings select {font:inherit;color:inherit;background:var(--spark-revision-paper)}
+.page p {margin-top:8px}
+.replay :deep(summary) {cursor:pointer;color:var(--action-ink);padding-block:4px}
+@media (prefers-reduced-motion:no-preference) {
+  .page:not(.still) p {animation:read-line .22s ease-out}
+  @keyframes read-line {from {opacity:.35;transform:translateY(2px)}}
+}
 p { margin: 0; white-space: pre-wrap; font-size: 1.1em; line-height: 1.75; }
 </style>

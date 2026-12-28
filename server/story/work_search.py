@@ -5,12 +5,14 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from story.passage import line_column, text_digest
-from story.work_inventory import Manuscript, inventory
+from story.work_inventory import Manuscript, inventory_window, read_inventory_source
 
 
 class SearchInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     query: str = Field(min_length=1, max_length=128, description="在可见正文中查找的字面短语")
+    before: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}:[0-9a-f]{64}:[0-9]{1,9}$",
+                               description="仅限 novel，截止稿件的 unit_id:revision:正文码点位置，不含该位置")
     scope: Literal["all", "novel", "arc"] = Field(default="all", description="仅查小说 novel、剧本 arc 或全部 all")
     cursor: str = Field(default="0:0", pattern=r"^[0-9]{1,9}:[0-9]{1,9}$", description="上页返回的 next_cursor")
     limit: int = Field(default=20, ge=1, le=50, description="最多返回的命中数量")
@@ -59,7 +61,8 @@ def _visible_text(content: str, kind: str) -> str:
     return "\n".join(iter_arc_body(parse_arc(strip_conception_blocks(content))))
 
 
-def search_manuscripts(user_id: str, project: str, *, query: str, scope: str, cursor: str, limit: int) -> SearchPage:
+def search_manuscripts(user_id: str, project: str, *, query: str, scope: str, cursor: str, limit: int,
+                       before: str | None = None) -> SearchPage:
     from agents.text_search import compile_search_pattern, escape_search_literal, search_first_match
     from core.text_revision import read_manuscript_snapshot
     from story.file_naming import resolve_manuscript
@@ -68,16 +71,32 @@ def search_manuscripts(user_id: str, project: str, *, query: str, scope: str, cu
         raise ValueError("请输入单行检索词")
     pattern = compile_search_pattern(escape_search_literal(query))
     offset, start = map(int, cursor.split(":"))
-    batch = inventory(user_id, project, offset=offset, limit=50)
+    if before is not None and (scope != "novel" or not before):
+        raise ValueError("阅读截止位置只适用于小说")
+    through, version, position = before.split(":") if before else (None, None, None)
+    batch, end = inventory_window(user_id, project, offset=offset, limit=50, through=through)
+    boundary = None
+    if end:
+        if end.format != "novel":
+            raise ValueError("截止稿不是小说")
+        _, _, snapshot, _ = read_inventory_source(user_id, project, end.path, end.unit_id)
+        visible = _visible_text(snapshot.content, end.format)
+        if snapshot.revision != version or not 0 <= int(position) <= len(visible):
+            raise ValueError("阅读截止位置与保存版本不一致")
+        # 命中仍需用完整正文摘要回到原稿，检索与上下文只接收读过的前缀。
+        boundary = snapshot, visible[:int(position)], text_digest(visible)
     page = SearchPage()
     for index, item in enumerate(batch.items, offset):
         if scope != "all" and scope != item.format:
             continue
         try:
-            path = resolve_manuscript(user_id, project, item.path, exact=True)
-            snapshot, _ = read_manuscript_snapshot(user_id, project, path, unit_id=item.unit_id)
-            body = _visible_text(snapshot.content, item.format)
-            digest = text_digest(body) if item.format == "novel" else None
+            if boundary and item.unit_id == through:
+                snapshot, body, digest = boundary
+            else:
+                path = resolve_manuscript(user_id, project, item.path, exact=True)
+                snapshot, _ = read_manuscript_snapshot(user_id, project, path, unit_id=item.unit_id)
+                body = _visible_text(snapshot.content, item.format)
+                digest = text_digest(body) if item.format == "novel" else None
             pos = start if index == offset else 0
             page.scanned += 1
             while match := search_first_match(pattern, body, pos=pos):

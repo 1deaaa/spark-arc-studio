@@ -1,5 +1,6 @@
 <template>
   <div class="chat-desktop-view">
+    <ChatIdeaDesk ref="ideaDesk" v-model:draft="draft" @recipient="onAgentChanged" />
     <div class="chat-container">
       <ChatPanel
         ref="desktopListRef"
@@ -22,8 +23,8 @@
         :context-window-stats="chat.contextWindowStats"
         loading-target="chat-primary"
         input-wrapper-class="is-comfort"
-        :hide-header-when-empty="true"
-        :hide-input-when-empty="true"
+        :hide-header-when-empty="chat.currentAgentId === 'agent_director'"
+        :hide-input-when-empty="chat.currentAgentId === 'agent_director'"
         @update:agent-id="onAgentChanged"
         @update:draft="draft = $event"
         @update:editing-content="editingContent = $event"
@@ -45,10 +46,13 @@
         <template #empty-state>
           <ChatWelcomeScreen
             v-if="chat.currentAgentId === 'agent_director'"
+            v-model:draft="draft"
+            @open-stage="ideaDesk?.open($event)"
             @send="onWelcomeSend"
           />
         </template>
         <template #input-prefix>
+          <IdeaStageButton compact @click="ideaDesk?.open()" />
           <ChatFileImportButton :session-id="primarySessionId" :agent-id="chat.currentAgentId" />
         </template>
         <template #input-model>
@@ -62,6 +66,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onActivated, nextTick, watch } from 'vue';
 import ChatPanel from '@/components/chat/ChatPanel.vue';
+import ChatIdeaDesk from '@/components/chat/ChatIdeaDesk.vue';
+import IdeaStageButton from '@/components/chat/IdeaStageButton.vue';
 import ChatWelcomeScreen from '@/components/chat/ChatWelcomeScreen.vue';
 import ChatFileImportButton from '@/components/chat/ChatFileImportButton.vue';
 import AiSettingsPanel from '@/components/lorebook/AiSettingsPanel.vue';
@@ -78,6 +84,7 @@ const projectStore = useProjectStore();
 const viewStore = useViewStore();
 
 const desktopListRef = ref(null);
+const ideaDesk = ref<InstanceType<typeof ChatIdeaDesk>>();
 
 const chatActions = useChatActions({
   getSending: () => chat.sending,
@@ -120,6 +127,7 @@ async function loadRegistry() {
 }
 
 function onAgentChanged(agentId) {
+  if (chat.currentAgentId === agentId) return;
   chat.setAgent(agentId);
   ensureVisibleSessionReady();
 }
@@ -175,10 +183,6 @@ watch(
   }
 );
 
-// 首页概念已删除：欢迎页（ChatWelcomeScreen 空态）携带文本触发发送，
-// 父级写入自身 draft 后经 useChatActions.send 统一收口发送，无视图跳转。
-// 注意：欢迎页 draft 与父级 draft 是两份隔离 ref，必须经参数传文本，
-// 直接调 send() 会因父级 draft 为空而静默返回。
 async function onWelcomeSend(text: string) {
   const cleanText = String(text || '').trim();
   if (!cleanText || chat.sending) return;

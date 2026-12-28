@@ -2,20 +2,128 @@
 import hashlib
 import json
 import os
+import stat
+import unicodedata
 from pathlib import Path
 from typing import Literal
 from zipfile import ZipFile
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from core.json_state import save_json_file_atomic
 from core.manuscript_identity import ManuscriptIdentities, manuscript_file_key
 from core.project_private import WORK_MARKER
-from core.utils import safe_join, staged_project_instance_key
+from core.utils import get_project_path, safe_join, staged_project_instance_key
 from story.manuscript import MAX_MANIFEST, Identifier
 from story.novel_restore import ChapterCopy, PROJECT_RECEIPT, RestoreRecord
 
 TRANSFER = ".sparkarc/exported_units.json"
+
+
+PACKAGE = ".sparkarc/author-package.json"
+MAX_UPLOAD = 256 * 1024 * 1024
+MAX_EXPANDED = 1024 * 1024 * 1024
+MAX_ITEMS = 10000
+MAX_INDEX = 8 * 1024 * 1024
+
+
+class AuthorIndex(BaseModel, strict=True, extra="forbid"):
+    format: Literal["sparkarc.author.v1"]
+    files: dict[str, Identifier] = Field(max_length=MAX_ITEMS)
+
+
+def destination(user: str, name: str, suffix: int = 0):
+    while True:
+        candidate = name if not suffix else f"{name}_{suffix}"
+        path = get_project_path(user, candidate)
+        if not os.path.lexists(path):
+            return candidate, path, suffix
+        suffix += 1
+
+
+def _parts(info):
+    name = info.filename.removesuffix("/")
+    if info.orig_filename != info.filename or "\\" in name or stat.S_ISLNK(info.external_attr >> 16):
+        raise ValueError("项目包包含无效路径或链接")
+    parts = name.split("/")
+    if len(parts) > 64 or any(not part or part.endswith((" ", ".")) or
+                              any(ord(c) < 32 or c in '<>:"|?*' for c in part) or
+                              part.split(".")[0].upper() in _DEVICES for part in parts):
+        raise ValueError("项目包路径无法跨设备还原")
+    return parts
+
+
+_DEVICES = {"CON", "PRN", "AUX", "NUL"} | {f"{p}{i}" for p in ("COM", "LPT") for i in range(1, 10)}
+
+
+def _members(archive: ZipFile, root: Path):
+    items = archive.infolist()
+    if len(items) > MAX_ITEMS or sum(info.file_size for info in items) > MAX_EXPANDED:
+        raise ValueError("项目解包后超过容量或文件数量限制")
+    names, dirs, files = set(), set(), set()
+    for info in items:
+        parts = _parts(info)
+        safe_join(root, "/".join(parts))
+        path = tuple(unicodedata.normalize("NFC", part).casefold() for part in parts)
+        parents = {path[:end] for end in range(1, len(parts))}
+        if path in names or parents & files or (not info.is_dir() and path in dirs):
+            raise ValueError("项目包包含重名或文件目录冲突")
+        names.add(path)
+        dirs.update(parents)
+        if not info.is_dir():
+            if path in {("stories",), ("chr",), (".sparkarc",)}:
+                raise ValueError("项目必要目录与文件同名")
+            files.add(path)
+        if ".graphrag" not in parts:
+            yield info
+
+
+def inspect_author(archive: ZipFile, root: Path, *, extract=False):
+    """预览不创建目录。正式导入用同一套路径规则，边写暂存区边核对完整性。"""
+    members = list(_members(archive, root))
+    index = None
+    if not any(not m.is_dir() for m in members):
+        raise ValueError("缺少作品文件")
+    if PACKAGE in archive.namelist():
+        if archive.getinfo(PACKAGE).file_size > MAX_INDEX:
+            raise ValueError("作品清单过大")
+        index = AuthorIndex.model_validate_json(archive.read(PACKAGE))
+        actual = {m.filename for m in members if not m.is_dir() and m.filename != PACKAGE}
+        if actual != set(index.files):
+            raise ValueError("作品清单与文件不符")
+    counts = {"chapters": 0, "scripts": 0, "media": 0, "other": 0}
+    size = 0
+    unknown = set()
+    for info in members:
+        name = info.filename
+        if name == PACKAGE:
+            continue
+        path = Path(safe_join(root, name.rstrip("/")))
+        if info.is_dir():
+            if extract:
+                path.mkdir(parents=True, exist_ok=True)
+            continue
+        with archive.open(info) as source:
+            if extract:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("xb") as out:
+                    digest = _digest(source, out)
+            else:
+                digest = _digest(source)
+        if index and index.files[name] != digest:
+            raise ValueError("作品文件校验失败")
+        size += info.file_size
+        ext = path.suffix.lower()
+        if _manuscript(name):
+            counts["scripts" if ext == ".arc" else "chapters"] += 1
+        elif ext in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp3", ".ogg", ".wav", ".mp4", ".webm", ".m4a", ".avif"}:
+            counts["media"] += 1
+        else:
+            counts["other"] += 1
+            if ext not in {"", ".txt", ".md", ".json", ".yml", ".yaml", ".arc", ".csv", ".vtt"}:
+                unknown.add(ext[:32])
+    return {"counts": counts, "bytes": size, "indexed": index is not None,
+            "unknown": sorted(unknown)[:12], "unknown_count": len(unknown)}
 
 
 class SourceUnit(BaseModel, extra="forbid"):
@@ -45,25 +153,35 @@ def _digest(stream, output=None):
 
 class ProjectExport:
     def __init__(self, user: str, project: str):
+        self.root = get_project_path(user, project)
+        self.size = 0
         self.identities = ManuscriptIdentities(user, project)
         self.files = {}
+        self.index = AuthorIndex(format="sparkarc.author.v1", files={})
 
     def add(self, archive: ZipFile, path: Path, name: str):
-        if name in {TRANSFER, "stories/" + PROJECT_RECEIPT, WORK_MARKER}:
+        if name in {PACKAGE, TRANSFER, "stories/" + PROJECT_RECEIPT, WORK_MARKER}:
             return
         if path.resolve() != path.absolute():
             raise ValueError("无法确认项目文件路径")
-        if not _manuscript(name):
-            archive.write(path, name)
-            return
-        unit = self.identities.identify(path.stat())
+        if len(archive.filelist) >= MAX_ITEMS or not path.is_file():
+            raise ValueError("项目文件数量过多或文件不可读")
+        self.size += path.stat().st_size
+        if self.size > MAX_EXPANDED or archive.fp.tell() > MAX_UPLOAD:
+            raise ValueError("工程大小超过限制")
+        unit = self.identities.identify(path.stat()) if _manuscript(name) else None
         with path.open("rb") as source, archive.open(name, "w") as output:
             digest = _digest(source, output)
+        self.index.files[name] = digest
         if unit is None:
             return
         if self.identities.identify(path.stat()) != unit:
             raise LookupError("导出时稿件已变化")
         self.files[name] = SourceUnit(unit=unit, digest=digest)
+
+    def metadata(self, archive: ZipFile, name: str, payload: bytes):
+        archive.writestr(name, payload)
+        self.index.files[name] = hashlib.sha256(payload).hexdigest()
 
     def finish(self, archive: ZipFile):
         self.identities.verify_current()
@@ -71,7 +189,13 @@ class ProjectExport:
             payload = Transfer(files=self.files).model_dump_json().encode()
             if len(payload) > MAX_MANIFEST:
                 raise ValueError("项目稿件索引超过容量")
-            archive.writestr(TRANSFER, payload)
+            self.metadata(archive, TRANSFER, payload)
+        payload = self.index.model_dump_json().encode()
+        if len(payload) > MAX_INDEX:
+            raise ValueError("作品清单过大")
+        archive.writestr(PACKAGE, payload)
+        # 导出和导入遵守相同限制，避免生成当前客户端无法恢复的作品包。
+        list(_members(archive, Path(self.root)))
 
 
 class ProjectCopy:

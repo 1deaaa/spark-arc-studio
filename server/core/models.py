@@ -128,6 +128,20 @@ class ChatMessage(UserInfo):
 		return f"<ChatMessage id={self.id} user={self.user_id} role={self.role}>"
 
 
+class ReadingLink(UserInfo):
+	"""作者主动发布的限时试读快照，不持有原稿路径或读者身份。"""
+	__tablename__ = "reading_links"
+
+	id = Column(String(36), primary_key=True)
+	user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+	title = Column(String(128), nullable=False)
+	snapshot = Column(Text, nullable=False)
+	created_at = Column(DateTime, nullable=False)
+	expires_at = Column(DateTime, nullable=False)
+	revoked = Column(Boolean, nullable=False, default=False)
+	reviewed = Column(Boolean, nullable=False, default=False)
+
+
 class Share(UserInfo):
 	__tablename__ = "shares"
 

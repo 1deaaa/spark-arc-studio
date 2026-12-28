@@ -150,7 +150,7 @@
     </ui-spin>
 
     <!-- Create/Edit Modal -->
-    <ui-modal v-model:show="showModal" preset="card" :title="isEditing ? t('components.versionManager.editVersionInfo') : t('components.versionManager.createVersion')" style="width: 500px">
+    <ui-modal v-model:show="showModal" preset="card" :title="isEditing ? t('components.versionManager.editVersionInfo') : t('components.versionManager.createVersion')" style="width: min(94vw,500px); max-height:88dvh; overflow:auto">
       <ui-form label-placement="top">
         <ui-form-item :label="t('components.versionManager.project')" v-if="!projectId && !isEditing">
           <ui-select v-model:value="formModel.projectName" :options="projectOptions" />
@@ -174,6 +174,8 @@
             <ui-switch v-model:value="formModel.showFullDirectory" />
           </div>
         </ui-form-item>
+        <NovelPlatePicker v-if="showModal && !isEditing && novelProject" ref="platePicker"
+          :key="novelProject" :project="novelProject" :disabled="submitting" />
       </ui-form>
       <template #footer>
         <ui-space justify="end">
@@ -199,6 +201,7 @@ import { BookOpen, Clapperboard, CloudDownload, Copy, Play, RefreshCw, Save, Squ
 import { fetchWithAuth } from '@/services/api';
 import { useMainlandComplianceLocale } from '@/i18n/compliance';
 import { useProjectStore } from '@/components/stores/projectStore';
+import NovelPlatePicker from './NovelPlatePicker.vue';
 import SparkTag from '@/components/share/SparkTag.vue';
 import { useVersionRestore } from './useVersionRestore';
 import bus from '@/eventBus';
@@ -275,6 +278,18 @@ const formModel = ref<VersionFormModel>({
 });
 
 const contentFormat = computed(() => props.contentFormat === 'novel' ? 'novel' : 'script');
+
+const platePicker = ref<InstanceType<typeof NovelPlatePicker>>();
+watch(() => [showModal.value,formModel.value.projectName,props.projectId], () => {
+  const name = props.projectId || formModel.value.projectName;
+  if (name && showModal.value && !isEditing.value && !projectStore.projectWorkspaceModes[name]) {
+    void projectStore.refreshProjectWorkspaceModes([name]);
+  }
+});
+const novelProject = computed(() => {
+  const name = props.projectId || formModel.value.projectName;
+  return name && resolveProjectContentFormat(name) === 'novel' ? name : null;
+});
 
 const projectOptions = computed(() => {
   return projectStore.projects.map(p => ({ label: p, value: p }));
@@ -515,6 +530,7 @@ async function submitForm() {
       if (targetProject && !projectStore.projectWorkspaceModes[targetProject]) {
         await projectStore.refreshProjectWorkspaceModes([targetProject]);
       }
+      if (!showModal.value || targetProject !== (props.projectId || formModel.value.projectName)) return;
       const resolvedContentFormat = resolveProjectContentFormat(targetProject);
       const res = await fetchWithAuth(`/api/versions/${targetProject}`, {
         method: 'POST',
@@ -523,6 +539,7 @@ async function submitForm() {
           versionName: formModel.value.versionName,
           description: formModel.value.description,
           contentFormat: resolvedContentFormat,
+          plates: platePicker.value?.bindings,
           showFullDirectory: formModel.value.showFullDirectory,
         })
       });
@@ -531,7 +548,8 @@ async function submitForm() {
         showModal.value = false;
         await loadVersions();
       } else {
-        const errorMessage = await parseApiError(res, t('components.versionManager.createFailed'));
+        const errorMessage = res.status === 409 && platePicker.value?.bindings.length
+          ? t('plates.stale') : await parseApiError(res, t('components.versionManager.createFailed'));
         message.error(errorMessage);
       }
     }

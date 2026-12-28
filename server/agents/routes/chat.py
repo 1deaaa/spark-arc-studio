@@ -107,6 +107,7 @@ from .chat_task import (
     wait_for_task_exit,
     list_recent_tasks,
     purge_project_tasks,
+    chat_activity,
     build_task_status_payload,
 )
 chat_router = APIRouter()
@@ -1608,7 +1609,7 @@ async def edit_chat_message_stream(request: Request, data: ChatMessageEditReques
     existing_task = get_task_by_parts(user_id, project_name, data.agentId, data.contextKey)
     if existing_task and not existing_task.finished_event.is_set():
         if existing_task.status == 'running':
-            cancel_task(task_key)
+            cancel_task(task_key, expected_task_id=existing_task.task_id)
         stopped = await asyncio.to_thread(wait_for_task_exit, task_key, 10.0)
         if not stopped:
             raise HTTPException(status_code=409, detail='上一条聊天任务仍在退出，请稍后重试')
@@ -1840,6 +1841,8 @@ async def get_chat_recent_tasks(
     if not project_name:
         return JSONResponse(status_code=400, content={'error': '缺少项目名称'})
 
+    if request.query_params.get('view') == 'activity':
+        return {'tasks': chat_activity(user_id, project_name)}
     tasks = list_recent_tasks(user_id, project_name)
     return {
         'tasks': [build_task_status_payload(t) for t in tasks],
@@ -1855,14 +1858,19 @@ async def cancel_chat_task(request: Request, data: ChatTaskCancelRequest, user: 
     if not project_name:
         raise HTTPException(status_code=400, detail='缺少项目名称')
 
-    agent_id = (data.agentId or '').strip()
-    if not agent_id:
-        raise HTTPException(status_code=400, detail='缺少 agentId')
-
-    context_key = (data.contextKey or 'global').strip() or 'global'
-
-    task_key = _make_task_key(user_id, project_name, agent_id, context_key)
-    ok = cancel_task(task_key)
+    if data.taskId is not None:
+        # 活动页只持有任务 ID。按账号与项目确定目标，旧任务结束后不得停止同会话的新请求。
+        entry = next((item for item in list_recent_tasks(user_id, project_name) if item.task_id == data.taskId), None)
+    else:
+        agent_id = (data.agentId or '').strip()
+        if not agent_id:
+            raise HTTPException(status_code=400, detail='缺少 agentId')
+        context_key = (data.contextKey or 'global').strip() or 'global'
+        entry = get_task_by_parts(user_id, project_name, agent_id, context_key)
+        if entry and (entry.user_id, entry.project_name, entry.agent_id, entry.context_key) != (
+                user_id, project_name, agent_id, context_key):
+            entry = None
+    ok = entry is not None and cancel_task(entry.task_key, expected_task_id=entry.task_id)
     if not ok:
         return {'success': False, 'reason': '任务不存在或已结束'}
     # 取消接口只负责请求停止。task_done 与 finished_event 必须由真正运行聊天

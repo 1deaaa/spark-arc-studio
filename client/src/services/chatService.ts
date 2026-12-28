@@ -226,18 +226,40 @@ export async function getChatRecentTasks(
   return response.json();
 }
 
+export interface ChatActivity {
+  taskId: string;
+  agentId: string;
+  startedAt: number;
+  status: 'running' | 'stopping' | 'completed' | 'cancelled' | 'error';
+}
+
+export async function getChatActivity(projectName: string, signal: AbortSignal): Promise<ChatActivity[]> {
+  const params = new URLSearchParams({ projectName, view: 'activity' });
+  const response = await fetchWithAuth('/api/chat/recent-tasks?' + params, { signal, cache: 'no-store' });
+  if (!response.ok) throw new Error(String(response.status));
+  return (await response.json()).tasks;
+}
+
 export async function cancelChatTask(
   projectName: string,
   agentId: string,
   contextKey = 'global',
 ): Promise<{ success: boolean; reason?: string }> {
+  return requestChatStop({ projectName, agentId, contextKey });
+}
+
+export function stopChatActivity(projectName: string, taskId: string) {
+  return requestChatStop({ projectName, taskId });
+}
+
+async function requestChatStop(target: { projectName: string } & ({ taskId: string } | { agentId: string; contextKey: string })) {
   const response = await fetchWithAuth('/api/chat/task-cancel', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ projectName, agentId, contextKey }),
+    body: JSON.stringify(target),
   });
   if (!response.ok) throw new Error('取消任务失败');
-  return response.json();
+  return response.json() as Promise<{ success: boolean; reason?: string }>;
 }
 
 /**

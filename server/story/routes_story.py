@@ -19,6 +19,7 @@ from .routes_changes import router as changes_router
 from .routes_manuscript import router as manuscript_router
 from .routes_version import version_router
 from .routes_share import share_router
+from .routes_reading import reading_router
 from .routes_blueprint import blueprint_router
 from .routes_presentation import presentation_router
 
@@ -32,5 +33,6 @@ story_router.include_router(manuscript_router)
 story_router.include_router(changes_router)
 story_router.include_router(version_router)
 story_router.include_router(share_router)
+story_router.include_router(reading_router)
 story_router.include_router(blueprint_router)
 story_router.include_router(presentation_router)

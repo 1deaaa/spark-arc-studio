@@ -10,7 +10,7 @@ from story.arc_objects import ObjectPage
 from story.arc_recut import ArcCutPlan, CutReport
 from story.passage import PassageQuery, PassageLocation
 from story.work_search import SearchInput, SearchPage
-from story.work_inventory import Inventory, ManuscriptSummary, PublicationCheck
+from story.work_inventory import Inventory, ManuscriptSummary, PublicationCheck, OutlinePlan
 from story.workspace_check import WorkspaceCheck
 from story.sample import SamplePreview
 from story.arc_replay import Recording, ReplayReport
@@ -19,12 +19,18 @@ from story.novel_archive import ArchiveReport
 from story.manuscript import Preview, RecutPlan, RecutReport
 from story.change_contract import REQUEST, ChangeReceipt, Proposal
 from core.text_revision import TextSnapshot
-from story.game_check import CheckReport
-from story.game_package import PackageReceipt
+from story.game_check import CheckReport, Issue
+from story.game_package import CursorChange, PackageReceipt
+from story.trial_bookmark import BookmarkReport, TrialBookmark
+from story.game_review import FeedbackReport, ReplayPoint, ReviewPlan
+from story.idea_contract import IdeaFile, IdeaSequence
+from story.recording_guide import GuideQuery, RecordingSheet, VoiceGuide
+from story.context_pack import ContextQuery, ContextPack
 from .bench import BenchReport
 from .guides import Topic
+from .skill_install import Host, InstallReport
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Arguments(BaseModel):
@@ -48,6 +54,10 @@ class ManuscriptListInput(InventoryInput):
     unit_id: str | None = Field(default=None, pattern="^[0-9a-f]{64}$", description="按稿件身份查找当前路径")
 
 
+class OutlinePlanInput(InventoryInput):
+    format: Literal["novel", "arc"] = Field(description="底稿格式，novel 为小说 Markdown，arc 为剧本")
+
+
 class ReadChapterSceneInput(Arguments):
     chapter_index: int = Field(ge=0, description="逻辑大纲故事分组索引（从 0 开始），不是物理文件夹名、chapter 字段或文件名排序")
     scene_index: int | None = Field(default=None, ge=0, description="逻辑大纲故事单元索引（从 0 开始）。不提供则读取整个逻辑分组对应的正文文件；剧本模式对应场景文件，小说模式对应章节文件")
@@ -57,8 +67,22 @@ class ReadChapterOutlineRawInput(Arguments):
     chapter_index: int = Field(ge=0, description="逻辑大纲故事分组索引（从 0 开始），对应大纲.txt 中 ## Chapter 的顺序；不是物理文件夹名或文件名排序")
 
 
+class CharacterInput(Arguments):
+    character_name: str = Field(min_length=1, max_length=256, description="完整角色名。同名时用 story context 按 ID 核对")
+
+
+class ContextInput(Arguments):
+    input: ContextQuery = Field(description="资料请求 JSON 文件或 -，按需选择 documents、cast、characters、assets、question")
+
+
+class InstallInput(Arguments):
+    host: Host = Field(description="项目内的宿主目录，codex 或 claude")
+    directory: str = Field(min_length=1, description="已有的本地工程根目录")
+    apply: bool = Field(default=False, description="确认添加缺失文件，默认只预览")
+
+
 class GuideInput(Arguments):
-    topic: Topic = Field(default="start", description="入门 start、小说 novel、互动 interactive、游戏 unity、接入 access")
+    topic: Topic = Field(default="start", description="入门 start、跨稿协作 workflow、小说 novel、互动 interactive、游戏 unity、接入 access 或单个专家主题")
 
 
 class InspectInput(Arguments):
@@ -97,12 +121,254 @@ class AdaptationArgs(Arguments):
     input: AdaptationInput = Field(description="本机改编对照 JSON 文件或 -，含关联来源、目标基线、当前值和候选")
 
 
+class GameBatchInput(Arguments):
+    input: list[str] = Field(min_length=1, max_length=128, description="JSON 路径数组文件或 -，每项为相对工作目录或绝对路径的剧情目录")
+    plan: bool = Field(default=False, description="只显示清单中的范围，不打开剧情目录")
+    only: str | None = Field(default=None, min_length=1, max_length=512, description="按清单序号选择，例如 1,3-5，从 1 开始")
+    previous: str | None = Field(default=None, min_length=1, description="上次本机 game batch JSON 报告，仅跳过内容未变且上次通过的目录")
+    stop_on_error: bool = Field(default=False, description="遇到首个失败或无效项后不再读取后续目录")
+
+    @model_validator(mode="after")
+    def validate_selection(self):
+        self.selected()
+        return self
+
+    def selected(self) -> set[int]:
+        if self.only is None:
+            return set(range(1, len(self.input) + 1))
+        import re
+        result = set()
+        for part in self.only.split(","):
+            match = re.fullmatch(r"([1-9][0-9]{0,2})(?:-([1-9][0-9]{0,2}))?", part.strip())
+            if not match:
+                raise ValueError("请按清单序号选择")
+            first, last = int(match[1]), int(match[2] or match[1])
+            if not first <= last <= len(self.input):
+                raise ValueError("序号超出清单范围")
+            result.update(range(first, last + 1))
+        return result
+
+
+class BatchDetails(BaseModel):
+    source: str
+    revision: str | None = None
+    routes: int = 0
+    issues: int = 0
+    first_issue: Issue | None = None
+    error: str | None = None
+
+
+class GameBatchItem(BatchDetails):
+    status: Literal["passed", "failed", "invalid"]
+
+
+class GameBatchRow(BatchDetails):
+    index: int = Field(ge=1, le=128)
+    status: Literal["passed", "failed", "invalid", "planned", "unchanged", "excluded", "stopped"]
+    fingerprint: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+
+class GameBatchReport(BaseModel):
+    items: list[GameBatchRow] = Field(max_length=128)
+    failed: int
+    checked: int
+    full: bool
+    retry: list[int]
+
+
+class HandoffBinding(Arguments):
+    manifest: str | None = Field(default=None, min_length=1, description="用宿主自己的 actions.json 核对交接单，默认用样例清单")
+
+
+class GameReportInput(HandoffBinding):
+    handoff: str = Field(min_length=1, description="原始工作台交接单")
+    previous: str | None = Field(default=None, min_length=1, description="上一版交接单，比较预期和各条路线首处试演差异")
+    unity_log: str | None = Field(default=None, min_length=1, description="本次 Unity 路线验证日志")
+    godot_log: str | None = Field(default=None, min_length=1, description="本次 Godot 路线验证日志")
+    unity_save_log: str | None = Field(default=None, min_length=1, description="Unity 重开前写入试演存档的独立日志，配合 unity_log 读档日志")
+    godot_save_log: str | None = Field(default=None, min_length=1, description="Godot 重开前写入试演存档的独立日志，配合 godot_log 读档日志")
+    output: str = Field(min_length=1, description="新建的作者回执 JSON 文件")
+    note: str = Field(default="", max_length=2048, description="给作者的说明，列出玩家可感知的变化和未实现项")
+
+
+class ReplayChanges(BaseModel):
+    saves: CursorChange | None = Field(default=None, exclude_if=lambda value: value is None)
+    script: bool
+    intent: bool
+    updated: list[int]
+    added: list[int]
+    removed: int
+    first: list[ReplayPoint] = Field(default_factory=list, exclude_if=lambda value: not value)
+
+
+class GameReport(BaseModel):
+    format: Literal["sparkarc.replay.v1"] = "sparkarc.replay.v1"
+    baseline: str
+    engines: list[Literal["Unity", "Godot"]]
+    recovery: dict[Literal["Unity", "Godot"], Literal["memory", "restart"]] = Field(
+        default_factory=dict, exclude_if=lambda value: not value)
+    routes: int
+    note: str
+    changes: ReplayChanges | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class ReadingCard(Arguments):
+    format: str
+    questions: list[str] = Field(min_length=1)
+
+
+class ReadingCardInput(Arguments):
+    input: ReadingCard = Field(description="审稿笺 JSON 文件或 -，只允许格式和问题编号，最多 2 KiB")
+    language: Literal["zh-CN", "en-US", "ja-JP", "ko-KR"] = Field(default="zh-CN", description="阅读语言")
+
+
+class ReadingQuestions(BaseModel):
+    questions: dict[str, str]
+    evidence: str
+
+
+class RecordingGuideInput(GuideQuery, Arguments):
+    input: RecordingSheet | list[RecordingSheet] = Field(description="录制单 JSON 文件或录制单数组，也可传 -，合计最多 4 MiB")
+
+
+class IdeaBuildInput(Arguments):
+    input: IdeaFile | IdeaSequence = Field(
+        discriminator="format", description="单幕作品或连演稿 JSON 文件或 -，不含项目身份与版本，总计最多 256 KiB",
+    )
+    output: str = Field(min_length=1, description="生成新的交接单 JSON，不附带灵感和独立小说原文")
+
+
+class ReviewSource(Arguments):
+    context: str | None = Field(default=None, min_length=1, description="本地 story context 的 JSON 输出或 data 快照")
+    novel: str | None = Field(default=None, min_length=1, description="核对选段用的单份本地小说原稿")
+    include_quotes: bool = Field(default=False, description="已获授权时，附带核对通过的短引文")
+    source: str = Field(min_length=1, description="已准备好 story.arc、routes.json 和 actions.json 的剧情目录")
+    intent: str = Field(default="", max_length=2048, description="交给作者核对的设计说明")
+
+
+class RevisionSource(ReviewSource):
+    parent: str | None = Field(default=None, min_length=1, description="实际起稿时使用的原交接单，仅携带来源摘要")
+
+
+class BundleUnit(RevisionSource):
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,47}$", description="可移植的固定单元标识")
+    title: str = Field(min_length=1, max_length=128, pattern=r"\S", description="作者看到的作品名")
+    review: str | None = Field(default=None, min_length=1, description="可选，改编手记计划文件")
+    include_quotes: bool = Field(default=False, strict=True, description="仅在获准分享时显式设为 true")
+
+
+class BundleInput(Arguments):
+    input: list[BundleUnit] = Field(min_length=1, max_length=128, description="本地可信清单 JSON 数组或 -")
+    output: str = Field(min_length=1, description="新建整批交付目录，任何一项失败都不发布")
+
+    @model_validator(mode="after")
+    def unique_ids(self):
+        if len(set(unit.id for unit in self.input)) != len(self.input):
+            raise ValueError("交付单元 ID 重复")
+        return self
+
+
+class BundleItem(GameBatchItem):
+    id: str
+
+
+class BundleReport(BaseModel):
+    output: str | None
+    items: list[BundleItem]
+    failed: int
+
+
+class FeedbackInput(ReviewSource):
+    input: ReviewPlan = Field(description="交付时的改编说明 JSON")
+    feedback: str = Field(min_length=1, description="作者下载的 SparkArc.feedback.json")
+
+
+class HandoffSource(RevisionSource):
+    input: ReviewPlan | None = Field(default=None, description="可选，改编说明 JSON，按路线核对场景及引用")
+
+
+class HandoffInput(HandoffSource):
+    output: str = Field(min_length=1, description="新建供 Web 打开和试玩的交接单 JSON")
+
+
+class GameInitInput(HandoffBinding):
+    handoff: str | None = Field(default=None, min_length=1, description="工作台创作交接单，不能同时指定 source")
+    output: str = Field(min_length=1, description="新建本地交付目录，禁止覆盖")
+    source: str | None = Field(default=None, min_length=1, description="含 story.arc、actions.json 和 routes.json 的目录，默认使用雾港样例")
+
+
+class GameInitReceipt(BaseModel):
+    output: str | None
+    package: PackageReceipt
+    check: CheckReport
+    files: list[str]
+
+
+class YarnBuildInput(Arguments):
+    source: str = Field(min_length=1, description="本地单份 .yarn 原稿，首节点作为入口")
+    output: str = Field(min_length=1, description="新建交接单，不改原稿")
+
+
+class YarnIssue(BaseModel):
+    line: int
+    reason: str
+
+
+class YarnReport(BaseModel):
+    notes: list[YarnIssue]
+    delivery: GameInitReceipt | None
+
+
+class GameSyncInput(Arguments):
+    directory: str = Field(min_length=1, description="game init 创建的交付根目录")
+    source: str | None = Field(default=None, min_length=1, description="新版剧情目录，默认读取交付目录内的 source")
+    handoff: str | None = Field(default=None, min_length=1, description="新版创作交接单，与 source 互斥")
+    resolve: Literal["incoming"] | None = Field(default=None, description="仅当明确选择整份来稿时使用 incoming，必须带同一选项重新预览")
+    apply: bool = Field(default=False, description="按预览结果更新现有剧情文件，须同时提交 plan")
+    plan: str | None = Field(default=None, pattern="^[a-f0-9]{64}$", description="预览返回的计划摘要")
+
+
+HandoffPart = Literal["script", "routes", "intent"]
+
+
+class HandoffComparison(BaseModel):
+    state: Literal["same", "matched", "unbased", "diverged"]
+    different: list[HandoffPart]
+    local_edits: list[HandoffPart] | None = None
+    incoming_edits: list[HandoffPart] | None = None
+
+
+class GameSyncReceipt(BaseModel):
+    status: Literal["invalid", "conflict", "preview", "current", "stale", "applied", "rolled_back", "incomplete"]
+    package: PackageReceipt
+    check: CheckReport
+    plan: str | None = None
+    changed: list[str] = Field(default_factory=list)
+    conflicts: list[str] = Field(default_factory=list)
+    comparison: HandoffComparison | None = Field(default=None, exclude_if=lambda value: value is None)
+    previous_revision: str | None = None
+    intent_changed: bool = False
+    routes_added: list[str] = Field(default_factory=list)
+    routes_changed: list[str] = Field(default_factory=list)
+    routes_removed: list[str] = Field(default_factory=list)
+    actions_added: list[str] = Field(default_factory=list)
+    actions_removed: list[str] = Field(default_factory=list)
+
+
+class BookmarkInput(Arguments):
+    file: str = Field(min_length=1, description="作者明确提供的同版 ARC 稿件")
+    input: TrialBookmark = Field(description="私用试玩书签 JSON 文件或 -，最多 256 KiB")
+
+
 class GameInput(Arguments):
     file: str = Field(min_length=1, description="本机 ARC 稿件")
     output: str = Field(min_length=1, description="新建 JSON 数据包，拒绝覆盖已有文件")
 
 
 class GameCheckInput(Arguments):
+    previous_package: str | None = Field(default=None, min_length=1, description="上一版剧情包，配合旧存档只读核对续玩风险")
+    bindings: bool = Field(default=False, description="列出本稿动作调用位置、场景规则和复测路线")
+    previous_manifest: str | None = Field(default=None, min_length=1, description="按当前剧情比对上版宿主清单，只列接入变化")
     origins: str | None = Field(default=None, min_length=1, description="重编稿的 sources.json，配合 --source 回查原场次")
     source: str | None = Field(default=None, min_length=1, description="可选的 ARC 原稿，重新编译核对版本与行号")
     routes: str | None = Field(default=None, min_length=1, description="可选的跨引擎验收路线 JSON")
@@ -161,6 +427,7 @@ class Command:
     effect: str = "read"
     mcp_name: str | None = None
     example_args: tuple[str, ...] = ()
+    input_limit: int = 2 * 1024 * 1024
 
     def example(self) -> list[str]:
         target = ["--project", "示例"] if self.project else []
@@ -206,11 +473,21 @@ SUMMARY = Command("work.inspect", "按清单路径检查单份稿件的结构与
                   example_args=("--path", "正文.arc"))
 MANUSCRIPTS = Command("work.list", "列出作品中的小说和剧本稿件", ManuscriptListInput, True, Inventory, mcp_name="list_manuscripts")
 PROJECTS = Command("project.list", "列出当前身份可访问的项目", Arguments, False, list[str], mcp_name="list_projects")
+WORLDVIEW = Command("worldview.read", "读取世界观全文", Arguments, True, str, mcp_name="read_worldview")
+SYNOPSIS = Command("synopsis.read", "读取故事梗概", Arguments, True, str, mcp_name="read_synopsis")
+BEATS = Command("beats.read", "读取故事节拍表", Arguments, True, str, mcp_name="read_beat_sheet")
+CHARACTER = Command("character.read", "按姓名读取角色档案和作者确认关系", CharacterInput, True, str,
+                    mcp_name="read_character", example_args=("--character-name", "阿澄"))
+CONTEXT = Command("story.context", "批量核对设定、角色、作者关系、故事记忆与演出素材", ContextInput, True,
+                  ContextPack, mcp_name="read_story_context", example_args=("--input", "资料.json"))
 CHAPTERS = Command("chapter.list", "读取逻辑大纲结构", Arguments, True, str, mcp_name="list_chapters")
 SCENE = Command("scene.read", "按逻辑索引读取正文，省略场景时读取整章", ReadChapterSceneInput, True, str, mcp_name="read_chapter_scene",
                 example_args=("--chapter-index", "0", "--scene-index", "0"))
 OUTLINE = Command("outline.read", "读取指定逻辑分组的大纲原文", ReadChapterOutlineRawInput, True, str, mcp_name="read_chapter_outline_raw",
                   example_args=("--chapter-index", "0"))
+OUTLINE_PLAN = Command("outline.plan", "分页核对大纲拟生成的底稿及同名正文，不创建文件",
+                       OutlinePlanInput, True, OutlinePlan, mcp_name="plan_outline_files",
+                       example_args=("--format", "novel"))
 
 CHECK_ROUTE = Command("check.route", "离线回放并核对角色知情证据", CheckRouteInput, False, Report, local=True,
                       example_args=("--bundle", "client/src/examples/fog-harbor", "--route", "B2", "--revision", "fog-1", "--variant", "fixed"))
@@ -225,10 +502,43 @@ MANUSCRIPT = Command("novel.preview", "离线预览原稿的章节边界", Manus
 BENCH = Command("bench.run", "在临时目录与仓库虚构样例上运行确定性对照", BenchInput, False, BenchReport, local=True)
 
 GUIDE = Command("skill.read", "阅读内置创作指南，不访问账户或项目", GuideInput, False, str, local=True)
+INSTALL = Command("skill.install", "预览或添加项目级创作和游戏技能，保留已有修改", InstallInput, False,
+                  InstallReport, local=True, effect="local_write", example_args=("--host", "codex", "--directory", "."))
 
 ADAPTATION = Command("adapt.compare", "离线核对原稿、手改演出和改编候选", AdaptationArgs, False,
                      AdaptationReport, local=True, example_args=("--input", "client/src/examples/fog-harbor/adaptation.json"))
 
+GAME_REPORT = Command("game.report", "按引擎回放记录生成作者回执", GameReportInput, False, GameReport,
+                      local=True, effect="create_local_file",
+                      example_args=("--handoff", "SparkArc.handoff.json", "--unity-log", "unity.log",
+                                    "--output", "SparkArc.replay.json"))
+GAME_BATCH = Command("game.batch", "只读编译并检查一批剧情目录", GameBatchInput, False, GameBatchReport,
+                     local=True, example_args=("--input", "目录清单.json"))
+GAME_BUNDLE = Command("game.bundle", "批量新建作者交接单和双引擎工作区", BundleInput, False, BundleReport,
+                      local=True, effect="create_local_file", example_args=("--input", "作品清单.json", "--output", "release"))
+GAME_HANDOFF = Command("game.handoff", "核对多场剧本并生成供作者试玩的交接单", HandoffInput, False, GameInitReceipt,
+                       local=True, effect="create_local_file", example_args=("--source", "demo/source", "--output", "SparkArc.handoff.json"))
+GAME_FEEDBACK = Command("game.feedback", "只读核对作者意见与当前改编资料、路线和剧本版本", FeedbackInput, False, FeedbackReport,
+                        local=True, example_args=("--source", "demo/source", "--input", "review.json", "--feedback", "SparkArc.feedback.json"))
+YARN_BUILD = Command("yarn.build", "从单文件 Yarn 对白、选择和跳转生成交接单，需要 Node.js 24", YarnBuildInput,
+                     False, YarnReport, local=True, effect="create_local_file",
+                     example_args=("--source", "story.yarn", "--output", "SparkArc.handoff.json"))
+REVIEW_CARD = Command("review.card", "按工作台的语言展开审稿笺，不读作品、不调用模型", ReadingCardInput,
+                      False, ReadingQuestions, local=True, input_limit=2048,
+                      example_args=("--input", "SparkArc.reading-card.json", "--language", "zh-CN"))
+RECORDING_GUIDE = Command("recording.guide", "从给定录制单查同一语言的演员、读音与语气，跳过待复核行",
+                          RecordingGuideInput, False, VoiceGuide, local=True, input_limit=4 * 1024 * 1024,
+                          example_args=("--input", "part.recording.json", "--language", "zh-CN", "--term", "重楼"))
+IDEA_BUILD = Command("idea.build", "用工作台试演编译器生成交接单并核对路线，需要 Node.js 24", IdeaBuildInput,
+                     False, GameInitReceipt, local=True, effect="create_local_file", input_limit=256 * 1024,
+                     example_args=("--input", "SparkArc.idea.json", "--output", "SparkArc.handoff.json"))
+GAME_INIT = Command("game.init", "校验并生成 Unity 与 Godot 接入样例", GameInitInput, False, GameInitReceipt,
+                    local=True, effect="create_local_directory", example_args=("--output", "story-demo"))
+GAME_SYNC = Command("game.sync", "预览并按版本更新交付目录中的剧情和路线，保留宿主代码", GameSyncInput, False,
+                    GameSyncReceipt, local=True, effect="update_local_files", example_args=("--directory", "story-demo"))
+GAME_BOOKMARK = Command("game.bookmark", "离线核对作者试玩书签，定位到当次访问和门槛，不运行引擎动作",
+                        BookmarkInput, False, BookmarkReport, local=True, input_limit=256 * 1024,
+                        example_args=("--file", "story.arc", "--input", "SparkArc.bookmark.json"))
 GAME_BUILD = Command("game.build", "编译跨引擎剧情包", GameInput, False, PackageReceipt,
                      local=True, effect="create_local_file",
                      example_args=("--file", "client/src/examples/fog-harbor/story.arc", "--output", "fog.json"))
@@ -247,6 +557,7 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
                  example_args=("--request-id", "draft-01"))
 
 COMMANDS = {cmd.name: cmd for cmd in (
-    PROJECTS, CHAPTERS, SCENE, OUTLINE, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION, GAME_BUILD, GAME_CHECK,
+    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION,
+    INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

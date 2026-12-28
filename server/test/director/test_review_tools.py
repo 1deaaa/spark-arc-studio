@@ -11,7 +11,7 @@ from agents.tools.stream_events import build_tool_stream_event, is_tool_result_f
 from core.request_context import current_agent_id, current_project_name, current_user_id
 from core.utils import ensure_project_directory
 from story.change_contract import Decision
-from story.changes import ChangeBook
+from story.changes import ChangeBook, ChangeConflict
 
 
 @pytest.fixture
@@ -74,6 +74,32 @@ def test_director_proposal_and_receipt(author):
     assert path.read_text(encoding="utf8") == original.replace("执行失败，等我", "执行失败，再等一天")
     request["edits"][0]["replacement"] = "另一条"
     assert is_tool_result_failure(submit_manuscript_review.name, submit_manuscript_review.invoke(request))
+
+
+@pytest.mark.parametrize("winner", ["native", "cli", "mcp"])
+def test_author_decision_protects_against_other_channels(author, winner):
+    path = author / "灯.arc"
+    path.write_text("# 灯\n[旁白]\n还亮着。", encoding="utf8")
+    book = ChangeBook("7", "海")
+    target = json.loads(find_review_text.invoke({"path": path.name, "search": "还亮着"}))
+    variants = {"native": "将熄未熄", "cli": "忽明忽暗", "mcp": "只亮了一瞬"}
+    for channel, text in variants.items():
+        proposal = {"path": path.name, "base": target["base"], "edits": [
+            {"search": "还亮着", "replacement": text, "offset": target["hits"][0]["offset"]}]}
+        if channel == "native":
+            assert json.loads(submit_manuscript_review.invoke(proposal))["status"] == "pending"
+        else:
+            book.authorize(True, channel)
+            book.external("propose", channel=channel, input=proposal, request_id=channel, dry_run=False)
+    decisions = {item["source"]: Decision(request_id=item["request_id"], digest=item["digest"],
+                                          action="apply", selected=[0]) for item in book.inbox()["items"]}
+    assert decisions.keys() == variants.keys()
+    assert book.decide(decisions.pop(winner))["status"] == "committed"
+    for other in decisions.values():
+        assert book.compare(other.request_id, other.digest)["stale"]
+        with pytest.raises(ChangeConflict):
+            book.decide(other)
+    assert path.read_text(encoding="utf8").endswith(variants[winner] + "。")
 
 
 def test_novel_paging_and_non_owner(author):

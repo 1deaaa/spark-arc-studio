@@ -1,6 +1,7 @@
 """作者授权的改稿。请求和原文保存在个人状态目录，不随项目导出。"""
 import hashlib
 import json
+import re
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -10,10 +11,10 @@ from pathlib import Path, PurePosixPath
 from core.json_state import json_state_lock, save_json_file_atomic
 from core.manuscript_lock import manuscript_lock
 from core.text_patch import PatchPlan, plan_patch
-from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
+from core.text_revision import RevisionConflict, commit_text, read_text_snapshot, read_text_source
 from core.project_private import private_folder
-from story.change_impact import check_impact, replay_edit
-from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, Proposal, ReplayEdit
+from story.change_impact import check_impact, find_change_targets, replay_edit, speaker_edits
+from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, Proposal, Relocation, ReplayEdit, SpeakerEdits
 from story.file_naming import build_display_story_path, resolve_manuscript
 
 
@@ -43,6 +44,30 @@ def _candidate(path: str, original: str, edits: list[Edit], *, replay: ReplayEdi
     return plan, check_impact(path, original, plan.content, replay=replay)
 
 
+def _novel_edits(source: str, edits: list[Edit], *, source_offsets: bool) -> list[Edit]:
+    from story.novel_parser import parse_novel_document
+
+    document = parse_novel_document(source)
+    body = document["body"]
+    start = source.find(body)
+    # 旧格式可能重排过正文或夹有内部构思。不能在源文件中猜测第几次同名出现。
+    if not body or start < 0 or source.find(body, start + 1) >= 0:
+        raise ValueError("正文无法唯一映射到源稿")
+    positions = []
+    for edit in edits:
+        if edit.offset is None:
+            raise ValueError("缺少原句位置")
+        positions.append(edit.offset - start if source_offsets else edit.offset)
+    pairs = [(e.search, e.replacement) for e in edits]
+    expected = plan_patch(body, pairs, offsets=positions)
+    absolute = [start + pos for pos in positions]
+    candidate = plan_patch(source, pairs, offsets=absolute)
+    # JSON 转义或控制字段可能改变解析语义，必须证明候选只改了指定可见文字。
+    if parse_novel_document(candidate.content) != {**document, "body": expected.content}:
+        raise ValueError("改动不只影响指定的可见文字")
+    return [edit.model_copy(update={"offset": pos}) for edit, pos in zip(edits, absolute, strict=True)]
+
+
 @dataclass
 class _Prepared:
     path: str
@@ -66,8 +91,6 @@ class ChangeBook:
             yield
 
     def _record(self, key: str) -> Path:
-        import re
-
         if not re.fullmatch(REQUEST, key):
             raise ValueError("无效的请求编号")
         return self.folder / ("change-" + _digest(key) + ".json")
@@ -146,19 +169,76 @@ class ChangeBook:
         with self._locked_project():
             return self._propose(proposal, key, False, "native")
 
+    def propose_novel_edits(self, data: Proposal):
+        """查前文给出可见正文坐标，审阅与撤销始终使用源稿坐标。"""
+        with self._locked_project():
+            return self._novel_proposal(data)
+
+    @staticmethod
+    def term_key(data: Proposal) -> str:
+        # 在可见正文坐标上建立稳定编号。即使已采纳导致源稿变化，也能先找到回执。
+        return "term-" + _digest(data.model_dump(exclude_none=True))[:40]
+
+    def _term_receipt(self, key: str):
+        if not self._record(key).exists():
+            return None
+        item = self._load(key)
+        if item["source"] != "author":
+            raise ChangeConflict("改稿编号已被占用")
+        return {"request_id": key, "status": item["status"], "selected": item.get("selected")}
+
+    def term_receipts(self, proposals: list[Proposal]):
+        with self._locked_project():
+            return [self._term_receipt(self.term_key(data)) for data in proposals]
+
+    def submit_term(self, data: Proposal, *, separate: tuple[Proposal, ...] = ()):
+        with self._locked_project():
+            key = self.term_key(data)
+            previous = self._term_receipt(key)
+            if previous:
+                return previous
+            # 一起送审前在同一把锁里核对组成清单，避免预览后有人已单独送审。
+            if any(self._term_receipt(self.term_key(item)) for item in separate):
+                raise ChangeConflict("部分改动已单独送审")
+            self._novel_proposal(data, key)
+            return self._term_receipt(key)
+
+    def _novel_proposal(self, data: Proposal, key: str | None = None):
+        path = resolve_manuscript(self.user, self.project, data.path, exact=True)
+        if path.lower().endswith(".arc") or data.requires:
+            raise ValueError("只接受小说正文试改")
+        snapshot = read_text_snapshot(path)
+        if snapshot.revision != data.base:
+            raise ChangeConflict("原稿已变化")
+        source = snapshot.content
+        edits = _novel_edits(source, data.edits, source_offsets=False)
+        proposal = data.model_copy(update={"edits": edits})
+        key = key or "novel-" + _digest(proposal.model_dump(exclude_none=True))[:32]
+        return self._propose(proposal, key, False, "author")
+
+    def _dialogue_source(self, data: ReplayEdit | SpeakerEdits) -> str:
+        path = resolve_manuscript(self.user, self.project, data.path)
+        if not path.lower().endswith(".arc"):
+            raise ValueError("仅支持剧本对白")
+        snapshot = read_text_snapshot(path)
+        if snapshot.revision != data.base:
+            raise ChangeConflict("原稿已变化")
+        return snapshot.content
+
+    def propose_speaker_edits(self, data: SpeakerEdits):
+        with self._locked_project():
+            edits = speaker_edits(self._dialogue_source(data), data)
+            proposal = Proposal(path=data.path, base=data.base, edits=edits, group=data.speaker[:80])
+            return self._propose(proposal, data.request_id, False, "author")
+
     def propose_replay_edit(self, data: ReplayEdit):
         with self._locked_project():
-            path = resolve_manuscript(self.user, self.project, data.path)
-            if not path.lower().endswith(".arc"):
-                raise ValueError("仅支持剧本对白")
-            snapshot = read_text_snapshot(path)
-            if snapshot.revision != data.base:
-                raise ChangeConflict("原稿已变化")
-            edit = replay_edit(snapshot.content, data)
+            edit = replay_edit(self._dialogue_source(data), data)
             proposal = Proposal(path=data.path, base=data.base, edits=[edit])
             return self._propose(proposal, data.request_id, False, "author", replay=data)
 
-    def _propose(self, proposal: Proposal, key: str, preview: bool, source: str, *, replay: ReplayEdit | None = None):
+    def _propose(self, proposal: Proposal, key: str, preview: bool, source: str, *,
+                 replay: ReplayEdit | None = None, relocated_from: str | None = None):
         record = self._record(key)
         fingerprint = _digest([proposal.model_dump(exclude_none=True), source])
         if not preview and record.exists():
@@ -184,6 +264,8 @@ class ChangeBook:
                       "column": pos - current.content.rfind("\n", 0, pos)} for pos in plan.starts]
         item = {"request_id": key, "digest": fingerprint, "proposal": proposal.model_dump(exclude_none=True),
                 "source": source, "impact": impact.model_dump(), "locations": locations, "status": "preview" if preview else "pending"}
+        if relocated_from:
+            item["relocated_from"] = relocated_from
         if not preview:
             if sum(1 for _ in self.folder.glob("change-*.json")) >= 1000:
                 raise ValueError("项目提案数量超限")
@@ -192,36 +274,65 @@ class ChangeBook:
             save_json_file_atomic(str(record), item)
         return item
 
-    def inbox(self, offset: int = 0, pinned: list[str] | None = None):
+    def _activity(self):
+        # 只取目录元数据。刷新提示不重读长篇原稿、工具内容或补丁正文。
+        records = [(file, file.stat()) for file in self.folder.glob("change-*.json")]
+        records.sort(key=lambda pair: (pair[1].st_mtime_ns, pair[0].name), reverse=True)
+        access = self._access()
+        now = time.time()
+        permissions = {"enabled": access.get(self._field("cli"), 0) > now,
+                       "mcp_enabled": access.get(self._field("mcp"), 0) > now}
+        cursor = _digest([permissions, [(p.name, st.st_mtime_ns, st.st_size, st.st_ino) for p, st in records]])
+        return records, {**permissions, "cursor": cursor}
+
+    def activity(self):
         with self._locked_project():
-            paths = sorted(self.folder.glob("change-*.json"), key=lambda f: f.stat().st_mtime_ns, reverse=True)
+            return self._activity()[1]
+
+    def inbox(self, offset: int = 0, pinned: list[str] | None = None, *, include_activity: bool = False,
+              reference: str | None = None):
+        with self._locked_project():
+            records, state = self._activity()
+            paths = [p for p, _ in records]
             items = []
-            for path in paths[offset:offset + 10]:
+            details = {}
+            for path, stat in records[offset:offset + 10]:
                 item = json.loads(path.read_text(encoding="utf-8"))
                 if item["status"] in {"applying", "verify"}:
                     item = self._load(item["request_id"])
                 items.append(item)
-            result = {"enabled": self._enabled("cli"), "mcp_enabled": self._enabled("mcp"),
+                if not include_activity:
+                    continue
+                file = PurePosixPath(item["proposal"]["path"].replace("\\", "/"))
+                directory = "" if file.parent == PurePosixPath(".") else str(file.parent)
+                details[item["request_id"]] = {"updated": stat.st_mtime,
+                                               "display_path": build_display_story_path(directory, file.name)}
+            result = {"enabled": state["enabled"], "mcp_enabled": state["mcp_enabled"],
                       "items": items, "total": len(paths)}
-            # 跨页只跟踪作者已勾选的编号。排序会随审批变化，每次返回本次快照中的页码。
+            if include_activity:
+                result.update(cursor=state["cursor"], details=details)
+            # 另允许跟踪一份对读参照，不增加审批批次的容量。两类记录共用本次快照和依赖检查。
             if pinned and len(pinned) > 10:
                 raise ValueError("单批最多十份提案")
             pages = {path: index // 10 + 1 for index, path in enumerate(paths)}
             visible = {item["request_id"] for item in items}
             retained = []
-            for key in dict.fromkeys(pinned or []):
+            tracked = dict.fromkeys(pinned or [])
+            if reference is not None:
+                tracked[reference] = None
+            for key in tracked:
                 if key not in visible and self._record(key) in pages:
                     item = self._load(key)
                     if item["status"] == "pending":
                         retained.append(item)
-            if pinned:
+            if tracked:
                 result["pinned"] = retained
             parents = dict.fromkeys(key for item in [*items, *retained] if item["status"] == "pending"
                                     for key in item["proposal"].get("requires") or [])
             if parents:
                 result["dependencies"] = {key: self._dependency_status(key) for key in parents}
-            if pinned or parents:
-                result["pages"] = {key: pages[path] for key in {*parents, *(pinned or [])}
+            if tracked or parents:
+                result["pages"] = {key: pages[path] for key in {*parents, *tracked}
                                    if (path := self._record(key)) in pages}
             return result
 
@@ -269,7 +380,7 @@ class ChangeBook:
             raise ChangeConflict("提案已处理或需要核对")
         edits = _selected_edits(proposal, selected)
         path = resolve_manuscript(self.user, self.project, proposal.path)
-        current = read_text_snapshot(path)
+        current, raw = read_text_source(path)
         if current.revision != proposal.base:
             raise ChangeConflict("基线已变更")
         plan, impact = _candidate(path, current.content, edits)
@@ -277,6 +388,11 @@ class ChangeBook:
             item["proposal_impact"] = item["impact"]
         item.update(status="applying", impact=impact.model_dump(), selected=selected, candidate_digest=_digest(plan.content),
                     result_starts=plan.result_starts)
+        if "\r" in raw:
+            # 提案只允许行内替换。回执和逆向坐标保留规范化视图，写盘沿用逐行的原换行符。
+            endings = iter(re.findall(r"\r\n?|\n", raw))
+            output = re.sub("\n", lambda _: next(endings), plan.content)
+            plan = PatchPlan(output, plan.starts, plan.result_starts)
         return _Prepared(path, current.content, plan, item)
 
     def _commit(self, change: _Prepared):
@@ -349,7 +465,40 @@ class ChangeBook:
             item = self._load(key)
             return {"content": self._read_baseline(item), "path": item["proposal"]["path"]}
 
-    def compare(self, key: str, digest: str, selected: list[int] | None = None):
+    def _relocatable(self, key: str, digest: str, revision: str) -> Proposal:
+        item, proposal = self._verified(key, digest)
+        if item["status"] != "pending" or revision == proposal.base:
+            raise ChangeConflict("仅可对照已过期的待审提案")
+        return proposal
+
+    def relocation_targets(self, key: str, digest: str, revision: str, index: int, start: int):
+        with self._locked_project():
+            proposal = self._relocatable(key, digest, revision)
+            edit = _selected_edits(proposal, [index])[0]
+            result = find_change_targets(self.user, self.project, proposal.path, edit.search, start, with_context=True)
+            if result["base"] != revision:
+                raise ChangeConflict("对照期间作品又有更新")
+            return result
+
+    def relocate(self, data: Relocation):
+        """在新稿上按作者逐句指定的位置另建待审提案，保留旧提案、依赖与出处。"""
+        with self._locked_project():
+            old = self._relocatable(data.request_id, data.digest, data.revision)
+            targets = sorted(data.targets, key=lambda target: target.index)
+            selected = _selected_edits(old, [target.index for target in targets])
+            edits = [e.model_copy(update={"offset": target.offset})
+                     for e, target in zip(selected, targets, strict=True)]
+            path = resolve_manuscript(self.user, self.project, old.path)
+            if not path.lower().endswith(".arc"):
+                current = read_text_snapshot(path)
+                if current.revision != data.revision:
+                    raise ChangeConflict("对照期间作品又有更新")
+                edits = _novel_edits(current.content, edits, source_offsets=True)
+            proposal = old.model_copy(update={"base": data.revision, "edits": edits})
+            key = "move-" + _digest([data.request_id, data.digest, proposal.model_dump()])[:32]
+            return self._propose(proposal, key, False, "author", relocated_from=data.request_id)
+
+    def compare(self, key: str, digest: str, selected: list[int] | None = None, *, include_revision: bool = False):
         """作者按需读取三份文本。旧记录只有当前版本仍等于基线时才能补出原文。"""
         with self._locked_project():
             item, proposal = self._verified(key, digest)
@@ -375,6 +524,8 @@ class ChangeBook:
             display_path = build_display_story_path("" if directory == PurePosixPath(".") else str(directory), Path(target).name)
             result = {"display_path": display_path, "original": original, "current": current.content, "candidate": plan.content,
                       "stale": stale, "status": item["status"]}
+            if include_revision:
+                result["revision"] = current.revision
             if selected is not None:
                 result.update(impact=impact.model_dump(), selected=sorted(selected))
             return result

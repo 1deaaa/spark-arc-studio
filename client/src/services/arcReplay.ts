@@ -1,4 +1,4 @@
-import type { ArcDialogueNode, ArcOptionNode, ArcScene } from './arcParser';
+import type { ArcDialogueNode, ArcScene } from './arcParser';
 
 export interface ReplayCursor {
   scene: number;
@@ -6,28 +6,33 @@ export interface ReplayCursor {
   frames: { index: number; via?: number }[];
 }
 
-export type ReplayPosition =
+// 编辑器与公开播放器只共享叙事顺序，不需要把玩家的文本补成带私有构思的编辑节点。
+type PathNode<N> = { next?: string; opt?: { optn?: string; dia?: N[] }[] };
+type PathScene<N> = { scene?: string; dia: N[] };
+type PathPosition<N extends PathNode<N>> =
   | { kind: 'end' }
   | { kind: 'invalid'; reason: 'missing' | 'ambiguous' | 'choice' | 'cursor' }
-  | { kind: 'line'; cursor: ReplayCursor; node: ArcDialogueNode; parent?: ArcOptionNode };
+  | { kind: 'line'; cursor: ReplayCursor; node: N; parent?: NonNullable<N['opt']>[number] };
+
+export type ReplayPosition = PathPosition<ArcDialogueNode>;
 
 export function startReplay(scenes: ArcScene[], scene = 0): ReplayPosition {
   return locate(scenes, { scene, frames: [{ index: 0 }] });
 }
 
 // 仅遍历叙事顺序。调用方决定如何呈现动作，回放本身永远不执行外部副作用。
-function locate(scenes: ArcScene[], cursor: ReplayCursor): ReplayPosition {
+function locate<N extends PathNode<N>>(scenes: PathScene<N>[], cursor: ReplayCursor): PathPosition<N> {
   let scene = cursor.scene;
   const frames = cursor.frames.map(frame => ({ ...frame }));
   while (scene < scenes.length) {
     if (!scenes[scene] || !frames.length) return { kind: 'invalid', reason: 'cursor' };
-    let parent: ArcOptionNode | undefined;
-    let list: ArcDialogueNode[] = scenes[scene].dia;
+    let parent: NonNullable<N['opt']>[number] | undefined;
+    let list: N[] = scenes[scene].dia;
     for (let depth = 1; depth < frames.length; depth++) {
       const option = list[frames[depth - 1].index]?.opt?.[frames[depth].via ?? -1];
       if (!option) return { kind: 'invalid', reason: 'cursor' };
       parent = option;
-      list = option.dia;
+      list = option.dia ?? [];
     }
     const frame = frames[frames.length - 1];
     if (list[frame.index]) return { kind: 'line', cursor: { scene, frames }, node: list[frame.index], parent };
@@ -53,9 +58,9 @@ export function resolveSceneTarget<T>(scenes: T[], name: string, label: (scene: 
   return target === -1 ? 'missing' as const : target;
 }
 
-export function advanceReplay(
-  scenes: ArcScene[], position: Extract<ReplayPosition, { kind: 'line' }>, choice?: number,
-): ReplayPosition {
+export function advanceReplay<N extends PathNode<N>>(
+  scenes: PathScene<N>[], position: Extract<PathPosition<N>, { kind: 'line' }>, choice?: number,
+): PathPosition<N> {
   const { cursor, node } = position;
   const frames = cursor.frames.map(frame => ({ ...frame }));
   if (node.opt?.length) {
@@ -66,7 +71,7 @@ export function advanceReplay(
   } else if (node.next) {
     const target = resolveSceneTarget(scenes, node.next, scene => scene.scene);
     if (typeof target !== 'number') return { kind: 'invalid', reason: target };
-    return startReplay(scenes, target);
+    return locate(scenes, { scene: target, frames: [{ index: 0 }] });
   } else {
     frames[frames.length - 1].index++;
   }
@@ -75,17 +80,33 @@ export function advanceReplay(
 
 export type ReplayLine = Extract<ReplayPosition, { kind: 'line' }>;
 export type ReplayStep = number | null;
+
+// 只在既有历史中移动，不能跨过演出、动作、场景或选择，也不能把未走过的内容当作已读。
+export function recordedDialogueEnd(history:readonly {position:ReplayLine}[],index:number) {
+  let at=index;
+  while (at+1<history.length) {
+    const {node,cursor}=history[at].position;
+    if (node.next || node.opt?.length || node.act || node.presentation || node.show ||
+        history[at+1].position.cursor.scene!==cursor.scene) break;
+    at++;
+  }
+  return at;
+}
 export const maxReplaySteps = 4096;
 
-export function followReplay(scenes: ArcScene[], steps: ReplayStep[], onVisit?: (position: ReplayLine, choice?: string) => void) {
+export function followReplay<N extends PathNode<N>>(
+  scenes: PathScene<N>[], steps: ReplayStep[],
+  onVisit?: (position: Extract<PathPosition<N>, { kind: 'line' }>, choice?: string) => void,
+  start: ReplayCursor = { scene: 0, frames: [{ index: 0 }] },
+) {
   if (!Array.isArray(steps) || steps.length > maxReplaySteps) return null;
-  let position = startReplay(scenes);
+  let position = locate(scenes, start);
   const choices: string[] = [];
   for (const step of steps) {
     if (position.kind !== 'line' || (step !== null && !Number.isSafeInteger(step))) return null;
     const choice = step === null ? undefined : position.node.opt?.[step];
     onVisit?.(position, choice?.optn);
-    if (choice) choices.push(choice.optn);
+    if (choice) choices.push(choice.optn ?? "");
     position = advanceReplay(scenes, position, step ?? undefined);
     if (position.kind === 'invalid') return null;
   }

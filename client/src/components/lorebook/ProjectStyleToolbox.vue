@@ -130,6 +130,8 @@
             </ui-text>
           </div>
 
+          <ProjectImageUse v-if="selectedBackgroundReferenceId && projectStore.currentProject"
+            :project="projectStore.currentProject" :query="{track:'bg',id:selectedBackgroundReferenceId}" />
           <StudioSeamlessTextarea
             v-model:value="backgroundLibraryPrompt"
             :autosize="{ minRows: 3, maxRows: 6 }"
@@ -176,7 +178,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { defineAsyncComponent, computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { UiButton, UiCard, UiIcon, UiSelect, UiSpace, UiSwitch, UiText } from '@/components/controls';
 import { Check, Sparkles, Upload } from '@lucide/vue';
@@ -206,6 +208,7 @@ defineProps({
   embedded: { type: Boolean, default: false },
 });
 
+const ProjectImageUse = defineAsyncComponent(()=>import('../dlg-editor/ProjectImageUse.vue'));
 const projectStore = useProjectStore();
 const sceneStore = useSceneStore();
 const { t } = useI18n();

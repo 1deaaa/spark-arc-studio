@@ -1,6 +1,6 @@
 <template>
   <div class="playtest" @click.stop>
-    <button class="pin" :aria-label="t('playtest.title')" :title="t('playtest.title')" @click="open">
+    <button class="pin" :class="{ recording }" :aria-label="title" :title="title" @click="open">
       <MessageSquarePlus :size="19" />
     </button>
     <dialog ref="dialog" aria-labelledby="report-title" @close="clear">
@@ -12,7 +12,8 @@
         <button :aria-pressed="!importing" @click="importing = false">{{ t('playtest.create') }}</button>
         <button :aria-pressed="importing" @click="importing = true">{{ t('playtest.import') }}</button>
       </nav>
-      <label v-if="importing">{{ t('playtest.paste') }}
+      <button v-if="importing && card" class="replace" @click="raw = ''">{{ t('choiceTrail.replace') }}</button>
+      <label v-if="importing && !card" class="paste">{{ t('playtest.paste') }}
         <textarea v-model="raw" rows="3" maxlength="16384" spellcheck="false" />
       </label>
       <p v-if="importing && raw && !card" role="alert">{{ t(parsed === 'mismatch' ? 'playtest.mismatch' : 'playtest.invalid') }}</p>
@@ -30,21 +31,39 @@
         <label>{{ t('playtest.note') }}
           <textarea v-model="note" maxlength="600" rows="3" />
         </label>
-        <p>{{ t('playtest.privacy') }}</p>
+        <details v-if="!recording && capture && !note.trim()" class="record">
+          <summary>{{ t('choiceTrail.begin') }}</summary>
+          <p>{{ t('choiceTrail.memory') }}</p>
+          <button @click="begin">{{ t('choiceTrail.start') }}</button>
+        </details>
+        <div v-if="recording" class="record">
+          <small>{{ t('choiceTrail.active') }}</small>
+          <button @click="discard">{{ t('choiceTrail.clear') }}</button>
+        </div>
+        <label class="attach" v-if="trail">
+          <input v-model="include" type="checkbox" />
+          {{ t('choiceTrail.attach', { n: trail.steps.length }) }}
+        </label>
+        <p>{{ t(include ? 'choiceTrail.scope' : 'playtest.privacy') }}</p>
+        <PlaytestTrail v-if="include && history" :stories="stories" :history="history" :can-jump="false" />
+        <p v-else-if="include" role="alert">{{ t('choiceTrail.invalid') }}</p>
         <details :open="manual">
           <summary>{{ t('playtest.contents') }}</summary>
           <textarea :aria-label="t('playtest.contents')" readonly :value="encoded" rows="4" @focus="selectAll" />
         </details>
-        <button class="primary" @click="copy"><Copy :size="16" />{{ t('playtest.copy') }}</button>
+        <button class="primary" :disabled="!encoded" @click="copy"><Copy :size="16" />{{ t('playtest.copy') }}</button>
         <p v-if="copied || manual" role="status">{{ t(copied ? 'playtest.copied' : 'playtest.manual') }}</p>
       </template>
       <template v-else-if="card">
         <strong>{{ t(`playtest.${card.kind}`) }}</strong>
         <p class="note">{{ card.note }}</p>
         <p>{{ t('playtest.resume') }}</p>
-        <button class="primary" @click="jump"><LocateFixed :size="16" />{{ t('playtest.jump') }}</button>
+        <PlaytestTrail v-if="card.history" :stories="stories" :history="card.history" can-jump @jump="jump" />
+        <button class="primary" @click="jump(card.point)"><LocateFixed :size="16" />{{ t('playtest.jump') }}</button>
       </template>
       <p v-else-if="!importing" role="alert">{{ t('playtest.invalid') }}</p>
+      <RevisitCase v-if="importing && snapshot.owner && (!raw || card?.history)" :snapshot="snapshot"
+        :stories="stories" :raw="raw" @jump="jump" />
     </dialog>
   </div>
 </template>
@@ -54,10 +73,12 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Copy, LocateFixed, MessageSquarePlus, X } from '@lucide/vue';
 import type { StoryScene } from '@/utils/scriptProgress';
-import { describePoint, encodeCard, issueKinds, readCard, type IssueKind, type PlaytestPoint, type PlaytestSnapshot } from '@/services/playtestCard';
+import RevisitCase from './RevisitCase.vue';
+import PlaytestTrail from './PlaytestTrail.vue';
+import { replayTrail, type ChoiceTrail, describePoint, encodeCard, issueKinds, readCard, type IssueKind, type PlaytestPoint, type PlaytestSnapshot } from '@/services/playtestCard';
 
-const props = defineProps<{ snapshot: PlaytestSnapshot; stories: StoryScene[]; point: PlaytestPoint }>();
-const emit = defineEmits<{ jump: [point: PlaytestPoint] }>();
+const props = defineProps<{ snapshot: PlaytestSnapshot; stories: StoryScene[]; point: PlaytestPoint; recording?: boolean; capture?: () => ChoiceTrail | undefined }>();
+const emit = defineEmits<{ jump: [point: PlaytestPoint]; record: [active: boolean] }>();
 const { t } = useI18n();
 const dialog = ref<HTMLDialogElement>();
 const importing = ref(false);
@@ -67,27 +88,46 @@ const kind = ref<IssueKind>('typo');
 const manual = ref(false);
 const copied = ref(false);
 const captured = ref<PlaytestPoint>();
+const trail = ref<ChoiceTrail>();
+const include = ref(false);
+const history = computed(() => include.value && captured.value && trail.value
+  ? replayTrail(props.stories, trail.value, captured.value) : null);
 const parsed = computed(() => importing.value && props.snapshot.owner && raw.value
   ? readCard(raw.value, props.snapshot.snapshot, props.stories) : null);
 const card = computed(() => parsed.value === 'mismatch' ? null : parsed.value);
 const view = computed(() => importing.value ? card.value : captured.value && describePoint(props.stories, captured.value));
-const encoded = computed(() => captured.value && view.value && !importing.value
-  ? encodeCard(props.snapshot.snapshot, captured.value, kind.value, note.value, view.value.quote) : '');
+const encoded = computed(() => captured.value && view.value && !importing.value && (!include.value || history.value)
+  ? encodeCard(props.snapshot.snapshot, captured.value, kind.value, note.value, view.value.quote,
+    include.value ? trail.value : undefined) : '');
 watch(encoded, () => { copied.value = manual.value = false; });
+
+const title = computed(() => t(props.recording ? 'choiceTrail.active' : 'playtest.title'));
+function begin() {
+  emit('record', true);
+  dialog.value?.close();
+}
+
+function discard() {
+  include.value = false;
+  trail.value = undefined;
+  emit('record', false);
+}
 
 function open() {
   captured.value = props.point;
+  trail.value = props.capture?.();
   dialog.value?.showModal();
 }
 function clear() {
   raw.value = note.value = '';
   importing.value = false;
   captured.value = undefined;
+  trail.value = undefined;
+  include.value = false;
   kind.value = 'typo';
 }
-function jump() {
-  if (!card.value || !props.snapshot.owner) return;
-  const point = card.value.point;
+function jump(point: PlaytestPoint) {
+  if (!importing.value || !props.snapshot.owner || !describePoint(props.stories, point)) return;
   dialog.value?.close();
   emit('jump', point);
 }
@@ -115,6 +155,17 @@ async function copy() {
 }
 button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 12px;
   color: inherit; background: transparent; border: none; cursor: pointer; font: inherit; }
+.record { margin-top: 8px; padding: 8px 0; color: var(--muted); }
+div.record { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.record button, .replace { color: var(--accent-secondary); text-decoration: underline; text-underline-offset: 4px; }
+.pin.recording::after {
+  content: ''; width: 9px; height: 9px; border-radius: 50%;
+  position: absolute; top: 1px; right: 1px; background: var(--accent-secondary); outline: 2px solid var(--paper);
+}
+.attach { display: flex; align-items: center; gap: 10px; padding: 8px 0; cursor: pointer; }
+.attach input { accent-color: var(--accent-color); }
+button:disabled { opacity: .45; cursor: default; }
+dialog:has(.case[open]) .paste { display: none; }
 button:hover { color: var(--text-color); }
 button:focus-visible, summary:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
 .pin { background: var(--dialogue-bg); color: var(--text-color); border: 1px solid var(--rule);

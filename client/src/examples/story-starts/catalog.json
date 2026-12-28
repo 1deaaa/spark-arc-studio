@@ -1,0 +1,56 @@
+{
+  "format": "sparkarc.starters.v1",
+  "source": "SparkArc",
+  "license": "AGPL-3.0-only",
+  "requires": "sparkarc.idea.v1",
+  "entries": [
+    {
+      "path": "zh-CN/umbrella.idea.json",
+      "sha256": "8c85290ac338b067d2aba44810ea09e7000861a43112d3485c4754e12ee3c046"
+    },
+    {
+      "path": "en-US/umbrella.idea.json",
+      "sha256": "71e937e692764f4e3b6b1e9bda5152a01a816d023bc5a49351cb3c0416814bd2"
+    },
+    {
+      "path": "ja-JP/umbrella.idea.json",
+      "sha256": "f5a19bfdc6acdc2b2a365342d93b1d49ffc1946a3ef9fe0b367d932ec810f92f"
+    },
+    {
+      "path": "ko-KR/umbrella.idea.json",
+      "sha256": "ae85f465922155d70fa901c646fd06384d01eebc7c4e57f9b85fd50ffe541cfe"
+    },
+    {
+      "path": "zh-CN/signal.idea.json",
+      "sha256": "d354e0effb84968a09f9ce3103146031eb89b27052824abbd73c78d08110cebc"
+    },
+    {
+      "path": "en-US/signal.idea.json",
+      "sha256": "8157e7363954080ada7c6cb9c4a5113892e54a52929139c3d0a3684829147c9d"
+    },
+    {
+      "path": "ja-JP/signal.idea.json",
+      "sha256": "76fbfd0005273cb4607ff835b0b5220038e3461ced7ee14684a95177591233ae"
+    },
+    {
+      "path": "ko-KR/signal.idea.json",
+      "sha256": "c9cddae70b4a66f51d67a9cb34900039b1d87048df23100e9cdc1bd2524f4f5e"
+    },
+    {
+      "path": "zh-CN/encore.idea.json",
+      "sha256": "a581d7e2b00db35b9824176898fee7721b8f1b20deba8f9bd6df93004d9c5d6f"
+    },
+    {
+      "path": "en-US/encore.idea.json",
+      "sha256": "275e13e40772d465aadac4131cc26955fa5c2a4177292561f5629de7ee364d63"
+    },
+    {
+      "path": "ja-JP/encore.idea.json",
+      "sha256": "4cfe4ddc12687093e282a91ba61f7aac96948a9e2d43be6d633d1c692730c2e3"
+    },
+    {
+      "path": "ko-KR/encore.idea.json",
+      "sha256": "6f0595a43e2ba315d65661e5bba489a47fa5f76442def594349b1d22670d7fb3"
+    }
+  ]
+}

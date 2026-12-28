@@ -1,0 +1,16 @@
+{
+  "schema": "sparkarc.game.actions@1",
+  "review_labels": {
+    "counters": {
+      "letter": "待寄的信", "coin": "银币", "door": "钟楼暗门开启", "evacuated": "已撤离的孩子",
+      "bread": "面包", "days": "收集的明天", "squads": "可用小队", "beacons": "信号灯",
+      "north": "北门守住", "umbrella": "纸伞"
+    },
+    "actions": {"light": "点灯", "notice": "提示"},
+    "marks": {"letter_paid": "公会已付报酬", "bridge_safe": "守桥完成"}
+  },
+  "actions": [
+    {"act_name":"notice","parameters":[{"name":"message","type":"string"}]},
+    {"act_name":"light","parameters":[{"name":"target","type":"string"}]}
+  ]
+}

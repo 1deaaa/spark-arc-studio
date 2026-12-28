@@ -1,0 +1,27 @@
+{
+  "format": "sparkarc.idea.v1",
+  "scene": "Earth Has the Day Off",
+  "seed": "A Martian greenhouse has enough power for the seedlings or one call home.",
+  "novel": "Mum learned the time difference but never learned to wait. Every time she asked if I could hear her, it took twenty-two minutes to answer.\nToday, for the first time, she didn't ask.",
+  "speaker": "Gardener",
+  "dialogue": "One bar left.\nThe tomatoes are flowering. Earth is online.",
+  "intent": "Choose where to spend the last charge before the signal passes.",
+  "fork": true,
+  "branches": [
+    {
+      "label": "Take the call",
+      "outcome": "I press the headset close. Wind.",
+      "consequence": {
+        "cost": "Spare cell",
+        "reward": "Sounds of home",
+        "text": "Mum says nothing. She put the microphone under the date tree in our yard.",
+        "event": "Earth signal arrives",
+        "owned": true
+      }
+    },
+    {
+      "label": "Light the greenhouse",
+      "outcome": "A tiny bee lands on a blossom. Twenty-two minutes later another flower opens."
+    }
+  ]
+}

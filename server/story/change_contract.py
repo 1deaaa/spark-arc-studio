@@ -25,6 +25,25 @@ class Proposal(BaseModel):
     )
 
 
+class DialogueSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    scene_index: int = Field(ge=0)
+    scene: str = Field(min_length=1, max_length=512)
+    ordinal: int = Field(ge=0)
+    choices: list[Annotated[str, Field(max_length=4096)]] = Field(max_length=128)
+    search: str = Field(min_length=1, max_length=4096)
+    replacement: str = Field(min_length=1, max_length=4096)
+
+
+class SpeakerEdits(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    request_id: str = Field(pattern=REQUEST)
+    path: str = Field(min_length=1, max_length=512)
+    base: str = Field(pattern=r"^[a-f0-9]{64}$")
+    speaker: str = Field(min_length=1, max_length=256)
+    lines: list[DialogueSelection] = Field(min_length=1, max_length=32)
+
+
 class ReplayEdit(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     request_id: str = Field(pattern=REQUEST)
@@ -42,6 +61,20 @@ class Decision(BaseModel):
     digest: str
     action: Literal["apply", "reject", "reverse"]
     selected: list[int] = Field(default_factory=list, max_length=32)
+
+
+class RelocatedEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    index: int = Field(ge=0, lt=32)
+    offset: int = Field(ge=0)
+
+
+class Relocation(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    request_id: str = Field(pattern=REQUEST)
+    digest: str = Field(pattern="^[a-f0-9]{64}$")
+    revision: str = Field(pattern="^[a-f0-9]{64}$")
+    targets: list[RelocatedEdit] = Field(min_length=1, max_length=32)
 
 
 class BatchDecision(BaseModel):

@@ -24,6 +24,8 @@ const columns = ['original', 'current', 'candidate'] as const;
 function label(column: typeof columns[number]) {
   if (column === 'original') return t('reviewDesk.baseline');
   if (column === 'current') return t('reviewDesk.current');
+  if (props.comparison.status==='pending' && props.comparison.selected?.length)
+    return t('reviewDesk.selectedPreview',{count:props.comparison.selected.length});
   return t(props.comparison.status === 'committed' ? 'reviewDesk.appliedCopy' : 'reviewDesk.proposalCopy');
 }
 

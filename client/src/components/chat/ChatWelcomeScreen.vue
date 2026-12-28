@@ -17,7 +17,7 @@
           <span v-if="projectStore.currentProject"
             >{{ projectStore.currentProject }} · {{ workspaceModeLabel }}</span
           >
-          <span v-else>{{ t('views.home.noProjectHint') }}</span>
+          <span v-else>{{ t('homeFlow.free') }}</span>
         </div>
         <button
           v-if="compactSections || !projectStore.currentProject"
@@ -28,8 +28,14 @@
         </button>
       </div>
 
-      <!-- 中央大输入：直接驱动聊天页 draft，回车即发送 -->
+      <!-- 没有项目时只试演，已有项目时沿聊天发送链路。 -->
       <div class="welcome-composer">
+        <div v-if="compactSections && projectStore.currentProject" class="recipient">
+          <span>{{ t('firstReader.recipient',{name:getAgentName(recipient)}) }}</span>
+          <button type="button" v-if="recipient!=='agent_director'" @click="emit('director')">
+            {{ t('firstReader.recipient',{name:getAgentName('agent_director')}) }}
+          </button>
+        </div>
         <ui-input
           :value="draft"
           type="textarea"
@@ -37,62 +43,49 @@
           :placeholder="placeholder"
           class="welcome-textarea"
           @update:value="draft = $event"
-          @keydown.enter.exact.prevent="handleSend"
+          @keydown.enter.exact="onEnter"
         />
         <div class="welcome-composer-foot">
+          <ChatFileImportButton
+            v-if="chatStore.currentAgentId===recipient && projectStore.currentProject && chatStore.activeProjectName === projectStore.currentProject && chatStore.primarySession"
+            :session-id="chatStore.primarySession.id" :agent-id="chatStore.currentAgentId"
+          />
           <ui-tooltip trigger="hover">
             <template #trigger>
               <ui-button
                 quaternary
-                circle
-                size="small"
-                :disabled="!projectStore.currentProject"
-                @click="toastAttachmentHint"
-              >
-                <template #icon><ui-icon :component="Plus" /></template>
-              </ui-button>
-            </template>
-            {{ t('components.chatPanel.attachFile') }}
-          </ui-tooltip>
-          <ui-tooltip trigger="hover">
-            <template #trigger>
-              <ui-button
-                quaternary
-                circle
                 size="small"
                 class="welcome-save-muse"
+                :aria-label="t('views.home.saveMuseTitle')"
                 :loading="savingMuse"
                 @click="fileMuse"
               >
                 <template #icon><ui-icon :component="Sparkles" /></template>
+                {{ t('homeFlow.save') }}
               </ui-button>
             </template>
             {{ t('views.home.saveMuseTitle') }}
           </ui-tooltip>
-          <IdeaStage
-            :key="projectStore.currentProject"
-            :project="projectStore.currentProject"
-            :draft="draft"
-            :novel-mode="projectStore.currentWorkspaceMode === 'novel'"
-            @prepare="draft = $event"
-            @committed="refreshChapters"
-          />
-          <span class="welcome-foot-hint">{{ t('views.home.sendHint') }}</span>
+          <IdeaStageButton @click="emit('openStage')" />
+          <span class="welcome-foot-hint">{{ t(projectStore.currentProject ? 'views.home.sendHint' : 'homeFlow.local') }}</span>
           <ui-button
             circle
             type="primary"
+            v-if="projectStore.currentProject"
             class="welcome-send-btn"
             :aria-label="t('views.home.sendHint')"
             :loading="sending"
+            :disabled="recipientBusy"
             @click="handleSend"
           >
             <template #icon><ui-icon :component="ArrowUp" /></template>
           </ui-button>
         </div>
+        <small v-if="recipientBusy" role="status">{{ t('firstReader.unavailable') }}</small>
       </div>
 
       <!-- 最近两列：项目 + 灵感草稿（compact 模式默认折叠，窄屏首屏只留问候+输入） -->
-      <div class="welcome-recents" :class="{ 'is-collapsed': !recentsOpen }">
+      <div v-if="recentProjects.length || recentMuses.length || projectStore.currentProject" class="welcome-recents" :class="{ 'is-collapsed': !recentsOpen }">
         <button
           class="welcome-fold-bar"
           type="button"
@@ -106,28 +99,36 @@
           <section class="welcome-recent-card">
             <header>
               <PaperMotif name="structure" /><span>{{ t('views.home.recentProjects') }}</span>
-              <button @click="toastAllProjects">{{ t('views.home.viewAll') }}</button>
+              <button v-if="allProjects.length > 3 || showProjects" :aria-expanded="showProjects"
+                @click="showProjects = !showProjects; filter = ''">
+                {{ t(showProjects ? 'homeFlow.less' : 'views.home.viewAll') }}
+              </button>
             </header>
-            <button
-              v-for="name in recentProjects"
-              :key="name"
-              type="button"
-              class="welcome-rrow"
-              :class="{ 'is-active': name === projectStore.currentProject }"
-              @click="openProject(name)"
-            >
-              <span
-                class="welcome-rrow-cover"
-                :class="name === projectStore.currentProject ? 'is-active' : ''"
+            <input v-if="showProjects" type="search" v-model="filter" class="project-filter"
+              :aria-label="t('homeFlow.search')" :placeholder="t('homeFlow.search')" />
+            <small v-if="showProjects && !visibleProjects.length">{{ t('homeFlow.none') }}</small>
+            <div :class="{ 'all-projects': showProjects }">
+              <button
+                v-for="name in visibleProjects"
+                :key="name"
+                type="button"
+                class="welcome-rrow"
+                :class="{ 'is-active': name === projectStore.currentProject }"
+                @click="openProject(name)"
               >
-                <ui-icon :component="projectModeIcon(name)" />
-              </span>
-              <span class="welcome-rrow-text">
-                <span class="welcome-rrow-title">{{ name }}</span>
-                <span class="welcome-rrow-meta">{{ projectModeLabel(name) }}</span>
-              </span>
-              <span class="welcome-rrow-go">›</span>
-            </button>
+                <span
+                  class="welcome-rrow-cover"
+                  :class="name === projectStore.currentProject ? 'is-active' : ''"
+                >
+                  <ui-icon :component="projectModeIcon(name)" />
+                </span>
+                <span class="welcome-rrow-text">
+                  <span class="welcome-rrow-title">{{ name }}</span>
+                  <span class="welcome-rrow-meta">{{ projectModeLabel(name) }}</span>
+                </span>
+                <span class="welcome-rrow-go">›</span>
+              </button>
+            </div>
             <ui-empty
               v-if="recentProjects.length === 0"
               size="small"
@@ -145,19 +146,19 @@
               /><span>{{ t('views.home.recentMuses') }}</span>
               <button @click="goMuseWorkshop">{{ t('views.home.viewAll') }}</button>
             </header>
-            <button
-              type="button"
-              v-for="item in recentMuses"
-              :key="item.id"
-              class="welcome-mrow"
-              @click="adoptMuse(item)"
-            >
-              <div class="welcome-mrow-title">
-                ✦ {{ museTitle(item)
-                }}<span class="welcome-mrow-tag">{{ t('views.world.history.drafts') }}</span>
+            <div v-for="item in recentMuses" :key="item.id" class="muse-entry">
+              <button type="button" class="welcome-mrow" :aria-expanded="selectedMuse === item.id"
+                @click="selectedMuse = selectedMuse === item.id ? '' : item.id">
+                <span v-if="museTitle(item)" class="welcome-mrow-title">{{ museTitle(item) }}</span>
+                <span class="muse-body" :class="{ 'welcome-mrow-desc': museTitle(item) }">{{ museText(item) }}</span>
+              </button>
+              <div v-if="selectedMuse === item.id" class="muse-preview">
+                <button @click="emit('openStage',museText(item))">{{ t('ideaStage.launch') }}</button>
+                <button v-if="projectStore.currentProject" :disabled="!!adopting" @click="adoptMuse(item)">
+                  {{ t('homeFlow.adopt', { project: projectStore.currentProject }) }}
+                </button>
               </div>
-              <div class="welcome-mrow-desc">{{ museDesc(item) }}</div>
-            </button>
+            </div>
             <ui-empty
               v-if="recentMuses.length === 0"
               size="small"
@@ -223,12 +224,13 @@
 import { computed, ref } from 'vue';
 import { UiButton, UiEmpty, UiIcon, UiInput, UiTooltip } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
-import { ArrowUp, BookOpen, Clapperboard, Plus, Sparkles } from '@lucide/vue';
-import IdeaStage from './IdeaStage.vue';
+import { ArrowUp, BookOpen, Clapperboard, Sparkles } from '@lucide/vue';
+import ChatFileImportButton from './ChatFileImportButton.vue';
+import IdeaStageButton from './IdeaStageButton.vue';
 import PaperMotif from '@/components/share/PaperMotif.vue';
 import InkBook from '@/components/share/InkBook.vue';
+import { useAgentRegistry } from '@/composables/useAgentRegistry';
 import { useHomeLogic } from '@/composables/useHomeLogic';
-import { useFileStore } from '@/components/stores/fileStore';
 import { useProjectStore } from '@/components/stores/projectStore';
 import { useViewStore, type AppViewKey } from '@/components/stores/viewStore';
 import { bindInspiration } from '@/services/storyService';
@@ -236,26 +238,25 @@ import type { InspirationEntry } from '@/services/aiContracts';
 import bus from '@/eventBus';
 
 const { t } = useI18n();
+const {getAgentName}=useAgentRegistry();
 const projectStore = useProjectStore();
-function refreshChapters(project: string) {
-  if (projectStore.currentProject === project && projectStore.currentWorkspaceMode === 'novel') {
-    void useFileStore().loadFileTree(project, 'novel');
-  }
-}
 const viewStore = useViewStore();
 
 const props = withDefaults(
   defineProps<{
     /** 紧凑分段模式：最近/引导默认折叠（移动首页首屏用），桌面默认全量展开 */
     compactSections?: boolean;
+    recipient?:string;
   }>(),
   {
     compactSections: false,
+    recipient:'agent_director',
   },
 );
 
 const emit = defineEmits<{
-  /** 请求聊天页发送：携带欢迎页输入文本（父级写入其 draft 后经统一收口发送） */
+  (e: 'openStage', idea?: string): void;
+  (e: 'director'):void;
   (e: 'send', text: string): void;
 }>();
 
@@ -270,18 +271,21 @@ async function fileMuse() {
 const recentsOpen = ref(!props.compactSections);
 const tipsOpen = ref(false);
 
+const draft = defineModel<string>('draft', { required:true });
 const {
-  draft,
   savingMuse,
   sending,
   greetWord,
   placeholder,
   recentProjects,
+  allProjects,
+  chatStore,
+  refreshMuses,
   recentMuses,
   openProject,
   saveAsMuse,
   beginSendToDirector,
-} = useHomeLogic();
+} = useHomeLogic(draft);
 
 const workspaceModeLabel = computed(() =>
   projectStore.currentWorkspaceMode === 'novel'
@@ -299,26 +303,23 @@ function projectModeIcon(name: string) {
   return projectStore.projectMode(name) === 'novel' ? BookOpen : Clapperboard;
 }
 
-// 欢迎页发送：无项目时 toast 拦截停留原地；有项目时把文本交父级发送。
-// 注意：父级 draft 与欢迎页 draft 是两份隔离的 ref，必须显式传文本过去，
-// 否则父级 send() 读到空 draft 会静默返回（无报错、无反应）。
+function onEnter(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  handleSend();
+}
+
+const recipientBusy=computed(()=>!!projectStore.currentProject && chatStore.unavailableReaders.has(props.recipient));
 function handleSend() {
+  if (recipientBusy.value) return;
   const text = beginSendToDirector();
-  if (!text) return;
+  if (!text || chatStore.sending) return;
   if (!projectStore.currentProject) {
-    bus.emit('toast', { type: 'info', message: t('common.selectProjectFirst') });
+    emit('openStage');
     return;
   }
   draft.value = '';
   emit('send', text);
-}
-
-function toastAttachmentHint() {
-  bus.emit('toast', { type: 'info', message: t('components.chatPanel.fileImportRequiresProject') });
-}
-
-function toastAllProjects() {
-  bus.emit('toast', { type: 'info', message: t('components.projectSelector.project') });
 }
 
 // ── 引导文案（原欢迎页两组 tips，扁平化回归；跳转走 viewStore，不自造管线） ──
@@ -345,28 +346,25 @@ function goMuseWorkshop() {
   viewStore.setView('world');
 }
 
-function museTitle(item: InspirationEntry): string {
-  const source = String(item.source || '')
-    .trim()
-    .split('\n')[0];
-  if (source) return source.length > 18 ? `${source.slice(0, 18)}…` : source;
-  const content = String(item.content || '')
-    .trim()
-    .split('\n')[0];
-  if (content) return content.length > 18 ? `${content.slice(0, 18)}…` : content;
-  return t('views.world.history.inspirationDrafts');
+function museText(item: InspirationEntry) {
+  return item.content?.trim() || item.source?.trim() || '';
 }
 
-function museDesc(item: InspirationEntry): string {
-  const content =
-    String(item.content || '')
-      .trim()
-      .split('\n')[0] || String(item.source || '').trim();
-  return content.length > 42 ? `${content.slice(0, 42)}…` : content;
+function museTitle(item: InspirationEntry) {
+  const source = item.source?.trim() || '';
+  return source && source !== museText(item) ? source.split('\n')[0] : '';
 }
 
-// 点灵感卡 = 入项目：直接走现有 bindInspiration 绑定到当前项目（多对多软关联），
-// 再跳灵感页由 HistoryPanel/useWorldLogic 展示绑定态。不自造第二套绑定管线。
+const selectedMuse = ref('');
+const adopting = ref('');
+const showProjects = ref(false);
+const filter = ref('');
+const visibleProjects = computed(() => {
+  if (!showProjects.value) return recentProjects.value;
+  const needle = filter.value.trim().toLocaleLowerCase();
+  return allProjects.value.filter(name => name.toLocaleLowerCase().includes(needle));
+});
+
 async function adoptMuse(item: InspirationEntry) {
   const projectName = projectStore.currentProject;
   if (!projectName) {
@@ -374,6 +372,8 @@ async function adoptMuse(item: InspirationEntry) {
     viewStore.setView('world');
     return;
   }
+  if (adopting.value) return;
+  adopting.value = item.id;
   try {
     const result = await bindInspiration(item.id, projectName);
     const unboundIds = (result as { unbound_ids?: string[] } | null)?.unbound_ids || [];
@@ -383,11 +383,16 @@ async function adoptMuse(item: InspirationEntry) {
       projectName,
       entry: item,
     });
+    selectedMuse.value = '';
+    await refreshMuses();
+    if (projectStore.currentProject !== projectName) return;
     await projectStore.refreshCurrentProjectInspiration(projectName);
     bus.emit('toast', { type: 'success', message: t('views.home.adoptMuseHint') });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e || '');
     bus.emit('toast', { type: 'error', message: msg });
+  } finally {
+    adopting.value = '';
   }
 }
 </script>
@@ -508,6 +513,8 @@ async function adoptMuse(item: InspirationEntry) {
     border-color 0.25s,
     box-shadow 0.27s;
 }
+.recipient {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--spark-text-muted);font-size:13px}
+.recipient button {font:inherit;color:var(--spark-revision-mark);padding:4px 6px;background:var(--spark-revision-wash);border:0;border-radius:6px}
 .welcome-composer:focus-within {
   border-color: var(--spark-primary);
   box-shadow: 0 0 0 4px var(--soft);
@@ -799,5 +806,40 @@ async function adoptMuse(item: InspirationEntry) {
     opacity: 1;
     transform: translate(0, 0) rotate(-4deg);
   }
+}
+.all-projects { max-height: min(42vh, 360px); overflow-y: auto; }
+.project-filter {
+  width: 100%;
+  border-bottom: 1px solid var(--rule);
+  padding: 8px;
+  color: inherit;
+  background: transparent;
+}
+.welcome-mrow-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.welcome-recent-card .muse-preview {
+  padding: 2px 12px 10px;
+  background: linear-gradient(95deg, var(--soft), transparent);
+  border-inline-start: 1px solid var(--rule);
+}
+.muse-body {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.welcome-recent-card button.welcome-mrow[aria-expanded="true"] .muse-body {
+  font-size: 16px;
+  line-height: 1.85;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: min(30vh, 16em);
+  overflow: auto;
+  margin: 6px 0;
+}
+.welcome-recent-card .muse-preview button {
+  padding: 8px 12px 6px 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 </style>

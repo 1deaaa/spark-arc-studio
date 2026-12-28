@@ -1,0 +1,155 @@
+import { mount } from '@vue/test-utils';
+import { expect, it, vi } from 'vitest';
+import { downloadBlob } from '@/utils/downloadBlob';
+import GameHandoff from '../GameHandoff.vue';
+import { gameBaseline, parseGameReport } from '@/services/gameReport';
+import { flushPromises } from '@vue/test-utils';
+import { parseProposals, proposedBranches } from '@/services/gameProposal';
+
+vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string,params:unknown) =>
+  ['gameRecovery.task','gameExport.checkId'].includes(key) ? JSON.stringify(params) : key }) }));
+
+it('下载后可交给指定引擎，委托只绑定本次版本，改走法后清除',async()=>{
+  const routes=[{id:'A',choices:['点灯'],ending:'有人来接'}];
+  const view=mount(GameHandoff,{props:{arc:'夜晚',idea:'灵感私稿',routes}});
+  try {
+    expect(view.text()).not.toContain('有人来接');
+    const preview=view.get('details');
+    preview.element.open=true;
+    await preview.trigger('toggle');
+    expect(view.text()).toContain('有人来接');
+    expect(view.text()).not.toContain('idea.txt');
+    await view.get('input[type=checkbox]').setValue(true);
+    expect(view.text()).toContain('idea.txt');
+    await view.setProps({idea:'新灵感'});
+    expect(view.text()).not.toContain('idea.txt');
+    await view.get('button').trigger('click');
+    await vi.waitFor(()=>expect(view.find('select').exists()).toBe(true));
+    await view.get('select').setValue('Godot');
+    const brief=(view.get('textarea[readonly]').element as HTMLTextAreaElement).value;
+    expect(brief).toContain('Godot');
+    expect(brief).toContain(await gameBaseline('夜晚',routes,''));
+    expect(brief).not.toMatch(/夜晚|灵感私稿|新灵感|点灯|有人来接/);
+    await view.setProps({routes:[{id:'B',choices:['离开']}]});
+    expect(view.find('textarea[readonly]').exists()).toBe(false);
+  } finally {view.unmount();}
+});
+
+it('只采纳选中的分支，保留灯光绑定，拒绝旧稿、重名和额外动作', async () => {
+  const branches = [{ label: '进门', outcome: '有光', lightMain: true }, { label: '离开', outcome: '天黑' }];
+  const routes = [{ id: '1' }, { id: '2' }];
+  const view = mount(GameHandoff, { props: { arc: '雨夜', routes, branches } });
+  const data = { format: 'sparkarc.proposal.v1', baseline: await gameBaseline('雨夜', routes, ''),
+    changes: branches.map(b => ({ choice: b.label, label: b.label, reason: '让玩家看到变化',
+      outcome: b.outcome + '。', consequence: { cost: '票', reward: '信', event: '', text: '回家' } })) };
+  const edits = parseProposals(data, branches);
+  expect(proposedBranches(branches, edits, [0, 1])?.[1].outcome).toBe('天黑。');
+  edits[0].next.label = '离开';
+  expect(proposedBranches(branches, edits, [0])).toBeNull();
+  expect(() => parseProposals({ ...data, changes: [{ ...data.changes[0], act: '任意动作' }] }, branches)).toThrow();
+  const picker = view.get('input[type=file]');
+  Object.defineProperty(picker.element, 'files', { value: [{ size: 512, text: async () => JSON.stringify(data) }] });
+  await picker.trigger('change');
+  await vi.waitFor(() => expect(view.text()).toContain('让玩家看到变化'));
+  expect(view.emitted('update:branches')).toBeUndefined();
+  await view.get('input[type=checkbox]').setValue(true);
+  await view.findAll('button').find(b => b.text() === 'gameExport.adopt')!.trigger('click');
+  expect(view.emitted('update:branches')).toEqual([[[
+    { ...branches[0], outcome: '有光。', consequence: data.changes[0].consequence }, branches[1],
+  ]]]);
+  await view.setProps({ arc: '晴天' });
+  await picker.trigger('change');
+  await vi.waitFor(() => expect(view.text()).toContain('gameExport.staleProposal'));
+});
+
+it('交接当前稿与作者意图，原著和灵感需要单独勾选', async () => {
+  const view = mount(GameHandoff, { props: { arc: '旧稿', novel: '小说原文', idea: '灵感' } });
+  const download = async () => {
+    await view.get('button').trigger('click');
+    const [blob, name] = vi.mocked(downloadBlob).mock.lastCall!;
+    expect(name).toBe('SparkArc.handoff.json');
+    const text = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsText(blob);
+    });
+    return JSON.parse(text);
+  };
+  await view.get('textarea').setValue('点灯会暴露藏身处');
+  const first = await download();
+  expect((view.get('textarea[readonly]').element as HTMLTextAreaElement).value).toContain('gameExport.sourceOnly');
+  expect(first.intent).toBe('点灯会暴露藏身处');
+  expect(first.files).toEqual({ 'story.arc': '旧稿' });
+  await view.setProps({ arc: '新稿' });
+  await view.get('input').setValue(true);
+  expect((await download()).files).toEqual({
+    'story.arc': '新稿', 'novel.md': '小说原文', 'idea.txt': '灵感',
+  });
+});
+
+it('回执只展示匹配的样例结果，修改设计说明后立即失效', async () => {
+  const routes = [{ id: '1', choices: ['推开门'], ending: '雨停了' }];
+  const result = { format: 'sparkarc.replay.v1', engines: ['Godot'], routes: 1,
+    changes: { added: [], updated: [0], removed: 0, script: true, intent: false, saves: "dialogue",
+      first: [{ route: 0, step: 1, line: 4, kind: 'line' }] },
+    baseline: await gameBaseline('雨夜', routes, ''), note: '灯已点亮' };
+  expect(() => parseGameReport(JSON.stringify({ ...result, changes: { ...result.changes, added: [0] } }))).toThrow();
+  expect(() => parseGameReport(JSON.stringify({ ...result, changes: { ...result.changes, updated: [1] } }))).toThrow();
+  expect(() => parseGameReport(JSON.stringify({ ...result, engines: ['other'] }))).toThrow();
+  expect(() => parseGameReport(JSON.stringify({ ...result, changes: { ...result.changes,
+    first: [{ route: 1, step: 0, line: 3, kind: 'line' }] } }))).toThrow();
+  for (const recovery of [{Unity:'restart'},{Godot:'unknown'},null,[]]) {
+    expect(()=>parseGameReport(JSON.stringify({...result,recovery}))).toThrow();
+  }
+  expect(parseGameReport(JSON.stringify({...result,recovery:{Godot:'memory'}})).recovery?.Godot).toBe('memory');
+  const view = mount(GameHandoff, { props: { arc: '雨夜', routes, canJump: true } });
+  const picker = view.get('input[type=file]');
+  Object.defineProperty(picker.element, 'files', { value: [{ size: 100, text: async () => JSON.stringify(result) }] });
+  await picker.trigger('change');
+  await flushPromises();
+  await vi.waitFor(() => expect(view.text()).toContain('灯已点亮'));
+  expect(view.text()).toContain('gameRecovery.legacy');
+  const task=view.get('textarea[readonly]');
+  const brief=(task.element as HTMLTextAreaElement).value;
+  expect(brief).toContain(result.baseline);
+  expect(brief).toContain('Godot');
+  expect(brief).not.toContain('Unity');
+  expect(brief).not.toContain('灯已点亮');
+  expect(brief).not.toContain('推开门');
+  await view.get('input[value="Godot"]').setValue(false);
+  expect(view.find('textarea[readonly]').exists()).toBe(false);
+  Object.assign(result,{recovery:{Godot:'restart'}});
+  await picker.trigger('change');
+  await vi.waitFor(()=>expect(view.text()).toContain('gameRecovery.restart'));
+  expect(view.text()).not.toContain('gameRecovery.delegate');
+  expect(view.text()).toContain('推开门');
+  expect(view.text()).toContain('雨停了');
+  expect(view.text()).toContain('gameExport.routeUpdated');
+  expect(view.text()).toContain('saveReview.dialogue');
+  await view.findAll('button').find(b => b.text() === 'replayChange.jump')!.trigger('click');
+  expect(view.emitted('jump')).toEqual([[result.changes.first[0]]]);
+  await view.get('textarea').setValue('不要点灯');
+  expect(view.text()).toContain('gameExport.outdated');
+  expect(view.text()).not.toContain('灯已点亮');
+  expect(view.text()).not.toContain('雨停了');
+});
+
+it('双端委托只收到一端的重启回执，补验默认只选未交付的一端',async()=>{
+  const routes=[{id:'A',choices:['点灯'],ending:'有人来接'}];
+  const view=mount(GameHandoff,{props:{arc:'夜晚',routes}});
+  await view.get('button').trigger('click');
+  await vi.waitFor(()=>expect(view.find('select').exists()).toBe(true));
+  await view.get('select').setValue('Unity + Godot');
+  const result={format:'sparkarc.replay.v1',engines:['Godot'],routes:1,
+    recovery:{Godot:'restart'},baseline:await gameBaseline('夜晚',routes,''),note:'通过'};
+  const picker=view.get('input[type=file]');
+  Object.defineProperty(picker.element,'files',{value:[{size:220,text:async()=>JSON.stringify(result)}]});
+  await picker.trigger('change');
+  await vi.waitFor(()=>expect(view.text()).toContain('three.pending'));
+  const task=(view.get('textarea[readonly]').element as HTMLTextAreaElement).value;
+  expect(task).toContain('Unity');
+  expect(task).not.toContain('Godot');
+  view.unmount();
+});

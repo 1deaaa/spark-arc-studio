@@ -23,7 +23,7 @@ export default {
         aiSetupTitle: '창작 전에 AI부터 연결하세요',
         aiSetupDesc: '플랫폼은 AI 제공업체로 연결되는 통로이고 API Key는 나만의 이용권입니다. 두 유형을 먼저 알아두면 크레딧 부족이나 연결 오류에도 바로 대처할 수 있습니다.',
         workflowTitle: '먼저 전체 창작 흐름을 살펴보세요',
-        workflowDesc: 'SparkArc는 복잡한 제작을 반복 가능한 단계로 나눕니다. 언제든 이전 단계로 돌아가거나 AI 감독에게 다음 작업을 맡길 수 있습니다.',
+        workflowDesc: '역할을 선택해 모델과 프롬프트를 설정하세요. 협업 방향을 열면 신호가 표시됩니다.',
         activityBarTitle: '창작 내비게이션 바',
         activityBarDesc: '각 창작 단계마다 전용 도구와 뷰가 준비되어 있습니다. 아이콘을 눌러 전환하세요.',
         worldTitle: '영감과 세계관',
@@ -99,7 +99,7 @@ export default {
       },
       blueprint: {
         toolbarTitle: '블루프린트 단계 선택', toolbarDesc: '파일과 씬 보기를 전환하고 그래프 정리 방식을 제어합니다.',
-        canvasTitle: '이야기 연결 관계 점검', canvasDesc: '노드를 배치하고 포트를 연결해 끊긴 경로, 막다른 길, 분기 문제를 찾습니다.',
+        canvasTitle: '이야기 연결 관계 점검', canvasDesc: '목차에서 원고를 열어 장면 흐름을 확인하세요. 캔버스에서 장면을 이동하고 연결할 수 있습니다.',
       },
       style: {
         actionsTitle: '문체 프로필 생성 또는 가져오기', actionsDesc: '샘플을 분석하거나 기존 프로필을 가져와 재사용 가능한 창작 자산으로 관리합니다.',

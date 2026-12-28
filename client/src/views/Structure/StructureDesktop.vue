@@ -23,11 +23,14 @@
 
     <main class="content-area" :class="{ fresh: !hasTree }">
       <GlobalLoading scope="outline" variant="card" />
-      <section v-if="currentOutline" v-show="hasTree" class="outline-panel">
+      <section v-if="currentOutline" v-show="hasTree || outlineSaveState==='conflict' || outlineSaveState==='failed'" class="outline-panel">
         <OutlineEditor
+          :key="projectStore.currentProject" @editing="outlineEditing=$event"
           ref="outlineEditorRef"
           :outline="currentOutline"
           :workspace-mode="workspaceMode"
+          :flush-outline="flushOutline" :save-state="outlineSaveState" @retry="retryOutline"
+          @stash="keepLocalOutline" :archiving="archivingCopy"
           @update:outline="handleOutlineUpdate"
           @save-history="handleSaveToHistory"
         />
@@ -141,7 +144,7 @@
           <HistoryPanel
             ref="outlineHistoryRef"
             type="outline"
-            @select="handleOutlineHistorySelect"
+            :prepare-outline="()=>outlineEditorRef?.prepareHistory()??false"
             @restore="handleOutlineRestore"
           />
         </div>
@@ -168,6 +171,7 @@ const {
   guidance,
   isLoading,
   currentOutline,
+  outlineEditing,
   outlineHistoryRef,
   chapterCount,
   sceneCount,
@@ -175,8 +179,9 @@ const {
   lengthOptions,
   handleGenerateOutline,
   handleOutlineUpdate,
+  flushOutline, outlineSaveState, retryOutline, keepLocalOutline, archivingCopy,
   handleSaveToHistory,
-  handleOutlineHistorySelect,
+
   handleOutlineRestore,
   projectStore,
   workspaceMode,

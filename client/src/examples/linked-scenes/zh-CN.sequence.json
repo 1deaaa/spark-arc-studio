@@ -1,0 +1,75 @@
+{
+  "format": "sparkarc.sequence.v1",
+  "acts": [
+    {
+      "idea": {
+        "format": "sparkarc.idea.v1",
+        "scene": "第七根伞骨",
+        "seed": "雨巷失物处来了两个人，都说这把伞是姐姐的。",
+        "novel": "有人在第七根伞骨上刻了一颗星。两个来认领的人都画得出那颗星，连歪掉的一角都画对了。\n我把伞撑开。柜台后面的赵姨，悄悄往里挪了挪。",
+        "speaker": "赵姨",
+        "dialogue": "别问伞是什么颜色。\n问他们，下雨的时候，谁的左肩会湿？",
+        "intent": "让玩家用收据核对证词，也能选择不戳穿谎言。",
+        "fork": true,
+        "branches": [
+          {
+            "label": "拿出半张收据",
+            "outcome": "纸的断口快挨到一起了。",
+            "consequence": {
+              "cost": "半张收据",
+              "reward": "旧地址",
+              "text": "另一半写着失物处的地址。寄件人是我。",
+              "event": "",
+              "owned": true
+            }
+          },
+          {
+            "label": "把伞借给两个人",
+            "outcome": "两个人向雨巷走去。左边那位，始终把伞往右偏。"
+          }
+        ]
+      },
+      "after": null
+    },
+    {
+      "idea": {
+        "format": "sparkarc.idea.v1",
+        "scene": "无人认领的门铃",
+        "seed": "地址没变，门牌上的姓却被雨洗掉了。",
+        "novel": "我按照那张收据找回失物处。门口多了一双小小的雨鞋，右边那只，装着半鞋雨水。",
+        "speaker": "门内的人",
+        "dialogue": "别喊我的名字。\n想起来这里是几号，就按门铃。",
+        "fork": true,
+        "branches": [
+          {
+            "label": "照旧地址按铃",
+            "outcome": "我用拇指抹去门牌上的水。",
+            "consequence": {
+              "owned": true,
+              "cost": "旧地址",
+              "event": "门铃响起",
+              "reward": "钥匙",
+              "text": "门开了一条缝。小时候的我，踮起脚，把钥匙递了出来。"
+            }
+          },
+          {
+            "label": "把伞留在门边",
+            "outcome": "我把伞往右挪了一点。明早，至少有一只鞋是干的。"
+          }
+        ]
+      },
+      "after": null
+    }
+  ],
+  "intent": "",
+  "initial": [
+    {
+      "key": "半张收据",
+      "value": 1
+    },
+    {
+      "key": "旧地址",
+      "value": 0
+    }
+  ]
+}

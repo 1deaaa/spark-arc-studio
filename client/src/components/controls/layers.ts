@@ -113,7 +113,7 @@ function popover(confirm = false) {
           h(PopoverTrigger, { asChild: true }, slots.trigger),
           h(
             PopoverContent,
-            { ...side(p.placement), class: ['ui-popover', p.contentClass], style: { width: px(p.width) } },
+            { ...side(p.placement), collisionPadding: 12, class: ['ui-popover', p.contentClass], style: { width: px(p.width) } },
             () => [
               slots.default?.(),
               confirm &&

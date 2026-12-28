@@ -10,6 +10,7 @@ export type ActionBindingItem = {
   handler_type?: string | null;
   act_type?: string | null;
   act_description?: string | null;
+  parameters?: unknown[];
   act_args?: ActionBindingArgs;
   act_args_str?: string;
 };
@@ -25,6 +26,7 @@ type ActionBindingStoreState = {
   actionBindings: ActionBindingItem[];
   registries: RegistryItem[];
   loadedForProject: string | null;
+  loadSequence: number;
   loading: boolean;
 };
 
@@ -46,6 +48,7 @@ function normalizeActionBinding(item: unknown, index: number): ActionBindingItem
     handler_type: raw.handler_type == null ? null : String(raw.handler_type),
     act_type: raw.act_type == null ? null : String(raw.act_type),
     act_description: raw.act_description == null ? null : String(raw.act_description),
+    parameters: Array.isArray(raw.parameters) ? raw.parameters : undefined,
     act_args: actArgs,
     act_args_str: JSON.stringify(actArgs, null, 2),
   };
@@ -71,6 +74,7 @@ export const useActionBindingStore = defineStore('action-bindings', {
     actionBindings: [],
     registries: [],
     loadedForProject: null,
+    loadSequence: 0,
     loading: false,
   }),
   getters: {
@@ -90,15 +94,24 @@ export const useActionBindingStore = defineStore('action-bindings', {
     },
   },
   actions: {
+    acceptImport(projectName: string, saved: unknown[]) {
+      if (this.loadedForProject !== projectName) return;
+      ++this.loadSequence;
+      this.loading = false;
+      this.actionBindings = saved.map(normalizeActionBinding);
+    },
+
     async load(projectName: string | null, force = false) {
-      if (!projectName) {
+      if (!force && projectName && this.loadedForProject === projectName && !this.loading) return;
+      const sequence = ++this.loadSequence;
+      if (this.loadedForProject !== projectName || !projectName) {
         this.actionBindings = [];
         this.registries = [];
         this.loadedForProject = null;
-        return;
+        this.loading = false;
       }
 
-      if (!force && this.loadedForProject === projectName && (this.actionBindings.length || this.registries.length)) {
+      if (!projectName) {
         return;
       }
 
@@ -108,6 +121,7 @@ export const useActionBindingStore = defineStore('action-bindings', {
           fetchActionBindings(projectName),
           fetchRegistries(projectName),
         ]);
+        if (sequence !== this.loadSequence) return;
         this.actionBindings = Array.isArray(actData)
           ? actData.map((item, index) => normalizeActionBinding(item, index))
           : [];
@@ -116,34 +130,35 @@ export const useActionBindingStore = defineStore('action-bindings', {
           : [];
         this.loadedForProject = projectName;
       } finally {
-        this.loading = false;
+        if (sequence === this.loadSequence) this.loading = false;
       }
     },
 
-    async saveActionBindingsForProject(projectName: string | null) {
+    async saveActionBindingsForProject(projectName: string, rows: ActionBindingItem[]) {
       if (!projectName) return;
-      const payload = this.actionBindings.map((act) => ({
+      const payload = rows.map((act) => ({
         id: act.id,
         act_name: String(act.act_name || '').trim(),
         func_name: String(act.func_name || '').trim(),
         handler_type: act.handler_type ?? null,
         act_type: act.act_type ?? null,
         act_description: act.act_description ?? null,
+        parameters: act.parameters,
         act_args: asRecord(act.act_args),
       }));
       await saveActionBindings(projectName, payload);
-      this.loadedForProject = projectName;
+      this.acceptImport(projectName, payload);
     },
 
-    async saveRegistriesForProject(projectName: string | null) {
+    async saveRegistriesForProject(projectName: string, rows: RegistryItem[]) {
       if (!projectName) return;
-      const payload = this.registries.map((reg) => ({
+      const payload = rows.map((reg) => ({
         id: reg.id,
         name: String(reg.name || '').trim(),
         value: Array.isArray(reg.value) ? reg.value : [],
       }));
       await saveRegistries(projectName, payload);
-      this.loadedForProject = projectName;
+      if (projectName === this.loadedForProject) this.registries = payload.map(normalizeRegistry);
     },
   },
 });

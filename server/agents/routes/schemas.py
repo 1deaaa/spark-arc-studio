@@ -112,7 +112,8 @@ class ChatMessageEditRequest(BaseModel):
 
 class ChatTaskCancelRequest(BaseModel):
     projectName: Optional[str] = None
-    agentId: str
+    taskId: str | None = Field(default=None, pattern="^[a-f0-9]{32}$")
+    agentId: str = ""
     contextKey: str = 'global'
 
 

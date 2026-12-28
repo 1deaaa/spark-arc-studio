@@ -97,15 +97,23 @@ export function sandboxInputs(values: string, events: string, played: string) {
 }
 
 export type RouteCheck = {
-  kind: 'contains' | 'excludes' | 'ending' | 'speaker' | 'present' | 'events' | 'variable' | 'delta';
+  kind: 'contains' | 'excludes' | 'requires_item' | 'ending' | 'speaker' | 'present' | 'events' | 'variable' | 'delta';
   key: string;
   value?: string | number | boolean | null;
 };
 export type RouteVerdict = { passed: boolean; step: number | null; actual: RouteCheck['value'] };
-export type Exploration = { mode: 'sample' | 'search' | 'unseen'; seed: number };
+export const optionTraits=['risk','cost','side'] as const;
+export type ChoiceSignal = { address:number[];option:number;traits:(typeof optionTraits[number])[] };
+export type Exploration = { mode: 'sample' | 'search' | 'unseen' | 'players'; seed: number; signals?:ChoiceSignal[] };
+export type PlayerDecision = {step:number;point:number;option:number;tied:boolean};
+export type RouteWitness = {
+  check:number; trial:number; step:number; scene:string; excerpt:string; quantity:number|null;
+};
 export type Survey = {
+  evidence?: { complete:boolean; witnesses:RouteWitness[] };
   config: Exploration & { rules: string };
-  trials: { steps: (number | null)[]; reason: string; detail: string; scene: string; focus: number; failed: number[] }[];
+  junctions?: {address:number[];prompt:string;options:string[]}[];
+  trials: { profile?:'careful'|'curious'|'direct'|'frugal';decisions?:PlayerDecision[];last_text?:string; steps: (number | null)[]; reason: string; detail: string; scene: string; focus: number; failed: number[] }[];
   coverage: Record<'scenes' | 'options' | 'endings' | 'checks', [number, number]>;
   limited: boolean;
   unvisited: string[];
@@ -147,4 +155,34 @@ export async function requestReplay(project: string, path: string,
   });
   if (!response.ok) throw new Error('无法检查路线');
   return await response.json() as KnowledgePage;
+}
+
+
+// 数量控件与高级输入共用同一份开局。遇到嵌套对象或越界整数，保留原文交给作者处理。
+export function openingBag(raw:string) {
+  try {
+    const {variables}=sandboxInputs(raw,'','');
+    if (!variables || typeof variables!=='object' || Array.isArray(variables) ||
+        Object.keys(variables).length>32) return null;
+    for (const [key,value] of Object.entries(variables)) {
+      if (!key || key.trim()!==key || [...key].length>128 || /[\n\r]/.test(key)) return null;
+      if (value===null || typeof value==='boolean' || (typeof value==='string' && [...value].length<=256)) continue;
+      if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) return null;
+    }
+    return variables as Variables;
+  } catch {
+    return null;
+  }
+}
+
+export function adjustCount(raw:string,key:string,count:number|null) {
+  const bag=openingBag(raw);
+  if (!bag || (Object.hasOwn(bag,key) && typeof bag[key]!=='number')) return null;
+  const entries=new Map(Object.entries(bag));
+  if (count===null) entries.delete(key);
+  else if (Number.isInteger(count)) entries.set(key,count);
+  else return null;
+  const updated=JSON.stringify(Object.fromEntries(entries));
+  if (updated.length>16384 || !openingBag(updated)) return null;
+  return updated;
 }

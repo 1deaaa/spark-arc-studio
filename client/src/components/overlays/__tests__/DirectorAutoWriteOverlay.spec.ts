@@ -72,3 +72,22 @@ it('刷新后继续下一章沿用该轮的审稿选项，启动失败保留原�
   expect(wrapper.text()).toContain('后台不可用');
   wrapper.unmount();
 });
+
+it('中段缺稿与回执变化会拦下快捷启动，核对清单只切换起点',async()=>{
+  request.mockResolvedValueOnce(Response.json({
+    status:'interrupted',availableResumeChapterIndex:0,availableResumeSceneIndex:3,
+    sceneFiles:['verified','missing','changed','pending'].map((recovery,sceneIndex)=>({
+      chapterIndex:0,sceneIndex,recovery,filename:'稿件'+sceneIndex+'.arc',exists:sceneIndex%2===0,
+    })),
+  }));
+  const {wrapper,button}=panel();
+  await wrapper.vm.openSetup();
+  await nextTick();
+  expect(wrapper.text()).toContain('已有稿件 2 / 4');
+  expect(wrapper.text()).toContain('版本有变化');
+  await button('从第 1 章第 4 场继续').trigger('click');
+  await button('将起点移到这里').trigger('click');
+  expect(start).not.toHaveBeenCalled();
+  expect(wrapper.text()).toContain('将覆盖 1 个已有场景');
+  wrapper.unmount();
+});

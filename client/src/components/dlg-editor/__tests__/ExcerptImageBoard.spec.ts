@@ -1,0 +1,77 @@
+import {mount} from '@vue/test-utils';
+import {expect,it,vi} from 'vitest';
+import {compileExcerpt,excerptFrames,excerptRows,type ExcerptShot} from '@/services/excerptScene';
+import FrameCrop from '../FrameCrop.vue';
+import ExcerptImageBoard from '../ExcerptImageBoard.vue';
+
+vi.mock('vue-i18n',()=>({useI18n:()=>({t:(key:string)=>key})}));
+
+it('按需叠加当前未保存台词与候选背景，切换分支不改稿，受保护时仍能预演',async()=>{
+  const text='来信。\n\n未保存的台词。';
+  const rows=excerptRows(text);
+  const shots=[{line:0,caption:'来信。',bg:'day'}];
+  const assets=['night','day'].map(id=>({id,type:'background',url:'/'+id+'.png'}));
+  function preview(track:ExcerptShot[]) {
+    return compileExcerpt('夜','青',text,[{label:'读信',outcome:'信里有雪。'}],undefined,track)?.scenes;
+  }
+  const rehearsal={current:preview(shots),preview:vi.fn(preview),payload:{manifest:{assets:{day:assets[1],night:assets[0]}}}};
+  const view=mount(ExcerptImageBoard,{props:{rows,shots,locks:[2],current:1,busy:false,fork:true,assets,rehearsal}});
+  const click=(key:string)=>view.findAll('button').find(button=>button.text().includes(key))!.trigger('click');
+  await click('frameBoard.title');
+  expect(rehearsal.preview).not.toHaveBeenCalled();
+  const trial=view.get('details.trial');
+  trial.element.setAttribute('open','');
+  await trial.trigger('toggle');
+  expect(trial.text()).toContain('未保存的台词。');
+  expect(trial.text()).toContain('imageTrial.stop');
+  expect(trial.get('img').attributes('src')).toBe('/night.png');
+  await click('读信');
+  expect(trial.text()).toContain('信里有雪。');
+  expect(trial.text()).toContain('imageTrial.inherit');
+  await trial.findAll('button').find(b=>b.text()==='frameBoard.before')!.trigger('click');
+  expect(trial.get('img').attributes('src')).toBe('/day.png');
+  expect(trial.text()).toContain('信里有雪。');
+  expect(view.emitted('change')).toBeUndefined();
+  expect(view.emitted('seek')).toBeUndefined();
+  expect(shots).toEqual([{line:0,caption:'来信。',bg:'day'}]);
+  view.unmount();
+});
+
+it('只更新本句之后未锁定的画面，整批回退沿用原挂点',async()=>{
+  const rows=excerptRows('台阶\n桥面\n回忆\n摸黑');
+  const shots=[{line:0,caption:'台阶',bg:'day'}];
+  const view=mount(ExcerptImageBoard,{props:{rows,shots,locks:[2],current:1,busy:false,fork:false,
+    assets:['night','day'].map(id=>({id,type:'background',url:'/'+id+'.png'}))}});
+  const click=(key:string)=>view.findAll('button').find(button=>button.text().includes(key))!.trigger('click');
+  await click('frameBoard.title');
+  await click('shotSeries.here');
+  await click('shotSeries.apply');
+  const batch=view.emitted('change')![0][0] as ExcerptShot[];
+  expect(excerptFrames(rows,batch).map(frame=>frame.bg)).toEqual(['day','night','day','night']);
+  await view.setProps({shots:batch});
+  await click('frameBoard.undo');
+  expect(view.emitted('change')![1][0]).toEqual(shots);
+  view.unmount();
+});
+
+it('按原图坐标判断三种居中裁切，收起后不显示旧的警告',async()=>{
+  const view=mount(FrameCrop,{props:{src:'/海.png',name:'海',compact:true}});
+  try {
+    const panel=view.get('details');
+    panel.element.open=true;
+    await panel.trigger('toggle');
+    const image=view.get('img');
+    Object.defineProperties(image.element,{naturalWidth:{value:1600},naturalHeight:{value:900}});
+    await image.trigger('load');
+    const statuses=()=>view.findAll('figure b').map(row=>row.text());
+    expect(statuses()).toEqual(Array(3).fill('frameBoard.inside'));
+    const pin=view.get('button');
+    for(let i=0;i<7;i++)await pin.trigger('keydown',{key:'ArrowLeft'});
+    expect(statuses()).toEqual(['frameBoard.edge','frameBoard.inside','frameBoard.inside']);
+    await pin.trigger('keydown',{key:'ArrowLeft'});
+    expect(statuses()[0]).toBe('frameBoard.outside');
+    panel.element.open=false;
+    await panel.trigger('toggle');
+    expect(statuses()).toEqual([]);
+  } finally {view.unmount();}
+});

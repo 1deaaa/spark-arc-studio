@@ -1,21 +1,20 @@
 <template>
-  <div 
-    class="outline-node" 
+  <div
+    class="outline-node"
     :class="[`type-${node.type}`, `depth-${depth}`, { expanded: isExpanded, editing: isEditing }]"
   >
     <!-- 节点卡片 -->
-    <div class="node-card" @click="toggleExpand">
+    <div ref="card" class="node-card" :class="{matched:focusPath?.at(-1)===node.id}" @click="toggleExpand">
       <!-- 展开/折叠指示器 -->
-      <div class="expand-toggle" v-if="hasChildren">
+      <button type="button" class="expand-toggle" v-if="hasChildren" :aria-expanded="isExpanded"
+        :aria-label="t('components.outlineEditor.fold',{name:node.title,n:node.children?.length})" @click.stop="toggleExpand">
         <ui-icon :component="isExpanded ? ChevronDown : ChevronRight" />
-      </div>
+      </button>
       <div class="expand-placeholder" v-else></div>
-      
       <!-- 节点类型标识 -->
       <div class="node-type-badge" :class="node.type">
-        {{ typeLabel }}
+        {{ node.type==='chapter' ? groupIndexLabel+' '+(index+1) : typeLabel }}
       </div>
-      
       <!-- 节点内容 -->
       <div class="node-main" @click.stop>
         <div class="node-header">
@@ -28,25 +27,22 @@
             ref="titleInput"
           />
           <span v-else class="node-title">{{ node.title }}</span>
-          <!-- chapter 是历史兼容字段；用户界面按模式显示剧幕或分卷序号。 -->
-          <SparkTag v-if="node.type === 'chapter' && node.chapter" type="primary" size="tiny">{{ groupIndexLabel }} {{ node.chapter }}</SparkTag>
+          <small v-if="hasChildren && !isExpanded">· {{ node.children?.length }}</small>
 
           <!-- 节拍映射标识 -->
-          <SparkTag v-if="node.mapped_beats?.length" type="info" size="tiny">{{ t('components.outlineNode.linkedBeats') }}: {{ node.mapped_beats.join(', ') }}</SparkTag>
+          <SparkTag v-if="!isEditing && beatLabels(node).length" type="info" size="tiny">{{ t('components.outlineNode.linkedBeats') }}: {{ beatLabels(node).join(', ') }}</SparkTag>
 
-          <div class="tension-indicator" v-if="node.tension">
-            <SparkTag :type="tensionType" size="tiny">{{ tensionLabel }}</SparkTag>
-          </div>
-          <SparkTag v-if="node.emotional_target" type="warning" size="tiny" :ghost="true" style="margin-left: 8px;">🎯 {{ node.emotional_target }}</SparkTag>
+          <small v-if="!isEditing && node.tension" class="tension-indicator">
+            <svg width="23" height="13" viewBox="0 0 23 13" aria-hidden="true">
+              <path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"
+                :d="'M1 11 Q6 11 9 '+(11-rise)+' T16 7 Q18 10 22 9'"/>
+            </svg>{{ t('components.outlineNode.tension') }} · {{ tensionLabel }}
+          </small>
+          <small v-if="!isEditing && node.emotional_target">{{ t('components.outlineNode.emotionalTarget') }} · {{ node.emotional_target }}</small>
         </div>
-        
         <div class="node-description" v-if="!isEditing && node.description">
-          <div class="mapped-beats" v-if="node.mapped_beats?.length">
-            <SparkTag v-for="bId in node.mapped_beats" :key="bId" size="tiny" type="info" :ghost="true">{{ t('components.outlineNode.linkedBeatItem', { id: bId }) }}</SparkTag>
-          </div>
           <ui-ellipsis :line-clamp="2">{{ node.description }}</ui-ellipsis>
         </div>
-        
         <ui-input
           v-if="isEditing"
           v-model:value="editingNode.description"
@@ -55,41 +51,27 @@
           :autosize="{ minRows: 2, maxRows: 4 }"
           :placeholder="t('components.outlineNode.descPlaceholder')"
         />
-        
-        <!-- 扩展编辑字段 -->
-        <div v-if="isEditing" class="edit-extras">
-          <ui-form-item v-if="node.type === 'chapter'" :label="groupNumberLabel" label-placement="left" size="small">
-            <ui-input-number v-model:value="editingNode.chapter" :min="1" size="small" :placeholder="groupNumberPlaceholder"/>
-          </ui-form-item>
-          <ui-form-item :label="t('components.outlineNode.linkedBeats')" label-placement="left" size="small" v-if="node.type === 'chapter'">
-            <ui-dynamic-tags v-model:value="editingMappedBeats" />
-          </ui-form-item>
-          <ui-form-item :label="t('components.outlineNode.emotionalTarget')" label-placement="left" size="small">
-            <ui-input v-model:value="editingNode.emotional_target" :placeholder="t('components.outlineNode.emotionalTargetPlaceholder')" />
-          </ui-form-item>
-          <ui-form-item :label="t('components.outlineNode.mood')" label-placement="left" size="small">
-            <ui-input v-model:value="editingNode.mood" :placeholder="t('components.outlineNode.moodPlaceholder')" />
-          </ui-form-item>
-          <ui-form-item :label="t('components.outlineNode.tension')" label-placement="left" size="small">
-              <SparkSegment
-              :model-value="editingNode.tension ?? ''"
-              :options="[{value:'Low',label:t('components.outlineNode.tensionLow')},{value:'Medium',label:t('components.outlineNode.tensionMedium')},{value:'High',label:t('components.outlineNode.tensionHigh')},{value:'Explosive',label:t('components.outlineNode.tensionExplosive')}]"
-              size="small"
-              @update:model-value="v => editingNode.tension = v as OutlineTension"
-            />
-          </ui-form-item>
-          <ui-form-item v-if="node.type === 'scene'" :label="t('components.outlineNode.characters')" label-placement="left" size="small">
-            <ui-dynamic-tags v-model:value="editingNode.characters" />
-          </ui-form-item>
-        </div>
-        
+        <template v-if="isEditing && node.type==='scene'">
+          <details class="edit-extras">
+            <summary>{{ t('components.outlineNode.dramaticArc') }}</summary>
+            <label v-for="key in storyFields" :key="key">
+              {{ t('components.outlineNode.'+key) }}
+              <ui-input v-model:value="editingNode[key]" />
+            </label>
+          </details>
+          <details class="edit-extras">
+            <summary>{{ t('components.outlineNode.rhythm') }}</summary>
+            <ui-form-item :label="t('components.outlineNode.linkedBeats')" label-placement="left" size="small">
+              <ui-dynamic-tags v-model:value="editingMappedBeats" />            </ui-form-item>            <ui-form-item :label="t('components.outlineNode.emotionalTarget')" label-placement="left" size="small">              <ui-input v-model:value="editingNode.emotional_target" :placeholder="t('components.outlineNode.emotionalTargetPlaceholder')" />            </ui-form-item>            <ui-form-item :label="t('components.outlineNode.mood')" label-placement="left" size="small">              <ui-input v-model:value="editingNode.mood" :placeholder="t('components.outlineNode.moodPlaceholder')" />            </ui-form-item>            <ui-form-item :label="t('components.outlineNode.tension')" label-placement="left" size="small">                <SparkSegment                :model-value="editingNode.tension ?? ''"                :options="[{value:'Low',label:t('components.outlineNode.tensionLow')},{value:'Medium',label:t('components.outlineNode.tensionMedium')},{value:'High',label:t('components.outlineNode.tensionHigh')},{value:'Explosive',label:t('components.outlineNode.tensionExplosive')}]"                size="small"                @update:model-value="v => editingNode.tension = v as OutlineTension"              />            </ui-form-item>            <ui-form-item :label="t('components.outlineNode.characters')" label-placement="left" size="small">              <ui-dynamic-tags v-model:value="editingNode.characters" />            </ui-form-item>
+          </details>
+        </template>
         <!-- 标签展示 -->
         <div class="node-tags" v-if="!isEditing && (node.mood || node.characters?.length)">
           <SparkTag v-if="node.mood" size="tiny" type="info">{{ node.mood }}</SparkTag>
-          <SparkTag v-for="chr in (node.characters || [])" :key="chr" size="tiny" type="default">{{ chr }}</SparkTag>
+          <button v-for="chr in node.characters" :key="chr" type="button" class="cast-link"
+            :aria-label="t('components.outlineNode.follow',{name:chr})" @click="emit('follow',chr)">{{ chr }}</button>
         </div>
       </div>
-      
       <!-- 操作按钮 -->
       <div class="node-actions" @click.stop>
         <template v-if="isEditing">
@@ -112,29 +94,31 @@
         </template>
       </div>
     </div>
-    
     <!-- 子节点 -->
     <transition name="expand">
-      <div v-if="isExpanded && hasChildren" class="node-children">
+      <div v-if="mountedChildren && hasChildren" v-show="isExpanded" class="node-children">
         <OutlineNode
           v-for="(child, idx) in node.children"
           :key="child.id"
           :node="child"
+          :compact="compact"
+          :focus-path="focusPath"
           :depth="depth + 1"
           :index="Number(idx)"
           :parent-array="node.children || []"
           :workspace-mode="workspaceMode"
           @update="$emit('update', $event)"
-          @delete="$emit('delete', $event, node.children || [])"
+          @follow="emit('follow',$event)"
+          @move="(id,delta)=>emit('move',id,delta)"
+          @delete="forwardDelete"
           @add-child="$emit('add-child', $event)"
-          @add-sibling="$emit('add-sibling', $event, node.children || [], idx)"
+          @add-sibling="forwardSibling"
         />
-        
         <!-- 添加子节点按钮 -->
         <ui-button
           v-if="canHaveChildren"
-          size="tiny" 
-          dashed 
+          size="tiny"
+          dashed
           class="add-child-btn"
           @click="$emit('add-child', node)"
         >
@@ -146,22 +130,28 @@
   </div>
 </template>
 
+<script lang="ts">
+export const storyFields=['objective','conflict','turn'] as const;
+</script>
+
 <script setup lang="ts">
-import { ref, computed, nextTick, h } from 'vue';
+import { outlineBeats } from "@/utils/markupSerializer";
+import { ref, computed, nextTick, h, watch,inject,onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   UiInput, UiButton, UiIcon, UiEllipsis, UiDropdown,
-  UiFormItem, UiDynamicTags, UiInputNumber
+  UiFormItem, UiDynamicTags
 } from '@/components/controls';
 import SparkTag from '../share/SparkTag.vue';
 import SparkSegment from '../share/SparkSegment.vue';
 import type { DropdownOption } from '@/components/controls';
 import { ArrowDown, Check, ChevronDown, ChevronRight, Copy, EllipsisVertical, Plus, SquarePen, Trash, X } from '@lucide/vue';
-import type { OutlineChapter, OutlineScene } from '@/services/aiContracts';
+import type { OutlineScene } from '@/services/aiContracts';
 
-type OutlineTension = OutlineScene['tension'] | 'Explosive';
+type OutlineTension = OutlineScene['tension'];
 
-type OutlineTreeNode = {
+
+type OutlineTreeNode = Partial<Pick<OutlineScene,typeof storyFields[number]>> & {
   id: string;
   name?: string;
   title: string;
@@ -170,6 +160,7 @@ type OutlineTreeNode = {
   mood?: string;
   tension?: OutlineTension | null;
   characters?: string[];
+  beat_refs?: string[];
   mapped_beats?: number[];
   emotional_target?: string;
   chapter?: number;
@@ -182,6 +173,8 @@ type ActionKey = 'add-child' | 'add-sibling' | 'delete';
 
 const props = withDefaults(defineProps<{
   node: OutlineTreeNode;
+  compact?:boolean;
+  focusPath?:string[];
   depth?: number;
   index?: number;
   parentArray: OutlineTreeNode[];
@@ -193,33 +186,49 @@ const props = withDefaults(defineProps<{
 });
 
 const emit = defineEmits<{
+  (e:'follow',name:string):void;
+  (e:'move',id:string,delta:number):void;
   (e: 'update', payload: OutlineTreeNode): void;
   (e: 'delete', id: string, parentArray: OutlineTreeNode[]): void;
   (e: 'add-child', node: OutlineTreeNode): void;
   (e: 'add-sibling', node: OutlineTreeNode, parentArray: OutlineTreeNode[], index: number): void;
 }>();
 
-const isExpanded = ref(true);
-const isEditing = ref(false);
-const editingNode = ref<EditableOutlineNode>(cloneNode(props.node));
+const card=ref<HTMLElement>();
+const isExpanded=ref(!props.compact);
+const mountedChildren=ref(isExpanded.value);
+watch(isExpanded,open=>{if (open) mountedChildren.value=true;},{flush:'sync'});
+watch(()=>props.focusPath,path=>{
+  if (!path || path[props.depth]!==props.node.id) return;
+  if (path.length>props.depth+1) isExpanded.value=true;
+  else nextTick(()=>card.value?.scrollIntoView?.({block:'nearest'}));
+},{immediate:true});
+const draft=ref<EditableOutlineNode>();
+const isEditing=computed(()=>!!draft.value);
+const editing=inject<Set<string>>('outlineEditing');
+watch(isEditing,open=>{
+  if (open) editing?.add(props.node.id);
+  else editing?.delete(props.node.id);
+},{flush:'sync'});
+onBeforeUnmount(()=>editing?.delete(props.node.id));
+const editingNode=computed(()=>draft.value??props.node);
 const titleInput = ref<{ focus: () => void } | null>(null);
 
+function beatLabels(node:OutlineTreeNode) {
+  return node.beat_refs?.length ? [...node.beat_refs] : (node.mapped_beats??[]).map(String);
+}
 const editingMappedBeats = computed<string[]>({
-  get: () => (editingNode.value.mapped_beats || []).map((item) => String(item)),
-  set: (value) => {
-    editingNode.value.mapped_beats = value
-      .map((item) => Number(item))
-      .filter((item) => !Number.isNaN(item));
-  },
+  get: () => beatLabels(editingNode.value),
+  set: value => Object.assign(editingNode.value,outlineBeats(value.join(', '))),
 });
 
 function cloneNode(node: OutlineTreeNode): EditableOutlineNode {
-  const rawCopy = JSON.parse(JSON.stringify(node)) as OutlineTreeNode;
+  // 父节点编辑期间允许修改子节点，提交只带自身字段，避免覆盖新子树。
+  const {children:_,...fields}=node;
   return {
-    ...rawCopy,
-    mapped_beats: Array.isArray(rawCopy.mapped_beats) ? rawCopy.mapped_beats : [],
-    characters: Array.isArray(rawCopy.characters) ? rawCopy.characters : [],
-    children: Array.isArray(rawCopy.children) ? rawCopy.children : undefined,
+    ...fields,
+    mapped_beats: [...node.mapped_beats??[]],
+    characters: [...node.characters??[]],
   };
 }
 
@@ -230,8 +239,6 @@ const hasChildren = computed(() => Array.isArray(props.node.children) && props.n
 const canHaveChildren = computed(() => props.node.type === 'chapter');
 const workspaceMode = computed(() => props.workspaceMode === 'novel' ? 'novel' : 'script');
 const groupIndexLabel = computed(() => t(workspaceMode.value === 'novel' ? 'components.outlineNode.groupIndexNovel' : 'components.outlineNode.groupIndexScript'));
-const groupNumberLabel = computed(() => t(workspaceMode.value === 'novel' ? 'components.outlineNode.groupNumberNovel' : 'components.outlineNode.groupNumberScript'));
-const groupNumberPlaceholder = computed(() => t('components.outlineNode.groupNumberPlaceholder'));
 
 const typeLabel = computed(() => {
   const labels: Record<OutlineTreeNode['type'], string> = {
@@ -246,19 +253,7 @@ const childTypeLabel = computed(() => {
   return t('components.outlineNode.typeNode');
 });
 
-const tensionType = computed(() => {
-  const types: Record<string, 'default' | 'success' | 'warning' | 'error'> = {
-    low: 'success',
-    Low: 'success',
-    medium: 'warning',
-    Medium: 'warning',
-    high: 'error',
-    High: 'error',
-    Explosive: 'error',
-  };
-  return types[props.node.tension || ''] || 'default';
-});
-
+const rise=computed(()=>({low:2,medium:5,high:8,explosive:10} as Record<string,number>)[props.node.tension?.toLowerCase()??'']??5);
 const tensionLabel = computed(() => {
   const labels: Record<string, string> = {
     low: t('components.outlineNode.tensionLow'),
@@ -273,21 +268,23 @@ const tensionLabel = computed(() => {
 });
 
 const actionOptions = computed<DropdownOption[]>(() => [
-  { 
+  {
     label: t(workspaceMode.value === 'novel' ? 'components.outlineNode.addUnitNovel' : 'components.outlineNode.addUnitScript'),
-    key: 'add-child', 
+    key: 'add-child',
     icon: () => h(UiIcon, null, { default: () => h(Plus) }),
     disabled: !canHaveChildren.value
   },
-  { 
-    label: t('components.outlineNode.addAfter'), 
-    key: 'add-sibling', 
+  {
+    label: t('components.outlineNode.addAfter'),
+    key: 'add-sibling',
     icon: () => h(UiIcon, null, { default: () => h(ArrowDown) })
   },
+  { label:t('components.outlineNode.earlier'),key:'earlier',disabled:props.index===0 },
+  { label:t('components.outlineNode.later'),key:'later',disabled:props.index>=props.parentArray.length-1 },
   { type: 'divider' },
-  { 
-    label: t('common.delete'), 
-    key: 'delete', 
+  {
+    label: t('common.delete'),
+    key: 'delete',
     icon: () => h(UiIcon, null, { default: () => h(Trash) })
   }
 ]);
@@ -300,26 +297,34 @@ function toggleExpand() {
 }
 
 function startEdit() {
-  editingNode.value = cloneNode(props.node);
-  isEditing.value = true;
+  draft.value = cloneNode(props.node);
   nextTick(() => {
     titleInput.value?.focus();
   });
 }
 
 function saveEdit() {
-  emit('update', editingNode.value);
-  isEditing.value = false;
+  if (draft.value) emit('update',draft.value);
+  draft.value=undefined;
 }
 
 function cancelEdit() {
-  isEditing.value = false;
-  editingNode.value = cloneNode(props.node);
+  draft.value=undefined;
+}
+
+function forwardDelete(id:string,parent:OutlineTreeNode[]) {emit('delete',id,parent);}
+function forwardSibling(node:OutlineTreeNode,parent:OutlineTreeNode[],index:number) {
+  emit('add-sibling',node,parent,index);
 }
 
 function handleAction(key: string | number) {
   switch (key) {
+    case 'earlier':
+    case 'later':
+      emit('move',props.node.id,key==='earlier'?-1:1);
+      break;
     case 'add-child':
+      isExpanded.value=true;
       emit('add-child', props.node);
       break;
     case 'add-sibling':
@@ -351,15 +356,13 @@ function handleAction(key: string | number) {
   background: linear-gradient(95deg,var(--soft),transparent);
 }
 
-.outline-node.editing .node-card {
+.outline-node.editing > .node-card {
   border-color: var(--spark-primary);
   background: var(--spark-bg);
 }
 
-/* 深度缩进 */
-.outline-node.depth-1 { margin-left: 24px; }
-.outline-node.depth-2 { margin-left: 48px; }
-.outline-node.depth-3 { margin-left: 72px; }
+.node-card.matched {background:linear-gradient(100deg,var(--spark-revision-wash),transparent);border-color:var(--action-ink)}
+.expand-toggle {cursor:pointer;background:none;border:0;padding:0;min-height:30px}
 
 /* 展开/折叠 */
 .expand-toggle, .expand-placeholder {
@@ -398,6 +401,8 @@ function handleAction(key: string | number) {
   margin-bottom: 4px;
 }
 
+.tension-indicator {display:inline-flex;align-items:center;gap:5px;color:var(--action-ink);font-size:12px}
+.node-header small {overflow-wrap:anywhere}
 .node-title {
   overflow-wrap:anywhere;
   font-weight: 500;
@@ -410,6 +415,12 @@ function handleAction(key: string | number) {
   line-height: 1.4;
 }
 
+.cast-link {
+  background:none; border:none; color:var(--action-ink); font:inherit; font-size:var(--spark-fs-sm);
+  cursor:pointer; padding:4px 6px; text-decoration:underline dotted; text-underline-offset:4px;
+  border-radius:5px; overflow-wrap:anywhere; transition:background .16s;
+}
+.cast-link:hover,.cast-link:focus-visible { background:var(--spark-revision-wash) }
 .node-tags {
   display: flex;
   gap: 4px;
@@ -418,6 +429,9 @@ function handleAction(key: string | number) {
 }
 
 /* 编辑模式扩展字段 */
+.edit-extras summary { cursor:pointer; padding:6px 0; color:var(--spark-primary); }
+.edit-extras label { display:grid; gap:5px; margin:10px 0; font-size:.92em; }
+.edit-extras[open] summary { margin-bottom:8px }
 .edit-extras {
   margin-top: 8px;
   padding-top: 8px;
@@ -447,9 +461,9 @@ function handleAction(key: string | number) {
 /* 子节点容器 */
 .node-children {
   margin-top: 4px;
-  padding-left: 20px;
+  padding-left: clamp(3px,1vw,14px);
   border-left: 2px solid var(--spark-border);
-  margin-left: 10px;
+  margin-left: 5px;
 }
 
 .add-child-btn {
@@ -465,6 +479,20 @@ function handleAction(key: string | number) {
 .expand-enter-from,
 .expand-leave-to {
   opacity: 0;
+}
+@container outline (max-width:540px) {
+  .node-card {display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;padding:4px 0 10px}
+  .expand-toggle {width:36px;min-height:38px}
+  .node-type-badge {justify-self:start;max-width:100%;white-space:normal;margin:0}
+  .node-actions {grid-area:1 / 3;opacity:1}
+  .node-actions :deep(button) {min-width:36px;min-height:36px}
+  .node-main {grid-column:1 / -1;padding:0 6px}
+  .node-description {line-height:1.7}
+  .node-children {padding-left:8px}
+  .add-child-btn {margin-left:6px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .expand-enter-active,.expand-leave-active,.node-card,.node-actions {transition:none}
 }
 
 </style>

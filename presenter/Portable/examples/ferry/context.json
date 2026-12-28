@@ -1,0 +1,9 @@
+{
+  "documents": {
+    "worldview": "夜航船只认完整的票。\n值夜人等船靠岸才点灯。",
+    "synopsis": "兄妹在封渡前赶到了河边。"
+  },
+  "characters": [
+    {"id":"7","name":"黎音","content":"总把最好的那一半留给哥哥。","relations":["哥哥是她最后一位亲人。"]}
+  ]
+}

@@ -57,7 +57,7 @@
             </Transition>
           </Teleport>
         </template>
-        <ui-popover
+        <ui-popover width="min(484px, calc(100vw - 24px))" content-class="chat-sheet"
           v-else-if="contextTokenLabel"
           trigger="click"
           placement="bottom-start"
@@ -86,34 +86,14 @@
             <ui-button
               size="small"
               :aria-label="t('components.chatPanel.compactContextConfirm')"
-              class="btn-action-clear"
-              circle
-              quaternary
-              :disabled="sending || loading"
-              style="margin-left: 4px"
+              class="context-fold"
+              quaternary :disabled="sending || loading"
+              :title="t('components.chatPanel.compactContext')"
             >
-              <template #icon>
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  width="14"
-                  height="14"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M16 22h2a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v18" />
-                  <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-                  <path d="M8 6h2v2H8z" />
-                  <path d="M10 8h2v2h-2z" />
-                  <path d="M8 10h2v2H8z" />
-                  <path d="M10 12h2v2h-2z" />
-                  <path d="M8 14h2v2H8z" />
-                  <path d="M10 16h2v2h-2z" />
-                  <rect x="6" y="18" width="6" height="4" rx="1" />
-                </svg>
-              </template>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="17" height="17" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2v6m-3-3 3 3 3-3M4 12h16M12 22v-6m-3 3 3-3 3 3" />
+              </svg>
+              <span class="fold-label">{{ t('workbench.fold') }}</span>
             </ui-button>
           </template>
           {{ t('components.chatPanel.compactContextConfirm') }}
@@ -922,10 +902,6 @@ defineExpose({ listRef: chatListRef });
   height: 140px;
 }
 
-.chat-panel-loader-animation :deep(.spark-loader-stage) {
-  margin-bottom: 0;
-}
-
 /* Header Icon */
 .chat-signature {
   color: var(--ink);
@@ -956,6 +932,10 @@ defineExpose({ listRef: chatListRef });
   .chat-signature {
     display: none;
   }
+}
+@container dialogue (max-width:390px) {
+  .context-fold .fold-label { display:none; }
+  .context-fold { min-width:28px; }
 }
 /* 清空/操作按钮 */
 .btn-action-clear {

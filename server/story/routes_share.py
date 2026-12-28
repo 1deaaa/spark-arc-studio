@@ -10,6 +10,7 @@ from core.auth import get_current_user, user_db
 from core.compliance_features import is_force_public_share_review_effective
 from core.request_context import normalize_project_name
 from core.models import UserInfoSession, Share, ProjectVersion
+from story.novel_plates import reader_plates
 from story.player_snapshot import playtest_snapshot
 from core.utils import get_project_path
 from core.system_settings import get_disable_public_share
@@ -28,7 +29,7 @@ from story.presentation_manifest import (
     PresentationAssetError,
     copy_presentation_snapshot,
     get_snapshot_asset_path,
-    load_snapshot_manifest,
+    player_manifest,
     remove_presentation_snapshot,
 )
 from sqlalchemy import create_engine
@@ -71,19 +72,22 @@ def _can_access_version(version: ProjectVersion, current_user: Optional[dict]) -
 
 def _presentation_payload(snapshot_path: str, asset_base_url: str) -> dict:
     return {
-        'manifest': load_snapshot_manifest(snapshot_path),
+        'manifest': player_manifest(snapshot_path),
         'assetBaseUrl': asset_base_url,
     }
 
 
 def _serve_snapshot_asset(snapshot_path: str, asset_path: str):
     try:
+        assets = player_manifest(snapshot_path)["assets"]
+        if not any(asset["path"] == asset_path for asset in assets.values()):
+            return JSONResponse(status_code=404, content={'error': '资源不存在'})
         path = get_snapshot_asset_path(snapshot_path, asset_path)
     except PresentationAssetError as exc:
         return JSONResponse(status_code=400, content={'error': str(exc)})
     if not path or not os.path.isfile(path):
         return JSONResponse(status_code=404, content={'error': '资源不存在'})
-    return FileResponse(path)
+    return FileResponse(path, headers={"Cache-Control": "private, no-store"})
 
 class ShareCreate(BaseModel):
     projectName: str
@@ -407,6 +411,7 @@ async def get_version_share_data(share_id: str, request: Request, response: Resp
             return {
                 'format': 'novel',
                 'content': content,
+                'plates': reader_plates(snapshot_path, content),
                 'show_full_directory': show_full_directory,
             }
         except Exception as exc:

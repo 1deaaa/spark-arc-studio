@@ -85,6 +85,12 @@ def _review_single_chunk(
 def review_public_share(user_id: str, project_name: str, content_format: str | None) -> PublicShareReviewResult:
     normalized_format = _normalize_content_format(content_format)
     source_text = build_public_share_source_text(user_id, project_name, normalized_format)
+    target = "项目全量小说公开分享" if normalized_format == "novel" else "项目全量剧本公开分享"
+    return review_share_text(user_id, source_text, target)
+
+
+def review_share_text(user_id: str, source_text: str, review_target: str) -> PublicShareReviewResult:
+    """审核将被公开的完整文本。冻结的试读稿和整部作品共用审核与失败处理。"""
     if not source_text:
         raise ValueError("当前项目没有可用于公开分享审核的文本内容")
 
@@ -94,7 +100,6 @@ def review_public_share(user_id: str, project_name: str, content_format: str | N
         raise ValueError("公开分享审核文本切分失败")
 
     critic = CriticAgent(user_id)
-    review_target = "项目全量小说公开分享" if normalized_format == "novel" else "项目全量剧本公开分享"
     total_chunks = len(chunks)
 
     # 并发审核所有切片

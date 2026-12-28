@@ -60,10 +60,16 @@ def read_character_relation_lines(
     character_id: str | int,
 ) -> list[str]:
     """返回指定角色的作者确认关系文本，供角色卡上下文直接注入。"""
-    target_id = str(character_id)
     records = read_character_records(user_id, project_name)
+    return format_relation_lines(character_id, records, read_character_relations(user_id, project_name))
+
+
+def format_relation_lines(character_id: str | int, records: dict[str, dict[str, str]],
+                          relations: list[dict[str, Any]]) -> list[str]:
+    """批量查询时所有角色使用同一份姓名和关系快照。"""
+    target_id = str(character_id)
     lines: list[str] = []
-    for item in read_character_relations(user_id, project_name):
+    for item in relations:
         source_id = str(item.get("source") or "")
         target_id_item = str(item.get("target") or "")
         if target_id not in {source_id, target_id_item}:

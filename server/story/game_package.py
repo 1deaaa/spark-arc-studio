@@ -1,11 +1,13 @@
 """把 ARC 嵌套选择和跳转提前解析为跨引擎的确定性游标。"""
 import hashlib
 import json
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from story.arc_compatibility import inspect_arc
 from story.passage import PassageReference
+from story.route_sandbox import Effect, Expression, Name, Number
 
 
 class PackageError(ValueError):
@@ -61,17 +63,93 @@ class SourceMap(PackageRecord):
         return hashlib.sha256((revision + payload).encode()).hexdigest()
 
 
+class Counter(PackageRecord):
+    key: Name
+    value: Number
+
+
+class TestCounter(Counter):
+    op: Literal["==", "!=", "<", "<=", ">", ">="]
+
+
+class ChangeCounter(Counter):
+    op: Literal["set", "add", "unset"]
+
+
+class SceneRule(PackageRecord):
+    scene: str
+    entry: int
+    once: Name | Literal[""]
+    event: Name | Literal[""]
+    tests: list[TestCounter] = Field(max_length=64)
+    changes: list[ChangeCounter] = Field(max_length=64)
+
+    def sandbox_scene(self):
+        scene = {"once_key": self.once, "trigger_event": self.event,
+                 "conditions": {"all": [{"var": item.key, "op": item.op, "value": item.value}
+                                        for item in self.tests]},
+                 "effects": [item.model_dump() for item in self.changes]}
+        return scene
+
+
+def _rule(scene: dict, entry: int) -> SceneRule:
+    """只降低可跨端精确表达的整数规则，其他类型明确报错，避免丢失条件。"""
+    tests, changes = [], []
+    conditions = scene.get("conditions", {"all": []})
+    if isinstance(conditions, dict) and set(conditions) == {"all"}:
+        conditions = conditions["all"]
+    else:
+        conditions = [conditions]
+    effects = scene.get("effects", [])
+    if isinstance(effects, dict):
+        effects = [effects]
+    try:
+        if not isinstance(conditions, list) or len(conditions) > 64 or len(effects) > 64:
+            raise ValueError
+        for raw in conditions:
+            test = Expression.model_validate(raw)
+            tests.append(TestCounter(key=test.var, op=test.op, value=test.value))
+        for raw in effects:
+            change = Effect.model_validate(raw)
+            if change.op not in {"set", "add", "unset"}:
+                raise ValueError
+            changes.append(ChangeCounter(key=change.key, op=change.op, value=0 if change.op == "unset" else change.value))
+        return SceneRule(scene=scene["scene"], entry=entry, tests=tests, changes=changes,
+                         once=scene.get("once_key", ""), event=scene.get("trigger_event", ""))
+    except (ValueError, TypeError) as exc:
+        raise PackageError(f"场景 {scene['scene']} 需要整数条件、平铺的 all 组合和 set/add/unset 效果") from exc
+
+
 class GamePackage(PackageRecord):
     format: str = "sparkarc.game.v1"
     revision: str = ""
     entry: int
     lines: list[Line]
+    rules: list[SceneRule] | None = Field(default=None, exclude_if=lambda value: value is None)
     source_map: SourceMap | None = Field(default=None, exclude_if=lambda value: value is None)
 
     def content_revision(self) -> str:
         # 原稿行号随排版和构思变化，不应让同一套游戏游标的存档失效。
         canonical = json.dumps(self.model_dump(exclude={"revision", "source_map"}), sort_keys=True, ensure_ascii=False)
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+CursorChange = Literal["same", "dialogue", "structure"]
+
+
+def cursor_change(previous: GamePackage, current: GamePackage) -> CursorChange:
+    """两版已核对过的运行包。只有对白正文可变，其他运行字段默认都影响游标。"""
+    if previous.revision == current.revision:
+        return "same"
+    ignore = {"source_map", "lines", "revision"}
+    if previous.model_dump(exclude=ignore) != current.model_dump(exclude=ignore):
+        return "structure"
+    if len(previous.lines) != len(current.lines):
+        return "structure"
+    for old, new in zip(previous.lines, current.lines):
+        if old.model_copy(update={"text": new.text}) != new:
+            return "structure"
+    return "dialogue"
 
 
 class PackageReceipt(BaseModel):
@@ -84,7 +162,7 @@ class PackageReceipt(BaseModel):
 
 
 def compile_package(source: str) -> tuple[GamePackage, PackageReceipt]:
-    result = inspect_arc(source, allowed_metadata=frozenset({"once_key", "passage"}), require_local_targets=True,
+    result = inspect_arc(source, allowed_metadata=frozenset({"once_key", "passage", "trigger_event", "conditions", "effects"}), require_local_targets=True,
                          track_lines=True)
     if result.issue:
         raise PackageError(f"第 {result.issue.line} 行{result.reason}")
@@ -143,6 +221,9 @@ def compile_package(source: str) -> tuple[GamePackage, PackageReceipt]:
             raise PackageError("显式跳转目标不存在")
         edge.to = entries[name]
     package = GamePackage(entry=entries[scenes[0]["scene"]], lines=lines)
+    if any({"trigger_event", "conditions", "effects"}.intersection(scene) for scene in scenes):
+        package.format = "sparkarc.game.v2"
+        package.rules = [_rule(scene, entries[scene["scene"]]) for scene in scenes]
     package.revision = package.content_revision()
     source_revision = hashlib.sha256(source.encode("utf-8")).hexdigest()
     passages = {scene["scene"]: scene["passage"] for scene in scenes if "passage" in scene}

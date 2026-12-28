@@ -4,14 +4,14 @@ import ChangeReview from '../ChangeReview.vue';
 
 vi.mock('@/components/controls', () => ({
   UiModal: { template: '<div v-if="show"><slot/></div>', props: ['show'] },
-  UiCard: { template: '<div><slot/></div>' },
+  UiCard: { template: '<div><slot/><slot name="footer"/></div>' },
   UiSpace: { template: '<div><slot/></div>' },
   UiButton: { template: '<button><slot/></button>' },
-  UiPagination: { template: '<div/>' },
+  UiPagination: { template: '<button @click="$emit(\'update:page\',2)">page-2</button>' },
 }));
 
 const api = vi.hoisted(() => ({
-  compareChange: vi.fn(), index: vi.fn(), applyBatch: vi.fn(), getOriginal: vi.fn(), decide: vi.fn(), getInbox: vi.fn(), setAccess: vi.fn(), refresh: vi.fn(),
+  getReviewActivity: vi.fn(), compareChange: vi.fn(), index: vi.fn(), applyBatch: vi.fn(), getOriginal: vi.fn(), decide: vi.fn(), getInbox: vi.fn(), setAccess: vi.fn(), refresh: vi.fn(),
 }));
 vi.mock('@/services/semanticSearchService', async importOriginal => ({
   ...await importOriginal<typeof import('@/services/semanticSearchService')>(),
@@ -24,6 +24,57 @@ vi.mock('@/components/stores/sceneStore', () => ({
 vi.mock('vue-i18n', () => ({ useI18n: () => ({
   t: (key: string, params?: object) => key + JSON.stringify(params || {}),
 }) }));
+
+it('同句只核对同稿同位置，选中后只预勾这处，不提交，过期时转去核对',async()=>{
+  const item={
+    request_id:'writer',digest:'one',status:'pending',source:'native',
+    proposal:{path:'雨.md',base:'v1',edits:[{search:'走',replacement:'去'},{search:'等我',replacement:'别走'}]},
+    locations:[{line:1,column:1},{line:2,column:3}],
+  };
+  const second={...item,request_id:'external',source:'cli',digest:'two',
+    proposal:{...item.proposal,edits:[{search:'等我',replacement:'留步'}]},locations:[item.locations[1]]};
+  const items=[second,item,{...second,request_id:'other',proposal:{...second.proposal,path:'雪.md'}},
+    {...second,request_id:'old',proposal:{...second.proposal,base:'v0'}},
+    {...second,request_id:'later',locations:[{line:3,column:3}]}];
+  api.getInbox.mockResolvedValueOnce({items,total:5});
+  api.decide.mockClear();
+  const state={original:'走\n🌧「等我」\n🌧「等我」',status:'pending',impact:{kind:'novel'},revision:'v1',stale:false};
+  api.compareChange.mockResolvedValueOnce({...state,selected:[0]})
+    .mockResolvedValueOnce({...state,selected:[1]})
+    .mockResolvedValueOnce({...state,selected:[0]})
+    .mockResolvedValueOnce({...state,selected:[1],revision:'v2',stale:true});
+  const view=mount(ChangeReview,{props:{project:'试读'}});
+  const button=(key:string)=>view.findAll('button').find(b=>b.text().includes(key))!;
+  await button('reviewDesk.title').trigger('click');
+  await flushPromises();
+  await view.findAll('article')[0].get('input').setValue(true);
+  await view.findAll('article')[2].get('input').setValue(true);
+  async function choose(stale=false) {
+    await button('wording.open').trigger('click');
+    await flushPromises();
+    const leaves=view.findAll('.leaves button');
+    expect(leaves).toHaveLength(2);
+    const leaf=leaves.find(b=>b.text().includes('别走'))!;
+    expect(leaf.text()).toContain('🌧「别走」');
+    expect(leaf.text()).not.toContain('writer');
+    await leaf.trigger('click');
+    await button('blindRead.reveal').trigger('click');
+    expect(leaf.text()).toContain('writer');
+    if (!stale) expect(view.text()).toContain('wording.replace');
+    await button('wording.select').trigger('click');
+    await flushPromises();
+  }
+  await choose();
+  expect(api.compareChange).toHaveBeenLastCalledWith('试读',item,[1],expect.anything());
+  const checked=()=>view.findAll('article input:checked').map(el=>(el.element as HTMLInputElement).value);
+  expect(checked()).toEqual(['1','0']);
+  await choose(true);
+  expect(checked()).toEqual(['0']);
+  expect(view.text()).toContain('relocation.versions');
+  expect(view.get('.revision').text()).toContain('别走');
+  expect(api.decide).not.toHaveBeenCalled();
+  view.unmount();
+});
 
 it('重复台词按位置展示，组内取消一项后仅提交保留项', async () => {
   const item = {
@@ -107,6 +158,41 @@ it('同一份正文的不同提案不可跨组批量写入', async () => {
   expect(view.get('[role="alert"]').text()).toContain('同稿.md');
   const apply = view.findAll('button').find(b => b.text().startsWith('reviewDesk.batch'))!;
   expect(apply.attributes('disabled')).toBeDefined();
+  view.unmount();
+});
+
+it('跨页对读不占审批选择，取回参照后能勾选，摘要变化自动解除',async()=>{
+  const items=['native','mcp'].map((source,i)=>({
+    request_id:source,digest:'d'+i,source,status:'pending',
+    proposal:{path:'灯.md',base:'v1',edits:[{search:'灯',replacement:i?'船灯':'渔火'}]},
+    locations:[{line:1,column:1}],
+  }));
+  const next={items:[items[1]],pinned:[items[0]],pages:{native:1},total:11};
+  api.getInbox.mockResolvedValueOnce({items:[items[0]],total:11})
+    .mockResolvedValueOnce(next)
+    .mockResolvedValueOnce({...next,pinned:[{...items[0],digest:'other'}]});
+  const state={status:'pending',revision:'v1',stale:false,impact:{kind:'novel'},selected:[0],original:'灯'};
+  api.compareChange.mockResolvedValueOnce(state).mockResolvedValueOnce(state);
+  const view=mount(ChangeReview,{props:{project:'港'}});
+  const click=async (key:string)=>{
+    await view.findAll('button').find(b=>b.text().startsWith(key))!.trigger('click');
+    await flushPromises();
+  };
+  await click('reviewDesk.title');
+  await click('wording.pin');
+  await click('page-2');
+  expect(api.getInbox).toHaveBeenLastCalledWith('港',2,[],'native');
+  expect(view.text()).not.toContain('reviewDesk.selectionCount');
+  await click('wording.open');
+  await view.findAll('.leaves button').find(b=>b.text().includes('渔火'))!.trigger('click');
+  await click('blindRead.reveal');
+  await click('wording.select');
+  expect(view.get('article.focused').text()).toContain('渔火');
+  expect(view.get<HTMLInputElement>('article.focused input').element.checked).toBe(true);
+  await click('reviewDesk.refresh');
+  expect(view.text()).toContain('wording.lost');
+  expect(view.text()).not.toContain('reviewDesk.selectionCount');
+  expect(view.text()).not.toContain('wording.open');
   view.unmount();
 });
 
@@ -225,5 +311,52 @@ it('同组跨稿审批核对依赖，部分完成后只刷新已写稿件且可�
   await button('reviewDesk.original').trigger('click');
   await flushPromises();
   expect(view.get('textarea').element.value).toBe('夜灯');
+  view.unmount();
+});
+
+it('手改回执核对来源，重连提示不替换勾选，关闭立即停止监听', async () => {
+  const item = { request_id:'novel-a',digest:'1',status:'pending',source:'author',
+    proposal:{ path:'夜.md',edits:[{search:'灯',replacement:'月'}] } };
+  const data = { items:[item],total:1,cursor:'first' };
+  api.getInbox.mockResolvedValueOnce(data).mockResolvedValueOnce(data);
+  const view = mount(ChangeReview,{props:{ project:'雾港',dialogOnly:true }});
+  view.vm.openProposal(item.request_id);
+  await flushPromises();
+  expect(view.text()).toContain('reviewDesk.unavailable');
+  view.vm.openProposal(item.request_id,'author');
+  await flushPromises();
+  await view.get('input').setValue(true);
+  api.getReviewActivity.mockResolvedValueOnce({cursor:'next',enabled:true,mcp_enabled:false});
+  window.dispatchEvent(new Event('online'));
+  await flushPromises();
+  expect(view.text()).toContain('reviewActivity.newer');
+  expect(view.get('input').element.checked).toBe(true);
+  await view.findAll('button').find(b=>b.text().includes('manuscript.close'))!.trigger('click');
+  window.dispatchEvent(new Event('online'));
+  await flushPromises();
+  expect(api.getReviewActivity).toHaveBeenCalledOnce();
+  view.unmount();
+});
+
+
+it('盲读区分文风与事实，揭晓不授权写入', async () => {
+  const item = { request_id:'blind', digest:'v', status:'pending', source:'native',
+    proposal:{ path:'灯.md', base:'one', edits:[{ search:'灯灭了', replacement:'灯还亮着' }] } };
+  api.getInbox.mockResolvedValueOnce({ items: [item], total:1 });
+  const writes = api.decide.mock.calls.length;
+  const view = mount(ChangeReview, { props:{ project:'夜' } });
+  await view.get('button').trigger('click');
+  await flushPromises();
+  const click = async (key:string) => view.findAll('button').find(b => b.text().startsWith(key))!.trigger('click');
+  await click('blindRead.open');
+  const reading = view.getComponent({ name:'BlindReading' });
+  expect(reading.text()).not.toContain('reviewDesk.baseline');
+  const groups = reading.findAll('fieldset');
+  await groups[0].findAll('button')[0].trigger('click');
+  await groups[1].findAll('button')[1].trigger('click');
+  await click('blindRead.reveal');
+  expect(reading.text()).toContain('blindRead.disagree');
+  expect(reading.text()).toContain('reviewDesk.baseline');
+  expect(api.decide.mock.calls.length).toBe(writes);
   view.unmount();
 });

@@ -1,5 +1,5 @@
 <template>
-  <ui-popover
+  <ui-popover width="min(472px, calc(100vw - 24px))" content-class="chat-sheet"
     v-if="!isMobile"
     v-model:show="desktopVisible"
     trigger="click"

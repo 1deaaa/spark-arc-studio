@@ -381,6 +381,7 @@ import { useScriptWriterLogic } from '../../composables/useScriptWriterLogic';
 import { useSceneStore } from '../../components/stores/sceneStore';
 import { useChatStore } from '../../components/stores/chatStore';
 import { useStoryMemoryStore } from '../../components/stores/storyMemoryStore';
+import {useChatDraftReceiver} from '@/composables/useChatDraftReceiver';
 import { useChatActions } from '../../composables/useChatActions';
 import { useAgentRegistry } from '../../composables/useAgentRegistry';
 import { shouldShowProductionInspector } from './productionInspector';
@@ -462,6 +463,7 @@ const RIGHT_DOCK_TAB_KEY = 'spark_right_dock_tab_v2';
 
 const rightDockVisible = ref(true);
 const activeDockTab = ref<RightDockTab>('scriptwriter');
+useChatDraftReceiver(chatActions,()=>viewStore.currentView==='production',()=>switchDockTab('scriptwriter'));
 
 function loadRightDockState() {
   try {
@@ -583,6 +585,7 @@ watch(
 
 const { trigger } = useOnboarding();
 const onToggleAiToolboxEvent = () => selectDockTab('toolbox');
+const onBridgeRequest = () => switchDockTab('toolbox');
 
 onMounted(() => {
   loadSidebarVisible();
@@ -590,12 +593,14 @@ onMounted(() => {
   loadMemoryPanelVisible();
   loadAgentRegistry();
   bus.on('toggle-ai-toolbox', onToggleAiToolboxEvent);
+  bus.on('trigger-bridge', onBridgeRequest);
 
 
 
 });
 onUnmounted(() => {
   bus.off('toggle-ai-toolbox', onToggleAiToolboxEvent);
+  bus.off('trigger-bridge', onBridgeRequest);
 
 });
 

@@ -1,21 +1,56 @@
 <template>
   <details>
+    <summary>{{ t('routeReplay.shelf') }} · {{ variants.length }}</summary>
+    <ui-space vertical>
+      <ui-text depth="3">{{ t('routeReplay.shelfHint') }}</ui-text>
+      <ui-input v-model:value="name" :maxlength="48" :placeholder="t('sandbox.name')" />
+      <ui-button :disabled="!name.trim()" @click="save">{{ t('sandbox.save') }}</ui-button>
+      <small v-if="shelfMessage" role="status">{{ t(shelfMessage) }}</small>
+      <section v-for="variant in variants" :key="variant.name" class="saved-walk">
+        <ui-space align="center">
+          <ui-button size="small" @click="resume(variant)">{{ variant.name }} · #{{ variant.index + 1 }}</ui-button>
+          <ui-button text :aria-expanded="selected===variant" @click="selected=selected===variant?null:variant">{{ t('routeReplay.compare') }}</ui-button>
+          <ui-button text @click="remove(variant)">{{ t('routeKnowledge.remove') }}</ui-button>
+        </ui-space>
+        <div v-if="selected===variant" class="difference">
+          <small>{{ t('routeReplay.pathOnly') }}</small>
+          <strong>{{ t(diff?'routeReplay.'+diff.kind:'fogHarbor.stale') }}</strong>
+          <template v-if="diff && diff.kind!=='same'">
+            <span>{{ diff.at+1 }} · {{ diff.scene }}　{{ diff.text }}</span>
+            <template v-if="diff.kind==='fork'">
+              <div v-for="path in diff.paths" :key="path.key">
+                <small>{{ t('routeReplay.'+path.key) }}　↳ {{ path.number }} · {{ path.choice }}</small>
+                <span>{{ path.next ?? t('fogHarbor.end') }}</span>
+              </div>
+              <div v-if="diff.shared">
+                <small>{{ t('routeReplay.shared') }} · {{ diff.shared.current+1 }} / {{ diff.shared.saved+1 }}</small>
+                {{ diff.shared.text }}
+              </div>
+            </template>
+            <ui-button size="small" @click="emit('preview',[...variant.steps],diff.at)">{{ t('routeReplay.peek') }}</ui-button>
+          </template>
+        </div>
+      </section>
+    </ui-space>
+  </details>
+  <details>
     <summary>{{ t('sandbox.title') }}</summary>
     <ui-space vertical>
       <ui-text depth="3">{{ t('sandbox.tip') }}</ui-text>
-      <ui-space v-for="variant in variants" :key="variant.name" align="center">
-        <ui-button size="small" @click="resume(variant)">{{ variant.name }} · #{{ variant.index + 1 }}</ui-button>
-        <ui-button text @click="remove(variant)">{{ t('routeKnowledge.remove') }}</ui-button>
-      </ui-space>
-      <label>{{ t('sandbox.values') }}
-        <ui-input v-model:value="values" type="textarea" :rows="2" :maxlength="16384" placeholder='{"score": 1}' />
-      </label>
-      <label>{{ t('sandbox.events') }}
-        <ui-input v-model:value="events" type="textarea" :rows="2" :maxlength="16512" placeholder="bell" />
-      </label>
-      <label>{{ t('sandbox.initialMarks') }}
-        <ui-input v-model:value="played" type="textarea" :rows="1" :maxlength="16512" placeholder="intro.seen" />
-      </label>
+      <RouteBag v-model:values="values" v-model:events="events" :played="played"
+        :scenes="Array.isArray(store.scriptData) ? store.scriptData : []" :current="cursors[index]?.scene"/>
+      <details>
+        <summary>{{ t('stageBag.more') }}</summary>
+        <label>{{ t('sandbox.values') }}
+          <ui-input v-model:value="values" type="textarea" :rows="2" :maxlength="16384" placeholder='{"score": 1}' />
+        </label>
+        <label>{{ t('sandbox.events') }}
+          <ui-input v-model:value="events" type="textarea" :rows="2" :maxlength="16512" placeholder="bell" />
+        </label>
+        <label>{{ t('sandbox.initialMarks') }}
+          <ui-input v-model:value="played" type="textarea" :rows="1" :maxlength="16512" placeholder="intro.seen" />
+        </label>
+      </details>
       <ui-button :loading="busy" @click="simulate('preview')">{{ t('sandbox.run') }}</ui-button>
       <ui-text v-if="error" type="error">{{ t(error) }}</ui-text>
       <template v-if="frame">
@@ -40,8 +75,6 @@
             </tr>
           </tbody>
         </table>
-        <ui-input v-model:value="name" :maxlength="48" :placeholder="t('sandbox.name')" />
-        <ui-button :disabled="!name.trim()" @click="save">{{ t('sandbox.save') }}</ui-button>
       </template>
       <ui-text depth="3">{{ t('sandbox.debugHint') }}</ui-text>
       <ui-space>
@@ -58,7 +91,7 @@
       <ui-select v-if="hits.length" :disabled="busy" :placeholder="t('sandbox.points', { n: hits.length })"
         :value="hits.includes(index) ? index : null" :options="hits.map(hit => ({ value: hit, label: '● #' + (hit + 1) }))"
         @update:value="emit('seek', $event)" />
-      <RouteChecks v-if="identity" :identity="identity" :revision="revision" :steps="steps" :values="values"
+      <RouteChecks v-if="identity" :line="line" :identity="identity" :revision="revision" :steps="steps" :values="values"
         :events="events" :played="played" @preview="(path, at) => emit('preview', path, at)" @seek="emit('seek', $event)" />
     </ui-space>
   </details>
@@ -68,13 +101,15 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { UiButton, UiInput, UiSelect, UiSpace, UiText } from '@/components/controls';
+import RouteBag from './RouteBag.vue';
 import RouteChecks from './RouteChecks.vue';
 import { useSceneStore } from '../stores/sceneStore';
 import { addressOf, requestReplay, sandboxInputs, type SandboxFrame } from '@/services/routeKnowledge';
 import { buildCreativeCacheKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
 import { restoreReplay, type ReplayRecord, type ReplayCursor, type ReplayStep } from '@/services/arcReplay';
+import {compareWalks} from '@/services/routeComparison';
 
-const props = defineProps<{ revision: string; steps: ReplayStep[]; index: number; cursors: ReplayCursor[] }>();
+const props = defineProps<{ line?:string; revision: string; steps: ReplayStep[]; index: number; cursors: ReplayCursor[] }>();
 const emit = defineEmits<{ seek: [step: number]; preview: [steps: ReplayStep[], at: number]; resume: [steps: ReplayStep[], index: number] }>();
 const { t } = useI18n();
 const store = useSceneStore();
@@ -118,6 +153,8 @@ function togglePoint() {
 
 type Variant = ReplayRecord & { name: string; index: number; values: string; events: string; played?: string; points?: string[] };
 const name = ref('');
+const shelfMessage = ref('');
+watch(name,()=>{shelfMessage.value='';},{flush:'sync'});
 const identity = store._currentStoryIdentity()!;
 const key = buildCreativeCacheKey('route-sandbox', encodeURIComponent(identity.key), props.revision);
 function readVariants() {
@@ -128,28 +165,36 @@ function readVariants() {
     v.index >= 0 && v.index <= v.steps.length) : [];
 }
 const variants = ref(readVariants());
+const selected=ref<Variant|null>(null);
+const diff=computed(()=>selected.value && Array.isArray(store.scriptData)
+  ? compareWalks(store.scriptData,props.steps,selected.value.steps):null);
+watch([variants,()=>props.steps],()=>{selected.value=null;});
 
 function update(next: Variant[]) {
   if (!saveCreativeCache(key, next)) {
-    error.value = 'fogHarbor.unavailable';
-    return;
+    shelfMessage.value = 'fogHarbor.unavailable';
+    return false;
   }
   variants.value = next;
-  error.value = name.value = '';
+  shelfMessage.value = '';
+  return true;
 }
 
 function save() {
-  if (!frame.value || !name.value.trim()) return;
+  if (!name.value.trim()) return;
   const saved = readVariants();
   if (saved.length >= 12 || saved.some(v => v.name === name.value.trim())) {
-    error.value = 'sandbox.duplicate';
+    shelfMessage.value = 'sandbox.duplicate';
     return;
   }
-  update([...saved, {
+  if (update([...saved, {
     format: 'sparkarc.route.v1', name: name.value.trim(), revision: props.revision, steps: [...props.steps],
     index: props.index, values: values.value, events: events.value, played: played.value,
     points: [...points.value],
-  }]);
+  }])) {
+    name.value = '';
+    shelfMessage.value = 'routeReplay.saved';
+  }
 }
 
 function remove(variant: Variant) {
@@ -160,9 +205,10 @@ function resume(variant: Variant) {
   if (!Array.isArray(store.scriptData)) return;
   const steps = restoreReplay(store.scriptData, props.revision, variant);
   if (!steps) {
-    error.value = 'fogHarbor.stale';
+    shelfMessage.value = 'fogHarbor.stale';
     return;
   }
+  shelfMessage.value = '';
   invalidate();
   values.value = variant.values;
   events.value = variant.events;
@@ -229,6 +275,10 @@ async function simulate(mode: 'preview' | 'step' | 'continue') {
 </script>
 
 <style scoped>
+.saved-walk {border-top:1px dashed var(--spark-revision-rule);padding-top:6px}
+.difference {display:grid;gap:8px;padding:12px;background:linear-gradient(110deg,var(--spark-revision-wash),transparent)}
+.difference small {display:block;color:var(--spark-text-muted)}
+.difference strong {color:var(--action-ink)}
 summary { cursor: pointer; padding-block: 8px; }
 table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
 th, td { padding: 5px 6px; overflow-wrap: anywhere; border-bottom: 1px solid #8883; }

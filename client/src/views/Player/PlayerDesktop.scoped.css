@@ -12,6 +12,7 @@
     width: 100%;
     max-width: 100%;
     height: 100vh;
+    height: 100dvh;
     background: var(--presentation-bg-color, var(--bg-color));
     color: var(--text-color);
     font-family: var(--font-main);
@@ -43,6 +44,18 @@
     opacity: 0.7;
     text-decoration: underline;
 }
+
+/* 静读只保留氛围色，避免在无动态图时启动三维画布。 */
+.quiet-sky {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 75% 25%, color-mix(in oklch,var(--accent-secondary) 14%,transparent),transparent 45%),
+      radial-gradient(ellipse at 12% 37%, color-mix(in oklch,var(--accent-color) 18%,transparent),transparent 55%),
+      linear-gradient(8deg, transparent 58%, var(--accent-glow) 96%, transparent);
+    pointer-events: none;
+}
+.player-container.contrast .quiet-sky { display: none; }
 
 /* --- 背景层 --- */
 .layer {
@@ -263,6 +276,8 @@
     left: 0;
     width: 100%;
     height: 100%;
+    box-sizing: border-box;
+    padding: 72px 20px 42px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -272,6 +287,9 @@
 }
 
 .title-content {
+    max-height: 100%;
+    overflow: auto;
+    overflow-wrap: anywhere;
     text-align: center;
     color: #fff;
 }
@@ -286,7 +304,7 @@
 }
 
 .title-content h1 {
-    font-size: 3.5rem;
+    font-size: clamp(1.65rem,6vw,3.5rem);
     font-weight: 300;
     letter-spacing: 5px;
     margin: 0;
@@ -355,61 +373,72 @@
     pointer-events: none; /* 让点击穿透到 stage */
 }
 
-/* --- 对话框 --- */
-.dialogue-container {
+/* 同一阅读区容纳问题与选择，空间紧张时只滚动长文和选项，不遮住问题。 */
+.reading-flow {
+    --rim: color-mix(in oklch, var(--accent-color) 28%, transparent);
+    --wash: color-mix(in oklch, var(--accent-color) 12%, transparent);
     position: absolute;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    padding: 0 0 48px 0;
-    display: flex;
-    justify-content: center;
-    pointer-events: auto;
-    background: linear-gradient(180deg, transparent 0%, rgba(10, 14, 26, 0.5) 20%, rgba(10, 14, 26, 0.92) 100%);
-    backdrop-filter: blur(6px);
-}
-
-.dialogue-box {
-    width: 90%;
-    max-width: 1100px;
-    min-height: 180px;
-    background: var(--dialogue-bg);
-    border: 1px solid rgba(123, 158, 196, 0.12);
-    border-radius: 8px;
-    padding: 30px 40px;
-    box-sizing: border-box;
-    backdrop-filter: blur(10px);
-    box-shadow: 0 -5px 30px rgba(0,0,0,0.5);
-    position: relative;
+    inset: calc(74px + var(--sat, 0px)) 0 max(44px, calc(28px + env(safe-area-inset-bottom)));
     display: flex;
     flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: clamp(8px, 2vh, 18px);
 }
-
-.name-tag-wrapper {
+.dialogue-container, .choices-overlay {
+    width: min(920px, 92%);
+    pointer-events: auto;
+}
+.dialogue-box {
+    position: relative;
+    isolation: isolate;
+    color: var(--text-color);
+    padding: clamp(16px, 3vw, 32px) clamp(18px, 4vw, 40px);
+    box-sizing: border-box;
+    background: radial-gradient(ellipse at 10% 0%,var(--wash), transparent 55%), var(--dialogue-bg);
+    border: 1px solid var(--rim);
+    border-radius: 5px 22px 7px 16px;
+    backdrop-filter: blur(15px);
+}
+.dialogue-box::before {
+    content: "";
     position: absolute;
-    top: -15px;
-    left: 30px;
+    top: -2px;
+    left: 3%;
+    width: min(240px, 47%);
+    height: 4px;
+    clip-path: polygon(0 70%, 9% 15%, 54% 37%, 94% 22%, 100% 69%, 32% 83%, 24% 65%, 8% 100%);
+    background: linear-gradient(95deg,var(--accent-color), var(--accent-secondary),transparent);
 }
-
 .name-tag {
-    background: var(--accent-color);
-    color: #0a0e1a;
-    padding: 4px 15px;
     font-size: 1rem;
-    font-weight: bold;
-    border-radius: 2px;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.3);
-    letter-spacing: 1px;
+    color: var(--accent-secondary);
+    padding-bottom: .45em;
+    letter-spacing: .1em;
+    white-space: nowrap;
+    max-width: 85%;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
-
 .text-content {
-    font-size: 1.2rem;
-    line-height: 1.8;
-    color: #eee;
-    flex: 1;
+    font-size: calc(1.2rem * var(--read-scale));
+    line-height: 1.78;
+    color: inherit;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    min-height: min(3.56em, 15dvh);
+    max-height: 54dvh;
+    padding-right: 20px;
+    overscroll-behavior: contain;
 }
-
+.deciding .text-content {
+    max-height: min(22dvh, 8em);
+    min-height: 0;
+}
+.deciding .dialogue-container:has(.text-content:empty):not(:has(.name-tag)) { display: none; }
+.deciding .dialogue-box { padding-block: clamp(10px,2vh,22px); }
 .cursor {
     display: inline-block;
     width: 2px;
@@ -429,77 +458,75 @@
     opacity: 0.8;
 }
 
-/* --- 选项层 --- */
 .choices-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(6, 8, 18, 0.65);
-    backdrop-filter: blur(3px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: auto;
-    z-index: 100;
+    min-height: 0;
+    max-height: 45dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
 }
-
-.choices-container {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    width: 100%;
-    max-width: 500px;
-    padding: 20px;
-}
-
+.choices-container { counter-reset: option; display: grid; gap: 8px; padding: 2px; }
 .choice-btn {
+    display: grid;
+    align-items: baseline;
+    grid-template-columns: 2em minmax(0,1fr) 1em;
+    gap: .6em;
     position: relative;
-    padding: 18px 30px;
-    text-align: center;
+    text-align: left;
+    font: inherit;
     cursor: pointer;
-    border: 1px solid rgba(123, 158, 196, 0.2);
-    background: rgba(12, 16, 28, 0.9);
-    transition: all 0.3s ease;
-    overflow: hidden;
+    border: 1px solid var(--rim);
+    border-radius: 10px 6px 14px 5px;
+    color: var(--text-color);
+    background: linear-gradient(102deg,var(--wash),transparent 44%),var(--dialogue-bg);
+    padding: 13px clamp(13px,3vw,28px);
+    transition: border-color .18s ease, background-color .18s ease;
 }
-
-.choice-text {
-    position: relative;
-    z-index: 2;
-    font-size: 1.1rem;
-    letter-spacing: 1px;
-    color: #fff;
-    transition: color 0.3s;
+.choice-btn::after {
+    content: '→';
+    color: var(--accent-secondary);
+    transition: transform .24s ease;
 }
-
-.choice-bg {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 0%;
-    height: 100%;
-    background: var(--accent-color);
-    z-index: 1;
-    transition: width 0.3s ease;
+.choice-no::before { counter-increment: option; content: counter(option, decimal-leading-zero); }
+.choice-no {
+    color: var(--accent-secondary);
+    font-size: .88rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .12em;
 }
-
-.choice-btn:hover {
+.choice-text { font-size: calc(1.06rem * var(--read-scale)); line-height: 1.65; overflow-wrap: anywhere; }
+.choice-btn:is(:hover,:focus-visible) {
+    background-color: color-mix(in srgb,var(--bg-color) 87%,var(--accent-color));
     border-color: var(--accent-color);
-    transform: translateY(-2px);
-    box-shadow: 0 5px 15px rgba(0,0,0,0.3);
 }
-
-.choice-btn:hover .choice-bg {
-    width: 100%;
+.choice-btn:is(:hover,:focus-visible)::after { transform: translateX(3px); }
+.choice-btn:focus-visible { outline: 2px solid var(--accent-secondary); outline-offset: -3px; }
+.player-container.contrast {
+    --dialogue-bg: #070c17;
+    --text-color: white;
+    --accent-secondary: #d5e3ff;
+    --accent-color: #b9d9ff;
 }
-
-.choice-btn:hover .choice-text {
-    color: #0a0e1a;
-    font-weight: bold;
+.player-container.still :deep(*) {
+    transition-duration: 0s !important;
+    animation: none !important;
 }
-
+.player-container.still .choice-btn::after { transition: none; transform: none; }
+.player-container.still .cursor { display: none; }
+@media (max-height: 520px) {
+    .reading-flow { inset-block: calc(66px + var(--sat, 0px)) 34px; }
+    .reading-flow.deciding {
+        grid-template-rows: minmax(0,1fr);
+        display: grid;
+        grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+        align-items: end;
+        padding-inline: 3%;
+    }
+    .deciding .dialogue-container, .deciding .choices-overlay { width: 100%; max-height: 100%; min-height: 0; overflow-y: auto; }
+    .deciding .text-content { max-height: none; }
+    .deciding .choices-overlay:only-child { grid-column: 1 / -1; }
+    .reading-flow .dialogue-box { max-height: calc(100dvh - 112px); overflow-y: auto; }
+}
 /* --- 动画定义 --- */
 @keyframes blink {
     0%, 100% { opacity: 1; }
@@ -622,22 +649,4 @@
 /* --- 移动端适配 --- */
 :global(html.viewport-mobile .player-container .title-content h1) {
     font-size: 2rem;
-}
-
-:global(html.viewport-mobile .player-container .dialogue-box) {
-    width: 95%;
-    padding: 20px 25px;
-    min-height: 220px; /* 手机上留更多空间给文字 */
-}
-
-:global(html.viewport-mobile .player-container .text-content) {
-    font-size: 1.1rem;
-}
-
-:global(html.viewport-mobile .player-container .choice-btn) {
-    padding: 15px 20px;
-}
-
-:global(html.viewport-mobile .player-container .name-tag-wrapper) {
-    left: 20px;
 }

@@ -4,25 +4,68 @@
     <div class="outline-header">
       <div class="header-row">
         <div class="title-display">{{ localOutline.title || t('components.outlineEditor.untitledStory') }}</div>
-        <div class="header-actions">
+        <div class="header-actions" v-if="saveState!=='conflict'">
           <ui-button @click="saveToHistory" secondary>
             <template #icon><ui-icon :component="Clock" /></template>
             {{ t('components.outlineEditor.saveToHistory') }}
           </ui-button>
-          <ui-button @click="handleExportToFiles" tertiary :loading="exporting">
+          <ui-button @click="handleExportToFiles" tertiary>
             <template #icon><ui-icon :component="FileText" /></template>
             {{ t('components.outlineEditor.exportToFiles') }}
           </ui-button>
         </div>
       </div>
       
+      <small v-if="saveState==='waiting'" role="status">{{ t('components.outlineEditor.waiting') }}</small>
+      <div v-if="saveState==='failed'" role="alert">
+        {{ t('components.outlineEditor.failedWrite') }}
+        <ui-button text @click="emit('retry')">{{ t('components.outlineEditor.retrySave') }}</ui-button>
+      </div>
+      <div v-if="saveState==='conflict'" class="conflict" role="alert">
+        <span>{{ t('components.outlineEditor.conflict') }}</span>
+        <ui-button secondary :loading="archiving" @click="confirmed() && emit('stash')">
+          {{ t('components.outlineEditor.stash') }}
+        </ui-button>
+        <ui-button text @click="download">{{ t('components.outlineEditor.copy') }}</ui-button>
+      </div>
       <div class="meta-tags" v-if="localOutline.mainTheme || localOutline.totalChapters">
-        <SparkTag v-if="localOutline.mainTheme" type="info">主题：{{ localOutline.mainTheme }}</SparkTag>
-        <SparkTag v-if="localOutline.totalChapters" type="success">{{ localOutline.totalChapters }} {{ groupLabel }}</SparkTag>
-        <SparkTag v-if="localOutline.estimatedScenes" type="warning">~{{ localOutline.estimatedScenes }} {{ unitLabel }}</SparkTag>
+        <small v-if="localOutline.mainTheme">{{ t('components.outlineEditor.theme') }} · {{ localOutline.mainTheme }}</small>
+        <small v-if="localOutline.totalChapters">{{ localOutline.totalChapters }} {{ groupLabel }}</small>
+        <small v-if="localOutline.estimatedScenes">≈ {{ localOutline.estimatedScenes }} {{ unitLabel }}</small>
       </div>
     </div>
 
+    <div v-if="localOutline.nodes?.length" class="outline-find">
+      <input type="search" v-model="query" :placeholder="t('components.outlineEditor.find')"
+        :aria-label="t('components.outlineEditor.find')" @keydown.enter.prevent="go($event)"/>
+      <small v-if="query.trim()" role="status">{{ matches.length
+        ? t('components.outlineEditor.found',{at:position+1,n:matches.length}) : t('components.outlineEditor.miss') }}</small>
+      <template v-if="matches.length>1">
+        <button type="button" :aria-label="t('components.outlineEditor.prev')" @click="move(-1)"><ChevronUp :size="17"/></button>
+        <button type="button" :aria-label="t('components.outlineEditor.next')" @click="move(1)"><ChevronDown :size="17"/></button>
+      </template>
+      <small v-if="hit" class="context">{{ hit.context }}</small>
+    </div>
+    <OutlineExport v-if="exporting && projectStore.currentProject" :project="projectStore.currentProject"
+      :mode="workspaceMode" :prepare="prepareExport" @close="exporting=false"/>
+    <dialog ref="reading" class="cast-reading" :aria-label="t('components.outlineNode.follow',{name:reader})"
+      @close="reader=''">
+      <header>
+        <strong>{{ t('components.outlineNode.follow',{name:reader}) }} · {{ appearances.length }}</strong>
+        <button type="button" @click="reading?.close()">{{ t('common.close') }}</button>
+      </header>
+      <small>{{ t('components.outlineNode.appearances') }}</small>
+      <article v-for="{scene,group,gap} in appearances" :key="scene.id">
+        <small v-if="gap">{{ t('components.outlineNode.between',{n:gap,unit:unitLabel}) }}</small>
+        <button type="button" @click="locate(group.id,scene.id)">
+          {{ group.title }} · {{ scene.title }} <span aria-hidden="true">↗</span>
+        </button>
+        <p v-if="scene.description">{{ scene.description }}</p>
+        <template v-for="field in storyFields" :key="field">
+          <p v-if="scene[field]"><small>{{ t('components.outlineNode.'+field) }}</small> {{ scene[field] }}</p>
+        </template>
+      </article>
+    </dialog>
     <!-- 大纲树 -->
     <div class="outline-tree">
       <div class="tree-container">
@@ -30,10 +73,14 @@
           v-for="(node, index) in localOutline.nodes"
           :key="node.id"
           :node="node"
+          :compact="compact"
+          :focus-path="selectedPath ?? hit?.path"
+          @follow="follow"
           :depth="0"
           :index="Number(index)"
           :parent-array="localOutline.nodes"
           :workspace-mode="workspaceMode"
+          @move="moveNode"
           @update="handleNodeUpdate"
           @delete="handleNodeDelete"
           @add-child="handleAddChild"
@@ -59,19 +106,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue';
-import { UiButton, UiIcon, useMessage, useDialog } from '@/components/controls';
+import { ref, watch, computed,provide,onBeforeUnmount,reactive } from 'vue';
+import { UiButton, UiIcon, useMessage } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
-import SparkTag from '../share/SparkTag.vue';
-import { Clock, FileText, Plus } from '@lucide/vue';
-import OutlineNode from './OutlineNode.vue';
+import { ChevronUp,ChevronDown,Clock, FileText, Plus } from '@lucide/vue';
+import OutlineNode, {storyFields} from './OutlineNode.vue';
 // Auto Write 统一由 DirectorAutoWriteOverlay 承载
-import { exportOutlineToFiles } from '@/services/api';
+import OutlineExport from './OutlineExport.vue';
+import {downloadBlob} from '@/utils/downloadBlob';
+import {serializeOutlineToMarkup} from '@/utils/markupSerializer';
 import { useProjectStore } from '@/components/stores/projectStore';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import bus from '@/eventBus';
 
 const props = withDefaults(defineProps<{
+  flushOutline:()=>Promise<boolean>;
+  saveState?:'idle'|'waiting'|'failed'|'conflict';
+  archiving?:boolean;
   outline?: Record<string, any>;
   workspaceMode?: 'script' | 'novel';
 }>(), {
@@ -79,13 +130,18 @@ const props = withDefaults(defineProps<{
   workspaceMode: 'script',
 });
 
-const emit = defineEmits(['update:outline', 'save-history']);
+const emit = defineEmits(['update:outline', 'save-history','retry','stash','editing']);
+const editing=reactive(new Set<string>());
+watch(()=>editing.size,n=>emit('editing',n>0),{flush:'sync'});
+provide('outlineEditing',editing);
+let disposed=false;
+onBeforeUnmount(()=>{disposed=true;emit('editing',false);});
 
 const projectStore = useProjectStore();
 const sceneStore = useSceneStore();
 const { t } = useI18n();
 const message = useMessage();
-const dialog = useDialog();
+
 const exporting = ref(false);
 const workspaceMode = computed(() => props.workspaceMode || sceneStore.workspaceMode || 'script');
 const groupLabel = computed(() => t(workspaceMode.value === 'novel' ? 'components.outlineNode.typeGroupNovel' : 'components.outlineNode.typeGroupScript'));
@@ -93,6 +149,82 @@ const unitLabel = computed(() => t(workspaceMode.value === 'novel' ? 'components
 
 // 本地副本用于编辑
 const localOutline = ref(JSON.parse(JSON.stringify(props.outline)));
+type NodeData=InstanceType<typeof OutlineNode>['$props']['node'];
+const roots=computed<NodeData[]>(()=>localOutline.value.nodes??[]);
+const reading=ref<HTMLDialogElement>();
+const reader=ref('');
+const selectedPath=ref<string[]>();
+const appearances=computed(()=>{
+  const rows:{group:NodeData;scene:NodeData;gap:number}[]=[];
+  if (!reader.value) return rows;
+  let gap=0;
+  for (const group of roots.value) {
+    for (const scene of group.children??[]) {
+      if (!scene.characters?.includes(reader.value)) {
+        if (rows.length) gap++;
+        continue;
+      }
+      rows.push({group,scene,gap});
+      gap=0;
+    }
+  }
+  return rows;
+});
+function follow(name:string) {
+  reader.value=name;
+  reading.value?.showModal();
+  if (reading.value) reading.value.scrollTop=0;
+}
+function locate(group:string,scene:string) {
+  reading.value?.close();
+  query.value='';
+  selectedPath.value=[group,scene];
+}
+const query=ref('');
+const position=ref(0);
+const compact=computed(()=>{
+  let count=roots.value.length;
+  function large(nodes:NodeData[]):boolean {
+    for (const node of nodes) {
+      count+=node.children?.length??0;
+      if (count>48 || (node.children?.length && large(node.children))) return true;
+    }
+    return false;
+  }
+  return large(roots.value);
+});
+const matches=computed(()=>{
+  const term=query.value.trim().toLowerCase();
+  const found:{path:string[];context:string}[]=[];
+  if (!term) return found;
+  function visit(nodes:NodeData[],parents:string[]) {
+    for (const node of nodes) {
+      const path=[...parents,node.id];
+      const fields=[node.title,node.description,node.objective,node.conflict,node.turn,node.emotional_target,node.mood,...node.characters??[],...node.beat_refs??[],...node.mapped_beats??[]];
+      for (const field of fields) {
+        const text=String(field??'');
+        const at=text.toLowerCase().indexOf(term);
+        if (at<0) continue;
+        const end=at+term.length+38;
+        found.push({path,context:(at>20?'…':'')+text.slice(Math.max(0,at-20),end)+(text.length>end?'…':'')});
+        break;
+      }
+      if (node.children?.length) visit(node.children,path);
+    }
+  }
+  visit(roots.value,[]);
+  return found;
+});
+const hit=computed(()=>matches.value[position.value]);
+watch(query,term=>{position.value=0;if(term) selectedPath.value=undefined;});
+watch(matches,list=>{if (position.value>=list.length) position.value=0;});
+function move(direction:number) {
+  const n=matches.value.length;
+  if (n) position.value=(position.value+direction+n)%n;
+}
+function go(event:KeyboardEvent) {
+  if (!event.isComposing) move(event.shiftKey?-1:1);
+}
 
 // 监听外部变化
 watch(() => props.outline, (newVal) => {
@@ -107,68 +239,50 @@ function generateId(type = 'node') {
 }
 
 // 触发更新
+function moveNode(id:string,delta:number) {
+  for (const siblings of [roots.value,...roots.value.map(group=>group.children??[])]) {
+    const from=siblings.findIndex(item=>item.id===id);
+    if (from<0) continue;
+    const to=from+delta;
+    if (to<0 || to>=siblings.length) return;
+    siblings.splice(to,0,...siblings.splice(from,1));
+    emitChange();
+    return;
+  }
+}
+
 function emitChange() {
+  roots.value.forEach((group,i)=>{group.chapter=i+1;});
   emit('update:outline', JSON.parse(JSON.stringify(localOutline.value)));
 }
 
 // 存档到历史
 function saveToHistory() {
+  if (!confirmed()) return;
   emit('save-history', localOutline.value);
 }
 
-// 导出大纲到文件
-async function handleExportToFiles() {
-  if (!projectStore.currentProject) {
-    message.warning(t('components.outlineEditor.selectProject'));
-    return;
-  }
-  
-  if (!localOutline.value.nodes || localOutline.value.nodes.length === 0) {
-    message.warning(t('components.outlineEditor.emptyOutlineExport'));
-    return;
-  }
-  
-  exporting.value = true;
-  try {
-    const result = await exportOutlineToFiles(projectStore.currentProject);
-    
-    if (result.success === false && result.error === 'CONFLICT') {
-      const existingFiles = result.existing || [];
-      dialog.warning({
-        title: t('components.outlineEditor.filesExistTitle'),
-        content: t('components.outlineEditor.filesExistContent', { files: existingFiles.join('\n') }),
-        positiveText: t('components.outlineEditor.overwrite'),
-        negativeText: t('common.cancel'),
-        onPositiveClick: async () => {
-          try {
-            exporting.value = true;
-            const retryResult = await exportOutlineToFiles(projectStore.currentProject, { overwrite: true });
-            if (retryResult.success) {
-              message.success(retryResult.message || t('components.outlineEditor.exportSuccess'));
-              bus.emit('refresh-file-tree');
-            } else {
-              message.error(`${t('components.outlineEditor.exportFailed')}: ${retryResult.error || retryResult.message}`);
-            }
-          } catch (e: unknown) {
-            const errorMessage = e instanceof Error ? e.message : String(e || '未知错误');
-            message.error(`${t('components.outlineEditor.exportFailed')}: ${errorMessage}`);
-          } finally {
-            exporting.value = false;
-          }
-        }
-      });
-      return;
-    }
+function confirmed() {
+  if (!editing.size) return true;
+  message.warning(t('components.outlineEditor.confirmEdit'));
+  return false;
+}
 
-    message.success(result.message || t('components.outlineEditor.exportSuccess'));
-    // 通知文件树刷新
-    bus.emit('refresh-file-tree');
-  } catch (e: unknown) {
-    const errorMessage = e instanceof Error ? e.message : String(e || '未知错误');
-    message.error(`${t('components.outlineEditor.exportFailed')}: ${errorMessage}`);
-  } finally {
-    exporting.value = false;
-  }
+function download() {
+  if (!confirmed()) return;
+  const text=serializeOutlineToMarkup(localOutline.value);
+  downloadBlob(new Blob([text],{type:'text/plain;charset=utf-8'}),t('components.outlineEditor.copyTitle')+'.txt');
+}
+
+function handleExportToFiles() {
+  if (!projectStore.currentProject) return message.warning(t('components.outlineEditor.selectProject'));
+  if (!roots.value.length) return message.warning(t('components.outlineEditor.emptyOutlineExport'));
+  if (confirmed()) exporting.value=true;
+}
+
+async function prepareExport() {
+  if (!confirmed() || !await props.flushOutline() || disposed || !confirmed()) return '';
+  return localOutline.value.sourceRevision??'';
 }
 
 // 添加根节点。chapter/type 字段是历史兼容结构名，界面按模式显示为剧幕或分卷。
@@ -181,8 +295,6 @@ function addRootNode() {
     type: 'chapter',
     chapter: groupNum,
     description: '',
-    mood: '',
-    tension: 'medium',
     children: []
   };
   localOutline.value.nodes.push(newNode);
@@ -234,7 +346,7 @@ function handleAddChild(parentNode) {
     type: childType,
     description: '',
     mood: '',
-    tension: 'medium',
+    tension: 'Medium',
     children: []
   };
   
@@ -254,8 +366,6 @@ function handleAddSibling(node, parentArray, index) {
     type: node.type,
     chapter: newGroupNum,
     description: '',
-    mood: '',
-    tension: 'medium',
     children: []
   };
   
@@ -263,16 +373,17 @@ function handleAddSibling(node, parentArray, index) {
   emitChange();
 }
 
-function openAutoWriteModal() {
+async function openAutoWriteModal() {
   if (!localOutline.value.nodes || localOutline.value.nodes.length === 0) {
     message.warning(t('components.outlineEditor.emptyOutlineForAutoWrite', { label: groupLabel.value }));
     return;
   }
   // 通过 event bus 通知 DirectorAutoWriteOverlay 打开 setup 面板
-  bus.emit('open-auto-write-setup');
+  if (confirmed() && await props.flushOutline() && !disposed && confirmed()) bus.emit('open-auto-write-setup');
 }
 
 defineExpose({
+    prepareHistory:async()=>confirmed() && await props.flushOutline() && !disposed && confirmed(),
     addRootNode,
     openAutoWriteModal
 });
@@ -280,6 +391,7 @@ defineExpose({
 
 <style scoped>
 .outline-editor {
+  container: outline / inline-size;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -291,6 +403,28 @@ defineExpose({
   border-bottom: 1px solid var(--spark-border);
   background: linear-gradient(115deg, var(--soft), transparent 68%);
 }
+.cast-reading {
+  width:min(40rem,92vw);max-height:78dvh;overscroll-behavior:contain;
+  padding:0 clamp(16px,4vw,36px) 22px;border:1px solid var(--spark-border);border-radius:14px;
+  background:var(--spark-bg,Canvas);color:var(--spark-text);overflow-wrap:anywhere;
+}
+.cast-reading::backdrop {background:rgb(12 19 36 / .35)}
+.cast-reading header {display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 0 8px}
+.cast-reading button {font:inherit;cursor:pointer;color:var(--action-ink);background:none;border:0;padding:8px 0;text-align:start}
+.cast-reading button:hover {text-decoration:underline;text-underline-offset:5px}
+.cast-reading header button {flex:none}
+.cast-reading article {margin-top:16px;border-top:1px dashed var(--spark-border);padding-top:10px}
+.cast-reading article>small {display:block}
+.cast-reading small {color:var(--spark-text-muted)}
+.cast-reading p {margin:4px 0;white-space:pre-wrap;line-height:1.85}
+.outline-find {display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--spark-border)}
+.conflict {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-block:6px}
+.conflict :deep(button) {height:auto;max-width:100%;white-space:normal}
+.outline-find input {min-width:0;flex:1 1 170px;padding:7px 8px;border:0;border-radius:6px;background:var(--action-paper);font:inherit;color:inherit}
+.outline-find button {display:grid;place-items:center;width:32px;height:32px;color:var(--action-ink);cursor:pointer;background:none;border:0}
+.outline-find button:hover {background:var(--spark-revision-wash)}
+.context {width:100%;overflow-wrap:anywhere;color:var(--action-ink)}
+.header-row,.meta-tags,.header-actions {flex-wrap:wrap}
 
 .header-row {
   display: flex;
@@ -321,6 +455,8 @@ defineExpose({
   gap: 8px;
 }
 
+.meta-tags small {color:var(--action-ink)}
+.meta-tags small + small::before {content:"·";margin-right:8px}
 .meta-tags {
   display: flex;
   gap: 8px;
@@ -341,5 +477,14 @@ defineExpose({
 .add-chapter-btn {
   margin-top: 16px;
   border-style: dashed;
+}
+@container outline (max-width:540px) {
+  .header-row {margin:0;gap:4px}
+  .header-actions {gap:2px}
+  .outline-header,.outline-tree {padding:10px 12px}
+  .outline-find {padding:6px 12px}
+  .outline-find input {flex-basis:135px}
+  .outline-find button {height:38px;width:36px}
+  .title-display {font-size:18px}
 }
 </style>

@@ -1,6 +1,6 @@
 ---
 name: sparkarc
-description: 在 SparkArc 引火作品中核对小说前文、改编互动剧本、追查分支知情冲突或准备 Unity 剧情交付。适用于询问角色在特定章节或具体路线知道什么、改动会影响哪些稿件和游戏行为的任务。
+description: 在 SparkArc 引火中从灵感建立世界、人物和大纲，续写小说、改编互动剧本、追查分支知情冲突或准备 Unity 与 Godot 剧情交付。适用于单 Agent 创作、批量改稿与作者审阅。
 ---
 
 # SparkArc 作品协作
@@ -9,6 +9,7 @@ description: 在 SparkArc 引火作品中核对小说前文、改编互动剧本
 
 按任务选择一份资料。没有本地参考文件时，通过公开指南的同名主题读取。
 
+- 从一句话起稿、整理设定与大纲、跨稿改动，读 [workflow](references/workflow.md)，按需读取其中链接的专家方法。
 - 续写、校稿、查前文，读 [novel](references/novel.md)。
 - 剧本、网页试玩、分支和知情冲突，读 [interactive](references/interactive.md)。
 - 游戏任务与动作绑定，读 [unity](references/unity.md)。

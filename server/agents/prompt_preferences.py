@@ -9,10 +9,9 @@ from __future__ import annotations
 import json
 import os
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterable
+from typing import Any, Dict, Iterable, get_args
 
-import yaml
-
+from commands.guides import QualityTopic, read_guide
 from core.utils import USERDATA_ROOT
 
 
@@ -73,30 +72,10 @@ def _write_preference_file(user_id: str, data: Dict[str, Any]) -> None:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
 
-def _quality_profile_file_path(prompt_name: str) -> str:
-    return os.path.join(
-        os.path.dirname(os.path.abspath(__file__)),
-        "prompts",
-        "quality_profiles",
-        f"{prompt_name}.yaml",
-    )
-
-
-def _load_quality_profile_yaml(prompt_name: str) -> Dict[str, Any]:
-    path = _quality_profile_file_path(prompt_name)
-    if not os.path.exists(path):
-        return {}
-    with open(path, "r", encoding="utf-8") as f:
-        raw = yaml.safe_load(f) or {}
-    return raw if isinstance(raw, dict) else {}
-
-
 def get_quality_default_preference(prompt_or_agent_name: str) -> str:
-    """读取仓库内置的单一质量偏好默认值。"""
+    """仅从随仓库发布的专家白名单读取默认值，个人 Skill 不参与协议装配。"""
     prompt_name = prompt_name_from_agent_id(prompt_or_agent_name)
-    data = _load_quality_profile_yaml(prompt_name)
-    default_content = data.get("preference")
-    return default_content.strip() if isinstance(default_content, str) else ""
+    return read_guide(prompt_name).strip() if prompt_name in get_args(QualityTopic) else ""
 
 
 def _get_user_agent_overrides(user_id: str, agent_id: str) -> Dict[str, Any]:
@@ -221,14 +200,4 @@ def reset_agent_prompt_preference(user_id: str, agent_id: str) -> Dict[str, Any]
 
 def iter_prompt_agents_with_quality_profiles() -> Iterable[str]:
     """列出已声明质量偏好的 Agent ID。"""
-    prompts_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prompts", "quality_profiles")
-    if not os.path.isdir(prompts_dir):
-        return []
-    agent_ids = []
-    for file_name in sorted(os.listdir(prompts_dir)):
-        if not file_name.endswith(".yaml"):
-            continue
-        prompt_name = file_name[:-5]
-        if get_quality_default_preference(prompt_name):
-            agent_ids.append(normalize_agent_id(prompt_name))
-    return agent_ids
+    return [normalize_agent_id(topic) for topic in get_args(QualityTopic) if get_quality_default_preference(topic)]

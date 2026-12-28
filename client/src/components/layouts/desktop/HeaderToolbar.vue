@@ -40,13 +40,7 @@
         /></UiButton>
       </div>
       <input type="file" ref="importFileInput" @change="onFileChange" accept=".arc" style="display: none" />
-      <input
-        type="file"
-        ref="importSparkInput"
-        @change="onSparkFileChange"
-        accept=".spark"
-        style="display: none"
-      />
+      <ProjectTransfer ref="transfer" />
     </div>
 
     <div class="header-right">
@@ -122,14 +116,11 @@ import { useProjectStore } from '@/components/stores/projectStore';
 import { useFileStore } from '@/components/stores/fileStore';
 import { useThemeStore } from '@/components/stores/themeStore';
 import { uploadStory, logout as apiLogout, fetchWithAuth } from '@/services/api';
-import {
-  exportProjectToSQLite,
-  exportProjectAsSpark,
-  importProjectFromSpark,
-} from '@/services/projectService';
+import { exportProjectToSQLite } from '@/services/projectService';
 import { useFullscreen } from '@/composables/useFullscreen';
 import { useWindowControls } from '@/composables/useWindowControls';
 
+import ProjectTransfer from '@/components/share/ProjectTransfer.vue';
 import AppBrand from '@/components/share/AppBrand.vue';
 import { SPARKARC_GITHUB_URL } from '@/config';
 import {
@@ -183,16 +174,7 @@ function onFileChange(e) {
   e.target.value = '';
 }
 
-const importSparkInput = ref(null);
-function triggerSparkImport() {
-  importSparkInput.value?.click();
-}
-function onSparkFileChange(e) {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  handleSparkImport(file);
-  e.target.value = '';
-}
+const transfer = ref<InstanceType<typeof ProjectTransfer> | null>(null);
 
 // stores
 const sceneStore = useSceneStore();
@@ -235,65 +217,8 @@ function handleFileAction(key) {
   if (key === 'import') triggerFileImport();
   else if (key === 'export_arc') exportArc();
   else if (key === 'absorb_story_memory') absorbCurrentStoryMemory();
-  else if (key === 'export_project') exportProjectSpark();
-  else if (key === 'import_project') triggerSparkImport();
-}
-
-const exportingSpark = ref(false);
-
-async function exportProjectSpark() {
-  if (!projectStore.currentProject) {
-    bus.emit('toast', { type: 'error', message: t('components.headerToolbar.selectProjectFirst') });
-    return;
-  }
-  exportingSpark.value = true;
-  try {
-    await exportProjectAsSpark(projectStore.currentProject);
-    bus.emit('toast', { type: 'success', message: t('components.headerToolbar.exportProjectSuccess') });
-  } catch (e: unknown) {
-    const errorMessage = e instanceof Error ? e.message : String(e || 'Unknown error');
-    bus.emit('toast', {
-      type: 'error',
-      message: `${t('components.headerToolbar.exportProjectFailed')}: ${errorMessage}`,
-    });
-  } finally {
-    exportingSpark.value = false;
-  }
-}
-
-async function handleSparkImport(file: File) {
-  try {
-    const result = await importProjectFromSpark(file);
-    const newProjectName = result.projectName || '';
-    if (newProjectName) {
-      await projectStore.loadProjects();
-      projectStore.setCurrentProject(newProjectName);
-    }
-    bus.emit('toast', {
-      type: 'success',
-      message: t('components.headerToolbar.importProjectSuccess', { name: newProjectName }),
-    });
-    const importedStyle = result.importedStyle as { styleName?: string } | undefined;
-    if (importedStyle?.styleName) {
-      bus.emit('toast', {
-        type: 'success',
-        message: t('components.headerToolbar.importProjectStyleRestored', { name: importedStyle.styleName }),
-      });
-    }
-    const warnings = Array.isArray(result.warnings) ? result.warnings : [];
-    for (const warning of warnings) {
-      bus.emit('toast', {
-        type: 'warning',
-        message: t('components.headerToolbar.importProjectWarning', { reason: String(warning) }),
-      });
-    }
-  } catch (e: unknown) {
-    const errorMessage = e instanceof Error ? e.message : String(e || 'Unknown error');
-    bus.emit('toast', {
-      type: 'error',
-      message: `${t('components.headerToolbar.importProjectFailed')}: ${errorMessage}`,
-    });
-  }
+  else if (key === 'export_project') transfer.value?.download();
+  else if (key === 'import_project') transfer.value?.choose();
 }
 
 const themeOptions = computed(() => [

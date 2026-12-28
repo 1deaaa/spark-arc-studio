@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import hashlib
 import secrets
-from typing import Optional, Dict, Any, Tuple, List
+from typing import Optional, Dict, Any, Tuple, List, Literal
 import json
 import os
 
@@ -14,6 +14,7 @@ from sqlalchemy.orm import sessionmaker
 from .models import (
     ChatMessage,
     ProjectVersion,
+    ReadingLink,
     Share,
     SystemPlatformQuota,
     User,
@@ -178,6 +179,7 @@ class UserDatabase:
             # 删除账户私有数据，避免历史数据库中未级联的外键阻止删除。
             s.execute(delete(ChatMessage).where(ChatMessage.user_id == user_id))
             s.execute(delete(ProjectVersion).where(ProjectVersion.user_id == user_id))
+            s.execute(delete(ReadingLink).where(ReadingLink.user_id == user_id))
             s.execute(delete(Share).where(Share.user_id == user_id))
             s.execute(delete(UserSession).where(UserSession.user_id == user_id))
 
@@ -278,33 +280,21 @@ class UserDatabase:
             return False
 
     # ---- MCP API Key ----
-    def generate_mcp_key(self, user_id: int) -> Optional[str]:
-        """Generate a new MCP API Key for the user (replaces old one)."""
-        try:
-            # Generate key format: sk-spark-<32_hex_chars>
-            raw_key = secrets.token_hex(16)
-            new_key = f"sk-spark-{raw_key}"
-            
-            with self._session() as s:
-                user = s.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
-                if not user:
-                    return None
-                user.mcp_api_key = new_key
-                s.add(user)
-                s.commit()
-                return new_key
-        except Exception as e:
-            print(f"Error generating MCP key: {e}")
-            return None
+    def replace_mcp_key(self, user_id: int, *, revoke: bool = False, create_only: bool = False) -> Optional[str]:
+        """仅创建时拒绝覆盖其他页面刚生成的密钥。"""
+        value = None if revoke else "sk-spark-" + secrets.token_hex(16)
+        with self._session() as session:
+            target = update(User).where(User.id == user_id, User.is_active.is_(True))
+            if create_only:
+                target = target.where(User.mcp_api_key.is_(None))
+            if session.execute(target.values(mcp_api_key=value)).rowcount != 1:
+                raise LookupError("账号或密钥状态已变化")
+            session.commit()
+        return value
 
     def get_mcp_key(self, user_id: int) -> Optional[str]:
-        """Get the current MCP API Key for the user."""
-        try:
-            with self._session() as s:
-                user = s.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
-                return user.mcp_api_key if user else None
-        except Exception:
-            return None
+        with self._session() as session:
+            return session.execute(select(User.mcp_api_key).where(User.id == user_id)).scalar_one()
 
     def verify_mcp_key(self, api_key: str) -> Optional[int]:
         """Verify an MCP API Key and return the user_id if valid."""
@@ -541,18 +531,37 @@ async def get_user_info_route(current_user: dict = Depends(get_current_user)):
     return {"success": True, "user": info}
 
 
+def _key_response(user_id: int, *, action: Literal["read", "status", "create", "reset", "revoke"]):
+    try:
+        if action in ("read", "status"):
+            key = user_db.get_mcp_key(user_id)
+        else:
+            key = user_db.replace_mcp_key(user_id, revoke=action == "revoke", create_only=action == "create")
+    except LookupError:
+        raise HTTPException(409, "密钥状态已变化，请刷新") from None
+    except Exception:
+        # 数据库异常可能带有写入参数，禁止把原始异常带出凭据边界。
+        raise HTTPException(500, "无法确认密钥状态") from None
+    data = {"success": True, "configured": bool(key)} if action in ("status", "revoke") else {"success": True, "key": key}
+    return JSONResponse(data, headers={"Cache-Control": "private, no-store"})
+
+
+@auth_router.get('/api/user/mcp-key/status')
+def mcp_key_status(current_user: dict = Depends(get_current_user)):
+    return _key_response(current_user["user_id"], action="status")
+
+
 @auth_router.get('/api/user/mcp-key')
-async def get_mcp_key_route(current_user: dict = Depends(get_current_user)):
-    """获取当前用户的 MCP API Key"""
-    key = user_db.get_mcp_key(current_user['user_id'])
-    return {"success": True, "key": key}
+def get_mcp_key_route(current_user: dict = Depends(get_current_user)):
+    return _key_response(current_user["user_id"], action="read")
 
 
 @auth_router.post('/api/user/mcp-key/reset')
-async def reset_mcp_key_route(current_user: dict = Depends(get_current_user)):
-    """重置/生成 MCP API Key"""
-    key = user_db.generate_mcp_key(current_user['user_id'])
-    if not key:
-        return JSONResponse(status_code=500, content={"success": False, "message": "生成 API Key 失败"})
-    return {"success": True, "key": key}
+def reset_mcp_key_route(create_only: bool = False, current_user: dict = Depends(get_current_user)):
+    return _key_response(current_user["user_id"], action="create" if create_only else "reset")
+
+
+@auth_router.delete('/api/user/mcp-key')
+def revoke_mcp_key(current_user: dict = Depends(get_current_user)):
+    return _key_response(current_user["user_id"], action="revoke")
 

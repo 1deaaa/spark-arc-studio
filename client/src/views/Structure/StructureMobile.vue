@@ -1,153 +1,105 @@
 <template>
   <div class="structure-mobile-flow" style="position: relative;">
-    <!-- 策划输入区 -->
-    <div class="flow-section">
-      <!-- 通用全局加载遮罩 -->
-      <GlobalLoading scope="outline" variant="card" />
-      <FolioHeading v-if="!outlineChapters.length" scene="structure" :title="t('paper.structureTitle')" :hint="t('paper.structureHint')" />
-      <div v-else class="section-header">
-        <ui-icon :component="List" size="18" />
-        <span>{{ t('views.structure.mobile.outlinePlanning') }}</span>
-      </div>
-      
-      <MobileTextArea 
-        v-model:value="context" 
-        :autosize="{ minRows: 2, maxRows: 10 }"
-        customClass="context-input"
-        :title="t('views.structure.mobile.storyBackground')"
-        :placeholder="t('views.structure.mobile.storyBackgroundPlaceholder')" 
-      />
-      
-      <MobileTextArea 
-        v-model:value="guidance" 
-        :autosize="{ minRows: 2, maxRows: 5 }"
-        customClass="guidance-input"
-        :title="t('views.structure.mobile.developmentGuidance')"
-        :placeholder="t('views.structure.mobile.guidancePlaceholder')" 
-      />
+    <GlobalLoading scope="outline" variant="card" />
+    <FolioHeading v-if="!hasTree" scene="structure" :title="t('paper.structureTitle')" :hint="t('paper.structureHint')" />
+    <section v-if="currentOutline" v-show="hasTree || outlineSaveState==='conflict' || outlineSaveState==='failed'" class="mobile-tree">
+      <OutlineEditor ref="editor" :outline="currentOutline" :workspace-mode="workspaceMode"
+        :key="projectStore.currentProject" @editing="outlineEditing=$event"
+        :flush-outline="flushOutline" :save-state="outlineSaveState" @retry="retryOutline"
+          @stash="keepLocalOutline" :archiving="archivingCopy"
+        @update:outline="handleOutlineUpdate" @save-history="handleSaveToHistory"/>
+    </section>
+    <div v-if="hasTree" class="m-action-bar">
+      <ui-button secondary @click="openAutoWrite">
+        <template #icon><ui-icon :component="ArrowRight" /></template>
+        {{ t(structureKey('startAutoWrite')) }}
+      </ui-button>
     </div>
-    
-    <!-- 故事分组数量 + 生成；chapterCount/sceneCount 是历史兼容字段，界面按模式显示正式术语。 -->
-    <div class="flow-section control-section">
-      <div class="length-preset-group">
-        <div class="setting-label-row">
-          <span class="setting-label">{{ t('views.structure.mobile.lengthPreset') }}</span>
-          <ui-tooltip trigger="click" placement="top">
-            <template #trigger>
-              <button
-                type="button"
-                class="length-help-button"
-                :aria-label="t('views.structure.lengthPresetTooltipLabel')"
-              >
-                <ui-icon :component="Info" size="14" />
-              </button>
-            </template>
-            <div class="length-help-text">{{ t('views.structure.lengthPresetTooltip') }}</div>
-          </ui-tooltip>
-        </div>
-        <div class="preset-grid">
-          <button
-            v-for="option in mobileLengthOptions"
-            :key="option.value"
-            type="button"
-            class="preset-chip"
-            :aria-pressed="lengthType === option.value"
-            :class="{ 'is-active': lengthType === option.value }"
-            @click="lengthType = option.value"
-          >
-            <span class="preset-chip-label">{{ option.label }}</span>
-          </button>
-        </div>
-        <p class="preset-description">{{ activeMobileLengthOption.description }}</p>
+    <details :open="!hasTree" class="planning">
+      <summary>{{ t('views.structure.mobile.outlinePlanning') }}</summary>
+      <div class="flow-section">
+        <MobileTextArea
+          v-model:value="context"
+          :autosize="{ minRows: 2, maxRows: 10 }"
+          customClass="context-input"
+          :title="t('views.structure.mobile.storyBackground')"
+          :placeholder="t('views.structure.mobile.storyBackgroundPlaceholder')"
+        />
+
+        <MobileTextArea
+          v-model:value="guidance"
+          :autosize="{ minRows: 2, maxRows: 5 }"
+          customClass="guidance-input"
+          :title="t('views.structure.mobile.developmentGuidance')"
+          :placeholder="t('views.structure.mobile.guidancePlaceholder')"
+        />
       </div>
 
-      <div class="custom-setting-grid" v-if="lengthType === 'custom'">
-        <label class="custom-setting-card">
-          <span class="custom-setting-label">{{ t(`views.structure.mobile.${workspaceMode}.plannedGroupCount`) }}</span>
-          <ui-input-number v-model:value="chapterCount" :min="1" :max="50" size="small" class="compact-number-input" />
-        </label>
-        <label class="custom-setting-card">
-          <span class="custom-setting-label">{{ t(`views.structure.mobile.${workspaceMode}.unitsPerGroup`) }}</span>
-          <ui-input-number v-model:value="sceneCount" :min="1" :max="30" size="small" class="compact-number-input" />
-        </label>
-      </div>
-      
-      <div class="m-action-bar">
-        <ui-button type="primary" :loading="isLoading" :disabled="!context?.trim() && !guidance?.trim()" @click="handleGenerateOutlineClick">
-          <template #icon><ui-icon :component="Sparkles" /></template>
-          {{ t('views.structure.mobile.generateOutline') }}
-        </ui-button>
-      </div>
-    </div>
-    
-    <!-- 大纲列表 -->
-    <div class="flow-section" v-if="outlineChapters.length > 0">
-      <div class="section-header">
-        <ui-icon :component="Files" size="18" />
-        <span>{{ t(`views.structure.mobile.${workspaceMode}.groupOutline`) }}</span>
-        <SparkTag type="info" size="small">{{ t(`views.structure.mobile.${workspaceMode}.groupCountLabel`, { count: outlineChapters.length }) }}</SparkTag>
-        <!-- 自动写作入口见列表下方操作栏 -->
-      </div>
-      
-      <div class="chapter-list">
-        <div 
-          v-for="(chapter, idx) in outlineChapters.slice(0, 5)" 
-          :key="idx"
-          class="chapter-card"
-          @click="editChapter(chapter, idx)"
-        >
-          <div class="chapter-header">
-            <SparkTag type="primary" size="small">{{ t(`views.structure.mobile.${workspaceMode}.groupIndexLabel`) }} {{ chapter.chapter || (Number(idx) + 1) }}</SparkTag>
-            <span class="chapter-title">{{ chapter.title || t('views.structure.mobile.untitled') }}</span>
+      <!-- 故事分组数量 + 生成；chapterCount/sceneCount 是历史兼容字段，界面按模式显示正式术语。 -->
+      <div class="flow-section control-section">
+        <div class="length-preset-group">
+          <div class="setting-label-row">
+            <span class="setting-label">{{ t('views.structure.mobile.lengthPreset') }}</span>
+            <ui-tooltip trigger="click" placement="top">
+              <template #trigger>
+                <button
+                  type="button"
+                  class="length-help-button"
+                  :aria-label="t('views.structure.lengthPresetTooltipLabel')"
+                >
+                  <ui-icon :component="Info" size="14" />
+                </button>
+              </template>
+              <div class="length-help-text">{{ t('views.structure.lengthPresetTooltip') }}</div>
+            </ui-tooltip>
           </div>
-          <div class="chapter-summary">{{ chapter.description || '' }}</div>
+          <div class="preset-grid">
+            <button
+              v-for="option in mobileLengthOptions"
+              :key="option.value"
+              type="button"
+              class="preset-chip"
+              :aria-pressed="lengthType === option.value"
+              :class="{ 'is-active': lengthType === option.value }"
+              @click="lengthType = option.value"
+            >
+              <span class="preset-chip-label">{{ option.label }}</span>
+            </button>
+          </div>
+          <p class="preset-description">{{ activeMobileLengthOption.description }}</p>
         </div>
-        
-        <div v-if="outlineChapters.length > 5" class="more-hint" @click="showFullList = true">
-          {{ t(`views.structure.mobile.${workspaceMode}.viewAllGroups`, { count: outlineChapters.length }) }}
+
+        <div class="custom-setting-grid" v-if="lengthType === 'custom'">
+          <label class="custom-setting-card">
+            <span class="custom-setting-label">{{ t(`views.structure.mobile.${workspaceMode}.plannedGroupCount`) }}</span>
+            <ui-input-number v-model:value="chapterCount" :min="1" :max="50" size="small" class="compact-number-input" />
+          </label>
+          <label class="custom-setting-card">
+            <span class="custom-setting-label">{{ t(`views.structure.mobile.${workspaceMode}.unitsPerGroup`) }}</span>
+            <ui-input-number v-model:value="sceneCount" :min="1" :max="30" size="small" class="compact-number-input" />
+          </label>
+        </div>
+
+        <div class="m-action-bar">
+          <ui-button type="primary" :loading="isLoading" :disabled="!context?.trim() && !guidance?.trim()" @click="handleGenerateOutlineClick">
+            <template #icon><ui-icon :component="Sparkles" /></template>
+            {{ t('views.structure.mobile.generateOutline') }}
+          </ui-button>
         </div>
       </div>
-      <div class="m-action-bar">
-        <ui-button type="primary" secondary @click="openAutoWrite">
-          <template #icon><ui-icon :component="ArrowRight" /></template>
-          {{ t(structureKey('startAutoWrite')) }}
-        </ui-button>
-      </div>
-      
-    </div>
-    
+      <ui-button v-if="!hasTree && currentOutline" quaternary :disabled="isLoading" @click="editor?.addRootNode()">
+        {{ t('components.outlineEditor.addFirstGroup',{label:t(workspaceMode==='novel'
+          ? 'components.outlineNode.typeGroupNovel':'components.outlineNode.typeGroupScript')}) }}
+      </ui-button>
+    </details>
 
     <!-- 历史入口 -->
-    <div class="history-hint" @click="showHistory = true">
+    <button type="button" class="history-hint" @click="showHistory = true">
       <ui-icon :component="Clock" size="16" />
       <span>{{ t('views.structure.mobile.history') }}</span>
       <ui-icon :component="ChevronRight" size="16" />
-    </div>
-    
-    <!-- 完整列表抽屉 -->
-    <ui-drawer v-model:show="showFullList" placement="bottom" height="85%">
-      <ui-drawer-content :title="t(`views.structure.mobile.${workspaceMode}.allGroups`)" closable>
-        <div class="full-chapter-list">
-          <div 
-            v-for="(chapter, idx) in outlineChapters" 
-            :key="idx"
-            class="chapter-card"
-          >
-            <div class="chapter-header">
-              <SparkTag type="primary" size="small">{{ t(`views.structure.mobile.${workspaceMode}.groupIndexLabel`) }} {{ chapter.chapter || (Number(idx) + 1) }}</SparkTag>
-              <span class="chapter-title">{{ chapter.title || t('views.structure.mobile.untitled') }}</span>
-            </div>
-            <MobileTextArea 
-              v-model:value="chapter.description" 
-              customClass="chapter-input"
-              :title="t(`views.structure.mobile.${workspaceMode}.groupOutline`)"
-              :autosize="{ minRows: 6, maxRows: 25 }"
-            />
-          </div>
-        </div>
-      </ui-drawer-content>
-    </ui-drawer>
-    
+    </button>
+
     <!-- 历史抽屉 -->
     <ui-drawer v-model:show="showHistory" placement="bottom" height="70%">
       <ui-drawer-content :title="t('views.structure.mobile.history')" closable>
@@ -155,7 +107,7 @@
           ref="outlineHistoryRef"
           type="outline" 
           :show-header="false"
-          @select="handleOutlineHistorySelect"
+          :prepare-outline="()=>editor?.prepareHistory()??false"
           @restore="handleOutlineRestore"
         />
       </ui-drawer-content>
@@ -167,18 +119,18 @@
 import { ref, computed } from 'vue';
 import { UiButton, UiIcon, UiInputNumber, UiDrawer, UiDrawerContent, UiTooltip } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
-import SparkTag from '../../components/share/SparkTag.vue';
+import OutlineEditor from '@/components/dlg-editor/OutlineEditor.vue';
 import GlobalLoading from '../../components/share/GlobalLoading.vue';
 import MobileTextArea from '../../components/editors/mobile/MobileTextArea.vue';
 import FolioHeading from '@/components/share/FolioHeading.vue';
-import { ArrowRight, ChevronRight, Clock, Files, Info, List, Sparkles } from '@lucide/vue';
+import { ArrowRight, ChevronRight, Clock, Info, Sparkles } from '@lucide/vue';
 import HistoryPanel from '../../components/dlg-editor/HistoryPanel.vue';
 import { useStructureLogic } from '../../composables/useStructureLogic';
-import bus from '../../eventBus';
+
 
 const { t } = useI18n();
 
-const showFullList = ref(false);
+const editor=ref<InstanceType<typeof OutlineEditor>>();
 const showHistory = ref(false);
 
 const {
@@ -186,21 +138,22 @@ const {
   guidance,
   isLoading,
   currentOutline,
+  projectStore,outlineEditing,
+  handleOutlineUpdate,
+  flushOutline, outlineSaveState, retryOutline, keepLocalOutline, archivingCopy,
+  handleSaveToHistory,
   outlineHistoryRef,
   chapterCount,
   sceneCount,
   lengthType,
   handleGenerateOutline,
-  handleOutlineHistorySelect,
+
   handleOutlineRestore,
   workspaceMode,
 } = useStructureLogic();
 
-const outlineChapters = computed(() => {
-  return currentOutline?.value?.nodes || [];
-});
+const hasTree=computed(()=>!!currentOutline.value?.nodes?.length);
 
-// outlineChapters 是大纲数据中的历史变量名；用户界面按模式显示为剧幕或分卷。
 const structureKey = (variant: string) => `views.structure.mobile.${workspaceMode.value}.${variant}`;
 
 const mobileLengthOptions = computed(() => [
@@ -239,12 +192,8 @@ function handleGenerateOutlineClick() {
   void handleGenerateOutline();
 }
 
-function editChapter(chapter, idx) {
-  showFullList.value = true;
-}
-
 function openAutoWrite() {
-  bus.emit('open-auto-write-setup');
+  editor.value?.openAutoWriteModal();
 }
 </script>
 
@@ -252,7 +201,8 @@ function openAutoWrite() {
 .structure-mobile-flow {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 12px;
+  padding:0 10px 20px;
 }
 
 .flow-section {
@@ -261,18 +211,9 @@ function openAutoWrite() {
   gap: 12px;
 }
 
-.section-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--spark-fs-base);
-  font-weight: 600;
-  color: var(--spark-primary);
-}
-
-.section-header .spark-tag {
-  margin-left: auto;
-}
+.mobile-tree {min-width:0;height:clamp(320px,68dvh,780px);flex-shrink:0}
+.planning summary {cursor:pointer;color:var(--action-ink);padding:10px 0}
+.planning[open] summary {margin-bottom:6px}
 
 .control-section {
   gap: 10px;
@@ -405,61 +346,6 @@ function openAutoWrite() {
   width: 100%;
 }
 
-.chapter-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.chapter-card {
-  background: var(--spark-panel-bg);
-  border: 1px solid var(--spark-border);
-  border-radius: 10px;
-  padding: 12px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.chapter-card:active {
-  transform: scale(0.98);
-  background: rgba(var(--spark-primary-rgb), 0.03);
-}
-
-.chapter-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.chapter-title {
-  font-weight: 600;
-  color: var(--spark-text);
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.chapter-summary {
-  font-size: var(--spark-fs-sm);
-  color: var(--spark-text-muted);
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.more-hint {
-  text-align: center;
-  padding: 12px;
-  font-size: var(--spark-fs-sm);
-  color: var(--spark-primary);
-  cursor: pointer;
-}
-
 .history-hint {
   display: flex;
   align-items: center;
@@ -480,40 +366,6 @@ function openAutoWrite() {
 
 .history-hint span {
   flex: 1;
-}
-
-.full-chapter-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-bottom: 100px;
-}
-
-.full-chapter-list .chapter-card {
-  cursor: default;
-}
-
-.full-chapter-list .chapter-card:active {
-  transform: none;
-  background: var(--spark-panel-bg);
-}
-
-/* Custom Textarea Heights */
-/* Custom Textarea Heights */
-
-.chapter-input {
-  height: 15vh;
-}
-
-:deep(.ui-input-wrapper),
-:deep(.ui-input__state-border),
-:deep(.ui-input__border) {
-  height: 100% !important;
-}
-
-:deep(.ui-input__textarea-el) {
-  height: 100% !important;
-  overflow-y: auto !important;
 }
 
 @media (max-width: 380px) {

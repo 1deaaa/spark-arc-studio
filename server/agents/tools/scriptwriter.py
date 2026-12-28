@@ -7,8 +7,7 @@ from langchain.tools import tool
 from pydantic import BaseModel, Field, field_validator
 
 from core.utils import get_project_path
-from core.character_relations import read_character_relation_lines
-from agents.project_content import load_worldview
+from agents import reading_service
 from agents.story_terminology import get_story_terminology
 
 from .common import ToolExecutionContext, _apply_patch
@@ -376,9 +375,7 @@ def _scene_order_updates(
 @tool
 def read_worldview() -> str:
     """读取世界观全文。"""
-    user_id, project_name = ToolExecutionContext.get_context()
-    content = load_worldview(user_id, project_name)
-    return content if content else "未找到世界观设定。"
+    return reading_service.read_worldview(*ToolExecutionContext.get_context())
 
 
 @tool(args_schema=ReadCharacterInput)
@@ -387,45 +384,19 @@ def read_character(character_name: str) -> str:
 
     先按姓名反查稳定 ID，再通过统一门面读取角色正文。
     """
-    from story.project_files import (
-        load_character_content,
-        lookup_character_id_by_name,
-    )
-
-    user_id, project_name = ToolExecutionContext.get_context()
-    char_id = lookup_character_id_by_name(user_id, project_name, character_name)
-    if not char_id:
-        return f"未找到名为 '{character_name}' 的角色档案。"
-
-    content = load_character_content(user_id, project_name, char_id)
-    relation_lines = read_character_relation_lines(user_id, project_name, char_id)
-    if relation_lines:
-        content = f"{content}\n\n【作者确认关系】\n{chr(10).join(relation_lines)}"
-    return content
+    return reading_service.read_character(*ToolExecutionContext.get_context(), character_name)
 
 
 @tool
 def read_synopsis() -> str:
     """读取故事梗概。"""
-    user_id, project_name = ToolExecutionContext.get_context()
-    synopsis_path = os.path.join(get_project_path(user_id, project_name), "梗概.txt")
-    if not os.path.exists(synopsis_path):
-        return "未找到故事梗概。"
-    with open(synopsis_path, "r", encoding="utf-8") as f:
-        content = f.read().strip()
-    return content or "故事梗概文件为空。"
+    return reading_service.read_synopsis(*ToolExecutionContext.get_context())
 
 
 @tool
 def read_beat_sheet() -> str:
     """读取节拍表。"""
-    user_id, project_name = ToolExecutionContext.get_context()
-    beats_path = os.path.join(get_project_path(user_id, project_name), "节拍表.txt")
-    if not os.path.exists(beats_path):
-        return "未找到节拍表。"
-    with open(beats_path, "r", encoding="utf-8") as f:
-        content = f.read().strip()
-    return content or "节拍表文件为空。"
+    return reading_service.read_beat_sheet(*ToolExecutionContext.get_context())
 
 
 @tool(args_schema=PrepareScriptCreationInput)

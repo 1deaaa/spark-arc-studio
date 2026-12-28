@@ -93,19 +93,50 @@ export async function exportProjectAsSpark(projectName: string): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
-type ImportProjectResult = ProjectApiResult & { projectName?: string };
+type ImportProjectResult = ProjectApiResult & {
+  projectName: string;
+  importedStyle?: { styleName?: string };
+  warnings?: string[];
+};
 
-/** 从 .spark 文件导入项目，返回新项目名 */
-export async function importProjectFromSpark(file: File): Promise<ImportProjectResult> {
-  const formData = new FormData();
-  formData.append('file', file);
-  const response = await fetchWithAuth('/api/project/import', {
-    method: 'POST',
-    body: formData,
-  });
-  const result = await response.json() as ImportProjectResult;
-  if (!response.ok || result.success === false) {
-    throw new Error(result.message || '导入失败');
+export type ImportPreview = {
+  name: string;
+  digest: string;
+  conflict: boolean;
+  indexed: boolean;
+  bytes: number;
+  counts: Record<'chapters' | 'scripts' | 'media' | 'other', number>;
+  unknown: string[];
+  unknown_count: number;
+};
+
+export class ProjectPackageError extends Error {
+  constructor(readonly reason: 'large' | 'changed' | 'invalid' | 'failed') {
+    super(reason);
   }
-  return result;
+}
+
+async function uploadPackage<T>(file: File, preview?: ImportPreview): Promise<T> {
+  const form = new FormData();
+  form.append('file', file);
+  if (preview) {
+    form.append('digest', preview.digest);
+    form.append('expected_name', preview.name);
+  } else {
+    form.append('preview', 'true');
+  }
+  const response = await fetchWithAuth('/api/project/import', { method: 'POST', body: form });
+  if (!response.ok) {
+    const code = response.status;
+    throw new ProjectPackageError(code === 413 ? 'large' : code === 409 ? 'changed' : code === 400 ? 'invalid' : 'failed');
+  }
+  return await response.json() as T;
+}
+
+export function previewProjectFromSpark(file: File) {
+  return uploadPackage<ImportPreview>(file);
+}
+
+export function importProjectFromSpark(file: File, preview: ImportPreview) {
+  return uploadPackage<ImportProjectResult>(file, preview);
 }

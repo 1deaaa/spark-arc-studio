@@ -279,8 +279,8 @@ const desktopProductionSteps = [
 ];
 
 const desktopBlueprintSteps = [
-  pageStep('blueprint-toolbar', '.blueprint-desktop .blueprint-toolbar, .blueprint-desktop .blank-blueprint, .blueprint-desktop .blueprint-canvas', 'bottom', 'blueprint', 'toolbar', switchViewBeforeEnter('blueprint')),
-  pageStep('blueprint-canvas', '.blueprint-desktop .blueprint-canvas', 'left', 'blueprint', 'canvas'),
+  pageStep('blueprint-toolbar', '.blueprint-desktop .flow header, .blueprint-desktop .blueprint-toolbar, .blueprint-desktop .blank-blueprint, .blueprint-desktop .blueprint-canvas', 'bottom', 'blueprint', 'toolbar', switchViewBeforeEnter('blueprint')),
+  pageStep('blueprint-canvas', '.blueprint-desktop .flow main, .blueprint-desktop .atlas, .blueprint-desktop .blueprint-canvas', 'left', 'blueprint', 'canvas'),
 ];
 
 const desktopStyleSteps = [
@@ -289,7 +289,7 @@ const desktopStyleSteps = [
 ];
 
 const desktopEngineSteps = [
-  pageStep('engine-flow', '.agent-flow-blueprint .blueprint-canvas', 'left', 'engine', 'flow', switchViewBeforeEnter('engine')),
+  pageStep('engine-flow', '.engine-main .casting', 'left', 'engine', 'flow', switchViewBeforeEnter('engine')),
   pageStep('engine-skills', '.view-container .skills-trigger-btn', 'right', 'engine', 'skills'),
 ];
 

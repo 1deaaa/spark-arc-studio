@@ -1,72 +1,104 @@
 <template>
-  <details class="shots" :open="orphans.length > 0 || needsReview > 0">
-    <summary>{{ t('shots.title') }} · {{ shots.length }}
+  <section ref="panel" class="shots">
+    <strong>{{ t('shots.title') }} · {{ shots.length }}
       <b v-if="orphans.length">{{ t('shots.unbound') }} {{ orphans.length }}</b>
       <b v-if="needsReview">{{ t('shots.review') }} {{ needsReview }}</b>
-    </summary>
+    </strong>
     <div class="timeline" :aria-label="t('shots.title')">
       <button v-for="(row, index) in rows" :key="row.id" :aria-pressed="current === index" :title="row.text"
         @click="emit('seek', index)">
-        {{ index + 1 }}
+        <LockKeyhole v-if="locks.includes(row.id)" :size="12" :aria-label="t('frameLock.fixed')" /> {{ index + 1 }}
         <span v-for="key in tracks" :key="key" :class="[key, { on: bound.get(row.id)?.[key] }]"></span>
       </button>
     </div>
-    <p v-if="row">{{ row.text }}</p>
+    <div v-if="row" ref="frame" tabindex="-1" class="focus">
+      <p>{{ row.text }}</p>
+      <button :disabled="busy || (!activeLock && protectedFrames.length >= 128)"
+        :aria-pressed="activeLock" @click="toggleLock">
+        <LockKeyhole :size="14" /> {{ t(activeLock ? 'frameLock.release' : 'frameLock.protect') }}
+      </button>
+    </div>
+    <p v-if="row && !activeLock && locks.includes(row.id)">{{ t('frameLock.pending') }}</p>
+    <p v-else-if="activeLock">{{ t('frameLock.help') }}</p>
+    <button class="warning" v-if="blocked >= 0" @click="emit('seek',blocked)">{{ t('frameLock.blocked',{n:blocked+1}) }}</button>
+    <slot v-if="row" :row="row" />
     <p v-if="shot && shot.caption !== row?.text" class="warning">
       {{ t('shots.was') }} {{ shot.caption }}
       <button :disabled="busy" @click="update({ ...shot, caption: row!.text })">{{ t('shots.accept') }}</button>
     </p>
-    <ExcerptImageBoard v-if="row" ref="board" :rows="rows" :current="current" :shots="shots" :busy="busy"
-      :fork="fork" :assets="images" :base="payload?.assetBaseUrl" @change="applyBoard">
+    <ExcerptImageBoard v-if="row" :rehearsal="rehearsal" :project="project" ref="board" :rows="rows" :current="current" :shots="shots" :busy="busy"
+      :locks="locks" :fork="fork" :assets="images" @seek="emit('seek',$event)" :base="payload?.assetBaseUrl" @change="applyBoard">
       <button class="upload" :disabled="busy" @click="candidatePicker?.click()">{{ t('frameBoard.upload') }}</button>
       <input ref="candidatePicker" hidden type="file" accept="image/png,image/jpeg,image/webp" @change="pick(true)" />
     </ExcerptImageBoard>
-    <div v-if="row" class="tracks">
-      <label v-for="key in tracks" :key="key">
-        <span :class="key">{{ t(`shots.${key}`) }}</span>
-        <select :value="shot?.[key] || ''" :disabled="busy || (!shot && shots.length >= 128)"
-          @change="setCue(key, ($event.target as HTMLSelectElement).value)">
-          <option value="">{{ t('shots.inherit') }}</option>
-          <option v-if="key !== 'bg'" value="clear">{{ t('shots.clear') }}</option>
-          <option v-if="missing(key)" :value="shot?.[key] || ''">{{ t('shots.missing') }} · {{ shot?.[key] }}</option>
-          <option v-for="asset in choices[key]" :key="asset.id" :value="asset.id">{{ asset.title || asset.id }}</option>
-        </select>
-      </label>
-    </div>
-    <input ref="picker" hidden type="file" accept="image/png,image/jpeg,image/webp" @change="pick(false)" />
-    <button v-if="row" class="upload" :disabled="busy || (!shot && shots.length >= 128)" @click="picker?.click()">{{ t('shots.upload') }}</button>
+    <p v-if="dangling.length" class="warning">{{ t('shots.missing') }} · {{ dangling.join(' · ') }}</p>
+    <details v-if="row">
+      <summary>{{ t('frameLock.tracks') }}</summary>
+      <div class="tracks">
+        <label v-for="key in tracks" :key="key">
+          <span :class="key">{{ t(`shots.${key}`) }}</span>
+          <select :value="shot?.[key] || ''" :disabled="busy || (!shot && shots.length >= 128)"
+            @change="selectCue(key, $event.target as HTMLSelectElement)">
+            <option value="">{{ t('shots.inherit') }}</option>
+            <option v-if="key !== 'bg'" value="clear">{{ t('shots.clear') }}</option>
+            <option v-if="missing(key)" :value="shot?.[key] || ''">{{ t('shots.missing') }} · {{ shot?.[key] }}</option>
+            <option v-for="asset in choices[key]" :key="asset.id" :value="asset.id">{{ asset.title || asset.id }}</option>
+          </select>
+        </label>
+      </div>
+      <input ref="picker" hidden type="file" accept="image/png,image/jpeg,image/webp" @change="pick(false)" />
+      <button v-if="row" class="upload" :disabled="busy || (!shot && shots.length >= 128)" @click="picker?.click()">{{ t('shots.upload') }}</button>
+    </details>
     <p v-if="error" role="alert">{{ t('shots.failed') }}</p>
     <p v-else-if="payload && !tracks.some(k => choices[k].length)">{{ t('shots.empty') }}</p>
     <p v-if="orphans.length">{{ t('shots.reconnect') }}</p>
-    <div v-for="orphan in orphans" :key="shots.indexOf(orphan)" class="orphan">
+    <div v-for="orphan in orphans" :key="shots.indexOf(orphan)" class="orphan" :data-detached="shots.indexOf(orphan)" tabindex="-1">
       <strong>{{ orphan.caption }}</strong>
       <small>{{ describe(orphan) }}</small>
       <button :disabled="busy || !!shot || !row" @click="bind(orphan)">{{ t('shots.bind') }}</button>
       <button :disabled="busy" @click="remove(orphan)">{{ t('shots.remove') }}</button>
     </div>
-  </details>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { LockKeyhole } from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { describeShot, shotTracks, type ExcerptShot, type ShotKey } from '@/services/excerptScene';
+import { affectedLock, describeShot, shotTracks, type ExcerptShot, type ShotKey } from '@/services/excerptScene';
+import type {ImageRehearsal} from './ImageTrial.vue';
 import ExcerptImageBoard from './ExcerptImageBoard.vue';
 import { indexPresentationAssets, presentationAssetUrl } from '@/utils/playerPresentation';
 import type { PresentationPayload } from '@/services/presentationService';
 
 const props = defineProps<{
-  shots: ExcerptShot[]; rows: { id: number; text: string }[]; current: number;
-  busy: boolean; fork: boolean; payload?: PresentationPayload; error: boolean;
+  rehearsal?:ImageRehearsal;
+  storedLocks:number[]; shots: ExcerptShot[]; rows: { id: number; text: string }[]; current: number;
+  project?:string; busy: boolean; fork: boolean; payload?: PresentationPayload; error: boolean;
 }>();
 const emit = defineEmits<{ seek: [index: number]; change: [shots: ExcerptShot[]]; upload: [file: File, row: number, candidate: boolean] }>();
 const { t } = useI18n();
+const protectedFrames = defineModel<number[]>('protectedFrames',{required:true});
+const locks = computed(()=>[...new Set([...props.storedLocks,...protectedFrames.value])]);
+const blocked = ref(-1);
+watch([locks,()=>props.current,()=>props.shots],()=>{blocked.value=-1;});
+const activeLock = computed(()=>!!row.value && protectedFrames.value.includes(row.value.id));
+function toggleLock() {
+  if (!row.value || props.busy) return;
+  const id = row.value.id;
+  protectedFrames.value = activeLock.value ? protectedFrames.value.filter(line=>line!==id) : [...protectedFrames.value,id];
+}
 const picker = ref<HTMLInputElement>();
 const board = ref<InstanceType<typeof ExcerptImageBoard>>();
 const candidatePicker = ref<HTMLInputElement>();
 function applyBoard(shots: ExcerptShot[]) {
-  emit('change', shots);
-  emit('seek', props.current);
+  if (updateShots(shots)) emit('seek', props.current);
+}
+function updateShots(shots:ExcerptShot[]) {
+  blocked.value = affectedLock(props.rows,props.shots,shots,locks.value);
+  if (blocked.value >= 0) return false;
+  emit('change',shots);
+  return true;
 }
 function pick(candidate: boolean) {
   const input = candidate ? candidatePicker.value : picker.value;
@@ -83,7 +115,7 @@ const choices = computed(() => {
     && resolve.value(a.id, shotTracks[key]) === a);
   return { bg: options('bg'), sprite: options('sprite'), illustration: options('illustration') };
 });
-const images = computed(() => [...choices.value.bg, ...choices.value.illustration]
+const images = computed(() => [...choices.value.bg, ...choices.value.illustration, ...choices.value.sprite]
   .filter(asset => asset.id !== 'clear' && presentationAssetUrl(asset, props.payload?.assetBaseUrl)));
 const bound = computed(() => new Map(props.shots.map(item => [item.line, item])));
 const orphans = computed(() => props.shots.filter(item => item.line === null));
@@ -94,6 +126,10 @@ const needsReview = computed(() => props.rows.filter(item => {
 const row = computed(() => props.rows[props.current]);
 const shot = computed(() => row.value && bound.value.get(row.value.id));
 
+const dangling = computed(()=>!props.payload ? [] : [...new Set(props.shots.flatMap(s=>tracks.flatMap(key=>{
+  const id=s[key];
+  return id && id!=='clear' && !resolve.value(id,shotTracks[key]) ? [id] : [];
+})))]);
 function missing(key: ShotKey) {
   const id = shot.value?.[key];
   return id && id !== 'clear' && !choices.value[key].some(a => a.id === id);
@@ -104,20 +140,28 @@ function describe(item: ExcerptShot) {
 function update(next: ExcerptShot) {
   const keep = props.shots.filter(item => item !== shot.value);
   if (tracks.some(key => next[key])) keep.push(next);
-  emit('change', keep);
+  return updateShots(keep);
+}
+function selectCue(key:ShotKey, input:HTMLSelectElement) {
+  if (!setCue(key,input.value)) input.value = shot.value?.[key] || '';
 }
 function setCue(key: ShotKey, value: string) {
-  if (!row.value) return;
+  if (!row.value) return false;
   const next = shot.value ?? { line: row.value.id, caption: row.value.text };
-  update({ ...next, [key]: value || null });
-  emit('seek', props.current);
+  const changed = update({ ...next, [key]: value || null });
+  if (changed) emit('seek', props.current);
+  return changed;
 }
-defineExpose({ selectCandidate: (id: string) => board.value?.select(id), setBackground: (id: string) => setCue('bg', id) });
+const frame=ref<HTMLElement>();
+const panel=ref<HTMLElement>();
+function focusDetached(index:number) {
+  panel.value?.querySelector<HTMLElement>('[data-detached="'+index+'"]')?.focus();
+}
+defineExpose({ focusDetached, focusFrame: () => frame.value?.focus(), selectCandidate: (id: string) => board.value?.select(id), setBackground: (id: string) => setCue('bg', id) });
 function bind(item: ExcerptShot) {
   if (!row.value || shot.value) return;
   const line = row.value.id;
-  emit('change', props.shots.map(s => s === item ? { ...s, line } : s));
-  emit('seek', props.current);
+  if (updateShots(props.shots.map(s => s === item ? { ...s, line } : s))) emit('seek', props.current);
 }
 function remove(item: ExcerptShot) {
   emit('change', props.shots.filter(s => s !== item));
@@ -125,8 +169,15 @@ function remove(item: ExcerptShot) {
 </script>
 
 <style scoped>
-.shots { background: color-mix(in srgb, var(--spark-text) 4%, var(--spark-revision-paper)); border-radius: 10px; padding: 12px; font-size: 13px; }
-summary { cursor: pointer; font-weight: 600; }
+.orphan:focus,.focus:focus {outline:1px dashed var(--spark-revision-mark);outline-offset:3px;scroll-margin-block:16px}
+.shots { min-width:0; font-size:14px; overflow-wrap:anywhere; }
+.focus { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.focus button { display:flex; align-items:center; gap:6px; }
+.focus button[aria-pressed=true] { color:var(--spark-revision-mark); background:var(--action-paper); }
+details { padding:10px 0; border-block:1px solid var(--spark-revision-rule); }
+summary { cursor:pointer; color:var(--spark-revision-mark); }
+.tracks { margin-top:12px; }
+.timeline svg { display:inline; }
 b, .warning, [role=alert] { color: var(--spark-revision-cut); }
 .timeline { display: flex; gap: 4px; margin-top: 12px; overflow: auto; padding-bottom: 4px; }
 button, select { color: inherit; background: var(--spark-revision-paper); font: inherit; border: 1px solid var(--spark-revision-rule); padding: 6px 8px; border-radius: 5px; cursor: pointer; }

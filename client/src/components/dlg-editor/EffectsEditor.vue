@@ -82,6 +82,7 @@
 <script setup lang="ts">
 import { computed, ref, reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import type { SceneEffectItem } from '@/services/arcParser';
 import { displayStateValue, isStateRow, parseStateValue } from '@/utils/sceneStateValue';
 import {
   UiInput, UiSelect, UiButton, UiIcon, UiText,
@@ -111,7 +112,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', val: unknown[] | Record<string, unknown> | null): void;
+  (e: 'update:modelValue', val: SceneEffectItem[] | Record<string, unknown> | null): void;
 }>();
 
 const { t } = useI18n();
@@ -152,7 +153,7 @@ function loadFromValue(val: unknown[] | Record<string, unknown> | null | undefin
 watch(() => props.modelValue, val => loadFromValue(val), { immediate: true, deep: true });
 
 /** 将效果行转为输出数组 */
-function toValue(): unknown[] | null {
+function toValue(): SceneEffectItem[] | null {
   if (effects.length === 0) return null;
   return effects.map(e => {
     const item: Record<string, unknown> = { op: e.op, key: e.key };
@@ -188,8 +189,9 @@ function onJsonBlur() {
     return;
   }
   try {
-    const parsed = JSON.parse(raw) as unknown[];
-    if (parsed !== null && typeof parsed !== 'object') throw new Error();
+    const parsed = JSON.parse(raw);
+    if (typeof parsed !== 'object' || (Array.isArray(parsed) &&
+      parsed.some(row => !row || typeof row !== 'object' || Array.isArray(row)))) throw new Error();
     emit('update:modelValue', parsed);
     loadFromValue(parsed);
   } catch {

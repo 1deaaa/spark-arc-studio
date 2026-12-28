@@ -18,6 +18,35 @@ export function restoreSelection(inbox: Inbox, previous: ChangeItem[], selection
   return checked;
 }
 
+export type WordingOption = {item:ChangeItem; index:number; replacement:string};
+type WordingGroup = {
+  location:{line:number;column:number};
+  search:string;
+  options:WordingOption[];
+};
+
+// 省略 offset 的唯一命中也有服务端回传的原稿行列。不能靠同名文件、同一句或当前排序推断位置。
+export function wordingGroups(items:ChangeItem[]) {
+  const groups=new Map<string,WordingGroup>();
+  for (const item of items) {
+    if (item.status!=='pending' || item.source==='reverse' || !item.proposal.base) continue;
+    const {path,base,edits}=item.proposal;
+    edits.forEach(({search,replacement},index)=>{
+      const location=item.locations?.[index];
+      if (!location || !Number.isSafeInteger(location.line) || location.line<1 ||
+          !Number.isSafeInteger(location.column) || location.column<1 || !search) return;
+      const key=JSON.stringify([path,base,location.line,location.column,search]);
+      let group=groups.get(key);
+      if (!group) {
+        group={location,search,options:[]};
+        groups.set(key,group);
+      }
+      group.options.push({item,index,replacement});
+    });
+  }
+  return [...groups.values()].filter(({options})=>new Set(options.map(o=>o.replacement)).size>1);
+}
+
 export function dependencyStatus(inbox: Inbox, key: string): DependencyStatus {
   const status = inbox.dependencies;
   if (status && Object.prototype.hasOwnProperty.call(status, key)) return status[key];

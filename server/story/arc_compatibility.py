@@ -183,3 +183,86 @@ def inspect_arc(source: str, *, allowed_metadata: frozenset[str] | None = None,
 
 def first_arc_issue(source: str, *, allowed_metadata: frozenset[str] | None = None) -> ArcIssue | None:
     return inspect_arc(source, allowed_metadata=allowed_metadata).issue
+
+
+def editor_projection(source: str):
+    """只在编辑视图跳过不能表示的独立指令。保留原始行号供作者定位。"""
+    lines = source.split("\n")
+    skipped = {}
+    try:
+        visible = strip_conception_blocks(source, preserve_lines=True, strict=True)
+    except InvalidConception:
+        return source, []
+    # 一次处理整稿中的旧版指令和扩展。构思块内部即使有指令示例也原样保留。
+    for i, raw in enumerate(visible.split("\n")):
+        token = raw.strip()
+        if token.startswith("@") and not token.startswith("@ref"):
+            code = _directive(token)
+        elif _EXTENSION_TAG.fullmatch(token) and not _BRANCH_TAG.fullmatch(token):
+            code = "unknown"
+        else:
+            continue
+        if code:
+            skipped[i] = ArcIssue(line=i + 1, code=code)
+            lines[i] = ""
+    visible = "\n".join(lines)
+    # 不成对的构思块不能当作正文展示。限制异常结构造成的重复解析。
+    for _ in range(64):
+        issue = first_arc_issue(visible)
+        if not issue:
+            break
+        i = issue.line - 1
+        if i in skipped or not 0 <= i < len(lines):
+            break
+        token = lines[i].strip()
+        if not (token.startswith(("@", "__CHOICE_")) or _EXTENSION_TAG.fullmatch(token)):
+            break
+        if token.lower().startswith(("<conception", "</conception")):
+            break
+        skipped[i] = issue
+        lines[i] = ""
+        visible = "\n".join(lines)
+    if not skipped:
+        return source, []
+    return "\n".join(row for i, row in enumerate(lines) if i not in skipped), [skipped[i] for i in sorted(skipped)]
+
+
+def editor_fields(source: str):
+    content, issues = editor_projection(source)
+    first = issues[0] if issues else first_arc_issue(source)
+    fields = {"edit_issue": first.model_dump() if first else None}
+    if issues:
+        fields.update(editor_content=content, edit_issues=editor_warnings(source, issues))
+    return fields
+
+
+def editor_warnings(source: str, issues: list[ArcIssue]):
+    rows = source.split("\n")
+    return [{**issue.model_dump(), "excerpt": rows[issue.line - 1].strip()[:100]} for issue in issues]
+
+
+def restore_directives(source: str, projected: str, edited: str, issues: list[ArcIssue]) -> str:
+    """对齐编辑前后的行间隙，将未参与编辑的扩展放回相邻正文旁。"""
+    from difflib import SequenceMatcher
+
+    old, new = projected.split("\n"), edited.split("\n")
+    raw = source.split("\n")
+    blocks = iter(SequenceMatcher(None, old, new).get_opcodes())
+    block = next(blocks, None)
+    additions = {}
+    for count, issue in enumerate(issues):
+        gap = issue.line - 1 - count
+        while block and block[2] < gap:
+            block = next(blocks, None)
+        if not block:
+            dest = len(new)
+        else:
+            _, start, end, left, right = block
+            dest = right if end == gap else min(right, left + gap - start)
+        additions.setdefault(dest, []).append(raw[issue.line - 1])
+    output = []
+    for i, line in enumerate(new):
+        output.extend(additions.get(i, []))
+        output.append(line)
+    output.extend(additions.get(len(new), []))
+    return "\n".join(output)

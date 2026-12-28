@@ -33,7 +33,11 @@ type InspirationUpdatePayload = {
   status?: InspirationStatus;
 };
 
+export type OutlineExportFile={chapter:number;filename:string;title:string;sceneCount:number;revision:string;sample?:string;start?:number;length?:number;previous?:string;previousLength?:number;unchanged?:boolean};
 type OutlineExportResult = StoryMutationResult & {
+  base?:string;
+  files?:OutlineExportFile[];
+  draft?:string;
   existing?: string[];
 };
 
@@ -591,9 +595,46 @@ export async function saveBindings(projectName: string, data: StoryBindingsPaylo
   return await response.json() as StoryMutationResult;
 }
 
+export type BindingTarget = {
+  func_name: string | null;
+  handler_type: string | null;
+  act_type: string | null;
+  act_description: string | null;
+  act_args: JsonObject;
+  parameters: Array<{name: string | null; type: string; optional: boolean; default_value: unknown}>;
+};
+
+export type BindingReview = {
+  revision: string;
+  rows: Array<{name: string; reasons: string[]; before: BindingTarget[]; after: BindingTarget[]; selectable: boolean}>;
+  references: Record<string, Array<{file: string; scene: string; line: number}>>;
+  scanned: number;
+  skipped: number;
+};
+
+async function sendBindingImport(project: string, manifest: unknown, selection?: {revision: string; selected: string[]}) {
+  const response = await fetchWithAuth('/api/action-bindings/' + encodeURIComponent(project) + '/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({manifest, ...selection}),
+  });
+  if (!response.ok) throw new Error(response.status === 409 ? 'stale' : 'import');
+  return response.json();
+}
+
+export function reviewActionManifest(project: string, manifest: unknown): Promise<BindingReview> {
+  return sendBindingImport(project, manifest);
+}
+
+export function applyActionManifest(project: string, manifest: unknown, revision: string, selected: string[])
+  : Promise<{applied: number; bindings: JsonObject[]}> {
+  return sendBindingImport(project, manifest, {revision, selected});
+}
+
 export async function fetchActionBindings(projectName: string): Promise<JsonObject[]> {
-  const response = await fetchWithAuth(`/api/action-bindings/${encodeURIComponent(projectName)}`);
-  return response.ok ? await response.json() as JsonObject[] : [];
+  const response = await fetchWithAuth('/api/action-bindings/' + encodeURIComponent(projectName));
+  if (!response.ok) throw new Error('binding_load');
+  return response.json();
 }
 
 export async function saveActionBindings(projectName: string, data: StoryBindingsPayload): Promise<StoryMutationResult> {
@@ -609,7 +650,8 @@ export async function saveActionBindings(projectName: string, data: StoryBinding
 
 export async function fetchRegistries(projectName: string): Promise<JsonObject[]> {
   const response = await fetchWithAuth(`/api/registries/${encodeURIComponent(projectName)}`);
-  return response.ok ? await response.json() as JsonObject[] : [];
+  if (!response.ok) throw new Error('registry_load');
+  return response.json();
 }
 
 export async function saveRegistries(projectName: string, data: StoryBindingsPayload): Promise<StoryMutationResult> {
@@ -640,16 +682,17 @@ export async function deleteOutlineHistory(projectName: string, entryId: number)
   return result;
 }
 
-export async function restoreOutlineFromHistory(projectName: string, entryId: number): Promise<OutlineData> {
-  const response = await fetchWithAuth(`/api/history/outline/${encodeURIComponent(projectName)}/${entryId}/restore`, {
+export async function restoreOutlineFromHistory(projectName: string, entryId: number,base?:string): Promise<OutlineData> {
+  const response = await fetchWithAuth(`/api/history/outline/${encodeURIComponent(projectName)}/${entryId}/restore${base?"?base="+encodeURIComponent(base):""}`, {
     method: 'POST',
   });
-  const result = await response.json() as { success?: boolean; error?: string; markup?: string; outline?: OutlineData };
+  const result = await response.json() as { success?: boolean; error?: string; markup?: string; outline?: OutlineData;revision?:string };
+  if (response.status===409) throw new Error('outline_conflict');
   if (!response.ok || result.success === false) throw new Error(result.error || '恢复失败');
   // 优先使用 markup 字段（新格式），回退到 outline 字段（旧格式）
   if (result.markup) {
     const { parseOutlineMarkup } = await import('../utils/markupSerializer');
-    return parseOutlineMarkup(result.markup);
+    return {...parseOutlineMarkup(result.markup),sourceRevision:result.revision};
   }
   return result.outline || { title: '', nodes: [] } as OutlineData;
 }
@@ -795,28 +838,44 @@ export async function deleteInspiration(entryId: string): Promise<ApiMutationRes
 }
 
 
-export async function getOutline(projectName: string): Promise<OutlineData> {
+export async function getOutlineSource(projectName:string) {
   const response = await fetchWithAuth(`/api/outline/${encodeURIComponent(projectName)}`);
   const result = await response.json() as { success?: boolean; error?: string; markup?: string };
   if (!response.ok || result.success === false) throw new Error(result.error || '获取大纲失败');
-  if (!result.markup) return { title: '', nodes: [] } as OutlineData;
-  // 解析 Markup 文本为结构化数据
-  const { parseOutlineMarkup } = await import('../utils/markupSerializer');
-  return parseOutlineMarkup(result.markup);
+  return {markup:result.markup??'',revision:'revision' in result && typeof result.revision==='string'?result.revision:''};
 }
 
-export async function saveOutline(projectName: string, outline: OutlineData, saveToHistory = false): Promise<ApiMutationResult> {
+export async function getOutline(projectName: string): Promise<OutlineData> {
+  const result=await getOutlineSource(projectName);
+  if (!result.markup) return { title: '', nodes: [],sourceRevision:result.revision } as OutlineData;
+  // 解析 Markup 文本为结构化数据
+  const { parseOutlineMarkup } = await import('../utils/markupSerializer');
+  return {...parseOutlineMarkup(result.markup),sourceRevision:result.revision};
+}
+
+export async function saveOutline(projectName: string, outline: OutlineData, saveToHistory = false): Promise<ApiMutationResult & {revision?:string}> {
   // 序列化为 Markup 文本再传输
   const { serializeOutlineToMarkup } = await import('../utils/markupSerializer');
   const markup = serializeOutlineToMarkup(outline);
   const response = await fetchWithAuth(`/api/outline/${encodeURIComponent(projectName)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ markup, saveToHistory }),
+    body: JSON.stringify({ markup, saveToHistory,base:outline.sourceRevision??'' }),
   });
   const result = await response.json() as ApiMutationResult;
+  if (response.status===409) throw new Error('outline_conflict');
   if (!response.ok || result.success === false) throw new Error(result.error || '保存大纲失败');
   return result;
+}
+
+export async function archiveOutlineCopy(projectName:string,outline:OutlineData) {
+  const {serializeOutlineToMarkup}=await import('../utils/markupSerializer');
+  const response=await fetchWithAuth('/api/history/outline/'+encodeURIComponent(projectName),{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({markup:serializeOutlineToMarkup(outline)}),
+  });
+  const result=await response.json() as ApiMutationResult;
+  if (!response.ok || !result.success) throw new Error(result.error || 'archive_failed');
 }
 
 export async function exportOutlineToFiles(projectName: string, options: Record<string, unknown> = {}): Promise<OutlineExportResult> {
@@ -826,7 +885,7 @@ export async function exportOutlineToFiles(projectName: string, options: Record<
     body: JSON.stringify(options),
   });
   const result = await response.json() as OutlineExportResult;
-  if (response.status === 409) return { success: false, error: 'CONFLICT', existing: result.existing };
+  if (response.status === 409) return {...result,success:false};
   if (!response.ok || result.success === false) throw new Error(result.error || '导出失败');
   return result;
 }

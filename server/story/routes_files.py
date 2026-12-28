@@ -25,7 +25,7 @@ from story.arc_references import ReferenceInput, ReferencePage, scene_references
 from story.arc_objects import enable_objects, preview_objects
 from story.work_search import SearchInput, SearchPage, search_manuscripts
 from story.arc_replay import Recording, ReplayReport, replay_manuscript
-from story.arc_compatibility import first_arc_issue
+from story.arc_compatibility import editor_fields, editor_projection, editor_warnings, first_arc_issue, restore_directives
 from story.arc_parser import serialize_to_arc
 from story.reading_order import ReadingOrder
 from story.file_naming import (
@@ -317,7 +317,7 @@ async def get_file_content(project_name: str, path: str, user: Optional[dict] = 
                 "content": snapshot.content,
                 "unit_id": unit_id,
                 "revision": snapshot.revision,
-                "edit_issue": first_arc_issue(snapshot.content) if file_format == "arc" else None,
+                **(editor_fields(snapshot.content) if file_format == "arc" else {"edit_issue": None}),
                 "format": file_format,
                 "path": build_display_story_path('' if rel_dir == '.' else rel_dir, os.path.basename(resolved_path)),
             }
@@ -402,6 +402,7 @@ async def save_story(data: StoryData, user: dict = Depends(get_current_user)):
             
         expected = data.expectedRevision
         submitted = content
+        skipped = []
         if file_ext == ".arc" and resolved_existing_path:
             original, source = read_text_source(file_path)
             if expected is not None and expected != original.revision:
@@ -409,20 +410,36 @@ async def save_story(data: StoryData, user: dict = Depends(get_current_user)):
             issue = first_arc_issue(original.content)
             if issue and content == original.content:
                 return {"success": True, "message": "原稿未变化", "revision": original.revision}
+            if issue and data.preserveDialogueLayout and expected and isinstance(story_data, str):
+                projected, skipped = editor_projection(source)
+                if skipped and not first_arc_issue(projected):
+                    content = preserve_dialogue_layout(projected, content)
+                    issue = None
+                else:
+                    skipped = []
             if issue:
                 return JSONResponse(status_code=422, content={
-                    "success": False, "code": "arc_read_only", "edit_issue": issue.model_dump(),
+                    "success": False, "code": "arc_layout_required", "edit_issue": issue.model_dump(),
                     "message": f"第 {issue.line} 行含无法安全回写的指令，已保留原稿",
                 })
-            if data.preserveDialogueLayout and expected and isinstance(story_data, str):
+            if not skipped and data.preserveDialogueLayout and expected and isinstance(story_data, str):
                 content = preserve_dialogue_layout(source, content)
         if file_ext == ".arc" and "@ref" in content and (issue := first_arc_issue(content)):
             return JSONResponse(status_code=422, content={
                 "success": False, "code": "arc_invalid", "edit_issue": issue.model_dump(),
                 "message": f"请检查第 {issue.line} 行的剧本结构和标识，原稿未修改",
             })
+        if skipped:
+            content_before_restore = content
+            content = restore_directives(source, projected, content, skipped)
+            check, preserved = editor_projection(content)
+            if check != content_before_restore or len(preserved) != len(skipped):
+                return JSONResponse(status_code=422, content={"success": False, "code": "arc_merge",
+                                                             "message": "指令位置有歧义，原稿未修改"})
         saved = commit_text(file_path, content, expected=expected)
         result = {"success": True, "message": "保存成功", "revision": saved.revision}
+        if skipped:
+            result["edit_issues"] = editor_warnings(saved.content, preserved)
         if content != submitted:
             result["savedContent"] = saved.content
         return result
@@ -431,9 +448,7 @@ async def save_story(data: StoryData, user: dict = Depends(get_current_user)):
     except RevisionConflict as exc:
         current = vars(exc.current).copy() if exc.current else None
         if current and file_ext == ".arc":
-            issue = first_arc_issue(current["content"])
-            if issue:
-                current["edit_issue"] = issue.model_dump()
+            current.update(editor_fields(current["content"]))
         return JSONResponse(status_code=409, content={
             "success": False, "code": "revision_conflict", "message": str(exc),
             "current": current,

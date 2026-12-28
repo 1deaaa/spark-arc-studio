@@ -15,6 +15,7 @@
     <ExcerptReview v-if="review" :item="review" :payload="payload" :anchor="candidate" :suggested-line="suggestedLine" :busy="busy" :status="status"
       @cancel="cancelReview" @apply="applyReview" />
     <section v-else-if="library" class="library">
+      <ProjectImageUse v-if="!candidate && library.length && projects.currentProject" :project="projects.currentProject" @locate="locateImage"/>
       <p v-if="candidate && library.length">{{ t('excerpt.pick') }}</p>
       <p v-if="!library.length">{{ t(status || (busy ? 'excerpt.loading' : 'excerpt.empty')) }}</p>
       <button v-for="item in library" :key="item.id" @click="choose(item)">
@@ -23,80 +24,131 @@
       </button>
     </section>
     <div v-else class="spread">
-      <ExcerptStage ref="stage" :key="source" :payload="payload" :scenes="draft?.scenes" @focus-line="currentLine = $event" />
+      <ExcerptStage ref="stage" :key="source" :captions="tab === 1 ? recording?.captions : undefined" :payload="payload" :scenes="draft?.scenes" @focus-line="currentLine = $event"
+        @focus-dialogue="(line,branch)=>recording?.focus(line,branch)" />
       <section class="script">
-        <small v-if="saved">{{ saved.hit.display_path }} · {{ saved.hit.line }} · v{{ saved.version }}
-          <b v-if="saved.hit.display_path !== scene.currentFilePath || currentRevision !== saved.hit.revision">
-            {{ t('excerpt.stale') }}
-          </b>
-        </small>
-        <button v-if="saved" :disabled="busy || changed" @click="returnToSource()">
-          {{ t('excerpt.returnToSource') }}
+        <StageTabs v-model="tab" excerpt :attention="shotWarning" />
+        <button v-if="recordingDirty && tab!==1" class="pending-line" @click="tab=1">{{ t('recording.unsaved') }}</button>
+        <button v-if="hasLineEdits" class="pending-line" @click="visitPending">
+          {{ t('frameLock.draft',{n:Object.keys(lineEdits).length}) }}
         </button>
-        <button v-if="reference" :disabled="busy" @click="copySource(saved?.hit)">
-          {{ t('excerpt.copySource') }}
-        </button>
-        <button v-if="saved?.previous" :disabled="busy || changed || !!saved.locked_lines?.length" @click="reviewPrevious">
-          {{ t('excerpt.previous') }}
-        </button>
-        <ExcerptSources v-if="saved && projects.currentProject && !changed" :key="saved.id + ':' + saved.version"
-          :project="projects.currentProject" :item="saved" :payload="payload" :busy="busy" :current="currentLine"
-          @seek="stage?.showLine($event)" @source="returnToSource" @compare="compareCandidate" />
-        <details v-if="links.length">
-          <summary>{{ t('excerpt.links') }} · {{ links.length }}</summary>
-          <div v-for="([row, hit]) in links" :key="row" class="source-row">
-            <button :disabled="busy || changed" class="source-link"
-              @click="returnToSource(hit)">#{{ Number(row) + 1 }} · {{ hit.display_path }} · {{ hit.matched }}</button>
-            <button v-if="passageReference(hit)" :disabled="busy || changed" @click="copySource(hit)">
+        <LineImpacts v-if="saved && checkedLines.length && !changed && tab<=1" saved :item="saved" :text="saved.text"
+          :targets="checkedLines" :disabled="busy || recordingDirty || hasLineEdits" @visit="inspectLine"/>
+        <div v-show="tab === 0" class="task">
+          <small v-if="saved">{{ saved.hit.display_path }} · {{ saved.hit.line }} · v{{ saved.version }}
+            <b v-if="saved.hit.display_path !== scene.currentFilePath || currentRevision !== saved.hit.revision">
+              {{ t('excerpt.stale') }}
+            </b>
+          </small>
+          <label>{{ t('excerpt.speaker') }}<input v-model="speaker" :readonly="recordingDirty" :placeholder="t('excerpt.narrator')" /></label>
+          <label>{{ t('excerpt.dialogue') }}<textarea :value="text" rows="3" :readonly="lockText || freezeLayout || hasLineEdits || recordingDirty" @input="rewrite(($event.target as HTMLTextAreaElement).value)" /></label>
+          <details v-if="rows.length" class="locks">
+            <summary>{{ t('excerpt.lockLines') }} · {{ locked.length }}</summary>
+            <label v-for="row in rows" :key="row.id" class="toggle">
+              <input v-model="locked" type="checkbox" :value="row.id"
+                :disabled="busy || (locked.length >= 128 && !locked.includes(row.id))" />
+              <span>{{ row.id + 1 }} · {{ row.text }}</span>
+            </label>
+          </details>
+          <small v-if="freezeLayout">{{ t('frameLock.layout') }}</small>
+          <small v-if="lockText">{{ t('excerpt.lockHint') }}</small>
+          <label class="toggle"><input type="checkbox" v-model="fork" :disabled="recordingDirty" />{{ t('excerpt.fork') }}</label>
+          <template v-if="fork">
+            <div v-for="(branch, i) in branches" :key="i" class="branch">
+              <b>{{ i ? 'B' : 'A' }}</b>
+              <input :readonly="recordingDirty" v-model="branch.label" :aria-label="t('excerpt.choice') + (i + 1)" />
+              <textarea :readonly="recordingDirty" v-model="branch.outcome" :aria-label="t('excerpt.outcome') + (i + 1)" rows="2" />
+            </div>
+          </template>
+          <StageComparison v-if="saved" :item="saved" :payload="payload" :disabled="busy || changed || hasLineEdits || recordingDirty"
+            @save="operation=>applyReview({action:'reference',operation})" />
+          <details class="source-tools">
+            <summary>{{ t('studioTask.source') }}</summary>
+            <button v-if="saved" :disabled="busy || changed || hasLineEdits || recordingDirty" @click="returnToSource()">
+              {{ t('excerpt.returnToSource') }}
+            </button>
+            <button v-if="reference" :disabled="busy" @click="copySource(saved?.hit)">
               {{ t('excerpt.copySource') }}
             </button>
-          </div>
-        </details>
-        <details><summary>{{ t('excerpt.source') }}</summary><blockquote>{{ source }}</blockquote></details>
-        <label>{{ t('excerpt.speaker') }}<input v-model="speaker" :placeholder="t('excerpt.narrator')" /></label>
-        <label>{{ t('excerpt.dialogue') }}<textarea :value="text" rows="3" :readonly="lockText" @input="rewrite(($event.target as HTMLTextAreaElement).value)" /></label>
-        <ExcerptShots :fork="fork" ref="trackEditor" @upload="upload" :current="currentLine" :rows="rows" :shots="shots" :payload="payload" :error="assetError"
-          :busy="busy" @change="shots = $event" @seek="stage?.showLine($event)" />
-        <details v-if="rows.length" class="locks">
-          <summary>{{ t('excerpt.lockLines') }} · {{ locked.length }}</summary>
-          <label v-for="row in rows" :key="row.id" class="toggle">
-            <input v-model="locked" type="checkbox" :value="row.id"
-              :disabled="busy || (locked.length >= 128 && !locked.includes(row.id))" />
-            <span>{{ row.id + 1 }} · {{ row.text }}</span>
+            <button v-if="saved?.previous" :disabled="busy || changed || !!saved.locked_lines?.length || freezeLayout || hasLineEdits || recordingDirty" @click="reviewPrevious">
+              {{ t('excerpt.previous') }}
+            </button>
+            <ExcerptSources v-if="saved && projects.currentProject && !changed && !hasLineEdits && !recordingDirty" :key="saved.id + ':' + saved.version"
+              :project="projects.currentProject" :item="saved" :payload="payload" :busy="busy" :current="currentLine"
+              @seek="stage?.showLine($event)" @source="returnToSource" @compare="compareCandidate" />
+            <details v-if="links.length">
+              <summary>{{ t('excerpt.links') }} · {{ links.length }}</summary>
+              <div v-for="([row, hit]) in links" :key="row" class="source-row">
+                <button :disabled="busy || changed || hasLineEdits || recordingDirty" class="source-link"
+                  @click="returnToSource(hit)">#{{ Number(row) + 1 }} · {{ hit.display_path }} · {{ hit.matched }}</button>
+                <button v-if="passageReference(hit)" :disabled="busy || changed" @click="copySource(hit)">
+                  {{ t('excerpt.copySource') }}
+                </button>
+              </div>
+            </details>
+            <details><summary>{{ t('excerpt.source') }}</summary><blockquote>{{ source }}</blockquote></details>
+          </details>
+        </div>
+        <div v-show="tab === 1" class="task">
+          <ExcerptShots :project="projects.currentProject || undefined" v-model:protected-frames="protectedFrames" :stored-locks="saved?.locked_frames ?? []"
+            :fork="fork" :rehearsal="rehearsal" ref="trackEditor" @upload="upload" :current="currentLine" :rows="rows" :shots="shots" :payload="payload" :error="assetError"
+            :busy="busy" @change="shots = $event" @seek="stage?.showLine($event)">
+            <template #default="{row}">
+              <RecordingDesk :project="projects.currentProject || ''" v-if="saved" ref="recording" :key="saved.id" :item="saved" :current="currentLine"
+                :busy="busy" :visible="tab===1" :blocked="hasLineEdits || unsavedDialogue"
+                @seek="(line,branch)=>stage?.followReply(line,branch)" @save="applyReview" />
+              <details v-if="saved && !recordingDirty" class="revise">
+                <summary>{{ t('frameLock.rewrite') }}</summary>
+                <p v-if="changed">{{ t('frameLock.first') }}</p>
+                <p v-else-if="saved.locked_lines?.includes(row.id)">{{ t('excerpt.lockHint') }}</p>
+                <template v-else>
+                  <input :value="lineEdits[row.id] ?? row.text" :disabled="busy" maxlength="8192"
+                    :aria-label="t('frameLock.rewrite')" @input="editLine(row,($event.target as HTMLInputElement).value)" />
+                  <small v-if="saved.line_sources?.[row.id]">{{ t('frameLock.detach') }}</small>
+                  <button :disabled="busy || !lineEdits[row.id]?.trim()"
+                    @click="applyReview({action:'rewrite',target:row.id,text:lineEdits[row.id]})">{{ t('frameLock.commit') }}</button>
+                  <button v-if="lineEdits[row.id]!=null" :disabled="busy" @click="delete lineEdits[row.id]">{{ t('excerpt.cancel') }}</button>
+                </template>
+              </details>
+            </template>
+          </ExcerptShots>
+        </div>
+        <div v-show="tab === 2" class="task" :inert="recordingDirty">
+          <PlayOpening @revise="consequences?.reviseBranch($event)" :draft="draft" :branches="fork ? branches : []" :project="projects.currentProject"/>
+          <BranchConsequences ref="consequences" :draft="draft" :novel="source" :dialogue="text" @preview="stage?.followReply(0, $event)" v-if="fork" v-model="branches" :key="'rules-' + (saved?.id ?? requestId)" />
+          <label v-if="reference" class="toggle">
+            <input type="checkbox" v-model="attachSource" />{{ t('excerpt.attachSource') }}
           </label>
-        </details>
-        <small v-if="lockText">{{ t('excerpt.lockHint') }}</small>
-        <label class="toggle"><input type="checkbox" v-model="fork" />{{ t('excerpt.fork') }}</label>
-        <template v-if="fork">
-          <div v-for="(branch, i) in branches" :key="i" class="branch">
-            <b>{{ i ? 'B' : 'A' }}</b>
-            <input v-model="branch.label" :aria-label="t('excerpt.choice') + (i + 1)" />
-            <textarea v-model="branch.outcome" :aria-label="t('excerpt.outcome') + (i + 1)" rows="2" />
-          </div>
-        </template>
-        <small>{{ t('excerpt.hint') }}</small>
-        <span v-if="status" role="status">{{ t(status) }}</span>
-        <button :disabled="busy || (!!saved && !changed)" class="save" @click="save">{{ t('excerpt.save') }}</button>
-        <label v-if="reference" class="toggle">
-          <input type="checkbox" v-model="attachSource" />{{ t('excerpt.attachSource') }}
-        </label>
-        <small v-if="links.length">{{ t('excerpt.mixed') }}</small>
-        <button :disabled="!draft" @click="download">{{ t('excerpt.download') }}</button>
-        <GamePackageExport :arc="draft?.arc" />
+          <small v-if="links.length">{{ t('excerpt.mixed') }}</small>
+          <button :disabled="!draft" @click="download">{{ t('excerpt.download') }}</button>
+          <GamePackageExport v-model:intent="intent" :key="saved?.id ?? requestId" :arc="draft?.arc" :routes="draft?.handoffRoutes"
+            :branches="fork ? branches : undefined" @update:branches="branches = $event" />
+        </div>
+        <ReadingLetter :inert="recordingDirty" :active="tab === 3" :key="saved?.id ?? requestId" :project="projects.currentProject || undefined" :chapter="saved?.hit.display_path ?? scene.currentFilePath ?? undefined" :scenes="draft?.scenes" :arc="draft?.arc" :routes="draft?.routes"
+          :branches="fork ? branches : undefined" @update:branches="branches = $event" @locate="(line,branch)=>stage?.followReply(line,branch)" @line="stage?.followReply($event, null)" @branch="stage?.followReply(0, $event)" />
+        <div v-show="tab !== 3" class="save-row">
+          <small v-if="tab === 0">{{ t('excerpt.hint') }}</small>
+          <span v-if="status" role="status">{{ t(status) }}</span>
+          <button :disabled="busy || recordingDirty || (!!saved && !changed)" class="save" @click="save">{{ t('excerpt.save') }}</button>
+        </div>
       </section>
     </div>
   </dialog>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { computed, nextTick, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Clapperboard } from '@lucide/vue';
+import PlayOpening from './PlayOpening.vue';
 import GamePackageExport from './GamePackageExport.vue';
+import BranchConsequences from './BranchConsequences.vue';
 import ExcerptSources from './ExcerptSources.vue';
 import ExcerptShots from './ExcerptShots.vue';
 import { fetchPresentationManifest, uploadPresentationBackground, type PresentationPayload } from '@/services/presentationService';
 import { compileExcerpt, excerptRows, type ExcerptShot, type ExcerptBranch } from '@/services/excerptScene';
+import StageTabs from './StageTabs.vue';
+import ReadingLetter from './ReadingLetter.vue';
 import ExcerptStage from './ExcerptStage.vue';
 import { downloadBlob } from '@/utils/downloadBlob';
 
@@ -105,6 +157,10 @@ import { useProjectStore } from '@/components/stores/projectStore';
 import { newRequestId } from '@/utils/requestId';
 import { focusNovelRange, locateNovelHit, passageReference, type NovelHit } from '@/services/novelSearch';
 import bus from '@/eventBus';
+import ProjectImageUse from './ProjectImageUse.vue';
+import StageComparison from './StageComparison.vue';
+import LineImpacts from './LineImpacts.vue';
+import RecordingDesk from './RecordingDesk.vue';
 import ExcerptReview from './ExcerptReview.vue';
 import { listExcerpts, putExcerpt, excerptOffset, reviewExcerpt, type Anchor, type Review, type SavedExcerpt } from '@/services/excerptDrafts';
 
@@ -128,17 +184,52 @@ const library = ref<SavedExcerpt[] | null>(null);
 const busy = ref(false);
 const status = ref('');
 const saved = ref<SavedExcerpt>();
+const recording = ref<InstanceType<typeof RecordingDesk>>();
+const recordingDirty = computed(()=>!!recording.value?.dirty);
+const intent = ref('');
 const offset = ref(-1);
 let requestId = '';
 let controller: AbortController | undefined;
 const baseline = ref('');
 let sourceRevision = '';
 const locked = ref<number[]>([]);
+const protectedFrames = ref<number[]>([]);
+const freezeLayout = computed(() => !!protectedFrames.value.length || !!saved.value?.locked_frames?.length);
 const rows = computed(() => excerptRows(text.value));
 const stage = ref<InstanceType<typeof ExcerptStage>>();
+const consequences = ref<InstanceType<typeof BranchConsequences>>();
 const currentLine = ref(0);
+const lineEdits = ref<Record<number,string>>({});
+function editLine(row:{id:number;text:string},next:string) {
+  if (next===row.text) delete lineEdits.value[row.id];
+  else lineEdits.value[row.id]=next;
+}
+const hasLineEdits = computed(()=>Object.keys(lineEdits.value).length>0);
 const trackEditor = ref<InstanceType<typeof ExcerptShots>>();
 const shots = ref<ExcerptShot[]>([]);
+const tab = ref(0);
+const checkedLines=ref<number[]>([]);
+watch(()=>saved.value?.id,()=>{checkedLines.value=[];},{flush:'sync'});
+async function inspectLine(index:number,language?:string) {
+  if (busy.value || recordingDirty.value || hasLineEdits.value || changed.value) return;
+  tab.value=1;
+  await nextTick();
+  stage.value?.showLine(index);
+  await nextTick();
+  if (language) recording.value?.inspectLanguage(language);
+  else trackEditor.value?.focusFrame();
+}
+function visitPending() {
+  tab.value = 1;
+  const index = rows.value.findIndex(row=>lineEdits.value[row.id]!=null);
+  if (index >= 0) stage.value?.showLine(index);
+  const panel = dialog.value?.querySelector<HTMLDetailsElement>('.revise');
+  if (panel) panel.open = true;
+}
+const shotWarning = computed(() => {
+  const lines = new Map(rows.value.map(r => [r.id,r.text]));
+  return shots.value.some(s => s.line === null || lines.get(s.line) !== s.caption) ? t('shots.review') : '';
+});
 const payload = ref<PresentationPayload>();
 const assetError = ref(false);
 let serial = 0;
@@ -179,8 +270,7 @@ async function upload(file: File, row: number, candidate: boolean) {
         editor.selectCandidate(result.asset.id);
         status.value = 'frameBoard.ready';
       } else {
-        editor.setBackground(result.asset.id);
-        status.value = 'shots.added';
+        status.value = editor.setBackground(result.asset.id) ? 'shots.added' : 'shots.library';
       }
     } else status.value = 'shots.library';
   } catch {
@@ -200,15 +290,22 @@ function rewrite(next: string) {
 }
 const lockText = computed(() => !!locked.value.length || !!saved.value?.locked_lines?.length);
 const script = computed(() => ({
+  intent: intent.value,
   shots: shots.value,
+  locked_frames: [...protectedFrames.value].sort((a,b) => a-b),
   locked_lines: [...locked.value].sort((a, b) => a - b),
   speaker: speaker.value, text: text.value, fork: fork.value, branches: branches.value,
 }));
 const changed = computed(() => !!source.value && JSON.stringify(script.value) !== baseline.value);
+const unsavedDialogue=computed(()=>{
+  const item=saved.value;
+  return !!item && (item.text!==text.value || item.speaker!==speaker.value || item.fork!==fork.value ||
+    (item.fork && JSON.stringify(item.branches)!==JSON.stringify(branches.value)));
+});
 const currentRevision = ref('');
 
 function mayReplace() {
-  return !busy.value && (!changed.value || window.confirm(t('excerpt.discard')));
+  return !busy.value && ((!changed.value && !hasLineEdits.value && !recordingDirty.value) || window.confirm(t('excerpt.discard')));
 }
 
 function present() {
@@ -232,6 +329,7 @@ function compareSelection() {
   const revision = scene.savedStoryRevision();
   const start = selectionOffset();
   if (!path || !revision || start < 0) {
+    if (recordingDirty.value && !mayReplace()) return;
     library.value = [];
     candidate.value = undefined;
     status.value = 'excerpt.reselect';
@@ -239,6 +337,15 @@ function compareSelection() {
     return;
   }
   void browse({ path, revision, offset: start, matched: selection.value });
+}
+
+async function locateImage(item:SavedExcerpt,index:number,detached:number) {
+  if (!library.value || candidate.value || !mayReplace()) return;
+  load(item);
+  tab.value=1;
+  await nextTick();
+  if (detached>=0) trackEditor.value?.focusDetached(detached);
+  else await inspectLine(index);
 }
 
 function choose(item: SavedExcerpt) {
@@ -274,13 +381,32 @@ function cancelReview() {
 }
 
 async function applyReview(request: Review) {
-  if (!review.value || !projects.currentProject || busy.value) return;
+  const item = request.action === 'rewrite' || request.action==='recording' || request.action==='reference' ? saved.value : review.value;
+  const project = projects.currentProject;
+  if (!item || !project || busy.value || (request.action==='rewrite' && changed.value)) return;
   busy.value = true;
   status.value = '';
   try {
-    const updated = await reviewExcerpt(projects.currentProject, review.value, request);
+    const snapshot = JSON.stringify(script.value);
+    const updated = await reviewExcerpt(project, item, request);
+    if (project !== projects.currentProject) return;
+    if (request.action==='recording' || request.action==='reference') {
+      if (saved.value?.id!==item.id) return;
+      saved.value=updated;
+      status.value='excerpt.saved';
+      return;
+    }
+    if (request.action === 'rewrite') {
+      saved.value = updated;
+      text.value = updated.text;
+      delete lineEdits.value[request.target];
+      baseline.value = JSON.stringify({ ...JSON.parse(snapshot), text:updated.text });
+      status.value = 'excerpt.saved';
+      return;
+    }
     cancelReview();
     load(updated);
+    if (request.action==='lines') checkedLines.value=request.pairs.map(pair=>pair.target);
     status.value = 'excerpt.saved';
   } catch (error) {
     status.value = error instanceof Error && error.message === '409' ? 'excerpt.reviewConflict' : 'excerpt.failure';
@@ -290,7 +416,7 @@ async function applyReview(request: Review) {
 }
 
 async function browse(anchor?: Anchor) {
-  if (busy.value || !projects.currentProject) return;
+  if (busy.value || !projects.currentProject || (recordingDirty.value && !mayReplace())) return;
   candidate.value = anchor;
   library.value = [];
   status.value = '';
@@ -308,9 +434,13 @@ async function browse(anchor?: Anchor) {
 defineExpose({ browse });
 
 function load(item: SavedExcerpt) {
+  checkedLines.value=[];
+  lineEdits.value = {};
+  tab.value = 0;
   candidate.value = undefined;
   library.value = null;
   saved.value = item;
+  intent.value = item.intent ?? '';
   sourceRevision = item.hit.revision;
   offset.value = item.hit.offset;
   source.value = item.hit.matched;
@@ -318,8 +448,10 @@ function load(item: SavedExcerpt) {
   speaker.value = item.speaker;
   shots.value = (item.shots ?? []).map(shot => ({ ...shot }));
   locked.value = [...(item.locked_lines ?? [])];
+  protectedFrames.value = [...(item.locked_frames ?? [])];
   fork.value = item.fork;
-  branches.value = item.branches.map(b => ({ ...b }));
+  // 后续与任务也是可编辑对象，不能和保存下来的录制依据共享引用。
+  branches.value = JSON.parse(JSON.stringify(item.branches));
   baseline.value = JSON.stringify(script.value);
   status.value = '';
   range = undefined;
@@ -335,6 +467,7 @@ async function save() {
   const project = projects.currentProject;
   const path = scene.currentFilePath;
   if (!project || !path || busy.value) return;
+  if (recordingDirty.value) return;
   const previous = saved.value;
   const detach = !!links.value.length && previous?.text !== text.value;
   if (detach && !window.confirm(t('excerpt.detach'))) return;
@@ -389,12 +522,16 @@ function open() {
     pendingBody = !sourceRevision && typeof scene.scriptData === 'string' ? scene.scriptData : undefined;
     offset.value = next;
     saved.value = undefined;
+    lineEdits.value = {};
+    tab.value = 0;
     requestId = newRequestId();
+    intent.value = '';
     status.value = '';
     source.value = text.value = selection.value;
     speaker.value = '';
     shots.value = [];
     locked.value = [];
+    protectedFrames.value = [];
     fork.value = false;
     branches.value = [
       { label: t('excerpt.a'), outcome: t('excerpt.replyA') },
@@ -439,8 +576,15 @@ const links = computed(() => Object.entries(saved.value?.line_sources ?? {}));
 const reference = computed(() => saved.value && !links.value.length ? passageReference(saved.value.hit) : null);
 const attachSource = ref(false);
 watch(reference, () => { attachSource.value = false; });
-const draft = computed(() => compileExcerpt(t('excerpt.scene'), speaker.value, text.value, fork.value ? branches.value : [],
-  attachSource.value ? reference.value ?? undefined : undefined, shots.value));
+function compileStage(track:ExcerptShot[]) {
+  return compileExcerpt(t('excerpt.scene'), speaker.value, text.value, fork.value ? branches.value : [],
+    attachSource.value ? reference.value ?? undefined : undefined, track);
+}
+const draft = computed(() => compileStage(shots.value));
+const rehearsal = computed(() => ({
+  current:draft.value?.scenes, payload:payload.value,
+  preview:(track:ExcerptShot[])=>compileStage(track)?.scenes,
+}));
 function download() {
   if (draft.value) downloadBlob(new Blob([draft.value.arc], { type: 'text/plain;charset=utf-8' }), 'excerpt.arc');
 }
@@ -471,9 +615,21 @@ h2 { font: 600 18px var(--spark-font); margin: 0; }
 .library button { display: grid; width: 100%; text-align: left; gap: 6px; border-bottom: 1px solid var(--spark-revision-rule); }
 .library strong, .library small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .spread { display: grid; grid-template-columns: 1.3fr 1fr; }
-.script { display: flex; flex-direction: column; min-width: 0; gap: 12px; padding: clamp(16px, 3vw, 36px); overflow-wrap: anywhere;
+.script { display: flex; flex-direction: column; min-width: 0; gap: 12px; padding: 0 clamp(16px, 3vw, 32px) 20px; overflow-wrap: anywhere;
   box-sizing: border-box; max-height: 72dvh; overflow: auto; }
+.task, .save-row { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; flex-shrink:0; }
+.source-tools[open] { display:grid; gap:10px; }
+.source-tools > button { margin:6px 4px 0 0; }
+.source-tools summary { color:var(--spark-revision-mark); }
+@media(prefers-reduced-motion:no-preference) {
+  .task { animation:unfold .22s ease-out; }
+  @keyframes unfold { from { opacity:.45; transform:translateY(3px); } }
+}
 summary, .toggle { cursor: pointer; }
+.pending-line { margin-block:6px; color:var(--spark-revision-mark); }
+.revise { margin:10px 0; }
+.revise input { width:100%; min-width:0; margin:8px 0; }
+.revise small { display:block; margin-block:6px; }
 .locks { max-height: 26dvh; overflow: auto; }
 .locks .toggle { margin-top: 8px; align-items: baseline; }
 textarea:read-only { opacity: .75; }

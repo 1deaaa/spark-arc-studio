@@ -5,10 +5,14 @@
       <ui-text depth="3">{{ t('routeChecks.hint') }}</ui-text>
       <ui-select v-model:value="kind" :options="kinds.map(value => ({ label: t(`routeChecks.${value}`), value }))" />
       <ui-text v-if="kind === 'present'" depth="3">{{ t('routeChecks.presence') }}</ui-text>
-      <ui-input v-model:value="target" :maxlength="kind === 'present' ? 120 : 128" :placeholder="t(`routeChecks.${kind}`)" />
+      <ui-text v-if="kind==='requires_item'" depth="3">{{ t('storyProof.when') }}</ui-text>
+      <ui-input v-model:value="target" :maxlength="kind === 'present' ? 120 : 128" :placeholder="kind==='requires_item' ? t('storyProof.phrase') : t('routeChecks.'+kind)" />
+      <ui-button text v-if="line && (kind==='contains' || kind==='excludes' || kind==='requires_item')"
+        @click="target=[...line.trim()].slice(0,128).join('').trim()">{{ t('stageBag.use') }}</ui-button>
+      <ui-input v-if="kind==='requires_item'" v-model:value="item" :maxlength="128" :placeholder="t('storyProof.item')" />
       <ui-input v-if="needsValue" v-model:value="expected" :placeholder="t('routeChecks.value')" />
       <ui-space>
-        <ui-button :disabled="!target.trim() || checks.length >= 32" @click="add">{{ t('routeChecks.add') }}</ui-button>
+        <ui-button :disabled="!target.trim() || (kind==='requires_item' && !item.trim()) || checks.length >= 32" @click="add">{{ t('routeChecks.add') }}</ui-button>
         <ui-button type="primary" :loading="busy" :disabled="!checks.length" @click="run">{{ t('routeChecks.run') }}</ui-button>
       </ui-space>
       <ui-text v-if="error" type="warning">{{ t(error) }}</ui-text>
@@ -23,7 +27,7 @@
       </ui-space>
       <ui-space v-for="(check, i) in checks" :key="i" align="center">
         <ui-text>{{ t(`routeChecks.${check.kind}`) }} · {{ check.key }}
-          {{ check.value === undefined ? '' : '= ' + JSON.stringify(check.value) }}
+          {{ check.kind==='requires_item' ? ' · '+check.value : check.value === undefined ? '' : '= ' + JSON.stringify(check.value) }}
         </ui-text>
         <ui-button v-if="results[i]" text :type="results[i].passed ? 'success' : 'error'"
           :disabled="results[i].step == null" @click="jump(results[i])">
@@ -49,14 +53,15 @@ import type { ReplayStep } from '@/services/arcReplay';
 
 const props = defineProps<{
   identity: { key: string; projectName: string; filePath: string };
-  revision: string; steps: ReplayStep[]; values: string; events: string; played: string;
+  line?:string; revision: string; steps: ReplayStep[]; values: string; events: string; played: string;
 }>();
 const emit = defineEmits<{ seek: [step: number]; preview: [steps: ReplayStep[], at: number] }>();
 const { t } = useI18n();
-const kinds: RouteCheck['kind'][] = ['contains', 'excludes', 'speaker', 'present', 'ending', 'events', 'variable', 'delta'];
+const kinds: RouteCheck['kind'][] = ['contains', 'excludes', 'requires_item', 'speaker', 'present', 'ending', 'events', 'variable', 'delta'];
 const kind = ref<RouteCheck['kind']>('contains');
 const target = ref('');
 const expected = ref('');
+const item = ref('');
 const needsValue = computed(() => ['events', 'variable', 'delta'].includes(kind.value));
 const cacheKey = buildCreativeCacheKey('route-checks', encodeURIComponent(props.identity.key));
 const saved = loadCreativeCache<RouteCheck[]>(cacheKey);
@@ -90,11 +95,12 @@ function save(next: RouteCheck[]) {
     return;
   }
   checks.value = next;
-  target.value = expected.value = '';
+  target.value = expected.value = item.value = '';
 }
 
 function add() {
   const check: RouteCheck = { kind: kind.value, key: target.value.trim() };
+  if (check.kind==='requires_item') check.value=item.value.trim();
   if (needsValue.value) {
     try {
       const value = JSON.parse(expected.value);

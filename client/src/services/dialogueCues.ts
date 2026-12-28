@@ -1,4 +1,4 @@
-import { showKey, type ActValue, type ArcDialogueNode, type PresentationCue } from './arcParser';
+import { showKey, type ActValue, type ArcDialogueNode, type PresentationCue } from './arcParser.ts';
 
 export type EditablePresentationKey = 'bg' | 'sprite' | 'img' | 'pending' | 'illustration' | 'characters';
 export type EditablePresentationValue = ActValue | null;

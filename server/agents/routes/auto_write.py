@@ -1014,9 +1014,10 @@ async def auto_write_progress_stream(
 
 
 @auto_write_router.get("/api/outline/{project_name}/auto-write-state")
-async def get_auto_write_state(
+def get_auto_write_state(
     project_name: str,
     user: dict = Depends(get_current_user),
+    verify_saved: bool = False,
 ):
     user_id = str(user["user_id"])
     resolved_export_format = _resolve_export_format(user_id, project_name)
@@ -1037,6 +1038,7 @@ async def get_auto_write_state(
             project_name,
             outline,
             export_format=resolved_export_format,
+            verify_saved=verify_saved,
         ),
         "outlineExists": True,
     }

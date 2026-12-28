@@ -5,6 +5,8 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from agents import reading_service
+from agents.outline_export import plan_outline
+from .catalog import OUTLINE_PLAN
 from core.character_store import CHARACTER_STORE_FILENAME
 from core.utils import get_user_projects_root, get_project_path, validate_project_name
 from story.arc_references import preview_links, scene_references
@@ -17,6 +19,8 @@ from story.sample import preview_sample
 from story.novel_recut import preview_recut
 from story.passage import locate_passage
 from story.work_search import search_manuscripts
+from story.context_pack import read_context
+from .catalog import WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT
 from story.work_inventory import inspect_manuscript, inventory
 from .catalog import Command, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, SEARCH, REPLAY, SUMMARY, SAMPLE, DOCTOR, PROJECTS, CHAPTERS, SCENE, OUTLINE
 
@@ -32,6 +36,11 @@ def list_projects(user_id: str) -> list[str]:
 
 
 _HANDLERS = {
+    WORLDVIEW: reading_service.read_worldview,
+    SYNOPSIS: reading_service.read_synopsis,
+    BEATS: reading_service.read_beat_sheet,
+    CHARACTER: reading_service.read_character,
+    CONTEXT: read_context,
     DOCTOR: check_workspace,
     SAMPLE: preview_sample,
     MANUSCRIPTS: inventory,
@@ -48,6 +57,7 @@ _HANDLERS = {
     CHAPTERS: reading_service.list_chapters,
     SCENE: reading_service.read_chapter_scene,
     OUTLINE: reading_service.read_chapter_outline_raw,
+    OUTLINE_PLAN: plan_outline,
 }
 
 

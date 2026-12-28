@@ -1,23 +1,29 @@
 <template>
   <section class="package">
-    <button :disabled="!arc || loading" @click="compile" v-if="!result">
-      <Boxes :size="16" />{{ t(loading ? 'excerpt.loading' : 'gameExport.build') }}
-    </button>
-    <small v-if="!result">{{ t('gameExport.scope') }}</small>
-    <p role="alert" v-if="error">{{ t(error) }}</p>
-    <template v-if="result">
-      <header><strong>Unity · Godot</strong><code>{{ result.receipt.revision.slice(0, 10) }}</code></header>
-      <p>{{ t('gameExport.summary', { lines: result.receipt.lines, actions: result.receipt.actions.length }) }}</p>
-      <ol v-if="edges.length">
-        <li v-for="(edge, i) in edges" :key="i">
-          <b>{{ edge.label }}</b><span aria-hidden="true">→</span>
-          {{ result.package.lines[edge.to]?.text ?? t('gameExport.end') }}
-        </li>
-      </ol>
-      <p v-if="result.receipt.omitted_visuals">{{ t('gameExport.omitted', { count: result.receipt.omitted_visuals }) }}</p>
-      <button @click="save"><Download :size="16" />{{ t('gameExport.download') }}</button>
-      <small>{{ t('gameExport.instructions') }}</small>
-    </template>
+    <GameHandoff v-model:intent="intent" :arc="arc" :idea="idea" :novel="novel" :routes="routes"
+      :branches="branches" @update:branches="emit('update:branches', $event)" />
+    <details>
+      <summary>{{ t('gameExport.advanced') }}</summary>
+      <div class="tools">
+        <button :disabled="!arc || loading" @click="compile" v-if="!result">
+          <Boxes :size="16" />{{ t(loading ? 'excerpt.loading' : 'gameExport.build') }}
+        </button>
+        <small v-if="!result">{{ t('gameExport.scope') }}</small>
+        <p role="alert" v-if="error">{{ t(error) }}</p>
+        <template v-if="result">
+          <header><strong>Unity · Godot</strong><code>{{ result.receipt.revision.slice(0, 10) }}</code></header>
+          <p>{{ t('gameExport.summary', { lines: result.receipt.lines, actions: result.receipt.actions.length }) }}</p>
+          <ol v-if="edges.length">
+            <li v-for="(edge, i) in edges" :key="i">
+              <b>{{ edge.label }}</b><span aria-hidden="true">→</span>
+              {{ result.package.lines[edge.to]?.text ?? t('gameExport.end') }}
+            </li>
+          </ol>
+          <p v-if="result.receipt.omitted_visuals">{{ t('gameExport.omitted', { count: result.receipt.omitted_visuals }) }}</p>
+          <button @click="save"><Download :size="16" />{{ t('gameExport.download') }}</button>
+        </template>
+      </div>
+    </details>
   </section>
 </template>
 
@@ -27,8 +33,12 @@ import { Boxes, Download } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import { previewGamePackage, type GamePreview } from '@/services/gamePackage';
 import { downloadBlob } from '@/utils/downloadBlob';
+import GameHandoff from './GameHandoff.vue';
 
-const props = defineProps<{ arc?: string }>();
+import type { StageBranch } from '@/services/excerptScene';
+const props = defineProps<{ arc?: string; idea?: string; novel?: string; routes?: readonly unknown[]; branches?: StageBranch[] }>();
+const emit = defineEmits<{ 'update:branches': [StageBranch[]] }>();
+const intent = defineModel<string>('intent', { required: true });
 const { t } = useI18n();
 const result = shallowRef<GamePreview>();
 const edges = computed(() => result.value?.package.lines.flatMap(line => line.choices) ?? []);
@@ -66,6 +76,8 @@ function save() {
 </script>
 
 <style scoped>
+summary { cursor: pointer; font-size: 13px; color: var(--spark-text); }
+.tools { display: grid; gap: 9px; margin-block-start: 10px; }
 .package { display: grid; gap: 9px; border-top: 1px solid var(--spark-revision-rule); padding-top: 14px; overflow-wrap: anywhere; }
 .package button, header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .package button { font: inherit; cursor: pointer; justify-content: center; padding: 10px; border: none;

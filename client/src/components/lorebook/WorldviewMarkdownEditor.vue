@@ -1,5 +1,5 @@
 <template>
-  <div class="worldview-workbench">
+  <div class="worldview-workbench" :class="{ auditing: links.issues.length }">
     <!-- 顶部工作台状态与主操作栏 -->
     <header class="workbench-toolbar">
       <div class="workbench-summary">
@@ -16,6 +16,8 @@
           <span class="save-state-dot" />
           <span class="save-state-text">{{ saveStatusLabel }}</span>
         </div>
+        <SeriesWorldDialog :source="modelValue" :sections="visibleSections" :active="activeSectionIndex"
+          :busy="saveStatus==='saving'" @apply="emitValue" />
         <ui-dropdown :options="templateOptions" trigger="click" @select="addTemplateSection">
           <ui-button size="small" type="primary" class="add-module-btn">
             <template #icon><ui-icon :component="Plus" /></template>
@@ -25,7 +27,16 @@
       </div>
     </header>
 
+    <details v-if="links.issues.length" ref="audit" class="world-audit">
+      <summary>{{ t('worldAudit.title',{n:links.issues.length}) }}</summary>
+      <button v-for="issue in links.issues" type="button" :key="issue.section+'-'+issue.line"
+        @click="visitIssue(issue.section,issue.line)">
+        <b>{{ visibleSections[issue.section].title }}</b> · {{ issue.name }} → {{ issue.value }}
+        <small>{{ t('worldCard.'+issue.reason) }}</small>
+      </button>
+    </details>
     <div
+      ref="main"
       class="workbench-main"
       :style="{ gridTemplateColumns: `${railWidth}px 1px minmax(0, 1fr)` }"
     >
@@ -75,8 +86,11 @@
         <div class="section-editor-header">
           <div class="section-heading-copy">
             <div class="section-title-wrap">
+              <WorldRename v-if="references.length" :key="activeSection.index"
+                :source="modelValue" :sections="visibleSections" :target="activeSection"
+                :references="references" :links="links" @apply="emitValue" />
               <input
-                v-if="!activeSection.legacy"
+                v-else-if="!activeSection.legacy"
                 :value="activeSection.title"
                 class="section-title-hero-input"
                 :placeholder="t('components.lorebookEditor.sectionTitlePlaceholder')"
@@ -134,14 +148,20 @@
         </div>
 
         <!-- 模块内容滚动区 -->
-        <div class="section-editor-scroll">
+        <div class="section-editor-scroll" :key="activeSection.index">
+          <details class="links" v-if="backlinks.length">
+            <summary>{{ t('worldCard.incoming',{n:backlinks.length}) }}</summary>
+            <button type="button" v-for="index in backlinks" :key="index" @click="activeSectionIndex=index">
+              {{ visibleSections[index].title }}
+            </button>
+          </details>
           <!-- 设定要素卡片流 (Cardified Property Inspector) -->
           <div v-if="activeFields.length" class="field-editor">
             <div class="subsection-heading">
               <div class="subsection-title-wrap">
                 <ui-icon :component="SlidersHorizontal" class="subsection-icon" />
                 <span class="subsection-title">{{ t('components.lorebookEditor.structuredFields') }}</span>
-                <span class="subsection-badge">{{ activeFields.length }} 项要素</span>
+                <span class="subsection-badge">{{ t('components.lorebookEditor.fieldCount',{ count:activeFields.length }) }}</span>
               </div>
               <ui-button
                 v-if="!activeSection.legacy"
@@ -160,17 +180,18 @@
               <div
                 v-for="field in activeFields"
                 :key="field.lineIndex"
+                :data-property="field.lineIndex"
                 class="field-row property-card"
               >
                 <div class="property-card-header">
                   <div class="property-label-pill">
                     <span class="property-label-dot" />
                     <input
-                      :value="field.label"
+                      :value="field.spec.name"
                       class="property-label-input"
                       :placeholder="t('components.lorebookEditor.fieldLabelPlaceholder')"
-                      title="单击直接编辑要素名称"
-                      @input="e => updateFieldLabel(field.lineIndex, (e.target as HTMLInputElement).value)"
+                      :aria-label="t('components.lorebookEditor.fieldLabelPlaceholder')"
+                      @change="e => renameField(field.lineIndex, (e.target as HTMLInputElement))"
                     />
                     <span class="sr-only">{{ field.label }}</span>
                   </div>
@@ -191,14 +212,10 @@
                   </div>
                 </div>
                 <div class="property-card-body">
-                  <ui-input
-                    :value="field.value"
-                    type="textarea"
-                    :autosize="{ minRows: 1, maxRows: 6 }"
-                    :placeholder="t('components.lorebookEditor.fieldValuePlaceholder')"
-                    class="property-input-el"
-                    @update:value="value => updateField(field.lineIndex, value)"
-                  />
+                  <WorldProperty :key="activeSection.index" :field="field" :spec="field.spec"
+                    :titles="links.titles" :active="activeSection.index"
+                    @value="updateField(field.lineIndex,$event)" @label="updateFieldLabel(field.lineIndex,$event)"
+                    @visit="activeSectionIndex=$event" />
                 </div>
               </div>
             </div>
@@ -226,7 +243,7 @@
             <div class="prose-card-wrap">
               <StudioSeamlessTextarea
                 :value="activeProse"
-                :autosize="{ minRows: 10, maxRows: 40 }"
+                :autosize="{ minRows: activeFields.length ? 2 : 5, maxRows: 40 }"
                 :placeholder="t('components.lorebookEditor.sectionContentPlaceholder')"
                 class="section-prose-input"
                 @update:value="updateSectionProse"
@@ -261,7 +278,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   UiButton,
@@ -284,6 +301,10 @@ import {
   Sparkles,
   Trash2,
 } from '@lucide/vue';
+import SeriesWorldDialog from './SeriesWorldDialog.vue';
+import WorldRename from './WorldRename.vue';
+import WorldProperty from './WorldProperty.vue';
+import { cardBody, cardKinds, propertySpec, propertyLabel, worldLinks } from '@/utils/worldviewCards';
 import StudioSeamlessTextarea from '../editors/StudioSeamlessTextarea.vue';
 import {
   appendWorldviewSection,
@@ -320,6 +341,16 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const activeSectionIndex = ref(0);
+const audit = ref<HTMLDetailsElement>();
+const main = ref<HTMLElement>();
+async function visitIssue(section:number,line:number) {
+  if (audit.value) audit.value.open = false;
+  activeSectionIndex.value = section;
+  await nextTick();
+  const field = main.value?.querySelector<HTMLSelectElement>('[data-property="'+line+'"] select');
+  field?.focus({ preventScroll:true });
+  field?.scrollIntoView({block:'nearest'});
+}
 const rawExpanded = ref<Array<string | number>>([]);
 
 const railWidth = ref(DEFAULT_RAIL_WIDTH);
@@ -407,7 +438,14 @@ const canMoveDown = computed(() => (
 ));
 const activeFields = computed(() => activeSection.value?.legacy
   ? []
-  : parseWorldviewFields(activeSection.value?.body || ''));
+  : parseWorldviewFields(activeSection.value?.body || '').map(field=>({...field,spec:propertySpec(field.label)})));
+const links = computed(() => worldLinks(visibleSections.value));
+const references = computed(() => {
+  const current=activeSection.value;
+  if (!current || links.value.titles.get(current.title) !== current.index) return [];
+  return links.value.incoming.get(current.title) ?? [];
+});
+const backlinks = computed(() => [...new Set(references.value.map(ref => ref.section))]);
 const activeProse = computed(() => {
   const fieldLines = new Set(activeFields.value.map(field => field.lineIndex));
   return String(activeSection.value?.body || '')
@@ -418,10 +456,10 @@ const activeProse = computed(() => {
 });
 
 const templateKeys: TemplateKey[] = ['blank', 'overview', 'setting', 'power', 'economy', 'society', 'factions', 'rules', 'terms'];
-const templateOptions = computed<DropdownOption[]>(() => templateKeys.map(key => ({
-  key,
-  label: t(`components.lorebookEditor.moduleTemplates.${key}.title`),
-})));
+const templateOptions = computed<DropdownOption[]>(() => [
+  { key:'cards', label:t('worldCard.title'), children:cardKinds.map(key=>({key,label:t('worldCard.'+key)})) },
+  ...templateKeys.map(key=>({key,label:t('components.lorebookEditor.moduleTemplates.'+key+'.title')})),
+]);
 
 const saveStatusLabel = computed(() => t(`components.lorebookEditor.saveStates.${props.saveStatus}`));
 
@@ -435,9 +473,9 @@ const activeSectionMetaText = computed(() => {
   }
   const fieldCount = activeFields.value.length;
   const chars = activeSectionCharCount.value;
-  const fieldPart = fieldCount ? `${fieldCount} 项设定要素` : '纯文本正文';
-  const charPart = chars ? `共 ${chars} 字` : '暂无详细设定';
-  return `${fieldPart} · ${charPart}`;
+  const label = 'components.lorebookEditor.';
+  return [fieldCount ? t(label+'fieldCount',{count:fieldCount}) : '', chars
+    ? t(label+'characterCount',{count:chars}) : t(label+'emptySection')].filter(Boolean).join(' · ');
 });
 
 function formatIndex(index: number): string {
@@ -467,6 +505,17 @@ function sectionSummary(section: WorldviewSection): string {
 
 function updateSectionTitle(title: string) {
   emitValue(updateWorldviewSection(props.modelValue, activeSectionIndex.value, { title }));
+}
+
+function renameField(lineIndex: number, input: HTMLInputElement) {
+  const field = activeFields.value.find(item=>item.lineIndex===lineIndex);
+  if (!field) return;
+  const name = input.value.trim();
+  if (!name || /[：:]/.test(name)) {
+    input.value = field.spec.name;
+    return;
+  }
+  updateFieldLabel(lineIndex,propertyLabel({...field.spec,name}));
 }
 
 function updateFieldLabel(lineIndex: number, label: string) {
@@ -506,6 +555,17 @@ function appendField() {
 }
 
 function addTemplateSection(rawKey: string | number) {
+  const kind = cardKinds.find(value=>value===rawKey);
+  if (kind) {
+    const base = t('worldCard.'+kind);
+    let title = base;
+    for (let n = 2; links.value.titles.has(title); n++) title = base+' '+n;
+    const body = cardBody(kind, key=>t(key));
+    const next = appendWorldviewSection(props.modelValue,title,body);
+    emitValue(next);
+    activeSectionIndex.value = parseWorldviewMarkdown(next).sections.length - 1;
+    return;
+  }
   const key = String(rawKey) as TemplateKey;
   const title = t(`components.lorebookEditor.moduleTemplates.${key}.title`);
   const fields = t(`components.lorebookEditor.moduleTemplates.${key}.fields`);
@@ -1102,22 +1162,26 @@ function removeSection() {
 
 @media (max-width: 720px) {
   .workbench-toolbar {
+    flex-wrap:wrap;
     padding: 6px 10px;
   }
 
+  .workbench-brand-icon,
   .section-count-badge,
-  .save-state-pill {
+  .save-state-pill:not(.is-error) {
     display: none;
   }
 
   .workbench-main {
-    grid-template-columns: max-content minmax(0, 1fr) !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
-  .section-rail {
-    min-width: 140px;
-    width: 150px !important;
-  }
+  .section-rail { overflow:visible; }
+  .section-rail-header,.section-nav-meta { display:none; }
+  .section-rail-list { display:flex; gap:4px; overflow-x:auto; padding:0 6px 4px; }
+  .section-nav-item { flex:0 0 auto; width:auto; max-width:70vw; padding-block:10px; gap:6px; }
+  .property-card-del-btn { width:34px; height:34px; }
 
   .workbench-resizer {
     display: none;
@@ -1136,6 +1200,17 @@ function removeSection() {
   }
 }
 
+.worldview-workbench.auditing { grid-template-rows:auto auto minmax(0,1fr) auto; }
+.world-audit { flex:none; max-height:28dvh; overflow:auto; padding:6px 14px; color:var(--spark-revision-mark);
+  border-block-end:1px dashed var(--spark-revision-rule); background:linear-gradient(105deg,var(--spark-revision-wash),transparent); }
+.world-audit summary {cursor:pointer; padding-block:4px}
+.world-audit button {width:100%; color:inherit; font:inherit; text-align:start; cursor:pointer; padding:8px; overflow-wrap:anywhere;
+  border:0; border-top:1px solid var(--spark-revision-rule); background:none}
+.world-audit button:hover {background:var(--spark-revision-wash)}
+.world-audit small {display:block; color:var(--spark-text-muted)}
+.links {margin-bottom:14px; color:var(--spark-revision-mark); overflow-wrap:anywhere}
+.links summary {cursor:pointer}
+.links button {cursor:pointer; border:none; padding:7px 12px; color:inherit; font:inherit; background:linear-gradient(110deg,var(--spark-revision-wash),transparent)}
 .workbench-toolbar{background:var(--paper);padding-inline:12px;border-block:1px solid var(--spark-border)}
 .section-editor-scroll,.section-editor-header,.section-editor{background:var(--paper)}
 .section-editor-header{padding:20px 5% 16px}

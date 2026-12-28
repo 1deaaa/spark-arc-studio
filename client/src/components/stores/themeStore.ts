@@ -1,3 +1,4 @@
+import { tokens } from '@/styles/tokens';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 
@@ -13,8 +14,8 @@ export const useThemeStore = defineStore('theme', () => {
   // UI 偏好：主题主色（按亮/暗两套） + 全局字体（由具体组件决定字号/风格，这里只控制 family）
   // 兼容旧版本：sparkPrimaryColor 迁移到暗色主色（不做强制覆盖亮色）
   const legacyPrimary = (localStorage.getItem('sparkPrimaryColor') || '').toString().trim();
-  const primaryColorDark = ref(localStorage.getItem('sparkPrimaryColorDark') || legacyPrimary || '');
-  const primaryColorLight = ref(localStorage.getItem('sparkPrimaryColorLight') || '');
+  const primaryColorDark = ref(localStorage.getItem('sparkPrimaryColorDark') || legacyPrimary || tokens.primary.dark);
+  const primaryColorLight = ref(localStorage.getItem('sparkPrimaryColorLight') || tokens.primary.light);
   // fontKey: 'theme' | 'yahei' | 'pingfang' | 'notoSans'
   const fontKey = ref(localStorage.getItem('sparkFontKey') || 'theme');
   // 用户自定义字体（可为单个 font family 名称，或逗号分隔的 font-family stack）

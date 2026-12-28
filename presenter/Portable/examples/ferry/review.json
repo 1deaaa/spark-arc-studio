@@ -1,0 +1,29 @@
+{
+  "notes": [
+    {
+      "route":"sister","scene":"检票口",
+      "reason":"黎音想把一张票分成两半，船却只收整票。让玩家决定谁先过河，把她的好意变成一道难题。",
+      "question":"要在检票前让她把半张票递过来吗？",
+      "references":[
+        {"kind":"novel","quote":"黎音把船票对折，又对折，认真地把一半推给了我。"},
+        {"kind":"character","character_id":"7","quote":"总把最好的那一半留给哥哥。"},
+        {"kind":"worldview","quote":"夜航船只认完整的票。"}
+      ]
+    },
+    {
+      "route":"sister","scene":"对岸",
+      "reason":"妹妹登船后，玩家要等船真正靠岸才能看到灯光。哥哥留在原地，没有亲眼看见她上岸。",
+      "question":"只给一盏灯，足够让人放心吗？",
+      "references":[
+        {"kind":"worldview","quote":"值夜人等船靠岸才点灯。"},
+        {"kind":"novel","quote":"对岸的灯亮了一下。"}
+      ]
+    },
+    {
+      "route":"alone","scene":"江心",
+      "reason":"自己上船的分支只留下船桨声，给玩家一段等不到回应的时间。",
+      "question":"要留住这段沉默，还是让岸上传来一声呼喊？",
+      "references":[]
+    }
+  ]
+}

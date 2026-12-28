@@ -231,3 +231,13 @@ body.light-mode {
 ::-webkit-scrollbar-thumb:hover {
     background: var(--spark-text-muted);
 }
+
+.ui-popover.chat-sheet {
+  padding: 0;
+  max-height: min(78dvh, var(--reka-popover-content-available-height, 78dvh));
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: linear-gradient(130deg, var(--spark-primary-container), transparent 165px), var(--spark-panel-bg);
+}
+.ui-popover.chat-sheet:has(.token-usage-panel) { padding: 16px; }
+.chat-panel .context-fold { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding-inline: 6px; }

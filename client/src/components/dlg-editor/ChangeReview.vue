@@ -2,18 +2,40 @@
   <ui-button v-if="!dialogOnly" size="small" secondary :disabled="!project" @click="open">{{ t('reviewDesk.title') }}</ui-button>
   <ui-modal v-model:show="visible" :mask-closable="!busy" :close-on-esc="!busy">
     <ui-card class="sheet" role="dialog" aria-modal="true" :title="t('reviewDesk.title') + ' · ' + project">
-      <p>{{ t('reviewDesk.scope') }}</p>
-      <ui-space>
-        <ui-button :disabled="busy || !inbox" :type="inbox?.enabled ? 'warning' : 'default'"
-          @click="run(project => setAccess(project, !inbox?.enabled, 'cli'))">
-          CLI · {{ t(inbox?.enabled ? 'reviewDesk.disable' : 'reviewDesk.enable') }}
+      <div class="toolbar">
+        <span v-if="inbox">{{ t('reviewActivity.page',{ n:pending.length,total:inbox.total }) }}</span>
+        <WordingReview v-if="visible && wordingItems.length>1" :project="project" :items="wordingItems" :cross="wordingItems.length>pending.length" :chosen="chosen"
+          :selection="selection" :disabled="busy || newer || unavailable" :name="displayName" :label="sourceLabel" @choose="chooseWording"/>
+        <BlindReading v-if="visible && pending.length" :items="pending" :disabled="busy || newer || unavailable"
+          :name="displayName" :label="sourceLabel" @inspect="inspectReceipt" />
+        <ui-button size="small" :aria-expanded="showTasks" @click="showTasks = !showTasks">
+          {{ t('chatActivity.title') }}
         </ui-button>
-        <ui-button :disabled="busy || !inbox" :type="inbox?.mcp_enabled ? 'warning' : 'default'"
-          @click="run(project => setAccess(project, !inbox?.mcp_enabled, 'mcp'))">
-          MCP · {{ t(inbox?.mcp_enabled ? 'reviewDesk.disable' : 'reviewDesk.enable') }}
-        </ui-button>
-        <ui-button :loading="busy" @click="run()">{{ t('reviewDesk.refresh') }}</ui-button>
-      </ui-space>
+        <ui-button size="small" :loading="busy" @click="run()">{{ t('reviewDesk.refresh') }}</ui-button>
+      </div>
+      <div v-if="referenceItem" class="reference">
+        <span>{{ t('wording.pinned') }} · {{ displayName(referenceItem) }} · {{ sourceLabel(referenceItem.source) }}</span>
+        <ui-button size="tiny" :disabled="busy" @click="reference=undefined">{{ t('wording.unpin') }}</ui-button>
+      </div>
+      <p v-else-if="referenceLost" role="status">{{ t('wording.lost') }}</p>
+      <ChatActivityList v-if="visible && showTasks" :key="project" :project="project" />
+      <p v-if="newer || unavailable" role="status" class="notice">{{ t(newer ? 'reviewActivity.newer' : 'reviewActivity.offline') }}</p>
+      <details class="access" ref="accessPanel">
+        <summary>{{ t('reviewActivity.access') }}
+          <strong v-if="channels"> · {{ t('reviewActivity.active',{channels}) }}</strong>
+        </summary>
+        <p>{{ t('reviewDesk.scope') }}</p>
+        <ui-space>
+          <ui-button :disabled="busy || !inbox || newer || unavailable" :type="inbox?.enabled ? 'warning' : 'default'"
+            @click="run(project => setAccess(project, !inbox?.enabled, 'cli'))">
+            CLI · {{ t(inbox?.enabled ? 'reviewDesk.disable' : 'reviewDesk.enable') }}
+          </ui-button>
+          <ui-button :disabled="busy || !inbox || newer || unavailable" :type="inbox?.mcp_enabled ? 'warning' : 'default'"
+            @click="run(project => setAccess(project, !inbox?.mcp_enabled, 'mcp'))">
+            MCP · {{ t(inbox?.mcp_enabled ? 'reviewDesk.disable' : 'reviewDesk.enable') }}
+          </ui-button>
+        </ui-space>
+      </details>
       <p v-if="inbox?.items.some(item => item.status === 'committed')" role="status">
         <ui-button size="small" :disabled="busy || checkingIndex" @click="checkIndex">{{ t('reviewDesk.checkIndex') }}</ui-button>
         {{ indexStatus ? t(`components.semanticSearchCard.${indexStatus}`) : t('reviewDesk.unchecked') }}
@@ -37,7 +59,7 @@
           <ui-button size="small" :disabled="busy" @click="clearSelection">{{ t('reviewDesk.clear') }}</ui-button>
         </div>
         <div v-for="item in chosen" :key="item.request_id" class="selection-row">
-          <span>{{ item.proposal.path }} · {{ item.request_id }} · {{ selection[item.request_id].length }}/{{ item.proposal.edits.length }}</span>
+          <span>{{ displayName(item) }} · {{ selection[item.request_id].length }}/{{ item.proposal.edits.length }}</span>
           <ui-button v-if="otherPage(item.request_id)" size="tiny" :disabled="busy"
             @click="run(undefined, otherPage(item.request_id))">
             {{ t('reviewDesk.goPage', { page: otherPage(item.request_id) }) }}
@@ -59,73 +81,101 @@
           </ui-button>
         </template>
       </section>
-      <ui-space v-if="groups.length">
+      <details v-if="groups.length && pending.length > 1">
+        <summary>{{ t('reviewActivity.tools') }}</summary>
+        <ui-space>
         <ui-button v-for="name in groups" :key="name" size="small" :disabled="busy || exceedsLimit(name)" @click="selectNamed(name)">
           {{ t('reviewDesk.selectNamed', { name }) }}
         </ui-button>
-      </ui-space>
-      <article v-for="item in displayedItems" :class="{ focused: item.request_id === focusId }" :key="item.digest + item.request_id">
-        <strong>{{ item.proposal.path }}</strong>
-        <p>
-          {{ sourceLabel(item.source) }}
-          · {{ item.request_id }} · {{ t(`reviewDesk.${item.status}`) }}
-        </p>
-        <p v-if="item.proposal.group">{{ t('reviewDesk.group') }} · {{ item.proposal.group }}</p>
-        <p v-if="item.proposal.requires?.length">
-          {{ t('reviewDesk.prerequisite') }} · {{ item.proposal.requires.join(' · ') }}
-        </p>
-        <div v-if="item.impact">
-          <strong>{{ t(item.impact.kind === 'arc' ? 'reviewDesk.dialogueLines' : 'reviewDesk.proseLines',
-            { count: item.impact.lines }) }}</strong>
-          <template v-if="item.impact.kind === 'arc'">
-            <div v-for="entry in item.impact.dialogues" :key="entry.line">
-              {{ t('reviewDesk.sceneLine', { scene: entry.scene, line: entry.line }) }}
-              <span v-if="entry.choices.length"> · {{ entry.choices.join(' → ') }}</span>
-            </div>
-            <small>{{ t('reviewDesk.preserved', item.impact) }}</small>
-          </template>
-          <p v-if="item.status === 'committed'">{{ t('reviewDesk.recheck') }}</p>
-        </div>
-        <ui-button v-if="item.impact?.kind === 'arc' && item.impact.dialogues.length" size="small"
-          :disabled="busy" @click="compare(item, true)">{{ t('reviewDesk.retest') }}</ui-button>
-        <ui-button size="small" :disabled="busy" @click="compare(item)">
-          {{ t(!comparison?.replay && comparison?.id === item.request_id ? 'reviewDesk.again' : 'reviewDesk.compare') }}
-        </ui-button>
-        <template v-if="comparison?.id === item.request_id">
-          <ChangeReplay v-if="comparison.replay && item.impact" :project="project" :base="item.proposal.base" :revision="item.revision"
-            :comparison="comparison.data" :impact="comparison.data.impact ?? item.impact" />
-          <ChangeComparison v-else :comparison="comparison.data" :path="item.proposal.path" />
-        </template>
-        <ui-button v-if="item.has_backup" size="small" :disabled="busy" @click="showOriginal(item)">
-          {{ t('reviewDesk.original') }}
-        </ui-button>
-        <textarea v-if="original?.id === item.request_id" readonly rows="8" :value="original.content"
-          :aria-label="t('reviewDesk.original')" />
-        <p v-if="item.status === 'committed'">
-          {{ t('reviewDesk.written', { count: item.selected?.length ?? 0, total: item.proposal.edits.length }) }}
-        </p>
-        <label v-if="item.status === 'pending' && item.proposal.edits.length > 1">
-          <input type="checkbox" :disabled="cannotSelect(item)" :checked="selection[item.request_id]?.length === item.proposal.edits.length"
-            :indeterminate="!!selection[item.request_id]?.length && selection[item.request_id].length < item.proposal.edits.length"
-            @change="selectGroup(item, $event)">
-          {{ t('reviewDesk.selectGroup') }}
-        </label>
-        <label v-for="(edit, i) in item.proposal.edits" :key="i">
-          <input v-if="item.status === 'pending'" v-model="selection[item.request_id]" type="checkbox"
-            :value="i" :disabled="cannotSelect(item)">
-          <span v-else>{{ item.selected?.includes(i) ? '✓' : '–' }}</span>
-          <span>
-            <small v-if="item.locations?.[i]">{{ t('reviewDesk.location', item.locations[i]) }}</small>
-            <del>{{ edit.search }}</del><ins>{{ edit.replacement }}</ins>
-          </span>
-        </label>
-        <ui-space v-if="item.status === 'pending'">
-          <ui-button type="primary" :disabled="busy || !selection[item.request_id]?.length || needsBatch(item)"
-            @click="review(item, 'apply')">{{ t('reviewDesk.apply') }}</ui-button>
-          <ui-button :disabled="busy" @click="review(item, 'reject')">{{ t('reviewDesk.reject') }}</ui-button>
         </ui-space>
-        <ui-button v-if="item.status === 'committed'" :disabled="busy"
-          @click="review(item, 'reverse')">{{ t('reviewDesk.reverse') }}</ui-button>
+      </details>
+      <article v-for="(item,i) in displayedItems" :class="{ focused: item.request_id === focusId }" :key="item.digest + item.request_id">
+        <details class="proposal" :ref="el=>rememberProposal(item.request_id,el)" :open="!i || item.status === 'verify' || item.status === 'conflict'">
+          <summary>
+            <strong>{{ displayName(item) }}</strong>
+            <span>{{ t('reviewDesk.'+item.status) }}</span>
+            <small>{{ sourceLabel(item.source) }} · {{ t('reviewActivity.lines',{count:item.proposal.edits.length}) }}
+              <time v-if="updated(item)" :title="t('reviewActivity.updated')"> · {{ updated(item) }}</time>
+            </small>
+          </summary>
+          <ui-button v-if="item.status==='pending' && item.source!=='reverse' && item.locations?.length && (inbox?.total ?? 0)>10"
+            size="tiny" :disabled="busy || newer || unavailable" @click="pin(item)">
+            {{ t(referenceItem===item?'wording.unpin':'wording.pin') }}
+          </ui-button>
+          <details class="receipt">
+            <summary>{{ t('reviewActivity.receipt') }}</summary>
+            <code>{{ sourceLabel(item.source) }} · {{ item.request_id }}</code>
+            <p v-if="item.relocated_from">{{ t('relocation.from', { id: item.relocated_from }) }}</p>
+            <div v-if="displayName(item) !== item.proposal.path">{{ item.proposal.path }}</div>
+          </details>
+          <p v-if="item.proposal.group">{{ t('reviewDesk.group') }} · {{ item.proposal.group }}</p>
+          <p v-if="item.proposal.requires?.length">
+            {{ t('reviewDesk.prerequisite') }} · {{ item.proposal.requires.join(' · ') }}
+          </p>
+          <div v-if="item.impact">
+            <strong>{{ t(item.impact.kind === 'arc' ? 'reviewDesk.dialogueLines' : 'reviewDesk.proseLines',
+              { count: item.impact.lines }) }}</strong>
+            <template v-if="item.impact.kind === 'arc'">
+              <div v-for="entry in item.impact.dialogues" :key="entry.line">
+                {{ t('reviewDesk.sceneLine', { scene: entry.scene, line: entry.line }) }}
+                <span v-if="entry.choices.length"> · {{ entry.choices.join(' → ') }}</span>
+              </div>
+              <small>{{ t('reviewDesk.preserved', item.impact) }}</small>
+            </template>
+            <p v-if="item.status === 'committed'">{{ t('reviewDesk.recheck') }}</p>
+          </div>
+          <ui-button v-if="item.impact?.kind === 'arc' && item.impact.dialogues.length" size="small"
+            :disabled="busy" @click="compare(item, true)">{{ t('reviewDesk.retest') }}</ui-button>
+          <ui-button size="small" :disabled="busy" @click="compare(item)">
+            {{ t(!comparison?.replay && comparison?.id === item.request_id ? 'reviewDesk.again' : 'reviewDesk.compare') }}
+          </ui-button>
+          <template v-if="comparison?.id === item.request_id">
+            <ChangeReplay v-if="comparison.replay && item.impact" :project="project" :base="item.proposal.base" :revision="item.revision"
+              :comparison="comparison.data" :impact="comparison.data.impact ?? item.impact" />
+            <template v-else-if="comparison.data.stale && comparison.data.revision && comparison.data.status === 'pending'">
+              <ChangeRelocation :key="comparison.data.revision + ':' + (comparison.data.selected?.[0] ?? 0)"
+                :initial-index="comparison.data.selected?.[0]" :item="item" :project="project"
+                :revision="comparison.data.revision" :busy="busy" @send="targets => moveToCurrent(item, targets)" />
+              <details>
+                <summary>{{ t('relocation.versions') }}</summary>
+                <ChangeComparison :comparison="comparison.data" :path="item.proposal.path" />
+              </details>
+            </template>
+            <ChangeComparison v-else :comparison="comparison.data" :path="item.proposal.path" />
+          </template>
+          <ui-button v-if="item.has_backup" size="small" :disabled="busy" @click="showOriginal(item)">
+            {{ t('reviewDesk.original') }}
+          </ui-button>
+          <textarea v-if="original?.id === item.request_id" readonly rows="8" :value="original.content"
+            :aria-label="t('reviewDesk.original')" />
+          <p v-if="item.status === 'committed'">
+            {{ t('reviewDesk.written', { count: item.selected?.length ?? 0, total: item.proposal.edits.length }) }}
+          </p>
+          <template v-if="!obsolete(item)">
+          <label v-if="item.status === 'pending' && item.proposal.edits.length > 1">
+            <input type="checkbox" :disabled="cannotSelect(item)" :checked="selection[item.request_id]?.length === item.proposal.edits.length"
+              :indeterminate="!!selection[item.request_id]?.length && selection[item.request_id].length < item.proposal.edits.length"
+              @change="selectGroup(item, $event)">
+            {{ t('reviewDesk.selectGroup') }}
+          </label>
+          <label v-for="(edit, i) in item.proposal.edits" :key="i" :data-edit="i">
+            <input v-if="item.status === 'pending'" v-model="selection[item.request_id]" type="checkbox"
+              :value="i" :disabled="cannotSelect(item)">
+            <span v-else>{{ item.selected?.includes(i) ? '✓' : '–' }}</span>
+            <span>
+              <small v-if="item.locations?.[i]">{{ t('reviewDesk.location', item.locations[i]) }}</small>
+              <del>{{ edit.search }}</del><ins>{{ edit.replacement }}</ins>
+            </span>
+          </label>
+          </template>
+          <ui-space v-if="item.status === 'pending'">
+            <ui-button v-if="!obsolete(item)" type="primary" :disabled="busy || !selection[item.request_id]?.length || needsBatch(item)"
+              @click="review(item, 'apply')">{{ t('reviewDesk.apply') }}</ui-button>
+            <ui-button :disabled="busy" @click="review(item, 'reject')">{{ t('reviewDesk.reject') }}</ui-button>
+          </ui-space>
+          <ui-button v-if="item.status === 'committed'" :disabled="busy"
+            @click="review(item, 'reverse')">{{ t('reviewDesk.reverse') }}</ui-button>
+        </details>
       </article>
       <template #footer>
         <ui-space justify="space-between">
@@ -139,19 +189,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { UiButton, UiCard, UiModal, UiPagination, UiSpace } from '@/components/controls';
 import { fetchSemanticSearchSingleStatus, semanticIndexStatus } from '@/services/semanticSearchService';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import { batchLimit, dependencyStatus, restoreSelection, reviewBlockers, reviewItems } from '@/services/reviewSelection';
+import WordingReview from './WordingReview.vue';
+import type {WordingOption} from '@/services/reviewSelection';
+import BlindReading from './BlindReading.vue';
 import ChangeReplay from './ChangeReplay.vue';
+import ChangeRelocation from './ChangeRelocation.vue';
 import ChangeComparison from './ChangeComparison.vue';
-import { compareChange, type Comparison, applyBatch, getOriginal, type BatchRow, decide, getInbox, setAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
+import { relocateChange, type TargetChoice, compareChange, type Comparison, applyBatch, getOriginal, getReviewActivity, type ReviewActivity, type BatchRow, decide, getInbox, setAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
 
+const ChatActivityList = defineAsyncComponent(() => import('./ChatActivityList.vue'));
 const props = defineProps<{ project: string; dialogOnly?: boolean }>();
 const { t } = useI18n();
 const visible = ref(false);
+const showTasks = ref(false);
+watch(visible, shown => { if (!shown) showTasks.value = false; });
 const busy = ref(false);
 const page = ref(1);
 const indexStatus = ref<ReturnType<typeof semanticIndexStatus>>();
@@ -185,6 +242,25 @@ const comparison = ref<{ id: string; data: Comparison; replay: boolean }>();
 const original = ref<{ id: string; content: string }>();
 const summary = ref<(BatchRow & { path: string })[]>([]);
 const pending = computed(() => inbox.value?.items.filter(item => item.status === 'pending') ?? []);
+// 只保留身份和摘要。跨页正文必须来自刚取回的项目审阅快照。
+const reference=ref<Pick<ChangeItem,'request_id'|'digest'>>();
+const referenceLost=ref(false);
+const referenceItem=computed(()=>reference.value && reviewItems(inbox.value).find(
+  item=>item.request_id===reference.value?.request_id && item.digest===reference.value?.digest));
+const wordingItems=computed(()=>{
+  const pinned=referenceItem.value;
+  return pinned && !pending.value.includes(pinned) ? [...pending.value,pinned] : pending.value;
+});
+function pin(item:ChangeItem) {
+  referenceLost.value=false;
+  reference.value=referenceItem.value===item ? undefined : {request_id:item.request_id,digest:item.digest};
+}
+watch(visible,shown=>{
+  if (!shown) {
+    reference.value=undefined;
+    referenceLost.value=false;
+  }
+});
 const groups = computed(() => [...new Set(pending.value.flatMap(item => item.proposal.group ? [item.proposal.group] : []))]);
 const chosen = computed(() => reviewItems(inbox.value).filter(item => selection.value[item.request_id]?.length));
 const duplicatePaths = computed(() => {
@@ -235,9 +311,55 @@ watch(() => props.project, () => {
 });
 
 const focusId = ref('');
+const latest = ref<ReviewActivity>();
+const unavailable = ref(false);
+const newer = computed(() => !!latest.value && latest.value.cursor !== inbox.value?.cursor);
+const channels = computed(() => {
+  const state = latest.value ?? inbox.value;
+  return [state?.enabled && 'CLI', state?.mcp_enabled && 'MCP'].filter(Boolean).join(' · ');
+});
+function displayName(item:ChangeItem) {
+  return inbox.value?.details?.[item.request_id]?.display_path ?? item.proposal.path;
+}
+function updated(item:ChangeItem) {
+  const stamp = inbox.value?.details?.[item.request_id]?.updated;
+  return stamp ? new Date(stamp*1000).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
+}
+
+// 同步期间不替换正在对照的正文和勾选。由作者显式刷新后按提案摘要恢复选择。
+watch([visible,() => props.project, inbox], ([shown, project, snapshot],_,cleanup) => {
+  latest.value = undefined;
+  unavailable.value = false;
+  if (!shown || !project || !snapshot?.cursor) return;
+  const controller = new AbortController();
+  const {signal} = controller;
+  let checking = false;
+  async function check() {
+    if (checking || busy.value || document.hidden || signal.aborted) return;
+    checking = true;
+    try {
+      const result = await getReviewActivity(project,signal);
+      if (signal.aborted) return;
+      latest.value = result;
+      unavailable.value = false;
+    } catch {
+      if (!signal.aborted) unavailable.value = true;
+    } finally { checking = false; }
+  }
+  const timer = window.setInterval(check,20000);
+  window.addEventListener('online',check);
+  document.addEventListener('visibilitychange',check);
+  cleanup(() => {
+    controller.abort();
+    window.clearInterval(timer);
+    window.removeEventListener('online',check);
+    document.removeEventListener('visibilitychange',check);
+  });
+});
 const displayedItems = computed(() => {
   const items = inbox.value?.items ?? [];
-  const target = items.find(item => item.request_id === focusId.value);
+  const target = items.find(item => item.request_id === focusId.value) ??
+    (referenceItem.value?.request_id===focusId.value ? referenceItem.value : undefined);
   return target ? [target, ...items.filter(item => item !== target)] : items;
 });
 
@@ -248,16 +370,24 @@ function sourceLabel(source: ChangeItem['source']) {
   return source.toUpperCase();
 }
 
-defineExpose({ open, openProposal });
+const accessPanel = ref<HTMLDetailsElement>();
+async function openAccess() {
+  open();
+  await nextTick();
+  if (accessPanel.value) accessPanel.value.open = true;
+}
+defineExpose({ open, openAccess, openProposal, visible });
 
-function openProposal(key: string) {
+function openProposal(key: string, source: 'native' | 'author' = 'native') {
   if (!props.project || busy.value) return;
   focusId.value = key;
+  reference.value=undefined;
+  referenceLost.value=false;
   inbox.value = undefined;
   summary.value = [];
   selection.value = Object.create(null);
   visible.value = true;
-  void run(undefined, 1, undefined, key);
+  void run(undefined, 1, undefined, {key,source});
 }
 
 function open() {
@@ -267,7 +397,7 @@ function open() {
   void run();
 }
 
-async function run(operation?: (project: string) => Promise<unknown>, target = page.value, onConflict?: ChangeItem, locate = '') {
+async function run(operation?: (project: string) => Promise<unknown>, target = page.value, onConflict?: ChangeItem, locate?: { key:string; source:'native'|'author' }) {
   if (busy.value) return;
   const id = ++generation;
   const project = props.project;
@@ -282,14 +412,16 @@ async function run(operation?: (project: string) => Promise<unknown>, target = p
     if (id !== generation) return;
     const previous = chosen.value;
     const tracked = [...new Set([...previous.map(item => item.request_id), ...summary.value.map(row => row.request_id)])];
-    let data = await getInbox(project, target, locate ? [locate] : tracked.slice(0, batchLimit));
+    const ids=locate ? [locate.key] : tracked.slice(0,batchLimit);
+    let data = reference.value ? await getInbox(project,target,ids,reference.value.request_id) :
+      await getInbox(project,target,ids);
     if (id !== generation) return;
-    const location = locate && data.pages?.[locate];
+    const location = locate && data.pages?.[locate.key];
     if (location && location !== target) {
       target = location;
       data = await getInbox(project, target);
     }
-    if (locate && !data.items.some(item => item.request_id === locate && item.source === 'native')) {
+    if (locate && !data.items.some(item => item.request_id === locate.key && item.source === locate.source)) {
       if (id === generation) error.value = t('reviewDesk.unavailable');
       return;
     }
@@ -297,6 +429,10 @@ async function run(operation?: (project: string) => Promise<unknown>, target = p
     page.value = target;
     selection.value = restoreSelection(data, previous, selection.value);
     inbox.value = data;
+    if (reference.value && !referenceItem.value) {
+      reference.value=undefined;
+      referenceLost.value=true;
+    }
   } catch (cause) {
     if (id !== generation) return;
     const stale = cause instanceof Error && cause.message === '409';
@@ -310,6 +446,32 @@ async function run(operation?: (project: string) => Promise<unknown>, target = p
 function selectNamed(name: string) {
   for (const item of pending.value) {
     selection.value[item.request_id] = item.proposal.group === name ? item.proposal.edits.map((_, index) => index) : [];
+  }
+}
+
+function obsolete(item: ChangeItem) {
+  return comparison.value?.id === item.request_id && comparison.value.data.stale
+    && comparison.value.data.revision && comparison.value.data.status === 'pending' && !comparison.value.replay;
+}
+
+async function moveToCurrent(item: ChangeItem, targets: TargetChoice[]) {
+  const snapshot = comparison.value;
+  if (busy.value || !snapshot?.data.revision || snapshot.id !== item.request_id) return;
+  const id = ++generation;
+  busy.value = true;
+  error.value = '';
+  try {
+    const created = await relocateChange(props.project, item, snapshot.data.revision, targets);
+    if (id !== generation) return;
+    selection.value[item.request_id] = [];
+    focusId.value = created.request_id;
+    busy.value = false;
+    void run(undefined, 1, undefined, { key: created.request_id, source: 'author' });
+  } catch (e) {
+    if (id === generation) {
+      busy.value = false;
+      error.value = t(e instanceof Error && e.message === '409' ? 'relocation.changed' : 'relocation.failed');
+    }
   }
 }
 
@@ -332,7 +494,10 @@ async function loadComparison(item: ChangeItem, id: number, replay = false) {
     const data = await compareChange(props.project, item, selected?.length ? selected : undefined);
     if (selected?.length && (!data.impact || data.selected?.length !== selected.length ||
         !selected.every(index => data.selected?.includes(index)))) throw new Error('selection');
-    if (id === generation) comparison.value = { id: item.request_id, data, replay };
+    if (id === generation) {
+      comparison.value = { id: item.request_id, data, replay };
+      if (obsolete(item)) selection.value[item.request_id] = [];
+    }
   } catch {
     if (id === generation) error.value = t('reviewDesk.compareFailed');
   }
@@ -354,6 +519,42 @@ async function showOriginal(item: ChangeItem) {
   } finally {
     if (generation === id) busy.value = false;
   }
+}
+
+const proposals=new Map<string,HTMLDetailsElement>();
+function rememberProposal(key:string,el:unknown) {
+  if (el instanceof window.HTMLDetailsElement) proposals.set(key,el);
+  else proposals.delete(key);
+}
+async function chooseWording({item,index}:WordingOption,data:Comparison) {
+  if (busy.value || newer.value || unavailable.value || !visible.value ||
+      !wordingItems.value.some(row=>row.request_id===item.request_id && row.digest===item.digest)) return;
+  const {path,base}=item.proposal;
+  const sameFile=chosen.value.filter(row=>row.proposal.path===path);
+  const key=item.request_id;
+  if (data.stale || data.revision!==base) {
+    comparison.value={id:key,data:{...data,stale:true},replay:false};
+    for (const row of sameFile) {
+      if (row.proposal.base===base) selection.value[row.request_id]=[];
+    }
+  } else {
+    if (chosen.value.length-sameFile.length>=batchLimit) {
+      error.value=t('reviewDesk.limit');
+      return;
+    }
+    // 同稿一次只批准一份。对读选择仅替换该稿勾选，其他稿件与依赖检查保持不变。
+    for (const row of sameFile) selection.value[row.request_id]=[];
+    selection.value[key]=[index];
+    comparison.value=undefined;
+  }
+  focusId.value=key;
+  await nextTick();
+  const proposal=proposals.get(key);
+  if (!proposal) return;
+  proposal.open=true;
+  const target=proposal.querySelector<HTMLElement>(`[data-edit="${index}"] input`) ?? proposal.querySelector('summary');
+  target?.focus({preventScroll:true});
+  target?.scrollIntoView?.({block:'center'});
 }
 
 function inspectReceipt(key: string) {
@@ -405,14 +606,30 @@ function review(item: ChangeItem, action: ReviewAction) {
 <style scoped>
 .sheet { width: min(94vw, 720px); max-height: 92dvh; overflow: auto; overflow-wrap: anywhere; }
 textarea { display: block; width: 100%; box-sizing: border-box; }
-.selection-panel { border-inline-start: 3px solid var(--spark-primary); padding: 12px; margin: 14px 0; background: #468a980d; }
+.selection-panel { border-inline-start: 3px solid var(--spark-primary); padding: 12px; margin: 14px 0; background: var(--spark-revision-wash); }
 .selection-head, .selection-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
 .selection-row { margin-top: 8px; }
-.selection-panel [role=alert] { border-inline-start: 2px solid #df9034; padding-inline-start: 10px; }
+.selection-panel [role=alert] { border-inline-start: 2px solid var(--spark-revision-cut); padding-inline-start: 10px; }
 article.focused { border-inline-start: 3px solid var(--spark-primary); padding-inline-start: 12px; }
-article { margin-top: 20px; border-top: 1px solid var(--spark-border); padding-top: 16px; }
+article { margin-top: 10px; border-top: 1px solid var(--spark-border); }
+summary { cursor:pointer; font-size:.92em; padding-block:8px; }
+.toolbar { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+.reference {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;
+  margin-block:8px;padding:6px 10px;border-inline-start:2px solid var(--spark-revision-mark);
+  background:linear-gradient(100deg,var(--spark-revision-wash),transparent)}
+.access strong,.notice { color:var(--spark-revision-mark); }
+.access[open],.notice { padding:8px 12px; background:linear-gradient(110deg,var(--spark-revision-wash),transparent); }
+.proposal > summary { display:grid; align-items:baseline; grid-template-columns:auto minmax(0,1fr) auto; gap:3px 10px; padding:13px 0; }
+.proposal > summary::-webkit-details-marker { display:none; }
+.proposal > summary::before { content:'›'; font:18px/1 serif; transition:transform .18s; }
+.proposal[open] > summary::before { transform:rotate(90deg); }
+.proposal > summary strong { font-size:1.12em; }
+.proposal > summary span { color:var(--spark-revision-mark); }
+.proposal > summary small { grid-column:2 / -1; color:var(--spark-text-muted); }
+.receipt { font-size:.9em; margin-bottom:10px; color:var(--spark-text-muted); }
+@media(prefers-reduced-motion:reduce) { .proposal > summary::before { transition:none; } }
 label { display: flex; align-items: start; gap: 10px; margin-bottom: 12px; }
 del, ins { display: block; white-space: pre-wrap; padding: 5px 10px; }
-del { background: #e957571c; }
-ins { background: #20ad6e20; text-decoration: none; }
+del { background: color-mix(in srgb,var(--spark-revision-cut) 10%,transparent); }
+ins { background: var(--spark-revision-wash); text-decoration: none; }
 </style>

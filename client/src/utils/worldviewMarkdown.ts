@@ -166,3 +166,28 @@ export function moveWorldviewSection(markdown: string, sectionIndex: number, dir
   [blocks[currentPosition], blocks[targetPosition]] = [blocks[targetPosition], blocks[currentPosition]];
   return `${prefix}${prefix ? '\n\n' : ''}${blocks.join('\n\n')}\n`;
 }
+
+/** 只替换选中的字段值与标题，保留缩进、分隔符、正文和原换行。 */
+export function renameWorldviewSection(
+  markdown: string, target: WorldviewSection, title: string,
+  references: {section: WorldviewSection; line:number}[],
+) {
+  const fields = new Map<number, Set<number>>();
+  for (const {section,line} of references) {
+    if (!fields.has(section.startOffset)) fields.set(section.startOffset,new Set());
+    fields.get(section.startOffset)!.add(line);
+  }
+  let offset = 0;
+  const selected = new Set<number>();
+  return markdown.split('\n').map((line, i) => {
+    const start = offset;
+    // 解析器的偏移按 LF 计算，拼回时仍保留每行原有换行符。
+    offset += line.length + (line.endsWith('\r') ? 0 : 1);
+    for (const relative of fields.get(start) ?? []) selected.add(i + relative + 1);
+    if (start !== target.startOffset && !selected.has(i)) return line;
+    if (selected.has(i) && line.trimEnd().match(FIELD_PATTERN)?.[4].trim() !== target.title)
+      throw new Error('关联字段已发生变化');
+    const end = line.trimEnd().length;
+    return line.slice(0, end - target.title.length) + title + line.slice(end);
+  }).join('\n');
+}

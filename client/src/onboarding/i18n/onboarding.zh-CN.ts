@@ -23,7 +23,7 @@ export default {
         aiSetupTitle: '开始创作前，先把 AI 接通',
         aiSetupDesc: '平台就像连接 AI 服务商的“插座”，API Key 就像只属于你的“通行证”。先弄懂下面两类平台，遇到额度或连接问题时就知道该去哪里处理。',
         workflowTitle: '先认识完整创作流程',
-        workflowDesc: 'SparkArc 把复杂创作拆成一条可反复迭代的工作流。你不必一次做完，也可以随时让 AI 导演协调专家推进下一步。',
+        workflowDesc: '选择角色分配模型、编辑提示词。展开协作方向查看当前信号。',
         activityBarTitle: '创作导航栏',
         activityBarDesc: '每一步创作都有专属工具和视图。点击图标即可切换。',
         worldTitle: '灵感与世界观',
@@ -99,7 +99,7 @@ export default {
       },
       blueprint: {
         toolbarTitle: '选择蓝图层级', toolbarDesc: '工具栏用于在文件与场景视图间切换，并控制蓝图的显示与整理。',
-        canvasTitle: '检查故事连接关系', canvasDesc: '拖动节点整理布局，连接端口建立跳转。它最适合发现断线、死路和分支结构问题。',
+        canvasTitle: '检查故事连接关系', canvasDesc: '从目录打开稿件，检查场景走向。切换到连线画布可以拖动和连接场景。',
       },
       style: {
         actionsTitle: '创建或导入文风档案', actionsDesc: '可从样文分析新风格，也能导入已有档案；文风是一项可复用资产。',

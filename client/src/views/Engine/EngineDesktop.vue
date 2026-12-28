@@ -7,27 +7,17 @@
           <OnboardingHelpButton scene-id="page-engine" />
         </div>
       </div>
+      <div class="actions">
+        <ui-button @click="externalVisible = true"><Send :size="16" />{{ t('handoffDesk.title') }}</ui-button>
+        <ui-button class="skills-trigger-btn" @click="skillsModalVisible = true"><BrainCircuit :size="17" />{{ t('components.agentSkillManager.title') }}</ui-button>
+      </div>
     </div>
-
+    <ui-modal v-model:show="externalVisible" preset="card" :title="t('handoffDesk.title')"
+      style="width: 640px; max-width: calc(100vw - 28px); max-height: 90dvh; overflow:auto">
+      <MCPConnectCard v-if="externalVisible" />
+    </ui-modal>
     <div class="engine-main">
       <AgentFlowBlueprint />
-      <ui-tooltip trigger="hover">
-        <template #trigger>
-          <ui-button
-            class="skills-trigger-btn"
-            type="primary"
-            secondary
-            circle
-            size="large"
-            @click="skillsModalVisible = true"
-          >
-            <template #icon>
-              <ui-icon :component="BrainCircuit" size="20" />
-            </template>
-          </ui-button>
-        </template>
-        {{ t('components.agentSkillManager.title') }}
-      </ui-tooltip>
     </div>
 
     <ui-modal
@@ -44,13 +34,15 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { UiButton, UiIcon, UiModal, UiTooltip } from '@/components/controls';
-import { BrainCircuit } from '@lucide/vue';
+import { UiButton, UiModal } from '@/components/controls';
+import MCPConnectCard from '@/components/settings/MCPConnectCard.vue';
+import { BrainCircuit, Send } from '@lucide/vue';
 import AgentFlowBlueprint from '../../components/lorebook/AgentFlowBlueprint.vue';
 import AgentSkillManager from '../../components/settings/AgentSkillManager.vue';
 import OnboardingHelpButton from '../../onboarding/components/OnboardingHelpButton.vue';
 
 const { t } = useI18n();
+const externalVisible = ref(false);
 const skillsModalVisible = ref(false);
 </script>
 
@@ -67,12 +59,8 @@ const skillsModalVisible = ref(false);
   overflow: hidden;
 }
 
-.skills-trigger-btn {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  z-index: 40;
-}
+.engine-page-heading { justify-content: space-between; flex-wrap:wrap; height:auto; }
+.actions { display:flex; gap:6px; flex-wrap:wrap; }
 
 .engine-main {
   position: relative;

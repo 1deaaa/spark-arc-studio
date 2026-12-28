@@ -1,5 +1,5 @@
 <template>
-  <div class="novel-player">
+  <div class="novel-player" :class="{ still, contrast: options.contrast }">
     <div v-if="loading" class="novel-screen state-screen">
       <div class="state-card">
         <h2>{{ t('views.player.novelReader.openingNovel') }}</h2>
@@ -27,22 +27,27 @@
               :empty-hint="t('views.player.novelReader.mainText')"
               @select="handleChapterNavSelect"
             />
-            <h1 class="topbar-title">{{ meta.title || t('views.player.novelReader.untitledNovel') }}</h1>
+            <div class="book-title">
+              <h1 class="topbar-title">{{ meta.title || t('views.player.novelReader.untitledNovel') }}</h1>
+              <small v-if="meta.title !== activeChapterTitle">{{ activeChapterTitle }}</small>
+            </div>
           </div>
           <div class="topbar-center" v-if="readingMode === 'page'">
-            <button class="topbar-icon-btn" :disabled="currentPage === 0 && activeChapterIndex === 0" @click.stop="goPrevPage"><ui-icon :component="ChevronLeft" :size="18" /></button>
+            <button class="topbar-icon-btn" :aria-label="t('views.player.novelReader.prevPage')" :disabled="currentPage === 0 && activeChapterIndex === 0" @click.stop="goPrevPage"><ui-icon :component="ChevronLeft" :size="18" /></button>
             <span class="topbar-page-info">{{ currentPage + 1 }} / {{ totalPages }}</span>
-            <button class="topbar-icon-btn" :disabled="currentPage >= totalPages - 1 && activeChapterIndex >= chapters.length - 1" @click.stop="goNextPage"><ui-icon :component="ChevronRight" :size="18" /></button>
+            <button class="topbar-icon-btn" :aria-label="t('views.player.novelReader.nextPage')" :disabled="currentPage >= totalPages - 1 && activeChapterIndex >= chapters.length - 1" @click.stop="goNextPage"><ui-icon :component="ChevronRight" :size="18" /></button>
           </div>
+          <span v-else class="topbar-page-info" :aria-label="readingStatus">{{ progressPercent }}%</span>
           <div class="topbar-right">
             <ui-tooltip trigger="hover">
               <template #trigger>
-                <button class="topbar-icon-btn" @click.stop="showSettings = !showSettings"><ui-icon :component="Settings" :size="18" /></button>
+                <button class="topbar-icon-btn" :aria-label="t('views.player.novelReader.readingSettings')" :aria-expanded="showSettings" @click.stop="showSettings = !showSettings"><ui-icon :component="Settings" :size="18" /></button>
               </template>
               {{ t('views.player.novelReader.readingSettings') }}
             </ui-tooltip>
           </div>
         </div>
+        <span class="page-rule" :style="{ transform: 'scaleX(' + progressPercent / 100 + ')' }" />
       </header>
 
       <!-- 设置抽屉：从右侧滑出 -->
@@ -50,7 +55,7 @@
         <aside v-if="showSettings" class="settings-drawer" @click.stop>
           <div class="drawer-header">
             <span class="drawer-title">{{ t('views.player.novelReader.readingSettings') }}</span>
-            <button class="topbar-icon-btn" @click="showSettings = false"><ui-icon :component="X" :size="18" /></button>
+            <button class="topbar-icon-btn" :aria-label="t('playtest.close')" @click="showSettings = false"><ui-icon :component="X" :size="18" /></button>
           </div>
 
           <div class="drawer-body">
@@ -80,6 +85,12 @@
               </div>
             </div>
 
+            <div class="drawer-section">
+              <label class="option">{{ t('playerReading.contrast') }}<input v-model="options.contrast" type="checkbox" /></label>
+              <label class="option">{{ t(reduced ? 'playerReading.system' : 'playerReading.motion') }}
+                <input type="checkbox" :checked="reduced || options.still" :disabled="reduced" @change="options.still = !options.still" />
+              </label>
+            </div>
             <p v-if="meta.description" class="drawer-description">{{ meta.description }}</p>
           </div>
         </aside>
@@ -96,21 +107,29 @@
           </div>
         </transition>
         <section class="reading-paper-shell">
-          <article v-if="readingMode === 'page'" ref="pageScrollContainer" class="reading-paper">
-            <transition :name="pageTransitionName" mode="out-in">
+          <article v-if="readingMode === 'page'" ref="pageScrollContainer" @scroll="clearMovedMark" class="reading-paper" tabindex="0">
+            <transition :name="pageTransitionName" :css="!still && !applyingProgress" mode="out-in">
               <div :key="`${currentPage}-${isCompact ? 'compact' : 'wide'}`" class="page-inner">
-                <p v-for="(paragraph, idx) in currentPageParagraphs" :key="`${currentPage}-${idx}`" class="novel-paragraph">
-                  {{ paragraph }}
+                <p v-for="(paragraph, idx) in currentPageParagraphs" :key="`${currentPage}-${idx}`" :data-paragraph="pageOffset + idx" :class="{ bookmarked: bookmark?.index === pageOffset + idx }" class="novel-paragraph">
+                  <NovelPlate v-if="activeChapter.plates.get(pageOffset + idx)" :plate="activeChapter.plates.get(pageOffset + idx)!"
+                    :text="paragraph" :base="plateBase" />
+                  <template v-else>{{ paragraph }}</template>
                 </p>
               </div>
             </transition>
           </article>
 
-          <article v-else ref="scrollContainer" class="reading-paper reading-paper-scroll" @scroll="onScrollContent">
+          <article v-else ref="scrollContainer" class="reading-paper reading-paper-scroll" tabindex="0" @scroll="onScrollContent">
             <div class="page-inner">
-              <p v-for="(paragraph, idx) in paragraphs" :key="`scroll-${idx}`" class="novel-paragraph">
-                {{ paragraph }}
+              <p v-for="(paragraph, idx) in paragraphs" :key="`scroll-${idx}`" :data-paragraph="idx" :class="{ bookmarked: bookmark?.index === idx }" class="novel-paragraph">
+                <NovelPlate v-if="activeChapter.plates.get(idx)" :plate="activeChapter.plates.get(idx)!"
+                  :text="paragraph" :base="plateBase" />
+                <template v-else>{{ paragraph }}</template>
               </p>
+              <div class="chapter-steps">
+                <button v-if="activeChapterIndex > 0" @click.stop="activeChapterIndex--">← {{ t('playerReading.previousChapter') }}</button>
+                <button v-if="activeChapterIndex + 1 < chapters.length" @click.stop="activeChapterIndex++">{{ t('playerReading.nextChapter') }} →</button>
+              </div>
             </div>
           </article>
         </section>
@@ -125,12 +144,14 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import NovelPlate, { type ReaderPlate } from './NovelPlate.vue';
 import ZhOnlyTag from '@/components/player/shared/ZhOnlyTag.vue';
 import BookNavButton from '@/components/player/shared/BookNavButton.vue';
 import { UiIcon, UiTooltip } from '@/components/controls';
 import { ChevronLeft, ChevronRight, Settings, X } from '@lucide/vue';
 import type { NavItem } from '@/components/player/shared/SceneNavPanel.vue';
 import { addVisitedIndex, filterItemsByVisited, normalizeVisitedIndexes } from '@/utils/playerProgress';
+import { useReadingOptions } from '@/composables/useReadingOptions';
 import { fetchWithAuth } from '@/services/apiClient';
 import { useMobile } from '@/composables/useMobile';
 import { SPARKARC_GITHUB_URL } from '@/config';
@@ -151,12 +172,14 @@ function cleanTitle(raw: string | undefined | null, fallback: string): string {
 type NovelDataResponse = {
   format?: string;
   content?: string;
+  plates?: ReaderPlate[];
   show_full_directory?: boolean;
 };
 
 type NovelChapter = {
   title: string;
   paragraphs: string[];
+  plates: Map<number,ReaderPlate>;
 };
 
 type NovelProgressState = {
@@ -172,6 +195,9 @@ const MIN_FONT_SIZE = 15;
 const MAX_FONT_SIZE = 22;
 const DEFAULT_FONT_SIZE = 17;
 const { t } = useI18n();
+const props = defineProps<{ info?: NovelInfoResponse; initialData?: NovelDataResponse }>();
+const { options, reduced, still } = useReadingOptions();
+const lifetime = new AbortController();
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -272,6 +298,7 @@ const loading = ref(true);
 const error = ref('');
 const meta = ref({ title: '', description: '' });
 const rawContent = ref('');
+const plates = ref<ReaderPlate[]>([]);
 const readingMode = ref<'page' | 'scroll'>('page');
 const currentPage = ref(0);
 const fontSize = ref(DEFAULT_FONT_SIZE);
@@ -381,7 +408,8 @@ let suppressClick = false;
 let restoreThemeColor: (() => void) | null = null;
 
 function onSwipeStart(e: PointerEvent) {
-  if (readingMode.value !== 'page' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  if (readingMode.value !== 'page' || (e.pointerType === 'mouse' && e.button !== 0)
+      || (e.target instanceof Element && e.target.closest('button, a, input, select, textarea'))) return;
   swipeStartX = e.clientX;
   swipeStartY = e.clientY;
   swipePointerId = e.pointerId;
@@ -401,8 +429,8 @@ function tryTriggerSwipe(e: PointerEvent) {
 
   swipeTriggered = true;
   suppressSyntheticClick();
-  if (dx < 0) goPrevPage();
-  else goNextPage();
+  if (dx < 0) goNextPage();
+  else goPrevPage();
 }
 
 function onSwipeMove(e: PointerEvent) {
@@ -439,12 +467,12 @@ function applyReaderThemeColor() {
 }
 
 function onReadingMainClick(event: MouseEvent) {
-  if (readingMode.value !== 'page' || suppressClick) return;
+  if (suppressClick) return;
 
   const target = event.target;
   if (
     target instanceof Element
-    && target.closest('.novel-paragraph, button, a, select, input, textarea, .chapter-notify-bar')
+    && target.closest('button, a, select, input, textarea, .chapter-notify-bar')
   ) {
     return;
   }
@@ -452,8 +480,13 @@ function onReadingMainClick(event: MouseEvent) {
   const main = event.currentTarget;
   if (!(main instanceof HTMLElement)) return;
   const rect = main.getBoundingClientRect();
-  const midpoint = rect.left + rect.width / 2;
-  if (event.clientX < midpoint) goPrevPage();
+  const x = (event.clientX - rect.left) / rect.width;
+  if (readingMode.value === 'scroll' || (x >= .26 && x <= .74)) {
+    if (topbarVisible.value) topbarVisible.value = false;
+    else showTopbar();
+    return;
+  }
+  if (x < .26) goPrevPage();
   else goNextPage();
 }
 
@@ -468,11 +501,13 @@ const disclaimerParts = computed(() => {
 });
 const isVersionPlay = computed(() => route.path.includes('/play/v/'));
 
-const progressStorageKey = computed(() => {
+// 页面实例按链接加载，卸载回写时路由可能已切到另一份作品。
+const progressStorageKey = (() => {
   const linkType = isVersionPlay.value ? 'version' : 'share';
   return `spark_player_progress_v2:novel:${linkType}:${shareId.value}`;
-});
+})();
 
+const plateBase = computed(() => '/api/play/'+(isVersionPlay.value?'v/':'')+encodeURIComponent(shareId.value)+'/presentation/assets');
 const sourceParagraphs = computed(() => {
   return String(rawContent.value || '')
     .split(/\n{2,}/)
@@ -484,19 +519,22 @@ const chapters = computed<NovelChapter[]>(() => {
   const result: NovelChapter[] = [];
   let current: NovelChapter | null = null;
 
-  for (const paragraph of sourceParagraphs.value) {
+  const byBlock = new Map(plates.value.map(item=>[item.paragraph,item]));
+  for (const [index,paragraph] of sourceParagraphs.value.entries()) {
     const heading = resolveChapterHeading(paragraph);
     if (heading) {
       if (current && current.paragraphs.length > 0) {
         result.push(current);
       }
-      current = { title: heading, paragraphs: [] };
+      current = { title: heading, paragraphs: [], plates:new Map() };
       continue;
     }
 
     if (!current) {
-      current = { title: t('views.player.novelReader.openingChapter'), paragraphs: [] };
+      current = { title: t('views.player.novelReader.openingChapter'), paragraphs: [], plates:new Map() };
     }
+    const plate = byBlock.get(index);
+    if (plate) current.plates.set(current.paragraphs.length,plate);
     current.paragraphs.push(paragraph);
   }
 
@@ -506,14 +544,14 @@ const chapters = computed<NovelChapter[]>(() => {
 
   if (!result.length) {
     const fallbackParagraphs = sourceParagraphs.value.length ? sourceParagraphs.value : [''];
-    return [{ title: t('views.player.novelReader.mainText'), paragraphs: fallbackParagraphs }];
+    return [{ title: t('views.player.novelReader.mainText'), paragraphs: fallbackParagraphs, plates:byBlock }];
   }
 
   return result;
 });
 
 const activeChapter = computed(() => {
-  const fallback: NovelChapter = { title: t('views.player.novelReader.mainText'), paragraphs: [''] };
+  const fallback: NovelChapter = { title: t('views.player.novelReader.mainText'), paragraphs: [''], plates:new Map() };
   return chapters.value[activeChapterIndex.value] || chapters.value[0] || fallback;
 });
 
@@ -585,6 +623,7 @@ const pagedParagraphs = computed(() => {
 });
 
 const totalPages = computed(() => pagedParagraphs.value.length);
+const pageOffset = computed(() => pagedParagraphs.value.slice(0, currentPage.value).reduce((n, page) => n + page.length, 0));
 const currentPageParagraphs = computed(() => pagedParagraphs.value[currentPage.value] || []);
 const progressPercent = computed(() => {
   if (readingMode.value === 'scroll') {
@@ -622,12 +661,13 @@ const panelStyle = computed(() => ({
 }))
 
 function chapterLabel(chapter: NovelChapter, index: number): string {
+  if (/^(第\s*[0-9零一二三四五六七八九十百千万两〇]+\s*[章节卷回部篇]|chapter\s+\d+|제\s*\d+\s*장)/i.test(chapter.title)) return chapter.title;
   return t('views.player.novelReader.chapterLabel', { chapter: index + 1, title: chapter.title });
 }
 
 function saveProgressToStorage(state: NovelProgressState) {
   try {
-    localStorage.setItem(progressStorageKey.value, JSON.stringify(state));
+    localStorage.setItem(progressStorageKey, JSON.stringify(state));
   } catch {
     // ignore storage errors
   }
@@ -635,7 +675,7 @@ function saveProgressToStorage(state: NovelProgressState) {
 
 function loadProgressFromStorage(): NovelProgressState | null {
   try {
-    const raw = localStorage.getItem(progressStorageKey.value);
+    const raw = localStorage.getItem(progressStorageKey);
     return parseProgressState(raw);
   } catch {
     return null;
@@ -716,7 +756,7 @@ function syncProgressToQuery(state: NovelProgressState) {
 }
 
 function persistProgress(updateUrl = true) {
-  if (loading.value || error.value) return;
+  if (loading.value || error.value || lifetime.signal.aborted || applyingProgress.value) return;
   const state = buildCurrentProgress();
   saveProgressToStorage(state);
   if (updateUrl) {
@@ -739,12 +779,23 @@ function updateScrollProgressRatio() {
   scrollProgressRatio.value = Math.min(1, Math.max(0, container.scrollTop / maxScroll));
 }
 
+let scrollTimer: ReturnType<typeof setTimeout> | undefined;
 function onScrollContent() {
+  if (applyingProgress.value) return;
+  clearMovedMark();
   updateScrollProgressRatio();
-  persistProgress(false);
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(() => persistProgress(), 220);
+}
+
+const bookmark = ref<{ index: number; fraction: number; scrollTop: number }>();
+function clearMovedMark() {
+  const paper = scrollContainer.value || pageScrollContainer.value;
+  if (paper && bookmark.value && Math.abs(paper.scrollTop - bookmark.value.scrollTop) > 1) bookmark.value = undefined;
 }
 
 function resetPageScroll() {
+  bookmark.value = undefined;
   if (pageScrollContainer.value) {
     pageScrollContainer.value.scrollTop = 0;
   }
@@ -832,7 +883,13 @@ function goNextPage() {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (readingMode.value !== 'page') return;
+  if (event.key === 'Escape') {
+    showSettings.value = false;
+    return;
+  }
+  if (loading.value || error.value || event.isComposing || event.defaultPrevented || event.ctrlKey || event.altKey
+      || event.metaKey || showSettings.value || readingMode.value !== 'page'
+      || (event.target instanceof Element && event.target.closest('button, a, select, input, textarea'))) return;
   if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') {
     event.preventDefault();
     goNextPage();
@@ -846,21 +903,19 @@ function onKeydown(event: KeyboardEvent) {
 async function loadNovel() {
   loading.value = true;
   error.value = '';
+  const { signal } = lifetime;
   try {
-    const infoUrl = isVersionPlay.value ? `/api/play/v/${shareId.value}/info` : `/api/play/${shareId.value}/info`;
-    const dataUrl = isVersionPlay.value ? `/api/play/v/${shareId.value}/data` : `/api/play/${shareId.value}/data`;
-
-    const [infoRes, dataRes] = await Promise.all([
-      fetchWithAuth(infoUrl),
-      fetchWithAuth(dataUrl),
+    const base = '/api/play/' + (isVersionPlay.value ? 'v/' : '') + encodeURIComponent(shareId.value);
+    async function load<T>(path: string, message: string): Promise<T> {
+      const response = await fetchWithAuth(base + path, { signal });
+      if (!response.ok) throw new Error(await readApiError(response, t(message)));
+      return response.json();
+    }
+    const [info, data] = await Promise.all([
+      props.info ?? load<NovelInfoResponse>('/info', 'views.player.novelReader.metaLoadFailed'),
+      props.initialData ?? load<NovelDataResponse>('/data', 'views.player.novelReader.dataLoadFailed'),
     ]);
-
-    if (!infoRes.ok) throw new Error(await readApiError(infoRes, t('views.player.novelReader.metaLoadFailed')));
-    if (!dataRes.ok) throw new Error(await readApiError(dataRes, t('views.player.novelReader.dataLoadFailed')));
-
-    const info = await infoRes.json() as NovelInfoResponse;
-    const data = await dataRes.json() as NovelDataResponse;
-
+    if (signal.aborted) return;
     if ((data.format || 'script') !== 'novel') {
       throw new Error(t('views.player.novelReader.notNovelLink'));
     }
@@ -871,9 +926,12 @@ async function loadNovel() {
       title: cleanTitle(info.title, info.project_name || t('views.player.novelReader.untitledNovel')),
       description: info.description || '',
     };
+    plates.value = data.plates ?? [];
     rawContent.value = String(data.content || '');
-    await nextTick();
+    // 先挂载阅读区再恢复滚动位置，加载占位阶段尚无可测量的正文。
+    loading.value = false;
     await restoreProgressAfterLoad();
+    if (!signal.aborted) showTopbar();
   } catch (err: unknown) {
     error.value = getErrorMessage(err);
   } finally {
@@ -907,38 +965,55 @@ watch(currentPage, async () => {
   persistProgress(true);
 });
 
-watch(fontSize, async () => {
-  if (applyingProgress.value) return;
-  if (currentPage.value >= totalPages.value) {
-    currentPage.value = clampInt(currentPage.value, 0, Math.max(totalPages.value - 1, 0));
+// 在 Vue 换掉旧页面之前捕获当前段落。相同句子可能在一章中反复出现，不能用文字反查。
+function captureReadingLine() {
+  if (bookmark.value) return bookmark.value;
+  const paper = scrollContainer.value || pageScrollContainer.value;
+  if (!paper) return;
+  const top = paper.getBoundingClientRect().top;
+  const rows = paper.querySelectorAll<HTMLElement>('[data-paragraph]');
+  let low = 0;
+  let high = rows.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (rows[mid].getBoundingClientRect().bottom <= top) low = mid + 1;
+    else high = mid;
   }
-  await nextTick();
-  resetPageScroll();
-  persistProgress(true);
-});
+  const row = rows[low];
+  if (!row) return;
+  const rect = row.getBoundingClientRect();
+  return { index: Number(row.dataset.paragraph), fraction: Math.max(0, top - rect.top) / Math.max(1, rect.height) };
+}
 
-watch(readingMode, (mode) => {
-  if (applyingProgress.value) return;
-  if (mode === 'scroll' && scrollContainer.value) {
-    const maxScroll = Math.max(0, scrollContainer.value.scrollHeight - scrollContainer.value.clientHeight);
-    scrollContainer.value.scrollTop = maxScroll * scrollProgressRatio.value;
-    updateScrollProgressRatio();
-  }
-  if (mode === 'page') {
-    scrollProgressRatio.value = 0;
-  }
-  if (isCompact.value) {
-    showSettings.value = false;
+watch([fontSize, readingMode, isCompact], async ([, mode], [, previousMode]) => {
+  if (applyingProgress.value || loading.value) return;
+  const anchor = captureReadingLine();
+  applyingProgress.value = true;
+  try {
+    if (anchor && mode === 'page') {
+      let end = 0;
+      const found = pagedParagraphs.value.findIndex(page => (end += page.length) > anchor.index);
+      if (found >= 0) currentPage.value = found;
+    }
+    if (mode !== previousMode && isCompact.value) showSettings.value = false;
+    await nextTick();
+    const paper = scrollContainer.value || pageScrollContainer.value;
+    if (anchor && paper) {
+      const row = paper.querySelector<HTMLElement>('[data-paragraph="' + anchor.index + '"]');
+      if (row) {
+        const rect = row.getBoundingClientRect();
+        const inset = anchor.fraction ? 0 : 70;
+        paper.scrollTop += rect.top - paper.getBoundingClientRect().top + rect.height * anchor.fraction - inset;
+        // 页尾没有足够空间把锚点顶到首行时，标出原段；继续切换方式仍从该段恢复。
+        bookmark.value = { ...anchor, scrollTop: paper.scrollTop };
+      }
+    }
+    if (mode === 'scroll') updateScrollProgressRatio();
+    else scrollProgressRatio.value = 0;
+  } finally {
+    applyingProgress.value = false;
   }
   persistProgress(true);
-});
-
-watch(() => [route.params.shareId, route.path], (nextVal, prevVal) => {
-  const nextKey = `${String(nextVal[0] || '')}|${String(nextVal[1] || '')}`;
-  const prevKey = `${String(prevVal?.[0] || '')}|${String(prevVal?.[1] || '')}`;
-  if (nextKey !== prevKey) {
-    loadNovel();
-  }
 });
 
 onMounted(() => {
@@ -948,6 +1023,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  clearTimeout(scrollTimer);
+  if (readingMode.value === 'scroll') persistProgress(false);
+  lifetime.abort();
   window.removeEventListener('keydown', onKeydown);
   if (topbarTimer) clearTimeout(topbarTimer);
   if (showTimer) clearTimeout(showTimer);
@@ -960,10 +1038,10 @@ onBeforeUnmount(() => {
 /* ====== 与剧本播放器一致的深海军蓝配色体系 ====== */
 .novel-player {
   --bg-color: #0a0e1a;
-  --text-color: #d8dce8;
-  --accent-color: #7b9ec4;
+  --text-color: var(--spark-stage-text);
+  --accent-color: var(--spark-stage-blue);
   --accent-glow: rgba(123, 158, 196, 0.25);
-  --accent-secondary: #b8a9d4;
+  --accent-secondary: var(--spark-stage-lilac);
   --accent-warm: #d4a9b8;
   --panel-bg: rgba(12, 16, 28, 0.88);
   --border-dim: rgba(123, 158, 196, 0.12);
@@ -1085,7 +1163,29 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-.floating-topbar.visible {
+.book-title { min-width: 0; display: grid; }
+.book-title small { color: var(--accent-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.page-rule {
+  display: block;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent-color) 30%, var(--accent-secondary));
+  transform-origin: left;
+}
+.bookmarked {
+  position: relative;
+  background: linear-gradient(90deg, color-mix(in srgb,var(--accent-color) 9%,transparent),transparent);
+}
+.bookmarked::before {
+  content: "";
+  position: absolute;
+  top: .38em;
+  left: -6px;
+  width: 3px;
+  height: 1.45em;
+  background: var(--accent-secondary);
+  clip-path: polygon(40% 0, 100% 12%, 60% 86%, 20% 100%, 0 20%);
+}
+.floating-topbar.visible, .floating-topbar:focus-within {
   transform: translateY(0);
   opacity: 1;
   pointer-events: auto;
@@ -1344,6 +1444,7 @@ onBeforeUnmount(() => {
 
 /* ====== 正文区域（全屏沉浸） ====== */
 .reading-main {
+  min-height: 0;
   flex: 1 1 auto;
   display: flex;
   padding: 0;
@@ -1383,9 +1484,14 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
 }
 
-.reading-paper-scroll {
-  scroll-behavior: smooth;
-}
+.novel-player.still * { animation: none !important; transition: none !important; }
+.novel-player.contrast .reading-paper { background: #070c17; }
+.novel-player.contrast .novel-paragraph { color: white; }
+.option, .chapter-steps { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.option { min-height: 42px; cursor: pointer; }
+.option input { width: 18px; height: 18px; accent-color: var(--accent-color); }
+.chapter-steps button { color: var(--accent-secondary); font: inherit; padding: 12px 0; }
+.chapter-steps button:last-child { margin-left: auto; }
 
 .reading-paper::-webkit-scrollbar {
   width: 6px;
@@ -1407,6 +1513,7 @@ onBeforeUnmount(() => {
   letter-spacing: 0.02em;
   color: #eee;
   text-align: justify;
+  overflow-wrap: anywhere;
   text-indent: 2em;
 }
 

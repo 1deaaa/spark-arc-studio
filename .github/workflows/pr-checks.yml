@@ -90,6 +90,11 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pytest customtkinter
 
+      - name: 为离线试演编译器准备 Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
       - name: 独立 CLI 净环境检查
         run: |
           python -I ../scripts/build_cli.py "$RUNNER_TEMP/cli.zip"
@@ -101,6 +106,26 @@ jobs:
           cli-venv/bin/python -I sparkarc-cli capabilities > commands.json
           cli-venv/bin/python -I sparkarc-cli skill read --topic start
           cli-venv/bin/python -I sparkarc-cli bench run --json
+
+      - name: 固定作品双端交付与宿主核对
+        run: |
+          cd "$RUNNER_TEMP"
+          town=sparkarc-cli/presenter/Portable/examples/clocktown
+          status=0
+          cli-venv/bin/python -I sparkarc-cli/scripts/verify_game.py --source "$town" \
+            --host "$town/example-host.json" --output game-check || status=$?
+          cat game-check/summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: 保存样例报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clocktown-check
+          path: |
+            ${{ runner.temp }}/game-check/report.json
+            ${{ runner.temp }}/game-check/summary.md
+          if-no-files-found: ignore
 
       - name: Run backend regression tests
         run: |

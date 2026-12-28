@@ -67,6 +67,10 @@
         </div>
         <ui-icon class="chevron"><ChevronRight /></ui-icon>
       </div>
+      <details v-if="projectStore.currentProject" class="runtime">
+        <summary>{{ t('views.style.desktop.runtimeBindings') }}</summary>
+        <BindingEditor />
+      </details>
     </div>
 
     <div v-if="styles.length" class="mobile-footer-actions m-action-bar">
@@ -152,6 +156,7 @@ import {
 } from '@/components/controls';
 import DocumentImportPicker from '../../components/import/DocumentImportPicker.vue';
 import PaperMotif from '@/components/share/PaperMotif.vue';
+import BindingEditor from '@/components/lorebook/BindingEditor.vue';
 import StyleStart from './StyleStart.vue';
 import { ChevronRight, Download, Plus, RefreshCw, Upload } from '@lucide/vue';
 import GlobalLoading from '../../components/share/GlobalLoading.vue';
@@ -270,6 +275,8 @@ const profileMarkdown = computed(() => {
   min-height: 34px;
 }
 
+.runtime { flex:none; min-width:0; }
+.runtime summary { cursor:pointer; padding:12px 0; color:var(--spark-text-muted); }
 .style-list-mobile {
   flex: 1;
   min-height: 0;

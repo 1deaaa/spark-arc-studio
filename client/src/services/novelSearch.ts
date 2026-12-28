@@ -1,6 +1,7 @@
 import { fetchWithAuth } from './apiClient';
 
 export type NovelHit = {
+  comparison?: 'added'|'shifted'|'repeated'|'same';
   unit_id?: string | null;
   body_digest?: string | null;
   path: string;
@@ -37,10 +38,11 @@ export async function resolveNovelHit(project: string, hit: NovelHit): Promise<N
 
 export type NovelPage = { items: NovelHit[]; skipped: string[]; scanned: number; next_cursor: string | null };
 
-export async function searchNovel(project: string, query: string, cursor: string, signal: AbortSignal): Promise<NovelPage> {
+export async function searchNovel(project: string, query: string, cursor: string, signal: AbortSignal,
+                                  before?: string): Promise<NovelPage> {
   const res = await fetchWithAuth('/api/story-search/' + encodeURIComponent(project), {
     method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, scope: 'novel', cursor }),
+    body: JSON.stringify({ query, scope: 'novel', cursor, before }),
   });
   if (!res.ok) throw new Error(String(res.status));
   return res.json();
@@ -79,6 +81,20 @@ export function novelSelection(editor: HTMLElement, body: string): NovelSelectio
   const start = flatText(prefix.toString()).length;
   return { start, end: start + flatText(range.toString()).length,
     affinity: range.startOffset === 0 ? 'before' : 'after' };
+}
+
+/** 编辑器选区按不含换行的 UTF-16 单位计数，稿件引用按含换行的 Unicode 码点计数。 */
+export function novelBodyOffset(body: string, left: number, matched = '') {
+  let count = 0;
+  let offset = 0;
+  let index = 0;
+  for (const char of body) {
+    if (count === left && char !== '\n') break;
+    if (char !== '\n') count += char.length;
+    index += char.length;
+    offset++;
+  }
+  return count === left && body.startsWith(matched, index) ? offset : -1;
 }
 
 export function restoreNovelSelection(editor: HTMLElement, body: string, selection: NovelSelection) {
@@ -130,7 +146,17 @@ export function focusNovelRange(editor: HTMLElement, frame: HTMLElement, range: 
 
 export type NoteKind = 'character' | 'clue' | 'comment';
 export const storyAspects = ['event', 'alias', 'pov', 'place', 'object', 'promise', 'payoff', 'goal', 'mistake', 'lie', 'reveal'] as const;
+export type StoryClock = { day: number; clock: string };
+export type StoryJourney = {
+  place: string;
+  at: StoryClock | null;
+  until: StoryClock | null;
+  from_note: string | null;
+  minutes: number;
+  reported: boolean;
+};
 export type StoryMoment = {
+  journey?: StoryJourney | null;
   order: number | null;
   strand: string;
   subject: string;
@@ -164,4 +190,14 @@ export async function writeNote(project: string, note: NovelNote, bind: boolean,
   });
   if (!res.ok) throw new Error(String(res.status));
   return res.json();
+}
+
+export type NoteLocation = {id:string; status:'verified'|'intact'|'review'; current:NovelHit|null};
+export async function locateNotes(project:string, notes:NovelNote[], signal:AbortSignal):Promise<NoteLocation[]> {
+  const response = await fetchWithAuth(notesUrl(project)+'/locate',{
+    method:'POST',signal,headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({notes:notes.map(({id,version})=>({id,version}))}),
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
 }

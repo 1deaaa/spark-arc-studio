@@ -1,0 +1,101 @@
+import {describe, expect, it, vi} from 'vitest';
+import {flushPromises, mount} from '@vue/test-utils';
+import {createI18n} from 'vue-i18n';
+import zhCN from '@/i18n/locales/zh-CN';
+import {parseWorldviewMarkdown} from '@/utils/worldviewMarkdown';
+import {fieldSuggestions,selectWorldFields,applySeriesWorld, exportSeriesWorld, parseSeriesWorld, worldDependencies} from '@/services/seriesWorld';
+import SeriesWorldDialog from '../SeriesWorldDialog.vue';
+import {useWorldDocument} from '../useWorldDocument';
+import {fetchWithAuth} from '@/services/apiClient';
+
+vi.mock('@/services/apiClient',()=>({getUserId:()=> 'author', fetchWithAuth:vi.fn()}));
+const entries=[{title:'渡口',body:'桥已断。'},{title:'来信',body:'- 来处 ↗：渡口'}];
+const raw=exportSeriesWorld('江上','冬',entries);
+
+describe('系列设定',()=>{
+  it('带出选中的模块并提示缺少的引用，拒绝重复、越界标题和多余内容',()=>{
+    const {sections}=parseWorldviewMarkdown('# 私稿\n## 未公开\n隐情\n## 来信\n- 来处 ↗：渡口');
+    const text=exportSeriesWorld('江上','秋',sections.slice(1));
+    expect(text).not.toContain('隐情');
+    expect(worldDependencies(parseSeriesWorld(text).entries,['来信'])).toEqual(['渡口']);
+    expect(()=>exportSeriesWorld('江上','秋',[...entries,...entries])).toThrow();
+    expect(()=>exportSeriesWorld('江上','秋',[{title:'来信',body:'\n## 越界\nx'}])).toThrow();
+    expect(()=>parseSeriesWorld(JSON.stringify({...JSON.parse(raw),script:'stop'}))).toThrow();
+  });
+
+  it('只采纳选中的字段，重复字段不猜配对，保留本书段落',()=>{
+    const local={title:'南桥',body:'这里是正史。\n- 始建：春分\n- 别名：旧桥\n- 别名：北桥'};
+    const proposed={title:'南桥',body:'猜测。\n- 始建：立春\n- 别名：假名\n- 建材：石'};
+    const fields=fieldSuggestions(local,proposed);
+    expect(fields.map(f=>f.label)).toEqual(['始建','建材']);
+    expect(selectWorldFields(local,[fields[1]]).body).toBe(local.body+'\n- 建材： 石');
+  });
+
+  it('手动更新只改选中条目，前言与本地分支保留',()=>{
+    const before='前言\r\n## 渡口\r\n旧桥\r\n## 支线\r\n  暮色。';
+    const next=applySeriesWorld(before,entries);
+    expect(next).toBe('前言\r\n## 渡口\r\n桥已断。\r\n\r\n## 支线\r\n  暮色。\r\n\r\n## 来信\r\n- 来处 ↗：渡口');
+    expect(applySeriesWorld(next,entries)).toBe(next);
+    expect(()=>applySeriesWorld(before+'\n## 渡口\n分支',entries)).toThrow();
+  });
+
+  it('对照时默认保留本书设定，确认前不改原稿',async()=>{
+    const source='## 渡口\n桥还在。';
+    const view=mount(SeriesWorldDialog,{props:{source,sections:parseWorldviewMarkdown(source).sections,active:0,busy:false},
+      global:{plugins:[createI18n({legacy:false,locale:'zh-CN',messages:{'zh-CN':zhCN}})]}});
+    const dialog=view.get('dialog').element as HTMLDialogElement;
+    dialog.showModal=()=>{dialog.open=true;};
+    dialog.close=()=>{dialog.open=false;};
+    await view.get('button').trigger('click');
+    const picker=view.get('input[type=file]');
+    Object.defineProperty(picker.element,'files',{value:[{size:raw.length,text:async()=>raw}]});
+    await picker.trigger('change');
+    await flushPromises();
+    expect(view.text()).toContain('桥还在。');
+    expect(view.text()).toContain('桥已断。');
+    expect(view.emitted('apply')).toBeUndefined();
+    await view.get('footer button').trigger('click');
+    expect(view.emitted('apply')).toEqual([[source+'\n\n## 来信\n- 来处 ↗：渡口']]);
+    view.unmount();
+  });
+});
+
+it('离开项目时提交编辑时的快照，迟到的读取和旧流不写入新书',async()=>{
+  let project='冬';
+  const doc=useWorldDocument(()=>project,vi.fn());
+  let finish!:(value:Response)=>void;
+  const pending=new Promise<Response>(resolve=>{finish=resolve;});
+  const fetch=vi.mocked(fetchWithAuth);
+  fetch.mockReturnValueOnce(pending).mockResolvedValueOnce(Response.json({})).mockResolvedValueOnce(Response.json({content:'新书'}));
+  const load=doc.loadWorldview();
+  await flushPromises();
+  doc.startStream();
+  doc.worldview.value='雪地';
+  doc.onWorldviewInput();
+  project='夏';
+  doc.leave();
+  await doc.loadWorldview();
+  doc.appendStream('旧流');
+  finish(Response.json({content:'旧版'}));
+  await load;
+  expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toMatchObject({projectName:'冬',content:'雪地'});
+  expect(doc.worldview.value).toBe('新书');
+  expect(doc.worldviewSaveStatus.value).toBe('saved');
+});
+
+it('保存失败后保留草稿，重新编辑后才再次提交',async()=>{
+  const doc=useWorldDocument(()=> '书',vi.fn());
+  const fetch=vi.mocked(fetchWithAuth);
+  fetch.mockResolvedValueOnce(new Response(null,{status:500}));
+  doc.worldview.value='本地修改';
+  doc.onWorldviewInput();
+  await doc.loadWorldview();
+  expect(doc.worldviewSaveStatus.value).toBe('error');
+  expect(doc.worldview.value).toBe('本地修改');
+  fetch.mockResolvedValueOnce(Response.json({})).mockResolvedValueOnce(Response.json({content:'再编辑'}));
+  doc.worldview.value='再编辑';
+  doc.onWorldviewInput();
+  await doc.loadWorldview();
+  expect(doc.worldviewSaveStatus.value).toBe('saved');
+  expect(doc.worldview.value).toBe('再编辑');
+});

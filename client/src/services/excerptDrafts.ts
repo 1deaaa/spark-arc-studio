@@ -1,17 +1,26 @@
 import { fetchWithAuth } from './apiClient';
-import type { NovelHit } from './novelSearch';
+import type { DialogueCue, RecordingRequest, VoiceGuide } from './recordingSheet';
+import { novelBodyOffset, type NovelHit } from './novelSearch';
 import type { ExcerptBranch, ExcerptShot } from './excerptScene';
 
 export interface ExcerptScript {
+  intent?: string;
   shots?: ExcerptShot[];
   locked_lines?: number[];
+  locked_frames?: number[];
   speaker: string;
   text: string;
   fork: boolean;
   branches: ExcerptBranch[];
 }
 
+export type StageReference=Pick<ExcerptScript,'speaker'|'text'|'fork'|'branches'|'shots'> & {
+  version:number; cues?:DialogueCue[];
+};
+
 export interface SavedExcerpt extends ExcerptScript {
+  reference?:StageReference;
+  cues?: DialogueCue[];
   id: string;
   version: number;
   hit: NovelHit;
@@ -32,13 +41,23 @@ export async function listExcerpts(project: string, signal: AbortSignal): Promis
   return (await response.json()).items;
 }
 
+export async function findVoices(project:string,query:{language:string;speaker:string;term:string;offset:number},
+  signal:AbortSignal):Promise<VoiceGuide> {
+  const response=await fetchWithAuth(endpoint(project)+'/recording-guide',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(query),signal,
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}
+
 export async function putExcerpt(project: string, id: string, version: number, script: ExcerptScript,
   anchor?: Anchor, detach = false): Promise<SavedExcerpt> {
   return writeExcerpt(project, id, { ...script, version, anchor, ...(detach && { detach_lines: true }) });
 }
 
 export type LinePair = { source: number; target: number };
-export type Review = { action: 'review'; anchor: Anchor; text: string; detach_lines?: boolean }
+export type Review = RecordingRequest | {action:'reference';operation:'pin'|'clear'} | { action: 'review'; anchor: Anchor; text: string; detach_lines?: boolean }
+  | { action:'rewrite'; target:number; text:string }
   | { action: 'lines'; anchor: Anchor; pairs: LinePair[] } | { action: 'undo' };
 
 export async function reviewExcerpt(project: string, item: SavedExcerpt, review: Review) {
@@ -65,13 +84,7 @@ export function excerptOffset(editor: HTMLElement, body: string, range: Range, m
   const raw = flat(range.toString());
   const left = flat(prefix.toString()).length + raw.length - raw.trimStart().length;
   if (flat(body) !== flat(editor.textContent || '') || flat(matched) !== raw.trim()) return -1;
-  let index = 0;
-  let count = 0;
-  while (index < body.length && (count < left || body[index] === '\n')) {
-    if (body[index] !== '\n') count++;
-    index++;
-  }
-  return body.startsWith(matched, index) ? Array.from(body.slice(0, index)).length : -1;
+  return novelBodyOffset(body, left, matched);
 }
 
 export interface SourceCheck {

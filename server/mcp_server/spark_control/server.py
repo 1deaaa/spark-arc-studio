@@ -22,12 +22,15 @@ from typing import Literal
 from fastmcp import FastMCP
 
 from commands.catalog import (
+    OUTLINE_PLAN,
     DISCOVER, INSPECT, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, PROPOSE, LINKS, OBJECTS, PASSAGE, REFERENCES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
 )
 from story.changes import ChangeConflict
 from story.manuscript import RecutPlan
 from story.arc_recut import ArcCutPlan
 from story.arc_replay import Recording
+from story.context_pack import ContextQuery
+from commands.catalog import CONTEXT
 from commands.service import execute as execute_command
 from commands.guides import Topic, read_guide
 from commands.reading import list_projects as _list_user_projects
@@ -54,7 +57,7 @@ mcp = FastMCP(
     instructions="""用于远程操控 SparkArc 创作项目。
 
 【核心工具】
-- read_creation_guide: 按需读取公开的小说、互动、Unity 和接入指南
+- read_creation_guide: 按需读取公开的创作流程、专家方法、小说、互动、游戏与接入指南
 - submit_director_task: 提交非阻塞导演工单，立即返回 task_id
 - get_task_status / read_task_events / read_task_result: 查询导演工单进度、事件和最终结果
 - cancel_task: 取消正在运行的导演工单
@@ -64,6 +67,7 @@ mcp = FastMCP(
 - inspect_change_base / propose_change / get_change_status: 仅在作者临时授权 MCP 后读取基线、提交待审提案和核对结果。不能审批
 - list_manuscripts: 查看项目中小说和剧本稿件的相对路径
 - check_publication: 发布前核对已保存剧本和跨稿跳转
+- plan_outline_files: 只读核对小说或剧本底稿的文件名、同名正文和稿件版本
 - replay_manuscript: 复现工作台导出的路线记录
 - search_manuscripts: 检索可见正文，使用 next_cursor 继续
 - inspect_manuscript: 检查指定稿件的场景、分支、动作和背景引用
@@ -122,10 +126,22 @@ def preview_chapter_recut(project_name: str, plan: RecutPlan) -> str:
     return _work_query(RECUT, project_name, input=plan)
 
 
+@mcp.tool(name=CONTEXT.mcp_name)
+def read_story_context(project_name: str, input: ContextQuery) -> str:
+    """按需批量核对项目资料。cast 查姓名与 ID，characters 按 ID 取档案，question 查故事记忆，assets 查 Web 素材。"""
+    return _work_query(CONTEXT, project_name, input=input)
+
+
 @mcp.tool(name=MANUSCRIPTS.mcp_name)
 def list_manuscripts(project_name: str, offset: int = 0, limit: int = 50, unit_id: str | None = None) -> str:
     """分页读取作品内小说和剧本清单。可用 unit_id 找回改名、重排后的稿件。"""
     return _work_query(MANUSCRIPTS, project_name, offset=offset, limit=limit, unit_id=unit_id)
+
+
+@mcp.tool(name=OUTLINE_PLAN.mcp_name)
+def plan_outline_files(project_name: str, format: Literal["novel", "arc"], offset: int = 0, limit: int = 50) -> str:
+    """按大纲顺序预览将生成的文件，已有同名正文标注版本。只读，不返回正文。"""
+    return _work_query(OUTLINE_PLAN, project_name, format=format, offset=offset, limit=limit)
 
 
 @mcp.tool(name=PREFLIGHT.mcp_name)
@@ -162,9 +178,10 @@ def list_scene_references(project_name: str, scene: str, cursor: str = "0:0", li
 
 
 @mcp.tool(name=SEARCH.mcp_name)
-def search_manuscripts(project_name: str, query: str, scope: str = "all", cursor: str = "0:0", limit: int = 20) -> str:
-    """检索可见正文与上下文，scope 可选 novel、arc、all。跨页使用 next_cursor，核对 skipped。"""
-    return _work_query(SEARCH, project_name, query=query, scope=scope, cursor=cursor, limit=limit)
+def search_manuscripts(project_name: str, query: str, scope: str = "all", cursor: str = "0:0",
+                       limit: int = 20, before: str | None = None) -> str:
+    """检索可见正文，跨页核对 skipped。novel 可传 before 为 unit_id:revision:正文码点位置，仅查此前。"""
+    return _work_query(SEARCH, project_name, query=query, scope=scope, cursor=cursor, limit=limit, before=before)
 
 
 @mcp.tool(name=SUMMARY.mcp_name)

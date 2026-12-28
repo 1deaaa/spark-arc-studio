@@ -1,0 +1,27 @@
+{
+  "format": "sparkarc.idea.v1",
+  "scene": "The Seventh Rib",
+  "seed": "Two people claim the same lost umbrella. Both say it belongs to their sister.",
+  "novel": "Someone carved a star into the seventh rib. Both claimants drew it perfectly, right down to the crooked point.\nI opened the umbrella. Behind the counter, Mrs Zhao quietly stepped closer.",
+  "speaker": "Mrs Zhao",
+  "dialogue": "Never ask what color it was.\nAsk whose left shoulder got wet in the rain.",
+  "intent": "Check the testimony against a torn receipt, or let the lie stand.",
+  "fork": true,
+  "branches": [
+    {
+      "label": "Produce half a receipt",
+      "outcome": "The torn edges almost touch.",
+      "consequence": {
+        "cost": "Half a receipt",
+        "reward": "Old address",
+        "text": "The other half bears the address of this lost property office. I sent it.",
+        "event": "",
+        "owned": true
+      }
+    },
+    {
+      "label": "Lend it to them both",
+      "outcome": "They leave together. The one on the left keeps tilting the umbrella to the right."
+    }
+  ]
+}

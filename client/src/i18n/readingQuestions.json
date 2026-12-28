@@ -1,0 +1,47 @@
+{
+  "format": "sparkarc.reading-card.v1",
+  "questions": {
+    "knowledge": {
+      "zh-CN": "人物在这一刻凭什么知道这件事？请找出最早的依据。",
+      "en-US": "How does the character know this now? Find the earliest evidence.",
+      "ja-JP": "この時点で人物はなぜそれを知っている？ 最初の根拠を探してください。",
+      "ko-KR": "인물은 이 시점에 그 사실을 어떻게 알까요? 가장 이른 근거를 찾아 주세요."
+    },
+    "voice": {
+      "zh-CN": "遮住说话人的名字，哪两句最容易认错人？",
+      "en-US": "With the names covered, which two lines could be mistaken for another speaker’s?",
+      "ja-JP": "話者名を隠すと、誰の台詞か取り違えそうな二行は？",
+      "ko-KR": "이름을 가리면 화자를 혼동하기 쉬운 두 대사는 무엇인가요?"
+    },
+    "turn": {
+      "zh-CN": "谁改变了主意？上一个动作足以让人相信这次转变吗？",
+      "en-US": "Who changes their mind? Does the preceding action make that change convincing?",
+      "ja-JP": "誰が心変わりした？ 直前の行動からその変化に納得できる？",
+      "ko-KR": "누가 마음을 바꿨나요? 직전의 행동이 그 변화를 납득시키나요?"
+    },
+    "secret": {
+      "zh-CN": "真相揭晓前，哪一句说得太早？删去它，读者还剩什么线索？",
+      "en-US": "Which line gives away the reveal? What clues would remain without it?",
+      "ja-JP": "真相を先に明かしてしまう一文は？ それを消しても手掛かりは残る？",
+      "ko-KR": "반전을 너무 일찍 드러낸 문장은 무엇인가요? 지우면 어떤 단서가 남나요?"
+    },
+    "breath": {
+      "zh-CN": "哪一处停顿值得留白，哪一段解释打断了情绪？",
+      "en-US": "Where would silence help, and which explanation interrupts the emotion?",
+      "ja-JP": "余白を残したい間はどこ？ 感情を遮っている説明は？",
+      "ko-KR": "어디에서 여백이 필요하고 어떤 설명이 감정의 흐름을 끊나요?"
+    },
+    "cost": {
+      "zh-CN": "玩家为选择付出了什么？后文哪一处让这份代价看得见？",
+      "en-US": "What did the choice cost the player? Where does that cost become visible later?",
+      "ja-JP": "選択の代償は何？ それが後で見えてくる箇所は？",
+      "ko-KR": "플레이어는 선택에 어떤 대가를 치렀나요? 나중에 그 대가가 드러나는 곳은 어디인가요?"
+    }
+  },
+  "evidence": {
+    "zh-CN": "请逐项引用原句，分清文本证据与猜测。没有读到的部分请明确说明。",
+    "en-US": "Quote evidence for each point, distinguish guesses from the text, and name any gaps in coverage.",
+    "ja-JP": "問いごとに原文を引用し、根拠と推測を分け、読めていない範囲も明示してください。",
+    "ko-KR": "항목마다 원문을 인용하고 추측과 근거를 구분해 주세요. 읽지 못한 범위도 밝혀 주세요."
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "source": "# 夜渡\n[茶婆]\n河对岸是谁？\n<choice>\n  <opt text=\"等灯亮\">\n    [青]\n    等她把灯点起来。\n    @next 河口\n  </opt>\n</choice>\n\n# 河口\n@meta trigger_event:点灯\n[旁白]\n水面浮起一片火光。",
+  "revision": "7f1cafcd29e407648bae80703bf3c7082b86417240761f73059b5e29de07c092",
+  "mark": {
+    "format": "sparkarc.trial.bookmark.v1",
+    "source": "55874ad57ccc36b889dafc667dc1ddbcfa09b8c04e643d47c65500bed92a0ee7",
+    "position": 2,
+    "path": {
+      "initial": {},
+      "choices": [
+        0
+      ],
+      "events": []
+    },
+    "checkpoint": "a3c85bc3065661859809ed42e503403883512ddec3fa957e016dda36e1d54629"
+  }
+}

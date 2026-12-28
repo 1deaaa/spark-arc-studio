@@ -22,7 +22,7 @@
     </div>
 
     <div class="progress-board-content">
-      <div v-if="selectedEntry" class="progress-board-agent">
+      <div v-if="entries.length === 1 && selectedEntry" class="progress-board-agent">
         <AgentAvatar :agent-id="selectedEntry.agentId" :size="22" />
         <span>{{ selectedEntry.agentName }}</span>
       </div>
@@ -79,7 +79,7 @@ const selectedEntry = computed(() => (
 
 <style scoped>
 .progress-board-panel {
-  width: min(360px, calc(100vw - 24px));
+  width: 100%;
   max-width: 100%;
   min-width: 0;
   max-height: min(440px, calc(100dvh - var(--sat, 0px) - 32px));

@@ -3,17 +3,18 @@ import argparse
 import hashlib
 import json
 import re
+import sys
 import zipfile
 from io import BytesIO
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = {
-    "commands": "__init__ __main__ catalog guides bench bench_cases offline",
+    "commands": "__init__ __main__ catalog guides bench bench_cases offline game_delivery game_sync skill_install",
     "core": "json_state manuscript_identity manuscript_lock project_private prompt_text text_patch text_revision text_source utils",
     "llm": "external_session",
     "story": ("__init__ adaptation arc_compatibility arc_objects arc_parser arc_recut arc_references arc_replay change_contract conception file_naming game_check "
-              "game_package manuscript novel_archive novel_restore passage presentation_audit presentation_manifest reading_order route_assertions route_check route_exploration route_walker route_knowledge route_sandbox sample work_inventory "
+              "context_pack game_bindings game_package game_review game_runtime trial_bookmark idea_contract dialogue_cues recording_guide manuscript novel_archive novel_parser novel_restore passage presentation_audit presentation_manifest reading_order route_assertions route_check route_exploration route_walker route_knowledge route_sandbox sample work_inventory "
               "work_search workspace_check"),
 }
 DEPENDENCIES = ("charset-normalizer", "filelock", "httpx", "pydantic")
@@ -45,15 +46,60 @@ def _members() -> dict[str, bytes]:
     for name in ("core", "llm"):
         result[f"server/{name}/__init__.py"] = b""
     paths = {"LICENSE": "LICENSE", "README.md": "docs/project/cli-portable.zh-CN.md"}
+    paths["scripts/verify_game.py"] = "scripts/verify_game.py"
+    result["client/package.json"] = b'{"type":"module"}'
+    for leaf in ("scripts/compile-idea.mjs", "src/services/ideaFile.ts", "src/services/ideaSequence.ts",
+                 "src/services/yarnBridge.ts", "src/services/excerptScene.ts",
+                 "src/services/questRules.ts", "src/services/dialogueCues.ts", "src/services/arcParser.ts"):
+        paths[f"client/{leaf}"] = f"client/{leaf}"
+    questions = "client/src/i18n/readingQuestions.json"
+    paths[questions] = questions
+    for locale in ("zh-CN", "en-US", "ja-JP", "ko-KR"):
+        sequence = f"client/src/examples/linked-scenes/{locale}.sequence.json"
+        paths[sequence] = sequence
+    starts = "client/src/examples/story-starts"
+    catalog = f"{starts}/catalog.json"
+    paths[catalog] = catalog
+    sample_hashes = {}
+    if (ROOT / catalog).resolve() != ROOT / catalog:
+        raise ValueError("请核对开场样例目录")
+    for entry in json.loads((ROOT / catalog).read_text(encoding="utf8"))["entries"]:
+        if not re.fullmatch(r"[a-z]{2}-[A-Z]{2}/[a-z0-9-]+\.idea\.json", entry["path"]):
+            raise ValueError("无效的开场样例路径")
+        path = f"{starts}/{entry['path']}"
+        if path in sample_hashes:
+            raise ValueError(f"开场样例重复 {path}")
+        sample_hashes[path] = entry["sha256"]
+        paths[path] = path
     actions = "presenter/Portable/actions.json"
     paths[actions] = actions
+    for name in ("bundle.json", "ferry/SparkArc.idea.json", "ferry/last-light.yarn"):
+        example_path = f"presenter/Portable/examples/{name}"
+        paths[example_path] = example_path
+    for example in ("ferry", "clocktown"):
+        extras = ("GuildHost.cs", "guild_host.gd", "example-host.json") if example == "clocktown" else ("context.json", "novel.md", "review.json")
+        for name in ("story.arc", "routes.json", "actions.json", *extras):
+            path = f"presenter/Portable/examples/{example}/{name}"
+            paths[path] = path
+    kit = "presenter/Portable/kit.json"
+    paths[kit] = kit
+    for name in json.loads((ROOT / kit).read_text(encoding="utf8")):
+        path = "presenter/Portable/" + name
+        if not (ROOT / path).resolve().is_relative_to(ROOT / "presenter/Portable"):
+            raise ValueError("样例资源路径越界")
+        paths[path] = path
     for package, names in MODULES.items():
         for name in names.split():
             path = f"server/{package}/{name}.py"
             paths[path] = path
-    for leaf in ("SKILL.md", "references/novel.md", "references/interactive.md", "references/unity.md",
-                 "references/access.md"):
-        path = "server/skills/sparkarc/" + leaf
+    # 隔离模式下也只从本仓库加载静态指南清单，避免把未公开草稿一起打包。
+    sys.path.insert(0, str(ROOT / "server"))
+    try:
+        from commands.guides import published_guides
+    finally:
+        sys.path.pop(0)
+    for guide in published_guides():
+        path = guide.relative_to(ROOT).as_posix()
         paths[path] = path
     for leaf in ("adaptation.json", "manifest.json", "routes.json", "story.arc", "novel.md", "fog.svg"):
         path = "client/src/examples/fog-harbor/" + leaf
@@ -63,6 +109,8 @@ def _members() -> dict[str, bytes]:
         if path.resolve() != path or not path.is_file():
             raise ValueError(f"请核对终端构建输入 {source}")
         result[name] = path.read_text(encoding="utf8").encode()
+        if source in sample_hashes and hashlib.sha256(result[name]).hexdigest() != sample_hashes[source]:
+            raise ValueError(f"请核对开场样例版本 {source}")
     return result
 
 

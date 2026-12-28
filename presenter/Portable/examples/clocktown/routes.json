@@ -1,0 +1,57 @@
+[
+  {
+    "id":"guild-paid", "initial":[{"key":"letter","value":1}],
+    "choices":["去公会交信","收下银币"], "ending":"银币还是热的",
+    "actions":[{"name":"notice","args":["已交信"]}], "marks":["letter_paid"],
+    "counters":[{"key":"letter","value":0},{"key":"coin","value":5}]
+  },
+  {
+    "id":"guild-repeat", "initial":[{"key":"letter","value":2}],
+    "choices":["去公会交信","再敲一次柜台"], "ending":"盖过印",
+    "stop":"played", "stop_scene":"失物公会",
+    "actions":[{"name":"notice","args":["已交信"]}], "marks":["letter_paid"],
+    "counters":[{"key":"letter","value":1},{"key":"coin","value":5}]
+  },
+  {
+    "id":"guild-no-data", "choices":["去公会交信"], "stop":"missing", "stop_scene":"失物公会",
+    "actions":[], "marks":[]
+  },
+  {
+    "id":"lock-closed", "choices":["打开钟楼暗门"], "stop":"event", "stop_scene":"黄铜锁",
+    "actions":[], "marks":[]
+  },
+  {
+    "id":"lock-open", "choices":["打开钟楼暗门"], "events":["拨对三枚齿轮"], "ending":"清晨",
+    "actions":[{"name":"light","args":["main"]}], "marks":[], "counters":[{"key":"door","value":1}]
+  },
+  {
+    "id":"bridge", "choices":["赶去守桥"], "events":["击退守桥敌军"], "ending":"六个孩子",
+    "actions":[{"name":"notice","args":["桥头已清空"]}], "marks":["bridge_safe"],
+    "counters":[{"key":"evacuated","value":6}]
+  },
+  {
+    "id":"bakery-sold-out", "initial":[{"key":"bread","value":1}],
+    "choices":["开门营业","再接一位客人"], "stop":"blocked", "stop_scene":"面包房",
+    "actions":[], "marks":[], "counters":[{"key":"bread","value":0},{"key":"days","value":1}]
+  },
+  {
+    "id":"bakery-two-days", "initial":[{"key":"bread","value":2}],
+    "choices":["开门营业","再接一位客人","打烊"], "ending":"晨光",
+    "actions":[], "marks":[], "counters":[{"key":"bread","value":0},{"key":"days","value":2}]
+  },
+  {
+    "id":"north-unready", "initial":[{"key":"squads","value":1}],
+    "choices":["派出援军"], "stop":"blocked", "stop_scene":"北门",
+    "actions":[], "marks":[], "counters":[{"key":"squads","value":1}]
+  },
+  {
+    "id":"north", "initial":[{"key":"squads","value":3},{"key":"beacons","value":3}],
+    "choices":["派出援军"], "events":["确认调兵"], "ending":"北门守住了",
+    "actions":[{"name":"light","args":["main"]}], "marks":[],
+    "counters":[{"key":"squads","value":1},{"key":"beacons","value":3},{"key":"north","value":1}]
+  },
+  {
+    "id":"alley", "choices":["走进雾巷"], "events":["遇见卖伞人"], "ending":"雨要从地上往天上落",
+    "actions":[{"name":"notice","args":["获得纸伞"]}], "marks":[], "counters":[{"key":"umbrella","value":1}]
+  }
+]

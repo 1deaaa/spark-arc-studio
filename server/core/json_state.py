@@ -60,6 +60,13 @@ def load_json_file(path: str, default_factory: Callable[[], _T]) -> _T:
 
 def save_json_file_atomic(path: str, payload: Any, *, indent: int = 2) -> None:
     """刷新并原子替换 JSON 文件，避免读取方看到半写入内容。"""
+    with atomic_text_writer(path) as file:
+        json.dump(payload, file, ensure_ascii=False, indent=indent)
+
+
+@contextmanager
+def atomic_text_writer(path: str):
+    """写入同目录临时文件，正文或状态完整写入后再替换目标。"""
     with json_state_lock(path):
         directory = os.path.dirname(path)
         if directory:
@@ -67,7 +74,7 @@ def save_json_file_atomic(path: str, payload: Any, *, indent: int = 2) -> None:
         temporary_path = f"{path}.{uuid.uuid4().hex}.tmp"
         try:
             with open(temporary_path, "w", encoding="utf-8") as file:
-                json.dump(payload, file, ensure_ascii=False, indent=indent)
+                yield file
                 file.flush()
                 os.fsync(file.fileno())
             os.replace(temporary_path, path)

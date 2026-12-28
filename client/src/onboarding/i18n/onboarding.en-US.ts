@@ -23,7 +23,7 @@ export default {
         aiSetupTitle: 'Connect AI before you start creating',
         aiSetupDesc: 'A platform connects SparkArc to an AI provider, while an API key is your private access pass. Learn the two platform types first so you know what to do when credits or connections fail.',
         workflowTitle: 'Start with the creative workflow',
-        workflowDesc: 'SparkArc turns a complex production into an iterative path. You can revisit any stage or ask the AI Director to coordinate the next step.',
+        workflowDesc: 'Choose a role to set its model and prompt. Expand collaboration to see current signals.',
         activityBarTitle: 'Creative Navigation',
         activityBarDesc: 'Each creative step has its own tool and view. Click icons to switch.',
         worldTitle: 'Inspiration & World',
@@ -99,7 +99,7 @@ export default {
       },
       blueprint: {
         toolbarTitle: 'Choose the blueprint level', toolbarDesc: 'Switch between file and scene views and control how the graph is organized.',
-        canvasTitle: 'Inspect story connections', canvasDesc: 'Arrange nodes and connect ports. Use the graph to find broken paths, dead ends, and branch issues.',
+        canvasTitle: 'Inspect story connections', canvasDesc: 'Open a draft to inspect scene paths. Switch to the canvas to move and connect scenes.',
       },
       style: {
         actionsTitle: 'Create or import a style profile', actionsDesc: 'Analyze samples or import an existing profile. Styles are reusable creative assets.',

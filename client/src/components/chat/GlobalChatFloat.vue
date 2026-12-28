@@ -251,6 +251,7 @@ import ChatMessageList from '@/components/chat/ChatMessageList.vue';
 import ExtraChatWindow from '@/components/chat/ExtraChatWindow.vue';
 import GlobalLoading from '@/components/share/GlobalLoading.vue';
 import { useAgentRegistry } from '@/composables/useAgentRegistry';
+import {useChatDraftReceiver} from '@/composables/useChatDraftReceiver';
 import bus from '@/eventBus';
 import { useChatActions } from '@/composables/useChatActions';
 
@@ -574,7 +575,7 @@ const drag = reactive({
 // 面板尺寸调整
 const DEFAULT_PANEL_WIDTH = 640;
 const DEFAULT_PANEL_HEIGHT = 500;
-const launchSize = computed(() => isMobile.value ? 56 : 64);
+const launchSize = computed(() => isMobile.value ? 62 : 72);
 const MIN_PANEL_WIDTH = 360;
 const MIN_PANEL_HEIGHT = 300;
 const MAX_PANEL_WIDTH = 1200;
@@ -976,6 +977,8 @@ watch(() => chat.expanded, (expanded) => {
 });
 
 let resizeObserver: ResizeObserver | null = null;
+// 只接受当前工作区和当前会话的草稿。已有输入和正在编辑的消息均不覆盖。
+useChatDraftReceiver(chatActions,()=>chatFloatSurface.value.rootVisible && viewStore.currentView!=='chat',open);
 onMounted(() => {
   // 监听 rootEl 大小变化（例如内容增多导致高度增加）
   if (window.ResizeObserver && rootEl.value) {

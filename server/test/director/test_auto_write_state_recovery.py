@@ -51,3 +51,39 @@ def test_startup_repair_is_idempotent(tmp_path) -> None:
 
 def test_route_auto_write_state_is_only_a_compatibility_export() -> None:
     assert legacy_auto_write_state.repair_stale_auto_write_states is repair_stale_auto_write_states
+
+
+def test_check_saved_versions_preserves_gaps_and_reads_only_on_demand(tmp_path, monkeypatch):
+    from agents import auto_write_state as state
+    from core.utils import get_project_stories_path
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    outline = {"nodes": [
+        {"type": "chapter", "title": "冬天", "children": [{"title": str(i)} for i in range(6)]},
+        {"type": "chapter", "title": "下一章", "children": [{"title": "春天"}]},
+    ]}
+    from pathlib import Path
+    root = Path(get_project_stories_path("7", "sample"))
+    root.mkdir(parents=True)
+    first = root / "开头.__spark__chap=001.scene=001.arc"
+    first.write_text("开场", encoding="utf8")
+    (root / "重写.__spark__chap=001.scene=002.arc").write_text("修订", encoding="utf8")
+    (root / "1-4 岸边.arc").write_text("早期稿", encoding="utf8")
+    (root / "甲.__spark__chap=001.scene=005.arc").write_text("甲", encoding="utf8")
+    (root / "乙.__spark__chap=001.scene=005.arc").write_text("乙", encoding="utf8")
+    revision = state.read_text_snapshot(str(first)).revision
+    state.save_auto_write_state("7", "sample", {"status": "interrupted", "savedScenes": [
+        {"chapterIndex": 0, "sceneIndex": i, "revision": revision} for i in range(3)
+    ]})
+    before = set(root.iterdir())
+    verified = state.build_auto_write_state_payload("7", "sample", outline, verify_saved=True)
+    assert [s["recovery"] for s in verified["sceneFiles"]] == [
+        "verified", "changed", "missing", "existing", "ambiguous", "pending", "pending",
+    ]
+    assert [c["exists"] for c in verified["chapterFiles"]] == [True, False]
+    def unexpected_read(path):
+        raise AssertionError("普通轮询不应读正文")
+    monkeypatch.setattr(state, "read_text_snapshot", unexpected_read)
+    poll = state.build_auto_write_state_payload("7", "sample", outline)
+    assert not any("recovery" in scene for scene in poll["sceneFiles"])
+    assert set(root.iterdir()) == before

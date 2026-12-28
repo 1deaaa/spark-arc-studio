@@ -1,5 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import RouteBag from '../RouteBag.vue';
+import {adjustCount} from '@/services/routeKnowledge';
 import RouteSandbox from '../RouteSandbox.vue';
 
 const request = vi.hoisted(() => vi.fn());
@@ -20,7 +22,7 @@ it('按当前访问试算并定位缺失输入，重填后丢弃旧响应', asyn
   const view = mount(RouteSandbox, { props });
   const [variables, events] = view.findAll('textarea');
   await variables.setValue('bad');
-  await view.get('button').trigger('click');
+  await view.findAll('button').find(btn=>btn.text()==='sandbox.run')!.trigger('click');
   expect(request).not.toHaveBeenCalled();
   await variables.setValue('{"score":1}');
   await events.setValue('bell\nrain');
@@ -31,18 +33,18 @@ it('按当前访问试算并定位缺失输入，重填后丢弃旧响应', asyn
     }),
   };
   request.mockResolvedValueOnce(response);
-  await view.get('button').trigger('click');
+  await view.findAll('button').find(btn=>btn.text()==='sandbox.run')!.trigger('click');
   await flushPromises();
   expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({
     revision: 'v1', format: 'sparkarc.route.v1', steps: [null, null],
     sandbox: { variables: { score: 1 }, events: ['bell', 'rain'] },
   });
   expect(view.text()).toContain('stone');
-  await view.findAll('button')[1].trigger('click');
+  await view.findAll('button').find(btn=>btn.text()==='sandbox.seek')!.trigger('click');
   expect(view.emitted('seek')).toEqual([[0]]);
   let finish!: (value: typeof response) => void;
   request.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
-  await view.get('button').trigger('click');
+  await view.findAll('button').find(btn=>btn.text()==='sandbox.run')!.trigger('click');
   await variables.setValue('{}');
   finish(response);
   await flushPromises();
@@ -137,9 +139,9 @@ it('命名路线恢复输入和访问，不覆盖同名路线或自动发送，�
   expect(view.get('table').text()).toContain('sandbox.unset');
   expect(view.get('table').text()).toContain('null');
   expect(view.text()).toContain('intro');
-  await view.get('input').setValue('潮声');
+  await view.get('input[placeholder="sandbox.name"]').setValue('潮声');
   await click('sandbox.save');
-  await view.get('input').setValue('潮声');
+  await view.get('input[placeholder="sandbox.name"]').setValue('潮声');
   await click('sandbox.save');
   expect(view.text()).toContain('sandbox.duplicate');
   view.unmount();
@@ -155,4 +157,24 @@ it('命名路线恢复输入和访问，不覆盖同名路线或自动发送，�
   await click('routeKnowledge.remove');
   expect(view.text()).not.toContain('潮声');
   view.unmount();
+});
+
+
+it('背包按剧本提示数量，保留其他类型的状态，同一事件可重复加入',async()=>{
+  const bag=mount(RouteBag,{props:{
+    scenes:[{scene:'门前',guide:'',intro:'',thought:'',dia:[],conditions:{var:'票',op:'>=',value:2},trigger_event:'敲门'}],
+    played:'',values:'{"现身":true}',events:'敲门',
+  }});
+  const click=(label:string)=>bag.findAll('button').find(button=>button.text()===label)!.trigger('click');
+  await click('× 2');
+  expect(JSON.parse(String(bag.emitted('update:values')![0][0]))).toEqual({现身:true,票:2});
+  await click('敲门');
+  expect(bag.emitted('update:events')).toEqual([['敲门\n敲门']]);
+  expect(adjustCount('{"票":0}', '票', null)).toBe('{}');
+  expect(adjustCount('{}', '票', 0)).toBe('{"票":0}');
+  expect(adjustCount('{"票":"有"}','票',1)).toBeNull();
+  expect(adjustCount('{"票":','票',0)).toBeNull();
+  expect(adjustCount('{}','票',2147483648)).toBeNull();
+  expect(adjustCount('{}','__proto__',1)).toBe('{"__proto__":1}');
+  bag.unmount();
 });

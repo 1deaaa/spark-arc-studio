@@ -402,6 +402,10 @@ export const useChatStore = defineStore('chat', {
         .filter((s) => s.kind === 'extra' && s.projectName === state.activeProjectName)
         .map((s) => s.agentId),
     ]),
+    // 主页和开场委托都走主会话，不抢占其他窗口或仍在后台运行的会话。
+    unavailableReaders(): Set<string> {
+      return new Set([...this.runningAgentIds, ...this.sessionList.map(session => session.agentId)]);
+    },
     /** 所有仍在生成或等待后台任务终态的 Agent，用于聊天入口展示跨会话运行状态。 */
     runningAgentIds: (state: ChatStoreState) => new Set(
       Object.values(state.sessions)

@@ -1,19 +1,27 @@
 """仅限已登录作者向自己的项目导入稿件。"""
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import UUID
 
 from pydantic import BaseModel
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
-from fastapi import APIRouter, Body, Response, Depends, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Body, Response, Depends, Form, Header, HTTPException, Query, UploadFile
 
 from core.auth import get_current_user
+from core.utils import bind_project_instance, project_instance_key
 from story.idea_drafts import IdeaBook, IdeaDraft, IdeaWrite, read_ideas, save_idea
+from story.changes import ChangeConflict
+from story.term_sheet import TermPlan, TermSelection, list_terms, recheck_sheet, save_term, term_batch, term_review
 from story.game_package import GamePackage, PackageError, PackageReceipt, compile_package
+from story.game_runtime import GameTrial, TrialCases, TrialInput, TrialOutcome, trial_cases, trial_game
 from story.workspace_check import WorkspaceCheck, check_workspace
 from story.sample import SamplePreview, SampleRequest, copy_sample, preview_sample
-from story.novel_excerpts import Excerpt, Excerpts, ExcerptRequest, SourceCheck, check_sources, read_excerpts, save_excerpt
-from story.novel_notes import Note, Notebook, NoteConflict, NoteWrite, read_notes, save_note
+from story.recording_guide import GuideQuery, VoiceGuide
+from story.novel_excerpts import excerpt_voice_guide, Excerpt, Excerpts, ExcerptRequest, SourceCheck, check_sources, read_excerpts, save_excerpt
+from story.novel_notes import (
+    Note, Notebook, NoteConflict, NoteLocation, NoteSelection, NoteWrite, locate_notes, read_notes, save_note,
+)
 from story.novel_archive import ArchiveConflict, create_archive
 from story.novel_restore import RestorePreview, restore_archive
 from story.manuscript import MAX_BYTES, Layout, Preview, RecutPlan, import_manuscript
@@ -39,6 +47,25 @@ def preview_game_package(response: Response, source: str = Body(embed=True, min_
     except (PackageError, RecursionError):
         raise HTTPException(422, "无法编译这份剧本，请检查内容和分支层级") from None
     return GamePreview(package=package, receipt=receipt)
+
+
+@router.post("/api/manuscript/game-trial", response_model=GameTrial)
+def preview_game_trial(data: TrialInput, response: Response, user: dict = Depends(get_current_user)):
+    """按本次提交的选择与初值推演，断开后不保留项目、台词或玩家状态。"""
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return trial_game(data)
+    except (ValueError, RecursionError):
+        raise HTTPException(422, "请核对剧本、初值、选择与事件顺序") from None
+
+
+@router.post("/api/manuscript/game-trial/cases", response_model=list[TrialOutcome])
+def preview_trial_cases(data: TrialCases, response: Response, user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return trial_cases(data)
+    except (ValueError, RecursionError):
+        raise HTTPException(422, "请核对剧本和试算条件") from None
 
 
 @router.post("/api/manuscript/{project}/passage", response_model=PassageLocation)
@@ -186,6 +213,18 @@ def notes(project: str, response: Response, user: dict = Depends(get_current_use
         raise HTTPException(500, "读取批注失败") from None
 
 
+@router.post("/api/manuscript/{project}/notes/locate", response_model=list[NoteLocation])
+def locate_book_notes(project: str, selection: NoteSelection, user: dict = Depends(get_current_user)):
+    try:
+        return locate_notes(str(user["user_id"]), project, selection)
+    except NoteConflict:
+        raise HTTPException(409, "批注已变动，请重新核对") from None
+    except (ValueError, LookupError):
+        raise HTTPException(404, "未找到项目") from None
+    except OSError:
+        raise HTTPException(500, "读取批注失败") from None
+
+
 @router.put("/api/manuscript/{project}/notes/{key}", response_model=Note)
 def put_note(project: str, key: UUID, data: NoteWrite, user: dict = Depends(get_current_user)):
     try:
@@ -200,26 +239,122 @@ def put_note(project: str, key: UUID, data: NoteWrite, user: dict = Depends(get_
         raise HTTPException(500, "保存批注失败") from None
 
 
-@router.get("/api/manuscript/{project}/ideas", response_model=IdeaBook)
-def ideas(project: str, response: Response, user: dict = Depends(get_current_user)):
+@contextmanager
+def _work_owner(user: dict, project: str, expected: str | None):
+    """在同一同步调用栈内绑定目录实体，旧客户端仍按请求账号与项目定位。"""
+    owner = str(user["user_id"])
+    try:
+        if expected is None:
+            yield owner
+        else:
+            with bind_project_instance(owner, project, expected):
+                yield owner
+    except LookupError:
+        if expected is not None:
+            raise HTTPException(412, "请重新核对账号与作品") from None
+        raise HTTPException(404, "找不到项目") from None
+
+
+@router.get("/api/manuscript/{project}/scope")
+@router.get("/api/manuscript/{project}/ideas/scope")
+def work_scope(project: str, response: Response, user: dict = Depends(get_current_user)):
     response.headers["Cache-Control"] = "private, no-store"
     try:
-        return read_ideas(str(user["user_id"]), project)
+        return {"scope": project_instance_key(str(user["user_id"]), project)}
     except (ValueError, LookupError):
+        raise HTTPException(404, "找不到项目") from None
+    except OSError:
+        raise HTTPException(500, "无法确认项目") from None
+
+
+@contextmanager
+def _term_owner(user: dict, project: str, expected: str, response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        with _work_owner(user, project, expected) as owner:
+            try:
+                yield owner
+            except LookupError:
+                raise HTTPException(404, "未找到清单或正文") from None
+    except (ChangeConflict, NoteConflict):
+        raise HTTPException(409, "章节或清单已改变，请重新核对") from None
+    except ValueError:
+        raise HTTPException(422, "请核对清单与正文") from None
+    except OSError:
+        raise HTTPException(500, "读取或保存清单失败") from None
+
+
+@router.get("/api/manuscript/{project}/terms")
+def terms(project: str, response: Response, x_sparkarc_work: str = Header(), user: dict = Depends(get_current_user)):
+    with _term_owner(user, project, x_sparkarc_work, response) as owner:
+        return {"items": list_terms(owner, project)}
+
+
+@router.put("/api/manuscript/{project}/terms/{key}")
+def put_term(project: str, key: UUID, plan: TermPlan, response: Response,
+             x_sparkarc_work: str = Header(), user: dict = Depends(get_current_user)):
+    with _term_owner(user, project, x_sparkarc_work, response) as owner:
+        return save_term(owner, project, key, plan).model_dump(exclude={"history"})
+
+
+@router.get("/api/manuscript/{project}/terms/{key}")
+def term(project: str, key: UUID, response: Response, x_sparkarc_work: str = Header(),
+         user: dict = Depends(get_current_user)):
+    with _term_owner(user, project, x_sparkarc_work, response) as owner:
+        return term_review(owner, project, key)
+
+
+@router.get("/api/manuscript/{project}/terms/{key}/recheck")
+def recheck_term(project: str, key: UUID, response: Response,
+                 cursor: str = Query("0:0", pattern=r"^[0-9]{1,9}:[0-9]{1,9}$"),
+                 x_sparkarc_work: str = Header(), user: dict = Depends(get_current_user)):
+    with _term_owner(user, project, x_sparkarc_work, response) as owner:
+        return recheck_sheet(owner, project, key, cursor)
+
+
+@router.post("/api/manuscript/{project}/terms/batch")
+def compare_terms(project: str, selection: TermSelection, response: Response,
+                  x_sparkarc_work: str = Header(), user: dict = Depends(get_current_user)):
+    with _term_owner(user, project, x_sparkarc_work, response) as owner:
+        return term_batch(owner, project, selection)
+
+
+@router.post("/api/manuscript/{project}/terms/batch/submit/{proposal}")
+def send_terms(project: str, proposal: str, selection: TermSelection, response: Response,
+               x_sparkarc_work: str = Header(), user: dict = Depends(get_current_user)):
+    with _term_owner(user, project, x_sparkarc_work, response) as owner:
+        return term_batch(owner, project, selection, proposal)
+
+
+@router.post("/api/manuscript/{project}/terms/{key}/review/{index}")
+def send_term(project: str, key: UUID, index: int, response: Response, x_sparkarc_work: str = Header(),
+              user: dict = Depends(get_current_user)):
+    with _term_owner(user, project, x_sparkarc_work, response) as owner:
+        return term_review(owner, project, key, index)
+
+
+@router.get("/api/manuscript/{project}/ideas", response_model=IdeaBook)
+def ideas(project: str, response: Response, user: dict = Depends(get_current_user),
+          x_sparkarc_work: str | None = Header(None)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        with _work_owner(user, project, x_sparkarc_work) as owner:
+            return read_ideas(owner, project)
+    except ValueError:
         raise HTTPException(404, "找不到项目") from None
     except OSError:
         raise HTTPException(500, "读取试演草稿失败") from None
 
 
 @router.put("/api/manuscript/{project}/ideas/{key}", response_model=IdeaDraft)
-def put_idea(project: str, key: UUID, data: IdeaWrite, response: Response, user: dict = Depends(get_current_user)):
+def put_idea(project: str, key: UUID, data: IdeaWrite, response: Response, user: dict = Depends(get_current_user),
+             x_sparkarc_work: str | None = Header(None)):
     response.headers["Cache-Control"] = "private, no-store"
     try:
-        return save_idea(str(user["user_id"]), project, key, data)
+        with _work_owner(user, project, x_sparkarc_work) as owner:
+            return save_idea(owner, project, key, data)
     except NoteConflict:
         raise HTTPException(409, "试演草稿已更新") from None
-    except LookupError:
-        raise HTTPException(404, "找不到项目") from None
     except ValueError:
         raise HTTPException(422, "请检查试演内容与草稿数量") from None
     except OSError:
@@ -235,6 +370,17 @@ def excerpts(project: str, response: Response, user: dict = Depends(get_current_
         raise HTTPException(404, "未找到项目") from None
     except OSError:
         raise HTTPException(500, "读取选段草稿失败") from None
+
+
+@router.post("/api/manuscript/{project}/excerpts/recording-guide", response_model=VoiceGuide)
+def recording_guide(project: str, query: GuideQuery, response: Response, user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return excerpt_voice_guide(str(user["user_id"]), project, query)
+    except (ValueError, LookupError):
+        raise HTTPException(404, "未找到项目或录制资料异常") from None
+    except OSError:
+        raise HTTPException(500, "读取录制资料失败") from None
 
 
 @router.get("/api/manuscript/{project}/excerpts/{key}/sources", response_model=list[SourceCheck])

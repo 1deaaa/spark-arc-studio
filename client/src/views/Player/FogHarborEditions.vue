@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { renderEditions } from '@/examples/fog-harbor/adaptation';
 import { inspectTrace, traceRoute } from '@/examples/fog-harbor/workshop';
 import routes from '@/examples/fog-harbor/routes.json';
+import GameHandoff from '@/components/dlg-editor/GameHandoff.vue';
 
 const props = defineProps<{ draft: string }>();
 const { t } = useI18n();
@@ -44,12 +45,7 @@ const cues = computed(() => routes.map(route => {
             {{ cue.id }} · {{ cue.ending }} · {{ cue.actions ? cue.actions.join(' → ') || t('fogHarbor.noCue') : t('fogHarbor.error') }}
           </li>
         </ul>
-        <details>
-          <summary>{{ t('fogHarbor.buildGame') }}</summary>
-          <p>{{ t('fogHarbor.gameHelp') }}</p>
-          <pre>python -I . game build --file fog.arc --output story.json --json
-python -I . game check --package story.json --manifest presenter/Portable/actions.json --json</pre>
-        </details>
+        <GameHandoff :arc="editions.script" :novel="editions.novel" :routes="routes" />
       </template>
       <a v-if="link" :download="link.name" :href="link.href">
         {{ t('fogHarbor.download') }} · {{ link.name }}
@@ -63,10 +59,10 @@ python -I . game check --package story.json --manifest presenter/Portable/action
 .editions { margin: 16px 0; line-height: 1.65; overflow-wrap: anywhere; }
 h2 { font-size: 1.1em; margin: 1.4em 0 0; }
 fieldset { border: 1px solid #b8dbdf77; border-radius: 10px; min-width: 0; }
-label, a, summary { cursor: pointer; }
+label, a { cursor: pointer; }
 label { display: inline-flex; padding: 8px 12px 8px 0; gap: 4px; }
 input { accent-color: #f9dc9b; }
-.prose, pre { white-space: pre-wrap; background: #ffffff0c; padding: 14px; border-radius: 8px; }
+.prose { white-space: pre-wrap; background: #ffffff0c; padding: 14px; border-radius: 8px; }
 mark { background: #f9dc9b; color: #11283e; }
 a { display: inline-block; padding: 8px 0; color: #97e1d5; }
 </style>

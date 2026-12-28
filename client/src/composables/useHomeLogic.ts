@@ -9,7 +9,7 @@
  * 5. 取发送文本（beginSendToDirector 纯取文本；实际发送由 ChatDesktopIndex 经 chatStore 统一收口）。
  */
 
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import bus from '@/eventBus';
 import { useProjectStore } from '@/components/stores/projectStore';
@@ -29,12 +29,11 @@ function getLastProjectKey(): string {
   }
 }
 
-export function useHomeLogic() {
+export function useHomeLogic(draft:Ref<string> = ref('')) {
   const { t } = useI18n();
   const projectStore = useProjectStore();
   const chatStore = useChatStore();
 
-  const draft = ref('');
   const sending = ref(false);
   const savingMuse = ref(false);
   const loadingRecents = ref(false);
@@ -57,16 +56,18 @@ export function useHomeLogic() {
   });
 
   // ── 最近项目：上次项目置顶，其余按原序，取前 3 ──
-  const recentProjects = computed<string[]>(() => {
+  const allProjects = computed<string[]>(() => {
     const list = [...(projectStore.projects || [])];
     try {
       const last = localStorage.getItem(getLastProjectKey());
       if (last && list.includes(last)) {
-        return [last, ...list.filter((p) => p !== last)].slice(0, 3);
+        return [last, ...list.filter((p) => p !== last)];
       }
     } catch { /* 忽略存储异常 */ }
-    return list.slice(0, 3);
+    return list;
   });
+
+  const recentProjects = computed(() => allProjects.value.slice(0, 3));
 
   function openProject(name: string) {
     if (!name || name === projectStore.currentProject) return;
@@ -74,16 +75,19 @@ export function useHomeLogic() {
   }
 
   // ── 最近灵感草稿：只取 drafts（未绑定任何项目），取前 3 ──
+  let listRequest = 0;
   async function refreshMuses() {
+    const id = ++listRequest;
+    const owner = getUserId();
     loadingRecents.value = true;
     try {
       const result = await getInspirations({ scope: 'drafts' });
       const items = Array.isArray(result?.inspirations) ? result.inspirations : [];
-      recentMuses.value = items.slice(0, 3);
+      if (id === listRequest && owner === getUserId()) recentMuses.value = items.slice(0, 3);
     } catch {
-      recentMuses.value = [];
+      if (id === listRequest) recentMuses.value = [];
     } finally {
-      loadingRecents.value = false;
+      if (id === listRequest) loadingRecents.value = false;
     }
   }
 
@@ -94,11 +98,16 @@ export function useHomeLogic() {
       bus.emit('toast', { type: 'info', message: t('views.home.museEmptyHint') });
       return false;
     }
+    if (savingMuse.value) return false;
+    const start = draft.value;
+    const owner = getUserId();
     savingMuse.value = true;
     try {
       await createInspiration(text);
-      draft.value = '';
+      if (owner !== getUserId()) return false;
+      if (draft.value === start) draft.value = '';
       await refreshMuses();
+      if (owner !== getUserId()) return false;
       bus.emit('toast', { type: 'success', message: t('views.home.museSavedHint') });
       return true;
     } catch (e: unknown) {
@@ -129,6 +138,7 @@ export function useHomeLogic() {
     greetWord,
     placeholder,
     recentProjects,
+    allProjects,
     recentMuses,
     openProject,
     refreshMuses,

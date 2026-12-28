@@ -63,7 +63,10 @@
         :subtitle="t('views.home.tagline')"
         :is-active="currentStep === 0"
       >
-        <ChatWelcomeScreen compact-sections @send="onWelcomeSend" />
+        <ChatIdeaDesk ref="ideaDesk" v-model:draft="welcomeDraft" @recipient="chooseReader" />
+        <ChatWelcomeScreen compact-sections v-model:draft="welcomeDraft" :recipient="reader"
+          @director="chooseReader('agent_director')"
+          @open-stage="ideaDesk?.open($event)" @send="onWelcomeSend" />
       </FlowCard>
 
       <!-- Step 1: 灵感 -->
@@ -168,7 +171,7 @@
     </ui-drawer>
 
     <!-- 项目导入文件选择 -->
-    <input type="file" ref="importSparkInput" @change="onSparkFileChange" accept=".spark" style="display:none;">
+    <ProjectTransfer ref="transfer" />
 
     <!-- 设置抽屉 (包含 AI配置、风格、引擎等辅助功能) -->
     <ui-drawer v-model:show="settingsDrawerVisible" placement="bottom" height="90%" class="mobile-settings-drawer">
@@ -209,6 +212,7 @@ import { flowViewportReady } from './flowNavigation';
 import FlowCard from './FlowCard.vue';
 import StepIndicator from './StepIndicator.vue';
 import GlobalChatFloat from '../../chat/GlobalChatFloat.vue';
+import ChatIdeaDesk from '../../chat/ChatIdeaDesk.vue';
 import ChatWelcomeScreen from '../../chat/ChatWelcomeScreen.vue';
 
 // 核心工作流视图
@@ -237,11 +241,24 @@ import { mobilePageSceneIds } from '../../../onboarding/engine/stepDefinitions';
 import VersionManager from '../../dlg-editor/VersionManager.vue';
 import bus from '../../../eventBus';
 import { fetchWithAuth } from '../../../services/api';
-import { exportProjectAsSpark, importProjectFromSpark } from '../../../services/projectService';
+import ProjectTransfer from '@/components/share/ProjectTransfer.vue';
 import { closeDeferredBrowserTab, navigateDeferredBrowserTab, openDeferredBrowserTab } from '../../../utils/deferredBrowserTab';
 
 const projectStore = useProjectStore();
 const chat = useChatStore();
+const welcomeDraft=ref('');
+const reader=ref('agent_director');
+function chooseReader(id:string) {
+  reader.value=id;
+  if (chat.currentAgentId!==id) {
+    chat.setAgent(id);
+    void chat.refreshHistory(80);
+  }
+}
+watch(()=>projectStore.currentProject,()=>{
+  reader.value='agent_director';
+});
+const ideaDesk=ref<InstanceType<typeof ChatIdeaDesk>>();
 const viewStore = useViewStore();
 const sceneStore = useSceneStore();
 const fileStore = useFileStore();
@@ -323,7 +340,7 @@ watch(currentStep, (idx) => {
 async function onWelcomeSend(text: string) {
   const cleanText = String(text || '').trim();
   if (!cleanText || chat.sending) return;
-  chat.setAgent('agent_director');
+  chat.setAgent(reader.value);
   try {
     await chat.send(cleanText);
   } catch (e: unknown) {
@@ -394,9 +411,9 @@ async function handleProjectSwitch(key: string) {
   } else if (key === 'delete') {
     handleDeleteProject();
   } else if (key === 'export_project') {
-    exportProjectSpark();
+    transfer.value?.download();
   } else if (key === 'import_project') {
-    importSparkInput.value?.click();
+    transfer.value?.choose();
   } else if (key.startsWith('switch:')) {
     const name = key.slice(7);
     if (name !== projectStore.currentProject) {
@@ -441,57 +458,7 @@ function handleDeleteProject() {
   });
 }
 
-const importSparkInput = ref<HTMLInputElement | null>(null);
-
-function onSparkFileChange(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0];
-  if (!file) return;
-  handleSparkImport(file);
-  (e.target as HTMLInputElement).value = '';
-}
-
-async function exportProjectSpark() {
-  if (!projectStore.currentProject) {
-    bus.emit('toast', { type: 'error', message: t('components.headerToolbar.selectProjectFirst') });
-    return;
-  }
-  try {
-    await exportProjectAsSpark(projectStore.currentProject);
-    bus.emit('toast', { type: 'success', message: t('components.headerToolbar.exportProjectSuccess') });
-  } catch (e: unknown) {
-    const errorMessage = e instanceof Error ? e.message : String(e || 'Unknown error');
-    bus.emit('toast', { type: 'error', message: `${t('components.headerToolbar.exportProjectFailed')}: ${errorMessage}` });
-  }
-}
-
-async function handleSparkImport(file: File) {
-  try {
-    const result = await importProjectFromSpark(file);
-    const newProjectName = result.projectName || '';
-    if (newProjectName) {
-      await projectStore.loadProjects();
-      projectStore.setCurrentProject(newProjectName);
-    }
-    bus.emit('toast', { type: 'success', message: t('components.headerToolbar.importProjectSuccess', { name: newProjectName }) });
-    const importedStyle = result.importedStyle as { styleName?: string } | undefined;
-    if (importedStyle?.styleName) {
-      bus.emit('toast', {
-        type: 'success',
-        message: t('components.headerToolbar.importProjectStyleRestored', { name: importedStyle.styleName }),
-      });
-    }
-    const warnings = Array.isArray(result.warnings) ? result.warnings : [];
-    for (const warning of warnings) {
-      bus.emit('toast', {
-        type: 'warning',
-        message: t('components.headerToolbar.importProjectWarning', { reason: String(warning) }),
-      });
-    }
-  } catch (e: unknown) {
-    const errorMessage = e instanceof Error ? e.message : String(e || 'Unknown error');
-    bus.emit('toast', { type: 'error', message: `${t('components.headerToolbar.importProjectFailed')}: ${errorMessage}` });
-  }
-}
+const transfer = ref<InstanceType<typeof ProjectTransfer> | null>(null);
 
 async function quickPreview() {
   if (!projectStore.currentProject || previewing.value) {

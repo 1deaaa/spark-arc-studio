@@ -209,3 +209,56 @@ it('分支中的显式跳转清空嵌套栈，跳过默认下一幕与父级剩�
   expect(mocks.routerReplace).toHaveBeenCalledWith({ query: { scene: '3', dia: '1' } });
   wrapper.unmount();
 });
+
+it('从选择回到主线后玩家可选附路线，关闭再打开默认仅附当前位置', async () => {
+  localStorage.clear();
+  mocks.routerReplace.mockReset().mockResolvedValue(undefined);
+  const view = await mountPlayer('1', { ...playerData, script_revision: 'feedback',
+    playtest: { snapshot: 'v1', owner: true },
+    stories: [{ scene_name:'码头', dlg:[{opt:[{optn:'交出船票'}]}, {opt:[{optn:'登船'}]}] }],
+  });
+  await view.get('.game-stage').trigger('click');
+  const start = view.get('.playtest dialog').element as HTMLDialogElement;
+  start.showModal = () => { start.open = true; };
+  start.close = () => { start.open = false; };
+  await view.get('.playtest .pin').trigger('click');
+  expect(view.find('.playtest input[type=checkbox]').exists()).toBe(false);
+  await view.get('.record button').trigger('click');
+  await view.get('.choice-btn').trigger('click');
+  await flushPromises();
+  const dialog = view.get('.playtest dialog').element as HTMLDialogElement;
+  dialog.showModal = () => { dialog.open = true; };
+  await view.get('.playtest .pin').trigger('click');
+  const read = () => JSON.parse((view.get('textarea[readonly]').element as HTMLTextAreaElement).value);
+  expect(read().trail).toBeUndefined();
+  await view.get('.playtest input[type=checkbox]').setValue(true);
+  expect(read().trail.steps).toEqual([0]);
+  expect(view.get('.turns').text()).toContain('交出船票');
+  await view.get('.playtest dialog').trigger('close');
+  await view.get('.playtest .pin').trigger('click');
+  expect(read().trail).toBeUndefined();
+  view.unmount();
+});
+
+it('静读偏好在重新打开后保留，键盘可以选路，输入区或组合键不推进剧情', async () => {
+  localStorage.clear();
+  const script = { ...playerData, script_revision:'reading', stories: [
+    { scene_name:'码头', dlg:[{txt:'哪里见？', opt:[{optn:'车站'}, {optn:'渡口',dia:[{txt:'船来了。'}]}]}] },
+  ] };
+  const first = await mountPlayer('1', script);
+  await first.get('.preferences input[type=range]').setValue('4');
+  await first.findAll('.preferences input[type=checkbox]')[1].setValue(true);
+  first.unmount();
+  const next = await mountPlayer('1', script);
+  expect((next.get('.preferences input[type=range]').element as HTMLInputElement).value).toBe('4');
+  const press = async (key: string, ctrlKey = false) => {
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true }));
+    await nextTick();
+  };
+  await press('Enter');
+  await press('2', true);
+  expect(next.get('.text-content').text()).toBe('哪里见？');
+  await press('2');
+  expect(next.get('.text-content').text()).toBe('船来了。');
+  next.unmount();
+});

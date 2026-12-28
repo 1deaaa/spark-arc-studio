@@ -6,11 +6,13 @@ from pydantic import TypeAdapter
 
 from story.route_check import Route, Scenario, check_route
 from .catalog import (
+    GAME_BATCH, GAME_BOOKMARK, GAME_BUNDLE, GAME_HANDOFF, GAME_FEEDBACK, GAME_INIT, GAME_REPORT, GAME_SYNC, IDEA_BUILD, YARN_BUILD, INSTALL,
     ADAPTATION, BENCH, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, GUIDE, GAME_BUILD, GAME_CHECK,
-    CheckRouteInput, ManuscriptInput, GameInput, GameCheckInput,
+    CheckRouteInput, ManuscriptInput, RECORDING_GUIDE, REVIEW_CARD, ReadingCardInput, ReadingQuestions,
 )
 from .guides import read_guide
 from .bench import run_bench
+from .game_delivery import build_game, build_idea, bundle_game, check_game, check_batch, handoff_game, init_game, report_game
 
 
 def run_route(args: CheckRouteInput):
@@ -45,65 +47,65 @@ def run_manuscript(args: ManuscriptInput):
     return plan(raw, path.suffix.lower(), layout)[0]
 
 
-def _read_game_source(path: Path) -> str:
-    from story.game_package import PackageError
-
-    if not path.is_file() or path.suffix.lower() != ".arc":
-        raise PackageError("输入应为 ARC 稿件")
-    with path.open("rb") as handle:
-        raw = handle.read(4_194_305)
-    if len(raw) > 4_194_304:
-        raise PackageError("单个剧情包的输入上限为 4 MiB")
-    return raw.decode("utf-8-sig")
-
-
-def build_game(args: GameInput):
-    from core.text_revision import commit_text, RevisionConflict
-    from story.game_package import compile_package, PackageError
-
-    path, output = Path(args.file), Path(args.output)
-    if output.suffix.lower() != ".json":
-        raise PackageError("输入应为 ARC，输出应为 JSON")
-    if output.exists() or output.is_symlink():
-        raise PackageError("输出已存在，请指定新文件")
-    package, receipt = compile_package(_read_game_source(path))
-    try:
-        commit_text(str(output), package.model_dump_json(indent=2) + "\n", expected="")
-    except RevisionConflict as exc:
-        raise PackageError("输出已存在，请指定新文件") from exc
-    return receipt
-
-
-def check_game(args: GameCheckInput):
-    from story.arc_recut import CutReport
-    from story.game_check import GameRoutes, Manifest, Save, inspect_package
-    from story.game_package import GamePackage, PackageError
-
-    def read(name, model):
-        path = Path(name)
-        if not path.is_file():
-            raise PackageError("未找到交付文件")
-        with path.open("rb") as handle:
-            raw = handle.read(64 * 1024 * 1024 + 1)
-        if len(raw) > 64 * 1024 * 1024:
-            raise PackageError("单个交付文件上限为 64 MiB")
-        try:
-            data = json.loads(raw.decode("utf-8-sig"))
-            item = model.model_validate(data)
-            if model is GamePackage and item.model_dump() != data:
-                raise PackageError("剧情包缺少运行时字段")
-            return item
-        except ValueError as exc:
-            raise PackageError(f"{model.__name__} 文件格式错误或字段缺失") from exc
-
-    return inspect_package(read(args.package, GamePackage), read(args.manifest, Manifest),
-                           read(args.save, Save) if args.save else None,
-                           read(args.routes, GameRoutes) if args.routes else None,
-                           source=_read_game_source(Path(args.source)) if args.source else None,
-                           origins=read(args.origins, CutReport) if args.origins else None)
+def read_questions(args: ReadingCardInput) -> ReadingQuestions:
+    # 只用随包发布的固定问句。审稿笺不能提供路径、模板正文或授权。
+    path = Path(__file__).resolve().parents[2] / "client/src/i18n/readingQuestions.json"
+    catalog = json.loads(path.read_text(encoding="utf8"))
+    chosen = set(args.input.questions)
+    table = catalog["questions"]
+    if (args.input.format != catalog["format"] or len(chosen) != len(args.input.questions)
+            or not chosen.issubset(table)):
+        raise ValueError("请检查审稿笺版本和问题编号")
+    return ReadingQuestions(
+        questions={key: row[args.language] for key, row in table.items() if key in chosen},
+        evidence=catalog["evidence"][args.language],
+    )
 
 
 def execute_local(command, args):
+    if command == GAME_BOOKMARK:
+        from .game_delivery import verify_bookmark
+
+        result = verify_bookmark(args)
+        return result.model_dump(), 0 if result.status == "verified" else 5
+    if command == RECORDING_GUIDE:
+        from story.recording_guide import guide_from_sheets
+
+        sheets = args.input if isinstance(args.input, list) else [args.input]
+        return guide_from_sheets(args, sheets).model_dump(mode="json"), 0
+    if command == REVIEW_CARD:
+        return read_questions(args).model_dump(), 0
+    if command == GAME_FEEDBACK:
+        from .game_delivery import review_feedback
+
+        return review_feedback(args).model_dump(), 0
+    if command == YARN_BUILD:
+        from .game_delivery import build_yarn
+
+        report = build_yarn(args)
+        return report.model_dump(), 5 if not report.delivery or report.delivery.check.issues else 0
+    if command in {IDEA_BUILD, GAME_HANDOFF}:
+        report = build_idea(args) if command == IDEA_BUILD else handoff_game(args)
+        return report.model_dump(), 5 if report.check.issues else 0
+    if command == GAME_SYNC:
+        from .game_sync import sync_game
+
+        report = sync_game(args)
+        return report.model_dump(), 0 if report.status in {"preview", "current", "applied"} else 5
+    if command == INSTALL:
+        from .skill_install import install_skills
+
+        report = install_skills(args.directory, args.host, args.apply)
+        failed = any(file.state in {"conflict", "failed"} for file in report.files)
+        return report.model_dump(), 5 if failed else 0
+    if command == GAME_REPORT:
+        return report_game(args).model_dump(), 0
+    if command in {GAME_BATCH, GAME_BUNDLE}:
+        report = check_batch(args) if command == GAME_BATCH else bundle_game(args)
+        return report.model_dump(), 5 if report.failed else 0
+    if command == GAME_INIT:
+        report = init_game(args)
+        return report.model_dump(), 5 if report.check.issues else 0
     if command == VERIFY_ARCHIVE:
         from story.novel_archive import verify_archive
 

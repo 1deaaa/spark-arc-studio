@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   fetchSynopsis: vi.fn(),
   getOutline: vi.fn(),
   saveOutline: vi.fn(),
+  archiveOutlineCopy:vi.fn(),
   generateOutline: vi.fn(),
   fetchBeatSheet: vi.fn(),
   getStyleProfile: vi.fn(),
@@ -51,6 +52,7 @@ vi.mock('../../services/api', () => ({
   generateOutline: mocks.generateOutline,
   getOutline: mocks.getOutline,
   saveOutline: mocks.saveOutline,
+  archiveOutlineCopy:mocks.archiveOutlineCopy,
 }));
 
 vi.mock('../../services/aiService', () => ({
@@ -83,12 +85,6 @@ vi.mock('@/utils/creativeLocalCache', () => ({
   saveCreativeCache: mocks.saveCreativeCache,
 }));
 
-vi.mock('@/utils/autoSaveScheduler', () => ({
-  createAutoSaveScheduler: () => ({
-    schedule: vi.fn(),
-    flush: vi.fn().mockResolvedValue(undefined),
-  }),
-}));
 
 vi.mock('@/utils/streamingRuntime', () => ({
   createStreamingTask: mocks.createStreamingTask,
@@ -187,6 +183,61 @@ describe('大纲生成的并发与项目身份', () => {
   afterEach(() => {
     mounted?.wrapper.unmount();
     mounted = null;
+  });
+
+  it('快速切换项目后各自最后一次编辑仍按原项目串行写入',async()=>{
+    await settlePromises();
+    const {logic}=mounted!;
+    const first=createDeferred<{success:boolean}>();
+    mocks.saveOutline.mockReturnValueOnce(first.promise);
+    logic.handleOutlineUpdate(createOutline('初稿'));
+    logic.handleOutlineUpdate(createOutline('最后一稿'));
+    mocks.projectStore.currentProject='project-b';
+    await settlePromises();
+    logic.handleOutlineUpdate(createOutline('另一份'));
+    const flushed=logic.flushOutline();
+    expect(mocks.saveOutline.mock.calls).toEqual([['project-a',createOutline('最后一稿'),false]]);
+    first.resolve({success:true});
+    expect(await flushed).toBe(true);
+    expect(mocks.saveOutline.mock.calls[1]).toEqual(['project-b',createOutline('另一份'),false]);
+  });
+
+  it('存档失败时拦住依赖写入的操作，重试保留存档意图',async()=>{
+    await settlePromises();
+    const {logic}=mounted!;
+    mocks.saveOutline.mockRejectedValueOnce(new Error('offline'));
+    const draft=createOutline('修订稿');
+    logic.handleOutlineUpdate(draft);
+    await logic.handleSaveToHistory(draft);
+    expect(await logic.flushOutline()).toBe(false);
+    expect(logic.outlineSaveState.value).toBe('failed');
+    await logic.retryOutline();
+    expect(mocks.saveOutline.mock.calls).toEqual([['project-a',draft,true],['project-a',draft,true]]);
+    expect(await logic.flushOutline()).toBe(true);
+  });
+
+  it('相邻编辑沿用上一笔回执，版本冲突后只另存副本并取回新版',async()=>{
+    await settlePromises();
+    const {logic}=mounted!;
+    const first=createDeferred<{success:boolean;revision:string}>();
+    mocks.saveOutline.mockReturnValueOnce(first.promise).mockRejectedValueOnce(new Error('outline_conflict'));
+    logic.handleOutlineRestore({...createOutline('旧版'),sourceRevision:'one'});
+    logic.handleOutlineUpdate(createOutline('第一稿'));
+    const pending=logic.flushOutline();
+    await settlePromises();
+    logic.handleOutlineUpdate(createOutline('第二稿'));
+    first.resolve({success:true,revision:'two'});
+    expect(await pending).toBe(false);
+    expect(mocks.saveOutline.mock.calls.map(([,draft])=>draft.sourceRevision)).toEqual(['one','two']);
+    expect(logic.outlineSaveState.value).toBe('conflict');
+    logic.handleOutlineUpdate(createOutline('第三稿'));
+    expect(await logic.flushOutline()).toBe(false);
+    mocks.getOutline.mockResolvedValueOnce({...createOutline('其他设备'),sourceRevision:'three'});
+    await logic.keepLocalOutline();
+    expect(mocks.saveOutline).toHaveBeenCalledTimes(2);
+    expect(mocks.archiveOutlineCopy).toHaveBeenCalledWith('project-a',expect.objectContaining({title:'第三稿'}));
+    expect(logic.currentOutline.value?.title).toBe('其他设备');
+    expect(logic.outlineSaveState.value).toBe('idle');
   });
 
   it('重复触发时只启动一个大纲生成请求', async () => {

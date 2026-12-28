@@ -1,12 +1,20 @@
 <template>
-  <section ref="stage" class="stage" :data-route="route" :class="{ split: comparing, illuminated }">
-    <div v-if="line" class="toolbar">
+  <section ref="stage" class="stage" :data-route="route" :class="{ split: comparing, illuminated, compact: !still && !expanded && line }">
+    <button v-if="line && !still" class="peek" type="button" :aria-expanded="expanded" @click="togglePreview">
+      <img v-if="!expanded && art.background" :src="art.background" alt="" @error="broken.add(art.background)" />
+      <HarborLight v-else-if="!expanded && lighting" :on="illuminated" />
+      <Play v-else-if="!expanded" :size="17" />
+      <span v-if="!expanded">{{ line.txt }}</span>
+      <b>{{ t(expanded ? 'studioTask.fold' : 'studioTask.watch') }}</b>
+      <ChevronDown :size="15"/>
+    </button>
+    <div v-if="line && !still" class="toolbar">
       <button :aria-label="t('excerpt.replay')" :title="t('excerpt.replay')" @click="go(-1, 0)">
         <RotateCcw :size="16" />
       </button>
       <span v-if="!comparing">{{ route < 0 ? t('excerpt.opening') : letter(route) }}　{{ index + 1 }} / {{ track.length }}</span>
       <button v-if="!comparing && track.length > 1" class="play" :aria-pressed="playing"
-        :disabled="index + 1 >= track.length" @click="playing = !playing">
+        :disabled="index + 1 >= track.length || !!waiting" @click="playing = !playing">
         <Pause v-if="playing" :size="14" /><Play v-else :size="14" />
         {{ t(playing ? 'excerpt.pause' : 'excerpt.autoplay') }}
       </button>
@@ -33,7 +41,7 @@
           :r="comparing || i === route ? 4 : 2.5" :fill="i ? 'var(--route-b)' : 'var(--route-a)'" />
       </g>
     </svg>
-    <small v-if="illuminated" role="status">{{ t('ideaStage.lit') }} · light:main</small>
+    <small v-if="illuminated" role="status">{{ t('ideaStage.lit') }}</small>
     <small v-if="art.missing" role="status">{{ t('shots.missing') }} · {{ art.missing }}</small>
     <template v-if="line">
       <div v-if="comparing && lighting" class="columns lights">
@@ -42,7 +50,7 @@
           <small>{{ t(at >= 0 ? 'ideaStage.lit' : 'ideaStage.unlit') }}</small>
         </div>
       </div>
-      <nav v-if="forks.length" :aria-label="t('excerpt.choice')">
+      <nav v-if="forks.length && !still" :aria-label="t('excerpt.choice')">
         <button v-for="(fork, i) in forks" :key="i" :aria-pressed="route === i && !comparing" @click="go(i, 0)">
           <b>{{ letter(i) }}</b> {{ fork.optn }}
         </button>
@@ -52,8 +60,10 @@
         <div class="columns">
           <div v-for="(fork, i) in forks" :key="i">
             <button v-for="(node, j) in fork.dia" :key="j" @click="go(i, j)">
-              <code v-if="j === cues[i]">light:main</code>{{ node.txt }}
+              <code v-if="j === fork.start && fork.event">{{ t('consequence.when', { event: fork.event }) }}</code>
+              <code v-if="j === cues[i]">{{ t('ideaStage.lit') }}</code>{{ node.txt }}
             </button>
+            <ItemExchange v-if="fork.changes.length" :changes="fork.changes" />
           </div>
         </div>
       </template>
@@ -62,12 +72,20 @@
           <div v-if="playing" :key="index" class="pace" aria-hidden="true" :style="{ animationDuration: delay + 'ms' }"></div>
           <strong>{{ line.chr === -1 ? t('excerpt.narrator') : line.speaker }}</strong>
           <p :key="route + ':' + index">{{ line.txt }}</p>
+          <div v-if="caption?.translation" class="subtitle" :key="'caption:'+route+':'+index">{{ caption.translation }}</div>
+          <ItemExchange v-if="settled && forks[route]" :changes="forks[route].changes" />
         </div>
-        <div class="controls">
+        <div v-if="!still" class="controls">
           <button v-if="route >= 0" @click="go(-1, trunk.length - 1)"><GitFork :size="16" />{{ t('excerpt.toChoice') }}</button>
           <button v-if="index" :aria-label="t('excerpt.previousLine')" @click="go(route, index - 1)"><ChevronLeft :size="18" /></button>
-          <button v-if="index + 1 < track.length" class="next" @click="go(route, index + 1)">
+          <button v-if="waiting" class="next" @click="go(route, index + 1)">
+            {{ t('consequence.simulate', { event: waiting }) }}<ChevronRight :size="17" />
+          </button>
+          <button v-else-if="index + 1 < track.length" class="next" @click="go(route, index + 1)">
             {{ t('excerpt.next') }}<ChevronRight :size="17" />
+          </button>
+          <button v-else-if="forks[route]?.changes.length && !settled" class="next" @click="settled = true">
+            {{ t('consequence.settle') }}
           </button>
           <button v-else-if="route < 0 && !forks.length && index" @click="go(-1, 0)">{{ t('excerpt.replay') }}</button>
         </div>
@@ -80,22 +98,29 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { advanceFrame } from '@/services/excerptScene';
+import { advanceFrame, excerptForks } from '@/services/excerptScene';
+import { readingDuration, type Captions } from '@/services/recordingSheet';
 import HarborLight from './HarborLight.vue';
-import { ChevronLeft, ChevronRight, Columns2, GitFork, RotateCcw, Play, Pause } from '@lucide/vue';
+import ItemExchange from './ItemExchange.vue';
+import { ChevronDown, ChevronLeft, ChevronRight, Columns2, GitFork, RotateCcw, Play, Pause } from '@lucide/vue';
 import { indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
 import type { PresentationPayload } from '@/services/presentationService';
 import type { ArcScene } from '@/services/arcParser';
 
-// 选段编译器只生成一场戏，且仅在末句分岔。按编译后的台词定位，编辑时不持有旧节点。
-const props = defineProps<{ scenes?: ArcScene[]; payload?: PresentationPayload }>();
-const emit = defineEmits<{ focusLine: [index: number] }>();
+// 仅展开选段编译器生成的一次后续跳转。每次换路线都从同一份开场物品重新预演。
+const props = defineProps<{ scenes?: ArcScene[]; payload?: PresentationPayload; captions?:Captions; still?:{route:number;index:number} }>();
+const emit = defineEmits<{ focusLine: [index: number]; focusDialogue:[index:number,branch:number|null] }>();
 const { t } = useI18n();
 const trunk = computed(() => props.scenes?.[0]?.dia ?? []);
-const forks = computed(() => trunk.value.at(-1)?.opt ?? []);
+const forks = computed(() => excerptForks(props.scenes ?? []));
 const comparing = ref(false);
 const route = ref(-1);
 const index = ref(0);
+const settled = ref(false);
+const waiting = computed(() => {
+  const fork = forks.value[route.value];
+  return fork && index.value + 1 === fork.start ? fork.event : undefined;
+});
 const track = computed(() => forks.value[route.value]?.dia ?? trunk.value);
 const line = computed(() => track.value[index.value]);
 const cues = computed(() => forks.value.map(fork => fork.dia.findIndex(node => node.act?.light === 'main')));
@@ -109,6 +134,7 @@ const resolve = computed(() => indexPresentationAssets(assets.value));
 const broken = ref(new Set<string>());
 watch(() => props.payload, () => broken.value.clear());
 const mainIndex = computed(() => route.value < 0 ? index.value : trunk.value.length - 1);
+watch([route,index],([branch,line])=>emit('focusDialogue',line,branch<0?null:branch));
 watch(mainIndex, at => { if (at >= 0) emit('focusLine', at); }, { immediate: true });
 const art = computed(() => {
   const missing: string[] = [];
@@ -140,13 +166,14 @@ const letter = (i: number) => String.fromCharCode(65 + i);
 
 const stage = ref<HTMLElement>();
 const playing = ref(false);
+const expanded = ref(false);
+function togglePreview() {
+  expanded.value = !expanded.value;
+  if (!expanded.value) pause();
+}
 // 仅为本地默读预演估算停留时间，不改写演出文件或配音时长。
-const delay = computed(() => {
-  const text = line.value?.txt ?? '';
-  const words = text.match(/[a-zA-Z0-9]+|[^\s]/gu)?.length ?? 0;
-  const breaks = text.match(/[。！？…，、,.!?]/gu)?.length ?? 0;
-  return Math.max(1800, 650 + words * 190 + breaks * 230);
-});
+const caption = computed(()=>route.value<0 ? props.captions?.main[index.value] : props.captions?.branches[route.value]?.[index.value]);
+const delay = computed(()=>caption.value?.duration_ms ?? readingDuration(line.value?.txt ?? ''));
 function pause() { playing.value = false; }
 onMounted(() => {
   document.addEventListener('visibilitychange', pause);
@@ -157,33 +184,47 @@ onBeforeUnmount(() => {
   stage.value?.closest('dialog')?.removeEventListener('close', pause);
 });
 watch([comparing, () => props.scenes], pause);
-watch([playing, index], ([active], _, cleanup) => {
+watch([playing, index, delay], ([active], _, cleanup) => {
   if (!active) return;
-  if (!line.value || index.value + 1 >= track.value.length) return pause();
+  if (!line.value || waiting.value || index.value + 1 >= track.value.length) return pause();
   const timer = window.setTimeout(() => { index.value++; }, delay.value);
   cleanup(() => window.clearTimeout(timer));
 });
 
 function go(branch: number, at: number) {
   pause();
+  settled.value = false;
   comparing.value = false;
   route.value = branch;
   index.value = at;
 }
 
 defineExpose({
+  followReply(line: number, branch: number | null) {
+    if (branch == null ? !trunk.value[line] : !forks.value[branch]?.dia[line]) return;
+    expanded.value = true;
+    go(branch ?? -1, line);
+    stage.value?.scrollIntoView?.({ block:'nearest' });
+  },
   showLine(at: number) {
-    if (trunk.value[at]) go(-1, at);
+    if (!trunk.value[at]) return;
+    expanded.value = true;
+    go(-1, at);
+    if (stage.value?.querySelector<HTMLElement>('.peek')?.offsetHeight) {
+      stage.value.scrollIntoView?.({ block:'nearest' });
+    }
   },
 });
 
 watch(() => props.scenes, scenes => {
+  settled.value = false;
   // 编辑中的空字段会暂时无法编译，等内容恢复后再校准位置。
   if (!scenes) return;
   if (!forks.value.length) comparing.value = false;
   if (route.value >= forks.value.length) go(-1, trunk.value.length - 1);
   index.value = Math.max(0, Math.min(index.value, track.value.length - 1));
 });
+watch(()=>props.still,at=>{ if (at) go(at.route,at.index); },{immediate:true});
 </script>
 
 <style scoped>
@@ -241,16 +282,29 @@ small { margin: 15px 0 6px; color: var(--route-a); }
 .pace { position: absolute; inset: 10px 0 auto; height: 2px; background: var(--tone); transform-origin: left;
   animation: elapsed linear both; }
 @keyframes elapsed { from { transform: scaleX(0); } }
+.subtitle { white-space:pre-wrap; overflow-wrap:anywhere; font-size:1.05em; line-height:1.65;
+  padding-block:8px; border-top:1px dashed currentColor; opacity:.92; }
 .dialogue { position: relative; margin: auto 0; padding: 24px 0 12px; }
 strong { color: var(--tone); font-size: 14px; }
 p { font: 21px/1.8 var(--spark-font); margin: 8px 0; white-space: pre-wrap; animation: reveal .22s ease-out; }
 .controls { justify-content: center; }
-.next { background: var(--tone); color: var(--ink); }
-.next:hover { background: var(--light); }
+.next { color: var(--light); border-color: color-mix(in srgb, var(--tone) 55%, transparent);
+  background: linear-gradient(115deg, transparent, color-mix(in srgb, var(--tone) 14%, transparent)); }
+.next:hover { border-color: var(--light); }
 @keyframes trace { from { stroke-dashoffset: 200; } }
 @keyframes reveal { from { opacity: .35; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .pace { display: none; } .lit, p, .art img, .illuminated .horizon > circle { animation: none; } }
+.peek { display:none; }
 @media (max-width: 680px) {
+  .stage.compact { min-height:0; padding-block:3px; }
+  .compact > :not(.peek) { display:none; }
+  .peek { display:flex; flex:none; gap:10px; padding:6px 0; align-items:center; }
+  .peek[aria-expanded=true] { justify-content:flex-end; min-height:30px; }
+  .peek[aria-expanded=true] svg:last-child { transform:rotate(180deg); }
+  .peek span { font-size:15px; flex:1; text-align:start; text-overflow:ellipsis; white-space:nowrap; min-width:0; overflow:hidden; }
+  .peek .harbor, .peek img { width:70px; height:43px; object-fit:cover; border-radius:4px; }
+  .peek b { font-size:13px; color:var(--tone); }
+  .peek svg { flex-shrink:0; }
   .stage {
     min-height: 290px; max-height: 62dvh; padding-block: 10px;
     background-image: radial-gradient(ellipse 65% 83px at 50% 52px, var(--haze), transparent 100%);

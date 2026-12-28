@@ -5,7 +5,7 @@ import pytest
 
 from core.utils import ensure_project_directory
 from story import changes
-from story.change_contract import BatchDecision, Decision, ReplayEdit
+from story.change_contract import BatchDecision, Decision, Relocation, ReplayEdit, SpeakerEdits
 
 
 @pytest.fixture
@@ -33,6 +33,51 @@ def test_preserve_arc_controls(draft, search, replacement):
     with pytest.raises(ValueError):
         book.external("propose", input=proposal, request_id="one", dry_run=False)
     assert book.inbox()["total"] == 0
+
+
+def test_speaker_edits_check_branch_and_actor_then_allow_partial_review(draft):
+    book, _, path = draft
+    original = """# 开头
+[乙]
+🌧等我
+<choice>
+<opt text="左">
+[甲]
+🌧等我
+</opt>
+<opt text="右">
+[甲]
+🌧等我
+@act light:main
+</opt>
+</choice>
+# 尾声
+[甲]
+🌧等我"""
+    path.write_text(original, encoding="utf8")
+    book.authorize(False)
+    row = dict(scene_index=0, scene="开头", ordinal=2, choices=["右"], search="🌧等我", replacement="等等我")
+    last = dict(row, scene_index=1, scene="尾声", ordinal=0, choices=[])
+    base = changes.read_text_snapshot(str(path)).revision
+
+    def request(*rows):
+        return SpeakerEdits(request_id="voices1", path="开头.arc", base=base, speaker="甲", lines=list(rows))
+
+    for invalid in [dict(row, ordinal=0, choices=[]), dict(row, ordinal=1), dict(row, replacement="@next 尾声")]:
+        with pytest.raises(ValueError):
+            book.propose_speaker_edits(request(invalid))
+    with pytest.raises(ValueError):
+        book.propose_speaker_edits(request(row, row))
+    assert book.inbox()["total"] == 0
+    proposal = request(row, last)
+    item = book.propose_speaker_edits(proposal)
+    assert item == book.propose_speaker_edits(proposal)
+    assert [r["choices"] for r in item["impact"]["dialogues"]] == [["右"], []]
+    assert path.read_text(encoding="utf8") == original
+    book.decide(Decision(request_id="voices1", digest=item["digest"], action="apply", selected=[0]))
+    assert path.read_text(encoding="utf8") == original.replace("🌧等我\n@act", "等等我\n@act")
+    with pytest.raises(changes.ChangeConflict):
+        book.propose_speaker_edits(proposal)
 
 
 def test_replay_edit_uses_actual_branch_and_shared_approval(draft):
@@ -112,6 +157,57 @@ def test_stale_comparison_survives_reopen_and_never_rebases(draft):
         reopened.decide(Decision(request_id="compare", digest=item["digest"], action="apply", selected=[0]))
     assert path.read_text(encoding="utf8") == result["current"]
     assert reopened.inbox()["items"][0]["status"] == "pending"
+
+
+def test_author_moves_one_line_to_new_version_without_overwriting_either(draft):
+    book, proposal, path = draft
+    source = book.external("propose", input=proposal, request_id="late", dry_run=False)
+    current = "# 开头\n[灯塔]\n天快亮了\n[旅客]\n天快亮了\n@act light:main"
+    path.write_bytes(current.replace("\n", "\r\n").encode())
+    digest = source["digest"]
+    revision = book.compare("late", digest, include_revision=True)["revision"]
+    hits = book.relocation_targets("late", digest, revision, 0, 0)["hits"]
+    assert [h["previous"] for h in hits] == ["[灯塔]", "[旅客]"]
+    assert hits[1]["offset"] == current.rindex("天快亮了")
+    def move(*indices):
+        return book.relocate(Relocation(request_id="late", digest=digest, revision=revision,
+                             targets=[{"index": 0, "offset": hits[i]["offset"]} for i in indices]))
+
+    with pytest.raises(ValueError):
+        move(0, 1)
+    result = move(1)
+    assert result == move(1)
+    assert result["source"] == "author" and result["relocated_from"] == "late"
+    assert result["status"] == "pending" and result["impact"]["dialogues"][0]["line"] == 5
+    assert source == book.external("status", request_id="late")
+    assert path.read_text(encoding="utf8") == current
+    book.decide(Decision(request_id=result["request_id"], digest=result["digest"], selected=[0], action="apply"))
+    expected = current.replace("[旅客]\n天快亮了", "[旅客]\n破晓了")
+    assert path.read_bytes() == expected.replace("\n", "\r\n").encode()
+    with pytest.raises(changes.ChangeConflict):
+        move(0)
+    with pytest.raises(changes.ChangeConflict):
+        book.relocation_targets("late", digest, revision, 0, 0)
+
+
+def test_novel_relocation_never_targets_conception(draft):
+    book, _, path = draft
+    novel = path.with_name("雪.md")
+    novel.write_bytes("等我".encode())
+    base = book.external("inspect", path=novel.name)["revision"]
+    old = book.propose_novel_edits(changes.Proposal(path=novel.name, base=base,
+        edits=[dict(search="等我", replacement="走吧", offset=0)]))
+    current = "<conception>等我</conception>\n🌧等我"
+    novel.write_bytes(current.encode())
+    revision = book.external("inspect", path=novel.name)["revision"]
+    def move(pos):
+        return book.relocate(Relocation(request_id=old["request_id"], digest=old["digest"], revision=revision,
+                                        targets=[dict(index=0, offset=pos)]))
+
+    with pytest.raises(ValueError):
+        move(current.index("等我"))
+    assert move(current.rindex("等我"))["status"] == "pending"
+    assert novel.read_text(encoding="utf8") == current
 
 
 def test_stale_baseline_and_expiry(draft, monkeypatch):
@@ -258,11 +354,19 @@ def test_cross_page_review_tracks_selected_and_dependency_state(draft):
     assert page["dependencies"] == {"first": "pending"}
     assert page["pages"] == {"first": 2, "next": 2}
     assert not book.inbox(10, ["next"])["pinned"]
+    # 对读参照在原批次已满时仍能返回，并与选中项去重。
+    full = book.inbox(0, [f"other-{i}" for i in range(10)], reference="next")
+    assert [item["request_id"] for item in full["pinned"]] == ["next"]
+    assert full["dependencies"] == {"first": "pending"}
+    assert book.inbox(0, ["next"], reference="next")["pinned"] == page["pinned"]
+    with pytest.raises(ValueError):
+        book.inbox(reference="../other")
     with pytest.raises(ValueError):
         book.inbox(0, ["first"] * 11)
     book.decide(batch.items[1])
     page = book.inbox(0, ["first", "next"])
     assert page["dependencies"] == {"first": "committed"}
+    assert not book.inbox(reference="first")["pinned"]
     assert [item["request_id"] for item in page["pinned"]] == ["next"]
     path.write_text("再次编辑", encoding="utf-8")
     assert book.inbox(0, ["next"])["dependencies"] == {"first": "stale"}

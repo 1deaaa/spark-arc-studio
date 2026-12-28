@@ -142,7 +142,10 @@
           </div>
 
           <div class="admin-column">
-            <MCPConnectCard />
+            <details class="external-desk">
+              <summary>{{ t('handoffDesk.title') }}</summary>
+              <MCPConnectCard />
+            </details>
             <FeedbackCard :is-admin="isAdmin" />
             <AdminRedeemCodeManager v-if="isAdmin" />
           </div>
@@ -541,4 +544,6 @@ function formatTokenWithCredit(tokens, credit, noCredit = false) {
     grid-template-columns: 1fr;
   }
 }
+.external-desk { margin-bottom:18px; border-bottom:1px dashed var(--spark-revision-rule); }
+.external-desk summary { cursor:pointer; padding:14px 0; color:var(--spark-revision-mark); }
 </style>

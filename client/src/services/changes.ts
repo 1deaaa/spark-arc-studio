@@ -8,6 +8,7 @@ export type ChangeItem = {
   source: Channel | 'reverse' | 'author' | 'native';
   revision?: string;
   has_backup?: boolean;
+  relocated_from?: string;
   impact?: {
     kind: 'arc' | 'novel';
     lines: number;
@@ -22,7 +23,14 @@ export type ChangeItem = {
   selected?: number[];
 };
 export type DependencyStatus = ChangeItem['status'] | 'partial' | 'stale' | 'unavailable';
+export interface ReviewActivity {
+  cursor: string;
+  enabled: boolean;
+  mcp_enabled: boolean;
+}
 export type Inbox = {
+  cursor?: string;
+  details?: Record<string, { display_path:string; updated:number }>;
   enabled: boolean;
   mcp_enabled: boolean;
   items: ChangeItem[];
@@ -33,20 +41,42 @@ export type Inbox = {
 };
 export type ReviewAction = 'apply' | 'reverse' | 'reject';
 
-async function request<T>(project: string, route: string, body?: object): Promise<T> {
+async function request<T>(project: string, route: string, body?: object, signal?: AbortSignal): Promise<T> {
   const response = await fetchWithAuth('/api/changes/' + encodeURIComponent(project) + route, body ? {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  } : {});
+  } : {signal,cache:'no-store'});
   if (!response.ok) throw new Error(String(response.status));
   return response.json();
 }
 
-export function getInbox(project: string, page: number, pinned: string[] = []) {
-  const query = new URLSearchParams({ offset: String((page - 1) * 10) });
+export function getReviewActivity(project:string, signal:AbortSignal):Promise<ReviewActivity> {
+  return request(project, '/activity', undefined, signal);
+}
+
+export function getInbox(project: string, page: number, pinned: string[] = [], reference?:string) {
+  const query = new URLSearchParams({ include_activity:'true', offset: String((page - 1) * 10) });
   for (const key of pinned) query.append('pinned', key);
+  if (reference) query.set('reference',reference);
   return request<Inbox>(project, '?' + query);
 }
 export const setAccess = (project: string, enabled: boolean, channel: Channel) => request(project, '/access', { enabled, channel });
+// 查前文的位置按可见正文码点提供，回执中的位置已由服务端映射到源文件。
+export function proposeNovelEdits(project: string, data: {
+  path: string; base: string; group: string; edits: { search: string; replacement: string; offset: number }[];
+}) {
+  return request<ChangeItem>(project, '/novel-edits', data);
+}
+
+export type SpeakerLine = {
+  scene_index:number; scene:string; ordinal:number; choices:string[]; search:string; replacement:string;
+};
+
+export function proposeSpeakerEdits(project:string,data:{
+  request_id:string; path:string; base:string; speaker:string; lines:SpeakerLine[];
+}) {
+  return request<ChangeItem>(project,'/speaker-edits',data);
+}
+
 export function proposeReplayEdit(project: string, data: {
   request_id: string; path: string; base: string; steps: (number | null)[]; address: number[];
   search: string; replacement: string;
@@ -67,7 +97,31 @@ export const applyBatch = (project: string, items: ChangeItem[], selected: Recor
 export const getOriginal = (project: string, key: string) =>
   request<{ path: string; content: string }>(project, '/original/' + encodeURIComponent(key));
 
+export type TargetHit = {
+  offset: number;
+  line: number;
+  before: string;
+  after: string;
+  previous: string;
+  following: string;
+};
+
+export type TargetChoice = { index: number; offset: number };
+
+export function locateChange(project: string, item: ChangeItem, revision: string, index: number,
+  start: number, signal: AbortSignal) {
+  const query = new URLSearchParams({ digest: item.digest, revision, index: String(index), start: String(start) });
+  return request<{ base: string; hits: TargetHit[]; next: number | null }>(
+    project, '/targets/' + encodeURIComponent(item.request_id) + '?' + query, undefined, signal,
+  );
+}
+
+export function relocateChange(project: string, item: ChangeItem, revision: string, targets: TargetChoice[]) {
+  return request<ChangeItem>(project, '/relocate', { request_id: item.request_id, digest: item.digest, revision, targets });
+}
+
 export type Comparison = {
+  revision?: string;
   display_path?: string;
   original: string;
   current: string;
@@ -78,8 +132,8 @@ export type Comparison = {
   impact?: ChangeItem['impact'];
 };
 
-export function compareChange(project: string, item: ChangeItem, selected?: number[]) {
+export function compareChange(project: string, item: ChangeItem, selected?: number[], signal?:AbortSignal) {
   const query = new URLSearchParams({ digest: item.digest });
   selected?.forEach(index => query.append('selected', String(index)));
-  return request<Comparison>(project, '/compare/' + encodeURIComponent(item.request_id) + '?' + query);
+  return request<Comparison>(project, '/compare/' + encodeURIComponent(item.request_id) + '?' + query, undefined, signal);
 }

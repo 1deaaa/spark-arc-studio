@@ -1,0 +1,12 @@
+[
+  {
+    "id":"sister", "choices":["把票交给妹妹"], "events":["ferry_arrived"],
+    "ending":"对岸亮起了一盏灯", "actions":[{"name":"light","args":["main"]}],
+    "marks":["ticket_checked"], "counters":[{"key":"tickets","value":0},{"key":"rescued","value":1}]
+  },
+  {
+    "id":"alone", "choices":["自己上船"], "events":["ferry_arrived"],
+    "ending":"江上只剩船桨声", "actions":[],
+    "marks":["ticket_checked"], "counters":[{"key":"tickets","value":0}]
+  }
+]

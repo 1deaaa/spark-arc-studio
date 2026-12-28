@@ -901,6 +901,18 @@ onBeforeUnmount(() => {
   border-radius: inherit;
 }
 
+.picker-trigger::after {
+  content:''; position:absolute; inset:-3px; border:1.5px solid transparent;
+  border-top-color:var(--spark-primary); border-right-color:var(--spark-primary);
+  border-radius:50%; pointer-events:none; transform:rotate(24deg); opacity:.65;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .picker-trigger:not(:disabled)::after { animation:beckon 5s ease-in-out infinite; }
+  @keyframes beckon {
+    0%,74%,100% { transform:rotate(24deg); opacity:.36; }
+    84% { transform:rotate(88deg) scale(1.1); opacity:1; }
+  }
+}
 .picker-trigger:hover:not(:disabled),
 .picker-trigger.is-open {
   transform: scale(1.06);

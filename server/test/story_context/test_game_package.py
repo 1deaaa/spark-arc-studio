@@ -9,6 +9,117 @@ from story.game_package import compile_package, PackageError
 
 ROOT = Path(__file__).resolve().parents[3] / "client/src/examples/fog-harbor"
 ROUTES = json.loads((ROOT / "routes.json").read_text(encoding="utf-8"))
+FERRY = ROOT.parents[3] / "presenter/Portable/examples/ferry"
+
+
+def test_changed_moment_follows_route_identity_and_skips_unvisited_dialogue():
+    from story.game_review import first_changes
+
+    source = (FERRY / "story.arc").read_text(encoding="utf8")
+    routes = GameRoutes.model_validate_json((FERRY / "routes.json").read_bytes())
+    after = GameRoutes(root=list(reversed(routes.root)))
+    revised = source.replace("到了对岸，记得给我点一盏灯。", "天黑前记得点灯。\n    [黎音]\n    我认得那盏灯。")
+    points = first_changes(*compile_package(source), routes, *compile_package(revised), after)
+    assert len(points) == 1
+    assert (points[0].route, points[0].step, points[0].kind) == (1, 2, "line")
+    assert revised.splitlines()[points[0].line - 1].strip() == "天黑前记得点灯。"
+    assert first_changes(*compile_package(source), routes, *compile_package("\n" + source), after) == []
+
+
+def test_changed_moment_includes_final_settlement():
+    from story.game_review import first_changes
+
+    source = (FERRY / "story.arc").read_text(encoding="utf8")
+    routes = GameRoutes.model_validate_json((FERRY / "routes.json").read_bytes())
+    updated = routes.model_copy(deep=True)
+    next(counter for counter in updated.root[0].counters if counter.key == "rescued").value = 2
+    changed = source.replace('"rescued","op":"add","value":1', '"rescued","op":"add","value":2')
+    points = first_changes(*compile_package(source), routes, *compile_package(changed), updated)
+    assert [p.model_dump() for p in points] == [{"route": 0, "step": 4, "line": 0, "kind": "state"}]
+
+
+def test_trial_suggests_verified_starting_stock_only():
+    from story.game_runtime import TrialInput, trial_game
+
+    town = (FERRY.parent / "clocktown/story.arc").read_text(encoding="utf8")
+    path = TrialInput(source=town, choices=["开门营业", "再接一位客人"], initial={"bread": 1})
+    stopped = trial_game(path)
+    assert stopped.counters["bread"] == 0 and stopped.suggested_initial == 2
+    resumed = trial_game(path.model_copy(update={"initial": {"bread": stopped.suggested_initial}}))
+    assert resumed.status == "choice" and resumed.visits[-1].counters == {"bread": 1, "days": 1}
+    # 前一场强制清零时，增加开局数量也无法通过。
+    source = ('# 起点\n@meta effects:{"key":"x","value":0}\n[甲]\n来了。\n@next 终点\n'
+              '# 终点\n@meta conditions:{"var":"x","op":">","value":0}\n[乙]\n走吧。')
+    locked = trial_game(TrialInput(source=source))
+    assert locked.status == "blocked" and locked.suggested_initial is None
+
+
+@pytest.mark.parametrize("folder", [ROOT, FERRY, FERRY.parent / "clocktown"])
+def test_author_trial_preserves_route_stops_and_observable_actions(folder):
+    from story.game_runtime import TrialInput, trial_game
+
+    source = (folder / "story.arc").read_text(encoding="utf8")
+    for route in GameRoutes.model_validate_json((folder / "routes.json").read_bytes()).root:
+        result = trial_game(TrialInput(source=source, choices=route.choices, events=route.events,
+                                       initial={pair.key: pair.value for pair in route.initial}))
+        assert result.status == (route.stop or "end"), route.id
+        if route.stop:
+            assert result.package.lines[result.pending].scene == route.stop_scene
+        played = [result.package.lines[visit.at] for visit in result.visits]
+        assert not route.ending or any(route.ending in line.text for line in played)
+        assert [act for line in played for act in line.actions] == route.actions
+        assert {v.mark for v in result.visits if v.mark} == set(route.marks)
+        assert result.counters == {pair.key: pair.value for pair in route.counters}
+
+
+def test_clocktown_checks_stop_location_inventory_and_repeat_rewards():
+    town = FERRY.parent / "clocktown"
+    package, _ = compile_package((town / "story.arc").read_text(encoding="utf8"))
+    manifest = Manifest.model_validate_json((town / "actions.json").read_bytes())
+    routes = GameRoutes.model_validate_json((town / "routes.json").read_bytes())
+    result = inspect_package(package, manifest, None, routes)
+    assert not result.issues and all(item.completed for item in result.routes)
+    assert {item.id: item.stopped for item in result.routes if item.stopped} == {
+        "guild-repeat": "played", "guild-no-data": "missing", "lock-closed": "event",
+        "bakery-sold-out": "blocked", "north-unready": "blocked",
+    }
+    cases = {item.id: item for item in routes.root}
+    cases["guild-repeat"].stop_scene = "北门"
+    cases["guild-no-data"].stop = "blocked"
+    cases["bakery-sold-out"].initial[0].value = 2
+    cases["lock-closed"].events = ["拨对三枚齿轮"]
+    failures = inspect_package(package, manifest, None, routes).issues
+    assert {issue.route_id for issue in failures} == {
+        "guild-repeat", "guild-no-data", "bakery-sold-out", "lock-closed",
+    }
+
+
+def test_task_settlement_event_and_save_boundary():
+    from story.game_check import Save
+    source = (FERRY / "story.arc").read_text(encoding="utf8")
+    package, _ = compile_package(source)
+    assert package.format == "sparkarc.game.v2"
+    manifest = Manifest.model_validate_json((FERRY / "actions.json").read_bytes())
+    routes = GameRoutes.model_validate_json((FERRY / "routes.json").read_bytes())
+    wait = next(rule.entry for rule in package.rules if rule.event)
+    save = Save(revision=package.revision, at=wait, marks=["ticket_checked"], pending=True,
+                counters=[{"key": "tickets", "value": 0}])
+    result = inspect_package(package, manifest, save, routes, source=source)
+    assert not result.issues and all(item.completed for item in result.routes)
+    routes.root[0].events = ["wrong_boat"]
+    routes.root[1].counters[0].value = 1
+    save.at = -1
+    assert [issue.code for issue in inspect_package(package, manifest, save, routes).issues] == [
+        "invalid_save", "route_entry_event", "route_counters_mismatch"]
+    blocked, _ = compile_package(source.replace('">=","value":1', '">=","value":2'))
+    assert all(issue.code == "route_entry_blocked" for issue in inspect_package(blocked, manifest, None, routes).issues)
+
+
+def test_legacy_package_does_not_change_format_or_add_empty_rules():
+    package, _ = compile_package((ROOT / "story.arc").read_text(encoding="utf8"))
+    assert package.format == "sparkarc.game.v1" and "rules" not in package.model_dump()
+    with pytest.raises(PackageError):
+        compile_package('# 门\n@meta effects:{"key":"coin","value":true}\n[旁白]\n门开了。')
 
 
 def test_passage_rejects_embedded_source_text_and_invalid_ranges():
@@ -270,3 +381,35 @@ def test_source_map_tracks_nested_choices_and_actions_without_invalidating_saves
     loc[action].actions[0] = 1
     path.write_text(package.model_dump_json(), encoding="utf-8")
     assert main(args) == 2
+
+
+def test_save_preview_never_accepts_or_mutates_a_stale_slot(tmp_path, capsys):
+    source = (FERRY / "story.arc").read_text(encoding="utf8")
+    previous, _ = compile_package(source)
+    at = next(rule.entry for rule in previous.rules if rule.event)
+    saved = dict(revision=previous.revision, at=at, pending=True, marks=["ticket_checked"],
+                 counters=[dict(key="tickets", value=0)])
+    package, prior, slot = (tmp_path / name for name in ("new.json", "old.json", "save.json"))
+    prior.write_text(previous.model_dump_json(), encoding="utf8")
+    slot.write_text(json.dumps(saved), encoding="utf8")
+    original = slot.read_bytes()
+
+    def check(text, code):
+        package.write_text(compile_package(text)[0].model_dump_json(), encoding="utf8")
+        assert main(["game", "check", "--package", str(package), "--previous-package", str(prior),
+                     "--save", str(slot), "--manifest", str(FERRY / "actions.json"), "--json"]) == code
+        data = json.loads(capsys.readouterr().out)["data"]
+        assert slot.read_bytes() == original
+        if code:
+            assert data["issues"][0]["code"] == "stale_save"
+        return data["save_review"]
+
+    assert check(source, 0)["recommendation"] == "keep"
+    edit = check(source.replace("过了这道门", "踏过门槛"), 5)
+    assert edit["recommendation"] == "test_copy" and edit["candidate_at"] == at
+    change = check(source.replace('">=","value":1', '">=","value":2'), 5)
+    assert change["recommendation"] == "new_slot" and change["fresh_entry"] == previous.entry
+    assert "candidate_at" not in change
+    slot.write_text(json.dumps({**saved, "at": -1}), encoding="utf8")
+    original = slot.read_bytes()
+    assert check(source.replace("过了这道门", "踏过门槛"), 5)["recommendation"] == "blocked"

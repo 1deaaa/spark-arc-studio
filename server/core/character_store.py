@@ -141,6 +141,23 @@ def read_character_records(user_id: str, project_name: str) -> dict[str, dict[st
         return read_character_records_from_path(store_path)
 
 
+def existing_character_records(user_id: str, project_name: str) -> dict[str, dict[str, str]]:
+    """查询不初始化角色库。保留只含旧版角色文件的工程。"""
+    path = Path(get_character_store_path(user_id, project_name))
+    with _STORE_LOCK:
+        if path.parent.resolve() != path.parent.absolute():
+            raise ValueError("角色目录不可用")
+        if path.parent.is_dir() and any(
+            p.resolve() != p.absolute() for p in path.parent.iterdir()
+            if p.name in {CHARACTER_STORE_FILENAME, LEGACY_CHARACTER_BIND_FILENAME}
+            or (p.suffix == ".txt" and p.stem.lstrip("-").isdigit())
+        ):
+            raise ValueError("角色档案不可用")
+        if not path.exists() and not (path.parent / LEGACY_CHARACTER_BIND_FILENAME).exists():
+            return {}
+        return read_character_records_from_path(str(path))
+
+
 def _write_records_to_path(store_path: str, records: dict[str, dict[str, str]]) -> None:
     normalized = _ordered_records(_normalize_records(records))
     target = Path(store_path)

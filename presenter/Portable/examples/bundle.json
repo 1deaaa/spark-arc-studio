@@ -1,0 +1,18 @@
+[
+  {
+    "id": "ferry",
+    "title": "最后一张船票",
+    "intent": "最后一张船票，该留给谁？",
+    "source": "presenter/Portable/examples/ferry",
+    "review": "presenter/Portable/examples/ferry/review.json",
+    "novel": "presenter/Portable/examples/ferry/novel.md",
+    "context": "presenter/Portable/examples/ferry/context.json",
+    "include_quotes": true
+  },
+  {
+    "id": "town",
+    "title": "停钟之夜",
+    "intent": "钟城的六条路，哪一条能让时间重新开始？",
+    "source": "presenter/Portable/examples/clocktown"
+  }
+]

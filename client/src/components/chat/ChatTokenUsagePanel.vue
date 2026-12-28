@@ -111,7 +111,7 @@ function formatPercent(value: number): string {
 
 <style scoped>
 .token-usage-panel {
-  width: min(440px, calc(100vw - 28px));
+  width: 100%;
   max-width: 100%;
   min-width: 0;
   color: var(--spark-text);

@@ -1,0 +1,10 @@
+{
+  "schema": "sparkarc.game.actions@1",
+  "review_labels": {
+    "counters": {"tickets": "船票", "rescued": "获救人数"},
+    "events": {"ferry_arrived": "渡船靠岸"},
+    "marks": {"ticket_checked": "已检票"},
+    "actions": {"light": "点灯"}
+  },
+  "actions": [{"act_name":"light","parameters":[{"name":"target","type":"string"}]}]
+}

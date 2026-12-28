@@ -2,7 +2,7 @@
   <section class="review">
     <div v-if="anchor" class="actions">
       <button :aria-pressed="partial" :disabled="busy" @click="partial = true">{{ t('excerpt.byLine') }}</button>
-      <button :aria-pressed="!partial" :disabled="busy || suggestedLine != null || !!item.locked_lines?.length" @click="partial = false">{{ t('excerpt.whole') }}</button>
+      <button :aria-pressed="!partial" :disabled="busy || suggestedLine != null || !!item.locked_lines?.length || !!item.locked_frames?.length" @click="partial = false">{{ t('excerpt.whole') }}</button>
       <button v-if="partial" :disabled="busy" @click="emit('cancel')">{{ t('excerpt.cancel') }}</button>
     </div>
     <p v-if="status" role="alert">{{ t(status) }}</p>

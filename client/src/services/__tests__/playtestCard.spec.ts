@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describePoint, encodeCard, readCard } from '../playtestCard';
+import { createTrail, describePoint, encodeCard, readCard } from '../playtestCard';
 
 const stories = [{ scene_name: '雾港', dlg: [{ opt: [
   { optn: '离岸', dia: [{ txt: '未走过的结局' }] },
@@ -18,6 +18,33 @@ describe('试玩反馈卡', () => {
     });
     expect(readCard(raw, 'other', stories)).toBe('mismatch');
     expect(readCard(raw.replace('潮水来了', '改写'), 'snapshot', stories)).toBeNull();
+  });
+
+  it('主动附上选择后，汇合与重复进入仍可区分，回放位置须与反馈一致', () => {
+    const data = [{ scene_name:'码头', dlg: [
+      { txt:'你走吗？', opt:[{ optn:'回头', dia:[{ txt:'又回来了', next:'码头' }] }, { optn:'上船' }] },
+      { txt:'开船', thought:'私有', act:{ signal:'鸣笛' } },
+    ] }];
+    const start = { sceneIndex:0, dialogueIndex:0, branch:[] };
+    const last = { ...start, dialogueIndex:1 };
+    const trail = createTrail();
+    trail.record(start, 0);
+    trail.record({ ...start, branch:[{via:0, index:0}] }, null);
+    trail.record(start, 1);
+    const raw = encodeCard('same', last, 'logic', '疑问', '开船', trail.capture());
+    expect(raw).not.toMatch(/私有|鸣笛|又回来了|回头|上船/);
+    const card = readCard(raw, 'same', data);
+    if (!card || card === 'mismatch') throw new Error('无法核对');
+    expect(card.history?.map(row => [row.visit, row.choice])).toEqual([
+      [1,'回头'],[1,undefined],[2,'上船'],[1,undefined],
+    ]);
+    for (const steps of [[0], [1, 1], [null], [999], ['0'], Array(1025).fill(1)]) {
+      const invalid = JSON.parse(raw);
+      invalid.trail.steps = steps;
+      expect(readCard(JSON.stringify(invalid), 'same', data)).toBeNull();
+    }
+    trail.reset();
+    expect(trail.capture()).toBeUndefined();
   });
 
   it('越界或损坏的分支不回退到主线', () => {

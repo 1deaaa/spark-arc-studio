@@ -1,0 +1,114 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>SparkArc</title>
+<style>
+:root{color-scheme:light dark;--paper:#fcfbf9;--ink:#202536;--tint:#45669a;--mark:color-mix(in oklch,var(--ink),var(--tint) 58%);--rule:color-mix(in oklch,var(--mark) 19%,transparent);--wash:color-mix(in oklch,var(--tint) 10%,transparent)}
+@media(prefers-color-scheme:dark){:root{--ink:#efeef2;--paper:#171a22}}
+*{box-sizing:border-box}
+body{max-width:720px;margin:0 auto;padding:0 clamp(20px,5vw,48px) 10vh;color:var(--ink);background:radial-gradient(ellipse at 85% 12%,var(--wash),transparent 26em),var(--paper);font:18px/1.9 "LXGW WenKai Screen","LXGW WenKai","Kaiti SC",KaiTi,Georgia,serif}
+header{position:relative;height:130px;isolation:isolate;padding-top:22px;color:var(--mark)}
+header svg{position:absolute;right:0;bottom:0;width:100%;max-width:460px;height:96%;z-index:-1}
+header small{letter-spacing:.2em}
+h1{font-size:23px;font-weight:500;margin:3px 0;line-height:1.4}
+label{display:block;margin:20px 0 0;color:var(--mark);font-size:15px}
+textarea{resize:vertical;font:inherit;line-height:2;color:inherit;display:block;width:100%;padding:0;border:none;
+background:repeating-linear-gradient(transparent 0 calc(2em - 1px),var(--rule) calc(2em - 1px) 2em)}
+textarea:focus{outline:none;background-color:var(--wash)}
+#seed{font-size:21px}
+small,p,output{display:block;font-size:14px;line-height:1.6}
+small,p{color:color-mix(in srgb,var(--ink) 78%,var(--paper))}
+#count{float:right;font-variant-numeric:tabular-nums}
+output{margin-top:8px;color:var(--mark)}
+button{cursor:pointer;font:inherit;font-size:16px;color:var(--mark);padding:7px 16px;border-radius:4px 12px 4px 8px;border:1px solid var(--rule);background:linear-gradient(115deg,var(--wash),transparent)}
+button+button{border:0;background:none}
+button:active{transform:scale(.98)}
+button:focus-visible{outline:2px solid var(--mark)}
+@media(prefers-reduced-motion:no-preference){
+#sail{animation:drift 7s ease-in-out infinite}
+@keyframes drift{50%{transform:translate(5px,1px)}}
+}
+</style>
+</head>
+<body>
+<header>
+<svg viewBox="0 0 400 126" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" fill="currentColor">
+  <defs><filter id="wash" x="-8%" y="-10%" width="116%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".052 .14" numOctaves="3" result="mist"/><feDisplacementMap in="SourceGraphic" in2="mist" scale="10"/></filter></defs>
+  <g filter="url(#wash)">
+    <circle cx="307" cy="54" r="34" opacity=".14"/>
+    <path d="M22 111L89 106 169 78 198 95 250 62 290 88 360 66 400 29V106Z" opacity=".13"/>
+    <path d="M73 113Q151 116 176 97T231 91L264 90 293 104 340 93 400 55V114Z" opacity=".15"/>
+    <path d="M252 109L322 103 351 85 365 91 400 70V114Z" opacity=".23"/>
+  </g>
+  <g id="sail"><path d="M216 105L263 103 253 110 223 110Z"/><path d="M242 103L240 67Q216 89 221 102Z" opacity=".59"/><path d="M244 102L243 76 258 101Z" opacity=".33"/></g>
+  <path d="M277 32q6 -1 9 4q2 -5 9 -6m-50 19q4 0 7 3q1 -4 7 -5M205 116h85m-54 5h20m15 -4h32" stroke="currentColor" opacity=".68" fill="none"/>
+</svg>
+<small>SparkArc</small><h1 id="name"></h1>
+</header>
+<main>
+<label for="seed" id="seedLabel"></label><textarea id="seed" rows="2" maxlength="8192"></textarea>
+<label for="novel"><small id="count"></small><span id="novelLabel"></span></label>
+<textarea id="novel" rows="7" maxlength="8192"></textarea>
+<p id="privacy"></p>
+<button id="save"></button><button id="only"></button>
+<details id="returnBox" hidden><summary id="compare"></summary><p id="original"></p><button id="takeBack"></button></details>
+<output role="status" id="status"></output>
+</main>
+<script type="application/json" id="data"><!--SPARKARC_DATA--></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const {locale,color,words,file,max,returnFormat}=JSON.parse(el('data').textContent);
+document.documentElement.lang=locale;
+if(/^#[0-9a-f]{6}$/i.test(color))document.documentElement.style.setProperty('--tint',color);
+document.title=words.name+' · SparkArc';
+for(const key of ['name','seedLabel','novelLabel','privacy','save','only'])el(key).textContent=words[key];
+const seed=el('seed'), novel=el('novel');
+seed.placeholder=words.suggest;novel.placeholder=words.write;
+seed.value=file.seed;novel.value=file.novel;
+function update(){
+  el('count').textContent=novel.value.length+' / '+novel.maxLength;
+  el('status').textContent='';
+}
+update();
+seed.oninput=novel.oninput=update;
+function download(text,name,type){
+  const blob=new Blob([text],{type});
+  if(blob.size>max){el('status').textContent=words.large;return}
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  el('status').textContent=words.done;
+}
+if(returnFormat){
+  el('returnBox').hidden=false;
+  el('compare').textContent=words.compare;
+  el('original').textContent=words.original;
+  el('takeBack').textContent=words.compare;
+  el('takeBack').onclick=()=>{
+    if(!seed.value.trim() || (!novel.value.trim() && file.dialogue===null)){
+      el('status').textContent=words.empty;return;
+    }
+    const data={format:returnFormat,base:{seed:file.seed,novel:file.novel},
+      file:{...file,seed:seed.value,novel:novel.value}};
+    download(JSON.stringify(data),'SparkArc.return.json','application/json');
+  };
+}
+el('save').onclick=()=>{
+  const first=seed.value.trim()?seed.value:novel.value;
+  if(!first.trim()){el('status').textContent=words.empty;return}
+  const body=novel.value.trim()?novel.value:(file.dialogue===null?first:novel.value);
+  download(JSON.stringify({...file,seed:first,novel:body},null,2),'SparkArc.idea.json','application/json');
+};
+el('only').onclick=()=>{
+  const body=novel.value.trim()?novel.value:seed.value;
+  if(!body.trim()){el('status').textContent=words.empty;return}
+  download(body,'SparkArc.txt','text/plain;charset=utf-8');
+};
+</script>
+</body>
+</html>

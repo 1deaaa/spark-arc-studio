@@ -85,9 +85,9 @@
                 v-if="type === 'outline'"
                 size="tiny"
                 type="primary"
-                @click.stop="handleRestore(item)"
+                @click.stop="handleSelect(item)"
               >
-                {{ t('views.world.history.restore') }}
+                {{ t('components.outlineEditor.compare') }}
               </ui-button>
               <!-- 绑定/解绑按钮：仅在有当前项目上下文时可见 -->
               <ui-tooltip
@@ -133,18 +133,21 @@
         </div>
       </div>
     </div>
+    <OutlineHistoryReview v-if="review && prepareOutline && currentProject" :key="currentProject"
+    :id="review.id" :project="currentProject" :title="review.title" :markup="review.markup" :prepare="prepareOutline"
+    @close="review=null" @restored="restored"/>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed, watch,defineAsyncComponent,type PropType } from 'vue';
 import { UiButton, UiIcon, UiEmpty, UiSpin, UiTag, UiBadge, UiTooltip, useMessage } from '@/components/controls';
 import { Clock, FileEdit, Layers, Link2, Pin, PinOff, RefreshCw, Trash } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import {
   getInspirations, deleteInspiration, markInspirationRead,
   bindInspiration, unbindInspiration,
-  getOutlineHistory, deleteOutlineHistory, restoreOutlineFromHistory
+  getOutlineHistory, deleteOutlineHistory
 } from '../../services/api';
 import { useProjectStore } from '../stores/projectStore';
 import bus from '../../eventBus';
@@ -152,13 +155,16 @@ import type {
   InspirationBindChangedPayload,
   InspirationEntry,
   InspirationScope,
-  OutlineHistoryEntry,
+  OutlineHistoryEntry,OutlineData,
 } from '../../services/aiContracts';
 
 type HistoryItem = InspirationEntry | OutlineHistoryEntry;
 type FilterScope = InspirationScope;
 
+const OutlineHistoryReview=defineAsyncComponent(()=>import('./OutlineHistoryReview.vue'));
+const review=ref<{id:number;title:string;markup:string}|null>(null);
 const props = defineProps({
+  prepareOutline:Function as PropType<()=>boolean|Promise<boolean>>,
   type: {
     type: String,
     required: true,
@@ -243,7 +249,9 @@ const emptyDescription = computed(() => {
 
 // 加载历史
 // @param silent - 静默模式：不显示 loading 状态，用于局部更新后的同步
+let outlineRequest=0;
 async function refresh(silent: boolean = false) {
+  const ticket=props.type==='outline'?++outlineRequest:0;
   if (!silent) loading.value = true;
   try {
     let data: HistoryItem[] = [];
@@ -269,6 +277,7 @@ async function refresh(silent: boolean = false) {
     } else {
       if (!projectStore.currentProject) return;
       data = await getOutlineHistory(projectStore.currentProject);
+      if (ticket!==outlineRequest) return;
     }
     history.value = data;
   } catch (e: unknown) {
@@ -276,7 +285,7 @@ async function refresh(silent: boolean = false) {
     const errorMessage = e instanceof Error ? e.message : String(e || t('common.unknownError'));
     message.error(t('views.world.history.loadFailed', { error: errorMessage }));
   } finally {
-    if (!silent) loading.value = false;
+    if (!silent && (!ticket || ticket===outlineRequest)) loading.value = false;
   }
 }
 
@@ -320,7 +329,7 @@ function getItemTitle(item) {
     // 新格式使用 source 的前30个字符作为标题
     return item.source?.slice(0, 30) || t('views.world.history.untitled');
   }
-  return t('views.world.history.outline');
+  return item.title || item.outline?.title || t('views.world.history.outline');
 }
 
 // 获取预览内容
@@ -462,6 +471,12 @@ async function toggleBind(item: HistoryItem) {
 
 // 选择条目
 async function handleSelect(item) {
+  if (props.type==='outline') {
+    if (props.prepareOutline && Number.isSafeInteger(item.id)) {
+      review.value={id:item.id,markup:item.markup??'',title:getItemTitle(item)};
+    }
+    return;
+  }
   // 如果是未读的灵感，标记为已读
   if (props.type === 'muse' && isMcpUnread(item)) {
     try {
@@ -476,18 +491,11 @@ async function handleSelect(item) {
   emit('select', item);
 }
 
-// 恢复大纲
-async function handleRestore(item) {
-  if (props.type !== 'outline') return;
-  
-  try {
-    const outline = await restoreOutlineFromHistory(projectStore.currentProject, item.id);
-    emit('restore', outline);
-    message.success(t('views.world.history.outlineRestored'));
-  } catch (e: unknown) {
-    const errorMessage = e instanceof Error ? e.message : String(e || t('common.unknownError'));
-    message.error(t('views.world.history.restoreFailed', { error: errorMessage }));
-  }
+function restored(outline:OutlineData) {
+  review.value=null;
+  emit('restore',outline);
+  message.success(t('views.world.history.outlineRestored'));
+  void refresh();
 }
 
 // 删除条目
@@ -501,7 +509,11 @@ async function handleDelete(item) {
         emit('unread-change', unreadCount.value);
       }
     } else {
-      await deleteOutlineHistory(projectStore.currentProject, item.id);
+      if (!window.confirm(t('components.outlineEditor.removeEntry'))) return;
+      const project=projectStore.currentProject;
+      const ticket=outlineRequest;
+      await deleteOutlineHistory(project, item.id);
+      if (project!==projectStore.currentProject || ticket!==outlineRequest) return;
     }
     history.value = history.value.filter(h => h.id !== item.id);
     message.success(t('views.world.history.deleted'));
@@ -564,6 +576,7 @@ function handleExternalBindChange(payload: unknown) {
 
 // 项目切换时筛选范围由 projectStore 统一重置；这里只负责刷新数据。
 watch(() => projectStore.currentProject, () => {
+  if (props.type==='outline') {review.value=null;history.value=[];}
   refresh();
 });
 

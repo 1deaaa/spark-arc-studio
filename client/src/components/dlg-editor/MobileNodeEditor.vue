@@ -34,38 +34,39 @@
       <div v-if="type === 'scene' && currentScene" class="editor-form">
         <div class="form-item">
           <label>{{ t('mobileNodeEditor.sceneName') }}</label>
-          <ui-input v-model:value="sceneDraft.scene" :placeholder="t('mobileNodeEditor.sceneName')" @input="applyScene" />
+          <SceneRename />
         </div>
+        <SpeakerRevisions />
         <div class="form-item">
           <label>{{ t('mobileNodeEditor.sceneIntro') }}</label>
           <MobileTextArea
-            v-model:value="sceneDraft.intro"
+            :value="sceneStore.currentScene?.intro || ''"
+            @update:value="sceneStore.updateCurrentScene({ intro: $event })"
             :title="t('mobileNodeEditor.sceneIntro')"
             :placeholder="t('mobileNodeEditor.sceneIntroPlaceholder')"
             :autosize="{ minRows: 2, maxRows: 6 }"
-            @input="applyScene"
           />
         </div>
         <div class="form-item">
           <label>{{ t('mobileNodeEditor.sceneGuide') }}</label>
           <MobileTextArea
-            v-model:value="sceneDraft.guide"
+            :value="sceneStore.currentScene?.guide || ''"
+            @update:value="sceneStore.updateCurrentScene({ guide: $event })"
             :title="t('mobileNodeEditor.sceneGuide')"
             :placeholder="t('mobileNodeEditor.sceneGuidePlaceholder')"
             :autosize="{ minRows: 2, maxRows: 6 }"
-            @input="applyScene"
           />
         </div>
         <div class="form-item">
           <label>{{ t('mobileNodeEditor.sceneThought') }}</label>
           <MobileTextArea
-            v-model:value="sceneDraft.thought"
+            :value="sceneStore.currentScene?.thought || ''"
+            @update:value="sceneStore.updateCurrentScene({ thought: $event })"
             :title="t('mobileNodeEditor.sceneThought')"
             :placeholder="t('mobileNodeEditor.sceneThoughtPlaceholder')"
             :autosize="{ minRows: 1, maxRows: 4 }"
-            @input="applyScene"
           />
-          <div v-if="!sceneDraft.thought && scriptwriterThought" class="thought-hint">
+          <div v-if="!sceneStore.currentScene?.thought && scriptwriterThought" class="thought-hint">
             <ui-text depth="3" size="small">{{ t('mobileNodeEditor.lastAiThought') }}</ui-text>
             <div class="thought-preview">
               <MarkdownRenderer :content="scriptwriterThought" />
@@ -74,45 +75,10 @@
         </div>
 
         <!-- 高级配置（折叠） -->
-        <ui-collapse v-if="showRuntimeFields">
-          <ui-collapse-item name="scene-advanced">
-            <template #header>
-              <ui-space align="center" :size="6">
-                <ui-icon :component="Settings" size="16" />
-                <span class="collapse-label">{{ t('mobileNodeEditor.advancedConfig') }}</span>
-              </ui-space>
-            </template>
-            <div class="form-item">
-              <label>{{ t('mobileNodeEditor.buttonText') }}</label>
-              <ui-input v-model:value="sceneDraft.button_text" :placeholder="t('mobileNodeEditor.buttonTextPlaceholder')" @input="applyScene" clearable />
-            </div>
-            <div class="form-item">
-              <label>{{ t('mobileNodeEditor.triggerEvent') }}</label>
-              <ui-input v-model:value="sceneDraft.trigger_event" :placeholder="t('mobileNodeEditor.triggerEventPlaceholder')" @input="applyScene" clearable />
-            </div>
-            <div class="form-item">
-              <label>{{ t('mobileNodeEditor.priority') }}</label>
-              <ui-input-number v-model:value="sceneDraft.priority" :show-button="true" :placeholder="'0'" style="width: 100%" @update:value="applyScene" />
-            </div>
-            <div class="form-item">
-              <label>{{ t('mobileNodeEditor.onceKey') }}</label>
-              <ui-input v-model:value="sceneDraft.once_key" :placeholder="t('mobileNodeEditor.onceKeyPlaceholder')" @input="applyScene" clearable />
-            </div>
-            <div class="form-item inline">
-              <label>{{ t('mobileNodeEditor.hiddenScene') }}</label>
-              <ui-switch v-model:value="sceneDraft.hiden" @update:value="applyScene" />
-            </div>
-            <div class="form-item">
-              <label>{{ t('mobileNodeEditor.conditions') }}</label>
-              <ConditionsEditor v-model:model-value="sceneDraft.conditions" @update:model-value="applyScene" style="width: 100%" />
-            </div>
-            <div class="form-item">
-              <label>{{ t('mobileNodeEditor.effects') }}</label>
-              <EffectsEditor v-model:model-value="sceneDraft.effects" @update:model-value="applyScene" style="width: 100%" />
-            </div>
-          </ui-collapse-item>
-        </ui-collapse>
-
+          <details class="story-fold" v-if="sceneStore.currentScene" :key="sceneStore.currentScene.__sid">
+            <summary>{{ t('studio.rules') }}</summary>
+            <SceneBeats :scene="sceneStore.currentScene" @change="sceneStore.updateCurrentScene" />
+          </details>
         <div class="form-actions">
           <ui-button type="primary" block @click="addDialogue">
             <template #icon><ui-icon :component="Plus" /></template>
@@ -132,10 +98,7 @@
 
       <!-- 对话编辑 -->
       <div v-else-if="type === 'dialogue' && isDialogueNode(currentNode)" class="editor-form">
-        <div class="form-item">
-          <label>{{ t('mobileNodeEditor.dialogueId') }}</label>
-          <ui-input :value="String(dialogueDraft.id)" disabled />
-        </div>
+
         <div class="form-item">
           <label>{{ t('mobileNodeEditor.character') }}</label>
           <ui-select
@@ -168,7 +131,7 @@
         </div>
 
         <!-- 行为绑定（折叠） -->
-        <ui-collapse v-if="showRuntimeFields">
+        <ui-collapse>
           <ui-collapse-item name="dialogue-act">
             <template #header>
               <ui-space align="center" :size="6">
@@ -236,11 +199,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
-import { UiDrawer, UiDrawerContent, UiInput, UiInputNumber, UiSelect, UiButton, UiIcon, UiSwitch, UiCollapse, UiCollapseItem, UiPopconfirm, UiEmpty, UiSpace, UiText } from '@/components/controls';
-import { ArrowDown, CircleDot, CirclePlus, Film, Gamepad2, MessageCircle, Plus, Redo2, Settings, Trash, Undo2 } from '@lucide/vue';
+import { computed, reactive, watch } from 'vue';
+import { UiDrawer, UiDrawerContent, UiInput, UiSelect, UiButton, UiIcon, UiCollapse, UiCollapseItem, UiPopconfirm, UiEmpty, UiSpace, UiText } from '@/components/controls';
+import { ArrowDown, CircleDot, CirclePlus, Film, Gamepad2, MessageCircle, Plus, Redo2, Trash, Undo2 } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
-import { useSceneStore, type SceneWithClientId } from '../stores/sceneStore';
+import { useSceneStore } from '../stores/sceneStore';
 import { useProjectStore } from '../stores/projectStore';
 import { useFileStore } from '../stores/fileStore';
 import { useCharacterStore } from '../stores/characterStore';
@@ -249,8 +212,10 @@ import type { ArcDialogueNode, ArcOptionNode, ArcScene } from '../../services/ar
 import MobileTextArea from '../editors/mobile/MobileTextArea.vue';
 import SparkTag from '../share/SparkTag.vue';
 import MarkdownRenderer from '../share/MarkdownRenderer.vue';
-import ConditionsEditor from './ConditionsEditor.vue';
-import EffectsEditor from './EffectsEditor.vue';
+import SceneRename from './SceneRename.vue';
+import SpeakerRevisions from './SpeakerRevisions.vue';
+import SceneBeats from './SceneBeats.vue';
+
 import ActEditor from './ActEditor.vue';
 import bus from '../../eventBus';
 
@@ -271,7 +236,7 @@ const drawerHeight = computed(() => {
 const type = computed(() => sceneStore.selectionType);
 const currentScene = computed(() => sceneStore.currentScene);
 const currentNode = computed(() => sceneStore.currentNode);
-const showRuntimeFields = false;
+
 
 const headerIcon = computed(() => {
   if (type.value === 'scene') return Film;
@@ -318,61 +283,7 @@ function debouncedAutoSave() {
   sceneStore.scheduleStorySave({ boundary: true });
 }
 
-// ── 场景草稿 ──
-const sceneDraft = reactive<{
-  scene: string;
-  guide: string;
-  intro: string;
-  thought: string;
-  button_text: string;
-  trigger_event: string;
-  priority: number;
-  once_key: string;
-  hiden: boolean;
-  conditions: ArcScene['conditions'];
-  effects: ArcScene['effects'];
-}>({
-  scene: '', guide: '', intro: '', thought: '',
-  button_text: '', trigger_event: '', priority: 0,
-  once_key: '', hiden: false, conditions: null, effects: null,
-});
-
 const scriptwriterThought = computed(() => (sceneStore.lastScriptwriterThought || '').trim());
-
-watch([
-  () => sceneStore.currentScene,
-  () => sceneStore.selectionType
-], ([s, t]) => {
-  if (!s || t !== 'scene') return;
-  sceneDraft.scene = s.scene || '';
-  sceneDraft.guide = s.guide || '';
-  sceneDraft.intro = s.intro || '';
-  sceneDraft.thought = s.thought || '';
-  sceneDraft.button_text = typeof s.button_text === 'string' ? s.button_text : '';
-  sceneDraft.trigger_event = typeof s.trigger_event === 'string' ? s.trigger_event : '';
-  sceneDraft.priority = Number.isFinite(Number(s.priority)) ? Number(s.priority) : 0;
-  sceneDraft.once_key = typeof s.once_key === 'string' ? s.once_key : '';
-  sceneDraft.hiden = !!s.hiden;
-  sceneDraft.conditions = (s.conditions != null && typeof s.conditions === 'object') ? s.conditions as ArcScene['conditions'] : null;
-  sceneDraft.effects = (s.effects != null) ? s.effects as ArcScene['effects'] : null;
-}, { immediate: true });
-
-function applyScene() {
-  sceneStore.updateCurrentScene({
-    scene: sceneDraft.scene,
-    guide: sceneDraft.guide,
-    intro: sceneDraft.intro,
-    thought: sceneDraft.thought,
-    button_text: sceneDraft.button_text.trim() || undefined,
-    trigger_event: sceneDraft.trigger_event.trim() || undefined,
-    priority: Number.isFinite(Number(sceneDraft.priority)) ? Number(sceneDraft.priority) : 0,
-    once_key: sceneDraft.once_key.trim() || undefined,
-    hiden: !!sceneDraft.hiden,
-    conditions: sceneDraft.conditions,
-    effects: sceneDraft.effects,
-  });
-  debouncedAutoSave();
-}
 
 // ── 对话草稿 ──
 const dialogueDraft = reactive<{ id: number; chr: number | string; txt: string; next: string }>({ id: 0, chr: '旁白', txt: '', next: '' });
@@ -530,6 +441,9 @@ watch(() => projectStore.currentProject, (proj) => {
 </script>
 
 <style scoped>
+.story-fold { padding:12px 0; border-top:1px solid var(--spark-border); }
+.story-fold > summary { cursor:pointer; font-size:16px; color:var(--spark-primary); padding:5px 0; }
+.references { display:flex; flex-wrap:wrap; gap:8px 16px; margin:12px 0; }
 .drawer-header-inner {
   display: flex;
   align-items: center;

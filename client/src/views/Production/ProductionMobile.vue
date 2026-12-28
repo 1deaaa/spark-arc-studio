@@ -60,18 +60,18 @@
         :title="t('views.production.mobile.selectOrCreateFile')"
       />
 
-      <div v-if="!isNovelMode && selectedFilePath" class="detail-bottom-actions">
-        <ui-button quaternary @click="showNodeEditor = true" :disabled="!sceneStore.selectionType">
+      <div v-if="selectedFilePath" class="detail-bottom-actions" :class="{ novel: isNovelMode }">
+        <ui-button v-if="!isNovelMode" quaternary @click="showNodeEditor = true" :disabled="!sceneStore.selectionType">
           <template #icon><ui-icon :component="Pencil" /></template>
           {{ t('views.production.mobile.editNode') }}
         </ui-button>
-        <ui-button quaternary @click="showRuntimeTestDrawer = true" :disabled="!currentScene">
+        <ui-button v-if="!isNovelMode" quaternary @click="showRuntimeTestDrawer = true" :disabled="!currentScene">
           <template #icon><ui-icon :component="RadioTower" /></template>
           {{ t('views.production.mobile.triggerTest') }}
         </ui-button>
-        <ui-button type="primary" @click="showAiDrawer = true" :disabled="!currentScene">
+        <ui-button type="primary" @click="showAiDrawer = true" :disabled="isNovelMode ? typeof sceneStore.scriptData !== 'string' : !currentScene">
           <template #icon><ui-icon :component="Sparkles" /></template>
-          {{ t('views.production.mobile.sceneGeneration') }}
+          {{ t('nodeEditor.presentation.toolboxTitle') }}
         </ui-button>
       </div>
     </ui-spin>
@@ -91,7 +91,8 @@
               <div class="form-item">
                 <label>{{ t('views.production.mobile.sceneIntro') }}</label>
                 <MobileTextArea
-                  v-model:value="sceneIntro"
+                  :value="sceneStore.currentScene?.intro || ''"
+                  @update:value="sceneStore.updateCurrentScene({ intro: $event })"
                   :title="t('views.production.mobile.sceneIntro')"
                   :placeholder="t('views.production.mobile.sceneIntro')"
                   customClass="intro-input"
@@ -101,7 +102,8 @@
               <div class="form-item">
                 <label>{{ t('views.production.mobile.sceneGuide') }}</label>
                 <MobileTextArea
-                  v-model:value="sceneGuide"
+                  :value="sceneStore.currentScene?.guide || ''"
+                  @update:value="sceneStore.updateCurrentScene({ guide: $event })"
                   :title="t('views.production.mobile.sceneGuide')"
                   :placeholder="t('views.production.mobile.sceneGuide')"
                   customClass="guide-input"
@@ -111,44 +113,16 @@
               <div class="form-item">
                 <label>{{ t('views.production.mobile.sceneThought') }}</label>
                 <MobileTextArea
-                  v-model:value="sceneThought"
+                  :value="sceneStore.currentScene?.thought || ''"
+                  @update:value="sceneStore.updateCurrentScene({ thought: $event })"
                   :title="t('views.production.mobile.sceneThought')"
                   :placeholder="t('views.production.mobile.sceneThoughtPlaceholder')"
                   :autosize="{ minRows: 1, maxRows: 6 }"
                 />
               </div>
             </ui-tab-pane>
-            <ui-tab-pane v-if="showRuntimeFields" name="advanced" :tab="t('views.production.mobile.tabAdvanced')">
-              <div class="form-item">
-                <label>{{ t('views.production.mobile.buttonText') }}</label>
-                <ui-input v-model:value="sceneButtonText" :placeholder="t('views.production.mobile.buttonTextPlaceholder')" clearable />
-              </div>
-              <div class="form-item">
-                <label>{{ t('views.production.mobile.triggerEvent') }}</label>
-                <ui-input v-model:value="sceneTriggerEvent" :placeholder="t('views.production.mobile.triggerEventPlaceholder')" clearable />
-              </div>
-              <div class="form-item">
-                <label>{{ t('views.production.mobile.priority') }}</label>
-                <ui-input-number v-model:value="scenePriority" :show-button="true" style="width: 100%" />
-              </div>
-              <div class="form-item">
-                <label>{{ t('views.production.mobile.onceKey') }}</label>
-                <ui-input v-model:value="sceneOnceKey" :placeholder="t('views.production.mobile.onceKeyPlaceholder')" clearable />
-              </div>
-              <div class="form-item inline">
-                <label>{{ t('views.production.mobile.hiddenScene') }}</label>
-                <ui-switch v-model:value="sceneHidden" />
-              </div>
-            </ui-tab-pane>
-            <ui-tab-pane v-if="showRuntimeFields" name="logic" :tab="t('views.production.mobile.tabLogic')">
-              <div class="form-item">
-                <label>{{ t('views.production.mobile.conditions') }}</label>
-                <ConditionsEditor v-model:model-value="sceneConditions" style="width: 100%" />
-              </div>
-              <div class="form-item">
-                <label>{{ t('views.production.mobile.effects') }}</label>
-                <EffectsEditor v-model:model-value="sceneEffects" style="width: 100%" />
-              </div>
+            <ui-tab-pane name="logic" :tab="t('studio.rules')">
+              <SceneBeats v-if="currentScene" :key="currentScene.__sid" :scene="currentScene" @change="sceneStore.updateCurrentScene" />
             </ui-tab-pane>
           </ui-tabs>
         </div>
@@ -192,12 +166,8 @@
     <!-- AI 生成抽屉 -->
     <ui-drawer v-model:show="showAiDrawer" placement="bottom" height="80%">
       <ui-drawer-content closable>
-        <template #header>{{ t('views.production.mobile.sceneGeneration') }}</template>
-        <div class="ai-drawer-body">
-          <AiPanel
-            default-mode="multi-node"
-          />
-        </div>
+        <template #header>{{ t('nodeEditor.presentation.toolboxTitle') }}</template>
+        <AiPanel default-mode="multi-node" />
       </ui-drawer-content>
     </ui-drawer>
 
@@ -207,11 +177,12 @@
 </template>
 
 <script setup lang="ts">
+import SceneBeats from '@/components/dlg-editor/SceneBeats.vue';
 import SceneRename from '@/components/dlg-editor/SceneRename.vue';
 import ArcObjectReferences from '@/components/dlg-editor/ArcObjectReferences.vue';
 import ArcRecut from '@/components/dlg-editor/ArcRecut.vue';
 import { ref, computed, h, onMounted, onUnmounted, inject, watch, type Ref } from 'vue';
-import { UiIcon, UiSpin, UiButton, UiInput, UiInputNumber, UiSelect, UiDrawer, UiDrawerContent, UiTabs, UiTabPane, UiSwitch, UiDropdown, useMessage, type DropdownOption } from '@/components/controls';
+import { UiIcon, UiSpin, UiButton, UiSelect, UiDrawer, UiDrawerContent, UiTabs, UiTabPane, UiDropdown, useMessage, type DropdownOption } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import MobileEmptyState from '../../components/layouts/mobile/MobileEmptyState.vue';
 import { BookOpen, Clapperboard, Clipboard, FilePlus2, FolderPlus, Pencil, Ellipsis, RadioTower, Sparkles, SquarePen } from '@lucide/vue';
@@ -226,8 +197,6 @@ import StorySaveStatus from '@/components/dlg-editor/StorySaveStatus.vue';
 import MobileNodeEditor from '../../components/dlg-editor/MobileNodeEditor.vue';
 import SparkTag from '../../components/share/SparkTag.vue';
 import MobileTextArea from '../../components/editors/mobile/MobileTextArea.vue';
-import ConditionsEditor from '../../components/dlg-editor/ConditionsEditor.vue';
-import EffectsEditor from '../../components/dlg-editor/EffectsEditor.vue';
 import { useStoryFileOptions } from '../../composables/useStoryFileOptions';
 import { getSceneRuntimeSummary, type SceneContentKind } from '../../utils/sceneContentRuntime';
 import { storyTerminologyKey } from '../../utils/storyTerminology';
@@ -256,7 +225,7 @@ const showRuntimeTestDrawer = ref(false);
 const showAiDrawer = ref(false);
 const showNodeEditor = ref(false);
 const selectedFilePath = ref('');
-const showRuntimeFields = false;
+
 
 const currentScene = computed(() => sceneStore.currentScene);
 const workspaceMode = computed(() => sceneStore.workspaceMode || 'script');
@@ -288,16 +257,6 @@ const fileActions = computed<DropdownOption[]>(() => {
   ];
 });
 
-const sceneIntro = ref('');
-const sceneGuide = ref('');
-const sceneThought = ref('');
-const sceneButtonText = ref('');
-const sceneTriggerEvent = ref('');
-const scenePriority = ref(0);
-const sceneOnceKey = ref('');
-const sceneHidden = ref(false);
-const sceneConditions = ref<any>(null);
-const sceneEffects = ref<any>(null);
 
 const { flatOptions: flatStoryOptions, groupedOptions } = useStoryFileOptions(
   () => t('views.production.mobile.rootFiles')
@@ -394,53 +353,10 @@ async function handleFileAction(key: string | number) {
     if (createdPath && type === 'story') {
       await fileStore.setCurrentFile(projectId.value, createdPath);
       selectedFilePath.value = createdPath;
-      hydrateSceneForm();
     }
   } finally {
     creatingFile.value = false;
   }
-}
-
-function hydrateSceneForm() {
-  if (!currentScene.value) {
-    sceneIntro.value = '';
-    sceneGuide.value = '';
-    sceneThought.value = '';
-    sceneButtonText.value = '';
-    sceneTriggerEvent.value = '';
-    scenePriority.value = 0;
-    sceneOnceKey.value = '';
-    sceneHidden.value = false;
-    sceneConditions.value = null;
-    sceneEffects.value = null;
-    return;
-  }
-  sceneIntro.value = currentScene.value.intro || '';
-  sceneGuide.value = currentScene.value.guide || '';
-  sceneThought.value = currentScene.value.thought || '';
-  sceneButtonText.value = typeof currentScene.value.button_text === 'string' ? currentScene.value.button_text : '';
-  sceneTriggerEvent.value = typeof currentScene.value.trigger_event === 'string' ? currentScene.value.trigger_event : '';
-  scenePriority.value = Number.isFinite(Number(currentScene.value.priority)) ? Number(currentScene.value.priority) : 0;
-  sceneOnceKey.value = typeof currentScene.value.once_key === 'string' ? currentScene.value.once_key : '';
-  sceneHidden.value = !!currentScene.value.hiden;
-  sceneConditions.value = (currentScene.value.conditions != null && typeof currentScene.value.conditions === 'object') ? currentScene.value.conditions : null;
-  sceneEffects.value = (currentScene.value.effects != null) ? currentScene.value.effects : null;
-}
-
-function syncSceneMeta() {
-  if (!currentScene.value) return;
-  sceneStore.updateCurrentScene({
-    intro: sceneIntro.value,
-    guide: sceneGuide.value,
-    thought: sceneThought.value,
-    button_text: sceneButtonText.value.trim() || undefined,
-    trigger_event: sceneTriggerEvent.value.trim() || undefined,
-    priority: Number.isFinite(Number(scenePriority.value)) ? Number(scenePriority.value) : 0,
-    once_key: sceneOnceKey.value.trim() || undefined,
-    hiden: !!sceneHidden.value,
-    conditions: sceneConditions.value,
-    effects: sceneEffects.value,
-  });
 }
 
 async function openConfirmedChapter() {
@@ -474,18 +390,6 @@ watch(() => fileStore.confirmedTree, (tree) => {
 watch(() => fileStore.selectedFile?.path, (val) => {
   selectedFilePath.value = val || '';
 });
-
-watch(currentScene, () => {
-  hydrateSceneForm();
-});
-
-watch(
-  [sceneIntro, sceneGuide, sceneThought, sceneButtonText, sceneTriggerEvent, scenePriority, sceneOnceKey, sceneHidden, sceneConditions, sceneEffects],
-  () => {
-    if (showSceneMetaDrawer.value) syncSceneMeta();
-  },
-  { deep: true },
-);
 
 onUnmounted(() => {
   // 组件卸载时务必复位，防止离开创作页后导航仍处于隐藏态
@@ -553,6 +457,7 @@ onUnmounted(() => {
   padding: 8px;
 }
 
+.detail-bottom-actions.novel { grid-template-columns: 1fr; }
 .detail-bottom-actions {
   flex: 0 0 auto;
   display: grid;
@@ -655,13 +560,6 @@ onUnmounted(() => {
   font-size: var(--spark-fs-xs);
   font-weight: 650;
   color: var(--spark-text);
-}
-
-/* AI 抽屉 */
-.ai-drawer-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
 }
 
 </style>

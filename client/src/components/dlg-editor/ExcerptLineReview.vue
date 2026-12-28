@@ -25,7 +25,6 @@
             <template v-if="assignments.has(row.id)">
               <del>{{ row.text }}</del>
               <ins>{{ lines[assignments.get(row.id)!] }}</ins>
-              <small v-if="item.shots?.some(shot => shot.line === row.id)">{{ t('shots.review') }}</small>
             </template>
             <template v-else>{{ row.text }}</template>
           </div>
@@ -36,6 +35,7 @@
       <p v-if="!valid" role="alert">{{ t('excerpt.lineLimit') }}</p>
       <p v-else-if="!preview" role="alert">{{ t('excerpt.error') }}</p>
       <p v-else>{{ t('excerpt.pairScope') }}</p>
+      <LineImpacts v-if="valid && preview && assignments.size" :item="item" :text="result" :targets="[...assignments.keys()]" />
       <div class="actions">
         <button :disabled="busy || !assignments.size" @click="assignments.clear(); before = false">{{ t('excerpt.resetLines') }}</button>
         <button class="submit" :disabled="busy || before || !assignments.size || !preview || !valid"
@@ -52,6 +52,7 @@ import { LockKeyhole, Undo2 } from '@lucide/vue';
 import type { Anchor, Review, SavedExcerpt } from '@/services/excerptDrafts';
 import type { PresentationPayload } from '@/services/presentationService';
 import { compileExcerpt, excerptRows } from '@/services/excerptScene';
+import LineImpacts from './LineImpacts.vue';
 import ExcerptStage from './ExcerptStage.vue';
 
 const props = defineProps<{ item: SavedExcerpt; payload?: PresentationPayload; anchor: Anchor; suggestedLine?: number; busy: boolean }>();

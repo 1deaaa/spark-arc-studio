@@ -4,6 +4,10 @@
 
 ## 先用自己的故事
 
+在「试演灵感 → 游戏」或小说选段改编里展开「选择之后」，点「写下后续」。例如选择交出船票，让玩家等到渡船靠岸，再看见对岸的灯，交出船票、得到回信。没有变化的字段可以留空。试演时先选分支，点模拟事件，再点「看看得失」。每条路线都从同样的物品开始。把交接单交给开发 Agent 即可，真实游戏的库存与到站事件仍需游戏端连接。
+
+需要一套已放好资源的工程时，在 server 运行 `python -m commands game init --output ../.tmp/story-demo --json`。打开输出的 Godot/project.godot 或将 Unity/Assets 导入空工程。修改 source 后用 `python -m commands game sync --directory ../.tmp/story-demo --json` 预览[增量更新](../../docs/project/cli.zh-CN.md#更新已有交付)。若实际游戏在其他目录，仍需把更新过的剧情资源同步到游戏中。可将[接入 Skill](../../server/skills/sparkarc-game/SKILL.md)交给开发 Agent。
+
 在聊天首页点「试演灵感」。输入框留空会载入可编辑的来信样例。切到「游戏」可选择进入哪条分支时发送一次 `light:main`。先编译查看选项去向，再下载 `story.json`。也可以从小说的选段试玩中编译当前改编。编译只把当前 ARC 发给本站，不保存项目或请求模型。若已选择附带原文引用，游戏包也会包含对应的稿件标识、摘要与范围。
 
 把文件按下表放入样例工程即可手动试玩。验收用的 `routes.json` 只适用于与之对应的剧本，自编剧本不能沿用雾港的测试答案。改变台词、选择或动作后重新编译。网页专属画面只留在 ARC，编译摘要列出省略数。
@@ -74,17 +78,69 @@ CLI 接受 1 至 128 条不同编号的路线，每条最多推进 4096 步。�
 - 两端每句都序列化并恢复游标，尝试过期存档与无效选项。恢复不派发动作。A、B1 各开灯一次，B2、C 不开灯，B2 返回塔门后仍可离开，四条路线都有 fog_final 标记。游戏自己保存灯和道具等世界状态，按同一检查点与剧情存档一起还原。
 - 实测环境为 Godot 4.8 stable 标准版无界面回放及主场景启动，Unity 7000.0.0b2 编辑器批处理回放。此处的动作是测试监听器，实际游戏的灯、配音和镜头要在目标工程复核。没有进行移动端或 Web 构建验证。
 
+## 新版发出之前
+
+开发 Agent 在 game sync 预览读取 check.save_review。也可离线执行，输入为 SparkStory 的剧情存档部分。整份宿主存档始终由游戏保管。
+
+~~~sh
+python -m commands game check --package new/story.json --previous-package old/story.json --manifest actions.json --save old/story-save.json --json
+~~~
+
+| save_review.recommendation | 如何处理 |
+|---|---|
+| compare | 没有指定旧档，只比较两个运行版本 |
+| keep | 运行内容一致，所给剧情存档通过当前格式检查 |
+| test_copy | 仅对白正文变化，记录原位置 candidate_at。用独立槽和配套游戏状态复测，仍需作者核对情节含义 |
+| new_slot | 结构、人物、选择、条件、标记或动作变化。保留旧版和旧档，提供新版新局入口 fresh_entry |
+| blocked | 有其他问题或旧档不属于所给旧包，先修复再核对 |
+
+旧档与当前包不符仍会报告 stale_save 并返回 5。建议不代表读档成功，不会写新存档。跨版恢复需要游戏侧显式迁移和验证。带上版交接单的 game report 会给作者端返回 same、dialogue 或 structure，不带玩家档案。
+
+## 游戏持有背包和存档
+
+两端都有两个接入层次。直接播放用 SparkStory。带存档的 [Unity 样例](Unity/FogHarborSample.cs) 和 [Godot 样例](Godot/main.gd) 使用 SparkSession。把对应的 Story 和 Session 文件成对引入。旧工程请在隔离副本升级，game sync 保留自有代码，不替换脚本。
+
+每个游戏存档槽创建一个会话。新局从游戏读取起始库存。读档用 Load 或 load_slot 直接恢复，不能同时传入起始库存。会话沿用原来的进入、事件与离场判定，先在候选游标上推进，再让游戏同步处理旧版本号、候选存档与这一刻的动作。提交失败保留原游标。未提交前不要做不可撤销的外部操作。游戏负责版本冲突、存储事务和动作幂等。详情见[开发 Agent 接入指南](../../server/skills/sparkarc-game/SKILL.md#接到已有游戏的存档)。
+
+可运行的[公会示例（Unity）](examples/clocktown/GuildHost.cs)与[公会示例（Godot）](examples/clocktown/guild_host.gd)演示两个会话争用同一份存档。引擎验证脚本还会逐步拒写一次、重试并比较动作、库存与任务进度。以随包的 `presenter/Portable/examples/clocktown` 目录作为 game init 的源，会额外带上这两份脚本。脚本在隔离工程自己的 .sparkarc-guild 目录逐版本保存世界和剧情，临时文件读回一致后才发布。默认播放器仍使用内存槽。
+
+按[开发 Agent 接入指南](../../server/skills/sparkarc-game/SKILL.md#接到已有游戏的存档)分别启动交信、结算和核账三个进程。核账可反复执行，不应再次扣信件或发银币。另有单次故障演练，在独立临时槽模拟写入失败、重试和损坏记录。出现异常请保留现场。此演练仅供本地单写者使用，不负责硬件故障恢复、并行事务、归档清理或游戏正式存档。
+
+## 任意剧情包的重开演练
+
+生成新工程后，在各自工程内用两个独立进程写档、读档。Unity 验收入口由 Run 改为 SaveRoutes 和 RestoreRoutes，Godot 用 `--script verify.gd -- save` 和 `--script verify.gd -- restore`。两阶段自动比较每条路线的剧情存档，读档后继续播放并核对结果，停留在首步的路线直接核对停留状态。默认验收不落盘。试演档 .sparkarc-replay.json 仅供隔离工程使用，不提交、不发布。双阶段日志配对见[作者回执](../../docs/project/cli.zh-CN.md#让作者看清重开后能否接续)。
+
 ## 扩展一个引擎
 
-1. 使用 [game_package.py](../../server/story/game_package.py) 的 GamePackage 为唯一编译输出定义。format 必须为 sparkarc.game.v1。revision 绑定该次编译的可运行内容，用于检查存档兼容，不代表授权。entry 是首句在 lines 里的编号，不能假设为零。
+1. 使用 [game_package.py](../../server/story/game_package.py) 的 GamePackage 为唯一编译输出定义。按 format 区分 v1 与 v2，拒绝未知版本。revision 绑定该次编译的可运行内容，用于检查存档兼容，不代表授权。entry 是首句在 lines 里的编号，不能假设为零。
 2. 进入一句时显示 scene、speaker 和 text，把 actions 的 name、args 发往游戏显式绑定的处理器。不要通过字符串执行任意脚本。重绘、恢复和无效输入都不再次派发动作。
 3. 有 choices 时等待玩家选择一个合法下标，否则走 advance。沿边先记录非空 mark，再进入 to。-1 表示结束。标记只是完成记录，不推导重复进入权限。不要自己猜后继场景。循环必须由输入推进。
 4. 游戏存档带 revision、at 和 marks。目标版本或编号无效时返回失败并保持现状。游戏需要自行管理玩家身份、存档真实性和跨版本迁移。接收可信构建产物，禁止直接执行网络上传的未审核作品。
 5. 接受同一 routes.json，并验证新增特性可在各适配器运行。增加内容类型前优先判断能否在编译期转成已有的对白、出口和动作。只有引擎确实需要新行为时才协商新能力或格式版本。
 
+## 可玩任务《最后一张船票》
+
+在 server 运行 `python -m commands game init --source ../presenter/Portable/examples/ferry --output ../.tmp/ferry --json`。独立包中的示例目录相对包根为 presenter/Portable/examples/ferry。玩家把唯一的船票交给妹妹或留给自己。检票后船票归零，等待靠岸，再决定是否看见对岸的灯。样例里的模拟事件按钮代替真实游戏的渡船到站通知。
+
+### v2 的进入、结算与存档
+
+含 conditions、effects 或 trigger_event 的剧本自动使用 sparkarc.game.v2。编译器把场景规则汇总到 rules，各项 entry 指向场景首句。只有前往场景入口或结束时结算，嵌套选项回到父级的下一句不结算。动作只在进入可播放台词时触发。
+
+- 最多 32 个有符号 32 位整数计数器。conditions 支持单条比较或一层 all，缺值暂停。effects 支持 set、add、unset，add 对缺值从零开始。结算越界或超出容量时整组放弃，标记和位置均不推进。组内最多 64 项。
+- 先结算离开的场景并记录 once_key，再检查下一场是否已完成、条件与事件。等待时 Current 为空，须区分 Pending 和结束。宿主用 SetCounter / set_counter 同步游戏变量，再调用 Resume / resume 并传入匹配的事件名，无事件时使用空参数。失败时禁止派发动作。一次性场景重复进入会停在入口，宿主可结束对话。
+- 存档增加 pending 和 counters，包含等待中的目标位置。恢复不会重新结算或重放当前动作。routes.json 中 events 按到达时序排列，counters 列出预期最终的全部 key、value 对，缺省均为空。v2 新局可用 initial 注入最多 32 个不同键的整数，结构同 counters。读档时不传初值。
+
+### 停钟之夜
+
+作者可直接在引火的「试演灵感 → 打开作品」打开 [story.arc](examples/clocktown/story.arc)。要按预设路线体验，请让开发 Agent 生成[多场交接单](../../docs/project/cli.zh-CN.md#多场剧本交给作者试玩)。试演允许从旧分岔改选、修改当前台词并下载，游戏中的动作只显示提示。
+
+把上述 ferry 换成 [clocktown](examples/clocktown/story.arc)，即可试跑六种玩法的 [11 条路线](examples/clocktown/routes.json)。样例可模拟补入缺少的计数器、触发游戏事件，展示计数与 notice 通知。示例值取自比较阈值，实际判断仍依赖比较运算符。正式游戏须从自己的系统取值。
+
+要验证玩家无法进入某场景，用 `"stop":"played","stop_scene":"失物公会"` 代替必填的 ending。按顺序区分 played 已完成、blocked 已知条件不满足、missing 变量未提供、event 等待外部信号。可另加 ending 确认此前出现的台词。仍须完整核对已消费的选择、事件和结算。回执中的 completed 代表验收通过，stopped 表示玩家停下的原因。
+
 ## v1 适用范围
 
-输入限 4 MiB、单个 UTF-8 ARC 文件。支持对白、旁白、选择、分支返回、显式跳转、文本参数动作和 once_key 完成标记。未指定跳转的场景完成即结束。省略网页独有的演出、导语和创作笔记。输出摘要列出动作名及略过演出的节点数。重名场景、缺失目标、条件、效果和暂不支持的元数据阻止编译。原始 ARC 解析器仍有容错行为，建议使用工作台已确认的稿件。此子集用于跨引擎验证；需要任务条件、变量效果、全局注册表或正式动作清单时，继续使用 [Unity SQLite SDK](../UnitySDK/README.md)。
+输入限 4 MiB、单个 UTF-8 ARC 文件。普通剧本继续生成 v1，支持对白、旁白、选择、分支返回、显式跳转、文本参数动作和 once_key 完成记录。未指定跳转的场景完成即结束。省略网页独有的演出、导语和创作笔记。重名场景、缺失目标和暂不支持的规则会阻止编译。需要更复杂的条件、全局注册表或正式动作清单时，参阅 [Unity SQLite SDK](../UnitySDK/README.md)。
 
 ## 技术选型依据
 

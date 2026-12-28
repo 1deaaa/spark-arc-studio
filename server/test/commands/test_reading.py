@@ -41,6 +41,104 @@ def api(monkeypatch, tmp_path):
         yield client
 
 
+def test_story_context_and_native_readers_share_project_evidence(api, tmp_path, capsys):
+    from pathlib import Path
+    from core.character_relations import RELATIONS_FILENAME
+    from story.presentation_manifest import save_manifest_to_root
+    from agents.story_memory import StoryMemoryFacade
+
+    root = Path(ensure_project_directory("7", "demo"))
+    for name in ("世界观", "梗概", "节拍表"):
+        (root / (name + ".txt")).write_text(name + "里有灯塔", encoding="utf8")
+    (root / "chr/characters.json").write_text(json.dumps({
+        "1": {"name": "阿澄", "content": "守灯人"}, "2": {"name": "阿澄", "content": "收信人"},
+    }), encoding="utf8")
+    (root / RELATIONS_FILENAME).write_text(json.dumps([
+        {"source": "1", "target": "2", "relation": "笔友"},
+    ]), encoding="utf8")
+    save_manifest_to_root(str(root), {"assets": {
+        "tower": {"type": "background", "title": "塔", "path": "private", "prompt": "private"},
+        "face": {"type": "character_sprite", "title": "肖像", "characterId": "2", "expression": "笑"},
+    }})
+    StoryMemoryFacade("7", "demo").save_state({"character_states": {
+        "阿澄": {"name": "阿澄", "last_seen_title": "最后的航灯"},
+    }})
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def cli(group, verb, *args):
+        assert main([group, verb, "--project", "demo", "--json", *args], transport=httpx.MockTransport(dispatch)) == 0
+        return json.loads(capsys.readouterr().out)["data"]
+
+    for group, tool in [("worldview", "read_worldview"), ("synopsis", "read_synopsis"),
+                        ("beats", "read_beat_sheet"), ("character", "read_character")]:
+        def native():
+            current_user_id.set("7")
+            return invoke_langchain_tool(tool, "demo", {"character_name": "阿澄"} if group == "character" else {})
+
+        text = cli(group, "read", *(["--character-name", "阿澄"] if group == "character" else []))
+        assert text == contextvars.Context().run(native)
+        assert ("笔友" if group == "character" else "灯塔") in text
+
+    query = tmp_path / "query.json"
+    query.write_text(json.dumps({"cast": True, "assets": True, "characters": ["2", "9"],
+                                 "limit": 1, "question": "阿澄最近在哪里？", "documents": ["beats"]}), encoding="utf8")
+    pack = cli("story", "context", "--input", str(query))
+    assert pack["next_cast"] == pack["next_assets"] == 1
+    assert pack["characters"][0]["content"] == "收信人" and "笔友" in pack["characters"][0]["relations"][0]
+    assert pack["missing_characters"] == ["9"] and "最后的航灯" in pack["memory"]
+    assert pack["assets"][0]["character_id"] == "2" and pack["documents"] == {"beats": "节拍表里有灯塔"}
+    context = tmp_path / "context.json"
+    context.write_text(json.dumps(pack), encoding="utf8")
+    plan = tmp_path / "review.json"
+    plan.write_text(json.dumps({"notes": [{"scene": "对岸", "route": "sister", "reason": "靠岸时点灯",
+        "references": [{"kind": "character", "character_id": "2", "quote": "收信人"},
+                       {"kind": "relation", "character_id": "2", "quote": "笔友"},
+                       {"kind": "beats", "quote": "灯塔"}]}]}), encoding="utf8")
+    folder = Path(__file__).resolve().parents[3] / "presenter/Portable/examples/ferry"
+    brief = tmp_path / "review.handoff.json"
+    assert main(["game", "handoff", "--input", str(plan), "--context", str(context),
+                 "--source", str(folder), "--output", str(brief), "--json"]) == 0
+    capsys.readouterr()
+    raw = brief.read_text(encoding="utf8")
+    assert "收信人" not in raw and "最后的航灯" not in raw and "笔友" not in raw
+    refs = json.loads(raw)["review"]["notes"][0]["references"]
+    assert [item["kind"] for item in refs] == ["character", "relation", "beats"]
+    assert refs[0]["character_id"] == "2"
+    query.write_text(json.dumps({"assets": True, "offset": 1}), encoding="utf8")
+    page = cli("story", "context", "--input", str(query))
+    assert page["assets"][0]["id"] == "tower" and "private" not in json.dumps(page)
+    assert page["next_assets"] is None and not page["cast"] and not page["memory"]
+
+
+def test_story_context_route_isolation_and_read_only(api):
+    from pathlib import Path
+    from core.text_revision import read_text_snapshot
+
+    root = Path(ensure_project_directory("7", "demo"))
+    path = next((root / "stories").glob("*.arc"))
+    def call(**query):
+        return api.post("/api/commands/v1/story.context", headers={"Authorization": "test-only"},
+                        json={"project": "demo", "args": {"input": query}})
+
+    route = {"path": path.name, "recording": {
+        "format": "sparkarc.route.v1", "revision": read_text_snapshot(path).revision, "steps": [],
+        "notes": [{"character": "阿澄", "fact": "信", "address": [0, 0], "kind": "learns", "basis": "看见邮戳"}],
+    }}
+    assert "看见邮戳" not in call(route=route).json()["data"]["memory"]
+    route["recording"]["writing_scope"] = "current"
+    assert "看见邮戳" in call(route=route).json()["data"]["memory"]
+    assert call(route=route, question="全项目").status_code == 400
+    assert call(cast=True, user_id="8").status_code == 400
+    path.write_text("# 开端\n[旁白]\n新版本", encoding="utf8")
+    assert call(route=route).status_code == 400
+    (root / "chr/characters.json").unlink()
+    assert call(cast=True).json()["data"]["cast"] == []
+    assert not (root / "chr/characters.json").exists() and not (root / ".story_memory").exists()
+
+
 def test_cli_mcp_same_scene(api, capsys):
     def dispatch(request):
         return api.post(request.url.path, json=json.loads(request.content),
@@ -84,10 +182,33 @@ def test_schema_offline_and_remote_plaintext_denied(monkeypatch, capsys):
     assert main(["project", "list", "--json"]) == 2
     assert json.loads(capsys.readouterr().out)["error"]["code"] == "invalid_request"
 
-def test_local_bundle_never_exposed_to_http(api):
-    result = api.post("/api/commands/v1/check.route", json={"args": {}},
+@pytest.mark.parametrize("name", ["check.route", "skill.install"])
+def test_local_bundle_never_exposed_to_http(api, name):
+    result = api.post("/api/commands/v1/" + name, json={"args": {}},
                       headers={"Authorization": "test-only"})
     assert result.status_code == 404
+
+
+def test_speaker_edits_are_author_only_and_revision_bound(api):
+    from core.auth import get_current_user
+    from core.text_revision import read_text_snapshot
+    from story.file_naming import resolve_manuscript
+    from story.routes_changes import router as review_router
+
+    api.app.include_router(review_router)
+    url = "/api/changes/demo/speaker-edits"
+    path = resolve_manuscript("7", "demo", "开端.arc")
+    snapshot = read_text_snapshot(path)
+    payload = dict(request_id="voice-1", path="开端.arc", base=snapshot.revision, speaker="旁白",
+                   lines=[dict(scene_index=0, scene="开端", ordinal=0, choices=[],
+                               search="样例正文 7", replacement="天黑了")])
+    assert api.post(url, json=payload, headers={"Authorization": "test-only"}).status_code == 401
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "8"}
+    assert api.post(url, json=payload).status_code == 409
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    item = api.post(url, json=payload).json()
+    assert item["source"] == "author" and item["status"] == "pending"
+    assert read_text_snapshot(path).revision == snapshot.revision
 
 
 def test_replay_edit_is_author_only_and_revision_bound(api):
@@ -141,8 +262,13 @@ def test_change_review_flow(api, tmp_path, capsys):
     submit = ("propose", "--request-id", "abc", "--input", str(file))
     assert run(*submit, "--dry-run")["status"] == "preview"
     assert api.get(base).json()["total"] == 0
+    current = api.get(base + "/activity").json()
+    assert current["enabled"] and not current["mcp_enabled"]
     pending = run(*submit)
     assert pending["status"] == "pending"
+    fresh = api.get(base + "/activity").json()
+    assert set(fresh) == {"cursor", "enabled", "mcp_enabled"} and fresh["cursor"] != current["cursor"]
+    assert fresh["cursor"] == api.get(base + "?include_activity=true").json()["cursor"]
     other_page = api.get(base + "?offset=10&pinned=abc").json()
     assert other_page["pages"] == {"abc": 1} and other_page["pinned"][0]["digest"] == pending["digest"]
     comparison = base + "/compare/abc?digest=" + pending["digest"]
@@ -155,6 +281,7 @@ def test_change_review_flow(api, tmp_path, capsys):
     assert api.get(comparison, headers={"Authorization": "test-only"}).status_code == 401
     api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
     assert run(*submit) == pending
+    assert fresh == api.get(base + "/activity").json()
     assert run(*inspect) == snapshot
     api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "8"}
     assert api.get(base).json()["total"] == 0
@@ -164,6 +291,7 @@ def test_change_review_flow(api, tmp_path, capsys):
     api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
     assert api.post(base + "/decision", json=decision).json()["status"] == "committed"
     assert api.post(base + "/decision", json=decision).json()["status"] == "committed"
+    assert fresh != api.get(base + "/activity").json()
     assert "样例对白 7" in run(*inspect)["content"]
     compared = api.get(comparison).json()
     assert compared["candidate"] == compared["current"] and "样例对白" in compared["current"]
@@ -219,6 +347,22 @@ def test_search_pages_literal_visible_body_across_cli_and_mcp(api, capsys):
     assert len(hit["revision"]) == 64
     assert second["next_cursor"] is None
     assert "损坏.md" in first["skipped"] + second["skipped"]
+    boundary = f"{hit['unit_id']}:{hit['revision']}:{hit['offset']}"
+    params = dict(query="灯[1]", scope="novel", before=boundary)
+    assert main(["work", "search", "--project", "demo", "--query", "灯[1]", "--scope", "novel",
+                 "--before", boundary, "--json"], transport=httpx.MockTransport(dispatch)) == 0
+    limited = json.loads(capsys.readouterr().out)["data"]
+    assert limited == api.post("/api/story-search/demo", json=params).json()
+
+    def read_before():
+        current_user_id.set("7")
+        return json.loads(search_manuscripts("demo", **params))
+
+    assert limited == contextvars.Context().run(read_before)
+    assert len(limited["items"]) == 1 and limited["items"][0]["after"] == "。\n🌧"
+    assert limited["next_cursor"] is None
+    assert api.post("/api/story-search/demo", json={**params, "before": boundary.replace(hit["revision"], "0"*64)}).status_code == 400
+    assert api.post("/api/story-search/demo", json={**params, "scope": "all"}).status_code == 400
     assert contextvars.Context().run(mcp, "7", "隐藏内容")["items"] == []
     assert contextvars.Context().run(mcp, "7", "正文", "arc")["items"][0]["after"] == " 7"
     assert contextvars.Context().run(mcp, "7", "正文", "novel")["items"] == []
@@ -621,6 +765,12 @@ def test_saved_route_cli_mcp_and_web_share_addresses(api, capsys, tmp_path):
     explored = json.loads(capsys.readouterr().out)["data"]
     assert explored == call(via_mcp, "7") == api.post("/api/story-replay/demo/example.arc", json=record.model_dump()).json()
     assert any(item["reason"] == "external" for item in explored["survey"]["trials"])
+    record.explore = Exploration(mode="players")
+    local.write_text(record.model_dump_json(), encoding="utf-8")
+    assert main(args, transport=httpx.MockTransport(dispatch)) == 5
+    players = json.loads(capsys.readouterr().out)["data"]
+    assert players == call(via_mcp, "7") == api.post("/api/story-replay/demo/example.arc", json=record.model_dump()).json()
+    assert len(players["survey"]["trials"]) == 4
     record.explore = None
     assert read_text_snapshot(path).revision == record.revision
     record.sandbox = None
@@ -691,6 +841,8 @@ def test_review_permissions_and_retries_across_transports(api, capsys):
                 return {c["mcp_name"] for c in info["commands"]}
 
             assert "change.propose" not in capabilities()
+            assert "read_story_context" in await names()
+            assert (await call("read_story_context", input={"cast": True}))["cast"] == []
             assert cli("change.inspect", path=path).status_code == 403
             assert api.post(url + "/access", json={"enabled": True}).is_success
             assert "change.propose" in capabilities()
@@ -805,6 +957,36 @@ def test_scene_declarations_use_visible_source_and_keep_original_line_numbers(ap
     assert report["edit_issue"] == {"code": "invalid", "line": 22}
     assert report["scene_count"] == 3 and "秘密" not in str(report) and "私人" not in str(report)
     assert api.post("/api/story-references/demo", json={"scene": "塔门", "cursor": "-1:0"}).status_code == 422
+
+
+def test_outline_plan_cli_and_mcp_scoped_without_writes(api, capsys):
+    from pathlib import Path
+    from agents.structure_artifacts import save_project_outline
+    from commands.catalog import OUTLINE_PLAN
+    from commands.service import execute
+    from mcp_server.spark_control.server import plan_outline_files
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def mcp(owner):
+        current_user_id.set(owner)
+        return json.loads(plan_outline_files("demo", "arc", limit=1))
+
+    save_project_outline("7", "demo", "## Chapter 1: 开端\n隐去这一句\n## Chapter 2: 渡口")
+    root = Path(ensure_project_directory("7", "demo"))
+    before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    assert main(["outline", "plan", "--project", "demo", "--format", "arc", "--limit", "1", "--json"],
+                transport=httpx.MockTransport(dispatch)) == 0
+    report = json.loads(capsys.readouterr().out)["data"]
+    assert report == contextvars.Context().run(mcp, "7")
+    assert report["items"][0]["exists"] and report["next_offset"] == 1
+    assert "隐去这一句" not in str(report) and "样例正文" not in str(report)
+    assert contextvars.Context().run(mcp, "8")["items"] == []
+    with pytest.raises(ValueError):
+        execute(OUTLINE_PLAN, "7", "demo", {"format": "arc", "overwrite": True}, channel="mcp")
+    assert before == {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
 
 
 def test_preflight_shared_read_only_and_scoped(api, capsys):
@@ -991,3 +1173,34 @@ def test_arc_objects_follow_edits_and_do_not_change_runtime(api, capsys):
     }).status_code == 409
     latest = {"unit_id": result["unit_id"], "revision": result["revision"]}
     assert api.post(url, json=latest).json() == {"revision": result["revision"]}
+
+
+def test_author_reveal_edits_use_visible_offsets_and_review(api):
+    from pathlib import Path
+    from core.auth import get_current_user
+    from core.text_revision import read_text_snapshot
+    from story.routes_changes import router as review_router
+
+    api.app.include_router(review_router)
+    folder = Path(ensure_project_directory("7", "demo")) / "stories"
+    file = folder / "回信.__spark__chap=002.scene=001.order=002001.md"
+    raw = "<conception>阿晚的真名</conception>\r\n\r\n🌧阿晚。\r\n阿晚。"
+    file.write_bytes(raw.encode())
+    payload = {"path": file.name, "base": read_text_snapshot(str(file)).revision,
+               "edits": [{"search": "阿晚", "replacement": "守灯人", "offset": 5}]}
+    url = "/api/changes/demo/novel-edits"
+    assert api.post(url, json=payload, headers={"Authorization": "test-only"}).status_code == 401
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "8"}
+    assert api.post(url, json=payload).status_code == 404
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    for invalid in [dict(offset=4), dict(offset=None), dict(replacement="<conception>隐藏</conception>")]:
+        wrong = dict(payload, edits=[{**payload["edits"][0], **invalid}])
+        assert api.post(url, json=wrong).status_code == 400
+    item = api.post(url, json=payload).json()
+    assert item["source"] == "author" and item["status"] == "pending"
+    assert item == api.post(url, json=payload).json()
+    assert file.read_bytes() == raw.encode()
+    decision = dict(request_id=item["request_id"], digest=item["digest"], selected=[0], action="apply")
+    assert api.post("/api/changes/demo/decision", json=decision).json()["status"] == "committed"
+    assert file.read_bytes() == (raw[:-3] + "守灯人。").encode()
+    assert api.post(url, json=payload).status_code == 409

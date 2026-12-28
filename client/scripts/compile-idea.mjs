@@ -1,0 +1,34 @@
+// 独立终端直接使用工作台的编译器。只接受标准输入中的数据，不加载工程提供的代码。
+import { readFileSync } from 'node:fs';
+import { parseIdeaFile } from '../src/services/ideaFile.ts';
+
+import { compileSequence, parseSequence, sequenceFormat } from '../src/services/ideaSequence.ts';
+import { importYarn } from '../src/services/yarnBridge.ts';
+
+function handoff(arc, routes, intent) {
+  return {format:'sparkarc.handoff.v1',intent,files:{'story.arc':arc,'routes.json':routes}};
+}
+
+try {
+  const raw=readFileSync(0,'utf8');
+  if (process.argv[2]==='yarn') {
+    const {blocked,notes,source,routes}=importYarn(raw);
+    process.stdout.write(JSON.stringify({
+      notes:notes.map(({line,reason})=>({line,reason})),
+      brief:!blocked && routes.length ? handoff(source,routes,'') : null,
+    }));
+  } else {
+    const value=JSON.parse(raw);
+    if (value?.format===sequenceFormat) {
+      const file=parseSequence(value);
+      const {arc,routes,deliverable}=compileSequence(file);
+      if (!deliverable) process.exitCode=3;
+      else process.stdout.write(JSON.stringify(handoff(arc,routes,file.intent.trim())));
+    } else {
+      const {content,compiled}=parseIdeaFile(value);
+      process.stdout.write(JSON.stringify(handoff(compiled.arc,compiled.handoffRoutes,content.intent.trim())));
+    }
+  }
+} catch {
+  process.exitCode = 2;
+}

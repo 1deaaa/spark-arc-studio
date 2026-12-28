@@ -23,7 +23,7 @@ export default {
         aiSetupTitle: '創作を始める前にAIへ接続',
         aiSetupDesc: 'プラットフォームはAI事業者への接続口、API Keyは自分専用の通行証です。2種類の違いを知っておけば、残高不足や接続エラーにも迷わず対応できます。',
         workflowTitle: 'まず創作フローを確認しましょう',
-        workflowDesc: 'SparkArcは複雑な制作を反復可能な流れに分けます。いつでも前の工程へ戻り、AIディレクターに次の作業を任せられます。',
+        workflowDesc: '担当を選んでモデルとプロンプトを設定します。連携の方向を開くと信号を確認できます。',
         activityBarTitle: '創作ナビゲーション',
         activityBarDesc: '各創作ステップには専用のツールとビューがあります。アイコンをクリックして切り替え。',
         worldTitle: 'インスピレーション & 世界観',
@@ -99,7 +99,7 @@ export default {
       },
       blueprint: {
         toolbarTitle: 'ブループリント階層を選ぶ', toolbarDesc: 'ファイル表示とシーン表示を切り替え、グラフの整理方法を制御します。',
-        canvasTitle: '物語の接続を確認', canvasDesc: 'ノードを配置しポートを接続して、断線、行き止まり、分岐の問題を見つけます。',
+        canvasTitle: '物語の接続を確認', canvasDesc: '目次から原稿を開いて分岐を確認します。キャンバスでシーンを移動・接続できます。',
       },
       style: {
         actionsTitle: '文体プロファイルを作成・読込', actionsDesc: 'サンプルから分析するか既存プロファイルを読み込み、再利用可能な資産として管理します。',

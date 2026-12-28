@@ -25,7 +25,15 @@ export type GlobalLoadingPayload = {
 	statsLabel?: string;
 } & Record<string, unknown>;
 
+export type ChatDraftRequest = {
+  project:string;
+  agent:string;
+  text:string;
+  accept:()=>void;
+};
+
 type AppEventMap = {
+  'prepare-chat-draft': ChatDraftRequest;
 	'cancel-loading': CancelLoadingPayload;
 	'global-loading': GlobalLoadingPayload;
 	'inspiration-bind-changed': InspirationBindChangedPayload;

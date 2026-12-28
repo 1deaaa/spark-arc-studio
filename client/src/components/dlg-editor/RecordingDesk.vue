@@ -1,0 +1,310 @@
+<template>
+  <details ref="drawer" class="recording" @toggle="opened=($event.currentTarget as HTMLDetailsElement).open">
+    <summary>
+      <Languages :size="16" /> {{ t('recording.title') }}
+      <b v-if="dirty"> · {{ t('recording.unsaved') }}</b>
+      <b v-if="warnings.length"> · {{ t('recording.check',{n:warnings.length}) }}</b>
+    </summary>
+    <label v-if="!blocked && tracks.length>1">{{ t('recording.part') }}
+      <select :value="track.key" :disabled="busy || dirty" @change="switchTrack(($event.target as HTMLSelectElement).value)">
+        <option v-for="part in tracks" :key="part.key" :value="part.key">{{ title(part.key) }}</option>
+      </select>
+    </label>
+    <p v-if="blocked">{{ t('frameLock.first') }}</p>
+    <p v-else-if="!rows.length || rows.length>256">{{ t('recording.limit') }}</p>
+    <template v-else>
+      <small>{{ t('recording.scope') }}</small>
+      <label>{{ t('recording.language') }}
+        <input v-model.trim="tag" list="recording-languages" maxlength="35" :disabled="busy || dirty" />
+        <datalist id="recording-languages"><option v-for="lang in languages" :key="lang" :value="lang"></option></datalist>
+      </label>
+      <p v-if="!valid" role="alert">{{ t('recording.badLanguage') }}</p>
+      <template v-else-if="!complete">
+        <template v-if="active?.stale">
+          <p>{{ current+1 }} / {{ rows.length }} · {{ active.source }}</p>
+          <p class="warning">{{ t('recording.old') }} {{ active.take?.speaker }} · {{ active.take?.source }}</p>
+        </template>
+        <button :disabled="busy" @click="submit([])">{{ t('recording.prepare') }}</button>
+      </template>
+      <template v-else-if="active?.key">
+        <div class="rail">
+          <button :disabled="!current" @click="seek(current-1)" :aria-label="t('excerpt.previousLine')"><ChevronLeft :size="16"/></button>
+          <button @click="seek(current)">{{ current+1 }} / {{ rows.length }} · {{ active.source }}</button>
+          <button :disabled="current>=rows.length-1" @click="seek(current+1)" :aria-label="t('excerpt.next')"><ChevronRight :size="16"/></button>
+        </div>
+        <button class="warning" v-if="warnings.length" @click="nextWarning">{{ t('recording.next',{n:warnings.length}) }}</button>
+        <p v-if="active.stale" class="warning">{{ t('recording.old') }} {{ active.take?.speaker }} · {{ active.take?.source }}</p>
+        <fieldset :disabled="busy || !!incoming">
+          <label>{{ t('recording.translation') }}
+            <textarea :value="fields.translation" @input="update({translation:($event.target as HTMLInputElement).value})" rows="2" maxlength="2048" :placeholder="t('recording.preview')" />
+          </label>
+          <div class="pair">
+            <label>{{ t('recording.actor') }}<input maxlength="80" :value="fields.actor" @input="update({actor:($event.target as HTMLInputElement).value})"/></label>
+            <label>{{ t('recording.duration') }}<input type="number" min="0.3" max="120" step="0.001" v-model="seconds" :placeholder="String(suggested)"/></label>
+          </div>
+          <small v-if="invalidTime" class="warning">{{ t('recording.timeRange') }}</small>
+          <small v-else-if="tooFast" class="warning">{{ t('recording.long',{n:suggested}) }}</small>
+          <label>{{ t('recording.pronunciation') }}<input maxlength="320" :value="fields.pronunciation" @input="update({pronunciation:($event.target as HTMLInputElement).value})" /></label>
+          <VoiceLookup v-if="project && visible && opened" :key="JSON.stringify([project,item.version,track.key,language])"
+            :project="project" :language="language" :current="current" :rows="rows" :changes="changes"
+            @apply="applyVoices" />
+          <LocalRecording :key="JSON.stringify([project,item.id,language])" :changes="changes" @fill="fillTimes" :rows="rows" :current="current" :track="track.key"
+            :visible="visible && opened" :timing="fields.duration_ms" @timing="update({duration_ms:$event})" />
+          <div class="actions">
+            <button :disabled="invalidTime || (!dirty && !active.stale)" @click="save">
+              {{ t(active.stale ? 'recording.confirm' : 'recording.save') }}
+            </button>
+            <button v-if="dirty" @click="reset">{{ t('excerpt.cancel') }}</button>
+          </div>
+        </fieldset>
+        <div v-if="!dirty" class="actions">
+          <button :disabled="busy" @click="download"><Download :size="15"/>{{ t('recording.export') }}</button>
+          <button :disabled="busy" @click="file?.click()"><Upload :size="15"/>{{ t('recording.import') }}</button>
+          <input hidden type="file" ref="file" accept=".json,application/json" @change="read"/>
+        </div>
+        <section v-if="incoming">
+          <p>{{ t('recording.returned',{count:incoming.candidates.length,skipped:incoming.skipped}) }}</p>
+          <article v-for="candidate in incoming.candidates" :key="candidate.incoming.key">
+            <label><input type="checkbox" :value="candidate.incoming.key" v-model="selected" :disabled="busy"/>
+              {{ candidate.index+1 }} · {{ candidate.source }}
+            </label>
+            <small v-if="candidate.original">{{ t('recording.before') }} · {{ describe(candidate.original) }}</small>
+            <p>{{ t('recording.after') }} · {{ describe(candidate.incoming) }}</p>
+          </article>
+          <div class="actions">
+            <button v-if="incoming.candidates.length" :disabled="busy || !selected.length" @click="accept">{{ t('recording.use',{n:selected.length}) }}</button>
+            <button :disabled="busy" @click="reset">{{ t('excerpt.cancel') }}</button>
+          </div>
+        </section>
+        <details v-if="orphans.length && !dirty">
+          <summary>{{ t('recording.orphan',{n:orphans.length}) }}</summary>
+          <article v-for="cue in orphans" :key="cue.key">
+            <small>{{ title(cue.track ?? 'main') }}</small>
+            <p v-for="(take,lang) in cue.takes" :key="lang">{{ lang }} · {{ take.source }} → {{ describe(take) }}</p>
+            <button :disabled="busy || !canBind" @click="submit([],cue.key)">{{ t('recording.bind',{n:current+1}) }}</button>
+          </article>
+          <small v-if="!canBind">{{ t('recording.occupied') }}</small>
+        </details>
+      </template>
+      <details v-if="valid && !dirty" class="caption-plan" @toggle="planning=($event.currentTarget as HTMLDetailsElement).open">
+        <summary>{{ t('captionDesk.title') }} · WebVTT</summary>
+        <template v-if="planning && opened">
+          <label v-if="choices.length">{{ t('captionDesk.scope') }}
+            <select v-model="route">
+              <option value="">{{ t('captionDesk.part') }} · {{ title(track.key) }}</option>
+              <option v-for="part in choices" :key="part.key" :value="part.label">
+                {{ t('recording.shared') }} → {{ part.label }}
+              </option>
+            </select>
+          </label>
+          <label>{{ t('captionDesk.text') }}
+            <select v-model="mode">
+              <option v-for="key in modes" :key="key" :value="key">{{ t('captionDesk.'+key) }}</option>
+            </select>
+          </label>
+          <small>{{ t('captionDesk.timing',{language}) }}</small>
+          <small v-if="!plan" role="alert">{{ t('captionDesk.empty') }}</small>
+          <template v-else-if="plan.issues.length">
+            <p>{{ t('captionDesk.gaps',{n:plan.issues.length,total:plan.count}) }}</p>
+            <button type="button" :disabled="busy" @click="locateGap">
+              {{ t('captionDesk.'+plan.issues[0].reason) }} · {{ title(plan.issues[0].part) }}
+              · {{ plan.issues[0].index+1 }} · {{ plan.issues[0].source.slice(0,40) }} ↗
+            </button>
+          </template>
+          <button v-else type="button" :disabled="busy || !plan.file" @click="exportCaptions">
+            <Download :size="15"/>{{ t('captionDesk.download',{n:plan.count,s:plan.seconds}) }}
+          </button>
+        </template>
+      </details>
+      <p v-if="error" role="alert">{{ t('recording.invalid') }}</p>
+    </template>
+  </details>
+</template>
+<script setup lang="ts">
+import { computed,ref,shallowRef,watch } from 'vue';
+import { ChevronLeft,ChevronRight,Download,Languages,Upload } from '@lucide/vue';
+import { useI18n } from 'vue-i18n';
+import VoiceLookup from './VoiceLookup.vue';
+import LocalRecording from './LocalRecording.vue';
+import { downloadBlob } from '@/utils/downloadBlob';
+import type { SavedExcerpt } from '@/services/excerptDrafts';
+import { recordingRows,recordingSheet,validClipTime,captionPlan,type CaptionMode,returnedSheet,takeFields,languageTag,readingDuration,maxSheetBytes,
+  recordingTracks,stageCaptions,type VoiceReference,type RecordingRequest,type CueEdit,type TakeFields } from '@/services/recordingSheet';
+
+const props=defineProps<{project:string;item:SavedExcerpt;current:number;busy:boolean;blocked:boolean;visible:boolean}>();
+const emit=defineEmits<{seek:[index:number,branch:number|null];save:[request:RecordingRequest]}>();
+const { t,locale }=useI18n();
+const opened=ref(false);
+const tag=ref(locale.value.startsWith('en')?'zh-CN':'en-US');
+const language=computed(()=>tag.value.toLowerCase());
+const valid=computed(()=>languageTag.test(language.value));
+const languages=computed(()=>[...new Set(['en-us','zh-cn','ja-jp','ko-kr',...(props.item.cues??[]).flatMap(c=>Object.keys(c.takes))])]);
+const tracks=computed(()=>recordingTracks(props.item));
+const selectedPart=ref('main');
+const track=computed(()=>tracks.value.find(t=>t.key===selectedPart.value) ?? tracks.value[0]);
+const localLine=ref(0);
+const rows=computed(()=>recordingRows(props.item,language.value,track.value.key));
+const current=computed(()=>Math.max(0,Math.min(rows.value.length-1,track.value.branch===null ? props.current : localLine.value)));
+const suffix=computed(()=>track.value.branch===null?'':'-'+(track.value.branch+1)+'-'+track.value.phase);
+
+function title(key:string) {
+  if (key==='main') return t('recording.shared');
+  const label=key.slice(key.indexOf(':')+1);
+  return label+' · '+t(key.startsWith('after:')?'recording.later':'recording.immediate');
+}
+function seek(line:number) {
+  localLine.value=line;
+  emit('seek',line+track.value.start,track.value.branch);
+}
+function switchTrack(key:string,index=0) {
+  if (dirty.value || props.busy) return;
+  selectedPart.value=key;
+  error.value=false;
+  seek(index);
+}
+function focus(line:number,branch:number|null) {
+  if (!opened.value || props.blocked || dirty.value || props.busy) return;
+  const part=[...tracks.value].reverse().find(t=>t.branch===branch && t.start<=line);
+  if (!part) return;
+  selectedPart.value=part.key;
+  localLine.value=line-part.start;
+}
+const complete=computed(()=>rows.value.every(row=>row.key));
+const active=computed(()=>rows.value[current.value]);
+const orphans=computed(()=>props.item.cues?.filter(c=>c.line===null) ?? []);
+const canBind=computed(()=>!Object.keys(props.item.cues?.find(c=>c.key===active.value?.key)?.takes ?? {}).length);
+const warnings=computed(()=>rows.value.flatMap((r,i)=>r.stale?[i]:[]));
+function nextWarning() {
+  seek(warnings.value.find(n=>n>current.value) ?? warnings.value[0]);
+}
+
+const changes=ref<Record<string,TakeFields>>({});
+const file=ref<HTMLInputElement>();
+const incoming=shallowRef<ReturnType<typeof returnedSheet>>();
+const selected=ref<string[]>([]);
+const error=ref(false);
+const dirty=computed(()=>!!incoming.value || Object.keys(changes.value).length>0);
+const fields=computed(()=>{
+  const row=active.value;
+  return row?.key ? (changes.value[row.key] ?? takeFields(row.take)) : takeFields();
+});
+function fillTimes(updates:{index:number;ms:number}[]){
+  if(props.busy||props.blocked||incoming.value)return;
+  for(const {index,ms} of updates)update({duration_ms:ms},index);
+}
+function applyVoices(reference:VoiceReference,indices:number[]) {
+  if (props.busy || props.blocked || incoming.value) return;
+  for (const index of indices) update({[reference.field]:reference.value},index);
+}
+function update(patch:Partial<TakeFields>,index=current.value) {
+  const row=rows.value[index];
+  if (!row?.key) return;
+  const value={...(changes.value[row.key] ?? takeFields(row.take)),...patch};
+  if (JSON.stringify(value)===JSON.stringify(takeFields(row.take))) delete changes.value[row.key];
+  else changes.value[row.key]=value;
+}
+const seconds=computed({
+  get:()=>fields.value.duration_ms===null?'':fields.value.duration_ms/1000,
+  set:(n:string|number)=>update({duration_ms:n===''?null:Math.round(Number(n)*1000)}),
+});
+const suggested=computed(()=>Math.ceil(readingDuration(fields.value.translation || active.value?.source || '')/100)/10);
+const invalidTime=computed(()=>Object.values(changes.value).some(row=>row.duration_ms!==null &&
+  !validClipTime(row.duration_ms)));
+const tooFast=computed(()=>seconds.value!=='' && Number(seconds.value)<suggested.value);
+const captions=computed(()=>!opened.value || !valid.value || props.blocked || invalidTime.value ? undefined :
+  stageCaptions(props.item,language.value,changes.value));
+const drawer=ref<HTMLDetailsElement>();
+function inspectLanguage(language:string) {
+  if (!drawer.value || dirty.value || props.busy || props.blocked) return;
+  selectedPart.value='main';
+  tag.value=language;
+  drawer.value.open=true;
+  drawer.value.querySelector('summary')?.focus();
+}
+defineExpose({dirty,captions,focus,inspectLanguage});
+function describe(fields:TakeFields) {
+  return [fields.translation || '—',fields.actor,fields.pronunciation,fields.duration_ms ? fields.duration_ms/1000+' s':''].filter(Boolean).join(' · ');
+}
+function reset() {
+  changes.value={};
+  error.value=false;
+  incoming.value=undefined;
+  selected.value=[];
+}
+watch([()=>props.item.version,language],()=>{
+  if (track.value.key!==selectedPart.value) selectedPart.value='main';
+  reset();
+});
+function submit(edits:CueEdit[],rebind?:string) {
+  if (props.blocked || props.busy || !valid.value) return;
+  emit('save',{action:'recording',language:language.value,edits,...(track.value.branch!==null && {track:track.value.key}),...(rebind?{rebind,target:active.value.line}:{})});
+}
+function save() {
+  const edits=Object.entries(changes.value).map(([key,row])=>({key,...row}));
+  if (active.value?.stale && active.value.key && !changes.value[active.value.key])
+    edits.push({key:active.value.key,...fields.value});
+  submit(edits);
+}
+function accept() {
+  if (incoming.value) submit(incoming.value.candidates.filter(c=>selected.value.includes(c.incoming.key)).map(c=>c.incoming));
+}
+const planning=ref(false);
+const modes=['translated','original','both'] as const;
+const mode=ref<CaptionMode>('translated');
+const route=ref('');
+const choices=computed(()=>tracks.value.filter(part=>part.phase==='choice'));
+const plan=computed(()=>captionPlan(props.item,language.value,
+  route.value?{route:route.value}:{part:track.value.key},mode.value));
+watch(()=>props.item.id,()=>{route.value='';mode.value='translated';});
+function locateGap(){
+  const gap=plan.value?.issues[0];
+  if(!gap || props.busy || dirty.value)return;
+  switchTrack(gap.part,gap.index);
+  drawer.value?.scrollIntoView?.({block:'start'});
+}
+function exportCaptions() {
+  if (!plan.value?.file || dirty.value || props.busy || props.blocked) return;
+  const choice=choices.value.find(part=>part.label===route.value);
+  const section=choice?'-route-'+(choice.branch!+1):suffix.value;
+  const style=mode.value==='translated'?'':'-'+mode.value;
+  downloadBlob(new Blob([plan.value.file],{type:'text/vtt;charset=utf-8'}),'SparkArc-'+language.value+section+style+'.vtt');
+}
+function download() {
+  downloadBlob(new Blob([recordingSheet(props.item,language.value,track.value.key)],{type:'application/json'}),'SparkArc-'+language.value+suffix.value+'.recording.json');
+}
+async function read() {
+  const picked=file.value?.files?.[0];
+  if (!file.value || !picked) return;
+  file.value.value='';
+  const item=props.item, lang=language.value, part=track.value.key;
+  try {
+    if (picked.size>maxSheetBytes) throw new Error('size');
+    const data=returnedSheet(await picked.text(),item,lang,part);
+    if (props.item!==item || language.value!==lang || track.value.key!==part || dirty.value) return;
+    error.value=false;
+    incoming.value=data;
+    selected.value=data.candidates.filter(c=>!c.original).map(c=>c.incoming.key);
+  } catch { error.value=true; }
+}
+</script>
+<style scoped>
+.caption-plan {margin-block:12px;border-top:1px dashed var(--spark-revision-rule);padding-top:8px}
+.caption-plan summary {cursor:pointer;color:var(--spark-revision-mark)}
+.caption-plan button {max-width:100%;overflow-wrap:anywhere}
+.recording { border-top:1px dashed var(--spark-revision-rule); padding:10px 0; color:var(--spark-text); overflow-wrap:anywhere; }
+summary,button { cursor:pointer; color:var(--spark-revision-mark); }
+summary svg { vertical-align:middle; }
+fieldset { border:0; margin:0; padding:0; min-width:0; display:grid; gap:8px; }
+label,small { display:block; font-size:14px; margin:5px 0; }
+small { color:var(--spark-text-muted); }
+select,input:not([type=checkbox]):not([hidden]),textarea { display:block; width:100%; min-width:0; box-sizing:border-box; padding:7px 10px; border:1px solid var(--spark-revision-rule); background:var(--spark-revision-paper); font:inherit; color:inherit; border-radius:6px; }
+button { display:inline-flex; align-items:center; gap:6px; font:inherit; padding:6px 8px; background:linear-gradient(110deg,var(--spark-revision-wash),transparent); border:1px solid var(--spark-revision-rule); border-radius:7px; text-align:start; }
+button:disabled { opacity:.5; cursor:default; }
+.rail,.pair { display:grid; gap:8px; margin:8px 0; }
+.rail { grid-template-columns:auto minmax(0,1fr) auto; }
+.pair { grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr)); }
+.actions { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.warning,[role=alert] { color:var(--spark-revision-cut); }
+article { border-block-start:1px solid var(--spark-revision-rule); padding:8px 0; }
+p { margin:4px 0; white-space:pre-wrap; }
+</style>

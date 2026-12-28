@@ -166,7 +166,7 @@ def test_excerpt_retains_source_across_edits_and_rejects_stale_writes(author):
     url = "/api/manuscript/demo/excerpts"
     endpoint = f"{url}/{uuid4()}"
     anchor = dict(note["anchor"], offset=0, matched="雨\n🌧灯塔")
-    script = dict(version=0, anchor=anchor, speaker="阿青", text="风停了", fork=False,
+    script = dict(version=0, anchor=anchor, speaker="阿青", text="风停了", fork=False, intent="灯亮后解锁渡船",
                   branches=[dict(label="去", outcome="见到灯塔"), dict(label="留", outcome="等雨停")])
     original = chapter.read_bytes()
     assert client.put(endpoint, json=dict(script, anchor=dict(anchor, offset=1))).status_code == 409
@@ -180,6 +180,7 @@ def test_excerpt_retains_source_across_edits_and_rejects_stale_writes(author):
     assert client.put(f"{url}/{uuid4()}", json=script).status_code == 409
     update = dict(script, anchor=None, version=1, fork=True)
     changed = client.put(endpoint, json=update).json()
+    assert changed["intent"] == "灯亮后解锁渡船"
     assert changed["version"] == 2 and changed["hit"] == saved.json()["hit"]
     assert client.put(endpoint, json=update).status_code == 409
     assert client.get(url).json()["items"] == [changed]
@@ -221,6 +222,24 @@ def test_story_moment_survives_old_clients_and_requires_explicit_clear(author):
     assert client.put(url, json={**data, "version": 1, "moment": None}).status_code == 409
     assert client.put(url, json={**data, "version": 2, "moment": None}).json()["moment"] is None
     assert client.put(url, json={**data, "version": 3, "moment": {"order": 1.5}}).status_code == 422
+
+def test_journey_compatibility_and_time_validation(author):
+    client, _, data, _ = author
+    key = str(uuid4())
+    url = f"{URL}/{key}"
+    start = dict(day=1, clock="23:50")
+    end = dict(day=2, clock="00:05")
+    journey = dict(at=start, until=end, place="港口", from_note=str(uuid4()), minutes=40, reported=True)
+    for invalid in [dict(until=start, at=end), dict(at=dict(day=1, clock="24:00")),
+                    dict(minutes=30), dict(from_note=key), dict(minutes=-1)]:
+        assert client.put(url, json={**data, "moment": dict(journey=invalid)}).status_code == 422
+    assert client.put(url, json={**data, "moment": dict(journey=journey)}).status_code == 200
+    old = dict(version=1, text="船票", kind="clue", moment=dict(subject="阿青"))
+    assert client.put(url, json=old).json()["moment"]["journey"] == journey
+    assert client.get(URL).json()["items"][0]["moment"]["journey"] == journey
+    cleared = client.put(url, json={**old, "version": 2, "moment": dict(journey=None)})
+    assert "journey" not in cleared.json()["moment"]
+
 
 def test_line_review_updates_only_chosen_lines_and_tracks_sources(author):
     client, _, note, chapter = author
@@ -366,20 +385,85 @@ def test_game_preview_uses_same_package_as_cli_without_project(author):
     assert client.post(url, json={"source": "字" * 65537}).status_code == 422
 
 
+def test_trial_rehearses_without_writing_and_edits_only_the_addressed_line(author):
+    client, _, _, chapter = author
+    original = chapter.read_bytes()
+    url = "/api/manuscript/game-trial"
+    source = ('# 车站\r\n[甲]\r\n等我。\r\n<choice>\r\n  <opt text="走">\r\n    [乙]\r\n    等我。\r\n'
+              '    @next 渡口\r\n  </opt>\r\n</choice>\r\n# 渡口\r\n@meta trigger_event:到站\r\n[甲]\r\n上船。\r\n@act light:main')
+    first = client.post(url, json={"source": source})
+    assert first.json()["status"] == "choice" and first.headers["cache-control"] == "private, no-store"
+    path = {"source": source, "choices": [0]}
+    paused = client.post(url, json=path).json()
+    assert paused["status"] == "event" and paused["key"] == "到站" and len(paused["visits"]) == 2
+    edit = {"at": paused["visits"][-1]["at"], "original": "等我。", "text": "慢走。"}
+    result = client.post(url, json=dict(path, events=["到站"], edit=edit)).json()
+    assert result["edited_source"] == source.replace("    等我。", "    慢走。")
+    assert result["status"] == "end"
+    assert result["package"]["lines"][result["visits"][-1]["at"]]["actions"] == [{"name": "light", "args": ["main"]}]
+    for invalid in (dict(path, events=["未到"]), dict(path, choices=[-1]), dict(path, user_id="8"),
+                    dict(path, edit=dict(edit, original="过期")), dict(path, edit=dict(edit, text="@act light:other"))):
+        assert client.post(url, json=invalid).status_code == 422
+    assert chapter.read_bytes() == original
+
+
+def test_trial_renames_only_visited_choice_and_preserves_other_scenes(author):
+    client, *_ = author
+    url = "/api/manuscript/game-trial"
+    fork = ('[甲]\n再等等？\n<choice>\n  <opt text="留下">\n    [乙]\n    好。\n  </opt>\n'
+            '  <opt text="离开">\n    [乙]\n    走吧。\n  </opt>\n</choice>\n')
+    source = '# 站台\n' + fork + '[甲]\n车来了。\n@next 车厢\n# 车厢\n' + fork
+    at = client.post(url, json={"source": source}).json()["visits"][0]["at"]
+    edit = {"at": at, "option": 0, "original": "留下", "text": "再等一班",
+            "routes": [{"choices": ["留下", "留下"]}, {"choices": ["离开", "留下"]}]}
+    data = {"source": source, "choices": ["留下", "离开"], "edit": edit}
+    result = client.post(url, json=data).json()
+    assert result["renamed"] == [[0], [0], []]
+    assert result["edited_source"] == source.replace("留下", "再等一班", 1)
+    replay = client.post(url, json={"source": result["edited_source"], "choices": ["再等一班", "离开"]}).json()
+    assert replay["visits"] == result["visits"] and replay["status"] == "end"
+    for text in ("离开", '破坏">', "一\n二"):
+        assert client.post(url, json=dict(data, edit=dict(edit, text=text))).status_code == 422
+
+
+def test_trial_checks_work_even_for_new_drafts_and_copies(author):
+    client, owner, _, chapter = author
+    url = "/api/manuscript/demo/ideas"
+    scope = client.get(url + "/scope").json()["scope"]
+    headers = {"X-SparkArc-Work": scope}
+    data = dict(seed="信", novel="落雪", speaker="", fork=False, dialogue=None, version=0,
+                branches=[dict(label="", outcome="")] * 2)
+    assert client.put(f"{url}/{uuid4()}", json=data, headers=headers).status_code == 200
+    assert len(client.get(url, headers=headers).json()["items"]) == 1
+    owner["user_id"] = "8"
+    for target in ("另一账号", "同名新作"):
+        if target == "同名新作":
+            owner["user_id"] = "7"
+            root = chapter.parent.parent
+            root.rename(root.with_name("旧作"))
+            ensure_project_directory("7", "demo")
+        assert client.get(url, headers=headers).status_code == 412
+        assert client.put(f"{url}/{uuid4()}", json=data, headers=headers).status_code == 412
+        assert client.get(url).json()["items"] == []
+
+
 def test_idea_is_private_versioned_and_keeps_manual_dialogue_and_game_events(author):
     client, owner, _, chapter = author
     original = chapter.read_bytes()
     url = "/api/manuscript/demo/ideas"
     key = str(uuid4())
     uri = f"{url}/{key}"
-    data = dict(seed="迟到的信", novel="门响了。", speaker="", fork=True, dialogue=None, version=0,
-                branches=[dict(label="开门", outcome="十年后的我", lightMain=True),
+    data = dict(seed="迟到的信", novel="门响了。", speaker="", fork=True, dialogue=None, version=0, intent="开门会暴露行踪",
+                branches=[dict(label="开门", outcome="十年后的我", lightMain=True,
+                               consequence=dict(cost="钥匙", owned=True, reward="回信", event="门开了", text="她没有认出我。")),
                           dict(label="等", outcome="又一封信", lightMain=False)])
     saved = client.put(uri, json=data).json()
     assert saved == dict(data, id=key, version=1)
     assert client.put(uri, json=dict(data, version=1)).json() == saved
-    edited = dict(data, version=1, dialogue="", fork=False)
+    edited = dict(data, version=1, dialogue="", fork=False, scene="雨夜")
     assert client.put(uri, json=edited).json() == dict(edited, version=2, id=key)
+    legacy = {k: v for k, v in edited.items() if k not in {"intent", "scene"}}
+    assert client.put(uri, json=dict(legacy, version=2)).json() == dict(edited, version=2, id=key)
     assert client.put(uri, json=dict(data, version=1, novel="另一份")).status_code == 409
     assert client.get(url).json()["items"] == [dict(edited, version=2, id=key)]
     assert client.put(uri, json=dict(data, version=2, branches=[])).status_code == 422
@@ -422,3 +506,333 @@ def test_novel_excerpt_can_save_library_background_without_enabling_script_setti
     owner["user_id"] = "8"
     assert client.get(asset["url"]).status_code == 404
     assert not client.get(drafts).json()["items"]
+
+def test_term_recheck_tracks_unmarked_sentences_without_reapplying_decisions(author):
+    from core.text_revision import commit_text, read_text_snapshot
+
+    client, owner, _, path = author
+    base = "/api/manuscript/demo"
+    headers = {"X-SparkArc-Work": client.get(base + "/scope").json()["scope"]}
+    url = f"{base}/terms/{uuid4()}"
+    path.write_text("灯塔亮了。\n灯塔熄了。", encoding="utf8")
+    hit = search_manuscripts("7", "demo", scope="novel", query="灯塔", cursor="0:0", limit=20).items[0]
+    mark = hit.model_dump(include={"unit_id", "path", "revision", "matched", "offset"})
+    plan = dict(word="灯塔", replacement="港口", marks=[dict(mark, role="plain", keep=True)])
+    saved = client.put(url, json=plan, headers=headers)
+    assert saved.status_code == 200 and "history" not in saved.json()
+
+    def scan(text):
+        commit_text(str(path), text, expected=read_text_snapshot(str(path)).revision if path.exists() else "")
+        response = client.get(url + "/recheck", headers=headers)
+        assert response.status_code == 200 and path.read_text(encoding="utf8") == text
+        return [row.get("comparison") for row in response.json()["items"]]
+
+    assert scan("灯塔亮了。\n🌧灯塔起火。\n灯塔熄了。") == ["same", "added", "shifted"]
+    assert client.put(url, json=plan, headers=headers).json() == saved.json()
+    assert scan("灯塔亮了。\n灯塔亮了。\n灯塔熄了。") == ["repeated", "repeated", "shifted"]
+    assert scan("灯塔换了颜色。\n灯塔熄了。") == [None, "shifted"]
+    path.rename(path.with_suffix(".bak"))
+    assert scan("灯塔亮了。\n灯塔熄了。\n灯塔起火。") == [None, None, None]
+    owner["user_id"] = "8"
+    assert client.get(url + "/recheck", headers=headers).status_code == 412
+
+
+def test_term_sheet_resume_preserves_namesakes_and_does_not_repeat_committed_chapter(author):
+    from story.changes import ChangeBook
+    from story.change_contract import Decision
+
+    client, owner, data, path = author
+    base = "/api/manuscript/demo"
+    headers = {"X-SparkArc-Work": client.get(base + "/scope").json()["scope"]}
+    url = f"{base}/terms/{uuid4()}"
+    before = path.read_bytes()
+    anchor = data["anchor"]
+    marks = [dict(anchor, role="other", keep=True, offset=anchor["offset"] - 3),
+             dict(anchor, role="speech", keep=False)]
+    plan = dict(word="灯塔", replacement="港口", marks=marks)
+    assert client.put(url, json=dict(plan, marks=[dict(marks[0], keep=False)]), headers=headers).status_code == 422
+    for _ in range(2):
+        assert client.put(url, json=plan, headers=headers).status_code == 200
+    assert client.put(url, json=dict(plan, replacement="海港"), headers=headers).status_code == 409
+    owner["user_id"] = "8"
+    assert client.get(url, headers=headers).status_code == 412
+    owner["user_id"] = "7"
+    review = url + "/review/0"
+    pending = client.post(review, headers=headers).json()
+    assert pending["status"] == "pending" and before == path.read_bytes()
+    book = ChangeBook("7", "demo")
+    item, = book.inbox()["items"]
+    book.decide(Decision(request_id=item["request_id"], digest=item["digest"], action="apply", selected=[0]))
+    assert path.read_text(encoding="utf8").endswith("🌧灯塔和港口")
+    receipt, = client.get(url, headers=headers).json()["receipts"]
+    assert receipt["status"] == "committed" and receipt["selected"] == [0]
+    assert client.post(review, headers=headers).json() == receipt
+    assert book.inbox()["total"] == 1
+
+def test_protected_inherited_frame_survives_local_rewrite_and_requires_saved_release(author):
+    client, _, note, _ = author
+    url = f"/api/manuscript/demo/excerpts/{uuid4()}"
+    cue = dict(line=0, caption="海面", bg="night")
+    script = dict(version=0, anchor=note["anchor"], speaker="", text="海面\r\n抵达", fork=False,
+                  branches=[dict(label="", outcome="")]*2, locked_frames=[1], locked_lines=[0], shots=[cue])
+    assert client.put(url, json=script).status_code == 200
+    update = dict(script, anchor=None, version=1, shots=[dict(cue, bg="day")])
+    assert client.put(url, json=dict(update, locked_frames=[])).status_code == 422
+    rewrite = dict(action="rewrite", version=1, target=1, text="登船")
+    assert client.put(url, json=dict(rewrite,target=0)).status_code == 422
+    result = client.put(url, json=rewrite).json()
+    assert result["text"] == "海面\r\n登船" and result["locked_frames"] == [1]
+    assert result["shots"][0]["bg"] == "night"
+    release = dict(script, anchor=None, version=2, text=result["text"], locked_frames=[])
+    assert client.put(url, json=release).status_code == 200
+    assert client.put(url, json=dict(release, version=3, shots=update["shots"])).status_code == 200
+
+def test_locate_note_marks_requires_owner_version_and_intact_context(author):
+    client, owner, data, path = author
+    key = str(uuid4())
+    note = client.put(f"{URL}/{key}", json={**data, "moment": {"subject": "守塔人", "aspect": "alias"}})
+    assert note.status_code == 200
+    request = {"notes": [{"id": key, "version": 1}]}
+    endpoint = URL + "/locate"
+    found, = client.post(endpoint, json=request).json()
+    assert found["status"] == "verified" and found["current"]["offset"] == data["anchor"]["offset"]
+    owner["user_id"] = "8"
+    assert client.post(endpoint, json=request).status_code == 409
+    owner["user_id"] = "7"
+    old = path.read_text(encoding="utf8")
+    from core.text_revision import commit_text, read_text_snapshot
+    # 工作台提交会保留稿件身份。直接写文件属于未登记的外部修改。
+    moved_version = commit_text(str(path), "前言。\n" + old, expected=read_text_snapshot(str(path)).revision)
+    moved, = client.post(endpoint, json=request).json()
+    assert moved["status"] == "intact" and moved["current"]["offset"] > found["current"]["offset"]
+    commit_text(str(path), old.replace("和灯塔", "和另一个人"), expected=moved_version.revision)
+    assert client.post(endpoint, json=request).json() == [{"id": key, "status": "review", "current": None}]
+    request["notes"][0]["version"] = 2
+    assert client.post(endpoint, json=request).status_code == 409
+
+def test_recording_keys_survive_rewrite_and_only_unambiguous_lines_move(author):
+    client, owner, note, chapter = author
+    uri = f"/api/manuscript/demo/excerpts/{uuid4()}"
+    script = dict(version=0, anchor=note["anchor"], speaker="青", text="下雨了。\n\n别走。", fork=False,
+                  branches=[dict(label="走", outcome="日出"), dict(label="留", outcome="月落")])
+    assert client.put(uri, json=script).status_code == 200
+
+    def record(version, edits, **options):
+        return client.put(uri, json=dict(version=version, action="recording", language="en-US", edits=edits, **options))
+
+    first, second = record(1, []).json()["cues"]
+    assert [first["line"], second["line"]] == [0, 2]
+    edits = [dict(key=first["key"], translation="Rain.", duration_ms=1700),
+             dict(key=second["key"], translation="Stay.", actor="A")]
+    saved = record(2, edits).json()
+    assert record(2, edits).status_code == 409
+    rewritten = client.put(uri, json=dict(version=3, action="rewrite", target=0, text="下雪了。")).json()
+    assert rewritten["cues"] == saved["cues"]
+    assert rewritten["cues"][0]["takes"]["en-us"]["source"] == "下雨了。"
+    assert rewritten["text"].startswith("下雪了。")
+    changed = client.put(uri, json=dict(script, version=4, anchor=None, text="别走。\n别走。\n下雪了。")).json()
+    assert [c["line"] for c in changed["cues"]] == [2, None]
+    assert record(5, [], rebind=second["key"], target=2).status_code == 422
+    rebound = record(5, [], rebind=second["key"], target=0).json()
+    assert rebound["cues"][1]["takes"]["en-us"]["actor"] == "A"
+    assert rebound["cues"][1]["line"] == 0
+    assert client.get("/api/manuscript/demo/excerpts").json()["items"] == [rebound]
+    owner["user_id"] = "8"
+    assert record(6, edits).status_code == 409
+
+
+def test_term_address_forms_follow_author_tags_and_resume(author):
+    from story.changes import ChangeBook
+
+    client, _, data, path = author
+    base = "/api/manuscript/demo"
+    headers = {"X-SparkArc-Work": client.get(base + "/scope").json()["scope"]}
+    url = f"{base}/terms/{uuid4()}"
+    anchor = data["anchor"]
+    marks = [dict(anchor, role="speech", keep=False, offset=anchor["offset"] - 3),
+             dict(anchor, role="narration", keep=False)]
+    plan = dict(word="灯塔", replacement="北塔", marks=marks, variants={"speech": "老灯"})
+    assert client.put(url, json=dict(plan, variants={"other":"别名"}), headers=headers).status_code == 422
+    assert client.put(url, json=plan, headers=headers).status_code == 200
+    assert client.get(url, headers=headers).json()["sheet"]["variants"] == plan["variants"]
+    assert client.post(url + "/review/0", headers=headers).json()["status"] == "pending"
+    proposal, = ChangeBook("7", "demo").inbox()["items"]
+    assert [e["replacement"] for e in proposal["proposal"]["edits"]] == ["老灯", "北塔"]
+    assert path.read_text(encoding="utf8").endswith("🌧灯塔和灯塔")
+
+
+def test_stage_reference_is_author_scoped_and_independent_of_undo(author):
+    client, owner, note, chapter = author
+    before = chapter.read_bytes()
+    uri = f"/api/manuscript/demo/excerpts/{uuid4()}"
+    branches = [dict(label="走", outcome="天亮。"), dict(label="留", outcome="雨停。")]
+    script = dict(text="开门。", speaker="青", intent="仅作者可见", fork=True, branches=branches,
+                  shots=[dict(line=0, bg="shore", caption="开门。")])
+    assert client.put(uri, json=dict(script, version=0, anchor=note["anchor"])).status_code == 200
+    record = dict(action="recording", language="en")
+    cue = client.put(uri, json=dict(record, version=1, edits=[])).json()["cues"][0]
+    edit = dict(key=cue["key"], translation="Open.", duration_ms=2300)
+    assert client.put(uri, json=dict(record, version=2, edits=[edit])).status_code == 200
+    pin = dict(action="reference", operation="pin", version=3)
+    assert client.put(uri, json=dict(pin, text="外部注入")).status_code == 422
+    old = client.put(uri, json=pin).json()["reference"]
+    assert old["version"] == 3 and old["cues"][0]["takes"]["en"]["translation"] == "Open."
+    assert old["shots"][0]["bg"] == "shore" and not set(old).intersection({"reference", "intent", "hit"})
+    assert client.put(uri, json=pin).status_code == 409
+    revised = client.put(uri, json=dict(version=4, action="rewrite", target=0, text="关门。")).json()
+    assert revised["previous"]["text"] == "开门。" and revised["reference"] == old
+    change = dict(script, version=5, branches=branches[::-1], text="关门。", shots=[])
+    assert client.put(uri, json=change).json()["reference"] == old
+    collection = "/api/manuscript/demo/excerpts"
+    owner["user_id"] = "8"
+    assert client.get(collection).json()["items"] == []
+    assert client.put(uri, json=dict(pin, version=6)).status_code == 409
+    owner["user_id"] = "7"
+    assert client.get(collection).json()["items"][0]["reference"] == old
+    replaced = client.put(uri, json=dict(pin, version=6)).json()["reference"]
+    assert replaced["text"] == "关门。" and "reference" not in replaced
+    cleared = client.put(uri, json=dict(pin, version=7, operation="clear")).json()
+    assert not cleared.get("reference") and cleared["previous"]["text"] == "开门。"
+    assert chapter.read_bytes() == before
+
+
+def test_branch_recording_isolated_from_opening_and_other_choices(author):
+    client, owner, note, chapter = author
+    uri = f"/api/manuscript/demo/excerpts/{uuid4()}"
+    branches = [
+        dict(label="走", outcome="再见。", consequence=dict(text="再见。", event="车到站", cost="", reward="")),
+        dict(label="留", outcome="再见。"),
+    ]
+    script = dict(version=0, anchor=note["anchor"], speaker="青", text="再见。", fork=True, branches=branches)
+    assert client.put(uri, json=script).status_code == 200
+
+    def record(version, track, edits):
+        return client.put(uri, json=dict(version=version, action="recording", language="en", track=track, edits=edits))
+
+    keys = {}
+    for version, part in enumerate(["main", "choice:走", "after:走", "choice:留"], 1):
+        response = record(version, part, [])
+        assert response.status_code == 200
+        cue = response.json()["cues"][-1]
+        assert cue.get("track", "main") == part
+        keys[part] = cue["key"]
+    assert len(set(keys.values())) == 4
+    edit = dict(key=keys["choice:走"], translation="Goodbye.")
+    assert record(5, "choice:留", [edit]).status_code == 422
+    assert record(5, "choice:走", [edit]).status_code == 200
+    assert record(5, "after:走", []).status_code == 409
+    swapped = client.put(uri, json=dict(script, version=6, anchor=None, branches=branches[::-1])).json()
+    cue = next(cue for cue in swapped["cues"] if cue["key"] == edit["key"])
+    assert cue["track"] == "choice:走" and cue["takes"]["en"]["speaker"] == ""
+    branches[0]["label"] = "坐车"
+    renamed = client.put(uri, json=dict(script, version=7, anchor=None)).json()
+    cue = next(cue for cue in renamed["cues"] if cue["key"] == edit["key"])
+    assert cue["line"] is None and cue["takes"]["en"]["translation"] == "Goodbye."
+    assert record(8, "choice:走", [edit]).status_code == 422
+    assert client.get("/api/manuscript/demo/excerpts").json()["items"] == [renamed]
+
+
+def test_recording_guide_only_uses_matching_saved_evidence_and_owner(author):
+    client, owner, note, _ = author
+    base = "/api/manuscript/demo/excerpts"
+    uri = f"{base}/{uuid4()}"
+    script = dict(version=0, anchor=note["anchor"], speaker="青", text="重楼。\n重楼前。\n回家。", fork=False,
+                  branches=[dict(label="走", outcome="日出"), dict(label="留", outcome="月落")])
+    assert client.put(uri, json=script).status_code == 200
+    payload = dict(action="recording", language="zh-CN")
+    cues = client.put(uri, json=dict(payload, version=1, edits=[])).json()["cues"]
+    edits = [dict(key=cue["key"], actor="小雪", pronunciation=reading, translation="未公开的译文")
+             for cue, reading in zip(cues, ["chóng lóu", "重读楼字", "轻声"], strict=True)]
+    assert client.put(uri, json=dict(payload, version=2, edits=edits)).status_code == 200
+
+    def guide(**kwargs):
+        query = dict(language="zh-cn", term="重楼", speaker="青")
+        response = client.post(base + "/recording-guide", json={**query, **kwargs})
+        assert response.status_code == 200 and "no-store" in response.headers["cache-control"]
+        assert "未公开的译文" not in response.text
+        return response.json()
+
+    data = guide()
+    assert data["matched"] == 2 and data["references"][0]["count"] == 2
+    assert {row["value"] for row in data["references"]} == {"小雪", "chóng lóu", "重读楼字"}
+    assert not guide(language="ja-JP")["references"] and not guide(speaker="其他人")["references"]
+    assert client.put(uri, json=dict(action="rewrite", version=3, target=0, text="城门。")).status_code == 200
+    assert guide()["skipped"] == 1 and "chóng lóu" not in {row["value"] for row in guide()["references"]}
+    owner["user_id"] = "8"
+    assert guide()["matched"] == 0
+
+
+def _saved_terms(author):
+    client, _, data, _ = author
+    base = "/api/manuscript/demo"
+    headers = {"X-SparkArc-Work": client.get(base + "/scope").json()["scope"]}
+    url = base + "/terms"
+    anchor = data["anchor"]
+
+    def save(word, replacement, delta, keep=False, revision=None, variants=None):
+        key = str(uuid4())
+        mark = dict(anchor, matched=word, offset=anchor["offset"] + delta, keep=keep, role="speech",
+                    revision=revision or anchor["revision"])
+        plan = dict(word=word, replacement=replacement, marks=[mark], variants=variants or {})
+        assert client.put(url + "/" + key, headers=headers, json=plan).status_code == 200
+        return key
+
+    return url, headers, save
+
+
+def test_joint_terms_reuse_receipt_after_partial_acceptance(author):
+    from story.changes import ChangeBook
+    from story.change_contract import Decision
+
+    client, owner, _, path = author
+    url, headers, save = _saved_terms(author)
+    before = path.read_bytes()
+    a, b = save("灯塔", "港口", 0, variants={"speech": "码头"}), save("🌧", "雪", -4)
+    selected = {"keys": [a, b]}
+    batch = url + "/batch"
+    preview, = client.post(batch, headers=headers, json=selected).json()["items"]
+    assert [e["replacement"] for e in preview["edits"]] == ["雪", "码头"]
+    assert not preview["issue"] and not preview["receipt"]
+    submit = batch + "/submit/" + preview["key"]
+    assert client.post(submit + "x", headers=headers, json=selected).status_code == 404
+    owner["user_id"] = "8"
+    assert client.post(submit, headers=headers, json=selected).status_code == 412
+    other = {"X-SparkArc-Work": client.get("/api/manuscript/demo/scope").json()["scope"]}
+    assert client.post(batch, headers=other, json=selected).status_code == 404
+    owner["user_id"] = "7"
+    receipt = client.post(submit, headers=headers, json=selected).json()
+    assert receipt["status"] == "pending" and path.read_bytes() == before
+    book = ChangeBook("7", "demo")
+    item, = book.inbox()["items"]
+    book.decide(Decision(request_id=item["request_id"], digest=item["digest"], action="apply", selected=[1]))
+    assert path.read_text(encoding="utf8").endswith("🌧灯塔和码头")
+    restored, = client.post(batch, headers=headers, json={"keys": [b, a]}).json()["items"]
+    assert restored["receipt"]["selected"] == [1]
+    assert client.post(submit, headers=headers, json=selected).json() == restored["receipt"]
+    assert book.inbox()["total"] == 1
+
+
+def test_joint_terms_do_not_override_kept_or_submitted_words(author):
+    client, _, _, path = author
+    url, headers, save = _saved_terms(author)
+    before = path.read_bytes()
+    a = save("灯塔", "港口", 0)
+    b = save("灯", "光", 0)
+    keep = save("塔", "楼", 1, keep=True)
+    c = save("灯塔", "北塔", -3)
+    old = save("灯塔", "北塔", -3, revision="0" * 64)
+    batch = url + "/batch"
+
+    def compare(second):
+        return client.post(batch, headers=headers, json={"keys": [a, second]}).json()["items"][0]
+
+    assert compare(b)["issue"] == "overlap"
+    assert compare(keep)["issue"] == "protected"
+    assert compare(old)["issue"] == "versions"
+    assert client.post(batch, headers=headers, json={"keys": [a, a]}).status_code == 422
+    preview = compare(c)
+    assert not preview["issue"]
+    assert client.post(url + "/" + a + "/review/0", headers=headers).status_code == 200
+    assert client.post(batch + "/submit/" + preview["key"], headers=headers, json={"keys": [a, c]}).status_code == 409
+    assert compare(c)["issue"] == "separate"
+    assert path.read_bytes() == before

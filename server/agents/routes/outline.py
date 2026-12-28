@@ -4,70 +4,25 @@ Outline API - 大纲管理
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
-from datetime import datetime
-import os
-import json
-from typing import List, Dict, Any
+from story.passage import text_digest
 
 from core.auth import get_current_user
-from core.utils import get_project_path, get_project_stories_path
+from agents.outline_export import export_outline
 
 from agents.structure_artifacts import (
-    get_outline_history_dir,
+    outline_history, delete_outline_entry, restore_outline_entry, read_outline, OutlineConflict,
     save_outline_to_history,
     save_project_outline,
 )
-from story.outline_parser import parse_outline_markup
 
 outline_router = APIRouter()
-
-
-def _generate_arc_content(chapter_num: int, chapter_title: str, chapter_desc: str, scenes: List[Dict[str, Any]]) -> str:
-    lines: List[str] = []
-    lines.append(f"<!-- 章节 {chapter_num}: {chapter_title} -->")
-    lines.append(f"<!-- {chapter_desc} -->")
-    lines.append("")
-
-    if not scenes:
-        lines.append(f"# {chapter_title}")
-        if chapter_desc:
-            lines.append("@intro")
-            lines.extend([l for l in str(chapter_desc).split('\n') if l.strip()])
-        lines.append("")
-        lines.append("[旁白]")
-        lines.append("场景内容待填写...")
-        lines.append("")
-        return '\n'.join(lines)
-
-    for idx, scene in enumerate(scenes):
-        scene_title = scene.get('title', f'场景 {idx + 1}')
-        scene_desc = scene.get('description', '场景内容待填写...')
-        lines.append(f"# {scene_title}")
-        if scene_desc:
-            lines.append("@intro")
-            lines.extend([l for l in str(scene_desc).split('\n') if l.strip()])
-        lines.append("")
-        lines.append("[旁白]")
-        lines.append("场景内容待填写...")
-        lines.append("")
-        if idx < len(scenes) - 1:
-            lines.append("")
-
-    return '\n'.join(lines)
 
 
 @outline_router.get('/api/outline/{project_name}')
 async def get_outline(project_name: str, user: dict = Depends(get_current_user)):
     user_id = str(user['user_id'])
-    outline_path = os.path.join(get_project_path(user_id, project_name), '大纲.txt')
-    try:
-        if os.path.exists(outline_path):
-            with open(outline_path, 'r', encoding='utf-8') as f:
-                markup = f.read()
-            return {'success': True, 'markup': markup}
-        return {'success': True, 'markup': ''}
-    except Exception as exc:
-        return JSONResponse(status_code=500, content={'success': False, 'error': str(exc)})
+    markup = read_outline(user_id, project_name)
+    return {'success': True, 'markup': markup, 'revision': text_digest(markup)}
 
 
 @outline_router.post('/api/outline/{project_name}')
@@ -78,10 +33,10 @@ async def save_outline(project_name: str, request: Request, user: dict = Depends
     save_to_history = data.get('saveToHistory', False)
 
     try:
-        save_project_outline(user_id, project_name, markup)
-        if save_to_history:
-            save_outline_to_history(user_id, project_name, markup)
-        return {'success': True, 'message': '大纲已保存'}
+        save_project_outline(user_id, project_name, markup, base=data.get('base'), archive=save_to_history)
+        return {'success': True, 'message': '大纲已保存', 'revision': text_digest(markup)}
+    except OutlineConflict:
+        return JSONResponse(status_code=409, content={'success': False, 'error': '大纲已变化，请先核对'})
     except Exception as exc:
         return JSONResponse(status_code=500, content={'success': False, 'error': str(exc)})
 
@@ -89,13 +44,7 @@ async def save_outline(project_name: str, request: Request, user: dict = Depends
 @outline_router.get('/api/history/outline/{project_name}')
 async def get_outline_history(project_name: str, user: dict = Depends(get_current_user)):
     user_id = str(user['user_id'])
-    history_file = os.path.join(get_outline_history_dir(user_id, project_name), 'outline_history.json')
-    if os.path.exists(history_file):
-        with open(history_file, 'r', encoding='utf-8') as f:
-            history = json.load(f)
-        # 历史记录中每个 entry 现在包含 markup 字段而非 outline 字段
-        return {'success': True, 'history': history}
-    return {'success': True, 'history': []}
+    return {'success': True, 'history': outline_history(user_id, project_name)}
 
 
 @outline_router.post('/api/history/outline/{project_name}')
@@ -110,31 +59,24 @@ async def save_outline_history_endpoint(project_name: str, request: Request, use
 @outline_router.delete('/api/history/outline/{project_name}/{entry_id}')
 async def delete_outline_history(project_name: str, entry_id: int, user: dict = Depends(get_current_user)):
     user_id = str(user['user_id'])
-    history_file = os.path.join(get_outline_history_dir(user_id, project_name), 'outline_history.json')
-    if not os.path.exists(history_file):
-        return JSONResponse(status_code=404, content={'success': False, 'error': '历史记录不存在'})
-    with open(history_file, 'r', encoding='utf-8') as f:
-        history = json.load(f)
-    history = [h for h in history if h.get('id') != entry_id]
-    with open(history_file, 'w', encoding='utf-8') as f:
-        json.dump(history, f, ensure_ascii=False, indent=2)
+    if not delete_outline_entry(user_id, project_name, entry_id):
+        return JSONResponse(status_code=404, content={'success': False, 'error': '记录不存在'})
     return {'success': True}
 
 
 @outline_router.post('/api/history/outline/{project_name}/{entry_id}/restore')
-async def restore_outline_from_history(project_name: str, entry_id: int, user: dict = Depends(get_current_user)):
+async def restore_outline_from_history(project_name: str, entry_id: int, user: dict = Depends(get_current_user),
+                                       base: str | None = None):
     user_id = str(user['user_id'])
-    history_file = os.path.join(get_outline_history_dir(user_id, project_name), 'outline_history.json')
-    if not os.path.exists(history_file):
-        return JSONResponse(status_code=404, content={'success': False, 'error': '历史记录不存在'})
-    with open(history_file, 'r', encoding='utf-8') as f:
-        history = json.load(f)
-    entry = next((h for h in history if h.get('id') == entry_id), None)
-    if not entry:
+    try:
+        markup = restore_outline_entry(user_id, project_name, entry_id, base)
+    except OutlineConflict:
+        return JSONResponse(status_code=409, content={'success': False, 'error': '大纲已变化，请重新对照'})
+    except ValueError:
+        return JSONResponse(status_code=422, content={'success': False, 'error': '大纲历史无法读取'})
+    if markup is None:
         return JSONResponse(status_code=404, content={'success': False, 'error': '记录不存在'})
-    markup = entry.get('markup', '')
-    save_project_outline(user_id, project_name, markup)
-    return {'success': True, 'markup': markup}
+    return {'success': True, 'markup': markup, 'revision': text_digest(markup)}
 
 
 @outline_router.post('/api/outline/{project_name}/export-to-files')
@@ -145,80 +87,8 @@ async def export_outline_to_files(
 ):
     user_id = str(user['user_id'])
     data = await request.json() or {}
-    overwrite = data.get('overwrite', False)
-    check_only = data.get('check_only', False)
-
-    outline_path = os.path.join(get_project_path(user_id, project_name), '大纲.txt')
-    if not os.path.exists(outline_path):
-        return JSONResponse(status_code=404, content={'success': False, 'error': '大纲不存在'})
-
-    with open(outline_path, 'r', encoding='utf-8') as f:
-        markup_text = f.read()
-
-    outline = parse_outline_markup(markup_text)
-    nodes = outline.get('nodes', [])
-    if not nodes:
-        return JSONResponse(status_code=400, content={'success': False, 'error': '大纲为空'})
-
-    stories_path = os.path.join(get_project_path(user_id, project_name), 'stories')
-    os.makedirs(stories_path, exist_ok=True)
-
-    files_to_create = []
-    existing_files = []
-
-    for chapter in nodes:
-        if chapter.get('type') != 'chapter':
-            continue
-        chapter_num = chapter.get('chapter', 1)
-        chapter_title = chapter.get('title', f'第{chapter_num}章')
-        safe_title = chapter_title.replace(':', '').replace('：', '').replace('/', '_').replace('\\', '_')
-        filename = f"{safe_title}.arc"
-        filepath = os.path.join(stories_path, filename)
-        
-        if os.path.exists(filepath):
-            existing_files.append(filename)
-        
-        files_to_create.append({
-            'chapter': chapter,
-            'filename': filename,
-            'filepath': filepath
-        })
-
-    if check_only:
-        return {'success': True, 'existing': existing_files}
-
-    if existing_files and not overwrite:
-        return JSONResponse(
-            status_code=409, 
-            content={
-                'success': False, 
-                'error': 'CONFLICT', 
-                'message': '检测到同名文件已存在',
-                'existing': existing_files
-            }
-        )
-
-    created_files = []
-    for item in files_to_create:
-        chapter = item['chapter']
-        filepath = item['filepath']
-        filename = item['filename']
-        
-        chapter_num = chapter.get('chapter', 1)
-        chapter_title = chapter.get('title', f'第{chapter_num}章')
-        chapter_desc = chapter.get('description', '')
-        children = chapter.get('children', [])
-        
-        arc_content = _generate_arc_content(chapter_num, chapter_title, chapter_desc, children)
-        
-        with open(filepath, 'w', encoding='utf-8') as f:
-            f.write(arc_content)
-            
-        created_files.append({
-            'chapter': chapter_num,
-            'title': chapter_title,
-            'filename': filename,
-            'sceneCount': len(children)
-        })
-
-    return {'success': True, 'files': created_files, 'message': f'成功导出 {len(created_files)} 个 .arc 格式章节文件'}
+    try:
+        result = export_outline(user_id, project_name, data)
+    except (ValueError, OSError):
+        return JSONResponse(status_code=400, content={"success": False, "error": "大纲或正文目录无法安全导出"})
+    return JSONResponse(status_code=200 if result["success"] else 409, content=result)

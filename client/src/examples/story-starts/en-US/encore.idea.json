@@ -1,0 +1,40 @@
+{
+  "format": "sparkarc.idea.v1",
+  "scene": "After the Curtain",
+  "seed": "A stand-in is hired to play the deceased at a funeral.",
+  "novel": "I combed my hair to the left, just like the photo. On my way in, my client handed me a comb.\n“He was looking in a mirror,” she said.",
+  "speaker": "Stand-in",
+  "dialogue": "Every friend he had is out there.\nAre you sure you want me to say it for him?",
+  "intent": "Complete or fail one commission. Both endings change the quest state.",
+  "fork": true,
+  "branches": [
+    {
+      "label": "Say the agreed goodbye",
+      "outcome": "I finish the last line.",
+      "consequence": {
+        "cost": "",
+        "reward": "Group portrait",
+        "text": "They clap for a long time. My name is on the back of the group portrait.",
+        "event": "",
+        "quest": {
+          "name": "One last performance",
+          "step": "complete"
+        }
+      }
+    },
+    {
+      "label": "Give my own name",
+      "outcome": "I fold the script in half.",
+      "consequence": {
+        "quest": {
+          "name": "One last performance",
+          "step": "fail"
+        },
+        "cost": "",
+        "reward": "",
+        "event": "",
+        "text": "My client smiles. “Someone finally decided to stay.”"
+      }
+    }
+  ]
+}

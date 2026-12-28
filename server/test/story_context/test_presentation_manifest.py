@@ -147,6 +147,10 @@ def test_background_asset_manifest_snapshot_and_path_guard(monkeypatch, tmp_path
     assert snapshot_manifest["assets"][asset["id"]]["path"] == asset["path"]
     assert snapshot_manifest["assets"][sprite["id"]]["path"] == sprite["path"]
     assert snapshot_manifest["assets"][illustration["id"]]["path"] == illustration["path"]
+    public = pm.player_manifest(str(snapshot_path))
+    assert set(public["assets"]) == {asset["id"], sprite["id"], illustration["id"]}
+    assert public["assets"][sprite["id"]]["characterId"] == "1"
+    assert all("prompt" not in item for item in public["assets"].values())
     snapshot_asset_path = pm.get_snapshot_asset_path(str(snapshot_path), asset["path"])
     assert os.path.isfile(snapshot_asset_path)
     assert Path(snapshot_asset_path).read_bytes() == PNG_BYTES
@@ -311,3 +315,66 @@ def test_presentation_project_guard_requires_existing_script_project(monkeypatch
 
     monkeypatch.setattr(routes, "get_workspace_mode", lambda user_id, project_name: "script")
     assert routes._presentation_project_error("u1", "script") is None
+
+
+def test_player_serves_only_manifest_images_excluding_references(tmp_path):
+    from story.routes_share import _serve_snapshot_asset
+
+    path = str(tmp_path / "story.sqlite")
+    root = tmp_path / "story_presentation"
+    manifest = pm.empty_manifest()
+    for key, folder, kind, targets in [
+        ("published", "backgrounds", "background", ["web"]),
+        ("guide", "references", "style_reference", ["web"]),
+        ("draft", "illustrations", "scene_illustration", ["unity"]),
+    ]:
+        rel = f"assets/presentation/{folder}/{key}.png"
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(PNG_BYTES)
+        manifest["assets"][key] = dict(id=key, path=rel, type=kind, targets=targets, prompt="私人提示词")
+    pm.save_manifest_to_root(str(root), manifest)
+    assert list(pm.player_manifest(path)["assets"]) == ["published"]
+    assert "私人提示词" not in str(pm.player_manifest(path))
+    for key, asset in manifest["assets"].items():
+        result = _serve_snapshot_asset(path, asset["path"])
+        assert result.status_code == (200 if key == "published" else 404)
+    assert "私人提示词" in str(pm.load_snapshot_manifest(path))
+
+def test_novel_plates_repeated_quote_rejects_stale_content_and_freezes_only_selected_image(tmp_path, monkeypatch):
+    from io import BytesIO
+    from PIL import Image, PngImagePlugin
+    from core.utils import ensure_project_directory
+    from story import novel_plates as plates
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    ensure_project_directory("7", "demo")
+    png = BytesIO()
+    meta = PngImagePlugin.PngInfo()
+    meta.add_text("prompt", "private")
+    Image.new("RGB", (8, 6), "#274983").save(png, format="PNG", pnginfo=meta)
+    def upload(kind):
+        return pm.upload_presentation_asset(user_id="7", project_name="demo", asset_type=kind, data=png.getvalue(),
+                                            filename="private.png", prompt="private")
+    background = upload("background")
+    reference = upload("style_reference")
+    md = "# 港口\n\n信到了。\n\n🌧信到了。"
+    snapshot = str(tmp_path / "read.md")
+    assert plates.reader_plates(snapshot, md) == []
+    with pytest.raises(plates.PlateError):
+        plates.find_plates("7", "demo", md, plates.PlateQuery(quote="信到了", asset=reference["id"]))
+    query = plates.PlateQuery(quote="信到了", asset=background["id"])
+    first, second = plates.find_plates("7", "demo", md, query)["matches"]
+    assert first["offset"] == 0 and second["offset"] == 1
+    plate = plates.Plate(**query.model_dump(), **{key: second[key] for key in ("offset", "paragraph", "version")})
+    with pytest.raises(plates.PlateError):
+        plates.snapshot_plates("7", "demo", snapshot, md + "变动", [plate])
+    plates.snapshot_plates("7", "demo", snapshot, md, [plate])
+    Path(pm.get_project_asset_path("7", "demo", background["path"])).write_bytes(b"changed")
+    reader, = plates.reader_plates(snapshot, md)
+    assert reader["paragraph"] == 2 and reader["quote"] == "信到了"
+    asset, = pm.player_manifest(snapshot)["assets"].values()
+    assert asset["path"] == reader["path"] and "private" not in str(pm.load_snapshot_manifest(snapshot))
+    with Image.open(pm.get_snapshot_asset_path(snapshot, reader["path"])) as saved:
+        assert saved.size == (8, 6) and "prompt" not in saved.info
+    with pytest.raises(plates.PlateError):
+        plates.snapshot_plates("7", "demo", str(tmp_path / "again.md"), md, [plate])

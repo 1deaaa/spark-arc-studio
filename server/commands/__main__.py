@@ -80,14 +80,15 @@ def main(argv=None, *, transport=None) -> int:
         return code
 
     try:
-        if "input" in command.arguments.model_fields:
+        if "input" in command.arguments.model_fields and hasattr(options, "input"):
             from pathlib import Path
+            limit = command.input_limit
             if options.input == "-":
-                raw = sys.stdin.buffer.read(2_097_153)
+                raw = sys.stdin.buffer.read(limit + 1)
             else:
                 with Path(options.input).open("rb") as stream:
-                    raw = stream.read(2_097_153)
-            if len(raw) > 2_097_152:
+                    raw = stream.read(limit + 1)
+            if len(raw) > limit:
                 raise ValueError
             options.input = json.loads(raw.decode("utf-8-sig"))
         args = command.arguments.model_validate({

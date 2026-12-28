@@ -2,6 +2,7 @@ import { defineComponent, nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import { UiDrawer } from '@/components/controls';
 import GlobalChatFloat from '../GlobalChatFloat.vue';
+import bus from '@/eventBus';
 import { i18n } from '@/i18n';
 
 const controls = vi.hoisted(() => ({
@@ -22,6 +23,7 @@ vi.mock('@/components/stores/chatStore', async () => {
   const { reactive } = await import('vue');
   const chat: any = reactive({
     expanded: true,
+    runningAgentIds: new Set(),
     currentAgentId: 'agent_director',
     contextKey: 'global',
     history: [],
@@ -124,13 +126,6 @@ vi.mock('@/composables/useChatActions', async () => {
   };
 });
 
-vi.mock('@/eventBus', () => ({
-  default: {
-    on: vi.fn(),
-    off: vi.fn(),
-    emit: vi.fn(),
-  },
-}));
 
 describe('GlobalChatFloat 可见性同步', () => {
   beforeEach(() => {
@@ -187,6 +182,19 @@ describe('GlobalChatFloat 可见性同步', () => {
     expect(wrapper.findComponent(UiDrawer).props('show')).toBe(true);
     expect(wrapper.find('.chat-float-root').attributes('style')).not.toContain('display: none');
 
+    const request={project:'测试项目',agent:'agent_director',text:'委托',accept:vi.fn()};
+    controls.isMobile.value=false;
+    controls.view.currentView='production';
+    bus.emit('prepare-chat-draft',request);
+    expect(request.accept).not.toHaveBeenCalled();
+    controls.isMobile.value=true;
+    bus.emit('prepare-chat-draft',{...request,project:'他处'});
+    bus.emit('prepare-chat-draft',{...request,agent:'其他'});
+    expect(request.accept).not.toHaveBeenCalled();
+    bus.emit('prepare-chat-draft',request);
+    bus.emit('prepare-chat-draft',{...request,text:'不能覆盖'});
+    expect(request.accept).toHaveBeenCalledTimes(1);
+    expect(controls.chat.send).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 });

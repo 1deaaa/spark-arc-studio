@@ -1,6 +1,9 @@
 <template>
   <div class="relation-checker-mobile">
+    <StoryFlow v-if="overview && projectId && files.length" :files="files" :project="projectId" @open="openFromMap" />
+    <template v-else>
     <header class="relation-control-bar">
+      <button v-if="files.length" class="back" @click="overview = true">‹ {{ t('studio.overview') }}</button>
       <ui-select
         v-model:value="selectedFilePath"
         :options="groupedStoryOptions"
@@ -102,6 +105,7 @@
         </ui-button>
     </MobileEmptyState>
 
+    </template>
     <ui-drawer v-model:show="detailVisible" placement="bottom" height="72%" class="relation-detail-drawer">
       <ui-drawer-content closable :native-scrollbar="false">
         <template #header>
@@ -179,6 +183,8 @@
 </template>
 
 <script setup lang="ts">
+import StoryFlow from './StoryFlow.vue';
+import { selectBlueprintStoryFiles } from '@/components/dlg-editor/storyBlueprintFiles';
 import { computed, inject, nextTick, onMounted, ref, watch, type Ref } from 'vue';
 import { UiButton, UiDrawer, UiDrawerContent, UiIcon, UiSelect } from '@/components/controls';
 import MobileEmptyState from '../../components/layouts/mobile/MobileEmptyState.vue';
@@ -213,6 +219,15 @@ const fileStore = useFileStore();
 const viewStore = useViewStore();
 const projectId = inject<Ref<string | null>>('projectId', ref<string | null>(null));
 
+const overview = ref(true);
+const files = computed(() => selectBlueprintStoryFiles(fileStore.fileTree));
+async function openFromMap(path: string, index?: number, name?: string) {
+  await handleFileChange(path);
+  if (sceneStore.currentFilePath !== path) return;
+  overview.value = false;
+  const item = index === undefined ? undefined : diagnostics.value.items[index];
+  if (item && item.name === name) openDiagnostic(item);
+}
 const selectedFilePath = ref('');
 const filterMode = ref<'all' | 'issues'>('all');
 const detailVisible = ref(false);
@@ -262,12 +277,13 @@ onMounted(async () => {
   await fileStore.loadFileTree(projectId.value);
   if (fileStore.selectedFile?.path) {
     selectedFilePath.value = fileStore.selectedFile.path;
-  } else if (flatOptions.value[0]?.value) {
+  } else if (!files.value.length && flatOptions.value[0]?.value) {
     await handleFileChange(flatOptions.value[0].value);
   }
 });
 
 watch(projectId, async newId => {
+  overview.value = true;
   selectedFilePath.value = '';
   selectedDiagnostic.value = null;
   detailVisible.value = false;
@@ -289,6 +305,7 @@ watch(diagnostics, nextDiagnostics => {
 </script>
 
 <style scoped>
+.back { color:var(--spark-primary); padding:6px; text-align:start; }
 .relation-checker-mobile {
   height: 100%;
   min-height: 0;
@@ -303,7 +320,7 @@ watch(diagnostics, nextDiagnostics => {
   display: flex;
   flex-direction: column;
   gap: 9px;
-  padding: 2px 2px 10px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--spark-border);
 }
 
@@ -314,14 +331,14 @@ watch(diagnostics, nextDiagnostics => {
   align-items: center;
   gap: 9px;
   padding: 8px 10px;
-  border-left: 3px solid var(--spark-success);
-  background: color-mix(in srgb, var(--spark-success) 7%, var(--spark-panel-bg));
-  color: var(--spark-success);
+  border-radius: 4px 16px 4px 12px;
+  background: linear-gradient(112deg,var(--spark-primary-container),transparent);
+  color: var(--spark-primary);
 }
 
 .relation-health.has-issues {
-  border-left-color: var(--spark-warning);
-  background: color-mix(in srgb, var(--spark-warning) 8%, var(--spark-panel-bg));
+  border-left: 2px solid var(--spark-warning);
+  background: linear-gradient(112deg,var(--spark-primary-container),transparent);
   color: var(--spark-warning);
 }
 
@@ -386,11 +403,13 @@ watch(diagnostics, nextDiagnostics => {
 .scene-order {
   width: 28px;
   height: 28px;
+  font-family: Georgia, serif;
+  font-style: italic;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  background: var(--spark-primary-dim);
+  background: transparent;
   color: var(--spark-primary);
   font-size: var(--spark-fs-xs);
   font-weight: 700;
@@ -427,7 +446,7 @@ watch(diagnostics, nextDiagnostics => {
   gap: 5px;
 }
 
-.status-ok { color: var(--spark-success); }
+.status-ok { color: var(--spark-primary); }
 .row-chevron { color: var(--spark-text-muted); }
 
 .detail-drawer-title {

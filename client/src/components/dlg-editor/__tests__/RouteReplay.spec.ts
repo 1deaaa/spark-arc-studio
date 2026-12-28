@@ -6,6 +6,53 @@ import { useProjectStore } from '../../stores/projectStore';
 import RouteKnowledge from '../RouteKnowledge.vue';
 import RouteReplay from '../RouteReplay.vue';
 
+it('回看时沿原选择逐句继续不截断记录，跳读在动作前停下',async()=>{
+  setActivePinia(createPinia());
+  useProjectStore()._currentProject='demo';
+  const store=useSceneStore();
+  const content=`# 夜
+[甲]
+谁在外面
+<choice>
+  <opt text="开门">
+    [乙]
+    是我
+    [甲]
+    回来啦
+    [乙]
+    开灯吧
+    @act light:main
+    [甲]
+    晚安
+  </opt>
+</choice>`;
+  api.fetchStoryFile.mockResolvedValue({content,revision:'night'});
+  await store.loadStory('夜.arc');
+  const view=mount(RouteReplay,{global:{stubs:{teleport:true}}});
+  async function press(key:string) {
+    await view.get('.page').trigger('keydown',{key});
+    await flushPromises();
+  }
+  async function click(label:string) {
+    await view.findAll('button').find(b=>b.text()===label)!.trigger('click');
+    await flushPromises();
+  }
+  try {
+    await click('routeReplay.title');
+    await press('1');
+    await press('Enter');
+    await press(' ');
+    await press('ArrowRight');
+    expect(store.currentNode?.txt).toBe('晚安');
+    await click('fogHarbor.previousChoice');
+    await press('1');
+    await click('routeReplay.skip');
+    expect(store.currentNode?.txt).toBe('开灯吧');
+    await click('routeReplay.resume');
+    expect(store.currentNode?.txt).toBe('晚安');
+  } finally {view.unmount();}
+});
+
 const review = vi.hoisted(() => ({ proposeReplayEdit: vi.fn(), decide: vi.fn() }));
 vi.mock('@/services/changes', () => review);
 const api = vi.hoisted(() => ({ fetchStoryFile: vi.fn(), saveStory: vi.fn() }));
@@ -50,6 +97,38 @@ it('回到选择改走分支，跨入口恢复且不会保存正文或执行动�
   expect(store.nodeParent).toMatchObject({ optn: '出发' });
   expect(view.text()).toContain('light');
   await click('#1 · 出发');
+  const history=view.getComponent({name:'RouteReadingHistory'});
+  const panel=history.get('details');
+  panel.element.open=true;
+  await panel.trigger('toggle');
+  await history.get('input[type=search]').setValue('走');
+  expect(history.text()).toContain('routeReplay.noResult');
+  await history.findAll('input[type=checkbox]')[1].setValue(true);
+  await history.get('button').trigger('click');
+  expect(store.currentNode?.txt).toBe('走');
+  await click('fogHarbor.previousChoice');
+  await click('routeReplay.resume');
+  expect(store.currentNode?.txt).toBe('走');
+  await click('fogHarbor.previousChoice');
+  await click('routeReplay.tryFork');
+  await click('停留');
+  expect(store.currentNode?.txt).toBe('等待');
+  await view.get('input[placeholder="sandbox.name"]').setValue('另一种结局');
+  await click('sandbox.save');
+  expect(view.text()).toContain('routeReplay.saved');
+  await click('survey.back');
+  await click('routeReplay.resume');
+  expect(store.currentNode?.txt).toBe('走');
+  await click('routeReplay.compare');
+  expect(view.text()).toContain('routeReplay.fork');
+  expect(store.currentNode?.txt).toBe('走');
+  await click('routeReplay.peek');
+  expect(store.currentNode?.txt).toBe('出发吗');
+  await click('routeReplay.resume');
+  expect(store.currentNode?.txt).toBe('等待');
+  await click('survey.back');
+  expect(store.currentNode?.txt).toBe('走');
+  await click('fogHarbor.previousChoice');
   await click('停留');
   await click('fogHarbor.previousChoice');
   expect(store.currentNode?.txt).toBe('出发吗');

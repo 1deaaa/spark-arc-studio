@@ -1,3 +1,4 @@
+import { followReplay, type ReplayCursor, type ReplayStep } from './arcReplay';
 import { restoreBranch, type ScriptProgressState, type StoryScene } from '@/utils/scriptProgress';
 
 export interface PlaytestSnapshot { snapshot: string; owner: boolean }
@@ -9,8 +10,15 @@ function validIndex(n: unknown): n is number {
   return Number.isSafeInteger(n) && Number(n) >= 0;
 }
 
-// 只收录到达当前台词所需的活跃分支。回到主线后，不追踪玩家之前的其他选择。
+// 单点卡只记录到达当前台词所需的活跃分支。
 export function describePoint(stories: StoryScene[], point: PlaytestPoint) {
+  const position = storyLocation(stories, point);
+  if (!position) return null;
+  const { scene, choices, node } = position;
+  return { scene, choices, quote: Array.from(node.txt ?? '').slice(0, 180).join('') };
+}
+
+export function storyLocation(stories: StoryScene[], point: PlaytestPoint) {
   if (!validIndex(point?.sceneIndex) || !validIndex(point.dialogueIndex)) return null;
   const scene = stories[point.sceneIndex];
   let node = scene?.dlg?.[point.dialogueIndex];
@@ -25,16 +33,68 @@ export function describePoint(stories: StoryScene[], point: PlaytestPoint) {
   }
   return {
     scene: scene.scene_name || '#' + (point.sceneIndex + 1),
-    choices,
-    quote: Array.from(node.txt ?? '').slice(0, 180).join(''),
+    choices, node,
   };
 }
 
-export function encodeCard(snapshot: string, point: PlaytestPoint, kind: IssueKind, note: string, quote: string) {
+const maxTrail = 1024;
+export type ChoiceTrail = { start: PlaytestPoint; steps: ReplayStep[] };
+
+function address(point: PlaytestPoint): PlaytestPoint {
+  return {
+    sceneIndex: point.sceneIndex, dialogueIndex: point.dialogueIndex,
+    branch: point.branch?.map(({ via, index }) => ({ via, index })) ?? [],
+  };
+}
+
+// 只在内存保留最近一段连续操作。跳目录、重新开局、按进度恢复都另起一段。
+export function createTrail() {
+  const entries: { point: PlaytestPoint; step: ReplayStep }[] = [];
+  return {
+    record(point: PlaytestPoint, step: ReplayStep) {
+      if (entries.length === maxTrail) entries.shift();
+      entries.push({ point: address(point), step });
+    },
+    reset() { entries.length = 0; },
+    capture(): ChoiceTrail | undefined {
+      if (entries.length) return { start: entries[0].point, steps: entries.map(row => row.step) };
+    },
+  };
+}
+
+function toPoint(cursor: ReplayCursor): PlaytestPoint {
+  return {
+    sceneIndex: cursor.scene, dialogueIndex: cursor.frames[0].index,
+    branch: cursor.frames.slice(1).map(frame => ({ via: frame.via!, index: frame.index })),
+  };
+}
+
+export function replayTrail(stories: StoryScene[], trail: ChoiceTrail, end: PlaytestPoint) {
+  if (!Array.isArray(trail?.steps) || !trail.steps.length || trail.steps.length > maxTrail ||
+      !storyLocation(stories, trail.start) || !storyLocation(stories, end)) return null;
+  const visits = new Map<string, number>();
+  const history: { point: PlaytestPoint; choice?: string; visit: number }[] = [];
+  const start = address(trail.start);
+  const result = followReplay(stories.map(s => ({ scene: s.scene_name, dia: s.dlg ?? [] })), trail.steps,
+    ({ cursor }, choice) => {
+      const point = toPoint(cursor);
+      const key = JSON.stringify(point);
+      const visit = (visits.get(key) ?? 0) + 1;
+      visits.set(key, visit);
+      history.push({ point, choice, visit });
+    }, { scene: start.sceneIndex, frames: [{ index: start.dialogueIndex }, ...start.branch!] });
+  if (result?.position.kind !== 'line' || JSON.stringify(toPoint(result.position.cursor)) !== JSON.stringify(address(end))) {
+    return null;
+  }
+  return history;
+}
+
+export function encodeCard(snapshot: string, point: PlaytestPoint, kind: IssueKind, note: string, quote: string,
+  trail?: ChoiceTrail) {
   return JSON.stringify({
-    format: 'sparkarc.playtest.v1', snapshot, kind, note: note.trim(), quote,
-    point: { sceneIndex: point.sceneIndex, dialogueIndex: point.dialogueIndex,
-      branch: point.branch?.map(({ via, index }) => ({ via, index })) ?? [] },
+    format: trail ? 'sparkarc.playtest.v2' : 'sparkarc.playtest.v1',
+    snapshot, kind, note: note.trim(), quote, point: address(point),
+    ...(trail ? { trail: { start: address(trail.start), steps: trail.steps } } : {}),
   });
 }
 
@@ -42,16 +102,20 @@ export function readCard(raw: string, snapshot: string, stories: StoryScene[]) {
   try {
     if (raw.length > 16384) return null;
     const card = JSON.parse(raw);
-    if (card?.format !== 'sparkarc.playtest.v1' || typeof card.snapshot !== 'string' ||
+    const routed = card?.format === 'sparkarc.playtest.v2';
+    if ((!routed && card?.format !== 'sparkarc.playtest.v1') || typeof card.snapshot !== 'string' ||
         !issueKinds.includes(card.kind) || typeof card.note !== 'string' || card.note.length > 600) return null;
     if (snapshot !== card.snapshot) return 'mismatch' as const;
     const point: PlaytestPoint = card.point;
     const description = describePoint(stories, point);
     if (!description || card.quote !== description.quote) return null;
+    const history = routed ? replayTrail(stories, card.trail, point) : null;
+    if (routed && !history) return null;
     return {
       ...description, kind: card.kind as IssueKind, note: card.note as string,
-      point: { sceneIndex: point.sceneIndex, dialogueIndex: point.dialogueIndex,
-        branch: point.branch!.map(({ via, index }) => ({ via, index })) },
+      point: address(point), ...(history ? {
+        history, trail: { start: address(card.trail.start), steps: [...card.trail.steps] as ReplayStep[] },
+      } : {}),
     };
   } catch {
     return null;

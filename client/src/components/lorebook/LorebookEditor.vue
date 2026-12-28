@@ -9,6 +9,7 @@
       <div v-if="showWorldview" class="lorebook-card-wrap worldview-wrap" :class="{ 'is-full-height': mode === 'worldview' }">
         <GlobalLoading scope="world" target="worldview" variant="card" />
         <WorldviewMarkdownEditor
+          :key="projectStore.currentProject || undefined"
           v-model="worldview"
           :save-status="worldviewSaveStatus"
           @input="onWorldviewInput"
@@ -148,6 +149,7 @@
             <ui-tag size="small" :bordered="false" type="info">
               {{ asset.title || asset.id }}
             </ui-tag>
+            <ProjectImageUse v-if="projectStore.currentProject" :project="projectStore.currentProject" :query="{track:'sprite',id:asset.id}"/>
             <ui-tag v-if="isSpriteMatted(asset)" size="small" :bordered="false" type="success">
               {{ t('components.lorebookEditor.mattingComplete') }}
             </ui-tag>
@@ -231,7 +233,9 @@ import { useRoute } from 'vue-router';
 import { UiCard, UiInput, UiButton, UiIcon, UiSpace, UiPopconfirm, UiModal, UiSelect, UiText, UiTag, UiTooltip } from '@/components/controls';
 import { ImagePlus, Plus, Scissors, Sparkles, SquarePen, Trash, Upload } from '@lucide/vue';
 import StudioSeamlessTextarea from '../editors/StudioSeamlessTextarea.vue';
+import ProjectImageUse from '../dlg-editor/ProjectImageUse.vue';
 import CharacterAtlas from './CharacterAtlas.vue';
+import { useWorldDocument } from './useWorldDocument';
 import WorldviewMarkdownEditor from './WorldviewMarkdownEditor.vue';
 import bus from '../../eventBus';
 import GlobalLoading from '../share/GlobalLoading.vue';
@@ -281,8 +285,8 @@ const props = defineProps({
   }
 });
 
-const worldview = ref('');
-const worldviewSaveStatus = ref<'idle' | 'dirty' | 'saving' | 'saved' | 'error'>('idle');
+const { worldview, worldviewSaveStatus, loadWorldview, onWorldviewInput, leave, startStream, appendStream } =
+  useWorldDocument(() => projectStore.currentProject, saveLorebookSnapshot);
 const { t } = useI18n();
 
 const mode = computed(() => props.mode);
@@ -390,74 +394,20 @@ function hydrateLorebookFromCache() {
   }
 }
 
-// 加载世界观
-async function loadWorldview() {
-  const projectId = projectStore.currentProject;
-  const fileId = '世界观.txt';
-  if (!projectId || !fileId) return;
-  try {
-    const res = await fetchWithAuth(`/api/lorebooks/${projectId}/${fileId}`);
-    if (res.ok) {
-      const data = await res.json();
-      const remoteWorldview = data?.content || '';
-      if (!isCreativeCacheEqual(worldview.value, remoteWorldview)) {
-        worldview.value = remoteWorldview;
-      }
-      worldviewSaveStatus.value = 'saved';
-    } else if (res.status === 404) {
-      worldview.value = '';
-      worldviewSaveStatus.value = 'idle';
-    }
-    saveLorebookSnapshot();
-  } catch {
-    worldviewSaveStatus.value = 'error';
-  }
-}
-
-// 保存世界观
-async function saveWorldview() {
-  const projectId = projectStore.currentProject;
-  const fileId = '世界观.txt';
-  if (!projectId || !fileId) return;
-  const contentToSave = worldview.value;
-  worldviewSaveStatus.value = 'saving';
-  try {
-    const res = await fetchWithAuth('/api/lorebooks', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ projectName: projectId, fileName: fileId, content: contentToSave })
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    await res.json();
-    saveLorebookSnapshot();
-    worldviewSaveStatus.value = worldview.value === contentToSave ? 'saved' : 'dirty';
-  } catch {
-    worldviewSaveStatus.value = 'error';
-  }
-}
-
-let worldviewTimer: ReturnType<typeof setTimeout> | null = null;
-function onWorldviewInput() {
-  worldviewSaveStatus.value = 'dirty';
-  saveLorebookSnapshot();
-  if (worldviewTimer) {
-    clearTimeout(worldviewTimer);
-  }
-  worldviewTimer = setTimeout(() => {
-    saveWorldview();
-  }, AUTO_SAVE_DEBOUNCE_TIME);
-}
-
 // 加载角色设定
 async function loadCharacters() {
-  if (!projectStore.currentProject) return;
+  const project = projectStore.currentProject;
+  if (!project) return;
   try {
-    const remoteCharacters = await fetchCharacters(projectStore.currentProject, true);
+    const remoteCharacters = await fetchCharacters(project, true);
+    if (project !== projectStore.currentProject) return;
     if (!isCreativeCacheEqual(characters.value, remoteCharacters)) {
       characters.value = userCharactersOnly(remoteCharacters);
     }
     try {
-      manualRelations.value = await fetchCharacterRelations(projectStore.currentProject);
+      const relations = await fetchCharacterRelations(project);
+      if (project !== projectStore.currentProject) return;
+      manualRelations.value = relations;
     } catch {}
   } catch {}
   saveLorebookSnapshot();
@@ -971,6 +921,9 @@ onMounted(() => {
 
 watch(() => projectStore.currentProject, (nextProject, prevProject) => {
   if (nextProject === prevProject) return;
+  leave();
+  characters.value = [];
+  manualRelations.value = [];
   hydrateLorebookFromCache();
   if (showWorldview.value) loadWorldview();
   if (showCharacters.value) loadCharacters();
@@ -981,7 +934,7 @@ watch(() => projectStore.currentProject, (nextProject, prevProject) => {
 
 onBeforeUnmount(() => {
   stopCharacterGraphPolling();
-  if (worldviewTimer) clearTimeout(worldviewTimer);
+  leave();
   timers.forEach(timer => clearTimeout(timer));
   timers.clear();
   bus.off('lorebook-refresh', onLorebookRefresh);
@@ -1012,7 +965,6 @@ function onLorebookRefresh() {
 }
 
 function onLorebookRefreshWorldview() {
-  if (worldviewTimer) clearTimeout(worldviewTimer);
   loadWorldview();
   markCharacterGraphStale();
 }
@@ -1037,21 +989,18 @@ function onPresentationManifestUpdated(payload?: unknown) {
   loadPresentationManifest();
 }
 
-function onWorldviewStreamStart() {
-  if (worldviewTimer) clearTimeout(worldviewTimer);
-  worldviewSaveStatus.value = 'saving';
-  worldview.value = '';
+function onWorldviewStreamStart(payload) {
+  if (payload?.projectName === projectStore.currentProject) startStream();
 }
 
 function onWorldviewStreamChunk(payload) {
-  const text = payload?.text ?? '';
-  if (!text) return;
-  worldview.value += text;
+  if (payload?.projectName === projectStore.currentProject && payload?.text) appendStream(payload.text);
 }
 
-function onWorldviewStreamEnd() {
-  loadWorldview();
+function onWorldviewStreamEnd(payload) {
+  if (payload?.projectName === projectStore.currentProject) loadWorldview();
 }
+
 
 function onCharactersCleared(payload) {
   try {
@@ -1445,6 +1394,7 @@ function onStreamedCharacter(payload) {
   line-height: 1.55;
 }
 
+.sprite-existing-item :deep(.image-use-trigger span) {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .sprite-existing-list {
   min-height: 30px;
   max-height: 240px;

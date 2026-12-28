@@ -275,6 +275,16 @@ def find_scene_file_by_identity(
     return matches[0]
 
 
+def planned_identity(parsed: Dict[str, Any] | None) -> tuple[int, int] | None:
+    """有元数据时以规划身份为准，只有历史文件才从显示名恢复编号。"""
+    if not parsed or parsed.get("free"):
+        return None
+    chapter, scene = parsed.get("chapter_num"), parsed.get("scene_num")
+    if chapter is None or scene is None:
+        chapter, scene = parse_scene_identity_from_title(parsed.get("display_name"))
+    return (chapter, scene) if chapter is not None and scene is not None else None
+
+
 def find_scene_files_by_identity(
     stories_path: str,
     chapter_num: int,
@@ -295,13 +305,7 @@ def find_scene_files_by_identity(
                 continue
             if parsed.get("extension") != target_ext:
                 continue
-            if parsed.get("free"):
-                continue
-            parsed_chapter = parsed.get("chapter_num")
-            parsed_scene = parsed.get("scene_num")
-            if parsed_chapter is None or parsed_scene is None:
-                parsed_chapter, parsed_scene = parse_scene_identity_from_title(parsed.get("display_name"))
-            if parsed_chapter != int(chapter_num) or parsed_scene != int(scene_num):
+            if planned_identity(parsed) != (int(chapter_num), int(scene_num)):
                 continue
             rel_path = os.path.relpath(os.path.join(root, filename), stories_path).replace(os.sep, "/")
             matches.append((story_sort_key(rel_path), os.path.join(root, filename), parsed))

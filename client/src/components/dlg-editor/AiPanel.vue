@@ -1,244 +1,113 @@
 <template>
-  <div id="ai-screenwriter" class="right-panel-section" v-show="visible">
-    <ui-card
-      :title="t('nodeEditor.presentation.toolboxTitle')"
-      :segmented="{ content: true }" 
-      :bordered="false"
-      size="small"
-    >
-      <template #header-extra>
-        <ui-space align="center" :size="4">
-          <slot name="header-extra"></slot>
-          <ui-tooltip trigger="hover">
-            <template #trigger>
-              <ui-button quaternary circle size="small" @click="emit('close')">
-                <template #icon>
-                  <ui-icon :size="16"><PanelRightClose /></ui-icon>
-                </template>
-              </ui-button>
-            </template>
-            {{ t('views.scriptWriter.desktop.collapseAiToolbox') }}
-          </ui-tooltip>
-        </ui-space>
-      </template>
-
-      <ui-form class="toolbox-form" label-placement="top" size="medium">
-        <!-- Unity 行为配置（已移入工具箱） -->
-        <section v-if="canEditActBinding" class="toolbox-module act-binding-module">
-          <div class="toolbox-module-heading">
-            <ui-icon :component="Gamepad2" />
-            <span>{{ t('nodeEditor.actBinding') }}</span>
-            <SparkTag v-if="currentActCount > 0" type="info" size="small" style="margin-left: auto;">
-              {{ t('nodeEditor.actCount', { count: currentActCount }) }}
-            </SparkTag>
-          </div>
-          <ActEditor v-if="currentDialogueNode" :node="currentDialogueNode" @change="sceneStore.updateCurrentDialogue" />
+  <div id="ai-screenwriter" class="right-panel-section">
+    <header v-if="$slots['header-extra']">
+      <slot name="header-extra"/>
+      <button :aria-label="t('views.scriptWriter.desktop.collapseAiToolbox')" @click="emit('close')">
+        <PanelRightClose :size="17"/>
+      </button>
+    </header>
+    <div v-if="!visible" class="quiet"><FileText :size="26" />{{ t('studio.choose') }}</div>
+    <template v-else>
+      <nav :aria-label="t('nodeEditor.presentation.toolboxTitle')">
+        <button v-for="tab in tabs" :key="tab.id" :aria-pressed="tab.id === section"
+          @click="section = tab.id"><component :is="tab.icon" :size="16" />{{ t('studio.' + tab.id) }}</button>
+      </nav>
+      <main :key="section">
+        <div class="anchor">
+          <small>{{ t(isNovelMode ? 'studio.chapter' : 'studio.scene') }}</small>
+          <strong>{{ isNovelMode ? sceneStore.currentFilePath : sceneStore.currentScene?.scene }}</strong>
+          <p v-if="currentDialogueNode && !isNovelMode">{{ currentDialogueNode.txt }}</p>
+        </div>
+        <section v-if="section === 'play' && sceneStore.currentScene">
+          <SceneBeats :key="sceneStore.currentScene.__sid" :scene="sceneStore.currentScene" @change="sceneStore.updateCurrentScene"/>
+          <details v-if="canEditActBinding && currentDialogueNode">
+            <summary>{{ t('studio.actions') }} · {{ currentActCount }}</summary>
+            <ActEditor :node="currentDialogueNode" @change="sceneStore.updateCurrentDialogue" />
+          </details>
         </section>
-
-        <section class="toolbox-module continuation-module">
-          <div class="toolbox-module-heading">
-            <ui-icon :component="Zap" />
-            <span>{{ t('nodeEditor.presentation.continuationModule') }}</span>
+        <section v-if="section === 'write'" class="toolbox-module">
+          <div id="ai-mode-select" v-if="!hideModeSelector" class="tasks">
+            <button v-for="item in modeOptions" :key="item.value" :disabled="generating"
+              :aria-pressed="item.value === mode" @click="mode = item.value">{{ item.label }}</button>
           </div>
-
-          <!-- 模式选择 -->
-          <ui-form-item class="continuation-mode-selector" :label="t('nodeEditor.presentation.modeLabel')" v-if="!hideModeSelector && modeOptions.length > 1">
-            <ui-select
-              v-model:value="mode"
-              id="ai-mode-select"
-              :placeholder="t('nodeEditor.presentation.modePlaceholder')"
-              :options="modeOptions"
-            />
-          </ui-form-item>
-
-        <!-- 单段续写控件 -->
-        <div v-show="mode === 'single-node'" class="mode-content">
-          <ui-form-item label="长度">
-            <ui-input-number
-              id="ai-single-length" 
-              v-model:value="singleLength" 
-              :min="1" 
-              :max="1000"
-              style="width: 100%"
-            />
-          </ui-form-item>
-          
-          <ui-button
-            id="ai-generate-single-btn"
-            type="primary" 
-            :disabled="disableGenerate" 
-            :loading="generating"
-            @click="handleSingleNode"
-            block
-            strong
-          >
-            <template #icon>
-              <ui-icon :component="Zap" />
-            </template>
-            {{ generating ? '生成中...' : '生成' }}
-          </ui-button>
-        </div>
-
-                <!-- 多段续写控件 -->
-        <div v-show="mode === 'multi-node'" class="mode-content">
-                  <SparkAlert v-if="isNovelMode" type="info" style="margin-bottom: 12px;">
-                    当前将基于整篇小说正文继续续写，并直接写回当前 `.md` 文件。
-                  </SparkAlert>
-                  <ui-form-item v-if="!isNovelMode" label="场景思路">
-                    <ui-input
-                      v-model:value="currentThought"
-                      type="textarea"
-                      :autosize="{ minRows: 2, maxRows: 6 }"
-                      placeholder="AI 将基于此构思生成剧情。留空则自动生成。"
-                    />
-                  </ui-form-item>
-          <ui-form-item :label="isNovelMode ? '续写要求' : '引导提示'">
-            <ui-input
-              id="ai-multi-prompt"
-              v-model:value="multiPrompt" 
-              type="textarea"
-              :autosize="{ minRows: 3, maxRows: 6 }"
-              :placeholder="isNovelMode ? '例如：延续当前文风，强化心理描写，并推进到新的冲突节点。' : '给 AI 的额外指示...'"
-            />
-          </ui-form-item>
-
-          <ui-form-item label="段数 (0为无限)">
-            <ui-input-number
-              id="ai-multi-segments"
-              v-model:value="multiSegments" 
-              :min="0" 
-              :max="10"
-              style="width: 100%"
-            />
-          </ui-form-item>
-
-          <ui-form-item v-if="!isNovelMode" label="参与角色（1-4）">
-            <ui-select
-              id="ai-multi-chars"
-              v-model:value="selectedCharacterIds" 
-              multiple
-              placeholder="选择参与角色"
-              :options="characterOptions"
-              filterable
-            />
-          </ui-form-item>
-
-          <ui-button
-            id="ai-generate-multi-btn"
-            type="primary" 
-            :disabled="disableGenerate || (!isNovelMode && (selectedCharacterIds.length === 0 || selectedCharacterIds.length > 4))" 
-            :loading="generating"
-            @click="handleMultiNode"
-            block
-            strong
-          >
-            <template #icon>
-              <ui-icon :component="Zap" />
-            </template>
-            {{ generating ? '生成中...' : '生成' }}
-          </ui-button>
-
-          <!-- 思维链展示 (多段续写模式) -->
-          <div v-if="lastThought && (mode === 'multi-node')" class="thought-process">
-            <ui-collapse :default-expanded-names="['thought']">
-              <ui-collapse-item name="thought">
-                <template #header>
-                  <ui-space align="center">
-                    <ui-icon :component="ChartColumn" color="var(--primary-color)" />
-                    <span>AI 思维链 (Thought Process)</span>
-                  </ui-space>
-                </template>
-                <div class="thought-content">
-                  <MarkdownRenderer :content="lastThought" />
-                </div>
-              </ui-collapse-item>
-            </ui-collapse>
+          <div v-if="mode === 'single-node'" class="mode-content">
+            <ui-form-item :label="t('studio.length')">
+              <ui-input-number id="ai-single-length" v-model:value="singleLength" :min="1" :max="1000"/>
+            </ui-form-item>
+            <ui-button id="ai-generate-single-btn" type="primary" :disabled="disableGenerate || !currentDialogueNode"
+              :loading="generating" @click="handleSingleNode" block>{{ t('studio.single') }}</ui-button>
           </div>
-        </div>
-
-        <!-- 重写整个场景控件 -->
-        <div v-show="mode === 'rewrite-scene'" class="mode-content">
-          <SparkAlert type="warning" title="覆盖警告" style="margin-bottom: 16px;">
-            {{ isNovelMode ? '此操作将重写当前小说全文，并直接覆盖当前 `.md` 文件。' : '此操作将清空当前场景的所有对话内容，并用 AI 生成的新内容替换。' }}
-          </SparkAlert>
-
-          <ui-form-item :label="isNovelMode ? '改写目标 (可选)' : '场景构思 (可选)'">
-            <ui-input
-              v-model:value="rewriteThought"
-              type="textarea"
-              :autosize="{ minRows: 2, maxRows: 4 }"
-              :placeholder="isNovelMode ? '描述你希望这一版小说强化什么，例如文风、节奏、心理刻画。' : '描述你希望这个场景如何发展...'"
-            />
-          </ui-form-item>
-
-          <ui-form-item :label="isNovelMode ? '重写要求 (可选)' : '引导提示 (可选)'">
-            <ui-input
-              v-model:value="rewriteGuidance" 
-              type="textarea"
-              :autosize="{ minRows: 2, maxRows: 4 }"
-              :placeholder="isNovelMode ? '例如：保持剧情不变，但改写得更像悬疑小说。' : '给 AI 的额外指示...'"
-            />
-          </ui-form-item>
-
-          <ui-form-item v-if="!isNovelMode" label="参与角色（1-4）">
-            <ui-select
-              v-model:value="selectedCharacterIds" 
-              multiple
-              placeholder="选择参与角色"
-              :options="characterOptions"
-              filterable
-            />
-          </ui-form-item>
-
-          <ui-button
-            type="warning" 
-            :disabled="isNovelMode ? (!fileStore.selectedFile?.path || generating) : (!sceneStore.currentScene || generating || selectedCharacterIds.length === 0 || selectedCharacterIds.length > 4)" 
-            :loading="generating"
-            @click="handleRewriteScene"
-            block
-            strong
-          >
-            <template #icon>
-              <ui-icon :component="RefreshCw" />
+          <div v-if="mode === 'multi-node' || mode === 'rewrite-scene'" class="mode-content">
+            <p v-if="mode === 'rewrite-scene'" class="warn">{{ t(isNovelMode ? 'studio.overwriteBook' : 'studio.overwriteScene') }}</p>
+            <p v-else-if="isNovelMode">{{ t('studio.append') }}</p>
+            <label v-if="mode === 'multi-node'">{{ t('studio.direction') }}
+              <ui-input id="ai-multi-prompt" v-model:value="multiPrompt" type="textarea" :autosize="{ minRows:3,maxRows:7 }"
+                :placeholder="t('studio.prompt')"/>
+            </label>
+            <template v-else>
+              <label>{{ t('studio.goal') }}
+                <ui-input v-model:value="rewriteThought" type="textarea" :autosize="{ minRows:2,maxRows:6 }"/>
+              </label>
+              <label>{{ t('studio.direction') }}
+                <ui-input v-model:value="rewriteGuidance" type="textarea" :autosize="{ minRows:2,maxRows:6 }"/>
+              </label>
             </template>
-            {{ generating ? '重写中...' : '重写整个场景' }}
-          </ui-button>
-        </div>
-
-        <!-- 场景衔接控件 (Bridge) -->
-
+            <ui-form-item v-if="!isNovelMode" :label="t('studio.cast')">
+              <ui-select id="ai-multi-chars" v-model:value="selectedCharacterIds" multiple
+                :placeholder="t('nodeEditor.selectCharacter')" :options="characterOptions" filterable/>
+            </ui-form-item>
+            <details v-if="mode === 'multi-node'">
+              <summary>{{ t('studio.tuning') }}</summary>
+              <ui-form-item v-if="!isNovelMode" :label="t('nodeEditor.sceneThought')">
+                <ui-input v-model:value="currentThought" type="textarea" :autosize="{minRows:2,maxRows:6}"/>
+              </ui-form-item>
+              <ui-form-item :label="t('studio.segments')">
+                <ui-input-number id="ai-multi-segments" v-model:value="multiSegments" :min="0" :max="10"/>
+              </ui-form-item>
+            </details>
+            <ui-button v-if="mode === 'multi-node'" id="ai-generate-multi-btn" type="primary"
+              :disabled="disableGenerate || !castReady" :loading="generating" @click="handleMultiNode" block>
+              {{ t('studio.continue') }}
+            </ui-button>
+            <ui-button v-else type="warning" :disabled="disableGenerate || !castReady" :loading="generating"
+              @click="handleRewriteScene" block>{{ t('studio.rewrite') }}</ui-button>
+            <details v-if="lastThought">
+              <summary>{{ t('nodeEditor.latestAiThought') }}</summary>
+              <MarkdownRenderer :content="lastThought"/>
+            </details>
+          </div>
         <div v-show="mode === 'bridge'" class="mode-content">
-          <ui-form-item label="前一场景">
+          <ui-form-item :label="t('studio.from')">
             <ui-select
               v-model:value="bridgePrevScene"
-              placeholder="选择前一场景"
+              :placeholder="t('studio.from')"
               :options="sceneOptions"
               filterable
             />
           </ui-form-item>
 
-          <ui-form-item label="后一场景">
+          <ui-form-item :label="t('studio.to')">
             <ui-select
               v-model:value="bridgeNextScene"
-              placeholder="选择后一场景"
+              :placeholder="t('studio.to')"
               :options="sceneOptions"
               filterable
             />
           </ui-form-item>
 
-          <ui-form-item label="节奏">
+          <ui-form-item :label="t('studio.pace')">
             <ui-select
               v-model:value="bridgePacing"
               :options="pacingOptions"
             />
           </ui-form-item>
 
-          <ui-form-item label="用户指导（可选）">
+          <ui-form-item :label="t('studio.optional')">
             <ui-input
               v-model:value="bridgeGuidance" 
               type="textarea"
               :autosize="{ minRows: 2, maxRows: 4 }"
-              placeholder="例如：增加悬念、使用特定角色对话..."
+              :placeholder="t('studio.hint')"
             />
           </ui-form-item>
 
@@ -253,12 +122,12 @@
             <template #icon>
               <ui-icon :component="GitBranch" />
             </template>
-            {{ generating ? '生成中...' : '生成过渡对话' }}
+            {{ t('studio.draftLink') }}
           </ui-button>
 
           <!-- 生成结果预览 -->
           <div v-if="bridgeResult.length > 0" class="bridge-result">
-            <ui-divider title-placement="left">生成结果</ui-divider>
+            <ui-divider title-placement="left">{{ t('studio.preview') }}</ui-divider>
             <div class="bridge-dialogues">
               <div v-for="(d, idx) in bridgeResult" :key="idx" class="bridge-dialogue-item">
                 <ui-tag :type="d.chr === 0 ? 'default' : 'info'" size="small">
@@ -268,55 +137,29 @@
               </div>
             </div>
             <ui-space justify="end" style="margin-top: 12px;">
-              <ui-button @click="bridgeResult = []" secondary size="small">清除</ui-button>
-              <ui-button type="primary" @click="insertBridgeResult" size="small">插入到场景</ui-button>
+              <ui-button @click="bridgeResult = []" secondary size="small">{{ t('studio.discard') }}</ui-button>
+              <ui-button type="primary" @click="insertBridgeResult" size="small">{{ t('studio.insert', { scene: bridgeNextScene }) }}</ui-button>
             </ui-space>
           </div>
         </div>
         </section>
 
-        <!-- Critic 手动评审 -->
-        <section class="toolbox-module critic-module">
-          <div class="toolbox-module-heading">
-            <ui-icon :component="CircleCheck" />
-            <span>{{ t('nodeEditor.presentation.criticModule') }}</span>
-          </div>
-
-          <div class="mode-content critic-mode">
-            <SparkAlert type="info" style="margin-bottom: 12px;">
-              {{ criticTargetLabel }}。Critic 会结合当前项目上下文，输出结构化审查意见，但不会自动改稿。
-            </SparkAlert>
-
-            <ui-form-item label="审查重点（可选）">
-              <ui-input
-                v-model:value="criticGuidance"
-                type="textarea"
-                :autosize="{ minRows: 3, maxRows: 6 }"
-                :placeholder="isNovelMode ? '例如：重点看是否有解释腔、段尾升华、心理描写假大空。' : '例如：重点看当前场景对白是否像真人说话，是否有 AI 味。'"
-              />
-            </ui-form-item>
-
-            <ui-button
-              type="error"
-              :disabled="!canRunCritic"
-              :loading="generating"
-              @click="handleCriticReview"
-              block
-              strong
-            >
-              <template #icon>
-                <ui-icon :component="CircleCheck" />
-              </template>
-              {{ generating ? '评审中...' : '开始评审' }}
-            </ui-button>
-
+        <section v-if="section === 'review'" class="mode-content">
+          <p>{{ t('studio.reviewHint') }}</p>
+          <label>{{ t('studio.focus') }}
+            <ui-input v-model:value="criticGuidance" type="textarea" :autosize="{minRows:3,maxRows:7}" :placeholder="t('studio.focusHint')"/>
+          </label>
+          <ReadingCard :key="projectStore.currentProject" v-model="criticGuidance" />
+          <ui-button type="primary" :disabled="!canRunCritic" :loading="generating" @click="handleCriticReview" block>
+            {{ t('studio.reviewNow') }}
+          </ui-button>
             <div v-if="criticResult" class="critic-result">
               <ui-space justify="space-between" align="center">
                 <ui-space align="center">
-                  <ui-tag :type="criticDecisionTagType" size="small">{{ criticResult.decision || 'PASS' }}</ui-tag>
-                  <span class="critic-risk-score">总评 {{ criticResult.overall_grade || 'A' }}</span>
+                  <ui-tag v-if="criticResult.decision" :type="criticDecisionTagType" size="small">{{ criticResult.decision }}</ui-tag>
+                  <span v-if="criticResult.overall_grade" class="critic-risk-score">{{ t('studio.rating') }} {{ criticResult.overall_grade }}</span>
                 </ui-space>
-                <ui-tag size="small" :bordered="false">{{ criticResult.status || 'APPROVE' }}</ui-tag>
+                <ui-tag v-if="criticResult.status" size="small" :bordered="false">{{ criticResult.status }}</ui-tag>
               </ui-space>
 
               <div v-if="criticResult.overall_summary" class="critic-summary">
@@ -324,30 +167,30 @@
               </div>
 
               <div v-if="criticResult.rewrite_brief" class="critic-brief">
-                <strong>修改摘要：</strong>{{ criticResult.rewrite_brief }}
+                <strong>{{ t('studio.brief') }}</strong> {{ criticResult.rewrite_brief }}
               </div>
 
-              <ui-divider title-placement="left">维度等级</ui-divider>
-              <div class="critic-score-grid">
+              <ui-divider v-if="criticDimensionItems.length" title-placement="left">{{ t('studio.criteria') }}</ui-divider>
+              <div v-if="criticDimensionItems.length" class="critic-score-grid">
                 <div v-for="item in criticDimensionItems" :key="item.key" class="critic-score-item">
                   <span class="critic-score-label">{{ item.label }}</span>
                   <ui-tag size="small" :bordered="false">{{ item.value }}</ui-tag>
                 </div>
               </div>
 
-              <ui-divider title-placement="left">命中问题</ui-divider>
+              <ui-divider title-placement="left">{{ t('studio.notes') }}</ui-divider>
               <div v-if="criticHits.length === 0" class="critic-empty-hits">
-                未命中明显问题，当前稿件整体可用。
+                {{ t('studio.clear') }}
               </div>
               <div v-else class="critic-hit-list">
                 <div v-for="(hit, idx) in criticHits" :key="`${hit.feature}-${idx}`" class="critic-hit-item">
                   <ui-space align="center" style="margin-bottom: 6px;">
                     <ui-tag size="small" :type="criticSeverityTagType(hit.severity)">{{ formatCriticFeature(hit.feature) }}</ui-tag>
-                    <ui-tag size="small" :bordered="false">{{ formatCriticSeverity(hit.severity) }}</ui-tag>
+                    <ui-tag v-if="hit.severity" size="small" :bordered="false">{{ formatCriticSeverity(hit.severity) }}</ui-tag>
                   </ui-space>
 
                   <div v-if="hit.reason" class="critic-hit-reason">{{ hit.reason }}</div>
-                  <div v-if="hit.suggestion" class="critic-hit-suggestion">建议：{{ hit.suggestion }}</div>
+                  <div v-if="hit.suggestion" class="critic-hit-suggestion">{{ t('studio.advice') }} {{ hit.suggestion }}</div>
 
                   <div v-if="Array.isArray(hit.evidence) && hit.evidence.length" class="critic-evidence-list">
                     <div v-for="(ev, evIdx) in hit.evidence" :key="evIdx" class="critic-evidence-item">
@@ -358,10 +201,9 @@
                 </div>
               </div>
             </div>
-          </div>
         </section>
-      </ui-form>
-    </ui-card>
+      </main>
+    </template>
   </div>
 </template>
 
@@ -370,11 +212,10 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { readComposeStream, type ComposeBinding, type ComposeStreamPayload } from '@/services/composeStream';
 import { newRequestId } from '@/utils/requestId';
 import { useI18n } from 'vue-i18n';
-import { UiCard, UiForm, UiFormItem, UiSelect, UiInputNumber, UiButton, UiInput, UiIcon, UiSpace, UiTag, UiDivider, UiText, UiRadioButton, UiRadioGroup, UiCollapse, UiCollapseItem, UiTooltip, useDialog } from '@/components/controls';
-import SparkAlert from '@/components/share/SparkAlert.vue';
-import SparkTag from '@/components/share/SparkTag.vue';
+import { UiFormItem, UiSelect, UiInputNumber, UiButton, UiInput, UiIcon, UiSpace, UiTag, UiDivider, useDialog } from '@/components/controls';
+import ReadingCard from '@/components/share/ReadingCard.vue';
 import ActEditor from './ActEditor.vue';
-import { ChartColumn, CircleCheck, Eraser, FileText, Files, Gamepad2, GitBranch, ImagePlus, Images, PanelRightClose, RefreshCw, Sparkles, SquarePen, Upload, Zap } from '@lucide/vue';
+import { CircleCheck, FileText, Gamepad2, GitBranch, PanelRightClose, SquarePen } from '@lucide/vue';
 
 const emit = defineEmits<{
   (e: 'close'): void;
@@ -386,34 +227,11 @@ import { useProjectStore } from '@/components/stores/projectStore';
 import { useFileStore } from '@/components/stores/fileStore';
 import { useCharacterStore } from '@/components/stores/characterStore';
 import { fetchWithAuth, fetchCharacters } from '@/services/api';
-import {
-  fetchPresentationImageModels,
-  fetchPresentationManifest,
-  generatePresentationBackground,
-  generatePresentationIllustrationConception,
-  generatePresentationIllustration,
-  uploadPresentationBackground,
-  uploadPresentationIllustration,
-  type PresentationAsset,
-  type PresentationImageModel,
-  type PresentationManifest,
-  type PresentationSettings,
-  type PresentationReferenceDescriptor,
-  isPresentationEndpointNotFoundError,
-  isPresentationUpstreamBlockingError,
-  getPresentationErrorMessage,
-} from '@/services/presentationService';
-import { supportsImageInput } from '@/services/modelModalities';
 import { createStreamingTask, isAbortLikeError } from '@/utils/streamingRuntime';
-import {
-  selectPresentationIllustrationCandidates,
-  selectPresentationIllustrationConceptionCandidates,
-} from '@/utils/presentationIllustrationPolicy';
 import type { CancelLoadingPayload } from '@/eventBus';
 import type { StoryCharacterDetail } from '@/services/aiContracts';
-import { formatSpeakerMarker, type ArcDialogueNode, type ArcScene } from '@/services/arcParser';
-import { updateCues, illustrationPromptChange, type EditablePresentationKey, type EditablePresentationValue, type CueChanges } from '@/services/dialogueCues';
-
+import { formatSpeakerMarker, type ArcDialogueNode } from '@/services/arcParser';
+import SceneBeats from "./SceneBeats.vue";
 type PanelMode = 'single-node' | 'multi-node' | 'rewrite-scene' | 'bridge';
 
 type PanelProps = {
@@ -473,11 +291,6 @@ type BridgeTriggerPayload = {
   nextScene?: string | null;
 };
 
-type SceneDialogueCarrier = {
-  scene?: string;
-  dia?: ArcDialogueNode[];
-};
-
 function getErrorMessage(error: unknown, fallback = '发生未知错误'): string {
   if (error instanceof Error && error.message) return error.message;
   if (typeof error === 'string' && error.trim()) return error;
@@ -514,7 +327,7 @@ const projectStore = useProjectStore();
 const fileStore = useFileStore();
 const characterStore = useCharacterStore();
 const dialog = useDialog();
-const { t } = useI18n();
+const { t, te } = useI18n();
 
 const props = withDefaults(defineProps<PanelProps>(), {
   defaultMode: '',
@@ -526,34 +339,33 @@ const isNovelMode = computed(() => sceneStore.workspaceMode === 'novel' || scene
 const isScriptMode = computed(() => sceneStore.workspaceMode === 'script' && !isNovelMode.value);
 const visible = computed(() => sceneStore.selectionType === 'dialogue'
   || sceneStore.selectionType === 'scene'
-  || sceneStore.selectionType === 'novel'
+  || (isNovelMode.value && typeof sceneStore.scriptData === 'string' && !!sceneStore.currentFilePath)
   || (isScriptMode.value && !!sceneStore.currentScene)
   || mode.value === 'bridge');
 
-// 模式选项
-const baseModeOptions = [
-  { label: '单段续写', value: 'single-node', icon: FileText },
-  { label: '多段续写', value: 'multi-node', icon: Files },
-  { label: '重写整个场景', value: 'rewrite-scene', icon: RefreshCw },
-  { label: '场景过渡', value: 'bridge', icon: GitBranch }
-];
-
-const modeOptions = computed(() => {
-  let options = baseModeOptions;
-  if (isNovelMode.value) {
-    options = baseModeOptions.filter(opt => ['multi-node', 'rewrite-scene'].includes(opt.value));
-  }
-  const allowedModes = props.allowedModes || [];
-  if (allowedModes.length === 0) return options;
-  return options.filter(opt => allowedModes.includes(opt.value));
+const section = ref('write');
+const tabs = computed(() => [
+  { id:'write', icon:SquarePen }, { id:'review', icon:CircleCheck },
+  ...(!isNovelMode.value && sceneStore.currentScene ? [{ id:'play', icon:Gamepad2 }] : []),
+]);
+watch(tabs, items => {
+  if (!items.some(item => item.id === section.value)) section.value = 'write';
 });
+
+const modeOptions = computed(() => [
+  ...(!isNovelMode.value && sceneStore.selectionType === 'dialogue'
+    ? [{ label:t('studio.single'), value:'single-node' }] : []),
+  { label:t('studio.continue'), value:'multi-node' },
+  ...(!isNovelMode.value ? [{ label:t('studio.bridge'), value:'bridge' }] : []),
+  { label:t('studio.rewrite'), value:'rewrite-scene' },
+].filter(item => !props.allowedModes?.length || props.allowedModes.includes(item.value)));
 
 const mode = ref<PanelMode | string>(props.defaultMode || modeOptions.value[0]?.value || 'single-node');
 const singleLength = ref(50);
 const generating = ref(false);
 const disableGenerate = computed(() => {
   if (isNovelMode.value) return generating.value || !fileStore.selectedFile?.path;
-  return generating.value || (!sceneStore.currentNode && sceneStore.selectionType !== 'scene');
+  return generating.value || !sceneStore.currentScene;
 });
 
 watch(modeOptions, (opts) => {
@@ -567,55 +379,8 @@ const multiPrompt = ref('');
 const multiSegments = ref(0);
 const characters = ref<StoryCharacterDetail[]>([]);
 const selectedCharacterIds = ref<string[]>([]);
-const presentationCharacterIds = ref<string[]>([]);
+const castReady = computed(() => isNovelMode.value || (selectedCharacterIds.value.length > 0 && selectedCharacterIds.value.length <= 4));
 let abortController: AbortController | null = null;
-
-const backgroundFileInputRef = ref<HTMLInputElement | null>(null);
-const illustrationFileInputRef = ref<HTMLInputElement | null>(null);
-const backgroundUploading = ref(false);
-const backgroundGenerating = ref(false);
-const illustrationUploading = ref(false);
-const illustrationGenerating = ref(false);
-const illustrationBatchGenerating = ref(false);
-const illustrationBatchScope = ref<'scene' | 'file'>('scene');
-const illustrationBatchTotal = ref(0);
-const illustrationBatchCompleted = ref(0);
-const illustrationBatchFailed = ref(0);
-const illustrationBatchCurrent = ref<{
-  index: number;
-  total: number;
-  sceneName: string;
-  nodeLabel: string;
-} | null>(null);
-const illustrationBatchFailureItems = ref<string[]>([]);
-const illustrationBatchError = ref('');
-const illustrationBatchLastState = ref<'idle' | 'done' | 'cancelled' | 'failed'>('idle');
-const illustrationConceptionGenerating = ref(false);
-const illustrationConceptionBatchGenerating = ref(false);
-const illustrationConceptionBatchTotal = ref(0);
-const illustrationConceptionBatchCompleted = ref(0);
-const illustrationConceptionBatchFailed = ref(0);
-const illustrationConceptionBatchCurrent = ref<{
-  index: number;
-  total: number;
-  sceneName: string;
-  nodeLabel: string;
-} | null>(null);
-const illustrationConceptionBatchFailureItems = ref<string[]>([]);
-const illustrationConceptionBatchError = ref('');
-const illustrationConceptionBatchLastState = ref<'idle' | 'done' | 'cancelled' | 'failed'>('idle');
-const backgroundPreviewFailed = ref(false);
-const illustrationPrompt = ref('');
-const imageModels = ref<PresentationImageModel[]>([]);
-const imageModelsLoading = ref(false);
-const selectedImageModelKey = ref<string | null>(null);
-const presentationManifest = ref<PresentationManifest | null>(null);
-const visualIllustrationEnabled = ref(false);
-const visualIllustrationMaxPerScene = ref(2);
-const visualIllustrationMinNodeGap = ref(1);
-let presentationManifestRequestId = 0;
-let localManifestRevision = 0;
-
 // 重写场景
 const rewriteThought = ref('');
 const rewriteGuidance = ref('');
@@ -628,7 +393,7 @@ const currentThought = computed({
   get: () => sceneStore.currentScene?.thought || '',
   set: (val) => {
     if (sceneStore.currentScene) {
-      sceneStore.currentScene.thought = val;
+      sceneStore.updateCurrentScene({ thought: val });
     }
   }
 });
@@ -641,11 +406,12 @@ const bridgeGuidance = ref('');
 const bridgeResult = ref<ArcDialogueNode[]>([]);
 const lastThought = ref('');
 
-const pacingOptions = [
-  { label: '慢节奏 (Slow)', value: 'Slow' },
-  { label: '正常节奏 (Normal)', value: 'Normal' },
-  { label: '快节奏 (Fast)', value: 'Fast' }
-];
+const pacingOptions = computed(() => [
+  { label:t('studio.slow'), value:'Slow' },
+  { label:t('studio.normal'), value:'Normal' },
+  { label:t('studio.fast'), value:'Fast' },
+]);
+watch([bridgePrevScene, bridgeNextScene], () => { bridgeResult.value = []; });
 
 // 场景选项
 const sceneOptions = computed(() => {
@@ -672,16 +438,6 @@ const canRunCritic = computed(() => {
   return !!sceneStore.currentScene;
 });
 
-const criticTargetLabel = computed(() => {
-  if (isNovelMode.value) {
-    return fileStore.selectedFile?.path ? `将审查当前小说文件：${fileStore.selectedFile.path}` : '将审查当前小说正文';
-  }
-  return sceneStore.currentScene?.scene ? `将审查当前场景：${sceneStore.currentScene.scene}` : '将审查当前场景';
-});
-
-const canUsePresentationTools = computed(() => isScriptMode.value && !!projectStore.currentProject && !!sceneStore.currentScene);
-const canEditPresentation = computed(() => sceneStore.selectionType === 'dialogue' && !!currentDialogueNode.value && !isNovelMode.value);
-
 const canEditActBinding = computed(() => sceneStore.selectionType === 'dialogue' && !isNovelMode.value && !!currentDialogueNode.value);
 
 const currentActCount = computed(() => Object.keys(currentDialogueNode.value?.act ?? {}).length);
@@ -692,907 +448,6 @@ const currentDialogueNode = computed<ArcDialogueNode | null>(() => {
   if (!node || typeof node !== 'object' || !('id' in node)) return null;
   return node as ArcDialogueNode;
 });
-
-const currentPresentation = computed<Record<string, unknown>>(() => {
-  const cue = currentDialogueNode.value?.presentation;
-  return cue && typeof cue === 'object' ? cue as Record<string, unknown> : {};
-});
-
-const currentBackgroundId = computed(() => normalizePresentationValue(currentPresentation.value.bg));
-const currentIllustrationId = computed(() => normalizePresentationValue(currentPresentation.value.illustration));
-const currentSpriteId = computed(() => normalizePresentationValue(currentPresentation.value.sprite));
-const currentIllustrationPending = computed(() => (
-  !normalizePresentationValue(currentPresentation.value.img ?? currentPresentation.value.illustration_prompt)
-  && !currentIllustrationId.value
-  && normalizePresentationValue(currentPresentation.value.pending ?? currentPresentation.value.illustration_pending).toLowerCase() === 'true'
-));
-
-const manifestAssets = computed<Record<string, PresentationAsset>>(() => {
-  const assets = presentationManifest.value?.assets;
-  return assets && typeof assets === 'object' ? assets : {};
-});
-
-const currentBackgroundAsset = computed(() => manifestAssets.value[currentBackgroundId.value] || null);
-const currentBackgroundPreviewUrl = computed(() => (
-  currentBackgroundAsset.value ? presentationAssetUrl(currentBackgroundAsset.value) : ''
-));
-
-const characterSpriteAssetOptions = computed(() => Object.values(manifestAssets.value)
-  .filter(asset => asset.type === 'character_sprite')
-  .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-  .map(asset => ({
-    label: asset.title || asset.id,
-    value: asset.id,
-  })));
-
-const backgroundAssetOptions = computed(() => Object.values(manifestAssets.value)
-  .filter(asset => asset.type === 'background' && asset.library === true)
-  .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-  .map(asset => ({
-    label: asset.title || asset.id,
-    value: asset.id,
-  })));
-
-const availableImageModels = computed(() => imageModels.value.filter(model => model.api_key_set !== false));
-
-const imageModelSelectOptions = computed(() => availableImageModels.value.map(model => ({
-  label: `${model.platform_name} · ${model.display_name || model.model_name}`,
-  value: imageModelKey(model),
-})));
-
-const selectedImageModel = computed(() => {
-  const key = selectedImageModelKey.value;
-  if (key) {
-    const matched = availableImageModels.value.find(model => imageModelKey(model) === key);
-    if (matched) return matched;
-  }
-  return availableImageModels.value[0] || null;
-});
-
-const presentationGenerationBusy = computed(() => (
-  backgroundGenerating.value
-  || illustrationGenerating.value
-  || illustrationBatchGenerating.value
-  || illustrationConceptionGenerating.value
-  || illustrationConceptionBatchGenerating.value
-));
-
-const canGenerateBackground = computed(() =>
-  !presentationGenerationBusy.value
-  && !!projectStore.currentProject
-  && !!illustrationPrompt.value.trim()
-  && !!selectedImageModel.value
-);
-
-const canGenerateIllustration = computed(() =>
-  !presentationGenerationBusy.value
-  && visualIllustrationEnabled.value
-  && !!projectStore.currentProject
-  && !!illustrationPrompt.value.trim()
-  && !!selectedImageModel.value
-);
-
-const canGenerateIllustrationConception = computed(() =>
-  canEditPresentation.value
-  && visualIllustrationEnabled.value
-  && currentIllustrationPending.value
-  && !presentationGenerationBusy.value
-);
-
-const illustrationCandidates = computed(() => {
-  const scenes = illustrationBatchScope.value === 'file'
-    ? (Array.isArray(sceneStore.scriptData) ? sceneStore.scriptData as ArcScene[] : [])
-    : (sceneStore.currentScene ? [sceneStore.currentScene as ArcScene] : []);
-  return scenes.flatMap(scene => selectPresentationIllustrationCandidates(
-    collectDialogueNodes(scene),
-    node => node.presentation,
-    {
-      maxPerScene: visualIllustrationMaxPerScene.value,
-      minNodeGap: visualIllustrationMinNodeGap.value,
-    },
-  ).map(node => ({ scene, node })));
-});
-
-const illustrationConceptionCandidates = computed(() => {
-  const scenes = illustrationBatchScope.value === 'file'
-    ? (Array.isArray(sceneStore.scriptData) ? sceneStore.scriptData as ArcScene[] : [])
-    : (sceneStore.currentScene ? [sceneStore.currentScene as ArcScene] : []);
-  return scenes.flatMap(scene => selectPresentationIllustrationConceptionCandidates(
-    collectDialogueNodes(scene),
-    node => node.presentation,
-    {
-      maxPerScene: visualIllustrationMaxPerScene.value,
-      minNodeGap: visualIllustrationMinNodeGap.value,
-    },
-  ).map(node => ({ scene, node })));
-});
-
-const canBatchGenerateIllustrations = computed(() =>
-  canUsePresentationTools.value
-  && visualIllustrationEnabled.value
-  && !presentationGenerationBusy.value
-  && illustrationCandidates.value.length > 0
-  && !!selectedImageModel.value
-);
-
-const canGenerateIllustrationConceptions = computed(() =>
-  canUsePresentationTools.value
-  && visualIllustrationEnabled.value
-  && !presentationGenerationBusy.value
-  && illustrationConceptionCandidates.value.length > 0
-);
-
-const illustrationBatchStatusText = computed(() => {
-  if (illustrationBatchGenerating.value) {
-    return t('nodeEditor.presentation.batchProgress', {
-      current: illustrationBatchCompleted.value + illustrationBatchFailed.value + 1,
-      total: illustrationBatchTotal.value,
-    });
-  }
-  if (illustrationBatchLastState.value === 'done') {
-    return t('nodeEditor.presentation.batchDone', {
-      completed: illustrationBatchCompleted.value,
-      failed: illustrationBatchFailed.value,
-    });
-  }
-  if (illustrationBatchLastState.value === 'cancelled') {
-    return t('nodeEditor.presentation.batchCancelled', {
-      completed: illustrationBatchCompleted.value,
-    });
-  }
-  if (illustrationBatchLastState.value === 'failed') {
-    return t('nodeEditor.presentation.batchFailed');
-  }
-  return t('nodeEditor.presentation.batchPendingCount', { count: illustrationCandidates.value.length });
-});
-
-const illustrationBatchCurrentText = computed(() => {
-  const current = illustrationBatchCurrent.value;
-  if (!current) return '';
-  return t('nodeEditor.presentation.batchCurrentItem', {
-    scene: current.sceneName,
-    node: current.nodeLabel,
-  });
-});
-
-const illustrationBatchFailureText = computed(() => {
-  if (!illustrationBatchFailureItems.value.length) return '';
-  return t('nodeEditor.presentation.batchFailedItems', {
-    items: illustrationBatchFailureItems.value.join('、'),
-  });
-});
-
-const illustrationConceptionBatchStatusText = computed(() => {
-  if (illustrationConceptionBatchGenerating.value) {
-    return t('nodeEditor.presentation.conceptionBatchProgress', {
-      current: illustrationConceptionBatchCompleted.value + illustrationConceptionBatchFailed.value + 1,
-      total: illustrationConceptionBatchTotal.value,
-    });
-  }
-  if (illustrationConceptionBatchLastState.value === 'done') {
-    return t('nodeEditor.presentation.conceptionBatchDone', {
-      completed: illustrationConceptionBatchCompleted.value,
-      failed: illustrationConceptionBatchFailed.value,
-    });
-  }
-  if (illustrationConceptionBatchLastState.value === 'cancelled') {
-    return t('nodeEditor.presentation.conceptionBatchCancelled', {
-      completed: illustrationConceptionBatchCompleted.value,
-    });
-  }
-  if (illustrationConceptionBatchLastState.value === 'failed') {
-    return t('nodeEditor.presentation.conceptionBatchFailed');
-  }
-  return t('nodeEditor.presentation.conceptionBatchPendingCount', {
-    count: illustrationConceptionCandidates.value.length,
-  });
-});
-
-const illustrationConceptionBatchCurrentText = computed(() => {
-  const current = illustrationConceptionBatchCurrent.value;
-  if (!current) return '';
-  return t('nodeEditor.presentation.batchCurrentItem', {
-    scene: current.sceneName,
-    node: current.nodeLabel,
-  });
-});
-
-const illustrationConceptionBatchFailureText = computed(() => {
-  if (!illustrationConceptionBatchFailureItems.value.length) return '';
-  return t('nodeEditor.presentation.batchFailedItems', {
-    items: illustrationConceptionBatchFailureItems.value.join('、'),
-  });
-});
-
-watch(
-  () => [
-    currentDialogueNode.value?.id,
-    normalizePresentationValue(currentPresentation.value.img ?? currentPresentation.value.illustration_prompt),
-    normalizePresentationList(currentPresentation.value.characters).join('|'),
-  ],
-  () => {
-    illustrationPrompt.value = normalizePresentationValue(currentPresentation.value.img ?? currentPresentation.value.illustration_prompt);
-    presentationCharacterIds.value = normalizePresentationList(currentPresentation.value.characters);
-  },
-  { immediate: true },
-);
-
-watch(currentBackgroundPreviewUrl, () => {
-  backgroundPreviewFailed.value = false;
-});
-
-function normalizePresentationValue(value: unknown): string {
-  const raw = Array.isArray(value) ? value[0] : value;
-  return typeof raw === 'string' ? raw.trim() : '';
-}
-
-function normalizePresentationList(value: unknown): string[] {
-  const values = Array.isArray(value) ? value : (value ? [value] : []);
-  return Array.from(new Set(values.map(item => String(item || '').trim()).filter(Boolean)));
-}
-
-function normalizeVisualIllustrationPolicyValue(value: unknown, fallback: number, minimum: number, maximum: number) {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return fallback;
-  return Math.max(minimum, Math.min(maximum, Math.trunc(parsed)));
-}
-
-function applyVisualIllustrationSettings(settings: PresentationSettings['visualIllustration'] | undefined) {
-  visualIllustrationMaxPerScene.value = normalizeVisualIllustrationPolicyValue(
-    settings?.max_per_scene,
-    2,
-    1,
-    4,
-  );
-  visualIllustrationMinNodeGap.value = normalizeVisualIllustrationPolicyValue(
-    settings?.min_node_gap,
-    1,
-    0,
-    4,
-  );
-}
-
-function imageModelKey(model: PresentationImageModel) {
-  return `${model.platform_id}:${model.model_id}`;
-}
-
-function imageModelSupportsReference(model: PresentationImageModel | null) {
-  return supportsImageInput(model);
-}
-
-function presentationErrorMessage(error: unknown, fallback: string) {
-  return getPresentationErrorMessage(error, fallback);
-}
-
-function presentationAssetUrl(asset: PresentationAsset) {
-  if (asset.url) return asset.url;
-  const projectName = encodeURIComponent(projectStore.currentProject || '');
-  const path = String(asset.path || '')
-    .replace(/\\/g, '/')
-    .split('/')
-    .filter(Boolean)
-    .map(encodeURIComponent)
-    .join('/');
-  return projectName && path ? `/api/presentation/${projectName}/assets/${path}` : '';
-}
-
-function updateManifest(manifest: PresentationManifest | undefined | null) {
-  if (manifest) {
-    localManifestRevision += 1;
-    presentationManifest.value = manifest;
-    bus.emit('presentation-manifest-updated', {
-      projectName: projectStore.currentProject,
-      manifest,
-    });
-  }
-}
-
-async function loadPresentationImageModels() {
-  if (isNovelMode.value) {
-    imageModels.value = [];
-    selectedImageModelKey.value = null;
-    return;
-  }
-  imageModelsLoading.value = true;
-  try {
-    const result = await fetchPresentationImageModels();
-    imageModels.value = Array.isArray(result.models) ? result.models : [];
-    if (!selectedImageModelKey.value && availableImageModels.value.length > 0) {
-      selectedImageModelKey.value = imageModelKey(availableImageModels.value[0]);
-    }
-  } catch (error: unknown) {
-    imageModels.value = [];
-    bus.emit('toast', { type: 'warning', message: presentationErrorMessage(error, t('nodeEditor.presentation.imageModelLoadFailed')) });
-  } finally {
-    imageModelsLoading.value = false;
-  }
-}
-
-async function loadPresentationManifest() {
-  if (!projectStore.currentProject || isNovelMode.value) {
-    presentationManifest.value = null;
-    visualIllustrationEnabled.value = false;
-    applyVisualIllustrationSettings(undefined);
-    return;
-  }
-  const requestId = ++presentationManifestRequestId;
-  const revisionAtRequest = localManifestRevision;
-  const projectName = projectStore.currentProject;
-  try {
-    const result = await fetchPresentationManifest(projectName);
-    if (
-      requestId !== presentationManifestRequestId
-      || revisionAtRequest !== localManifestRevision
-      || projectName !== projectStore.currentProject
-      || isNovelMode.value
-    ) return;
-    presentationManifest.value = result.manifest || null;
-    applyVisualIllustrationSettings(result.settings?.visualIllustration);
-    visualIllustrationEnabled.value = !!result.settings?.visualIllustration?.effectiveEnabled;
-  } catch (_error: unknown) {
-    if (requestId === presentationManifestRequestId && revisionAtRequest === localManifestRevision) {
-      presentationManifest.value = null;
-      applyVisualIllustrationSettings(undefined);
-    }
-  }
-}
-
-async function savePresentationBinding() {
-  try {
-    await sceneStore._saveStory?.();
-  } catch (error: unknown) {
-    bus.emit('toast', { type: 'warning', message: presentationErrorMessage(error, t('nodeEditor.presentation.bindingSaveFailed')) });
-  }
-}
-
-function setNodePresentationValues(
-  node: ArcDialogueNode | null,
-  values: CueChanges,
-) {
-  if (!node) return;
-  const update = updateCues(node, values);
-  if (node === currentDialogueNode.value) sceneStore.updateCurrentDialogue(update);
-  else Object.assign(node, update);
-}
-
-function setNodePresentationValue(
-  node: ArcDialogueNode | null,
-  key: EditablePresentationKey,
-  value: EditablePresentationValue,
-) {
-  setNodePresentationValues(node, { [key]: value });
-}
-
-function setDialoguePresentationValues(values: CueChanges) {
-  setNodePresentationValues(currentDialogueNode.value, values);
-  void savePresentationBinding();
-}
-
-function setDialoguePresentationValue(key: EditablePresentationKey, value: EditablePresentationValue) {
-  setDialoguePresentationValues({ [key]: value });
-}
-
-function collectDialogueNodes(scene: ArcScene | null | undefined): ArcDialogueNode[] {
-  const result: ArcDialogueNode[] = [];
-  const walk = (nodes: ArcDialogueNode[] | undefined) => {
-    for (const node of nodes || []) {
-      result.push(node);
-      for (const option of node.opt || []) walk(option.dia || []);
-    }
-  };
-  walk(scene?.dia || []);
-  return result;
-}
-
-function collectDialogueContextNodes(): ArcDialogueNode[] {
-  return collectDialogueNodes(sceneStore.currentScene as ArcScene | null);
-}
-
-function getCurrentDialogueWindow(
-  target = currentDialogueNode.value,
-  scene: ArcScene | null = sceneStore.currentScene as ArcScene | null,
-) {
-  const nodes = collectDialogueNodes(scene);
-  const index = target ? nodes.indexOf(target) : -1;
-  if (index < 0) return [];
-  return nodes.slice(Math.max(0, index - 2), Math.min(nodes.length, index + 3));
-}
-
-function nearestIllustrationAssetId(
-  target = currentDialogueNode.value,
-  scene: ArcScene | null = sceneStore.currentScene as ArcScene | null,
-) {
-  const nodes = collectDialogueNodes(scene);
-  const index = target ? nodes.indexOf(target) : -1;
-  for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
-    const assetId = normalizePresentationValue(nodes[cursor]?.presentation?.illustration);
-    if (assetId) return assetId;
-  }
-  return '';
-}
-
-function characterIdForNode(node: ArcDialogueNode): string {
-  const raw = String(node.speaker ?? node.chr ?? '').trim();
-  if (!raw || raw === '-1' || raw === '旁白') return '';
-  const byId = characters.value.find(character => String(character.id) === raw);
-  if (byId) return String(byId.id);
-  const byName = characters.value.find(character => character.name === raw || character.name === chrName(raw));
-  return byName ? String(byName.id) : '';
-}
-
-function buildPresentationGenerationContext(
-  node = currentDialogueNode.value,
-  scene: ArcScene | null = sceneStore.currentScene as ArcScene | null,
-  includeCharacters = true,
-) {
-  const contextNodes = getCurrentDialogueWindow(node, scene);
-  const plannedCharacterIds = normalizePresentationList(node?.presentation?.characters);
-  const characterIds = includeCharacters
-    ? (plannedCharacterIds.length > 0
-      ? plannedCharacterIds
-      : Array.from(new Set(contextNodes.map(characterIdForNode).filter(Boolean))))
-    : [];
-  if (includeCharacters && plannedCharacterIds.length === 0 && node) {
-    const currentId = characterIdForNode(node);
-    if (currentId && !characterIds.includes(currentId)) characterIds.unshift(currentId);
-  }
-  return {
-    sceneName: scene?.scene || '',
-    sceneIntro: scene?.intro || '',
-    sceneConception: scene?.thought || '',
-    nodeText: node ? `${chrName(node.speaker || node.chr)}：${String(node.txt || '').trim()}` : '',
-    nearbyDialogue: contextNodes
-      .map(item => `${chrName(item.speaker || item.chr)}：${String(item.txt || '').trim()}`)
-      .filter(line => !line.endsWith('：')),
-    characterIds,
-  };
-}
-
-function referenceAssetsFor(
-  kind: 'background' | 'illustration',
-  node = currentDialogueNode.value,
-  scene: ArcScene | null = sceneStore.currentScene as ArcScene | null,
-) {
-  const model = selectedImageModel.value;
-  if (!imageModelSupportsReference(model)) return [];
-  const result: PresentationReferenceDescriptor[] = [];
-  const seen = new Set<string>();
-  const add = (assetId: string, role: PresentationReferenceDescriptor['role']) => {
-    if (!assetId || seen.has(assetId) || result.length >= 4) return;
-    seen.add(assetId);
-    result.push({ assetId, role });
-  };
-
-  const cue = node?.presentation || {};
-  add(normalizePresentationValue(cue.bg), 'scene');
-
-  if (kind === 'illustration') {
-    const characterIds = new Set(buildPresentationGenerationContext(node, scene).characterIds);
-    Object.values(manifestAssets.value)
-      .filter(asset => asset.type === 'character_sprite' && characterIds.has(String(asset.characterId || '')))
-      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-      .forEach(asset => add(asset.id, 'character'));
-    add(normalizePresentationValue(cue.illustration) || nearestIllustrationAssetId(node, scene), 'continuity');
-  }
-  return result;
-}
-
-function triggerBackgroundUpload() {
-  if (presentationGenerationBusy.value || backgroundUploading.value) return;
-  if (!projectStore.currentProject) {
-    bus.emit('toast', { type: 'warning', message: t('nodeEditor.presentation.projectRequired') });
-    return;
-  }
-  backgroundFileInputRef.value?.click();
-}
-
-async function onBackgroundFileChange(event: Event) {
-  const input = event.target as HTMLInputElement | null;
-  const file = input?.files?.[0];
-  if (input) input.value = '';
-  const projectName = projectStore.currentProject;
-  const targetNode = currentDialogueNode.value;
-  const targetScene = sceneStore.currentScene as ArcScene | null;
-  if (
-    !file
-    || !projectName
-    || !targetNode
-    || !targetScene
-    || presentationGenerationBusy.value
-    || backgroundUploading.value
-  ) return;
-  backgroundUploading.value = true;
-  try {
-    const result = await uploadPresentationBackground(projectName, file, file.name);
-    if (!result.asset?.id) throw new Error(t('nodeEditor.presentation.uploadInvalidResult'));
-    updateManifest(result.manifest);
-    setNodePresentationValue(targetNode, 'bg', result.asset.id);
-    await savePresentationBinding();
-    bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.uploadSuccess') });
-  } catch (error: unknown) {
-    bus.emit('toast', { type: 'error', message: presentationErrorMessage(error, t('nodeEditor.presentation.uploadFailed')) });
-  } finally {
-    backgroundUploading.value = false;
-  }
-}
-
-function clearDialogueBackground() {
-  setDialoguePresentationValue('bg', null);
-  bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.clearSuccess') });
-}
-
-async function generateBackgroundByAI() {
-  if (presentationGenerationBusy.value) return;
-  const projectName = projectStore.currentProject;
-  const targetNode = currentDialogueNode.value;
-  const targetScene = sceneStore.currentScene as ArcScene | null;
-  if (!projectName) {
-    bus.emit('toast', { type: 'warning', message: t('nodeEditor.presentation.projectRequired') });
-    return;
-  }
-  if (!targetNode || !targetScene) return;
-  const prompt = illustrationPrompt.value.trim();
-  const model = selectedImageModel.value;
-  if (!prompt) {
-    bus.emit('toast', { type: 'warning', message: t('nodeEditor.presentation.promptRequired') });
-    return;
-  }
-  if (!model) {
-    bus.emit('toast', { type: 'warning', message: t('nodeEditor.presentation.imageModelMissing') });
-    return;
-  }
-  backgroundGenerating.value = true;
-  const task = createStreamingTask('production', {
-    target: 'visual-background',
-    text: t('nodeEditor.presentation.generateBackground'),
-    progress: t('nodeEditor.presentation.generateBackground'),
-    canCancel: true,
-    statsMode: 'elapsed',
-  });
-  try {
-    task.throwIfAborted();
-    saveIllustrationPromptForNode(targetNode);
-    const result = await generatePresentationBackground(projectName, {
-      prompt,
-      title: targetNode.txt?.trim().slice(0, 18) || t('nodeEditor.presentation.generatedBackgroundTitle'),
-      size: '1536x1024',
-      platformId: Number(model.platform_id),
-      modelId: Number(model.model_id),
-      referenceAssets: referenceAssetsFor('background', targetNode, targetScene),
-      context: buildPresentationGenerationContext(targetNode, targetScene, false),
-    }, task.signal);
-    task.throwIfAborted();
-    if (!result.asset?.id) throw new Error(t('nodeEditor.presentation.uploadInvalidResult'));
-    updateManifest(result.manifest);
-    setNodePresentationValue(targetNode, 'bg', result.asset.id);
-    await savePresentationBinding();
-    bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.generateSuccess') });
-  } catch (error: unknown) {
-    if (isAbortLikeError(error) || task.aborted) return;
-    bus.emit('toast', { type: 'error', message: presentationErrorMessage(error, t('nodeEditor.presentation.generateFailed')) });
-  } finally {
-    task.dispose();
-    backgroundGenerating.value = false;
-  }
-}
-
-function saveIllustrationPromptForNode(node: ArcDialogueNode | null) {
-  const prompt = illustrationPrompt.value.trim();
-  setNodePresentationValues(node, illustrationPromptChange(prompt));
-  void savePresentationBinding();
-}
-
-function saveIllustrationPrompt() {
-  saveIllustrationPromptForNode(currentDialogueNode.value);
-}
-
-function savePresentationCharacters() {
-  setDialoguePresentationValue('characters', presentationCharacterIds.value.length > 0 ? presentationCharacterIds.value : null);
-}
-
-function triggerIllustrationUpload() {
-  if (
-    presentationGenerationBusy.value
-    || illustrationUploading.value
-    || !projectStore.currentProject
-    || !visualIllustrationEnabled.value
-  ) return;
-  illustrationFileInputRef.value?.click();
-}
-
-async function onIllustrationFileChange(event: Event) {
-  const input = event.target as HTMLInputElement | null;
-  const file = input?.files?.[0];
-  if (input) input.value = '';
-  const projectName = projectStore.currentProject;
-  const targetNode = currentDialogueNode.value;
-  const targetScene = sceneStore.currentScene as ArcScene | null;
-  if (
-    !file
-    || !projectName
-    || !targetNode
-    || !targetScene
-    || presentationGenerationBusy.value
-    || illustrationUploading.value
-  ) return;
-  illustrationUploading.value = true;
-  try {
-    saveIllustrationPromptForNode(targetNode);
-    const result = await uploadPresentationIllustration(projectName, file, {
-      title: file.name,
-      sceneName: targetScene.scene || '',
-      nodeId: String(targetNode.id),
-    });
-    if (!result.asset?.id) throw new Error(t('nodeEditor.presentation.uploadInvalidResult'));
-    updateManifest(result.manifest);
-    setNodePresentationValue(targetNode, 'illustration', result.asset.id);
-    await savePresentationBinding();
-    bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.illustrationUploadSuccess') });
-  } catch (error: unknown) {
-    bus.emit('toast', { type: 'error', message: presentationErrorMessage(error, t('nodeEditor.presentation.illustrationUploadFailed')) });
-  } finally {
-    illustrationUploading.value = false;
-  }
-}
-
-function clearDialogueIllustration() {
-  setDialoguePresentationValue('illustration', null);
-  bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.illustrationClearSuccess') });
-}
-
-async function generateIllustrationForNode(
-  node: ArcDialogueNode,
-  scene: ArcScene,
-  signal?: AbortSignal,
-) {
-  const projectName = projectStore.currentProject;
-  const model = selectedImageModel.value;
-  const cue = (node.show || node.presentation || {}) as Record<string, any>;
-  const prompt = normalizePresentationValue(cue.img ?? cue.illustration_prompt);
-  if (!projectName || !model || !prompt) throw new Error(t('nodeEditor.presentation.illustrationPromptRequired'));
-  const result = await generatePresentationIllustration(projectName, {
-    prompt,
-    title: String(node.txt || '').trim().slice(0, 18) || t('nodeEditor.presentation.generatedIllustrationTitle'),
-    sceneName: scene.scene || '',
-    nodeId: String(node.id),
-    size: '1536x1024',
-    platformId: Number(model.platform_id),
-    modelId: Number(model.model_id),
-    referenceAssets: referenceAssetsFor('illustration', node, scene),
-    context: buildPresentationGenerationContext(node, scene),
-  }, signal);
-  if (!result.asset?.id) throw new Error(t('nodeEditor.presentation.uploadInvalidResult'));
-  updateManifest(result.manifest);
-  setNodePresentationValue(node, 'illustration', result.asset.id);
-  await sceneStore._saveStory?.();
-  return result.asset;
-}
-
-async function generateIllustrationConceptionForNode(
-  node: ArcDialogueNode,
-  scene: ArcScene,
-  signal?: AbortSignal,
-) {
-  const projectName = projectStore.currentProject;
-  if (
-    !projectName
-    || normalizePresentationValue(node.show?.pending ?? node.presentation?.pending ?? node.presentation?.illustration_pending).toLowerCase() !== 'true'
-  ) {
-    throw new Error(t('nodeEditor.presentation.illustrationConceptionRequired'));
-  }
-  const result = await generatePresentationIllustrationConception(projectName, {
-    sceneName: scene.scene || '',
-    nodeId: String(node.id),
-    context: buildPresentationGenerationContext(node, scene),
-  }, signal);
-  const prompt = String(result.prompt || '').trim();
-  if (!prompt) throw new Error(t('nodeEditor.presentation.illustrationConceptionEmpty'));
-  setNodePresentationValues(node, illustrationPromptChange(prompt));
-  await sceneStore._saveStory?.();
-  return prompt;
-}
-
-async function generateIllustrationConceptionByAI() {
-  if (presentationGenerationBusy.value) return;
-  const node = currentDialogueNode.value;
-  const scene = sceneStore.currentScene as ArcScene | null;
-  if (!node || !scene || !currentIllustrationPending.value) return;
-  illustrationConceptionGenerating.value = true;
-  const task = createStreamingTask('production', {
-    target: 'visual-illustration-conception',
-    text: t('nodeEditor.presentation.generateIllustrationConception'),
-    progress: t('nodeEditor.presentation.generateIllustrationConception'),
-    canCancel: true,
-    statsMode: 'elapsed',
-  });
-  try {
-    task.throwIfAborted();
-    await generateIllustrationConceptionForNode(node, scene, task.signal);
-    task.throwIfAborted();
-    bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.illustrationConceptionSuccess') });
-  } catch (error: unknown) {
-    if (isAbortLikeError(error) || task.aborted) return;
-    bus.emit('toast', { type: 'error', message: presentationErrorMessage(error, t('nodeEditor.presentation.illustrationConceptionFailed')) });
-  } finally {
-    task.dispose();
-    illustrationConceptionGenerating.value = false;
-  }
-}
-
-async function generateIllustrationByAI() {
-  if (presentationGenerationBusy.value) return;
-  const node = currentDialogueNode.value;
-  const scene = sceneStore.currentScene as ArcScene | null;
-  if (!node || !scene) return;
-  saveIllustrationPrompt();
-  illustrationGenerating.value = true;
-  const task = createStreamingTask('production', {
-    target: 'visual-illustration',
-    text: t('nodeEditor.presentation.generateIllustration'),
-    progress: t('nodeEditor.presentation.generateIllustration'),
-    canCancel: true,
-    statsMode: 'elapsed',
-  });
-  try {
-    task.throwIfAborted();
-    await generateIllustrationForNode(node, scene, task.signal);
-    task.throwIfAborted();
-    bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.illustrationGenerateSuccess') });
-  } catch (error: unknown) {
-    if (isAbortLikeError(error) || task.aborted) return;
-    bus.emit('toast', { type: 'error', message: presentationErrorMessage(error, t('nodeEditor.presentation.illustrationGenerateFailed')) });
-  } finally {
-    task.dispose();
-    illustrationGenerating.value = false;
-  }
-}
-
-function illustrationBatchItemMeta(candidate: { node: ArcDialogueNode; scene: ArcScene }, index: number, total: number) {
-  return {
-    index,
-    total,
-    sceneName: String(candidate.scene.scene || '').trim() || t('nodeEditor.presentation.batchUnnamedScene'),
-    nodeLabel: String(candidate.node.txt || '').trim().slice(0, 72) || t('nodeEditor.presentation.batchUnnamedNode'),
-  };
-}
-
-async function generateSceneIllustrations() {
-  if (presentationGenerationBusy.value) return;
-  const candidates = [...illustrationCandidates.value];
-  if (!candidates.length) return;
-  illustrationBatchTotal.value = candidates.length;
-  illustrationBatchCompleted.value = 0;
-  illustrationBatchFailed.value = 0;
-  illustrationBatchCurrent.value = null;
-  illustrationBatchFailureItems.value = [];
-  illustrationBatchError.value = '';
-  illustrationBatchLastState.value = 'idle';
-  illustrationBatchGenerating.value = true;
-  const task = createStreamingTask('production', {
-    target: 'visual-illustrations',
-    text: t('nodeEditor.presentation.batchGenerating'),
-    progress: t('nodeEditor.presentation.batchProgress', { current: 0, total: candidates.length }),
-    canCancel: true,
-    statsMode: 'elapsed',
-  });
-  let completed = 0;
-  let failed = 0;
-  try {
-    for (const [index, candidate] of candidates.entries()) {
-      task.throwIfAborted();
-      const current = illustrationBatchItemMeta(candidate, index + 1, candidates.length);
-      illustrationBatchCurrent.value = current;
-      task.setProgress(`${t('nodeEditor.presentation.batchProgress', {
-        current: current.index,
-        total: current.total,
-      })} · ${t('nodeEditor.presentation.batchCurrentItem', {
-        scene: current.sceneName,
-        node: current.nodeLabel,
-      })}`);
-      try {
-        await generateIllustrationForNode(candidate.node, candidate.scene, task.signal);
-        completed += 1;
-        illustrationBatchCompleted.value = completed;
-      } catch (error: unknown) {
-        if (isAbortError(error) || task.aborted) throw error;
-        if (isPresentationUpstreamBlockingError(error) || isPresentationEndpointNotFoundError(error)) throw error;
-        failed += 1;
-        illustrationBatchFailed.value = failed;
-        illustrationBatchFailureItems.value = [
-          ...illustrationBatchFailureItems.value,
-          `${current.sceneName} · ${current.nodeLabel}`,
-        ];
-      }
-    }
-    illustrationBatchLastState.value = 'done';
-    bus.emit('toast', {
-      type: failed ? 'warning' : 'success',
-      message: t('nodeEditor.presentation.batchDone', { completed, failed }),
-    });
-  } catch (error: unknown) {
-    if (isAbortError(error) || task.aborted) {
-      illustrationBatchLastState.value = 'cancelled';
-      bus.emit('toast', { type: 'info', message: t('nodeEditor.presentation.batchCancelled', { completed }) });
-    } else {
-      illustrationBatchLastState.value = 'failed';
-      illustrationBatchError.value = presentationErrorMessage(error, t('nodeEditor.presentation.batchFailed'));
-      bus.emit('toast', { type: 'error', message: presentationErrorMessage(error, t('nodeEditor.presentation.batchFailed')) });
-    }
-  } finally {
-    illustrationBatchCurrent.value = null;
-    task.dispose();
-    illustrationBatchGenerating.value = false;
-  }
-}
-
-async function generateIllustrationConceptions() {
-  if (presentationGenerationBusy.value) return;
-  const candidates = [...illustrationConceptionCandidates.value];
-  if (!candidates.length) return;
-  illustrationConceptionBatchTotal.value = candidates.length;
-  illustrationConceptionBatchCompleted.value = 0;
-  illustrationConceptionBatchFailed.value = 0;
-  illustrationConceptionBatchCurrent.value = null;
-  illustrationConceptionBatchFailureItems.value = [];
-  illustrationConceptionBatchError.value = '';
-  illustrationConceptionBatchLastState.value = 'idle';
-  illustrationConceptionBatchGenerating.value = true;
-  const task = createStreamingTask('production', {
-    target: 'visual-illustration-conceptions',
-    text: t('nodeEditor.presentation.conceptionBatchGenerating'),
-    progress: t('nodeEditor.presentation.conceptionBatchProgress', { current: 0, total: candidates.length }),
-    canCancel: true,
-    statsMode: 'elapsed',
-  });
-  let completed = 0;
-  let failed = 0;
-  try {
-    for (const [index, candidate] of candidates.entries()) {
-      task.throwIfAborted();
-      const current = illustrationBatchItemMeta(candidate, index + 1, candidates.length);
-      illustrationConceptionBatchCurrent.value = current;
-      task.setProgress(`${t('nodeEditor.presentation.conceptionBatchProgress', {
-        current: current.index,
-        total: current.total,
-      })} · ${t('nodeEditor.presentation.batchCurrentItem', {
-        scene: current.sceneName,
-        node: current.nodeLabel,
-      })}`);
-      try {
-        await generateIllustrationConceptionForNode(candidate.node, candidate.scene, task.signal);
-        completed += 1;
-        illustrationConceptionBatchCompleted.value = completed;
-      } catch (error: unknown) {
-        if (isAbortError(error) || task.aborted) throw error;
-        if (isPresentationUpstreamBlockingError(error) || isPresentationEndpointNotFoundError(error)) throw error;
-        failed += 1;
-        illustrationConceptionBatchFailed.value = failed;
-        illustrationConceptionBatchFailureItems.value = [
-          ...illustrationConceptionBatchFailureItems.value,
-          `${current.sceneName} · ${current.nodeLabel}`,
-        ];
-      }
-    }
-    illustrationConceptionBatchLastState.value = 'done';
-    bus.emit('toast', {
-      type: failed ? 'warning' : 'success',
-      message: t('nodeEditor.presentation.conceptionBatchDone', { completed, failed }),
-    });
-  } catch (error: unknown) {
-    if (isAbortError(error) || task.aborted) {
-      illustrationConceptionBatchLastState.value = 'cancelled';
-      bus.emit('toast', { type: 'info', message: t('nodeEditor.presentation.conceptionBatchCancelled', { completed }) });
-    } else {
-      illustrationConceptionBatchLastState.value = 'failed';
-      illustrationConceptionBatchError.value = presentationErrorMessage(error, t('nodeEditor.presentation.conceptionBatchFailed'));
-      bus.emit('toast', { type: 'error', message: presentationErrorMessage(error, t('nodeEditor.presentation.conceptionBatchFailed')) });
-    }
-  } finally {
-    illustrationConceptionBatchCurrent.value = null;
-    task.dispose();
-    illustrationConceptionBatchGenerating.value = false;
-  }
-}
 
 const criticHits = computed<CriticHitViewItem[]>(() => {
   if (!Array.isArray(criticResult.value?.hits)) return [];
@@ -1616,13 +471,9 @@ const criticDecisionTagType = computed(() => {
 
 const criticDimensionItems = computed(() => {
   const grades = criticResult.value?.dimension_grades || {};
-  return [
-    { key: 'structure_ai_flavor', label: '结构 AI 味', value: grades.structure_ai_flavor ?? 'B' },
-    { key: 'language_ai_flavor', label: '语言 AI 味', value: grades.language_ai_flavor ?? 'B' },
-    { key: 'dialogue_ai_flavor', label: '对白 AI 味', value: grades.dialogue_ai_flavor ?? 'B' },
-    { key: 'literary_flatness', label: '文学承载不足', value: grades.literary_flatness ?? 'B' },
-    { key: 'logic_and_character', label: '逻辑 / 人设', value: grades.logic_and_character ?? 'B' },
-  ];
+  return Object.entries(grades).filter(([, value]) => value).map(([key, value]) => ({
+    key, label: formatCriticFeature(key), value,
+  }));
 });
 
 // 将说话人标记映射为显示名
@@ -1634,23 +485,13 @@ function chrName(id: number | string | null | undefined) {
 }
 
 function formatCriticFeature(feature: unknown) {
-  const map: Record<string, string> = {
-    dialogue_over_efficiency: '对白过度高效',
-    structure_ai_flavor: '结构 AI 味',
-    language_ai_flavor: '语言 AI 味',
-    literary_flatness: '文学承载不足',
-    logic_and_character: '逻辑 / 人设问题',
-    unknown_issue: '待关注问题'
-  };
-  const normalizedFeature = String(feature || '').trim();
-  return map[normalizedFeature] || normalizedFeature || '待关注问题';
+  const key = String(feature || 'unknown_issue').trim();
+  return te('studio.' + key) ? t('studio.' + key) : key;
 }
 
-function formatCriticSeverity(severity) {
-  const normalized = String(severity || '').toLowerCase();
-  if (normalized === 'critical') return '严重';
-  if (normalized === 'major') return '明显';
-  return '轻微';
+function formatCriticSeverity(severity: unknown) {
+  const key = String(severity).toLowerCase();
+  return ['critical', 'major', 'minor'].includes(key) ? t('studio.' + key) : key;
 }
 
 function criticSeverityTagType(severity: unknown) {
@@ -1677,60 +518,36 @@ async function loadCharacters() {
   }
 }
 
-function onPresentationSettingsUpdated(payload?: unknown) {
-  const projectName = payload && typeof payload === 'object' && 'projectName' in payload
-    ? String((payload as { projectName?: unknown }).projectName || '')
-    : '';
-  if (projectName && projectName !== projectStore.currentProject) return;
-  void loadPresentationManifest();
-}
-
-function onPresentationManifestUpdated(payload?: unknown) {
-  const projectName = payload && typeof payload === 'object' && 'projectName' in payload
-    ? String((payload as { projectName?: unknown }).projectName || '')
-    : '';
-  if (projectName && projectName !== projectStore.currentProject) return;
-  const manifest = payload && typeof payload === 'object' && 'manifest' in payload
-    ? (payload as { manifest?: unknown }).manifest
-    : null;
-  if (manifest && typeof manifest === 'object') {
-    localManifestRevision += 1;
-    presentationManifest.value = manifest as PresentationManifest;
-    return;
-  }
-  void loadPresentationManifest();
-}
-
 onMounted(() => {
   loadCharacters();
-  void loadPresentationImageModels();
-  void loadPresentationManifest();
-  bus.on('presentation-settings-updated', onPresentationSettingsUpdated);
-  bus.on('presentation-manifest-updated', onPresentationManifestUpdated);
+  bus.on('trigger-bridge', onBridge);
+  bus.on('cancel-loading', cancelLoading);
 });
 onBeforeUnmount(() => {
-  bus.off('presentation-settings-updated', onPresentationSettingsUpdated);
-  bus.off('presentation-manifest-updated', onPresentationManifestUpdated);
+  bus.off('trigger-bridge', onBridge);
+  bus.off('cancel-loading', cancelLoading);
 });
 watch(() => projectStore.currentProject, () => {
-  presentationManifestRequestId += 1;
-  localManifestRevision += 1;
+  criticGuidance.value = '';
+  selectedCharacterIds.value = [];
   loadCharacters();
-  void loadPresentationManifest();
 });
-
-// 监听外部触发的 Bridge 请求（从蓝图连线）
-bus.on('trigger-bridge', (payload: unknown) => {
+watch([() => sceneStore.currentFilePath, () => sceneStore.currentScene?.__sid], () => {
+  criticResult.value = null;
+  bridgeResult.value = [];
+  lastThought.value = '';
+  multiPrompt.value = rewriteThought.value = rewriteGuidance.value = '';
+});
+function onBridge(payload: unknown) {
+  section.value = 'write';
   const data = payload && typeof payload === 'object' ? payload as BridgeTriggerPayload : null;
   const prevScene = data?.prevScene ?? null;
   const nextScene = data?.nextScene ?? null;
   mode.value = 'bridge';
   bridgePrevScene.value = prevScene;
   bridgeNextScene.value = nextScene;
-});
-
-// 监听取消生成事件
-bus.on('cancel-loading', (payload: CancelLoadingPayload | undefined) => {
+}
+function cancelLoading(payload: CancelLoadingPayload | undefined) {
   if (payload?.scope && payload.scope !== 'production') return;
   if (abortController) {
     abortController.abort();
@@ -1738,8 +555,7 @@ bus.on('cancel-loading', (payload: CancelLoadingPayload | undefined) => {
     generating.value = false;
     bus.emit('toast', { type: 'info', message: '已取消生成' });
   }
-});
-
+}
 async function handleSingleNode() {
   if (!sceneStore.currentNode || sceneStore.selectionType !== 'dialogue') return;
   generating.value = true;
@@ -1943,7 +759,10 @@ async function handleCriticReview() {
   criticResult.value = null;
 
   try {
-    await sceneStore._saveStory?.();
+    const identity = sceneStore._currentStoryIdentity()?.key;
+    const scene = sceneStore.currentScene;
+    const stillHere = () => identity === sceneStore._currentStoryIdentity()?.key && scene === sceneStore.currentScene;
+    if (!await sceneStore.flushStorySave() || !stillHere()) throw new Error(t('composeDelivery.conflict'));
 
     const currentFilePath = fileStore.selectedFile?.path || sceneStore.currentFilePath || '';
     const payload = {
@@ -1969,7 +788,9 @@ async function handleCriticReview() {
       throw new Error(err?.error || `HTTP ${response.status}`);
     }
 
-    criticResult.value = await response.json();
+    const review = await response.json();
+    if (!stillHere()) throw new Error(t('composeDelivery.conflict'));
+    criticResult.value = review;
     bus.emit('toast', { type: 'success', message: isNovelMode.value ? '小说评审完成' : '场景评审完成' });
   } catch (e: unknown) {
     if (isAbortError(e)) return;
@@ -2262,7 +1083,9 @@ async function handleBridge() {
   
   try {
     const scenes = Array.isArray(sceneStore.scriptData) ? sceneStore.scriptData : [];
-    const prevSceneData = scenes.find(s => s.scene === bridgePrevScene.value);
+    const start = bridgePrevScene.value;
+    const end = bridgeNextScene.value;
+    const prevSceneData = scenes.find(s => s.scene === start);
     const nextSceneData = scenes.find(s => s.scene === bridgeNextScene.value);
     
     if (!prevSceneData || !nextSceneData) {
@@ -2280,13 +1103,13 @@ async function handleBridge() {
       filePath: fileStore.selectedFile?.path || '',
       sceneName: sceneStore.currentScene?.scene || '',
     }, {
-      loadingText: 'AI 正在生成过渡场景...',
-      onDone: (result) => {
-        bridgeResult.value = result.dialogues || [];
-      }
+      loadingText: t('studio.draftLink'),
     });
 
-    bridgeResult.value = resultWrapper?.done?.dialogues || bridgeResult.value || [];
+    if (start !== bridgePrevScene.value || end !== bridgeNextScene.value || scenes !== sceneStore.scriptData) {
+      throw new Error(t('composeDelivery.conflict'));
+    }
+    bridgeResult.value = resultWrapper.done.dialogues || [];
     
     if (bridgeResult.value.length > 0) {
       bus.emit('toast', { type: 'success', message: `生成了 ${bridgeResult.value.length} 条过渡对话` });
@@ -2301,13 +1124,6 @@ async function handleBridge() {
     generating.value = false;
     abortController = null;
   }
-}
-
-// 从场景数据中提取摘要
-function extractSummary(sceneData: SceneDialogueCarrier | null | undefined) {
-  if (!sceneData?.dia?.length) return '(空场景)';
-  const firstFew = sceneData.dia.slice(0, 3);
-  return firstFew.map(d => `${chrName(d.chr)}: ${(d.txt || '').slice(0, 50)}...`).join(' | ');
 }
 
 // 将生成结果插入到场景
@@ -2325,11 +1141,13 @@ function insertBridgeResult() {
   
   // 生成新的对话节点 ID
   let maxId = 0;
-  scenes.forEach(s => {
-    (s.dia || []).forEach(d => {
-      if (d.id > maxId) maxId = d.id;
-    });
-  });
+  function countIds(nodes: ArcDialogueNode[]) {
+    for (const node of nodes) {
+      maxId = Math.max(maxId, Number(node.id) || 0);
+      for (const option of node.opt ?? []) countIds(option.dia);
+    }
+  }
+  scenes.forEach(scene => countIds(scene.dia));
   
   // 构建新对话节点
   const newNodes = bridgeResult.value.map((d, idx) => ({
@@ -2343,7 +1161,7 @@ function insertBridgeResult() {
   targetScene.dia.unshift(...newNodes);
   
   // 保存
-  sceneStore._saveStory?.();
+  sceneStore.scheduleStorySave({ boundary: true });
   
   bus.emit('toast', { type: 'success', message: `已插入 ${newNodes.length} 条对话到「${targetScene.scene}」` });
   bridgeResult.value = [];
@@ -2351,271 +1169,30 @@ function insertBridgeResult() {
 </script>
 
 <style scoped>
-.right-panel-section {
-  padding: 0;
-  flex: 1;
-  min-height: 0;
-  max-height: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-/* 与节点编辑器一致：卡片占满面板，标题固定，内容区域独立滚动。 */
-#ai-screenwriter :deep(.ui-card) {
-  flex: 1;
-  min-height: 0;
-  max-height: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-#ai-screenwriter :deep(.ui-card-content),
-#ai-screenwriter :deep(.ui-card-content) {
-  flex: 1;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-}
-
-.mode-content {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  order: 1;
-}
-
-.toolbox-form {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-height: 0;
-  padding-bottom: 20px;
-}
-
-.toolbox-module {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.continuation-module {
-  order: 0;
-}
-
-.critic-module {
-  order: 1;
-  padding-top: 18px;
-  border-top: 1px solid color-mix(in srgb, var(--spark-border), transparent 12%);
-}
-
-.image-generation-module {
-  order: 2;
-  padding-top: 18px;
-  border-top: 1px solid color-mix(in srgb, var(--spark-border), transparent 12%);
-}
-
-.toolbox-module-heading {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid color-mix(in srgb, var(--spark-primary), transparent 72%);
-  font-size: var(--spark-fs-base);
-  font-weight: 700;
-  color: var(--spark-primary);
-}
-
-.toolbox-field-label {
-  font-size: var(--spark-fs-xs);
-  font-weight: 600;
-  color: var(--spark-text-secondary);
-}
-
-.presentation-tool-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  margin-bottom: 12px;
-}
-
-.presentation-model-control {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.presentation-participants {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.presentation-style-card {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 9px;
-  border: 1px solid color-mix(in srgb, var(--spark-border), transparent 12%);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--spark-panel-bg), var(--spark-primary) 2%);
-}
-
-.presentation-tool-heading {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--spark-fs-xs);
-  font-weight: 650;
-  color: var(--spark-text);
-}
-
-.presentation-current-line {
-  min-width: 0;
-  padding: 6px 8px;
-  border-radius: 7px;
-  border: 1px solid color-mix(in srgb, var(--spark-primary), transparent 72%);
-  background: color-mix(in srgb, var(--spark-primary), transparent 92%);
-  color: var(--spark-text);
-  font-size: var(--spark-fs-2xs);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.presentation-current-line.is-empty {
-  border-color: color-mix(in srgb, var(--spark-border), transparent 8%);
-  background: color-mix(in srgb, var(--spark-bg) 44%, transparent);
-  color: var(--spark-text-muted);
-}
-
-.illustration-batch-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  padding-top: 4px;
-}
-
-.background-preview {
-  width: 100%;
-  height: clamp(132px, 24vh, 280px);
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--spark-border), transparent 4%);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--spark-bg), black 8%);
-}
-
-.background-preview img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.background-preview.is-empty {
-  background: color-mix(in srgb, var(--spark-bg) 72%, transparent);
-}
-
-.background-preview-empty {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 16px;
-  color: var(--spark-text-muted);
-  font-size: var(--spark-fs-xs);
-  text-align: center;
-}
-
-.background-preview-empty .ui-icon {
-  font-size: 24px;
-}
-
-.presentation-model-select {
-  width: min(100%, 230px);
-  flex: 1 1 180px;
-}
-
-.presentation-wide-select {
-  width: 100%;
-}
-
-.presentation-tool-tip {
-  font-size: var(--spark-fs-2xs);
-  line-height: 1.45;
-}
-
-.presentation-hidden-input {
-  display: none;
-}
-
-/* Bridge 结果样式 */
-.bridge-result {
-  margin-top: 16px;
-}
-
-.bridge-dialogues {
-  max-height: 200px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.bridge-dialogue-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px;
-  background: var(--spark-bg);
-  border-radius: 4px;
-  border-left: 3px solid var(--node-dialogue);
-}
-
-.bridge-dialogue-item .dialogue-text {
-  flex: 1;
-  font-size: var(--spark-fs-sm);
-  line-height: 1.4;
-  color: var(--spark-text);
-}
-
-.thought-process {
-  margin-top: 16px;
-  border: 1px dashed var(--primary-color);
-  border-radius: 8px;
-  padding: 4px;
-  background: rgba(var(--primary-color-rgb), 0.05);
-  animation: thoughtPulse 1.6s ease-in-out infinite;
-}
-
-@keyframes thoughtPulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(var(--primary-color-rgb), 0.0);
-  }
-  50% {
-    box-shadow: 0 0 0 6px rgba(var(--primary-color-rgb), 0.14);
-  }
-}
-
-.thought-content {
-  font-size: var(--spark-fs-xs);
-  max-height: 300px;
-  overflow-y: auto;
-  padding: 8px;
-  color: var(--spark-text-muted);
-}
-
+.right-panel-section { height:100%; width:100%; min-width:0; display:flex; flex-direction:column; overflow:hidden; }
+header,nav,.tasks,button { display:flex; align-items:center; gap:7px; }
+header { padding:9px 14px; justify-content:space-between; border-bottom:1px solid var(--spark-border); }
+nav { padding:8px 14px 0; gap:12px; flex-wrap:wrap; }
+button { cursor:pointer; color:var(--spark-text-muted); background:none; border:0; padding:8px 3px; font:inherit; }
+button:disabled { cursor:default; opacity:.5; }
+button:hover,button[aria-pressed=true] { color:var(--spark-primary); }
+nav button[aria-pressed=true] { box-shadow:inset 0 -2px var(--spark-primary); }
+main { display:block; flex:1; min-height:0; overflow:auto; padding:14px clamp(14px,1.35vw,24px) 56px; }
+.anchor { display:grid; gap:5px; padding:12px 14px; margin-bottom:18px; overflow-wrap:anywhere;
+  border-left:2px solid var(--spark-primary); background:linear-gradient(115deg,var(--spark-primary-container),transparent); }
+.anchor strong { font-size:18px; font-weight:500; }
+.anchor p { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+p,small,.quiet { color:var(--spark-text-muted); font-size:14px; line-height:1.7; margin:0; }
+.quiet { display:grid; gap:12px; justify-items:center; padding:52px 16px; }
+.tasks { flex-wrap:wrap; gap:4px 10px; margin-bottom:14px; }
+.tasks button { border-radius:5px; padding:5px 9px; font-size:14px; }
+.tasks button[aria-pressed=true] { background:var(--spark-primary-container); }
+.mode-content { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+.mode-content label { display:grid; gap:7px; }
+summary { color:var(--spark-primary); cursor:pointer; padding:9px 0; }
+details { border-block-start:1px solid var(--spark-border); }
+.warn { border-inline-start:2px solid var(--spark-warning); padding-inline:12px; color:var(--spark-text); }
+@media(prefers-reduced-motion:no-preference) { main { animation:turn .2s ease-out; } @keyframes turn {from{opacity:.35;transform:translateY(4px)}} }
 .critic-result {
   margin-top: 12px;
   padding: 12px;

@@ -5,9 +5,12 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from core.project_private import private_folder
+from story.idea_contract import Branch
+from story.recording_guide import GuideQuery, VoiceGuide, recording_guide
+from story.dialogue_cues import Cue, CueRequest, align_cues, dialogue, tracks, update_cues
 from core.text_patch import plan_patch
-from story.work_search import SearchHit, build_hit
-from story.work_inventory import Manuscript
+from story.work_search import SearchHit
+from story.novel_sources import SourceCheck, check_selections
 from story.novel_notes import Anchor, LinkedBook, LinkedItem, read_book, update_book, verify_anchor, verified_selection
 
 
@@ -15,14 +18,9 @@ class Passage(Anchor):
     matched: str = Field(min_length=1, max_length=8192)
 
 
-class Branch(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    label: str = Field(max_length=128)
-    outcome: str = Field(max_length=2048)
-
-
 class Script(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    intent: str = Field(default="", max_length=2048)
     speaker: str = Field(max_length=128)
     text: str = Field(max_length=8192)
     fork: bool
@@ -58,12 +56,36 @@ def _unbound(shots: list[Shot]) -> list[Shot]:
     return [shot.model_copy(update={"line": None}) for shot in shots]
 
 
+def _protected_frames(shots: list[Shot], lines: list[int]):
+    """背景会收起插画，立绘仅作用于本句。保护继承后的结果，允许换一种等效的挂法。"""
+    cues = {s.line: s for s in shots if s.line is not None}
+    wanted = set(lines)
+    bg = illustration = None
+    for line in sorted(wanted | set(cues)):
+        cue = cues.get(line)
+        if cue and cue.bg:
+            bg, illustration = cue.bg, None
+        if cue and cue.illustration:
+            illustration = None if cue.illustration == "clear" else cue.illustration
+        if line in wanted:
+            yield bg, illustration, cue.sprite if cue else None
+
+
 class ExcerptWrite(Script):
     shots: Shots | None = None
     locked_lines: LockedLines | None = None
+    locked_frames: LockedLines | None = None
     detach_lines: bool = Field(default=False, strict=True)
     version: int = Field(ge=0)
     anchor: Passage | None = None
+
+
+class LineRewrite(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    version: int = Field(ge=1)
+    action: Literal["rewrite"]
+    target: int = Field(ge=0, le=8191)
+    text: str = Field(min_length=1, max_length=8192, pattern=r"^[^\r\n]+$")
 
 
 class LinePair(BaseModel):
@@ -100,10 +122,31 @@ class DialogueSnapshot(BaseModel):
     text: str
 
 
+class StageReference(BaseModel):
+    """仅保存一次排演需要的依据，不嵌套原稿、构思、撤回记录或媒体文件。"""
+    version: int = Field(ge=1)
+    speaker: str
+    text: str
+    fork: bool
+    branches: list[Branch]
+    shots: Shots
+    cues: list[Cue]
+
+
+class PinReference(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["reference"]
+    version: int = Field(ge=1)
+    operation: Literal["pin", "clear"]
+
+
 class Excerpt(Script, LinkedItem):
+    reference: StageReference | None = Field(default=None, exclude_if=lambda value: value is None)
+    cues: list[Cue] = Field(default_factory=list, max_length=512, exclude_if=lambda value: not value)
     shots: Shots = Field(default_factory=list)
     previous_shots: Shots | None = None
     locked_lines: LockedLines = Field(default_factory=list)
+    locked_frames: LockedLines = Field(default_factory=list)
     previous: DialogueSnapshot | None = None
     line_sources: dict[int, SearchHit] = Field(default_factory=dict, max_length=128)
     previous_sources: dict[int, SearchHit] = Field(default_factory=dict, max_length=128)
@@ -111,7 +154,18 @@ class Excerpt(Script, LinkedItem):
     @model_validator(mode="after")
     def validate_tracks(self):
         rows = self.text.split("\n")
+        available = {label: dialogue(text) for label, text in tracks(self.text, self.branches).items()}
+        active = [(cue.track, cue.line) for cue in self.cues if cue.line is not None]
+        if (len(set(active)) != len(active) or len({cue.key for cue in self.cues}) != len(self.cues)
+                or any(i not in available.get(track, {}) for track, i in active)):
+            raise ValueError("请核对录制单的台词位置")
+        if sum(len(t.source) + len(t.translation) + len(t.pronunciation)
+               for cue in self.cues for t in cue.takes.values()) > 262144:
+            raise ValueError("录制资料超出单份改编限制")
         bound = [shot.line for shot in self.shots if shot.line is not None]
+        if len(set(self.locked_frames)) != len(self.locked_frames) or any(
+                i >= len(rows) or not rows[i].strip() for i in self.locked_frames):
+            raise ValueError("请核对保护画面所在的台词")
         if len(set(bound)) != len(bound) or any(i >= len(rows) or not rows[i].strip() for i in bound):
             raise ValueError("每句台词只能关联一个镜头")
         if sum(len(shot.caption) for shot in self.shots) > 32768:
@@ -127,92 +181,40 @@ def read_excerpts(user: str, project: str) -> Excerpts:
     return read_book(private_folder(user, project, "notes") / "excerpts.json", Excerpts)
 
 
-class SourceCheck(BaseModel):
-    line: int | None
-    status: Literal["verified", "intact", "candidate", "removed", "changed", "missing", "unavailable", "legacy"]
-    display_path: str | None = None
-    current: SearchHit | None = None
+def excerpt_voice_guide(user: str, project: str, query: GuideQuery) -> VoiceGuide:
+    def rows():
+        for item in read_excerpts(user, project).items:
+            if not item.cues:
+                continue
+            parts = {k: dialogue(v) for k, v in tracks(item.text, item.branches if item.fork else []).items()}
+            for cue in item.cues:
+                take = cue.takes.get(query.language.lower())
+                if take is None:
+                    continue
+                speaker = item.speaker.strip() if cue.track == "main" else ""
+                source = parts.get(cue.track, {}).get(cue.line)
+                yield cue.key, take, source != take.source or speaker != take.speaker
 
-
-def _unique_position(body: str, fragment: str) -> int | None:
-    if not fragment:
-        return None
-    start = body.find(fragment)
-    return start if start >= 0 and body.find(fragment, start + 1) < 0 else None
-
-
-def _check_selection(line: int | None, hit: SearchHit, manuscript: Manuscript, display: str,
-                     revision: str, body: str, digest: str) -> SourceCheck:
-    info = dict(line=line, display_path=display)
-    if hit.body_digest == digest and body.startswith(hit.matched, hit.offset):
-        return SourceCheck(**info, status="verified")
-
-    # 只在原稿身份已确认后核对。整段连同上下文唯一命中时，不因同章其他内容的改动误报。
-    start = _unique_position(body, hit.before + hit.matched + hit.after)
-    if start is not None:
-        left = start + len(hit.before)
-        current = build_hit(manuscript, revision, body, left, left + len(hit.matched), digest)
-        return SourceCheck(**info, status="intact", current=current)
-
-    # 两侧独立锚点都唯一时才展示候选。缺一侧时不能把新增的章首或章尾误当替换内容。
-    before = _unique_position(body, hit.before)
-    right = _unique_position(body, hit.after)
-    if before is not None and right is not None:
-        left = before + len(hit.before)
-        if 0 <= right - left <= 8192:
-            if not body[left:right].strip():
-                return SourceCheck(**info, status="removed")
-            current = build_hit(manuscript, revision, body, left, right, digest)
-            return SourceCheck(**info, status="candidate", current=current)
-    return SourceCheck(**info, status="changed")
+    return recording_guide(query, rows())
 
 
 def check_sources(user: str, project: str, key: UUID, version: int) -> list[SourceCheck]:
-    import posixpath
-    from story.file_naming import build_display_story_path, parse_story_filename
     from story.novel_notes import NoteConflict
-    from story.novel_parser import parse_novel_document
-    from story.passage import text_digest
-    from story.work_inventory import selected_manuscripts, read_inventory_source
 
     item = next((entry for entry in read_excerpts(user, project).items if entry.id == key), None)
     if not item:
         raise LookupError("找不到改编草稿")
     if item.version != version:
         raise NoteConflict()
-    groups: dict[str, list[tuple[int | None, SearchHit]]] = {}
-    results = []
-    for line, hit in [(None, item.hit), *item.line_sources.items()]:
-        if not hit.unit_id or not hit.body_digest:
-            results.append(SourceCheck(line=line, status="legacy"))
-        else:
-            groups.setdefault(hit.unit_id, []).append((line, hit))
-
-    paths = selected_manuscripts(user, project, set(groups), "novel") if groups else {}
-    for unit, links in groups.items():
-        entry = paths.get(unit)
-        if entry and entry[1] <= 2 * 1024 * 1024:
-            path, _ = entry
-            try:
-                _, _, snapshot, _ = read_inventory_source(user, project, path, unit)
-                body = parse_novel_document(snapshot.content)["body"]
-                digest = text_digest(body)
-            except (OSError, LookupError, ValueError):
-                pass
-            else:
-                display = build_display_story_path(*posixpath.split(path))
-                meta = parse_story_filename(posixpath.basename(path))
-                manuscript = Manuscript(path=path, unit_id=unit, title=meta["display_name"], format="novel",
-                                        chapter_num=meta["chapter_num"], scene_num=meta["scene_num"])
-                results.extend(_check_selection(line, hit, manuscript, display, snapshot.revision, body, digest)
-                               for line, hit in links)
-                continue
-        status = "unavailable" if unit in paths else "missing"
-        results.extend(SourceCheck(line=line, status=status) for line, _ in links)
-    return results
+    checks = check_selections(user, project, [(None, item.hit), *item.line_sources.items()])
+    # 保留旧的演出协议，原句没有变化时不把同一句作为候选改写返回。
+    for check in checks:
+        if check.status == "verified":
+            check.current = None
+    return checks
 
 
-ExcerptRequest = ExcerptWrite | ExcerptReview | ExcerptUndo | LineReview
+ExcerptRequest = ExcerptWrite | ExcerptReview | ExcerptUndo | LineReview | LineRewrite | CueRequest | PinReference
 
 
 def _rows(text: str):
@@ -244,16 +246,46 @@ def _merge_lines(user: str, project: str, old: Excerpt, data: LineReview):
     return plan_patch(old.text, edits, offsets=offsets).content, links
 
 
+def _rewrite_line(old: Excerpt, data: LineRewrite):
+    rows = list(_rows(old.text))
+    if data.target in old.locked_lines or data.target >= len(rows):
+        raise ValueError("台词不存在或已锁定")
+    offset, current = rows[data.target]
+    if not current.strip() or not data.text.strip():
+        raise ValueError("请选择非空台词")
+    links = old.line_sources.copy()
+    if current == data.text:
+        return old.text, links
+    # 仅这句改为独立创作，保留其它句子的出处和每一处画面挂点。
+    links.pop(data.target, None)
+    return plan_patch(old.text, [(current, data.text)], offsets=[offset]).content, links
+
+
 def save_excerpt(user: str, project: str, key: UUID, data: ExcerptRequest) -> Excerpt:
     def change(old: Excerpt | None) -> Excerpt:
-        if isinstance(data, (ExcerptReview, ExcerptUndo, LineReview)):
+        if isinstance(data, PinReference):
             if old is None:
                 raise LookupError("未找到草稿")
-            if old.locked_lines and not isinstance(data, LineReview):
-                raise ValueError("整段对照或恢复前请先解除台词锁定")
-            if isinstance(data, LineReview):
+            if data.operation == "clear" and old.reference is None:
+                return old
+            reference = StageReference.model_validate(old, from_attributes=True) if data.operation == "pin" else None
+            return old.model_copy(update={"reference": reference, "version": old.version + 1})
+        if isinstance(data, CueRequest):
+            if old is None:
+                raise LookupError("未找到草稿")
+            cues = update_cues(old.cues, tracks(old.text, old.branches if old.fork else []), old.speaker, data)
+            if cues == old.cues:
+                return old
+            return Excerpt.model_validate({**old.model_dump(), "cues": cues, "version": old.version + 1})
+        if isinstance(data, (ExcerptReview, ExcerptUndo, LineReview, LineRewrite)):
+            if old is None:
+                raise LookupError("未找到草稿")
+            if (old.locked_lines or old.locked_frames) and not isinstance(data, (LineReview, LineRewrite)):
+                raise ValueError("整段对照或恢复前请先解除台词和画面保护")
+            if isinstance(data, (LineReview, LineRewrite)):
                 hit, shots = old.hit, old.shots
-                text, links = _merge_lines(user, project, old, data)
+                text, links = (_rewrite_line(old, data) if isinstance(data, LineRewrite)
+                               else _merge_lines(user, project, old, data))
             elif isinstance(data, ExcerptReview):
                 if old.line_sources and not data.detach_lines:
                     raise ValueError("整段换绑前请确认解除逐句来源")
@@ -273,6 +305,8 @@ def save_excerpt(user: str, project: str, key: UUID, data: ExcerptRequest) -> Ex
                 return old
             # 只推进作者核对过的选段和台词。说话人、分支和结局取自锁内的当前版本。
             return Excerpt.model_validate({**old.model_dump(),
+                "cues": align_cues(old.cues, tracks(old.text, old.branches), tracks(text, old.branches),
+                                   precise=isinstance(data, (LineReview, LineRewrite))),
                 "shots": shots, "previous_shots": old.shots,
                 "line_sources": links, "previous_sources": old.line_sources,
                 "hit": hit, "text": text, "version": old.version + 1,
@@ -287,7 +321,7 @@ def save_excerpt(user: str, project: str, key: UUID, data: ExcerptRequest) -> Ex
             if data.anchor:
                 raise ValueError("已保存的原文引用不可覆盖")
             hit = old.hit
-        if old and old.locked_lines and old.text != data.text:
+        if old and (old.locked_lines or old.locked_frames) and old.text != data.text:
             raise ValueError("请先单独保存解锁操作")
         locked = data.locked_lines if data.locked_lines is not None else old.locked_lines if old else []
         rows = data.text.split("\n")
@@ -300,6 +334,11 @@ def save_excerpt(user: str, project: str, key: UUID, data: ExcerptRequest) -> Ex
             shots = old.shots if old else []
             if old and old.text != data.text:
                 shots = _unbound(shots)
+        protected = data.locked_frames if data.locked_frames is not None else old.locked_frames if old else []
+        if old and old.locked_frames:
+            before = list(_protected_frames(old.shots, old.locked_frames))
+            if before != list(_protected_frames(shots, old.locked_frames)):
+                raise ValueError("改动会影响已保护的画面，请先单独保存解锁操作")
         previous_shots = old.previous_shots if old and old.shots == shots else None
         previous = old.previous if old else None
         previous_sources = old.previous_sources if old else {}
@@ -308,9 +347,13 @@ def save_excerpt(user: str, project: str, key: UUID, data: ExcerptRequest) -> Ex
             previous_shots = old.shots if shots == _unbound(old.shots) else None
             previous_sources = old.line_sources
         return Excerpt(id=key, version=data.version + 1, hit=hit, locked_lines=sorted(locked),
-                       shots=shots, previous_shots=previous_shots,
+                       reference=old.reference if old else None,
+                       cues=align_cues(old.cues, tracks(old.text, old.branches),
+                                       tracks(data.text, data.branches)) if old else [],
+                       shots=shots, previous_shots=previous_shots, locked_frames=sorted(protected),
                        line_sources=old.line_sources if old and old.text == data.text else {},
                        previous_sources=previous_sources, previous=previous,
-                       **data.model_dump(exclude={"anchor", "version", "detach_lines", "locked_lines", "shots"}))
+                       intent=old.intent if old and "intent" not in data.model_fields_set else data.intent,
+                       **data.model_dump(exclude={"anchor", "version", "detach_lines", "locked_lines", "locked_frames", "shots", "intent"}))
 
     return update_book(user, project, "excerpts.json", Excerpts, key, data.version, change)

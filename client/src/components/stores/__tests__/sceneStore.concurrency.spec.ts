@@ -93,17 +93,17 @@ describe('sceneStore 并发契约', () => {
     expect(store.scriptData).toBe('作者新稿');
   });
 
-  it('不兼容指令保留在只读原稿，切换作品后不再展示', async () => {
+  it('跳过扩展指令后仍能打开场景，加载不会触发改写', async () => {
     const store = useSceneStore();
     const content = '# 序幕\n[旁白]\n开场\n@custom 旧格式';
-    mocks.fetchStoryFile.mockResolvedValueOnce({ content, revision: 'base', edit_issue: { line: 4, code: 'unknown' } });
+    mocks.fetchStoryFile.mockResolvedValueOnce({ content, editor_content: content.split('@')[0], revision: 'base', edit_issue: { line: 4, code: 'unknown' } });
     await store.loadStory('扩展.arc');
-    expect(store.visibleProtectedArc()?.content).toBe(content);
-    expect(store.currentFilePath).toBeNull();
+    expect(store.arcWarnings?.items).toEqual([{ line: 4, code: "unknown" }]);
+    expect(store.currentFilePath).toBe('扩展.arc');
     await store.flushStorySave();
     expect(mocks.saveStory).not.toHaveBeenCalled();
     useProjectStore()._currentProject = 'other';
-    expect(store.visibleProtectedArc()).toBeNull();
+    expect(store.arcWarnings?.key).not.toBe(store._currentStoryIdentity()?.key);
   });
 
   it('快速切换文件时忽略较早请求的迟到响应', async () => {

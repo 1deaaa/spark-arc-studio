@@ -1,49 +1,32 @@
-
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { defineAsyncComponent, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { useMobile } from '../../composables/useMobile';
-import Desktop from './PlayerDesktop.vue';
-import Mobile from './PlayerMobile.vue';
-import NovelPlayerReader from './NovelPlayerReader.vue';
 import { fetchWithAuth } from '@/services/apiClient';
 
-const { isMobile } = useMobile();
+// 两种屏幕共用播放器，旋转设备不重新载入作品，也不清空未发送的反馈。
+const ScriptPlayer = defineAsyncComponent(() => import('./PlayerDesktop.vue'));
+const NovelReader = defineAsyncComponent(() => import('./NovelPlayerReader.vue'));
 const route = useRoute();
-const loadingFormat = ref(true);
-const playFormat = ref('script');
+const target = shallowRef<{ path: string; novel?: { title?: string; description?: string; project_name?: string } }>();
 
-const activePlayer = computed(() => {
-  if (loadingFormat.value) return null;
-  if (playFormat.value === 'novel') return NovelPlayerReader;
-  return isMobile.value ? Mobile : Desktop;
-});
-
-async function detectFormat() {
-  loadingFormat.value = true;
+watch(() => route.path, async (path, _, cleanup) => {
+  target.value = undefined;
+  const controller = new AbortController();
+  cleanup(() => controller.abort());
+  const version = path.includes('/play/v/') ? 'v/' : '';
+  const id = encodeURIComponent(String(route.params.shareId || ''));
   try {
-    const shareId = String(route.params.shareId || '');
-    const isVersionPlay = route.path.includes('/play/v/');
-    const infoUrl = isVersionPlay ? `/api/play/v/${shareId}/info` : `/api/play/${shareId}/info`;
-    const response = await fetchWithAuth(infoUrl);
-    if (!response.ok) {
-      playFormat.value = 'script';
-      return;
-    }
-    const info = await response.json();
-    playFormat.value = info.content_format === 'novel' ? 'novel' : 'script';
+    const response = await fetchWithAuth('/api/play/' + version + id + '/info', { signal: controller.signal });
+    const info = response.ok ? await response.json() : undefined;
+    if (!controller.signal.aborted) target.value = { path, novel: info?.content_format === 'novel' ? info : undefined };
   } catch {
-    playFormat.value = 'script';
-  } finally {
-    loadingFormat.value = false;
+    // 旧服务或临时故障时以数据接口的实际格式为准。
+    if (!controller.signal.aborted) target.value = { path };
   }
-}
-
-onMounted(() => {
-  detectFormat();
-});
+}, { immediate: true });
 </script>
 
 <template>
-  <component :is="activePlayer" v-if="activePlayer" />
+  <NovelReader v-if="target?.novel" :key="target.path" :info="target.novel" />
+  <ScriptPlayer v-else-if="target" :key="target.path" />
 </template>

@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 from pathlib import Path
 import uuid
@@ -21,6 +21,7 @@ from story.public_share_review import (
 from story.importer import import_project_stories_to_db
 from story.runtime_response import source_problem
 from story.scene_loader import RuntimeSourceError
+from story.novel_plates import Plate, PlateError, PlateQuery, find_plates, snapshot_plates
 from story.novel_parser import aggregate_novel
 from story.presentation_manifest import (
     copy_presentation_snapshot,
@@ -89,12 +90,15 @@ def _build_preview_version_name() -> str:
     return f'{PREVIEW_VERSION_PREFIX}{stamp}'
 
 
-def _create_snapshot_for_format(user_id: str, project_name: str, content_format: str, version_id: str):
+def _create_snapshot_for_format(user_id: str, project_name: str, content_format: str,
+                                version_id: str, plates: list[Plate] | None = None):
     if content_format == 'novel':
         snapshot_path = os.path.join(_get_shares_dir(), f'ver_{version_id}.md')
         try:
+            content = aggregate_novel(user_id, project_name, export_format='md')
+            snapshot_plates(user_id, project_name, snapshot_path, content, plates or [])
             with open(snapshot_path, 'w', encoding='utf-8') as f:
-                f.write(aggregate_novel(user_id, project_name, export_format='md'))
+                f.write(content)
         except Exception:
             if os.path.exists(snapshot_path):
                 try:
@@ -135,6 +139,7 @@ class VersionCreate(BaseModel):
     description: Optional[str] = ""
     contentFormat: Optional[str] = 'script'
     showFullDirectory: bool = True
+    plates: list[Plate] = Field(default_factory=list, max_length=12)
 
 class VersionUpdate(BaseModel):
     versionName: Optional[str] = None
@@ -176,15 +181,28 @@ async def list_versions(project_name: str, user: dict = Depends(get_current_user
         session.close()
 
 
+@version_router.post('/api/versions/{project_name}/plate-locations')
+def plate_locations(project_name: str, query: PlateQuery, user: dict = Depends(get_current_user)):
+    owner = str(user["user_id"])
+    try:
+        content = aggregate_novel(owner, project_name, export_format="md")
+        return find_plates(owner, project_name, content, query)
+    except (ValueError, OSError, LookupError):
+        return JSONResponse(status_code=409, content={"error": "请重新核对正文与插图"})
+
+
 @version_router.post('/api/versions/{project_name}')
-async def create_version(project_name: str, data: VersionCreate, user: dict = Depends(get_current_user)):
+def create_version(project_name: str, data: VersionCreate, user: dict = Depends(get_current_user)):
     """为当前项目创建一个新版本快照"""
     user_id = str(user['user_id'])
     try:
         version_id = str(uuid.uuid4())
         content_format = _normalize_content_format(data.contentFormat)
 
-        snapshot_path, error_response = _create_snapshot_for_format(user_id, project_name, content_format, version_id)
+        if data.plates and content_format != "novel":
+            return JSONResponse(status_code=422, content={"error": "只有小说版本可以附插页"})
+        snapshot_path, error_response = _create_snapshot_for_format(user_id, project_name, content_format, version_id,
+                                                                    data.plates)
         if error_response:
             return error_response
 
@@ -212,6 +230,8 @@ async def create_version(project_name: str, data: VersionCreate, user: dict = De
             return JSONResponse(status_code=500, content={'error': str(exc)})
         finally:
             session.close()
+    except PlateError:
+        return JSONResponse(status_code=409, content={"error": "请核对插图与原句"})
     except Exception as exc:
         return JSONResponse(status_code=500, content={'error': f'创建版本失败: {exc}'})
 

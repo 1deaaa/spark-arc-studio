@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 
 from core.auth import get_current_user
-from story.change_contract import BatchDecision, Channel, Decision, ReplayEdit
+from story.change_contract import BatchDecision, Channel, Decision, Proposal, Relocation, ReplayEdit, SpeakerEdits
 from story.changes import ChangeBook, ChangeConflict
 
 router = APIRouter(prefix="/api/changes/{project}")
@@ -31,11 +31,18 @@ def review(user: dict, project: str):
         raise HTTPException(500, "存储异常，请刷新核对结果") from None
 
 
-@router.get("")
-def inbox(project: str, offset: int = Query(0, ge=0),
-          pinned: list[str] | None = Query(default=None, max_length=10), user: dict = Depends(get_current_user)):
+@router.get("/activity")
+def activity(project: str, user: dict = Depends(get_current_user)):
     with review(user, project) as book:
-        return book.inbox(offset, pinned)
+        return book.activity()
+
+
+@router.get("")
+def inbox(project: str, offset: int = Query(0, ge=0), include_activity: bool = False,
+          pinned: list[str] | None = Query(default=None, max_length=10), reference: str | None = None,
+          user: dict = Depends(get_current_user)):
+    with review(user, project) as book:
+        return book.inbox(offset, pinned, include_activity=include_activity, reference=reference)
 
 
 @router.post("/access")
@@ -43,6 +50,18 @@ def access(project: str, grant: Access, user: dict = Depends(get_current_user)):
     with review(user, project) as book:
         book.authorize(grant.enabled, grant.channel)
         return {"enabled": grant.enabled}
+
+
+@router.post("/novel-edits")
+def propose_novel_edits(project: str, data: Proposal, user: dict = Depends(get_current_user)):
+    with review(user, project) as book:
+        return book.propose_novel_edits(data)
+
+
+@router.post("/speaker-edits")
+def propose_speaker_edits(project: str, data: SpeakerEdits, user: dict = Depends(get_current_user)):
+    with review(user, project) as book:
+        return book.propose_speaker_edits(data)
 
 
 @router.post("/replay-edit")
@@ -73,4 +92,17 @@ def original(project: str, request_id: str, user: dict = Depends(get_current_use
 def compare(project: str, request_id: str, digest: str,
             selected: list[int] | None = Query(default=None, max_length=32), user: dict = Depends(get_current_user)):
     with review(user, project) as book:
-        return book.compare(request_id, digest, selected)
+        return book.compare(request_id, digest, selected, include_revision=True)
+
+
+@router.get("/targets/{request_id}")
+def targets(project: str, request_id: str, digest: str, revision: str, index: int = Query(ge=0, lt=32),
+            start: int = Query(0, ge=0), user: dict = Depends(get_current_user)):
+    with review(user, project) as book:
+        return book.relocation_targets(request_id, digest, revision, index, start)
+
+
+@router.post("/relocate")
+def relocate(project: str, data: Relocation, user: dict = Depends(get_current_user)):
+    with review(user, project) as book:
+        return book.relocate(data)

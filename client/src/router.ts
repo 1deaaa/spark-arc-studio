@@ -34,6 +34,12 @@ const routes: RouteRecordRaw[] = [
     component: LoginPage,
   },
   {
+    path: '/read/:linkId',
+    name: 'ReadingLetter',
+    component: () => import('./views/Player/ReadingPage.vue'),
+    meta: { requiresAuth: false },
+  },
+  {
     path: '/play/:shareId',
     name: 'Player',
     component: PlayerView,

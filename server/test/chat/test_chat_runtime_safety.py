@@ -31,6 +31,56 @@ def _make_entry() -> ChatTaskEntry:
     )
 
 
+def test_activity_is_private_and_stop_targets_only_the_listed_request(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from agents.routes import chat, chat_task
+
+    monkeypatch.setattr(chat_task, "_active_chat_tasks", {})
+    monkeypatch.setattr(chat, "get_current_project_name", lambda: None)
+    app = FastAPI()
+    app.include_router(chat.chat_router)
+    owner = {"user_id": "u"}
+    app.dependency_overrides[chat.get_current_user] = lambda: owner
+    first = _make_entry()
+    first.result_content = "私稿"
+    first.error_message = "不公开的细节"
+    first.append_event("片段")
+    chat_task.register_task(first)
+    uri = "/api/chat/recent-tasks?projectName=p"
+    cancel = "/api/chat/task-cancel"
+    body = {"taskId": first.task_id, "projectName": "p"}
+    with TestClient(app) as client:
+        def tasks():
+            return client.get(uri + "&view=activity").json()["tasks"]
+
+        assert tasks() == [dict(agentId=first.agent_id, startedAt=first.started_at,
+                                taskId=first.task_id, status="running")]
+        assert client.get(uri).json()["tasks"][0]["contextKey"] == "global"
+        owner["user_id"] = "v"
+        assert not tasks()
+        assert not client.post(cancel, json=body).json()["success"]
+        owner["user_id"] = "u"
+        assert not client.post(cancel, json=dict(body, projectName="q")).json()["success"]
+        assert not first.stop_event.is_set()
+        assert client.post(cancel, json=body).json()["success"]
+        assert tasks()[0]["status"] == "stopping"
+        assert not first.finished_event.is_set()
+        seq = first.next_seq
+        assert client.post(cancel, json=body).json()["success"]
+        assert first.next_seq == seq
+        first.claim_terminal_status("cancelled")
+        first.finished_event.set()
+        assert tasks()[0]["status"] == "cancelled"
+        second = _make_entry()
+        chat_task.register_task(second)
+        assert not client.post(cancel, json=body).json()["success"]
+        assert not chat_task.cancel_task(first.task_key, expected_task_id=first.task_id)
+        assert not second.stop_event.is_set()
+        assert client.post(cancel, json={"agentId": second.agent_id, "projectName": "p"}).json()["success"]
+        assert second.stop_event.is_set()
+
+
 def test_context_budget_wait_stops_when_chat_is_cancelled() -> None:
     release = threading.Event()
     stop_event = threading.Event()

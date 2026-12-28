@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
+from core.json_state import save_json_file_atomic
+from core.manuscript_lock import manuscript_lock
+from story.action_import import ChangedBindings, ImportRequest, binding_path, import_actions, read_bindings
 from fastapi.responses import JSONResponse
 import os
 import json
@@ -60,27 +63,25 @@ async def save_bindings(project_name: str, request: Request, user: dict = Depend
 
 @blueprint_router.get('/api/action-bindings/{project_name}')
 async def get_action_bindings(project_name: str, user: dict = Depends(get_current_user)):
-    user_id = str(user['user_id'])
-    project_path = get_project_path(user_id, project_name)
-    path = os.path.join(project_path, 'action_bindings.json')
-    if os.path.exists(path):
-        with open(path, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    return []
+    return read_bindings(binding_path(str(user["user_id"]), project_name))
+
+
+@blueprint_router.post("/api/action-bindings/{project_name}/import")
+def import_action_manifest(project_name: str, request: ImportRequest, user: dict = Depends(get_current_user)):
+    try:
+        return import_actions(str(user["user_id"]), project_name, request)
+    except ChangedBindings as exc:
+        raise HTTPException(409, "动作清单已经变化，请重新预览") from exc
+    except ValueError as exc:
+        raise HTTPException(422, "请核对项目和导入清单") from exc
 
 
 @blueprint_router.post('/api/action-bindings/{project_name}')
-async def save_action_bindings(project_name: str, request: Request, user: dict = Depends(get_current_user)):
-    user_id = str(user['user_id'])
-    data = await request.json()
-    project_path = get_project_path(user_id, project_name)
-    path = os.path.join(project_path, 'action_bindings.json')
-    try:
-        with open(path, 'w', encoding='utf-8') as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-        return {"success": True}
-    except Exception as exc:
-        return JSONResponse(status_code=500, content={"success": False, "message": str(exc)})
+def save_action_bindings(project_name: str, data: list[dict], user: dict = Depends(get_current_user)):
+    path = binding_path(str(user["user_id"]), project_name)
+    with manuscript_lock(path, "runtime"):
+        save_json_file_atomic(path, data)
+    return {"success": True}
 
 
 @blueprint_router.get('/api/registries/{project_name}')

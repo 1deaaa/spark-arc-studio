@@ -2,11 +2,56 @@ from __future__ import annotations
 
 import os
 import re
+from pathlib import Path
 
-from core.utils import get_project_path
+from core.utils import get_project_path, get_project_beats_path, get_project_synopsis_path, get_project_worldview_path
+from core.character_store import existing_character_records
+from core.character_relations import format_relation_lines, read_character_relations, RELATIONS_FILENAME
+from agents.project_content import load_worldview
 from core.project_settings import get_project_story_tags
 from agents.story_terminology import build_story_structure_note, get_story_terminology
 from story.outline_parser import parse_outline_markup
+
+
+def _checked(path: str) -> Path:
+    file = Path(path)
+    if file.absolute() != file.resolve():
+        raise ValueError("项目资料不可用")
+    return file
+
+
+def read_worldview(user_id: str, project_name: str) -> str:
+    _checked(get_project_worldview_path(user_id, project_name))
+    return load_worldview(user_id, project_name) or "未找到世界观设定。"
+
+
+def _planning_text(path: str, title: str) -> str:
+    file = _checked(path)
+    if not file.exists():
+        return f"未找到{title}。"
+    return file.read_text(encoding="utf-8").strip() or f"{title}文件为空。"
+
+
+def read_synopsis(user_id: str, project_name: str) -> str:
+    return _planning_text(get_project_synopsis_path(user_id, project_name), "故事梗概")
+
+
+def read_beat_sheet(user_id: str, project_name: str) -> str:
+    return _planning_text(get_project_beats_path(user_id, project_name), "节拍表")
+
+
+def confirmed_relations(user_id: str, project_name: str):
+    _checked(os.path.join(get_project_path(user_id, project_name), RELATIONS_FILENAME))
+    return read_character_relations(user_id, project_name)
+
+
+def read_character(user_id: str, project_name: str, character_name: str) -> str:
+    records = existing_character_records(user_id, project_name)
+    for cid, record in records.items():
+        if record["name"] == character_name.strip():
+            lines = format_relation_lines(cid, records, confirmed_relations(user_id, project_name))
+            return record["content"] + ("\n\n【作者确认关系】\n" + "\n".join(lines) if lines else "")
+    return f"未找到名为 '{character_name}' 的角色档案。"
 
 
 def _project_story_terms(user_id: str, project_name: str) -> dict[str, str]:
@@ -34,7 +79,7 @@ def list_chapters(user_id: str, project_name: str) -> str:
     """列出逻辑大纲结构及其对应的物理故事分组文件夹/正文文件结构。"""
     structure_note = _story_structure_note(user_id, project_name)
 
-    outline_path = os.path.join(get_project_path(user_id, project_name), "大纲.txt")
+    outline_path = _checked(os.path.join(get_project_path(user_id, project_name), "大纲.txt"))
     if not os.path.exists(outline_path):
         return "当前项目尚无大纲数据（大纲.txt 不存在）。"
 

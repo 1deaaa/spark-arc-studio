@@ -6,7 +6,16 @@ import pytest
 from fastmcp import Client
 
 from commands.__main__ import main
-from commands.guides import Topic, read_guide
+from commands.guides import QualityTopic, Topic, read_guide
+
+
+def test_only_expert_references_supply_native_defaults():
+    from agents.prompt_preferences import get_quality_default_preference, iter_prompt_agents_with_quality_profiles
+
+    assert set(iter_prompt_agents_with_quality_profiles()) == {"agent_" + name for name in get_args(QualityTopic)}
+    for name in get_args(QualityTopic):
+        assert get_quality_default_preference("agent_" + name) == read_guide(name).strip()
+    assert get_quality_default_preference("workflow") == ""
 
 
 @pytest.mark.parametrize("topic", get_args(Topic))

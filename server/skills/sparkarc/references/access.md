@@ -9,12 +9,18 @@
 | 预览或提交待审提案 | change propose | control_propose_change |
 | 查询作者决定 | change status | control_get_change_status |
 | 确认项目 | project list | control_list_projects |
+| 批量核对项目资料 | story context --input 资料.json | control_read_story_context |
+| 世界观 | worldview read | control_read_worldview |
+| 角色及确认关系 | character read --character-name 阿澄 | control_read_character |
+| 梗概 | synopsis read | control_read_synopsis |
+| 节拍表 | beats read | control_read_beat_sheet |
 | 盘点小说与剧本 | work list | control_list_manuscripts |
 | 发布前核对整部剧本 | work preflight | control_check_publication |
 | 核对同名标题与跳转声明 | work references --scene 塔门 | control_list_scene_references |
 | 查看场景、跳转、动作与背景 | work inspect | control_inspect_manuscript |
 | 核对章节 | chapter list | control_list_chapters |
 | 读大纲 | outline read | control_read_chapter_outline_raw |
+| 核对拟建底稿与同名文件 | outline plan | control_plan_outline_files |
 | 读正文 | scene read | control_read_chapter_scene |
 | 读取本指南 | skill read --topic novel | control_read_creation_guide |
 

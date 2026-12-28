@@ -12,7 +12,6 @@
 
       <!-- 中央卡片 -->
       <div class="daw-card" :class="{ 'daw-card--setup': showSetup }">
-        <!-- 动画装饰: 全局灵感星河动画 -->
         <SparkLoaderAnimation class="daw-loader-anim" />
 
         <!-- 标题行 -->
@@ -84,6 +83,34 @@
             </div>
           </div>
 
+          <details v-if="verifiedPlan && (existingCount || attention.length || orphaned.length)" class="recovery">
+            <summary>
+              {{ t('writeRecovery.overview',{n:existingCount,total:orderedScenes.length}) }}
+              <strong v-if="attention.length+orphaned.length">
+                · {{ t('writeRecovery.check',{n:attention.length+orphaned.length}) }}
+              </strong>
+            </summary>
+            <p>{{ t('writeRecovery.scope') }}</p>
+            <p v-if="orphaned.length" role="alert">{{ t('writeRecovery.orphan',{n:orphaned.length}) }}</p>
+            <ol>
+              <li v-for="item in orderedScenes" :key="item.chapterIndex+'/'+item.sceneIndex" :class="item.recovery">
+                <button type="button" :disabled="starting" @click="setOrigin(item)">
+                  <span>{{ item.chapterIndex+1 }}.{{ item.sceneIndex+1 }}　{{ item.filename }}</span>
+                  <small>{{ t('writeRecovery.'+item.recovery) }}</small>
+                </button>
+              </li>
+            </ol>
+          </details>
+          <div v-if="gap" class="daw-resume-row">
+            <ui-icon :component="TriangleAlert" :size="14" class="daw-icon--warning" />
+            <div class="daw-resume-content">
+              <span class="daw-resume-text">{{ t('writeRecovery.gap',{name:gap.filename}) }}</span>
+              <button type="button" class="daw-action-btn daw-action-btn--small" :disabled="starting" @click="setOrigin(gap)">
+                {{ t('writeRecovery.select') }}
+              </button>
+            </div>
+          </div>
+
           <!-- 当前剧情进度 -->
           <div v-if="currentProgressAction" class="daw-resume-row">
             <ui-icon :component="FileText" :size="13" class="daw-row-icon daw-icon--warning" />
@@ -142,6 +169,7 @@
             <ul>
               <li v-for="scene in overwrites" :key="scene.chapterIndex + '/' + scene.sceneIndex">
                 {{ scene.chapterIndex + 1 }}.{{ scene.sceneIndex + 1 }} · {{ scene.filename }}
+                <small v-if="scene.recovery"> · {{ t('writeRecovery.'+scene.recovery) }}</small>
               </li>
             </ul>
           </details>
@@ -415,6 +443,7 @@ type ScenePlanItem = {
   sceneTitle?: string;
   filename: string;
   exists?: boolean;
+  recovery?: 'changed'|'verified'|'missing'|'existing'|'unchecked'|'pending'|'ambiguous';
 };
 
 type StartAction = {
@@ -437,7 +466,23 @@ function getOrderedSceneFiles(): ScenePlanItem[] {
     });
 }
 
+const verifiedPlan = computed(()=>orderedScenes.value.some(scene=>scene.recovery));
+const existingCount = computed(()=>orderedScenes.value.filter(scene=>scene.exists).length);
+const attention = computed(()=>orderedScenes.value.filter(scene=>scene.recovery &&
+  ['missing','changed','unchecked','ambiguous'].includes(scene.recovery)));
+const orphaned = computed(()=>{
+  if (!showSetup.value || !verifiedPlan.value) return [];
+  const known=new Set(orderedScenes.value.map(scene=>scene.chapterIndex+'/'+scene.sceneIndex));
+  return receipts.value.filter(item=>!known.has(item.chapterIndex+'/'+item.sceneIndex));
+});
+const gap = computed(()=>{
+  const scenes=orderedScenes.value;
+  const index=scenes.findIndex(scene=>!scene.exists);
+  return index>=0 && scenes.slice(index+1).some(scene=>scene.exists) ? scenes[index] : undefined;
+});
+
 const currentProgressAction = computed<StartAction | null>(() => {
+  if (gap.value || attention.value.length || orphaned.value.length) return null;
   const scenes = orderedScenes.value;
   if (!scenes.length) return null;
 
@@ -582,7 +627,7 @@ async function openSetup(): Promise<void> {
   const proj = projectStore.currentProject;
   if (!proj) return;
   try {
-    const response = await fetchWithAuth(`/api/outline/${encodeURIComponent(proj)}/auto-write-state`);
+    const response = await fetchWithAuth(`/api/outline/${encodeURIComponent(proj)}/auto-write-state?verify_saved=true`);
     if (!response.ok) throw new Error('读取自动写作进度失败');
     const state = await response.json();
     if (!setupVisible.value || proj !== projectStore.currentProject) return;
@@ -628,12 +673,15 @@ async function handleStart(): Promise<void> {
   }
 }
 
-function startFromAction(action: { chapterIndex: number; sceneIndex?: number }): void {
-  if (starting.value) return;
+function setOrigin(action: { chapterIndex: number; sceneIndex?: number }): void {
   config.startChapterIndex = action.chapterIndex;
   config.startSceneIndex = action.sceneIndex ?? 0;
-  // 快捷恢复改变了覆盖范围时，先让作者核对新的文件清单。
-  if (!overwrites.value.length) void handleStart();
+}
+function startFromAction(action: { chapterIndex: number; sceneIndex?: number }): void {
+  if (starting.value) return;
+  setOrigin(action);
+  // 有历史回执差异或前序空缺时，快捷键只定位，不直接启动模型调用。
+  if (!overwrites.value.length && !attention.value.length && !orphaned.value.length && !gap.value) void handleStart();
 }
 
 function restartFromBeginning(): void {
@@ -756,12 +804,11 @@ onUnmounted(() => {
 }
 
 /* ── 角落动画装饰 ── */
-.daw-loader-anim {
+.daw-card .daw-loader-anim {
   position: absolute;
   top: 10px;
   right: 10px;
-  transform: scale(0.55);
-  transform-origin: top right;
+  width: 84px;
   pointer-events: none;
   opacity: 0.85;
   z-index: 1; /* 在卡片底色之上，文字之下 */
@@ -998,6 +1045,17 @@ onUnmounted(() => {
 }
 
 /* 保存行 */
+.recovery {font-size:14px;line-height:1.6;color:var(--spark-text)}
+.recovery summary {cursor:pointer;color:var(--spark-revision-mark)}
+.recovery p {margin-block:6px;color:var(--spark-text-muted)}
+.recovery ol {margin:0;padding:0;list-style:none;max-height:25dvh;overflow:auto}
+.recovery li {border-top:1px dashed var(--spark-revision-rule)}
+.recovery button {display:flex;align-items:center;gap:12px;justify-content:space-between;width:100%;background:none;color:inherit;border:0;
+  padding:8px 4px;text-align:start;cursor:pointer;font:inherit;overflow-wrap:anywhere}
+.recovery button:hover {background:linear-gradient(105deg,var(--spark-revision-wash),transparent)}
+.recovery small {flex:none;color:var(--spark-revision-mark)}
+.recovery .pending small,.recovery .existing small {color:var(--spark-text-muted)}
+.recovery :is(.missing,.changed,.unchecked,.ambiguous) small {font-weight:700;text-decoration:underline dotted;text-underline-offset:4px}
 .daw-receipts {
   margin-bottom: 10px;
   padding: 8px 12px;

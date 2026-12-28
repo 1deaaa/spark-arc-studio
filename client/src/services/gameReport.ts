@@ -1,0 +1,102 @@
+const pointKinds = ['line', 'choice', 'action', 'state', 'event', 'stop'] as const;
+export interface ReplayPoint {
+  route: number;
+  step: number;
+  line: number;
+  kind: typeof pointKinds[number];
+}
+
+/** 回执只说明对应样例的路线回放结果。传入的 JSON 和开发者说明都不具备执行权限。 */
+export interface GameReport {
+  format: 'sparkarc.replay.v1';
+  baseline: string;
+  engines: ('Unity' | 'Godot')[];
+  recovery?: Partial<Record<'Unity'|'Godot','memory'|'restart'>>;
+  routes: number;
+  note: string;
+  changes?: { saves?: 'same' | 'dialogue' | 'structure'; script: boolean; intent: boolean; updated: number[]; added: number[]; removed: number; first?: ReplayPoint[] };
+}
+
+export function parseGameReport(text: string): GameReport {
+  const value = JSON.parse(text);
+  if (value?.format !== 'sparkarc.replay.v1' || typeof value.baseline !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(value.baseline) || typeof value.note !== 'string' || value.note.length > 4096 ||
+    !Number.isInteger(value.routes) || value.routes < 1 || value.routes > 128 ||
+    !Array.isArray(value.engines) || !value.engines.length || new Set(value.engines).size !== value.engines.length ||
+    value.engines.some((name: unknown) => name !== 'Unity' && name !== 'Godot')) {
+    throw new Error('invalid_report');
+  }
+  if (value.recovery !== undefined) {
+    if (!value.recovery || typeof value.recovery !== 'object' || Array.isArray(value.recovery) ||
+        Object.entries(value.recovery).some(([engine,kind])=>!value.engines.includes(engine) ||
+          (kind!=='memory' && kind!=='restart'))) throw new Error('invalid_recovery');
+  }
+  const changes = value.changes;
+  if (changes !== undefined) {
+    if (typeof changes?.script !== 'boolean' || typeof changes.intent !== 'boolean' ||
+      !Array.isArray(changes.updated) || !Array.isArray(changes.added) ||
+      !Number.isInteger(changes.removed) || changes.removed < 0 || changes.removed > 128) {
+      throw new Error('invalid_changes');
+    }
+    if (changes.saves !== undefined && !['same', 'dialogue', 'structure'].includes(changes.saves)) {
+      throw new Error('invalid_save_review');
+    }
+    const indices = [...changes.updated, ...changes.added];
+    if (new Set(indices).size !== indices.length ||
+      indices.some(index => !Number.isInteger(index) || index < 0 || index >= value.routes)) {
+      throw new Error('invalid_indices');
+    }
+    if (changes.first !== undefined) {
+      if (!Array.isArray(changes.first) || changes.first.length > value.routes) throw new Error('invalid_points');
+      const used = new Set<number>(changes.added);
+      for (const point of changes.first) {
+        if (!point || !Number.isInteger(point.route) || point.route < 0 || point.route >= value.routes ||
+            used.has(point.route) || !Number.isInteger(point.step) || point.step < 0 || point.step > 4096 ||
+            !Number.isSafeInteger(point.line) || point.line < 0 || !pointKinds.includes(point.kind)) {
+          throw new Error('invalid_point');
+        }
+        used.add(point.route);
+      }
+    }
+  }
+  return value;
+}
+
+/** 只展示本地已核对版本的路线，回执不提供渲染用的原文。 */
+export function replayOutcomes(routes: readonly unknown[], changes: GameReport['changes']) {
+  return routes.flatMap((route, index) => {
+    if (!route || typeof route !== 'object') return [];
+    const stop = 'stop' in route && typeof route.stop === 'string' && ['played', 'blocked', 'missing', 'event'].includes(route.stop)
+      ? route.stop : '';
+    const scene = stop && 'stop_scene' in route && typeof route.stop_scene === 'string' ? route.stop_scene : '';
+    const ending = 'ending' in route && typeof route.ending === 'string' ? route.ending : '';
+    if (!ending && !stop) return [];
+    const choices = 'choices' in route && Array.isArray(route.choices)
+      ? route.choices.filter(choice => typeof choice === 'string') : [];
+    const badge = changes?.added.includes(index) ? 'gameExport.routeAdded'
+      : changes?.updated.includes(index) ? 'gameExport.routeUpdated' : '';
+    const point = changes?.first?.find(item => item.route === index);
+    return [{ index, choice: choices.join(' → '), ending, stop, scene, badge, point }];
+  });
+}
+
+export async function gameBaseline(arc: string, routes: readonly unknown[], intent: string) {
+  return gameDigest([arc, routes, intent.trim()]);
+}
+
+export async function gameDigest(parts: readonly unknown[]) {
+  return textDigest(JSON.stringify(parts));
+}
+
+export async function handoffOrigin(draft: import('./gameTrial').ReviewDraft) {
+  const [script, routes, intent] = await Promise.all([
+    textDigest(draft.source), gameDigest(draft.routes), textDigest(draft.intent),
+  ]);
+  return { script, routes, intent };
+}
+
+export async function textDigest(text: string) {
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}

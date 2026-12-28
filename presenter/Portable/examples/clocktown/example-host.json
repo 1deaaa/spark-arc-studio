@@ -1,0 +1,7 @@
+{
+  "schema": "sparkarc.game.actions@1",
+  "actions": [
+    {"act_name":"notice","handler_type":"Town","func_name":"Notify","parameters":[{"name":"message","type":"string"}]},
+    {"act_name":"light","handler_type":"Town","func_name":"Light","parameters":[{"name":"target","type":"string"}]}
+  ]
+}

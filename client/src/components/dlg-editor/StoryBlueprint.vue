@@ -1,16 +1,64 @@
 <template>
   <div class="story-blueprint">
-    <div v-if="viewMode === 'scenes'" class="blueprint-toolbar">
-       <ui-button @click="showFileView" secondary>返回全局</ui-button>
-       <span v-if="viewMode === 'scenes' && currentFileId" class="current-file-name">
-         当前文件: {{ currentFileId }}
-       </span>
-       <div class="toolbar-right-group">
-         <RouteReplay v-if="viewMode === 'scenes' && currentFileId === sceneStore.currentFilePath" @focus="focusReplay" />
-         <ui-button @click="addSceneNode" type="primary" strong>添加场景</ui-button>
-       </div>
+    <StoryFlow v-if="projectId && viewMode === 'files' && !canvasMode && !noFiles"
+      :project="projectId" :files="files" @open="openFromMap">
+      <button @click="toggleCanvas"><Network :size="16" />{{ t('studio.layout') }}</button>
+    </StoryFlow>
+    <div class="blueprint-toolbar" v-if="!noFiles && (currentFileId || canvasMode)">
+      <button v-if="currentFileId" @click="showFileView"><ChevronLeft :size="16" />{{ t('studio.overview') }}</button>
+      <strong :title="currentFileId || ''">{{ currentFileId || t('workbench.files') }}</strong>
+      <span>{{ nodes.length }}</span>
+      <input v-if="!canvasMode" v-model="query" type="search" :placeholder="t('workbench.search')" :aria-label="t('workbench.search')" />
+      <RouteReplay v-if="currentFileId && currentFileId === sceneStore.currentFilePath" @focus="focusReplay" />
+      <button v-if="currentFileId" @click="addSceneNode(null)"><Plus :size="16"/>{{ t('workbench.add') }}</button>
+      <button @click="toggleCanvas"><component :is="canvasMode ? List : Network" :size="16" />
+        {{ t(canvasMode ? 'workbench.list' : 'workbench.canvas') }}
+      </button>
     </div>
-    <div class="blueprint-canvas" :class="{ fresh: noFiles }" ref="canvasRef" @click="onCanvasClick" @contextmenu.prevent="onCanvasContextMenu">
+    <div v-if="currentFileId && !canvasMode" class="atlas">
+      <nav ref="indexNav" :aria-label="t('workbench.list')">
+        <button v-for="entry in filtered" :key="entry.id" :aria-pressed="active?.id === entry.id"
+          @click="selectNode(entry)" @dblclick="handleNodeDoubleClick(entry)">
+          <em>{{ serial(entry) }}</em>
+          <span>{{ entry.name }}<small>{{ entry.guide || entry.filePath }}</small></span>
+          <CircleAlert v-if="diagnostic(entry)?.hasIssue" :size="15" />
+          <ChevronRight v-else :size="15" />
+        </button>
+        <p v-if="!filtered.length && ready">{{ t('workbench.empty') }}</p>
+      </nav>
+      <article v-if="active" :key="active.id">
+        <div class="vista">
+          <svg viewBox="0 0 460 146" preserveAspectRatio="none" aria-hidden="true">
+            <path fill="currentColor" opacity=".12" d="M0 94 87 55 112 63 178 28 240 68 304 40 356 54 410 17 460 38V146H0Z"/>
+            <path fill="currentColor" opacity=".18" d="M0 70Q62 53 132 92T258 99L331 64 350 70 460 26V146H0Z"/>
+            <path fill="currentColor" opacity=".24" d="M0 105Q86 80 190 119T390 90L460 57V146H0Z"/>
+            <path stroke="currentColor" fill="none" stroke-width="1.6" d="M318 26q7 -2 11 5 2 -8 12 -10m12 -7q4 0 7 3 2 -5 8 -6" />
+          </svg>
+          <em>{{ serial(active) }}</em>
+          <h2>{{ active.name }}</h2>
+        </div>
+        <p v-if="active.filePath">{{ active.filePath }}</p>
+        <p v-else>{{ active.guide || info?.scene.intro }}</p>
+        <strong v-if="active.filePath">{{ t('workbench.count', { count: active.sceneCount }) }}</strong>
+        <template v-if="info">
+          <strong>{{ t('views.blueprint.mobileNew.edgeSummary', { incoming: info.incoming.length, outgoing: info.jumps.length }) }}</strong>
+          <p v-if="info.duplicateName">{{ t('views.blueprint.mobileNew.duplicateScene') }}</p>
+          <p v-if="info.isolated">{{ t('views.blueprint.mobileNew.isolatedScene') }}</p>
+          <div class="paths">
+            <button v-for="name in info.incoming" :key="'in'+name" @click="follow(name)"><ArrowLeft :size="16"/>{{ name }}</button>
+            <button v-for="jump in info.jumps" :key="jump.type+jump.target" :disabled="info.brokenTargets.includes(jump.target)" @click="follow(jump.target)">
+              <ArrowRight :size="16"/>{{ jump.target }}
+              <small v-if="info.brokenTargets.includes(jump.target)">{{ t('views.blueprint.mobileNew.brokenJump') }}</small>
+            </button>
+          </div>
+        </template>
+        <footer>
+          <button @click="handleNodeDoubleClick(active)">{{ t(currentFileId ? 'workbench.edit' : 'workbench.scenes') }}<ArrowRight :size="16"/></button>
+          <button v-if="currentFileId" @click="cmRenameScene(active)"><Pencil :size="15"/>{{ t('sceneRename.title') }}</button>
+        </footer>
+      </article>
+    </div>
+    <div v-show="canvasMode || noFiles" class="blueprint-canvas" :class="{ fresh: noFiles }" ref="canvasRef" @click="onCanvasClick" @contextmenu.prevent="onCanvasContextMenu">
       <section v-if="noFiles" class="blank-blueprint" @click.stop @contextmenu.stop>
         <FolioHeading scene="blueprint" :title="t('paper.blueprintTitle')" :hint="t('paper.blueprintHint')" />
         <ui-button type="primary" @click="viewStore.setView('production')">{{ t('activityBar.production') }} <ArrowRight /></ui-button>
@@ -61,7 +109,7 @@
         @mousedown="startDrag($event, node)"
         @contextmenu.stop.prevent="onNodeContextMenu($event, node)"
       >
-        <ui-tooltip trigger="hover">
+        <ui-tooltip v-if="currentFileId" trigger="hover">
           <template #trigger>
             <span
               class="port port-in"
@@ -71,7 +119,7 @@
           </template>
           {{ t('components.agentFlowBlueprint.portInput') }}
         </ui-tooltip>
-        <ui-tooltip trigger="hover">
+        <ui-tooltip v-if="currentFileId" trigger="hover">
           <template #trigger>
             <span
               class="port port-out"
@@ -81,21 +129,10 @@
           </template>
           {{ t('components.agentFlowBlueprint.portOutput') }}
         </ui-tooltip>
-        <div class="node-header">
-          <span class="node-title">{{ node.name }}</span>
-        </div>
-        <div class="node-content">
-         <div v-if="viewMode === 'files'">
-           <div class="node-file-name">{{ node.name }}</div>
-           <div class="node-file-info">包含 {{ node.sceneCount }} 个场景</div>
-         </div>
-         <div v-if="viewMode === 'scenes'">
-           <div class="node-scene-name">{{ node.name }}</div>
-           <div class="node-scene-guide">{{ node.guide }}</div>
-         </div>
-        </div>
+        <em>{{ serial(node) }}</em>
+        <strong>{{ node.name }}</strong>
+        <small>{{ node.filePath ? t('workbench.count',{count:node.sceneCount}) : node.guide }}</small>
       </div>
-
       <!-- Context Menu is now handled by n-dropdown -->
     </div>
     <SceneRename v-if="viewMode === 'scenes'" ref="rename" headless @changed="onRenamed" />
@@ -113,9 +150,11 @@
 </template>
 
 <script setup lang="ts">
+import StoryFlow from '@/views/Blueprint/StoryFlow.vue';
 import FolioHeading from '@/components/share/FolioHeading.vue';
 import { useViewStore } from '@/components/stores/viewStore';
-import { ArrowRight } from '@lucide/vue';
+import { buildRelationDiagnostics } from '@/views/Blueprint/relationDiagnostics';
+import { ArrowRight, ArrowLeft, Network, List, ChevronLeft, ChevronRight, CircleAlert } from '@lucide/vue';
 import RouteReplay from './RouteReplay.vue';
 import SceneRename from './SceneRename.vue';
 import { ref, onMounted, onBeforeUnmount, watch, h, onActivated, computed, nextTick } from 'vue';
@@ -215,9 +254,46 @@ const currentFileId = ref<string | null>(null);
 // 节点数据
 const nodes = ref<BlueprintCanvasNode[]>([]);
 const ready = ref(false);
+const files = computed(() => nodes.value.flatMap(node => node.filePath ? [{ path: node.filePath, name:node.name }] : []));
+async function openFromMap(path: string, index?: number, name?: string) {
+  await showSceneView(path);
+  await nextTick();
+  if (index !== undefined && currentFileId.value === path && nodes.value[index]?.name === name) focusReplay(index);
+}
 const noFiles = computed(() => ready.value && viewMode.value === 'files' && nodes.value.length === 0);
 const connections = ref<BlueprintCanvasConnection[]>([]);
 const selectedNode = ref<string | null>(null);
+const indexNav = ref<HTMLElement>();
+const query = ref('');
+const canvasMode = ref(false);
+const filtered = computed(() => nodes.value.filter(n =>
+  [n.name, n.guide, n.filePath].some(v => v?.toLowerCase().includes(query.value.toLowerCase().trim()))));
+const active = computed(() => filtered.value.find(n => n.id === selectedNode.value) ?? filtered.value[0]);
+const order = computed(() => new Map(nodes.value.map((node, i) => [node.id, String(i + 1).padStart(2, '0')])));
+const serial = (n: BlueprintCanvasNode) => order.value.get(n.id);
+const diagnostics = computed(() => buildRelationDiagnostics(
+  currentFileId.value && Array.isArray(sceneStore.scriptData) ? sceneStore.scriptData : []));
+const diagnostic = (n: BlueprintCanvasNode) => diagnostics.value.items[n.sceneIndex ?? -1];
+const info = computed(() => active.value && diagnostic(active.value));
+
+function follow(name: string) {
+  const matches = nodes.value.filter(n => n.name.trim() === name);
+  query.value = matches.length > 1 ? name : '';
+  if (matches.length === 1) focusReplay(matches[0].sceneIndex!);
+}
+async function toggleCanvas() {
+  const target = active.value;
+  canvasMode.value = !canvasMode.value;
+  query.value = '';
+  selectedConnection.value = null;
+  cancelConnect();
+  if (canvasMode.value && target) {
+    selectNode(target);
+    await nextTick();
+    layoutTick.value++;
+    nodeEls.value.get(target.id)?.scrollIntoView({block:'nearest', inline:'nearest'});
+  }
+}
 const selectedConnection = ref<BlueprintCanvasConnection | null>(null);
 const selectedPort = ref<{ nodeId: string; type: 'in' | 'out' } | null>(null);
 
@@ -261,7 +337,7 @@ function onCanvasContextMenu(e: MouseEvent) {
   if (viewMode.value !== 'scenes') return;
   e.preventDefault();
   contextMenu.value.options = [
-    { label: '添加场景', key: 'add-scene', icon: renderIcon(Plus) }
+    { label: t('workbench.add'), key: 'add-scene', icon: renderIcon(Plus) }
   ];
   contextMenu.value.node = null;
   contextMenu.value.connection = null;
@@ -276,7 +352,7 @@ function onNodeContextMenu(e: MouseEvent, node: BlueprintCanvasNode) {
   contextMenu.value.options = [
     { label: t('sceneRename.title'), key: 'rename-scene', icon: renderIcon(Pencil) },
     { type: 'divider', key: 'd1' },
-    { label: '删除场景', key: 'delete-scene', icon: renderIcon(Trash2) }
+    { label: t('workbench.remove'), key: 'delete-scene', icon: renderIcon(Trash2) }
   ];
   contextMenu.value.node = node;
   contextMenu.value.connection = null;
@@ -442,7 +518,12 @@ async function saveBlueprint() {
 function focusReplay(index: number) {
   const node = nodes.value.find(item => item.sceneIndex === index);
   if (node) {
+    query.value = '';
     selectNode(node);
+    if (!canvasMode.value) {
+      nextTick(() => indexNav.value?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block:'nearest' }));
+      return;
+    }
     nodeEls.value.get(node.id)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
 }
@@ -465,6 +546,7 @@ function openSceneEditor(node: BlueprintCanvasNode) {
   const scene = scenes[node.sceneIndex ?? -1];
   if (scene) {
     sceneStore.selectScene(scene);
+    viewStore.setView('production');
     bus.emit('scene-selected');
   }
 }
@@ -533,6 +615,7 @@ async function showSceneView(filePath: string) {
 }
 
 function showFileView() {
+  canvasMode.value = false;
   currentFileId.value = null;
   viewMode.value = 'files';
 }
@@ -559,6 +642,9 @@ onBeforeUnmount(() => {
 });
 
 watch(viewMode, () => {
+  query.value = '';
+  selectedNode.value = null;
+  selectedConnection.value = null;
   initializeNodes();
 });
 
@@ -567,13 +653,14 @@ watch(() => props.projectId, async (newId) => {
   if (newId) {
     await blueprintStore.loadBlueprint(newId);
   }
+  canvasMode.value = false;
   currentFileId.value = null;
   viewMode.value = 'files';
   await initializeNodes();
 });
 
 function handleKeyDown(event: KeyboardEvent) {
-  if (rename.value?.plan || (event.target instanceof Element && event.target.closest('[role="dialog"]'))) return;
+  if (!canvasMode.value || rename.value?.plan || (event.target instanceof Element && event.target.closest('[role="dialog"]'))) return;
   if (event.key === 'Escape') {
     if (connectState.value.isConnecting) {
       cancelConnect();
@@ -746,7 +833,8 @@ function onConnectionDblClick(conn: BlueprintCanvasConnection | null) {
   
   if (prevScene && nextScene) {
     // 触发 Bridge 生成 - 发送事件到 AiPanel
-    bus.emit('trigger-bridge', { prevScene, nextScene });
+    viewStore.setView('production');
+    nextTick(() => bus.emit('trigger-bridge', { prevScene, nextScene }));
     bus.emit('toast', { type: 'info', message: `准备生成「${prevScene}」到「${nextScene}」的过渡对话` });
   }
 }
@@ -757,8 +845,7 @@ function onConnectionDblClick(conn: BlueprintCanvasConnection | null) {
   width: 100%;
   height: 100%;
   background-color: var(--spark-bg);
-  border: 1px solid var(--spark-border);
-  border-radius: 8px;
+
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -771,31 +858,30 @@ function onConnectionDblClick(conn: BlueprintCanvasConnection | null) {
   user-select: none;
 }
 
-.blueprint-toolbar {
-  padding: 10px;
-  background-color: var(--spark-panel-bg);
-  border-bottom: 1px solid var(--spark-border);
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-.toolbar-right-group {
-  margin-left: auto;
-  display: flex;
-  gap: 10px;
-}
-
-.current-file-name {
-  font-size: var(--spark-fs-base);
-  font-weight: 500;
-  color: var(--spark-text);
-  margin: 0 10px;
-  flex-grow: 1;
-  text-align: center;
-}
-
-.blueprint-canvas.fresh { background-image:none; }
+.blueprint-toolbar, footer, .paths { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.blueprint-toolbar { padding:12px 20px; border-bottom:1px solid var(--spark-border); font-size:15px; }
+.blueprint-toolbar strong { max-width:32%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.blueprint-toolbar input { margin-inline-start:auto; min-width:0; width:clamp(160px,20vw,300px); padding:7px 14px; background:var(--spark-primary-container); border-radius:8px; }
+button { font:inherit; background:transparent; border:0; display:inline-flex; align-items:center; gap:7px; padding:8px 12px; cursor:pointer; color:var(--spark-primary); text-align:start; }
+button:disabled { color:var(--spark-text-muted); cursor:default; }
+button:enabled:hover,button[aria-pressed=true] { background:linear-gradient(105deg,var(--spark-primary-container),transparent); }
+.atlas { display:grid; grid-template-columns:minmax(240px,36%) minmax(0,1fr); min-height:0; flex:1; background:var(--spark-panel-bg); }
+.atlas nav,.atlas article { overflow:auto; padding:clamp(14px,2vw,36px); }
+.atlas nav { border-inline-end:1px solid var(--spark-border); background:linear-gradient(164deg,var(--spark-primary-container),transparent 290px); }
+nav button { width:100%; min-width:0; display:grid; grid-template-columns:36px minmax(0,1fr) 16px; color:inherit; padding:18px 10px; border-bottom:1px solid var(--spark-border); }
+nav button[aria-pressed=true] { box-shadow:inset 2px 0 var(--spark-primary); color:var(--spark-primary); }
+nav span, nav small, .blueprint-node strong,.blueprint-node small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+small { font-size:13px; color:var(--spark-text-muted); }
+em { color:var(--spark-primary); font:italic 20px Georgia,serif; }
+.atlas article { overflow-wrap:anywhere; width:min(100%,800px); margin-inline:auto; }
+.vista { position:relative; isolation:isolate; padding:36px 24px; min-height:168px; }
+.vista svg { color:var(--spark-primary); position:absolute; inset:0; width:100%; height:100%; z-index:-1; mask-image:radial-gradient(ellipse 80% 57% at 64% 50%,#000 20%,transparent 98%); }
+.vista em { font-size:32px; }
+.vista h2 { font-size:clamp(22px,2vw,34px); letter-spacing:.05em; }
+article p { color:var(--spark-text-muted); line-height:1.9; white-space:pre-wrap; margin:20px 0; }
+footer { margin-top:24px; padding-top:14px; border-top:1px solid var(--spark-border); }
+footer button:first-child { background:var(--spark-primary-container); border-radius:6px; }
+@media(prefers-reduced-motion:no-preference) { .vista svg { animation:mist .55s ease-out; } @keyframes mist { from{opacity:0;transform:translateY(6px)} } }
 .blank-blueprint { width:min(90%,800px); margin:clamp(20px,10vh,110px) auto; animation:paper-in .3s var(--ease-paper); }
 .blueprint-canvas {
   position: relative;
@@ -850,49 +936,14 @@ function onConnectionDblClick(conn: BlueprintCanvasConnection | null) {
 }
 
 .blueprint-node {
-  position: absolute;
-  width: 160px; /* Smaller node width */
-  min-height: 50px; /* Smaller node height */
-  background-color: var(--spark-panel-bg);
-  border: 2px solid var(--node-dialogue);
-  border-radius: 6px;
-  box-shadow: var(--spark-shadow-sm);
-  z-index: 2;
-  cursor: move;
-  transform: translate(var(--translateX, 0), var(--translateY, 0));
-  transition: transform 0.2s cubic-bezier(0.25, 0.8, 0.25, 1),
-              box-shadow 0.2s cubic-bezier(0.25, 0.8, 0.25, 1),
-              border-color 0.2s ease,
-              border-width 0.2s ease;
+  position:absolute; width:160px; min-height:86px; padding:8px 15px 12px; z-index:2; cursor:move;
+  transform:translate(var(--translateX),var(--translateY)); border:1px solid var(--spark-border); border-radius:3px 14px 4px 4px;
+  background:linear-gradient(147deg,var(--spark-primary-container),transparent 64%),var(--spark-panel-bg);
+  transition:border-color .18s;
 }
-
-.is-dragging .blueprint-node {
-  /* Disable transition while dragging for better performance */
-  transition: none;
-}
-
-.blueprint-node:hover {
-  transform: translate(var(--translateX), var(--translateY)) scale(1.05);
-  box-shadow: var(--spark-shadow);
-  z-index: 10;
-}
-
-.blueprint-node.selected {
-  border-width: 3px;
-  border-color: var(--node-border-selected);
-  box-shadow: 0 0 0 3px var(--spark-primary-glow);
-}
-
-.node-header {
-  padding: 8px 12px;
-  background: linear-gradient(115deg, var(--wash), var(--paper));
-  color: var(--ink);
-  border-bottom: 1px solid var(--rule);
-  border-top-left-radius: 4px;
-  border-top-right-radius: 4px;
-  font-weight: bold;
-}
-
+.blueprint-node:hover,.blueprint-node.selected { border-color:var(--spark-primary); }
+.blueprint-node.selected { box-shadow:0 0 0 4px var(--spark-primary-container); }
+.blueprint-node em { font-size:14px; }
 .port { position:absolute; width:12px; height:12px; border-radius:50%; box-shadow:0 0 0 2px rgba(0,0,0,0.1); cursor: crosshair; z-index: 3; transition: transform .1s ease, box-shadow .1s ease; }
 .port-in { background:var(--spark-contrast-input); left:-6px; top:50%; transform:translateY(-50%); }
 .port-out { background:var(--spark-contrast-output); right:-6px; top:50%; transform:translateY(-50%); }
@@ -900,39 +951,4 @@ function onConnectionDblClick(conn: BlueprintCanvasConnection | null) {
 .port:hover { transform: translateY(-50%) scale(1.15); box-shadow:0 0 0 3px var(--spark-primary-glow); }
 .port.selected { box-shadow:0 0 0 3px var(--spark-accent), inset 0 0 0 2px var(--spark-panel-bg); }
 
-.node-content {
-  padding: 12px;
-}
-
-.node-scene-name {
-  font-size: var(--spark-fs-base);
-  color: var(--spark-text);
-  word-break: break-word;
-}
-
-.node-scene-guide {
-  font-size: var(--spark-fs-xs);
-  color: var(--spark-text-muted);
-  margin-top: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.node-file-name {
- font-size: var(--spark-fs-lg);
- font-weight: bold;
- color: var(--spark-text);
-}
-
-.node-file-info {
- font-size: var(--spark-fs-xs);
- color: var(--spark-text-muted);
- margin-top: 8px;
-}
-
-/* --- Dark Mode Styles --- */
-.arrowhead {
-  fill: var(--spark-primary);
-}
 </style>

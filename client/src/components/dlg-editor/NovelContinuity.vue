@@ -1,10 +1,15 @@
 <template>
-  <ui-checkbox v-model:checked="reader">{{ t('storyTime.reader') }}</ui-checkbox>
-  <p>{{ t(reader ? 'storyTime.scope' : 'notes.guide') }}</p>
+  <nav :aria-label="t('bookRhythm.view')">
+    <button v-for="key in views" :key="key" :aria-pressed="mode === key" @click="mode = key">
+      {{ t('bookRhythm.'+key) }}
+    </button>
+  </nav>
   <p v-if="failed" role="alert">{{ t('notes.failed') }}</p>
   <ui-spin v-else-if="loading" />
   <p v-else-if="!summary.available" role="alert">{{ t('novelSearch.stale') }}</p>
-  <section v-else-if="reader">
+  <section v-else-if="mode === 'reader'">
+    <small>{{ t('storyTime.scope') }}</small>
+    <p v-if="!summary.evidence.length">{{ t('bookRhythm.empty') }}</p>
     <h3>{{ t('storyTime.evidence') }} · {{ summary.evidence.length }}</h3>
     <article v-for="(hit, i) in summary.evidence" :key="i">
       <button :disabled="disabled" @click="emit('open', hit)">
@@ -13,9 +18,41 @@
       </button>
     </article>
   </section>
+  <template v-else-if="mode === 'book'">
+    <NovelIdentity :project="project" :notes="inOrder" :paths="paths" :disabled="disabled" :can-edit="!studying"
+      @edit="emit('annotate',$event)" @open="emit('open',$event)" @study="emit('study',$event)" />
+    <NovelRhythm :book="book" :here="summary.here"
+      :can-edit="!studying" @edit="emit('annotate',$event)" :disabled="disabled" @open="emit('open',$event)" />
+  </template>
   <template v-else>
-    <section>
-      <h3>{{ t('storyTime.title') }} · {{ timeline.length }}</h3>
+    <p v-if="!summary.cast.length && !summary.clues.length && !summary.timeline.length">{{ t('notes.empty') }}</p>
+    <small v-else>{{ t('notes.guide') }}</small>
+    <p v-if="summary.skipped">{{ t('notes.skipped', { count: summary.skipped }) }}</p>
+    <section v-if="summary.cast.length">
+      <h3>{{ t('notes.cast') }} · {{ summary.cast.length }}</h3>
+      <article v-for="{ current, previous } in summary.cast" :key="current.id">
+        <button :disabled="disabled" @click="emit('open', current.hit)">
+          <strong>{{ current.text }}</strong>
+          <span>{{ current.hit.before }}<mark>{{ current.hit.matched }}</mark>{{ current.hit.after }}</span>
+        </button>
+        <button v-if="previous" :disabled="disabled" @click="emit('open', previous.hit)">
+          <small>{{ t('notes.previous') }} · {{ age(previous) }} · {{ previous.hit.display_path }} · {{ t('reviewDesk.location', previous.hit) }}</small>
+          <span>{{ previous.hit.before }}<mark>{{ previous.hit.matched }}</mark>{{ previous.hit.after }}</span>
+        </button>
+      </article>
+    </section>
+    <section v-if="summary.clues.length">
+      <h3>{{ t('notes.clues') }} · {{ summary.clues.length }}</h3>
+      <article v-for="note in summary.clues" :key="note.id">
+        <button :disabled="disabled" @click="emit('open', note.hit)">
+          <small>{{ age(note) }} · {{ note.hit.display_path }} · {{ t('reviewDesk.location', note.hit) }}</small>
+          <strong>{{ note.text }}</strong>
+          <span>{{ note.hit.before }}<mark>{{ note.hit.matched }}</mark>{{ note.hit.after }}</span>
+        </button>
+      </article>
+    </section>
+    <details>
+      <summary>{{ t('storyTime.title') }} · {{ timeline.length }}</summary>
       <p v-if="!summary.timeline.length">{{ t('storyTime.empty') }}</p>
       <ui-space v-else vertical>
         <ui-checkbox v-model:checked="chronological">{{ t('storyTime.chronological') }}</ui-checkbox>
@@ -30,31 +67,8 @@
           <span>{{ note.hit.before }}<mark>{{ note.hit.matched }}</mark>{{ note.hit.after }}</span>
         </button>
       </article>
-    </section>
-    <p v-if="summary.skipped">{{ t('notes.skipped', { count: summary.skipped }) }}</p>
-    <section>
-      <h3>{{ t('notes.cast') }} · {{ summary.cast.length }}</h3>
-      <article v-for="{ current, previous } in summary.cast" :key="current.id">
-        <button :disabled="disabled" @click="emit('open', current.hit)">
-          <strong>{{ current.text }}</strong>
-          <span>{{ current.hit.before }}<mark>{{ current.hit.matched }}</mark>{{ current.hit.after }}</span>
-        </button>
-        <button v-if="previous" :disabled="disabled" @click="emit('open', previous.hit)">
-          <small>{{ t('notes.previous') }} · {{ previous.hit.display_path }} · {{ t('reviewDesk.location', previous.hit) }}</small>
-          <span>{{ previous.hit.before }}<mark>{{ previous.hit.matched }}</mark>{{ previous.hit.after }}</span>
-        </button>
-      </article>
-    </section>
-    <section>
-      <h3>{{ t('notes.clues') }} · {{ summary.clues.length }}</h3>
-      <article v-for="note in summary.clues" :key="note.id">
-        <button :disabled="disabled" @click="emit('open', note.hit)">
-          <small>{{ note.hit.display_path }} · {{ t('reviewDesk.location', note.hit) }}</small>
-          <strong>{{ note.text }}</strong>
-          <span>{{ note.hit.before }}<mark>{{ note.hit.matched }}</mark>{{ note.hit.after }}</span>
-        </button>
-      </article>
-    </section>
+    </details>
+    <button v-if="!disabled && !studying" class="annotate" @click="emit('annotate')"><PenLine :size="15" /> {{ t('bookRhythm.add') }}</button>
   </template>
 </template>
 
@@ -64,20 +78,31 @@ import { useI18n } from 'vue-i18n';
 import { UiCheckbox, UiSelect, UiSpace, UiSpin } from '@/components/controls';
 import { useStoryFileOptions } from '@/composables/useStoryFileOptions';
 import { readNotes, type NovelNote, type NovelHit } from '@/services/novelSearch';
-import { novelContinuity, storyOrder } from '@/utils/novelContinuity';
+import { PenLine } from '@lucide/vue';
+import NovelIdentity from './NovelIdentity.vue';
+import type { newStudy } from '@/services/revealStudy';
+import NovelRhythm from './NovelRhythm.vue';
+import { novelContinuity, orderedNotes, storyOrder } from '@/utils/novelContinuity';
 import { useFileStore } from '../stores/fileStore';
 
-const props = defineProps<{ project: string; chapter: string | null; disabled: boolean }>();
-const emit = defineEmits<{ open: [hit: NovelHit] }>();
+const props = defineProps<{ project: string; chapter: string | null; disabled: boolean; studying?:boolean }>();
+const emit = defineEmits<{ study:[session:ReturnType<typeof newStudy>]; open: [hit: NovelHit]; annotate:[note?:NovelNote] }>();
 const { t } = useI18n();
 const { flatOptions } = useStoryFileOptions(() => '');
 const notes = ref<NovelNote[]>([]);
 const loading = ref(true);
 const failed = ref(false);
 const files = useFileStore();
-const summary = computed(() => novelContinuity(notes.value, flatOptions.value.map(option => option.value),
-  props.chapter, files.pathsByUnit));
-const reader = ref(false);
+const views = ['here','book','reader'] as const;
+const mode = ref<typeof views[number]>('here');
+const paths = computed(() => flatOptions.value.map(option => option.value));
+const book = computed(() => orderedNotes(notes.value, paths.value, files.pathsByUnit));
+const inOrder = computed(()=>book.value.ordered.map(row=>row.note));
+const summary = computed(() => novelContinuity(notes.value, paths.value, props.chapter, files.pathsByUnit));
+function age(note:NovelNote) {
+  const gap = summary.value.here - summary.value.rank.get(note.hit.display_path)!;
+  return gap ? t('bookRhythm.since',{n:gap}) : t('notes.chapter');
+}
 const chronological = ref(false);
 const strand = ref<string | null>(null);
 const subject = ref<string | null>(null);
@@ -111,5 +136,12 @@ button { display: grid; text-align: left; width: 100%; border: 0; background: tr
   cursor: pointer; padding: 8px 4px; gap: 6px; overflow-wrap: anywhere; line-height: 1.6; }
 button:hover, button:focus-visible { background: color-mix(in srgb, currentColor 6%, transparent); }
 small { opacity: .78; }
-mark { background: #f6d979; color: #352605; }
+nav { display:flex; border-block-end:1px solid var(--spark-revision-rule); margin-bottom:14px; }
+nav button { font:inherit; padding:11px 4px; place-items:center; text-align:center; }
+nav button[aria-pressed=true] { color:var(--spark-revision-mark); box-shadow:inset 0 -2px; font-weight:600; }
+h3,summary { font-size:1em; margin:16px 0 5px; }
+summary { cursor:pointer; color:var(--spark-revision-mark); }
+.annotate { margin-block:18px; display:flex; align-items:center; justify-content:center; border:1px solid var(--action-edge);
+  color:var(--action-ink); background:var(--action-paper); font:inherit; border-radius:6px; }
+mark { background:var(--spark-revision-wash); color:var(--spark-revision-mark); }
 </style>

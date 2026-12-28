@@ -1,11 +1,4 @@
 <template>
-  <ui-modal :show="!!protectedArc" @update:show="open => { if (!open) store.protectedArc = null; }">
-    <ui-card v-if="protectedArc" class="compare" role="dialog" aria-modal="true" :title="protectedArc.filePath">
-      <p>{{ t('storyConflict.protected', { line: protectedArc.issue.line }) }}</p>
-      <pre>{{ protectedArc.content }}</pre>
-      <ui-button @click="store.protectedArc = null">{{ t('manuscript.close') }}</ui-button>
-    </ui-card>
-  </ui-modal>
   <ui-modal :show="!!conflict" :mask-closable="false" :close-on-esc="false">
     <ui-card v-if="conflict" class="compare" role="dialog" aria-modal="true"
       :title="t('storyConflict.title') + ' · ' + conflict.filePath">
@@ -15,14 +8,14 @@
           <pre>{{ column === 'current' ? conflict.current?.content ?? t('storyConflict.missing') : conflict[column] }}</pre>
         </section>
       </div>
-      <p v-if="conflict.current?.edit_issue">{{ t('storyConflict.protected', { line: conflict.current.edit_issue.line }) }}</p>
+      <p v-if="conflict.current?.edit_issue">{{ t('storyConflict.protected', { line: conflict.current.edit_issue.line, reason: t('storyConflict.' + conflict.current.edit_issue.code) }) }}</p>
       <p v-if="failed" role="alert">{{ t('storyConflict.failed') }}</p>
       <template #footer>
         <ui-space>
           <ui-button @click="download">{{ t('storyConflict.copy') }}</ui-button>
           <ui-button :disabled="busy" @click="resolve('compare')">{{ t('storyConflict.compare') }}</ui-button>
           <ui-button :disabled="busy" @click="resolve('discard')">{{ t('storyConflict.discard') }}</ui-button>
-          <ui-button type="warning" :disabled="busy || !conflict.current || !!conflict.current.edit_issue" @click="resolve('apply')">{{ t('storyConflict.apply') }}</ui-button>
+          <ui-button type="warning" :disabled="busy || !conflict.current" @click="resolve('apply')">{{ t('storyConflict.apply') }}</ui-button>
         </ui-space>
       </template>
     </ui-card>
@@ -37,7 +30,6 @@ import { useSceneStore } from '@/components/stores/sceneStore';
 
 const { t } = useI18n();
 const store = useSceneStore();
-const protectedArc = computed(() => store.visibleProtectedArc());
 const columns = ['base', 'current', 'draft'] as const;
 const conflict = computed(() => store.conflict?.key === store._currentStoryIdentity()?.key ? store.conflict : null);
 const labels = computed(() => ({

@@ -2,7 +2,7 @@
   <div :class="wrapperClass" v-show="visible">
     <ui-card
       v-if="!compact"
-      title="快速模型选择" 
+      :title="$t('workbench.quick')"
       :segmented="{ content: true }" 
       :bordered="false"
       size="small"
@@ -14,7 +14,7 @@
       <ui-spin :show="loading">
         <ui-form label-placement="top" size="small">
           <!-- 快速选择预设用途 -->
-          <ui-form-item label="选择用途">
+          <ui-form-item :label="$t('components.agentFlowBlueprint.selectUsagePlaceholder')">
             <ui-select
               v-model:value="selectedUsageKey" 
               placeholder="选择工作用途" 
@@ -26,7 +26,7 @@
           <ui-divider style="margin: 12px 0;">或直接选择模型</ui-divider>
 
           <!-- 直接选择具体模型 -->
-          <ui-form-item label="选择平台">
+          <ui-form-item :label="$t('components.agentFlowBlueprint.selectPlatformPlaceholder')">
             <ui-select
               v-model:value="selectedPlatformId" 
               placeholder="选择 AI 平台" 
@@ -36,10 +36,10 @@
             />
           </ui-form-item>
 
-          <ui-form-item label="选择模型">
+          <ui-form-item :label="$t('components.agentFlowBlueprint.selectModelPlaceholder')">
             <ui-select
               v-model:value="selectedModelId" 
-              placeholder="选择模型" 
+              :placeholder="$t('components.agentFlowBlueprint.selectModelPlaceholder')"
               :options="modelOptions"
               filterable
               :disabled="!selectedPlatformId"
@@ -56,7 +56,7 @@
 
     <!-- 紧凑模式：用于各个视图的头部 / 工具栏 / 聊天输入栏，只保留一行选择 -->
     <div v-else class="compact-wrapper">
-      <ui-popover trigger="click" :placement="placement" :show-arrow="false" style="padding: 0;">
+      <ui-popover width="min(504px, calc(100vw - 24px))" content-class="chat-sheet" trigger="click" :placement="placement" :show-arrow="false">
         <template #trigger>
           <slot name="trigger" :current-model-name="currentModelName">
             <!-- 图标按钮模式：专用于聊天输入栏等紧凑场景 -->
@@ -82,21 +82,21 @@
               <template #icon>
                 <ui-icon :component="Zap" />
               </template>
-              {{ currentModelName || '选择模型' }}
+              {{ currentModelName || $t('components.agentFlowBlueprint.selectModelPlaceholder') }}
             </ui-button>
 
             <!-- 模型名 pill：专用于聊天输入框气泡内，显示当前模型名，点击弹出同一张卡片 -->
             <button v-else type="button" class="model-name-pill" :title="computedTooltipText">
               <span class="model-name-pill-dot"></span>
-              <span class="model-name-pill-text">{{ currentModelName || '选择模型' }}</span>
+              <span class="model-name-pill-text">{{ currentModelName || $t('components.agentFlowBlueprint.selectModelPlaceholder') }}</span>
             </button>
           </slot>
         </template>
 
         <div class="compact-popover-content">
           <div class="compact-popover-head">
-            <div class="compact-popover-title">快速模型选择</div>
-            <span class="compact-popover-current">{{ currentModelName || '未指定模型' }}</span>
+            <div class="compact-popover-title">{{ $t('workbench.quick') }}</div>
+            <span class="compact-popover-current">{{ currentModelName || $t('workbench.inherit') }}</span>
           </div>
 
           <ui-tabs
@@ -107,27 +107,27 @@
             size="small"
             class="spark-segment-tabs"
           >
-            <ui-tab-pane name="usage" tab="按用途">
+            <ui-tab-pane name="usage" :tab="$t('components.agentFlowBlueprint.bindUsageTab')">
               <div class="compact-pane compact-pane--single">
                 <div class="compact-field">
-                  <span class="compact-field-label">用途</span>
+                  <span class="compact-field-label">{{ $t('components.agentFlowBlueprint.selectUsage') }}</span>
                   <ui-select
                     v-model:value="selectedUsageKey"
                     :options="usageOptions"
-                    placeholder="选择用途"
+                    :placeholder="$t('components.agentFlowBlueprint.selectUsagePlaceholder')"
                     @update:value="handleUsageChange"
                   />
                 </div>
               </div>
             </ui-tab-pane>
 
-            <ui-tab-pane name="direct" tab="直接指定">
+            <ui-tab-pane name="direct" :tab="$t('components.agentFlowBlueprint.bindDirectTab')">
               <div class="compact-pane compact-pane--double">
                 <div class="compact-field">
                   <ui-select
                     v-model:value="selectedPlatformId"
                     :options="platformOptions"
-                    placeholder="选择平台"
+                    :placeholder="$t('components.agentFlowBlueprint.selectPlatformPlaceholder')"
                     filterable
                     @update:value="handlePlatformChange"
                   />
@@ -137,7 +137,7 @@
                     v-model:value="selectedModelId"
                     :options="modelOptions"
                     :disabled="!selectedPlatformId"
-                    placeholder="选择模型"
+                    :placeholder="$t('components.agentFlowBlueprint.selectModelPlaceholder')"
                     filterable
                     @update:value="handleModelChange"
                   />
@@ -568,14 +568,7 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 
-.compact-popover-content {
-  width: 420px;
-  background: var(--spark-panel-bg);
-  border: 1px solid var(--spark-border);
-  border-radius: var(--spark-radius);
-  box-shadow: var(--spark-shadow);
-  overflow: hidden;
-}
+.compact-popover-content { min-width: 0; width: 100%; }
 
 .compact-popover-head {
   display: flex;
@@ -736,7 +729,7 @@ onBeforeUnmount(() => {
 
 @media (max-width: 640px) {
   .compact-popover-content {
-    width: min(420px, calc(100vw - 24px));
+    width: 100%;
   }
 
   .compact-pane--double {

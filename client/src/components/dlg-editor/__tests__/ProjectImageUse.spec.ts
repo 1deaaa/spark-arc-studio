@@ -1,0 +1,121 @@
+import {DOMWrapper,flushPromises,mount} from '@vue/test-utils';
+import {expect,it,vi} from 'vitest';
+import {imageIssues,imageUses} from '@/services/imageUse';
+import type {SavedExcerpt} from '@/services/excerptDrafts';
+import {listExcerpts} from '@/services/excerptDrafts';
+import {fetchPresentationManifest} from '@/services/presentationService';
+import ProjectImageUse from '../ProjectImageUse.vue';
+
+async function inspect(view:ReturnType<typeof mount>) {
+  expect(document.querySelector('dialog')).toBeNull();
+  const proto=window.HTMLDialogElement.prototype;
+  const previous=[proto.showModal,proto.close];
+  proto.showModal=function(){this.open=true;};
+  proto.close=function(){this.open=false;};
+  try {
+    await view.get('button').trigger('click');
+    await flushPromises();
+    const dialog=document.body.querySelector('dialog')!;
+    await vi.waitFor(()=>expect(dialog.querySelector('.preview')).not.toBeNull());
+    dialog.close=proto.close;
+    return {dialog,body:new DOMWrapper(dialog)};
+  } finally {
+    [proto.showModal,proto.close]=previous;
+  }
+}
+
+vi.mock('vue-i18n',()=>({useI18n:()=>({t:(key:string)=>key})}));
+vi.mock('@/services/excerptDrafts',()=>({listExcerpts:vi.fn()}));
+vi.mock('@/services/presentationService',()=>({fetchPresentationManifest:vi.fn()}));
+vi.mock('@/services/apiClient',()=>({fetchWithAuth:vi.fn()}));
+const payload={manifest:{assets:{
+  old:{type:'background',id:'sea',url:'/sea.png'},
+  glass:{type:'scene_illustration',id:'glass',url:'/glass.png'},
+  actor:{type:'character_sprite',id:'actor',characterId:'青',url:'/sprite.png'},
+}}};
+const scene={version:4,speaker:'青',text:'月亮。\n\n窗外。\n纸上。\n渡口。\n船来了。',
+  fork:true,branches:[{label:'走',outcome:'远行。'},{label:'留',outcome:'等雨。\n雨停了。',consequence:{cost:'',event:'',reward:'',text:'月光下的路。'}}],
+  shots:[{line:0,caption:'月亮。',bg:'old'},{line:3,caption:'纸上。',illustration:'glass'},
+    {line:4,caption:'渡口。',illustration:'clear',sprite:'clear'}]};
+const item={...scene,id:'scene',hit:{display_path:'夜渡',line:3},locked_frames:[2],
+  reference:{...scene,version:1,shots:[{line:0,caption:'月亮。',bg:'sea'}]}} as unknown as SavedExcerpt;
+const query={track:'bg' as const,id:'sea'};
+
+it('按清单键和素材编号找到当前版与留版，区分保护、遮盖、继承、默认立绘与分支',()=>{
+  const uses=imageUses([item],payload,query);
+  expect(uses.map(row=>[row.start,row.end,row.locked,row.kind,row.reference])).toEqual([
+    [0,0,false,'visible',false],[1,1,true,'visible',false],[2,2,false,'covered',false],
+    [3,4,false,'visible',false],[0,4,false,'visible',true],
+  ]);
+  expect(uses[1].inherited).toBe(true);
+  expect(uses[3].branches).toEqual(['走','留']);
+  const sprites=imageUses([item],payload,{id:'actor',track:'sprite'});
+  expect(sprites[0].kind).toBe('automatic');
+  expect(sprites.some(r=>!r.reference && r.start<=3 && r.end>=3)).toBe(false);
+});
+
+it('缺失插图不遮住背景，悬空镜头独立列出，有歧义的编号不能认成另一张图',()=>{
+  const bad={...item,shots:[...scene.shots,{line:null,caption:'旧句',bg:'old'}]};
+  const missing={manifest:{assets:{old:payload.manifest.assets.old}}};
+  const issues=imageIssues(imageUses([bad],missing));
+  expect(issues.map(row=>[row.id,row.kind,row.missing])).toEqual([['old','orphan',false],['glass','visible',true]]);
+  expect(imageUses([bad],missing,query).some(row=>row.kind==='covered')).toBe(false);
+  const clash={manifest:{assets:{...payload.manifest.assets,dup:payload.manifest.assets.old}}};
+  expect(imageUses([bad],clash,query).every(row=>row.reference && row.missing)).toBe(true);
+});
+
+it('点开才查项目，锁定区间与分支都能定位到实际台词',async()=>{
+  vi.mocked(listExcerpts).mockResolvedValueOnce([item]);
+  vi.mocked(fetchPresentationManifest).mockResolvedValueOnce(payload);
+  const view=mount(ProjectImageUse,{props:{project:'样稿',query}});
+  expect(listExcerpts).not.toHaveBeenCalled();
+  const {dialog,body}=await inspect(view);
+  await body.findAll('.filters button')[1].trigger('click');
+  expect(body.get('.preview').text()).toContain('窗外。');
+  await body.findAll('.filters button')[2].trigger('click');
+  await body.findAll('.branches button')[2].trigger('click');
+  expect(body.get('.preview').text()).toContain('等雨。');
+  await body.findAll('.steps button')[1].trigger('click');
+  expect(body.get('.preview').text()).toContain('雨停了。');
+  await body.findAll('.steps button')[1].trigger('click');
+  expect(body.get('.preview').text()).toContain('月光下的路。');
+  await view.setProps({project:'另一本'});
+  expect(dialog.open).toBe(false);
+  view.unmount();
+});
+
+it('文件实检只读取当前项目的唯一地址，失败关联所有区间，取消后不更新结果',async()=>{
+  const {fetchWithAuth}=await import('@/services/apiClient');
+  const {checkStageImages}=await import('@/services/checkStageImages');
+  const local='/api/presentation/sample/assets/sea.png';
+  const rows=imageUses([item],payload,query).map(row=>({...row,url:local}));
+  const files=[...rows,...['https://other.test/a','/api/presentation/other/assets/sea.png',
+    '/api/presentation/sample/assets/%2E%2E/private'].map(url=>({...rows[0],url}))];
+  const controller=new AbortController();
+  const progress=vi.fn();
+  vi.mocked(fetchWithAuth).mockResolvedValueOnce(new Response(null,{status:404}));
+  const result=await checkStageImages(files,'sample',controller.signal,progress);
+  expect(fetchWithAuth).toHaveBeenCalledTimes(1);
+  expect(result).toEqual({failed:new Set([local]),total:1,skipped:3});
+  expect(imageIssues(files,result.failed)).toEqual(rows);
+  vi.mocked(fetchWithAuth).mockImplementationOnce(async()=>{controller.abort();throw Error();});
+  progress.mockClear();
+  await expect(checkStageImages(files,'sample',controller.signal,progress)).rejects.toMatchObject({name:'AbortError'});
+  expect(progress.mock.calls).toEqual([[0,1]]);
+});
+
+it('检查失联镜头时按素材位置返回草稿，对照版仍只读',async()=>{
+  const detached={line:null,caption:'旧句',bg:'lost'};
+  const original={...item,shots:[...scene.shots,detached],reference:{...scene,shots:[detached]}};
+  vi.mocked(listExcerpts).mockResolvedValueOnce([original]);
+  vi.mocked(fetchPresentationManifest).mockResolvedValueOnce(payload);
+  const view=mount(ProjectImageUse,{props:{project:'样稿'}});
+  const {dialog,body}=await inspect(view);
+  await body.findAll('.filters button')[2].trigger('click');
+  expect(body.find('.locate').exists()).toBe(false);
+  await body.findAll('.filters button')[0].trigger('click');
+  await body.get('.locate').trigger('click');
+  expect(view.emitted('locate')).toEqual([[original,-1,scene.shots.length]]);
+  expect(original.shots.at(-1)?.line).toBeNull();
+  view.unmount();
+});

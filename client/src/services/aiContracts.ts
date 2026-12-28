@@ -18,11 +18,13 @@ export type StoryFileTreeNode = {
   sortKey?: string | number | Array<string | number | null> | null;
 };
 
-export type ArcIssue = { line: number; code: 'unknown' | 'invalid' | 'legacy' };
+export type ArcIssue = { line: number; excerpt?: string; code: 'unknown' | 'invalid' | 'legacy' };
 
 export type StoryFileContentResponse = {
   unit_id?: string | null;
   edit_issue?: ArcIssue | null;
+  edit_issues?: ArcIssue[];
+  editor_content?: string;
   revision?: string;
   content: string;
   format: StoryFormat;
@@ -31,6 +33,7 @@ export type StoryFileContentResponse = {
 
 export type StoryMutationResult = {
   savedContent?: string;
+  edit_issues?: ArcIssue[];
   revision?: string;
   success: boolean;
   message?: string;
@@ -310,10 +313,10 @@ export type OutlineScene = {
   characters: string[];
   mapped_beats: number[];
   beat_refs?: string[];
+  emotional_target?: string;
   guide?: string;
   key_dialogues?: string[];
   location?: string;
-  emotional_target?: string;
   time?: string;
   pre_state?: string;
   objective?: string;
@@ -339,6 +342,7 @@ export type OutlineChapter = {
 };
 
 export type OutlineData = {
+  sourceRevision?: string;
   title: string;
   summary?: string;
   mainTheme?: string;

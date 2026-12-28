@@ -46,7 +46,7 @@ def test_protected_file_readable_but_not_overwritten(tmp_path, monkeypatch, dire
         body = {"projectName": "demo", "filename": "序幕", "data": "# 序幕\n[旁白]\n新稿"}
         for extra in ({}, {"expectedRevision": opened["revision"]}):
             response = api.post("/api/save-story", json={**body, **extra})
-            assert response.status_code == 422 and response.json()["code"] == "arc_read_only"
+            assert response.status_code == 422 and response.json()["code"] == "arc_layout_required"
         stale = api.post("/api/save-story", json={**body, "expectedRevision": "old"})
         assert stale.status_code == 409 and stale.json()["current"]["edit_issue"] == opened["edit_issue"]
         assert api.post("/api/save-story", json={**body, "data": opened["content"]}).is_success
@@ -146,3 +146,24 @@ def test_nested_choice_roundtrip_and_partial_loss():
     assert inspect_arc(serialize_to_arc(result.scenes)).issue is None
     assert first_arc_issue(source.replace('<opt text="西">', '<opt text="西" plugin="x">')).line == 10
     assert first_arc_issue(source.replace('往哪里走？', 'a < b，c > d。')) is None
+
+
+def test_editor_round_trip_skips_multiple_extensions_without_losing_them(tmp_path, monkeypatch):
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    path = Path(ensure_project_stories_directory("7", "demo")) / "夜.arc"
+    source = "# 夜\n[旁白]\n雨落\n@plugin rain\n@meta extra:1\n[旁白]\n天亮"
+    path.write_text(source, encoding="utf8", newline="\n")
+    app = FastAPI()
+    app.include_router(files_router)
+    app.dependency_overrides[get_current_user] = app.dependency_overrides[get_optional_user] = lambda: {"user_id": "7"}
+    with TestClient(app) as api:
+        doc = api.get("/api/file-content/demo/夜").json()
+        assert [i["line"] for i in doc["edit_issues"]] == [4, 5]
+        assert "@" not in doc["editor_content"]
+        payload = dict(projectName="demo", filename="夜", data=doc["editor_content"].replace("雨落", "雨停"),
+                       expectedRevision=doc["revision"], preserveDialogueLayout=True)
+        saved = api.post("/api/save-story", json=payload)
+        assert saved.is_success
+        assert [row["excerpt"] for row in saved.json()["edit_issues"]] == ["@plugin rain", "@meta extra:1"]
+        assert path.read_text(encoding="utf8") == source.replace("雨落", "雨停")
+        assert api.post("/api/save-story", json=payload).status_code == 409

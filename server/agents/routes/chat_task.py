@@ -285,15 +285,17 @@ def get_task_by_parts(user_id: str, project_name: str, agent_id: str, context_ke
     return get_task(_make_task_key(user_id, project_name, agent_id, context_key))
 
 
-def cancel_task(task_key: str) -> bool:
+def cancel_task(task_key: str, *, expected_task_id: str | None = None) -> bool:
     """请求取消指定任务，并由调用方在必要时强制收口终态。"""
     with _registry_lock:
         entry = _active_chat_tasks.get(task_key)
-    if not entry:
+    if not entry or (expected_task_id is not None and entry.task_id != expected_task_id):
         return False
     with entry.log_lock:
         if entry.finished_event.is_set() or entry.terminalized or entry.status != 'running':
             return False
+        if entry.cancel_requested:
+            return True
         entry.stop_event.set()
         entry.cancel_requested = True
     entry.append_control_event({"event": "task_cancel_requested", "status": "cancelled"})
@@ -380,6 +382,21 @@ def list_recent_tasks(user_id: str, project_name: str) -> list[ChatTaskEntry]:
             entry for entry in _active_chat_tasks.values()
             if entry.user_id == user_id and entry.project_name == project_name
         ]
+
+
+def chat_activity(user_id: str, project_name: str) -> list[Dict[str, Any]]:
+    """活动清单仅含执行信号，不转发正文、思考、原始异常或会话上下文。"""
+    tasks = []
+    for entry in list_recent_tasks(user_id, project_name):
+        with entry.log_lock:
+            status = entry.terminal_status if entry.terminalized else entry.status
+            tasks.append({
+                "taskId": entry.task_id,
+                "agentId": entry.agent_id,
+                "startedAt": entry.started_at,
+                "status": "stopping" if status == "running" and entry.cancel_requested else status,
+            })
+    return sorted(tasks, key=lambda row: row["startedAt"], reverse=True)
 
 
 def build_task_status_payload(entry: ChatTaskEntry) -> Dict[str, Any]:

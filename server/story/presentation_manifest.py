@@ -643,6 +643,36 @@ def load_snapshot_manifest(snapshot_path: str) -> dict[str, Any]:
     return load_manifest_from_root(_snapshot_sidecar_dir(snapshot_path))
 
 
+def player_manifest(snapshot_path: str) -> dict[str, Any]:
+    """访客只需要播放器资源。生图参数、设计参考和作者在快照中的完整清单仍由原工程持有。"""
+    return web_manifest(load_snapshot_manifest(snapshot_path))
+
+
+def web_manifest(source: dict[str, Any]) -> dict[str, Any]:
+    """项目选图和已发布快照共享公开类型及目录限制。"""
+    manifest = empty_manifest()
+    fields = ("id", "type", "path", "mimeType", "title", "characterId", "position", "expression", "createdAt")
+    for key, asset in source["assets"].items():
+        if not isinstance(asset, dict):
+            continue
+        kind = asset.get("type")
+        if kind not in ("background", "character_sprite", "scene_illustration"):
+            continue
+        targets = asset.get("targets", ["web"])
+        if not isinstance(targets, list) or "web" not in targets:
+            continue
+        rel_path = str(asset.get("path", "")).replace("\\", "/")
+        if not rel_path.startswith(ASSET_KIND_CONFIG[kind]["dir"] + "/"):
+            continue
+        parts = rel_path.split("/")
+        if any(part in {"", ".", ".."} for part in parts) or os.path.splitext(rel_path)[1].lower() not in {
+                ".png", ".jpg", ".jpeg", ".webp"}:
+            continue
+        manifest["assets"][key] = {k: asset[k] for k in fields if k in asset and isinstance(asset[k], (str, int))}
+        manifest["assets"][key]["path"] = rel_path
+    return manifest
+
+
 def remove_presentation_snapshot(snapshot_path: Optional[str]) -> None:
     """删除快照 sidecar。"""
     if not snapshot_path:

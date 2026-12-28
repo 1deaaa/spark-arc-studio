@@ -94,6 +94,8 @@
                 <span>{{ currentBackgroundId ? t('nodeEditor.presentation.backgroundPreviewUnavailable') : t('nodeEditor.presentation.noBackground') }}</span>
               </div>
             </div>
+            <FrameCrop v-if="currentBackgroundPreviewUrl && !backgroundPreviewFailed" compact
+              :key="currentBackgroundPreviewUrl" :src="currentBackgroundPreviewUrl" :name="currentBackgroundId"/>
 
             <div class="action-button-row">
               <ui-button
@@ -224,6 +226,7 @@
 </template>
 
 <script setup lang="ts">
+import FrameCrop from './FrameCrop.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { indexPresentationAssets } from '@/utils/playerPresentation';

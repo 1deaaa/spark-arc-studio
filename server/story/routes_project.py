@@ -1,17 +1,19 @@
-from fastapi import APIRouter, Depends, UploadFile, File
+from fastapi import APIRouter, Depends, UploadFile, File, Form
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, Annotated
+from starlette.concurrency import run_in_threadpool
+import hashlib
 import io
 import errno
 import json
 import os
 import re
 import shutil
-import stat
 import tempfile
 import time
 import zipfile
+import zlib
 from pathlib import Path
 from datetime import datetime
 from urllib.parse import quote
@@ -28,13 +30,12 @@ from core.utils import (
     get_project_stories_path,
     get_user_projects_root,
     validate_project_name,
-    safe_join,
 )
 from core.models import UserInfoSession, ProjectVersion, Share
 from agents.chat_manager import ChatManager
 from agents.routes.chat_task import purge_project_tasks
 from agents.project_background_builds import cancel_project_background_builds
-from story.project_transfer import ProjectCopy, ProjectExport
+from story.project_transfer import MAX_UPLOAD, ProjectCopy, ProjectExport, destination, inspect_author
 
 project_router = APIRouter()
 
@@ -401,24 +402,14 @@ def _restore_project_style_snapshot(user_id: str, project_name: str, project_pat
 
 
 def _safe_extract_project_zip(zf: zipfile.ZipFile, target_dir: str) -> None:
-    """安全解压项目包，禁止 ZIP 内路径逃逸到目标目录外。"""
-    members = []
-    for member in zf.infolist():
-        safe_join(target_dir, member.filename.rstrip('/'))
-        if stat.S_ISLNK(member.external_attr >> 16):
-            raise ValueError("项目包不能包含符号链接")
-        # 图谱是派生索引，导出已排除；导入不得信任外部缓存，附件继续保留。
-        if '.graphrag' in member.filename.replace('\\', '/').split('/'):
-            continue
-        members.append(member)
-    zf.extractall(target_dir, members=members)
+    inspect_author(zf, Path(target_dir), extract=True)
 
 
 # ── 导出项目 ──
 
 @project_router.get("/api/project/{project_name}/export")
 async def export_project(project_name: str, user: dict = Depends(get_current_user)):
-    """将项目目录打包为 .spark 文件（ZIP + XOR 加密）"""
+    """导出作者工程，保留旧版 .spark 封装。"""
     user_id = str(user["user_id"])
     project_path = get_project_path(user_id, project_name)
 
@@ -451,17 +442,17 @@ async def export_project(project_name: str, user: dict = Depends(get_current_use
                     return JSONResponse(status_code=409, content={"success": False, "message": "文件已变化或不可读，请核对后重试"})
 
         try:
+            style_snapshot = _build_project_style_snapshot(user_id, project_name)
+            if style_snapshot:
+                transfer.metadata(zf, _STYLE_EXPORT_SNAPSHOT_PATH,
+                                  json.dumps(style_snapshot, ensure_ascii=False, indent=2).encode())
             transfer.finish(zf)
         except (LookupError, ValueError, OSError):
-            return JSONResponse(status_code=409, content={"success": False, "message": "无法核对稿件索引，请检查后重试"})
-        style_snapshot = _build_project_style_snapshot(user_id, project_name)
-        if style_snapshot:
-            zf.writestr(
-                _STYLE_EXPORT_SNAPSHOT_PATH,
-                json.dumps(style_snapshot, ensure_ascii=False, indent=2),
-            )
+            return JSONResponse(status_code=409, content={"success": False, "message": "无法打包，请核对稿件、路径和容量"})
 
     zip_bytes = buf.getvalue()
+    if len(zip_bytes) + _SPARK_XOR_KEY_LEN > MAX_UPLOAD:
+        return JSONResponse(status_code=413, content={"success": False, "message": "作品包超过容量限制"})
 
     # XOR 加密
     key = _make_timestamp_key()
@@ -487,54 +478,87 @@ async def export_project(project_name: str, user: dict = Depends(get_current_use
 
 # ── 导入项目 ──
 
-@project_router.post("/api/project/import")
-async def import_project(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
-    """从 .spark 文件导入项目（解密 → 解压 → 创建同名项目）"""
-    user_id = str(user["user_id"])
+def _archive(raw: bytes):
+    key = raw[:_SPARK_XOR_KEY_LEN]
+    return zipfile.ZipFile(io.BytesIO(_xor_transform(raw[len(key):], key)), "r")
 
-    # 上传名称在任何解压、目录创建与移动之前校验，保留既有命名规则。
+
+def _review_import(user_id: str, clean_name: str, raw: bytes):
+    proposed, path, _ = destination(user_id, clean_name)
+    with _archive(raw) as archive:
+        details = inspect_author(archive, Path(path))
+    return {**details, "name": proposed, "conflict": proposed != clean_name,
+            "digest": hashlib.sha256(raw).hexdigest()}
+
+
+def _extract_copy(raw: bytes, tmp_dir: str):
+    with _archive(raw) as archive:
+        _safe_extract_project_zip(archive, tmp_dir)
+    return ProjectCopy(Path(tmp_dir))
+
+
+_INVALID_ARCHIVE = (ValueError, LookupError, RecursionError, zipfile.BadZipFile, zlib.error,
+                    RuntimeError, EOFError, OSError, OverflowError)
+
+
+def _import_error():
+    return JSONResponse(status_code=400, content={"success": False, "code": "invalid_package",
+                                                  "message": "无法核对版本、内容或路径，请检查作品包"})
+
+
+@project_router.post("/api/project/import")
+async def import_project(file: UploadFile = File(...), user: dict = Depends(get_current_user),
+                         preview: Annotated[bool, Form()] = False,
+                         digest: Annotated[str | None, Form()] = None,
+                         expected_name: Annotated[str | None, Form()] = None):
+    """新客户端先预览，提交时再次核对文件与目标名。保留旧版直接新建的调用方式。"""
+    user_id = str(user["user_id"])
     upload_name = file.filename or "imported_project"
     base_name = upload_name.rsplit(".", 1)[0] if "." in upload_name else upload_name
     clean_name = re.sub(r"[_\-]\d{8}[_\-]?\d{0,6}$", "", base_name) or base_name
     try:
         clean_name = validate_project_name(normalize_project_name(clean_name) or "imported_project")
         get_project_path(user_id, clean_name)
-    except ValueError as exc:
-        return JSONResponse(status_code=400, content={"success": False, "message": str(exc)})
+    except ValueError:
+        return _import_error()
 
-    raw = await file.read()
-    if len(raw) < _SPARK_XOR_KEY_LEN + 1:
-        return JSONResponse(status_code=400, content={"success": False, "message": "无效的 .spark 文件"})
+    raw = await file.read(MAX_UPLOAD + 1)
+    if len(raw) > MAX_UPLOAD:
+        return JSONResponse(status_code=413, content={"success": False, "message": "作品包超过容量限制"})
+    if len(raw) <= _SPARK_XOR_KEY_LEN:
+        return _import_error()
+    if preview:
+        try:
+            return await run_in_threadpool(_review_import, user_id, clean_name, raw)
+        except _INVALID_ARCHIVE:
+            return _import_error()
 
-    # 提取头部密钥并解密
-    key = raw[:_SPARK_XOR_KEY_LEN]
-    encrypted_zip = raw[_SPARK_XOR_KEY_LEN:]
-    zip_bytes = _xor_transform(encrypted_zip, key)
+    def stale():
+        return JSONResponse(status_code=409, content={"success": False, "code": "changed",
+                                                     "message": "文件或目标名已变化，请重新预览"})
 
-    # 解压到临时目录
+    if (digest is not None or expected_name is not None) and (
+            not expected_name or digest != hashlib.sha256(raw).hexdigest()):
+        return stale()
+
     projects_root = get_user_projects_root(user_id)
     os.makedirs(projects_root, exist_ok=True)
     tmp_dir = tempfile.mkdtemp(prefix=".spark-import-", dir=projects_root)
     try:
-        buf = io.BytesIO(zip_bytes)
-        with zipfile.ZipFile(buf, "r") as zf:
-            _safe_extract_project_zip(zf, tmp_dir)
-        try:
-            project_copy = ProjectCopy(Path(tmp_dir))
-        except (ValueError, OSError, RecursionError):
-            raise ValueError("无法核对项目稿件索引与文件，请重新导出") from None
-    except Exception as exc:
+        project_copy = await run_in_threadpool(_extract_copy, raw, tmp_dir)
+    except _INVALID_ARCHIVE:
         shutil.rmtree(tmp_dir)
-        return JSONResponse(status_code=400, content={"success": False, "message": f"解压失败: {exc}"})
+        return _import_error()
+    except BaseException:
+        shutil.rmtree(tmp_dir)
+        raise
 
     try:
         suffix = 0
         while True:
-            final_name = clean_name if suffix == 0 else f"{clean_name}_{suffix}"
-            target_path = get_project_path(user_id, final_name)
-            if os.path.lexists(target_path):
-                suffix += 1
-                continue
+            final_name, target_path, suffix = destination(user_id, clean_name, suffix)
+            if expected_name is not None and expected_name != final_name:
+                return stale()
             try:
                 project_copy.prepare(user_id, final_name)
             except (LookupError, ValueError, RecursionError):

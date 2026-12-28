@@ -30,14 +30,20 @@
       <ui-select v-model:value="draft.moment.aspect" :disabled="saving"
         :options="storyAspects.map(value => ({ value, label: t(`storyTime.${value}`) }))" />
       <ui-input v-model:value="draft.moment.subject" :maxlength="80" :disabled="saving" :placeholder="t('storyTime.subject')" />
+      <details v-if="identities.length">
+        <summary>{{ t('identityStudy.reuse') }}</summary>
+        <ui-select filterable :value="draft.moment.subject || null" :options="identities" :disabled="saving"
+          @update:value="draft.moment.subject=$event" />
+      </details>
       <ui-input v-model:value="draft.moment.strand" :maxlength="80" :disabled="saving" :placeholder="t('storyTime.strand')" />
       <ui-input-number v-model:value="draft.moment.order" :disabled="saving" clearable :precision="0"
         :min="-1000000" :max="1000000" :placeholder="t('storyTime.order')" />
       <small>{{ t('storyTime.help') }}</small>
+      <StoryJourneyForm v-model="draft.moment.journey" :notes="notes" :note="draft" :disabled="saving" />
     </template>
     <ui-space justify="end">
       <ui-button :disabled="saving" @click="picking = true">{{ t('notes.rebind') }}</ui-button>
-      <ui-button type="primary" :loading="saving" :disabled="!draft.text.trim()" @click="save">{{ t('notes.save') }}</ui-button>
+      <ui-button type="primary" :loading="saving" :disabled="!draft.text.trim() || invalidJourney(draft.moment?.journey)" @click="save">{{ t('notes.save') }}</ui-button>
     </ui-space>
   </section>
   <section v-else-if="listing" :aria-busy="loading">
@@ -60,6 +66,8 @@ import { useI18n } from 'vue-i18n';
 import { UiButton, UiCheckbox, UiInput, UiInputNumber, UiSelect, UiSpace } from '@/components/controls';
 import { newRequestId } from '@/utils/requestId';
 import { readNotes, storyAspects, writeNote, type NovelHit, type NovelNote, type NoteKind } from '@/services/novelSearch';
+import StoryJourneyForm from './StoryJourneyForm.vue';
+import { copyNote, invalidJourney } from '@/utils/storyJourney';
 import { currentChapter } from '@/utils/novelContinuity';
 import { useFileStore } from '../stores/fileStore';
 
@@ -104,7 +112,7 @@ function back() {
 
 function edit(note: NovelNote) {
   bind = false;
-  draft.value = { ...note, moment: note.moment ? { ...note.moment } : note.moment };
+  draft.value = copyNote(note);
 }
 
 function setMoment(enabled: boolean) {
@@ -121,15 +129,25 @@ function select(hit: NovelHit) {
   bind = true;
   error.value = '';
 }
-defineExpose({ select });
+defineExpose({ select, edit });
 
-async function list() {
+const identities = computed(()=>[...new Set(notes.value.map(note=>note.moment?.subject).filter((s):s is string=>!!s))]
+  .map(value=>({value,label:value})));
+watch(() => !!draft.value?.moment, enabled => {
+  if (enabled && !listing.value) void loadNotes();
+});
+
+function list() {
+  listing.value = true;
+  notes.value = [];
+  return loadNotes();
+}
+
+async function loadNotes() {
   controller.abort();
   controller = new AbortController();
   const { signal } = controller;
-  listing.value = true;
   loading.value = true;
-  notes.value = [];
   error.value = '';
   try {
     const result = await readNotes(props.project, signal);
@@ -142,7 +160,8 @@ async function list() {
 }
 
 async function save() {
-  if (!draft.value || saving.value) return;
+  if (!draft.value || saving.value || invalidJourney(draft.value.moment?.journey)) return;
+  controller.abort();
   controller = new AbortController();
   const { signal } = controller;
   saving.value = true;
@@ -170,5 +189,6 @@ async function save() {
 article { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--spark-border); }
 article button:first-child { border: none; background: transparent; color: inherit; cursor: pointer; flex: 1; min-width: 0; }
 small { opacity: .75; }
-mark { background: #f6d979; color: #352605; }
+mark { background:var(--spark-revision-wash); color:var(--spark-revision-mark); }
+.edit { grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; }
 </style>

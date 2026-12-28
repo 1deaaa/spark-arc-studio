@@ -1,4 +1,12 @@
 <template>
+  <ui-popover v-if="warnings.length" placement="bottom-end" width="min(340px, 92vw)">
+    <template #trigger>
+      <button type="button" class="save-status" :title="warningText" :aria-label="warningText">
+        <CircleAlert :size="15" />{{ warnings.length }}
+      </button>
+    </template>
+    <div style="white-space: pre-line; max-height: 45dvh; overflow: auto">{{ warningText }}</div>
+  </ui-popover>
   <ui-popover v-if="progress" trigger="click" placement="bottom" :width="250">
     <template #trigger>
       <button type="button" class="save-status" :class="phase" :aria-label="label">
@@ -33,6 +41,10 @@ const progress = computed(() => {
   const key = scene._currentStoryIdentity()?.key;
   return key && key !== scene.conflict?.key && key === scene.saveProgress?.key ? scene.saveProgress : null;
 });
+const warnings = computed(() => scene.arcWarnings && scene.arcWarnings.key === scene._currentStoryIdentity()?.key
+  ? scene.arcWarnings.items : []);
+const warningText = computed(() => warnings.value.map(issue =>
+  t('storyConflict.protected', { line: issue.line, reason: t('storyConflict.' + issue.code) }) + (issue.excerpt ? '  ' + issue.excerpt : '')).join('\n'));
 const phase = computed(() => progress.value?.phase || 'unconfirmed');
 const memory = computed(() => phase.value === 'saved' ? progress.value?.memory : undefined);
 const label = computed(() => {

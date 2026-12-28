@@ -1,8 +1,8 @@
 extends CenterContainer
 
-const Story = preload("res://spark_story.gd")
-var story := Story.new()
-var lamp := false
+const Session = preload("res://spark_session.gd")
+var story: Session
+var game: Dictionary
 var panel := VBoxContainer.new()
 
 
@@ -10,23 +10,32 @@ func _ready() -> void:
 	add_child(panel)
 	panel.custom_minimum_size.x = 680
 	panel.add_theme_constant_override("separation", 16)
-	story.action.connect(_on_action)
 	_start()
 
 
 func _start() -> void:
-	lamp = false
-	if not story.open_package(FileAccess.get_file_as_string("res://story.json")):
+	game = {"slot": {"version": 0}, "lamp": false, "notice": ""}
+	story = Session.new(_commit)
+	if not story.start(FileAccess.get_file_as_string("res://story.json")):
 		_label("无法载入 story.json，请按示例说明编译剧情包。", 22)
 		return
 	_render()
 
 
-func _on_action(event: String, args: Array) -> void:
-	if event == "light" and args == ["main"]:
-		lamp = true
-	else:
-		push_warning("未绑定事件 " + event)
+## 正式项目在自己的保存事务中提交候选状态，成功后再更新画面。
+func _commit(expected: int, slot: Dictionary, commands: Array) -> bool:
+	if game.slot.version != expected:
+		return false
+	var updated := {"slot": slot, "lamp": game.lamp, "notice": game.notice}
+	for command in commands:
+		if command.name == "light" and command.args == ["main"]:
+			updated.lamp = true
+		elif command.name == "notice" and command.args.size() == 1:
+			updated.notice = command.args[0]
+		else:
+			push_warning("未绑定事件 " + command.name)
+	game = updated
+	return true
 
 
 func _label(value: String, size: int) -> void:
@@ -55,9 +64,31 @@ func _render() -> void:
 		panel.remove_child(child)
 		child.queue_free()
 	var line := story.current()
-	_label("雾港来信    /    " + ("灯塔已点亮" if lamp else "灯塔未亮"), 17)
-	if line.is_empty():
-		_label("潮声渐远", 32)
+	var status := PackedStringArray()
+	if game.lamp: status.append("灯已点亮")
+	if not game.notice.is_empty(): status.append(game.notice)
+	for counter in game.slot.story.counters:
+		status.append("%s × %d" % [counter.key, counter.value])
+	if not status.is_empty(): _label("   ·   ".join(status), 17)
+	if story.pending():
+		_label(story.pending_scene(), 24)
+		match story.pending_reason():
+			"played": _label("这个任务已经完成，奖励不会重复发放。", 20)
+			"blocked": _label("当前资源不足或尚未满足进入条件。", 20)
+			"missing":
+				var item := story.missing_counter()
+				_button("模拟提供  %s × %d" % [item.key, item.value], func():
+					story.supply(item.key, item.value)
+					_render()
+				)
+			"event":
+				_button("模拟事件  " + story.waiting_for(), func():
+					story.resume(story.waiting_for())
+					_render()
+				)
+		_button("重新开始", _start)
+	elif line.is_empty():
+		_label("故事结束", 32)
 		_button("重新开始", _start)
 	else:
 		_label(line.scene + "    ·    " + line.speaker, 21)

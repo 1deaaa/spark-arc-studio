@@ -5,13 +5,14 @@ from collections import Counter, defaultdict
 
 from core.text_patch import plan_patch
 from story.arc_compatibility import inspect_arc
-from story.arc_parser import parse_arc
+from story.arc_parser import format_speaker_marker, parse_arc
 from story.arc_replay import Walker
-from story.change_contract import ChangeImpact, DialogueChange, Edit, ReplayEdit
+from story.change_contract import ChangeImpact, DialogueChange, Edit, ReplayEdit, SpeakerEdits
 from story.conception import strip_conception_blocks
 
 
-def find_change_targets(user: str, project: str, path: str, search: str, start: int) -> dict:
+def find_change_targets(user: str, project: str, path: str, search: str, start: int, *,
+                        with_context: bool = False) -> dict:
     """给正文提案提供原文件码点位置，避免混用检索视图中已去掉构思和演出后的坐标。"""
     from core.text_revision import read_text_snapshot
     from story.file_naming import resolve_manuscript
@@ -23,7 +24,8 @@ def find_change_targets(user: str, project: str, path: str, search: str, start: 
     visible = strip_conception_blocks(source, preserve_lines=True, strict=True)
     hits = []
     offset = 0
-    for number, (raw, line) in enumerate(zip(source.split("\n"), visible.split("\n"), strict=True), 1):
+    lines = visible.split("\n")
+    for number, (raw, line) in enumerate(zip(source.split("\n"), lines, strict=True), 1):
         if raw == line:
             pos = line.find(search, max(0, start - offset))
             while pos >= 0:
@@ -31,6 +33,9 @@ def find_change_targets(user: str, project: str, path: str, search: str, start: 
                     return {"base": snapshot.revision, "hits": hits, "next": offset + pos}
                 hits.append({"line": number, "offset": offset + pos,
                              "before": line[max(0, pos - 32):pos], "after": line[pos + len(search):pos + len(search) + 32]})
+                if with_context:
+                    hits[-1]["previous"] = lines[number - 2][-64:] if number > 1 else ""
+                    hits[-1]["following"] = lines[number][:64] if number < len(lines) else ""
                 pos = line.find(search, pos + 1)
         offset += len(raw) + 1
     return {"base": snapshot.revision, "hits": hits, "next": None}
@@ -105,6 +110,36 @@ def preserve_dialogue_layout(source: str, edited: str) -> str:
     except (ValueError, RecursionError):
         pass
     return edited
+
+
+def speaker_edits(source: str, request: SpeakerEdits) -> list[Edit]:
+    """按场景内的对白顺序核对选择，再用全稿同文序号定位，避免误改旁人或分支中的同句。"""
+    parsed = inspect_arc(source)
+    if parsed.issue:
+        raise ValueError("请先核对剧本结构")
+    selected = {(row.scene_index, row.ordinal): row for row in request.lines}
+    if len(selected) != len(request.lines):
+        raise ValueError("请勿重复选择同一句")
+    texts = {row.search for row in request.lines}
+    positions = _dialogue_offsets(source, texts)
+    counts = Counter()
+    edits = []
+    for index, scene in enumerate(parsed.scenes):
+        for ordinal, (node, choices) in enumerate(_dialogues(scene["dia"])):
+            text = node.get("txt")
+            occurrence = counts[text]
+            counts[text] += 1
+            row = selected.get((index, ordinal))
+            if not row:
+                continue
+            speaker = format_speaker_marker(node.get("chr"), node.get("speaker") or "")[1:-1]
+            if (scene["scene"] != row.scene or speaker != request.speaker or list(choices) != row.choices
+                    or text != row.search or occurrence >= len(positions[text])):
+                raise ValueError("场景、说话人、选项或对白与当前原稿不一致")
+            edits.append(Edit(search=text, replacement=row.replacement, offset=positions[text][occurrence]))
+    if len(edits) != len(selected) or any(len(positions[text]) != counts[text] for text in texts):
+        raise ValueError("无法唯一定位所选对白")
+    return edits
 
 
 def replay_edit(source: str, request: ReplayEdit) -> Edit:

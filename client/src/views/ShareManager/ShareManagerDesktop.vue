@@ -9,12 +9,14 @@
       </div>
     </div>
     <div class="share-manager-body">
+      <ReadingLinks />
       <VersionManager hide-title />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import ReadingLinks from '@/components/dlg-editor/ReadingLinks.vue';
 import VersionManager from '@/components/dlg-editor/VersionManager.vue';
 import { useI18n } from 'vue-i18n';
 

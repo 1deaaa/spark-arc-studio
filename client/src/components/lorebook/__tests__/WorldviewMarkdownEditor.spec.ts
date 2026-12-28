@@ -51,3 +51,43 @@ describe('世界观可视化编辑器', () => {
     expect((wrapper.find('.section-prose-input textarea').element as HTMLTextAreaElement).value).toBe(markdown);
   });
 });
+
+it('资料卡的选项能写回，关联能回访，失效值与陌生字段保留', async () => {
+  const markdown = '## 送信\n- 道具 ↗：纸伞\n- 路线 〔主线 | 支线〕：旧选项\n- 其他〔扩展〕：未定义\n\n## 纸伞\n纸面沾着雨。';
+  const view = mountEditor(markdown);
+  expect(view.text()).toContain('旧选项');
+  await view.setProps({ modelValue:markdown.replace('## 纸伞','## 雨伞') });
+  expect(view.text()).toContain('2 处设定待核对');
+  await view.setProps({ modelValue:markdown });
+  await view.get('select[aria-label="路线"]').setValue('支线');
+  const text = view.emitted('update:modelValue')![0][0] as string;
+  expect(text).toContain('路线 〔主线 | 支线〕： 支线');
+  expect(text).toContain('其他〔扩展〕：未定义');
+  await view.setProps({ modelValue:text });
+  await view.get('button[aria-label="查看关联模块"]').trigger('click');
+  expect(view.text()).toContain('被 1 个模块引用');
+  await view.findAll('button').find(b=>b.text()==='送信')!.trigger('click');
+  await view.setProps({ modelValue:text.replace('## 纸伞','## 雨伞') });
+  expect(view.text()).toContain('引用目标缺失');
+  expect(view.text()).toContain('1 处设定待核对');
+  expect(view.text()).toContain('纸伞');
+  view.unmount();
+});
+
+it('设定改名只更新选中的关联，同名正文、旧称、缩进与换行保留', async () => {
+  const text = '## 纸伞\r\n纸伞被风吹走。\r\n## 夏天\r\n  * 证物 ↗: 纸伞  \r\n- 旧称 ↗：纸伞\r\n- 目击：纸伞';
+  const view = mountEditor(text);
+  const dialog = view.get('dialog[aria-label="更改设定名称"]').element as HTMLDialogElement;
+  dialog.showModal = () => { dialog.open=true; };
+  dialog.close = () => { dialog.open=false; };
+  await view.get('button[aria-label*="更名"]').trigger('click');
+  const input = view.get('dialog input');
+  await input.setValue('夏天');
+  expect(view.get('dialog button[type=submit]').attributes('disabled')).toBeDefined();
+  await input.setValue('红伞');
+  await view.findAll('dialog input[type=checkbox]')[1].setValue(false);
+  expect(view.emitted('update:modelValue')).toBeUndefined();
+  await view.get('dialog form').trigger('submit');
+  expect(view.emitted('update:modelValue')).toEqual([[text.replace('## 纸伞','## 红伞').replace('↗: 纸伞','↗: 红伞')]]);
+  view.unmount();
+});

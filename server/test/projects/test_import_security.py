@@ -162,3 +162,53 @@ def test_import_ignores_graph_cache_but_preserves_attachments(monkeypatch, tmp_p
     root = tmp_path / "uid_1" / "projects" / result["projectName"]
     assert not (root / ".graphrag").exists()
     assert (root / ".attachments" / "0123456789abcdef" / "full.txt").read_text(encoding="utf-8") == "附件正文"
+
+
+def test_author_preview_is_read_only_and_rechecks_name_and_bytes(monkeypatch, tmp_path):
+    from pathlib import Path
+    monkeypatch.setattr(utils, "USERDATA_ROOT", str(tmp_path))
+    monkeypatch.setattr(routes_project, "_build_project_style_snapshot", lambda *_: None)
+    monkeypatch.setattr("story.importer.import_project_stories_to_db", lambda *_args, **_kwargs: {})
+    root = Path(utils.ensure_project_directory("1", "原著"))
+    (root / "stories").mkdir(exist_ok=True)
+    (root / "stories/一.md").write_text("夜航", encoding="utf8")
+    (root / "一张图.webp").write_bytes(b"image")
+    (root / "备注.mytype").write_bytes(b"note")
+    raw = asyncio.run(routes_project.export_project("原著", {"user_id": "1"})).body
+    user = {"user_id": "2"}
+
+    def submit(**kwargs):
+        upload = UploadFile(filename="副本.spark", file=io.BytesIO(raw))
+        return asyncio.run(routes_project.import_project(upload, user, **kwargs))
+
+    info = submit(preview=True)
+    assert info["indexed"] and info["name"] == "副本" and not info["conflict"]
+    assert info["counts"]["chapters"] == info["counts"]["media"] == 1
+    assert info["unknown"] == [".mytype"]
+    assert not (tmp_path / "uid_2").exists()
+    assert submit(digest="0" * 64, expected_name="副本").status_code == 409
+    other = Path(utils.ensure_project_directory("2", "副本"))
+    assert submit(digest=info["digest"], expected_name="副本").status_code == 409
+    assert list(other.parent.iterdir()) == [other]
+    updated = submit(preview=True)
+    assert updated["conflict"] and updated["name"] == "副本_1"
+    assert submit(digest=updated["digest"], expected_name=updated["name"])["projectName"] == "副本_1"
+    assert (other.parent / "副本_1/一张图.webp").read_bytes() == b"image"
+
+
+def test_author_preview_rejects_ambiguous_or_incomplete_archives(monkeypatch, tmp_path):
+    from story import project_transfer
+    monkeypatch.setattr(utils, "USERDATA_ROOT", str(tmp_path))
+
+    def preview(files):
+        return asyncio.run(routes_project.import_project(_upload("副本.spark", files), {"user_id": "1"}, preview=True))
+
+    assert not preview({"故事.md": "旧版"})["indexed"]
+    assert preview({"A.txt": "甲", "a.txt": "乙"}).status_code == 400
+    assert preview({"场": "甲", "场/一": "乙"}).status_code == 400
+    for version in ("sparkarc.author.v1", "sparkarc.author.v2"):
+        index = {"format": version, "files": {"插图.png": "0" * 64}}
+        assert preview({project_transfer.PACKAGE: json.dumps(index), "插图.png": "替换"}).status_code == 400
+    monkeypatch.setattr(project_transfer, "MAX_EXPANDED", 3)
+    assert preview({"很大.md": "超过限制"}).status_code == 400
+    assert not list(tmp_path.iterdir())

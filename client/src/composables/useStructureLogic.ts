@@ -5,12 +5,13 @@ import {
     generateOutline,
     getOutline,
     saveOutline,
+    archiveOutlineCopy,
     fetchSynopsis,
     fetchWithAuth,
 } from '../services/api';
 import { getStyleProfile } from '../services/storyService';
 import { fetchBeatSheet } from '../services/aiService';
-import { parseOutlineMarkup, parseSynopsisMarkup } from '../utils/markupSerializer';
+import { parseSynopsisMarkup,serializeOutlineToMarkup } from '../utils/markupSerializer';
 import { useProjectStore } from '../components/stores/projectStore';
 import { useSceneStore } from '../components/stores/sceneStore';
 import bus from '../eventBus';
@@ -31,6 +32,7 @@ type StructureAdoptionPayload = {
 };
 
 type StructureCacheSnapshot = {
+    pendingProject?:string;
     context: string;
     guidance: string;
     // 兼容旧缓存/API：chapterCount 实际表示当前模式下的故事分组数（剧幕数/分卷数）。
@@ -108,6 +110,7 @@ export function useStructureLogic() {
     const defaultPresetCounts = () => PRESET_COUNTS[workspaceMode.value].short;
     const currentDefaults = defaultPresetCounts();
     const currentOutline = ref<OutlineData | null>(null);
+    const outlineEditing=ref(false);
     const outlineHistoryRef = ref<{ refresh?: () => void } | null>(null);
     let structureRequestEpoch = 0;
     let observedProjectName = projectStore.currentProject;
@@ -173,6 +176,7 @@ export function useStructureLogic() {
             chapterCount: chapterCount.value,
             sceneCount: sceneCount.value,
             lengthType: lengthType.value,
+            pendingProject:outlineSaveState.value!=='idle'?projectStore.currentProject:undefined,
             currentOutline: currentOutline.value ? JSON.parse(JSON.stringify(currentOutline.value)) as OutlineData : null,
         };
     }
@@ -186,6 +190,8 @@ export function useStructureLogic() {
         sceneCount.value = Number.isFinite(Number(snapshot.sceneCount)) ? Number(snapshot.sceneCount) : defaults.unit;
         lengthType.value = snapshot.lengthType || DEFAULT_LENGTH_TYPE;
         currentOutline.value = snapshot.currentOutline ? JSON.parse(JSON.stringify(snapshot.currentOutline)) as OutlineData : null;
+        if (snapshot.pendingProject===projectStore.currentProject && currentOutline.value)
+            outlineSaveState.value='conflict';
     }
 
     function saveStructureSnapshot() {
@@ -239,8 +245,17 @@ export function useStructureLogic() {
         if (!projectName || !isProjectCurrent(projectName, requestEpoch)) return;
 
         try {
+            const version=editVersion;
+            if (outlineSaveState.value==='waiting' || outlineSaveState.value==='failed') return;
             const outline = await getOutline(projectName);
+            if (editVersion!==version || outlineEditing.value) return;
             if (!isProjectCurrent(projectName, requestEpoch)) return;
+            if (outlineSaveState.value==='conflict') {
+                if (!outline || !currentOutline.value ||
+                    serializeOutlineToMarkup(outline)!==serializeOutlineToMarkup(currentOutline.value)) return;
+                outlineSaveState.value='idle';
+            }
+            cursor={base:outline?.sourceRevision};
             if (outline && !isCreativeCacheEqual(currentOutline.value, outline)) {
                 currentOutline.value = outline;
             }
@@ -254,9 +269,16 @@ export function useStructureLogic() {
     async function handleGenerateOutline(options: { skipOverwriteConfirm?: boolean } = {}) {
         synchronizeProjectEpoch();
         if (activeOutlineGeneration) return false;
+        if (outlineEditing.value) {
+            message.warning(i18n.global.t('components.outlineEditor.confirmEdit'));
+            return false;
+        }
 
         const projectName = projectStore.currentProject;
         if (!projectName) return false;
+        if (outlineSaveState.value!=='idle' && !await flushOutline()) return false;
+        if (activeOutlineGeneration || projectName!==projectStore.currentProject) return false;
+        const initialVersion=editVersion;
 
         const request: OutlineGenerationRequest = {
             projectName,
@@ -344,7 +366,15 @@ export function useStructureLogic() {
             );
 
             if (task.aborted || !isOutlineGenerationCurrent(request)) return false;
-            currentOutline.value = outline;
+            const saved=await getOutline(projectName);
+            if (!isOutlineGenerationCurrent(request)) return false;
+            if (outlineEditing.value || initialVersion!==editVersion || (saved && serializeOutlineToMarkup(saved)!==serializeOutlineToMarkup(outline))) {
+                message.warning(i18n.global.t('components.outlineEditor.editOngoing'));
+                outlineHistoryRef.value?.refresh?.();
+                return false;
+            }
+            cursor={base:saved?.sourceRevision};
+            currentOutline.value = saved??outline;
             if (!isOutlineGenerationCurrent(request)) return false;
             saveStructureSnapshot();
             if (!isOutlineGenerationCurrent(request)) return false;
@@ -370,61 +400,115 @@ export function useStructureLogic() {
         }
     }
 
+    const outlineSaveState=ref<'idle'|'waiting'|'failed'|'conflict'>('idle');
+    // 防抖期间允许继续编辑。排队的同一份稿依次使用上一笔写入的版本，不借用新项目的版本。
+    let cursor:{base?:string}={};
+    let editVersion=0;
+    let retryArchive=false;
     const outlineSaveScheduler = createAutoSaveScheduler<{
-        projectName: string;
-        outline: OutlineData;
-    }>(async payload => {
-        await saveOutline(payload.projectName, payload.outline, false);
-    }, {
-        delay: 800,
-        maxWait: 5000,
-        onError: error => message.error('自动保存失败: ' + getErrorMessage(error)),
-    });
+        projectName:string;
+        epoch:number;
+        version:number;
+        lineage:typeof cursor;
+        outline:OutlineData;
+        archive:boolean;
+    }>(async ({projectName,epoch,version,outline,archive,lineage})=>{
+        try {
+            if (lineage.base) outline.sourceRevision=lineage.base;
+            const result=await saveOutline(projectName,outline,archive);
+            if (result.revision) lineage.base=result.revision;
+            if (!isProjectCurrent(projectName,epoch) || lineage!==cursor) return;
+            if (version===editVersion) outlineSaveState.value='idle';
+            if (currentOutline.value && lineage.base) currentOutline.value.sourceRevision=lineage.base;
+            saveStructureSnapshot();
+            if (archive) {
+                message.success(i18n.global.t('components.outlineEditor.archived'));
+                outlineHistoryRef.value?.refresh?.();
+            }
+        } catch (error) {
+            if (isProjectCurrent(projectName,epoch)) {
+                if (version===editVersion) {
+                    retryArchive=archive;
+                    outlineSaveState.value=error instanceof Error && error.message==='outline_conflict'?'conflict':'failed';
+                    saveStructureSnapshot();
+                }
+                if (outlineSaveState.value!=='conflict')
+                    message.error(i18n.global.t('components.outlineEditor.failedWrite')+' '+getErrorMessage(error));
+            } else {
+                message.error(i18n.global.t('components.outlineEditor.previousError',{name:projectName}));
+            }
+            throw error;
+        }
+    },{delay:800,maxWait:5000});
+
+    function queueOutline(outline:OutlineData,archive=false) {
+        if (outlineSaveState.value==='conflict') {
+            editVersion++;
+            return;
+        }
+        outlineSaveState.value='waiting';
+        outlineSaveScheduler.schedule({
+            projectName:projectStore.currentProject,epoch:structureRequestEpoch,version:++editVersion,
+            outline:JSON.parse(JSON.stringify(outline)),archive,lineage:cursor,
+        });
+    }
 
     function handleOutlineUpdate(newOutline: OutlineData | null) {
         currentOutline.value = newOutline;
+        if (newOutline && projectStore.currentProject) queueOutline(newOutline);
         saveStructureSnapshot();
-        if (newOutline && projectStore.currentProject) {
-            outlineSaveScheduler.schedule({
-                projectName: projectStore.currentProject,
-                outline: JSON.parse(JSON.stringify(newOutline)),
-            });
-        }
+    }
+
+    async function flushOutline() {
+        const epoch=structureRequestEpoch;
+        const project=projectStore.currentProject;
+        if (!project || !currentOutline.value) return false;
+        if (outlineSaveState.value==='waiting') await outlineSaveScheduler.flush();
+        return isProjectCurrent(project,epoch) && outlineSaveState.value==='idle';
+    }
+
+    async function retryOutline() {
+        if (!currentOutline.value || !projectStore.currentProject || outlineSaveState.value!=='failed') return;
+        queueOutline(currentOutline.value,retryArchive);
+        await flushOutline();
+    }
+
+    const archivingCopy=ref(false);
+    async function keepLocalOutline() {
+        const project=projectStore.currentProject;
+        const epoch=structureRequestEpoch;
+        const version=editVersion;
+        if (!project || !currentOutline.value || archivingCopy.value || outlineSaveState.value!=='conflict') return;
+        archivingCopy.value=true;
+        try {
+            await archiveOutlineCopy(project,JSON.parse(JSON.stringify(currentOutline.value)));
+            if (!isProjectCurrent(project,epoch)) return;
+            outlineHistoryRef.value?.refresh?.();
+            message.success(i18n.global.t('components.outlineEditor.stashDone'));
+            const latest=await getOutline(project);
+            if (!latest || !isProjectCurrent(project,epoch) || editVersion!==version || outlineEditing.value) return;
+            handleOutlineRestore(latest);
+        } catch (e) {
+            if (isProjectCurrent(project,epoch)) message.error(getErrorMessage(e));
+        } finally {archivingCopy.value=false;}
     }
 
     async function handleSaveToHistory(outline: OutlineData | null) {
-        try {
-            if (!outline) {
-                message.warning('暂无可存档的大纲');
-                return;
-            }
-            await saveOutline(projectStore.currentProject, outline, true);
-            saveStructureSnapshot();
-            message.success('已存档到历史记录');
-            outlineHistoryRef.value?.refresh?.();
-        } catch (e: unknown) {
-            message.error('存档失败: ' + getErrorMessage(e));
+        if (!outline || !projectStore.currentProject) {
+            message.warning(i18n.global.t('components.outlineEditor.noDraft'));
+            return;
         }
-    }
-
-    function handleOutlineHistorySelect(item: { markup?: string; outline?: OutlineData | null }) {
-        // 优先使用 markup 字段（新格式），回退到 outline 字段（旧格式）
-        if (item?.markup) {
-            const parsed = parseOutlineMarkup(item.markup);
-            if (parsed.nodes.length > 0) {
-                currentOutline.value = parsed;
-                saveStructureSnapshot();
-            }
-        } else if (item?.outline) {
-            currentOutline.value = item.outline;
-            saveStructureSnapshot();
-        }
+        // 历史快照也写当前稿，必须与自动保存串行，点击后立即取走本次载荷。
+        queueOutline(outline,true);
+        await flushOutline();
     }
 
     function handleOutlineRestore(outline: OutlineData | null) {
+        cursor={base:outline?.sourceRevision};
+        outlineSaveState.value='idle';
         currentOutline.value = outline;
         saveStructureSnapshot();
-        message.success('大纲已恢复');
+        editVersion++;
     }
 
     async function handleOutlineRefresh() {
@@ -438,6 +522,10 @@ export function useStructureLogic() {
 
     // --- 自动读取梗概到上下文 ---
     watch(() => projectStore.currentProject, (newProject) => {
+        // 先把旧项目最后一稿移出防抖队列，再允许新项目排队。
+        void outlineSaveScheduler.flush();
+        cursor={};
+        outlineSaveState.value='idle';
         synchronizeProjectEpoch(newProject);
     }, { flush: 'sync' });
 
@@ -550,6 +638,7 @@ export function useStructureLogic() {
         guidance,
         isLoading,
         currentOutline,
+        outlineEditing,
         outlineHistoryRef,
         chapterCount,
         sceneCount,
@@ -558,8 +647,12 @@ export function useStructureLogic() {
         lengthOptions,
         handleGenerateOutline,
         handleOutlineUpdate,
+        flushOutline,
+        outlineSaveState,
+        retryOutline,
+        keepLocalOutline,archivingCopy,
         handleSaveToHistory,
-        handleOutlineHistorySelect,
+
         handleOutlineRestore,
         projectStore
     };

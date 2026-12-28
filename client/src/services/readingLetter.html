@@ -1,0 +1,553 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>SparkArc</title>
+<style>
+:root{color-scheme:light dark;--paper:#fbf9f5;--ink:#282a36;--accent:#4778aa;--mark:color-mix(in oklch,var(--accent) 40%,var(--ink));--rule:color-mix(in srgb,var(--mark) 25%,transparent);--wash:color-mix(in srgb,var(--accent) 11%,transparent);--muted:color-mix(in srgb,var(--ink) 74%,var(--paper))}
+@media(prefers-color-scheme:dark){:root{--paper:#181b23;--ink:#eceaf0}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0 auto;max-width:720px;background:radial-gradient(ellipse at 50% 0,var(--wash),transparent 33rem),var(--paper);color:var(--ink);padding:0 clamp(21px,5vw,50px) 72px;font:18px/1.92 "LXGW WenKai Screen","LXGW WenKai","Kaiti SC",KaiTi,"Songti SC",Georgia,serif;overflow-wrap:anywhere}
+header{position:relative;margin:0 -12px 22px;padding:26px 12px 23px;color:var(--mark);isolation:isolate}
+header svg{position:absolute;bottom:0;left:0;width:100%;height:100%;z-index:-1}
+small,footer{display:block;color:var(--muted);font-size:14px;line-height:1.7}
+header small{color:var(--mark);letter-spacing:.14em;font-size:13px}
+h1{font-size:clamp(24px,5vw,34px);line-height:1.45;margin:9px 18% 8px 0;font-weight:500;letter-spacing:.05em}
+h2{text-wrap:balance;font-size:1.12em;line-height:1.55;font-weight:500;margin:12px 0}
+aside{border-inline-start:2px solid var(--rule);padding-left:16px;color:var(--muted);margin-block:20px}
+select{width:100%;display:block;min-width:0;font-size:16px;background:var(--paper);color:inherit;padding:9px;border:1px solid var(--rule);margin:8px 0 16px}
+button,textarea{font:inherit;color:inherit;max-width:100%}
+button{cursor:pointer;color:var(--mark);text-align:left;padding:7px 16px;background:linear-gradient(115deg,var(--wash),transparent);border:1px solid var(--rule);border-radius:4px 12px 4px 8px;transition:background .2s,transform .2s;overflow-wrap:anywhere}
+button:hover{background-color:var(--wash)}
+button:active{transform:scale(.98)}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--mark);outline-offset:3px}
+button:disabled{cursor:default;opacity:.48}
+p,.passage{margin:0 0 12px;padding:2px 0;white-space:pre-wrap;width:100%;color:inherit}
+.passage{position:relative;border:none;background:none;display:block;border-radius:2px}
+.passage[aria-disabled=true]{cursor:default}
+.passage[aria-pressed=true]{background:linear-gradient(-5deg,transparent 12%,var(--wash) 22% 80%,transparent 96%);color:var(--mark)}
+.passage[aria-pressed=true]::before{content:'✦';position:absolute;left:-19px;top:2px;font-size:14px}
+#opening{margin:18px 0}
+section{border-top:1px solid var(--rule);margin-top:22px;padding:16px 0}
+textarea{width:100%;display:block;background:repeating-linear-gradient(transparent 0 calc(2em - 1px),var(--rule) calc(2em - 1px) 2em);line-height:2;resize:vertical;padding:0 4px;border:0;margin:4px 0 18px;border-radius:0;font-size:17px}
+textarea::placeholder{color:var(--muted)}
+#actions,.reply{display:flex;gap:10px;flex-wrap:wrap}
+#actions button{flex:1 1 12em}
+#trail small{display:block;margin:20px 0 14px;padding:4px 10px;color:var(--mark);border-inline-start:2px solid var(--mark);background:linear-gradient(102deg,var(--wash),transparent)}
+#trail p{animation:bloom .42s ease-out both}
+#actions i{margin-right:12px;font:italic 19px Georgia}
+#picked,#items,#sender{color:var(--mark)}
+#beforeNote{border-left:2px solid var(--rule);padding-left:12px;color:var(--muted);font-size:16px}
+footer,output{display:block;margin-top:16px;font-size:14px}
+#margins{margin:14px 0 22px;border-block:1px dashed var(--rule);padding:8px 0;font-size:16px}
+#margins summary{cursor:pointer;color:var(--mark);padding:4px 0}
+#tapNote{display:block;color:var(--mark);margin:8px 0}
+#tapNote[hidden]{display:none}
+.annotatable{cursor:pointer;border-radius:4px;transition:background-color .18s}
+.annotatable:focus-visible,.annotatable:hover{outline:1px dashed var(--rule);outline-offset:3px;background-color:var(--wash)}
+.annotatable.noted{box-shadow:-3px 0 var(--mark)}
+#annotations article{margin:12px 0 18px;padding:8px 12px;background:linear-gradient(115deg,var(--wash),transparent 88%);border-inline-start:2px solid var(--rule)}
+#annotations p{max-height:9em;overflow:auto}
+#annotations button{padding:3px 9px;font-size:14px}
+#annotations textarea{margin-bottom:8px}
+#annotations label{display:block;min-width:0}
+#annotations select{max-width:100%;text-overflow:ellipsis}
+#raw{font:13px/1.5 monospace;border:1px solid var(--rule)}
+@media(prefers-reduced-motion:no-preference){
+#result:not([hidden]),.passage[aria-pressed=true]{animation:bloom .55s ease-out both}
+#bird{animation:flight 5s ease-in-out infinite}
+@keyframes bloom{from{opacity:0;filter:blur(4px);transform:translateY(6px)}}
+@keyframes flight{50%{transform:translate(-4px,-5px) rotate(-.3deg)}}
+}
+#note{color:var(--mark);margin:25px 0 10px}
+#note .paper{--x:14%;position:relative;isolation:isolate;display:grid;place-items:center;margin:5px 0 8px;
+  min-height:123px;overflow:hidden;clip-path:polygon(0 3%,14% 0,64% 1.2%,100% 0,100% 79%,95% 99%,36% 100%,1% 98%);
+  background:radial-gradient(ellipse 26% 118% at var(--x) 46%,var(--paper) 7%,transparent 88%),linear-gradient(115deg,var(--rule),var(--wash) 35%,var(--rule))}
+.paper svg{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
+#hiddenWords{font-size:clamp(18px,4vw,23px);letter-spacing:.09em;line-height:1.65;white-space:pre-wrap;text-wrap:balance;
+  width:100%;padding:23px 11%;text-align:center;font-style:italic;opacity:0}
+.paper input{display:block;position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#note:has(#light:focus-visible) .paper{box-shadow:inset 0 0 0 2px var(--mark)}
+#hiddenWords:focus{outline:none}
+#hiddenWords:focus-visible{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.36em;text-decoration-color:var(--rule)}
+#note:not(.lit) #hiddenWords{filter:blur(4px)}
+#noteTools{display:flex;align-items:center;gap:14px;font-size:14px;justify-content:space-between}
+#readText{flex-shrink:0;padding:6px 12px}
+#note.lit #hiddenWords{opacity:1}
+#note.lit .paper{background:linear-gradient(115deg,var(--wash),transparent,var(--wash))}
+@media(prefers-reduced-motion:no-preference){
+#note.lit #hiddenWords{animation:develop .48s ease-out both}
+@keyframes develop{from{opacity:.36;filter:blur(2px)}}
+}
+#reading{font-size:16px;color:var(--mark);margin-bottom:14px}
+#envelope{border-block-end:1px dashed var(--rule);padding-bottom:10px;margin-bottom:14px}
+#envelope summary{color:var(--mark);cursor:pointer;font-size:.92em}
+#envelope label{display:flex;align-items:center;gap:8px;min-height:42px}
+#envelope input{accent-color:var(--mark);width:18px;height:18px;flex:none}
+#letterPreview{margin:14px 0;overflow-wrap:anywhere}
+#letterPreview dt{font-size:.86em;color:var(--mark);margin-top:12px}
+#letterPreview dd{white-space:pre-wrap;margin:2px 0 8px;padding-left:12px;border-left:2px solid var(--rule)}
+#envelope details{margin-block:12px}
+#packet{white-space:pre-wrap;max-height:34vh;overflow:auto;font:14px/1.7 ui-monospace,monospace;padding:10px;background:var(--wash)}
+#opening .revisited,#earlier .revisited,#ending .revisited{background:linear-gradient(103deg,var(--wash),transparent);
+  box-shadow:-3px 0 var(--mark);padding-inline-start:12px;outline-offset:5px}
+#reading summary{cursor:pointer;width:fit-content;margin-inline-start:auto;display:flex;align-items:center;gap:.6em;padding:.35em .7em}
+#reading summary::before{content:'Aa';font:italic 1.35em Georgia,serif}
+#reading summary::after{content:'⌄';transform:translateY(-2px)}
+#reading[open] summary::after{transform:rotate(180deg)}
+#paperTools{border-block:1px dashed var(--rule);padding:10px 8px;background:linear-gradient(100deg,var(--wash),transparent)}
+#paperTools>div{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+#paperTools label{display:inline-flex;align-items:center;gap:8px;min-height:42px;flex-wrap:wrap}
+#paperTools input{accent-color:var(--mark);max-width:100%;margin:0}
+#paperTools input[type=checkbox]{width:1.1em;height:1.1em}
+#paperTools button{font-size:1em;padding:5px 12px}
+#paperTools output{font:inherit;display:inline;margin:0;font-variant-numeric:tabular-nums}
+#paperTools small{margin-bottom:8px}
+#reading summary:focus-visible,#paperTools input:focus-visible,select:focus-visible{outline:2px solid var(--mark);outline-offset:4px}
+#opening button:focus-visible{outline-offset:2px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.26em}
+body{font-size:var(--reading-size,18px)}
+textarea,select,#margins,#beforeNote,#annotations button,#noteTools{font-size:max(1rem,.91em)}
+#hiddenWords{font-size:clamp(1em,4vw,1.24em)}
+#noteTools{flex-wrap:wrap}
+#ink:checked+span,#still:checked+span{font-weight:bold}
+:root.ink{--paper:#fff;--ink:#111;--mark:var(--ink);--muted:var(--ink);--rule:var(--ink);--wash:transparent}
+@media(prefers-color-scheme:dark){:root.ink{--paper:#101116;--ink:#fff}}
+.ink header svg,.ink .paper svg{display:none}
+.ink .passage[aria-pressed=true]{text-decoration:underline double}
+.ink .paper{border:2px solid var(--ink);clip-path:none!important}
+.ink #note:not(.lit) .paper{background:linear-gradient(90deg,transparent calc(var(--x) - 2px),var(--ink) var(--x),transparent calc(var(--x) + 2px))}
+.still *, .still *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+.still button:active{transform:none}
+@media(prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
+@media(forced-colors:active){.passage[aria-pressed=true]{text-decoration:underline double}}
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 600 140" preserveAspectRatio="none" aria-hidden="true" fill="currentColor">
+    <filter id="wet" x="-10%" y="-15%" width="120%" height="135%"><feTurbulence baseFrequency=".038 .12" numOctaves="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="13"/></filter>
+    <g filter="url(#wet)">
+      <circle cx="470" cy="76" r="42" opacity=".10"/>
+      <path opacity=".09" d="M0 132Q74 87 162 116T335 101L393 73 434 92 459 76 533 116 600 66V137H0Z"/>
+      <path opacity=".16" d="M52 136L226 126Q339 103 421 121L531 83 569 101 600 81V134Z"/>
+      <path opacity=".26" d="M257 134Q444 129 490 116L600 103 600 133Z"/>
+    </g>
+    <path d="M260 114Q373 114 425 68T522 40" fill="none" stroke="currentColor" stroke-width=".8" stroke-dasharray="2 6" opacity=".55"/>
+    <g id="bird" stroke="currentColor" stroke-linejoin="round"><path d="M488 36L560 15 525 55 515 41Z" fill-opacity=".08"/><path d="M515 41L560 15 510 38 508 54 518 45Z" fill-opacity=".55"/></g>
+  </svg>
+  <small id="imprint"></small><h1 id="title"></h1>
+</header>
+<main>
+<details id="reading">
+  <summary id="readingTools"></summary>
+  <div id="paperTools">
+    <div>
+      <label><span id="readingSize"></span><input id="size" type="range" min="16" max="30" step="2" value="18" aria-labelledby="readingSize"><output id="pixels" for="size">18 px</output></label>
+      <button id="readingReset" type="button"></button>
+    </div>
+    <div>
+      <label><input id="ink" type="checkbox"><span id="readingInk"></span></label>
+      <label><input id="still" type="checkbox"><span id="readingStill"></span></label>
+    </div>
+    <small id="readingKeys"></small>
+    <button id="readingSkip" type="button"></button>
+  </div>
+</details>
+<aside id="earlier" hidden></aside>
+<small id="sender"></small>
+<div id="opening"></div>
+<small id="mark"></small>
+<div hidden id="note">
+  <div class="paper">
+    <svg viewBox="0 0 500 134" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="currentColor">
+      <g stroke-width=".7" opacity=".33">
+        <path d="M-5 3 250 86 504 -2M0 134 183 64M500 135 320 63M466 135 468 111 500 103"/>
+        <path stroke-dasharray="2 5" d="M13 117 C76 42 147 125 198 89 S345 93 453 28"/>
+      </g>
+      <g stroke="none" filter="url(#wet)" fill="currentColor" opacity=".17">
+        <path d="M-10 102Q123 138 212 111T534 99V140H0Z"/><circle cx="432" cy="31" r="21"/>
+      </g>
+      <g transform="translate(47 33) rotate(-14)" stroke-width=".85">
+        <path d="M-18 10 Q6 -2 16 -18M-10 6Q-22 -3 -19 -8Q-7 -5 -10 6ZM-2 1Q-12 -9 -6 -15Q3 -6 -2 1ZM6 -7Q7 -19 19 -22Q20 -13 6 -7ZM-5 4Q5 14 14 6Q7 1 -5 4Z" fill="currentColor" fill-opacity=".16"/>
+      </g>
+      <g transform="translate(420 93)" opacity=".56" stroke-width=".8"><circle r="19"/><circle r="15" stroke-dasharray="1 3"/><path d="M-9 0H9M0 -10V10M-6 -6L6 6M-6 6L6 -6"/></g>
+    </svg>
+    <div id="hiddenWords" aria-hidden="true"></div>
+    <input id="light" type="range" min="0" max="100" value="14" aria-describedby="noteHint"/>
+  </div>
+  <div id="noteTools"><small id="noteHint" role="status"></small><button id="readText"></button></div>
+</div>
+<section id="prompt">
+  <h2 id="question"></h2>
+  <textarea id="before" aria-labelledby="question" maxlength="800" rows="2"></textarea>
+  <label hidden id="suspect"><select id="guess"></select></label>
+  <div id="trail"></div>
+  <div id="actions"></div>
+</section>
+<section id="result" tabindex="-1" hidden>
+  <small id="picked"></small><p id="beforeNote"></p>
+  <small id="tapNote" hidden></small>
+  <div id="ending"></div><p id="items"></p>
+  <label hidden id="certain"><select id="know"></select></label>
+  <h2 id="reflection"></h2>
+  <textarea id="after" aria-labelledby="reflection" maxlength="800" rows="2"></textarea>
+  <details id="margins">
+    <summary><span id="marginTitle"></span> <span id="marginCount"></span></summary>
+    <small id="marginHint"></small>
+    <div id="annotations"></div>
+    <button id="addMargin"></button>
+  </details>
+  <details id="envelope">
+    <summary id="receiptPreview"></summary>
+    <label><input id="sharePaper" type="checkbox" autocomplete="off"><span id="attachPaper"></span></label>
+    <small id="paperLimit"></small>
+    <dl id="letterPreview"></dl>
+    <small id="replyMeta"></small>
+    <details><summary id="exactReply"></summary><pre id="packet" tabindex="0"></pre></details>
+  </details>
+  <div class="reply"><button id="save"></button><button id="copy"></button></div>
+  <output id="status" role="status"></output>
+  <textarea hidden id="raw" readonly rows="4"></textarea>
+  <footer id="privacy"></footer>
+</section>
+</main>
+<script id="data" type="application/json"><!--SPARKARC_DATA--></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const {copy,format,version,words,locale,title,question,color,revisit}=JSON.parse(el('data').textContent);
+document.documentElement.lang=locale;
+if(/^#[0-9a-f]{6}$/i.test(color)) document.documentElement.style.setProperty('--accent',color);
+document.title=title;
+for(const key of ['readingTools','readingSize','readingInk','readingStill','readingKeys','readingSkip','readingReset']){
+  el(key).textContent=words[key]||'';
+}
+function setPaper(){
+  const root=document.documentElement;
+  const value=el('size').valueAsNumber;
+  root.style.setProperty('--reading-size',value+'px');
+  el('pixels').textContent=value+' px';
+  for(const key of ['ink','still'])root.classList.toggle(key,el(key).checked);
+  if(!el('result').hidden)update();
+}
+for(const key of ['size','ink','still'])el(key).oninput=setPaper;
+el('readingReset').onclick=()=>{
+  el('size').value='18';
+  el('ink').checked=el('still').checked=false;
+  setPaper();
+};
+el('readingSkip').onclick=()=>{
+  el('reading').open=false;
+  if(!el('prompt').hidden && el('before').disabled) el('actions').firstElementChild?.focus();
+  else (el('result').hidden?el('before'):el('after')).focus();
+};
+for(const id of ['title','question','mark','reflection','save','copy','privacy','marginHint','addMargin','receiptPreview','replyMeta','exactReply','attachPaper','paperLimit']){
+  el(id).textContent=id==='title'?title:id==='question'?question:words[id];
+}
+el('imprint').textContent='SparkArc   /   '+version.slice(0,8).toUpperCase();
+el('sender').textContent=copy.speaker;
+el('before').placeholder=words.predict;
+el('raw').setAttribute('aria-label',words.manual);
+const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+let line=null,branch=null;
+let inspection;
+if(copy.imprint){
+  inspection='skip';
+  const paper=el('note'), lamp=el('light'), text=el('hiddenWords'), read=el('readText');
+  paper.hidden=false;
+  el('noteHint').textContent=words.inspect;
+  text.textContent=copy.imprint;
+  read.textContent=words.readText;
+  lamp.setAttribute('aria-label',words.unfold);
+  function reveal(method){
+    if(inspection!=='skip')return;
+    inspection=method;
+    paper.classList.add('lit');
+    text.removeAttribute('aria-hidden');
+    text.style.removeProperty('mask-image');
+    text.style.removeProperty('opacity');
+    text.tabIndex=-1;
+    if(document.activeElement===read||document.activeElement===lamp)text.focus({preventScroll:true});
+    lamp.hidden=read.hidden=true;
+    el('noteHint').textContent=words.found;
+  }
+  read.onclick=()=>reveal('text');
+  lamp.oninput=()=>{
+    const x=lamp.valueAsNumber;
+    lamp.parentElement.style.setProperty('--x',x+'%');
+    text.style.maskImage='radial-gradient(ellipse 19% 105% at '+x+'% 50%,black 13%,transparent 98%)';
+    text.style.opacity='.82';
+    if(x>=48)reveal('light');
+  };
+  lamp.onkeydown=event=>{
+    if(event.key==='Enter'||event.key===' '){event.preventDefault();reveal('text')}
+  };
+}
+function add(parent,tag,text){
+  const node=document.createElement(tag);
+  node.textContent=text;
+  el(parent).append(node);
+  return node;
+}
+function moments(label,id,lines,min=0){
+  el(label).hidden=false;
+  el(label).prepend(words[label]);
+  el(id).add(new Option(words.unknown,''));
+  lines.forEach((line,i)=>{if(i>=min)el(id).add(new Option((i+1)+' · '+line.slice(0,55),i))});
+}
+if(copy.lead?.length){
+  el('earlier').hidden=false;
+  add('earlier','small',words.earlier);
+  copy.lead.forEach(text=>add('earlier','p',text));
+  moments('suspect','guess',[...copy.lead,...copy.lines.slice(0,copy.pause)]);
+}
+for(const [i,text] of copy.lines.slice(0,copy.pause).entries()){
+  const row=add('opening','button',text);
+  row.className='passage';
+  row.onkeydown=event=>{
+    if(el('prompt').hidden||el('before').disabled||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+    const lines=el('opening').children;
+    const to={ArrowUp:i-1,ArrowDown:i+1,Home:0,End:lines.length-1}[event.key];
+    if(typeof to!=='number')return;
+    event.preventDefault();
+    lines[Math.min(lines.length-1,Math.max(to,0))].focus();
+  };
+  row.setAttribute('aria-pressed','false');
+  row.onclick=()=>{
+    if(el('prompt').hidden||el('before').disabled) return;
+    line=line===i?null:i;
+    Array.from(el('opening').children).forEach((item,k)=>item.setAttribute('aria-pressed',String(line===k)));
+  };
+}
+const choices=copy.branches.length?copy.branches:[{label:copy.pause===copy.lines.length?words.finish:words.reveal}];
+function present(indices,depth){
+  const groups=new Map();
+  for(const i of indices){
+    const path=choices[i];
+    // 单幕允许同名选项通往不同结局，只有多幕路线共用选择前缀。
+    const key=path.turns?path.turns[depth].label:i;
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(i);
+  }
+  el('actions').replaceChildren();
+  for(const paths of groups.values()){
+    const current=choices[paths[0]];
+    const label=current.turns?current.turns[depth].label:current.label;
+    const btn=add('actions','button',label);
+    if(groups.size>1){
+      const letter=document.createElement('i');
+      letter.textContent=String.fromCharCode(64+el('actions').children.length);
+      btn.prepend(letter);
+    }
+    btn.onclick=()=>{
+      if(el('prompt').hidden||!btn.isConnected)return;
+      const path=choices[paths[0]];
+      const next=path.turns?.[depth+1];
+      if(!next)return finish(paths[0],path.turns?.[depth].at||0);
+      el('before').disabled=el('guess').disabled=true;
+      for(const row of el('opening').children) {
+        row.setAttribute('aria-disabled','true');
+        row.tabIndex=-1;
+      }
+      const marker=add('trail','small',words.chosen+' · '+label);
+      marker.tabIndex=-1;
+      for(const text of path.lines.slice(path.turns[depth].at,next.at))add('trail','p',text);
+      present(paths,depth+1);
+      marker.focus({preventScroll:true});
+      marker.scrollIntoView({block:'start'});
+    };
+  }
+}
+function finish(i,start=0){
+    const label=choices[i].label;
+    branch=copy.branches.length?i:null;
+    if(inspection==='skip')el('note').hidden=true;
+    const path=copy.branches[i];
+    for(const row of el('opening').children){
+      row.setAttribute('aria-disabled','true');
+      row.tabIndex=-1;
+    }
+    el('mark').hidden=el('prompt').hidden=true;
+    el('picked').textContent=path?words.chosen+' · '+label:words.first;
+    const note=el('before').value.trim();
+    el('beforeNote').textContent=note?question+'　'+note:'';
+    for(const text of path?path.lines:copy.lines.slice(copy.pause))add('ending','p',text);
+    el('items').textContent=(path?.changes||[]).map(x=>x.item+' '+(x.delta>0?'+':'')+x.delta).join('   ·   ');
+    if(copy.lead?.length)moments('certain','know',[...copy.lead,...copy.lines,...(path?.lines||[])],Number(el('guess').value));
+    el('result').hidden=false;
+    const destination=start?el('ending').children[start]:el('result');
+    destination.tabIndex=-1;
+    destination.focus({preventScroll:true});
+    destination.scrollIntoView({block:'start'});
+    if(!revisit) enableNotes();
+    update();
+}
+if(!revisit)present(choices.map((_,i)=>i),0);
+el('marginTitle').textContent=words.margins;
+const annotations=[];
+function margins(){
+  return annotations.map(({pick,remark,rewrite})=>({
+    at:Number(pick.value),comment:remark.value.trim(),suggestion:rewrite.value.trim(),
+  })).filter(m=>m.comment||m.suggestion);
+}
+let readable=[];
+let markedNotes=new Set();
+function enableNotes(){
+  el('tapNote').textContent=words.tapNote;
+  el('tapNote').hidden=false;
+  // 多幕走完后只标注最终稿，忽略已隐藏的途中选项和过渡文字。
+  readable=Array.from(document.querySelectorAll('#earlier p,#opening .passage,#ending p'));
+  readable.forEach((node,at)=>{
+    node.classList.add('annotatable');
+    node.tabIndex=0;
+    node.removeAttribute('aria-disabled');
+    node.setAttribute('aria-label',words.marginFocus+' · '+node.textContent);
+    if(node.tagName!=='BUTTON'){
+      node.setAttribute('role','button');
+      node.onkeydown=event=>{
+        if(event.key==='Enter'||event.key===' '){event.preventDefault();node.click()}
+      };
+    }
+    node.onclick=()=>{
+      const selection=window.getSelection();
+      if(selection && !selection.isCollapsed && node.contains(selection.anchorNode))return;
+      el('margins').open=true;
+      const found=annotations.find(item=>Number(item.pick.value)===at);
+      if(found)found.remark.focus();
+      else addNote(at);
+    };
+  });
+}
+el('addMargin').onclick=()=>addNote();
+function addNote(at){
+  if(annotations.length>=4){
+    el('status').textContent=words.marginFull;
+    el('status').scrollIntoView({block:'nearest'});
+    return;
+  }
+  const lines=[...(copy.lead||[]),...copy.lines,...(branch===null?[]:copy.branches[branch].lines)];
+  const article=add('annotations','article','');
+  function field(name,tag){
+    const label=document.createElement('label');
+    label.textContent=words[name];
+    const node=document.createElement(tag);
+    label.append(node);
+    article.append(label);
+    return node;
+  }
+  const pick=field('pickQuote','select');
+  lines.forEach((s,i)=>pick.add(new Option((i+1)+' · '+s.slice(0,48),i)));
+  pick.selectedIndex=at??((copy.lead?.length||0)+(line??0));
+  const quote=document.createElement('p');
+  article.append(quote);
+  pick.onchange=()=>{quote.textContent=lines[pick.selectedIndex];update()};
+  const remark=field('remark','textarea'),rewrite=field('rewrite','textarea');
+  for(const input of [remark,rewrite]){input.rows=1;input.maxLength=180;input.oninput=update}
+  const entry={pick,remark,rewrite};
+  annotations.push(entry);
+  const remove=document.createElement('button');
+  remove.textContent=words.removeMargin;
+  remove.onclick=()=>{
+    annotations.splice(annotations.indexOf(entry),1);
+    article.remove();
+    update();
+    el('addMargin').focus();
+  };
+  article.append(remove);
+  pick.onchange();
+  if(at===undefined)pick.focus();else remark.focus();
+};
+function update(){
+  const notes=margins();
+  const count=notes.length;
+  const active=new Set(notes.map(note=>note.at));
+  for(const i of markedNotes)if(!active.has(i))readable[i]?.classList.remove('noted');
+  for(const i of active)if(!markedNotes.has(i))readable[i]?.classList.add('noted');
+  markedNotes=active;
+  el('marginCount').textContent=count?' · '+count:'';
+  el('addMargin').hidden=annotations.length>=4;
+  el('raw').hidden=true;
+  const packet=el('envelope').open?receipt(2):'';
+  el('packet').textContent=packet;
+  el('letterPreview').replaceChildren();
+  if(packet) previewReply(JSON.parse(packet));
+  el('status').textContent=words.sendBack;
+  el('save').disabled=el('copy').disabled=!count&&branch===null&&line===null&&!el('before').value.trim()&&!el('after').value.trim()&&!el('guess').value&&!el('know').value;
+}
+el('after').oninput=el('know').onchange=update;
+el('envelope').ontoggle=el('sharePaper').onchange=update;
+el('sharePaper').checked=false;
+// 预览从实际回信派生。引文、路线名称只在本页按位置读回。
+function previewReply(data){
+  const route=data.branch===null?null:copy.branches[data.branch];
+  const lines=[...(copy.lead||[]),...copy.lines,...(route?.lines||[])];
+  function row(label,text){
+    if(!text)return;
+    add('letterPreview','dt',label);
+    add('letterPreview','dd',text);
+  }
+  row(title,data.question);
+  row(words.first,data.before);
+  row(words.chosen,route?.label);
+  row(words.after,data.after);
+  if(data.inspection)row(words.noteReading,data.inspection==='skip'?words.unseen:data.inspection==='text'?words.readText:words.unfold);
+  if(data.paper)row(words.readingTools,[data.paper.size+' px',(data.paper.ink?'✓ ':'– ')+words.readingInk,
+    (data.paper.still?'✓ ':'– ')+words.readingStill].join(' · '));
+  if(data.line!==null||data.suspicion!==undefined||data.confirmation!==undefined||data.margins){
+    add('letterPreview','dt',words.positionOnly);
+    if(data.line!==null)row(words.marked,copy.lines[data.line]);
+    row(words.suspect,lines[data.suspicion]);
+    row(words.certain,lines[data.confirmation]);
+    for(const note of data.margins||[]){
+      row(words.pickQuote,lines[note.at]);
+      row(words.margins,note.comment);
+      row(words.rewrite,note.suggestion);
+    }
+  }
+}
+function receipt(indent){
+  const paper=el('sharePaper').checked?{size:el('size').valueAsNumber,ink:el('ink').checked,still:el('still').checked}:undefined;
+  return JSON.stringify({id,format,version,question,pause:copy.pause,line,branch,inspection,paper,
+    margins:margins().length?margins():undefined,
+    suspicion:el('guess').value?Number(el('guess').value):undefined,
+    confirmation:el('know').value?Number(el('know').value):undefined,before:el('before').value.trim(),after:el('after').value.trim()},null,indent);
+}
+el('save').onclick=()=>{
+  const link=document.createElement('a');
+  link.download='SparkArc-'+id.slice(0,8)+'.reply.json';
+  link.href=URL.createObjectURL(new Blob([receipt()],{type:'application/json'}));
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+};
+el('copy').onclick=async()=>{
+  const data=receipt();
+  try{await navigator.clipboard.writeText(data);el('status').textContent=words.saved}
+  catch{el('raw').value=data;el('raw').hidden=false;el('raw').select();el('status').textContent=words.manual}
+};
+if(revisit){
+  if(revisit.paper){
+    el('size').value=String(revisit.paper.size);
+    el('ink').checked=revisit.paper.ink;
+    el('still').checked=revisit.paper.still;
+    setPaper();
+  }
+  if(revisit.exposed && copy.imprint)el('readText').click();
+  finish(revisit.branch??0);
+  for(const key of ['certain','reflection','after','margins','envelope','save','copy','privacy','status','readingSkip','readingKeys'])
+    el(key).hidden=true;
+  el('imprint').textContent=words.replayNote+' · '+version.slice(0,8).toUpperCase();
+  const paragraphs=document.querySelectorAll('#earlier p,#opening .passage,#ending p');
+  const here=paragraphs[revisit.focus];
+  if(here){
+    here.classList.add('revisited');
+    here.tabIndex=-1;
+    here.focus({preventScroll:true});
+    here.scrollIntoView({block:'center'});
+  }
+}
+</script>
+</body>
+</html>

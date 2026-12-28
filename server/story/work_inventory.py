@@ -28,6 +28,22 @@ class Inventory(BaseModel):
     next_offset: int | None
 
 
+class OutlineFile(BaseModel):
+    chapter_index: int
+    filename: str
+    units: int
+    exists: bool
+    revision: str | None
+
+
+class OutlinePlan(BaseModel):
+    base: str
+    format: Literal["novel", "arc"]
+    total: int
+    items: list[OutlineFile]
+    next_offset: int | None
+
+
 def _manuscripts(user_id: str, project: str, identities):
     from core.utils import get_project_stories_path
     from story.file_naming import list_story_files
@@ -51,26 +67,45 @@ def _manuscripts(user_id: str, project: str, identities):
 
 def inventory(user_id: str, project: str, *, offset: int, limit: int,
               unit_id: str | None = None) -> Inventory:
+    page, _ = inventory_window(user_id, project, offset=offset, limit=limit, unit_id=unit_id)
+    return page
+
+
+def inventory_window(user_id: str, project: str, *, offset: int, limit: int,
+                     unit_id: str | None = None, through: str | None = None) -> tuple[Inventory, Manuscript | None]:
+    """同一次排序确定分页和截止稿。继续盘点身份以拒绝有歧义的截止位置。"""
     from core.manuscript_identity import ManuscriptIdentities
     from core.project_settings import get_workspace_mode
 
     identities = ManuscriptIdentities(user_id, project)
     entries = []
+    end = None
     counts = {"novel": 0, "arc": 0}
     for relative, meta, identity, _ in _manuscripts(user_id, project, identities):
+        if end:
+            if identity == through:
+                raise ValueError("截止稿件身份不唯一")
+            continue
         if unit_id and unit_id != identity:
             continue
         index = counts["novel"] + counts["arc"]
         counts[meta["format"]] += 1
-        if offset <= index < offset + limit:
-            entries.append(Manuscript(unit_id=identity, path=relative,
-                                      title=meta["display_name"], format=meta["format"],
-                                      chapter_num=meta["chapter_num"], scene_num=meta["scene_num"]))
+        include = offset <= index < offset + limit
+        if include or (through and identity == through):
+            item = Manuscript(unit_id=identity, path=relative, title=meta["display_name"], format=meta["format"],
+                              chapter_num=meta["chapter_num"], scene_num=meta["scene_num"])
+            if include:
+                entries.append(item)
+            if through and identity == through:
+                end = item
+    if through and not end:
+        raise LookupError("截止稿件已不在当前项目")
     if unit_id and sum(counts.values()) > 1:
         raise ValueError("多个稿件匹配同一身份，请核对原稿")
-    return Inventory(project_instance=identities.instance, workspace_mode=get_workspace_mode(user_id, project),
+    page = Inventory(project_instance=identities.instance, workspace_mode=get_workspace_mode(user_id, project),
                      novel_count=counts["novel"], arc_count=counts["arc"], items=entries,
                      next_offset=offset + limit if offset + limit < sum(counts.values()) else None)
+    return page, end
 
 
 def manuscript_versions(user_id: str, project: str) -> dict[str, str | None]:
