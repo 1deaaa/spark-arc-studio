@@ -48,3 +48,32 @@ it('连播字幕只追踪选中的路线，能跳过共用开场去补后续时�
     expect(desk.emitted('save')).toBeUndefined();
   } finally {desk.unmount();}
 });
+
+it('保存只包含改动和明确核对过的句子，未核对的编辑可追溯',async()=>{
+  const item={id:'test',version:1,text:'风。\n雪。',speaker:'青',branches:[],fork:false,
+    cues:['风。','雨。'].map((source,line)=>({line,key:'cue'+line,takes:{
+      en:{source,speaker:'青',actor:'',translation:'',pronunciation:'',duration_ms:null},
+    }})),
+  } as unknown as SavedExcerpt;
+  const desk=mount(RecordingDesk,{props:{item,current:0,project:'sample',busy:false,visible:true,blocked:false},
+    global:{stubs:{LocalRecording:true,VoiceLookup:true}}});
+  try {
+    desk.vm.inspectLanguage('en');
+    await nextTick();
+    const button=(key:string)=>desk.findAll('button').find(b=>b.text()===key)!;
+    await desk.get('textarea').setValue('Wind');
+    await desk.setProps({current:1});
+    await button('recording.save').trigger('click');
+    expect(desk.emitted('save')![0][0]).toMatchObject({edits:[{key:'cue0',translation:'Wind'}]});
+    await desk.get('textarea').setValue('Snow');
+    await desk.setProps({current:0});
+    expect(button('recording.save').element.disabled).toBe(true);
+    await button('recording.pending').trigger('click');
+    expect(desk.emitted('seek')).toEqual([[1,null]]);
+    await desk.setProps({current:1});
+    await desk.get('input[type=checkbox]').setValue(true);
+    await desk.setProps({current:0});
+    await button('recording.save').trigger('click');
+    expect(desk.emitted('save')![1][0]).toMatchObject({edits:[{key:'cue0'},{key:'cue1',translation:'Snow'}]});
+  } finally {desk.unmount();}
+});

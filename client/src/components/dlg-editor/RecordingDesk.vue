@@ -29,7 +29,7 @@
       <template v-else-if="active?.key">
         <div class="rail">
           <button :disabled="!current" @click="seek(current-1)" :aria-label="t('excerpt.previousLine')"><ChevronLeft :size="16"/></button>
-          <button @click="seek(current)">{{ current+1 }} / {{ rows.length }} · {{ active.source }}</button>
+          <button @click="seek(current)">{{ current+1 }} / {{ rows.length }} · {{ active.speaker }} {{ active.source }}</button>
           <button :disabled="current>=rows.length-1" @click="seek(current+1)" :aria-label="t('excerpt.next')"><ChevronRight :size="16"/></button>
         </div>
         <button class="warning" v-if="warnings.length" @click="nextWarning">{{ t('recording.next',{n:warnings.length}) }}</button>
@@ -50,10 +50,15 @@
             @apply="applyVoices" />
           <LocalRecording :key="JSON.stringify([project,item.id,language])" :changes="changes" @fill="fillTimes" :rows="rows" :current="current" :track="track.key"
             :visible="visible && opened" :timing="fields.duration_ms" @timing="update({duration_ms:$event})" />
+          <label v-if="active.stale" class="review-line">
+            <input type="checkbox" v-model="reviewed" :value="active.key" />
+            {{ t('recording.confirm') }}
+          </label>
           <div class="actions">
-            <button :disabled="invalidTime || (!dirty && !active.stale)" @click="save">
-              {{ t(active.stale ? 'recording.confirm' : 'recording.save') }}
+            <button v-if="pending.length" class="warning" @click="seek(pending[0])">
+              {{ t('recording.pending',{n:pending.length}) }}
             </button>
+            <button :disabled="invalidTime || !dirty || !!pending.length" @click="save">{{ t('recording.save') }}</button>
             <button v-if="dirty" @click="reset">{{ t('excerpt.cancel') }}</button>
           </div>
         </fieldset>
@@ -173,7 +178,9 @@ const complete=computed(()=>rows.value.every(row=>row.key));
 const active=computed(()=>rows.value[current.value]);
 const orphans=computed(()=>props.item.cues?.filter(c=>c.line===null) ?? []);
 const canBind=computed(()=>!Object.keys(props.item.cues?.find(c=>c.key===active.value?.key)?.takes ?? {}).length);
-const warnings=computed(()=>rows.value.flatMap((r,i)=>r.stale?[i]:[]));
+const reviewed=ref(new Set<string>());
+const warnings=computed(()=>rows.value.flatMap((row,i)=>
+  row.stale && row.key && !reviewed.value.has(row.key) ? [i] : []));
 function nextWarning() {
   seek(warnings.value.find(n=>n>current.value) ?? warnings.value[0]);
 }
@@ -183,7 +190,9 @@ const file=ref<HTMLInputElement>();
 const incoming=shallowRef<ReturnType<typeof returnedSheet>>();
 const selected=ref<string[]>([]);
 const error=ref(false);
-const dirty=computed(()=>!!incoming.value || Object.keys(changes.value).length>0);
+// 批量填入演员、时长等资料并不代表作者核对过新的台词。
+const pending=computed(()=>warnings.value.filter(i=>changes.value[rows.value[i].key!]));
+const dirty=computed(()=>!!incoming.value || reviewed.value.size>0 || Object.keys(changes.value).length>0);
 const fields=computed(()=>{
   const row=active.value;
   return row?.key ? (changes.value[row.key] ?? takeFields(row.take)) : takeFields();
@@ -226,12 +235,13 @@ function describe(fields:TakeFields) {
   return [fields.translation || '—',fields.actor,fields.pronunciation,fields.duration_ms ? fields.duration_ms/1000+' s':''].filter(Boolean).join(' · ');
 }
 function reset() {
+  reviewed.value.clear();
   changes.value={};
   error.value=false;
   incoming.value=undefined;
   selected.value=[];
 }
-watch([()=>props.item.version,language],()=>{
+watch([()=>props.item.id,()=>props.item.version,language],()=>{
   if (track.value.key!==selectedPart.value) selectedPart.value='main';
   reset();
 });
@@ -240,10 +250,12 @@ function submit(edits:CueEdit[],rebind?:string) {
   emit('save',{action:'recording',language:language.value,edits,...(track.value.branch!==null && {track:track.value.key}),...(rebind?{rebind,target:active.value.line}:{})});
 }
 function save() {
-  const edits=Object.entries(changes.value).map(([key,row])=>({key,...row}));
-  if (active.value?.stale && active.value.key && !changes.value[active.value.key])
-    edits.push({key:active.value.key,...fields.value});
-  submit(edits);
+  if (pending.value.length || invalidTime.value || incoming.value) return;
+  const edits=rows.value.flatMap(({key,take})=>{
+    if (!key || (!changes.value[key] && !reviewed.value.has(key))) return [];
+    return [{key,...(changes.value[key] ?? takeFields(take))}];
+  });
+  if (edits.length) submit(edits);
 }
 function accept() {
   if (incoming.value) submit(incoming.value.candidates.filter(c=>selected.value.includes(c.incoming.key)).map(c=>c.incoming));
@@ -305,6 +317,8 @@ button:disabled { opacity:.5; cursor:default; }
 .pair { grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr)); }
 .actions { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
 .warning,[role=alert] { color:var(--spark-revision-cut); }
+.review-line { display:flex; align-items:center; gap:8px; padding:8px 0; cursor:pointer; }
+.review-line input { width:1em; margin:0; accent-color:var(--spark-revision-mark); }
 article { border-block-start:1px solid var(--spark-revision-rule); padding:8px 0; }
 p { margin:4px 0; white-space:pre-wrap; }
 </style>
