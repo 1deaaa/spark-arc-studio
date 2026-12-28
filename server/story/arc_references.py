@@ -102,16 +102,14 @@ def summarize_links(path, snapshot, offset: int, limit: int) -> LinkPreview:
                        next_offset=offset + limit if offset + limit < len(links) else None)
 
 
-def scene_references(user_id: str, project: str, *, scene: str, cursor: str, limit: int) -> ReferencePage:
+def scan_arc_references(user_id: str, project: str, cursor: str, limit: int, page, row_type, collect):
+    """每页只遍历一批稿件。收集器按原稿行号升序返回，无法可靠检查的稿件返回 None。"""
     from core.text_revision import read_text_snapshot
     from story.file_naming import build_display_story_path, resolve_manuscript
     from story.work_inventory import inventory
 
-    if not scene.strip() or scene != scene.strip() or len(scene.splitlines()) != 1:
-        raise ValueError("需要单行场景名")
     offset, start = map(int, cursor.split(":"))
     batch = inventory(user_id, project, offset=offset, limit=50)
-    page = ReferencePage()
     for index, item in enumerate(batch.items, offset):
         if item.format != "arc":
             continue
@@ -122,16 +120,30 @@ def scene_references(user_id: str, project: str, *, scene: str, cursor: str, lim
             page.skipped.append(item.path)
             continue
         page.scanned += 1
-        titles, matches = _declarations(snapshot.content, scene)
+        matches = collect(snapshot.content)
+        if matches is None:
+            page.skipped.append(item.path)
+            continue
         display = build_display_story_path(*posixpath.split(item.path))
-        for line, kind, origin in matches:
+        for line, fields in matches:
             if index == offset and line < start:
                 continue
             if len(page.items) == limit:
                 page.next_cursor = f"{index}:{line}"
                 return page
-            page.items.append(Reference(path=item.path, display_path=display, revision=snapshot.revision,
-                                        line=line, kind=kind, source_scene=origin, local_titles=titles))
+            page.items.append(row_type(path=item.path, display_path=display, revision=snapshot.revision,
+                                       line=line, **fields))
     if batch.next_offset is not None:
         page.next_cursor = f"{batch.next_offset}:0"
     return page
+
+
+def scene_references(user_id: str, project: str, *, scene: str, cursor: str, limit: int) -> ReferencePage:
+    if not scene.strip() or scene != scene.strip() or len(scene.splitlines()) != 1:
+        raise ValueError("需要单行场景名")
+
+    def collect(content):
+        titles, matches = _declarations(content, scene)
+        return ((line, dict(kind=kind, source_scene=origin, local_titles=titles)) for line, kind, origin in matches)
+
+    return scan_arc_references(user_id, project, cursor, limit, ReferencePage(), Reference, collect)

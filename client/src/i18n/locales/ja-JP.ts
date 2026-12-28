@@ -1363,6 +1363,11 @@ const jaJP = {
     noTake: "この言語の収録情報なし",
   },
   imageUse: {
+    scripts: "独立した台本での使用箇所",
+    explicit: "保存済み台本で直接指定した箇所のみ。自動立ち絵、引き継ぎ、公開版は含みません。",
+    skipped: "未確認の台本 · {count} 件",
+    scriptError: "台本または素材一覧を確認できません。",
+    excerpts: "抜粋と比較版",
     verify: "画像を読み込んで確認",
     optional: "参照中のプロジェクト画像をダウンロードします。外部リンクは除きます。",
     checking: "{total} 枚中 {completed} 枚を確認",

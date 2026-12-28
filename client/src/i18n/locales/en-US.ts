@@ -1363,6 +1363,11 @@ const enUS = {
     noTake: "No take for this language",
   },
   imageUse: {
+    scripts: "Check usage in scripts",
+    explicit: "Only explicit cues in saved scripts. Excludes automatic sprites, inherited images and releases.",
+    skipped: "Scripts not verified · {count}",
+    scriptError: "Could not verify scripts or the asset library.",
+    excerpts: "Excerpts and references",
     verify: "Check image files",
     optional: "Downloads referenced project images. External links are skipped.",
     checking: "Checked {completed} of {total}",

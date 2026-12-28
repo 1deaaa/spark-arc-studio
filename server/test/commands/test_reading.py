@@ -1059,6 +1059,51 @@ def test_link_preview_is_local_read_only_and_matches_mcp(api, capsys):
     assert before == {p.name: p.read_bytes() for p in root.iterdir() if p.is_file()}
 
 
+def test_explicit_image_references_across_entries(api, capsys):
+    from pathlib import Path
+    from core.auth import get_current_user
+    from core.utils import get_project_path
+    from mcp_server.spark_control.server import list_image_references
+    from story.presentation_manifest import upload_presentation_asset
+    from story.routes_files import files_router
+
+    api.app.include_router(files_router)
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    root = Path(get_project_path("7", "demo")) / "stories"
+    def add():
+        return upload_presentation_asset(user_id="7", project_name="demo", asset_type="background",
+                                         data=b"image", content_type="image/png", title="雨")["id"]
+
+    asset, other = add(), add()
+    content = (f"# 入口\n[旁白]\n雨\n@show bg:{asset}\n[旁白]\n晨\n@show bg:{other}\n"
+               f"# 塔\n[旁白]\n暗\n@show bg:{asset}\n<conception>\n秘密\n</conception>")
+    (root / "塔.arc").write_text(content, encoding="utf8")
+    (root / "坏.arc").write_bytes(b"\xff")
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def mcp(owner, cursor):
+        current_user_id.set(owner)
+        return json.loads(list_image_references("demo", asset, cursor=cursor, limit=1))
+
+    assert "error" in contextvars.Context().run(mcp, "8", "0:0")
+    cursor, rows, skipped = "0:0", [], set()
+    while cursor:
+        assert main(["work", "images", "--project", "demo", "--asset", asset, "--limit", "1",
+                     "--cursor", cursor, "--json"], transport=httpx.MockTransport(dispatch)) == 0
+        data = json.loads(capsys.readouterr().out)["data"]
+        desk = api.post("/api/story-images/demo", json={"asset": asset, "cursor": cursor, "limit": 1})
+        assert data == desk.json() == contextvars.Context().run(mcp, "7", cursor)
+        rows.extend((r["scene"], r["quote"], r["line"]) for r in data["items"])
+        skipped.update(data["skipped"])
+        cursor = data["next_cursor"]
+        assert len(rows) <= 2
+    assert rows == [("入口", "雨", 4), ("塔", "暗", 11)]
+    assert skipped == {"坏.arc"}
+
+
 def test_asset_identity_in_object_preview(api):
     from pathlib import Path
     from core.utils import get_project_path

@@ -1363,6 +1363,11 @@ const zhCN = {
     noTake: "此语言还没有录制资料",
   },
   imageUse: {
+    scripts: "查看独立剧本中的用图",
+    explicit: "仅列已保存剧本里直接指定这张图的台词，不含自动立绘、沿用画面和发布版。",
+    skipped: "有 {count} 份剧本未能核对",
+    scriptError: "剧本或素材清单暂时无法核对。",
+    excerpts: "选段与对照版",
     verify: "检查图片能否打开",
     optional: "会下载引用的项目图片，外链跳过。",
     checking: "已检查 {completed} / {total} 张",

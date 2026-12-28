@@ -1363,6 +1363,11 @@ const koKR = {
     noTake: "이 언어의 녹음 정보 없음",
   },
   imageUse: {
+    scripts: "별도 대본에서 사용된 곳 확인",
+    explicit: "저장된 대본에서 직접 지정한 대사만 표시합니다. 자동 인물 이미지, 이전 화면 유지, 배포본은 제외합니다.",
+    skipped: "확인하지 못한 대본 {count}개",
+    scriptError: "대본 또는 자료실을 확인할 수 없습니다.",
+    excerpts: "발췌와 비교본",
     verify: "이미지 열기 확인",
     optional: "참조한 프로젝트 이미지를 다운로드합니다. 외부 링크는 건너뜁니다.",
     checking: "{total}개 중 {completed}개 확인",

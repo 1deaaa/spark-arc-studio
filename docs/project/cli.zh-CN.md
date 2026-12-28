@@ -125,10 +125,13 @@ python -m commands work links --project 示例 --path 开端.arc --json
 
 ```text
 python -m commands work objects --project 示例 --path 开端.arc --json
+python -m commands work images --project 示例 --asset night --json
 python -m commands work objects --project 示例 --unit-id 稿件标识 --ref-id 对象标识 --json
 ```
 
 CLI 和 MCP 的 list_arc_objects 只读。items 给出当前名称、类型和行号。total 与 pending 始终统计整稿。blocked_line 非空时先检查该行。空结果不允许按同名猜测。跨页沿用 next_offset 并核对 revision。复制整份稿件后即使内部标识相同，稿件身份也不同。手动移动声明时一起移动标识，在同一稿件内复制片段时去掉副本的标识行，再从编辑器补齐。引用不改变 @next 的名称匹配规则。
+
+换图前可用 `work images` 或 MCP `list_image_references` 按素材清单键或唯一旧 ID 查已保存的 ARC。逐页传回 next_cursor，核对 skipped。结果含稿件版本、场景、显示指令行号和至多 120 字的台词开头。不推断沿用画面、角色自动立绘或发布版。工作台在「查看这张图用在哪里」内按需展开独立剧本。
 
 「稿内引用」可跳至第一处素材问题。work objects 和 list_arc_objects 同样核对显式的网页背景、立绘和插画。asset_issues 是当前筛选范围内的问题总数，first_asset_issue 为从零开始的首个问题偏移，可传给 --offset。items[].asset 给出原标识 reference、匹配到的标题 title 和状态 status。
 

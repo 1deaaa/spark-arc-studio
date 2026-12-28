@@ -1,5 +1,19 @@
 import { fetchWithAuth } from './apiClient';
 
+export type ImageReferencePage = {
+  items: { path:string; display_path:string; scene:string; quote:string; line:number; revision:string }[];
+  skipped: string[];
+  next_cursor: string | null;
+};
+
+export async function findImageReferences(project:string, asset:string, cursor:string, signal:AbortSignal):Promise<ImageReferencePage> {
+  const response = await fetchWithAuth('/api/story-images/' + encodeURIComponent(project), {
+    method:'POST', headers:{'Content-Type':'application/json'}, signal, body:JSON.stringify({ asset, cursor }),
+  });
+  if (!response.ok) throw new Error('image_reference_query_failed');
+  return response.json();
+}
+
 export type ObjectPage = {
   asset_issues: number;
   first_asset_issue: number | null;

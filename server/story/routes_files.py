@@ -23,6 +23,7 @@ from story.rename_service import RenameRequest, folder_revision, rename_story
 from story.rename_recovery import RecoveryConflict, pending_rename, recover_rename
 from story.arc_references import ReferenceInput, ReferencePage, scene_references
 from story.arc_objects import enable_objects, preview_objects
+from story.presentation_audit import ImageReferenceInput, ImageReferencePage, image_references
 from story.work_search import SearchInput, SearchPage, search_manuscripts
 from story.arc_replay import Recording, ReplayReport, replay_manuscript
 from story.arc_compatibility import editor_fields, editor_projection, editor_warnings, first_arc_issue, restore_directives
@@ -233,6 +234,16 @@ def recover_story_paths(project_name: str, receipt: str, user: dict = Depends(ge
         return JSONResponse(status_code=409, content={"error": "rename_conflict"})
     except OSError:
         return JSONResponse(status_code=503, content={"error": "rename_unavailable"})
+
+
+@files_router.post("/api/story-images/{project_name}", response_model=ImageReferencePage)
+def saved_image_references(project_name: str, data: ImageReferenceInput, user: dict = Depends(get_current_user)):
+    try:
+        return image_references(str(user["user_id"]), project_name, **data.model_dump())
+    except (LookupError, OSError):
+        return JSONResponse(status_code=404, content={"error": "稿件或素材不可用"})
+    except ValueError:
+        return JSONResponse(status_code=400, content={"error": "请核对项目和素材清单"})
 
 
 @files_router.post("/api/story-references/{project_name}", response_model=ReferencePage)

@@ -23,7 +23,7 @@ from fastmcp import FastMCP
 
 from commands.catalog import (
     OUTLINE_PLAN,
-    DISCOVER, INSPECT, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, PROPOSE, LINKS, OBJECTS, PASSAGE, REFERENCES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
+    DISCOVER, INSPECT, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, PROPOSE, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
 )
 from story.changes import ChangeConflict
 from story.manuscript import RecutPlan
@@ -169,6 +169,12 @@ def list_arc_objects(project_name: str, path: str | None = None, unit_id: str | 
 def preview_scene_links(project_name: str, path: str, offset: int = 0, limit: int = 50) -> str:
     """按单稿标题精确匹配预览场景引用，不写入身份或修复跳转。"""
     return _work_query(LINKS, project_name, path=path, offset=offset, limit=limit)
+
+
+@mcp.tool(name=IMAGES.mcp_name)
+def list_image_references(project_name: str, asset: str, cursor: str = "0:0", limit: int = 30) -> str:
+    """按素材清单 ID 查找已保存 ARC 的显式用图。检查 skipped 并按 next_cursor 继续，不含自动立绘。"""
+    return _work_query(IMAGES, project_name, asset=asset, cursor=cursor, limit=limit)
 
 
 @mcp.tool(name=REFERENCES.mcp_name)

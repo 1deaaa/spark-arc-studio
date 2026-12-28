@@ -356,6 +356,7 @@ class ArcObject(NamedTuple):
     line: int | None
     ref_id: str | None
     cue: str | None = None
+    dialogue: str | None = None
 
 
 def iter_arc_objects(scenes: list[dict]):
@@ -367,7 +368,8 @@ def iter_arc_objects(scenes: list[dict]):
                     cue = value[0] if isinstance(value, list) and value else value
                     yield ArcObject(kind, name, node.get(kind + "_lines", {}).get(name),
                                     node.get(kind + "_refs", {}).get(name),
-                                    cue if kind == "show" and isinstance(cue, str) else None)
+                                    cue if kind == "show" and isinstance(cue, str) else None,
+                                    node.get("txt") if kind == "show" else None)
             for option in node.get("opt", []):
                 yield ArcObject("option", option["optn"], option.get("source_line"), option.get("ref_id"))
                 yield from descendants(option["dia"])

@@ -7,6 +7,7 @@ from typing import Literal
 from story.adaptation import AdaptationInput, AdaptationReport
 from story.arc_references import LinkPreview, ReferenceInput, ReferencePage
 from story.arc_objects import ObjectPage
+from story.presentation_audit import ImageReferenceInput, ImageReferencePage
 from story.arc_recut import ArcCutPlan, CutReport
 from story.passage import PassageQuery, PassageLocation
 from story.work_search import SearchInput, SearchPage
@@ -467,6 +468,8 @@ OBJECTS = Command("work.objects", "定位剧本场景、选项、动作和演出
                   ObjectPage, mcp_name="list_arc_objects", example_args=("--path", "正文.arc"))
 LINKS = Command("work.links", "只读预览单稿场景引用的候选行、同名歧义和丢失跳转", LinkInput, True,
                 LinkPreview, mcp_name="preview_scene_links", example_args=("--path", "正文.arc"))
+IMAGES = Command("work.images", "按素材身份定位已保存剧本中显式指定的画面与台词", ImageReferenceInput, True,
+                 ImageReferencePage, mcp_name="list_image_references", example_args=("--asset", "night"))
 REFERENCES = Command("work.references", "查找项目内同名场景和跳转声明", ReferenceInput, True,
                      ReferencePage, mcp_name="list_scene_references", example_args=("--scene", "塔门"))
 SEARCH = Command("work.search", "分页检索小说与剧本可见正文，返回定位与版本", SearchInput, True, SearchPage, mcp_name="search_manuscripts",
@@ -561,5 +564,5 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION,
     INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_CHECK,
-    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
+    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

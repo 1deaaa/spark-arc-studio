@@ -9,6 +9,8 @@
         <button type="button" @click="room?.close()"><X :size="15"/>{{ t('walkIn.back') }}</button>
       </header>
       <div class="sheet">
+        <ScriptImageReferences v-if="query" :key="JSON.stringify([project,query.id])" :project="project" :asset="query.id"/>
+        <b v-if="query">{{ t('imageUse.excerpts') }}</b>
         <p v-if="pending" role="status">{{ t('excerpt.loading') }}</p>
         <p v-else-if="error" role="alert">{{ t('imageUse.failed') }}
           <button type="button" @click="refresh">{{ t('terms.sync') }}</button>
@@ -88,6 +90,7 @@ import {compileExcerpt,excerptForks,shotTracks} from '@/services/excerptScene';
 import type {SavedExcerpt} from '@/services/excerptDrafts';
 import type {PresentationPayload} from '@/services/presentationService';
 import {indexPresentationAssets,presentationAssetUrl} from '@/utils/playerPresentation';
+import ScriptImageReferences from './ScriptImageReferences.vue';
 import ExcerptStage from './ExcerptStage.vue';
 
 const props=defineProps<{project:string;query?:ImageQuery}>();

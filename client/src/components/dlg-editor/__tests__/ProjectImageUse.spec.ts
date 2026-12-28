@@ -1,10 +1,32 @@
 import {DOMWrapper,flushPromises,mount} from '@vue/test-utils';
-import {expect,it,vi} from 'vitest';
+import {beforeEach,expect,it,vi} from 'vitest';
 import {imageIssues,imageUses} from '@/services/imageUse';
 import type {SavedExcerpt} from '@/services/excerptDrafts';
 import {listExcerpts} from '@/services/excerptDrafts';
 import {fetchPresentationManifest} from '@/services/presentationService';
 import ProjectImageUse from '../ProjectImageUse.vue';
+import ScriptImageReferences from '../ScriptImageReferences.vue';
+import {fetchWithAuth} from '@/services/apiClient';
+
+beforeEach(()=>{ vi.mocked(fetchWithAuth).mockReset(); });
+
+it('展开才核对剧本，翻页保留已查台词和无法核对的稿件',async()=>{
+  const send=vi.mocked(fetchWithAuth);
+  send.mockResolvedValueOnce(Response.json({items:[{scene:'塔',quote:'谁在敲门？',line:3}],skipped:[],next_cursor:'1:2'}))
+    .mockResolvedValueOnce(Response.json({items:[],skipped:['缺页.arc'],next_cursor:null}));
+  const view=mount(ScriptImageReferences,{props:{project:'书',asset:'rain'}});
+  expect(send).not.toHaveBeenCalled();
+  const details=view.get('details');
+  details.element.open=true;
+  await details.trigger('toggle');
+  await flushPromises();
+  await view.get('button').trigger('click');
+  await flushPromises();
+  expect(view.text()).toContain('谁在敲门？');
+  expect(view.text()).toContain('缺页.arc');
+  expect(JSON.parse(String(send.mock.lastCall?.[1]?.body))).toEqual({asset:'rain',cursor:'1:2'});
+  view.unmount();
+});
 
 async function inspect(view:ReturnType<typeof mount>) {
   expect(document.querySelector('dialog')).toBeNull();
@@ -85,7 +107,6 @@ it('点开才查项目，锁定区间与分支都能定位到实际台词',async
 });
 
 it('文件实检只读取当前项目的唯一地址，失败关联所有区间，取消后不更新结果',async()=>{
-  const {fetchWithAuth}=await import('@/services/apiClient');
   const {checkStageImages}=await import('@/services/checkStageImages');
   const local='/api/presentation/sample/assets/sea.png';
   const rows=imageUses([item],payload,query).map(row=>({...row,url:local}));

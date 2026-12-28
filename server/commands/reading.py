@@ -11,6 +11,7 @@ from core.character_store import CHARACTER_STORE_FILENAME
 from core.utils import get_user_projects_root, get_project_path, validate_project_name
 from story.arc_references import preview_links, scene_references
 from story.arc_objects import preview_objects
+from story.presentation_audit import image_references
 from story.arc_recut import preview_arc_cut
 from story.arc_replay import replay_manuscript
 from story.workspace_check import check_workspace
@@ -22,7 +23,7 @@ from story.work_search import search_manuscripts
 from story.context_pack import read_context
 from .catalog import WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT
 from story.work_inventory import inspect_manuscript, inventory
-from .catalog import Command, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, SEARCH, REPLAY, SUMMARY, SAMPLE, DOCTOR, PROJECTS, CHAPTERS, SCENE, OUTLINE
+from .catalog import Command, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, SEARCH, REPLAY, SUMMARY, SAMPLE, DOCTOR, PROJECTS, CHAPTERS, SCENE, OUTLINE
 
 
 def list_projects(user_id: str) -> list[str]:
@@ -51,6 +52,7 @@ _HANDLERS = {
     OBJECTS: preview_objects,
     PASSAGE: locate_passage,
     REFERENCES: scene_references,
+    IMAGES: image_references,
     SEARCH: search_manuscripts,
     SUMMARY: inspect_manuscript,
     REPLAY: replay_manuscript,
