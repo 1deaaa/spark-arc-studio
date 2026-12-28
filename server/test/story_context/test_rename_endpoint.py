@@ -50,6 +50,20 @@ def test_exact_rename_and_retry(editor, old, new, ext):
     assert not path.exists()
 
 
+def test_revision_probe_tracks_external_edit_without_returning_content(editor):
+    root, client = editor
+    path = root / "试读.md"
+    path.write_text("第一稿", encoding="utf-8")
+    url = "/api/file-content/demo/试读.md"
+    old = client.get(url).json()["revision"]
+    probe = client.get(url, params={"revision_only": True})
+    assert probe.json() == {"revision": old}
+    assert "no-store" in probe.headers["cache-control"]
+    path.write_text("另一端的修订", encoding="utf-8")
+    new = client.get(url, params={"revision_only": True}).json()["revision"]
+    assert new != old and new == client.get(url).json()["revision"]
+
+
 def test_rename_conflict_and_recreated_project(editor):
     root, client = editor
     source = root / "甲.md"

@@ -121,9 +121,21 @@ export async function recoverStoryPaths(project: string, id: string): Promise<'c
   return data.result;
 }
 
-export async function fetchStoryFile(projectName: string, filePath: string): Promise<StoryFileContentResponse> {
+function storyFileUrl(projectName: string, filePath: string) {
   const encoded = String(filePath).split('/').map(encodeURIComponent).join('/');
-  const response = await fetchWithAuth(`/api/file-content/${encodeURIComponent(projectName)}/${encoded}`);
+  return `/api/file-content/${encodeURIComponent(projectName)}/${encoded}`;
+}
+
+export async function fetchStoryRevision(projectName: string, filePath: string): Promise<string> {
+  const response = await fetchWithAuth(storyFileUrl(projectName, filePath) + '?revision_only=true', { cache: 'no-store' });
+  if (!response.ok) throw new Error(String(response.status));
+  const { revision } = await response.json();
+  if (!revision || typeof revision !== 'string') throw new Error('缺少稿件版本');
+  return revision;
+}
+
+export async function fetchStoryFile(projectName: string, filePath: string): Promise<StoryFileContentResponse> {
+  const response = await fetchWithAuth(storyFileUrl(projectName, filePath), { cache: 'no-store' });
   if (!response.ok) throw new Error('无法加载剧本文件');
   return await response.json() as StoryFileContentResponse;
 }

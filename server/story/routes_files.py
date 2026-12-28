@@ -309,7 +309,8 @@ def diagnose_route(project_name: str, path: str, recording: Recording,
 
 
 @files_router.get('/api/file-content/{project_name}/{path:path}')
-async def get_file_content(project_name: str, path: str, user: Optional[dict] = Depends(get_optional_user)):
+async def get_file_content(project_name: str, path: str, user: Optional[dict] = Depends(get_optional_user),
+                           revision_only: bool = False):
     """获取故事文件内容，兼容 .arc 与 .md。"""
     try:
         if not user:
@@ -323,6 +324,8 @@ async def get_file_content(project_name: str, path: str, user: Optional[dict] = 
         resolved_path, file_format = _resolve_story_file_path(stories_path, path)
         if resolved_path:
             snapshot, unit_id = read_manuscript_snapshot(user_id, project_name, resolved_path)
+            if revision_only:
+                return JSONResponse({"revision": snapshot.revision}, headers={"Cache-Control": "private, no-store"})
             rel_dir = os.path.dirname(os.path.relpath(resolved_path, stories_path))
             return {
                 "content": snapshot.content,
@@ -459,7 +462,10 @@ async def save_story(data: StoryData, user: dict = Depends(get_current_user)):
     except RevisionConflict as exc:
         current = vars(exc.current).copy() if exc.current else None
         if current and file_ext == ".arc":
-            current.update(editor_fields(current["content"]))
+            # 正常原稿沿用旧版冲突响应，存在兼容性问题时才附加编辑视图和提示。
+            metadata = editor_fields(current["content"])
+            if metadata["edit_issue"] is not None:
+                current.update(metadata)
         return JSONResponse(status_code=409, content={
             "success": False, "code": "revision_conflict", "message": str(exc),
             "current": current,

@@ -4,7 +4,7 @@ import { getUserId } from '@/services/apiClient';
 import { defineStore } from 'pinia';
 import { reactive } from 'vue';
 import { i18n } from '@/i18n';
-import { absorbStoryMemory, fetchStoryFile, saveStory, getProjectWorkspaceMode } from '@/services/api';
+import { absorbStoryMemory, fetchStoryFile, fetchStoryRevision, saveStory, getProjectWorkspaceMode } from '@/services/api';
 import { useProjectStore } from './projectStore';
 import bus from '@/eventBus';
 import { parseArc, serializeToArc, type ActValue, type ArcDialogueNode, type ArcOptionNode, type ArcScene } from '@/services/arcParser';
@@ -40,9 +40,10 @@ type SceneParentNode = {
 };
 
 type SavedText = { editor_content?: string; edit_issues?: ArcIssue[]; edit_issue?: ArcIssue | null; content: string; revision: string };
-type StoryConflict = { key: string; filePath: string; base: string; draft: string; current: SavedText | null };
+type StoryConflict = { preview?: boolean; key: string; filePath: string; base: string; draft: string; current: SavedText | null };
 
 type SaveProgress = {
+  newer?: boolean;
   key: string;
   phase: 'local' | 'unsaved' | 'saving' | 'saved' | 'failed' | 'unconfirmed';
   cached: boolean;
@@ -550,11 +551,41 @@ export const useSceneStore = defineStore('scene', {
         this.selectionType = '';
       }
     },
-    async resolveConflict(action: 'discard' | 'compare' | 'apply') {
+    async checkStoryVersion(preview = false) {
+      const identity = this._currentStoryIdentity();
+      const progress = this.saveProgress;
+      if (!identity || progress?.key !== identity.key || progress.phase !== 'saved' || this.conflict) return;
+      const { key, projectName, filePath } = identity;
+      const base = storyBases.get(key);
+      if (!base) return;
+      const data = preview ? await fetchStoryFile(projectName, filePath) : null;
+      const revision = data ? data.revision : await fetchStoryRevision(projectName, filePath);
+      // 在检查途中切稿、开始编辑或完成一次保存，旧响应都不能接管当前工作台。
+      if (this._currentStoryIdentity()?.key !== key || this.saveProgress !== progress ||
+          storyBases.get(key) !== base || this.conflict || !revision) return;
+      progress.newer = revision !== base.revision;
+      if (!data || !progress.newer || this.savedStoryRevision() !== base.revision ||
+          storySaveSchedulers.get(key)?.hasPending()) return;
+      this.conflict = { preview: true, key, filePath, base: base.content,
+        draft: lastPersistedStoryPayload.get(key)!, current: { ...data, revision } };
+    },
+    async resolveConflict(action: 'discard' | 'compare' | 'apply' | 'later') {
       const conflict = this.conflict;
       const identity = this._currentStoryIdentity();
       if (!conflict || !identity || conflict.key !== identity.key) return;
       const { key, filePath, current, draft } = conflict;
+      if (conflict.preview) {
+        if (action === 'later') {
+          this.conflict = null;
+          return;
+        }
+        if (action !== 'discard' || !current) return;
+        if (draft !== serializeStoryDataForSave(filePath, this.scriptData, this.novelConception)
+            || storySaveSchedulers.get(key)?.hasPending()) {
+          this.conflict = null;
+          return;
+        }
+      } else if (action === 'later') return;
       if (action === 'compare') {
         const latest = await fetchStoryFile(identity.projectName, filePath);
         if (this.conflict === conflict && latest.revision) {

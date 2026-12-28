@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 const mocks = vi.hoisted(() => ({
   absorbStoryMemory: vi.fn(),
   fetchStoryFile: vi.fn(),
+  fetchStoryRevision: vi.fn(),
   saveStory: vi.fn(),
 }));
 
@@ -13,6 +14,7 @@ vi.mock('@/services/api', async () => {
     ...actual,
     absorbStoryMemory: mocks.absorbStoryMemory,
     fetchStoryFile: mocks.fetchStoryFile,
+    fetchStoryRevision: mocks.fetchStoryRevision,
     saveStory: mocks.saveStory,
     getProjectWorkspaceMode: vi.fn(async () => 'script'),
   };
@@ -36,9 +38,56 @@ describe('sceneStore 并发契约', () => {
     setActivePinia(createPinia());
     localStorage.clear();
     mocks.fetchStoryFile.mockReset();
+    mocks.fetchStoryRevision.mockReset();
     mocks.saveStory.mockReset();
     mocks.absorbStoryMemory.mockReset();
     useProjectStore()._currentProject = 'demo';
+  });
+
+  it('外部版本只提示，稍后再看不改稿，明确载入才替换且不回写', async () => {
+    const store = useSceneStore();
+    mocks.fetchStoryFile.mockResolvedValueOnce({ content: '原文', revision: 'v1' })
+      .mockResolvedValue({ content: '外部修订', revision: 'v2' });
+    mocks.fetchStoryRevision.mockResolvedValueOnce('v2');
+    await store.loadStory('改稿.md');
+    await store.checkStoryVersion();
+    expect(store.saveProgress?.newer).toBe(true);
+    expect(store.conflict).toBeNull();
+    await store.checkStoryVersion(true);
+    expect(store.conflict?.preview).toBe(true);
+    await store.resolveConflict('apply');
+    await store.resolveConflict('later');
+    expect(store.scriptData).toBe('原文');
+    await store.checkStoryVersion(true);
+    await store.resolveConflict('discard');
+    expect(store.scriptData).toBe('外部修订');
+    expect(store.savedStoryRevision()).toBe('v2');
+    expect(mocks.saveStory).not.toHaveBeenCalled();
+  });
+
+  it('检查过程中输入或切换文件，较慢响应不能把编辑器切回旧稿', async () => {
+    const store = useSceneStore();
+    const job = deferred<{ content: string; revision: string }>();
+    mocks.fetchStoryFile.mockResolvedValueOnce({ content: '旧稿', revision: 'a' })
+      .mockReturnValueOnce(job.promise).mockResolvedValueOnce({ content: '第二章', revision: 'b' });
+    await store.loadStory('检查.md');
+    const checking = store.checkStoryVersion(true);
+    store.scriptData = '本地输入';
+    store.scheduleStorySave();
+    job.resolve({ content: '新稿', revision: 'other' });
+    await checking;
+    expect(store.conflict).toBeNull();
+    expect(store.scriptData).toBe('本地输入');
+    mocks.saveStory.mockResolvedValueOnce({ revision: 'a2' });
+    await store.flushStorySave();
+    const delayed = deferred<string>();
+    mocks.fetchStoryRevision.mockReturnValueOnce(delayed.promise);
+    const second = store.checkStoryVersion();
+    await store.loadStory('检查2.md');
+    delayed.resolve('a3');
+    await second;
+    expect(store.saveProgress?.newer).toBeFalsy();
+    expect(store.scriptData).toBe('第二章');
   });
 
   it('先完成正文保存再提交同一版本的记忆，入队结果不能覆盖下一版草稿', async () => {
