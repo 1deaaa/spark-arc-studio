@@ -189,7 +189,7 @@ import ZhOnlyTag from '@/components/player/shared/ZhOnlyTag.vue';
 import BookNavButton from '@/components/player/shared/BookNavButton.vue';
 import type { NavItem } from '@/components/player/shared/SceneNavPanel.vue';
 import { addVisitedIndex, filterItemsByVisited, normalizeVisitedIndexes } from '@/utils/playerProgress';
-import { indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
+import { isCssColorValue, indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
 import ReadingOptions from './ReadingOptions.vue';
 import { useReadingOptions } from '@/composables/useReadingOptions';
 import { SPARKARC_GITHUB_URL } from '@/config';
@@ -397,15 +397,6 @@ const resolveAsset = computed(() => indexPresentationAssets(getManifestAssets(pr
 
 function resolvePresentationAssetUrl(asset: PresentationAsset | undefined): string {
   return presentationAssetUrl(asset, presentationAssetBaseUrl.value);
-}
-
-function isCssColorValue(value: string): boolean {
-  const text = String(value || '').trim();
-  if (!text) return false;
-  if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function') {
-    return CSS.supports('color', text);
-  }
-  return /^(#|rgb\(|rgba\(|hsl\(|hsla\()/i.test(text);
 }
 
 function resetPresentationBackground() {

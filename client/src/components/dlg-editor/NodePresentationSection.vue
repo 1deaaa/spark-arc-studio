@@ -20,6 +20,9 @@
         </template>
 
         <div class="presentation-content-stack">
+          <DialogueImages v-if="currentDialogueNode && presentationManifest" :project="projectStore.currentProject"
+            :key="JSON.stringify([projectStore.currentProject,sceneStore.currentFilePath,currentDialogueNode.id])"
+            :node="currentDialogueNode" :assets="manifestAssets" :characters="characterNames"/>
           <!-- 生图模型选择 -->
           <div class="presentation-field-group">
             <div class="field-label-row">
@@ -227,9 +230,10 @@
 
 <script setup lang="ts">
 import FrameCrop from './FrameCrop.vue';
+import DialogueImages from './DialogueImages.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { indexPresentationAssets } from '@/utils/playerPresentation';
+import { indexPresentationAssets, presentationAssetUrl } from '@/utils/playerPresentation';
 import { UiCollapse, UiCollapseItem, UiSelect, UiInput, UiButton, UiIcon, UiSpace, UiText } from '@/components/controls';
 import SparkTag from '../share/SparkTag.vue';
 import { Eraser, ImagePlus, Images, Sparkles, Upload } from '@lucide/vue';
@@ -289,7 +293,7 @@ const currentDialogueNode = computed<ArcDialogueNode | null>(() => {
 });
 
 const currentPresentation = computed<Record<string, unknown>>(() => {
-  const cue = currentDialogueNode.value?.presentation;
+  const cue = currentDialogueNode.value?.show ?? currentDialogueNode.value?.presentation;
   return cue && typeof cue === 'object' ? cue as Record<string, unknown> : {};
 });
 
@@ -308,9 +312,10 @@ const manifestAssets = computed<Record<string, PresentationAsset>>(() => {
 });
 
 const resolveAsset = computed(() => indexPresentationAssets(manifestAssets.value));
+const characterNames = computed(() => Object.fromEntries(characterStore.list.map(c => [c.id, c.name || ''])));
 const currentBackgroundAsset = computed(() => resolveAsset.value(currentBackgroundId.value, 'background'));
 const currentBackgroundPreviewUrl = computed(() => (
-  currentBackgroundAsset.value ? presentationAssetUrl(currentBackgroundAsset.value) : ''
+  presentationAssetUrl(currentBackgroundAsset.value, '/api/presentation/' + encodeURIComponent(projectStore.currentProject) + '/assets')
 ));
 
 const characterSpriteAssetOptions = computed(() => Object.values(manifestAssets.value)
@@ -415,17 +420,6 @@ function presentationErrorMessage(error: unknown, fallback: string) {
   return getPresentationErrorMessage(error, fallback);
 }
 
-function presentationAssetUrl(asset: PresentationAsset) {
-  if (asset.url) return asset.url;
-  const projectName = encodeURIComponent(projectStore.currentProject || '');
-  const path = String(asset.path || '')
-    .replace(/\\/g, '/')
-    .split('/')
-    .filter(Boolean)
-    .map(encodeURIComponent)
-    .join('/');
-  return projectName && path ? `/api/presentation/${projectName}/assets/${path}` : '';
-}
 
 function updateManifest(manifest: PresentationManifest | undefined | null) {
   if (manifest) {
@@ -737,10 +731,12 @@ async function generateIllustrationConceptionByAI() {
   }
 }
 
-onMounted(() => {
-  void loadPresentationImageModels();
+onMounted(() => { void loadPresentationImageModels(); });
+watch([() => projectStore.currentProject, isNovelMode], () => {
+  presentationManifest.value = null;
+  visualIllustrationEnabled.value = false;
   void loadPresentationManifest();
-});
+}, { immediate:true });
 </script>
 
 <style scoped>

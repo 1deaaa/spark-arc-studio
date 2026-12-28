@@ -1,6 +1,6 @@
 <template>
   <details @toggle="toggle">
-    <summary>{{ t('imageUse.scripts') }}</summary>
+    <summary><slot>{{ t('imageUse.scripts') }}</slot></summary>
     <small>{{ t('imageUse.explicit') }}</small>
     <article v-for="(row,i) in rows" :key="i">
       <small>{{ t(row.kind === 'automatic' ? 'imageUse.automatic' : 'imageUse.visible') }} · {{ row.display_path }} · {{ t('gameExport.arcLine',{n:row.line}) }}</small>

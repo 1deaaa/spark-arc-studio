@@ -139,3 +139,12 @@ export function resolveDefaultCharacterSprite(
   const characterId = resolveDialogueCharacterId(dialogue, charMap);
   return selectDefaultCharacterSprite(assets, characterId);
 }
+
+export function isCssColorValue(value: string): boolean {
+  const text = String(value || '').trim();
+  if (!text) return false;
+  if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function') {
+    return CSS.supports('color', text);
+  }
+  return /^(#|rgb\(|rgba\(|hsl\(|hsla\()/i.test(text);
+}

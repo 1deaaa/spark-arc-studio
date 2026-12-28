@@ -6,6 +6,7 @@ import {listExcerpts} from '@/services/excerptDrafts';
 import {fetchPresentationManifest} from '@/services/presentationService';
 import ProjectImageUse from '../ProjectImageUse.vue';
 import ScriptImageReferences from '../ScriptImageReferences.vue';
+import DialogueImages from '../DialogueImages.vue';
 import {fetchWithAuth} from '@/services/apiClient';
 
 beforeEach(()=>{ vi.mocked(fetchWithAuth).mockReset(); });
@@ -55,6 +56,16 @@ const payload={manifest:{assets:{
   glass:{type:'scene_illustration',id:'glass',url:'/glass.png'},
   actor:{type:'character_sprite',id:'actor',characterId:'青',url:'/sprite.png'},
 }}};
+it('对白缩略图遵循自动立绘、明确隐藏与旧版 ID，展开前不查剧本', async()=>{
+  const node={id:1,chr:'青',txt:'夜',presentation:{bg:'sea',illustration:'glass'}};
+  const view=mount(DialogueImages,{props:{project:'书',node,characters:{},assets:payload.manifest.assets}});
+  expect(view.findAll('img').map(item=>item.attributes('src')).sort()).toEqual(['/glass.png','/sea.png','/sprite.png']);
+  expect(view.text()).toContain('imageUse.automatic');
+  await view.setProps({node:{...node,show:{sprite:'hide',bg:'#aaa'}}});
+  expect(view.findAll('img')).toHaveLength(0);
+  expect(fetchWithAuth).not.toHaveBeenCalled();
+  view.unmount();
+});
 const scene={version:4,speaker:'青',text:'月亮。\n\n窗外。\n纸上。\n渡口。\n船来了。',
   fork:true,branches:[{label:'走',outcome:'远行。'},{label:'留',outcome:'等雨。\n雨停了。',consequence:{cost:'',event:'',reward:'',text:'月光下的路。'}}],
   shots:[{line:0,caption:'月亮。',bg:'old'},{line:3,caption:'纸上。',illustration:'glass'},
