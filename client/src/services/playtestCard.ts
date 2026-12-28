@@ -3,6 +3,7 @@ import { restoreBranch, type ScriptProgressState, type StoryScene } from '@/util
 
 export interface PlaytestSnapshot { snapshot: string; owner: boolean }
 export type PlaytestPoint = Pick<ScriptProgressState, 'sceneIndex' | 'dialogueIndex' | 'branch'>;
+export type PlaytestJump = PlaytestPoint & Pick<ScriptProgressState,'choices'>;
 export const issueKinds = ['typo', 'logic', 'staging', 'blocked', 'other'] as const;
 export type IssueKind = typeof issueKinds[number];
 
@@ -73,7 +74,7 @@ export function replayTrail(stories: StoryScene[], trail: ChoiceTrail, end: Play
   if (!Array.isArray(trail?.steps) || !trail.steps.length || trail.steps.length > maxTrail ||
       !storyLocation(stories, trail.start) || !storyLocation(stories, end)) return null;
   const visits = new Map<string, number>();
-  const history: { point: PlaytestPoint; choice?: string; visit: number }[] = [];
+  const history: { point: PlaytestPoint; choice?: string; via?: number; visit: number }[] = [];
   const start = address(trail.start);
   const result = followReplay(stories.map(s => ({ scene: s.scene_name, dia: s.dlg ?? [] })), trail.steps,
     ({ cursor }, choice) => {
@@ -81,12 +82,28 @@ export function replayTrail(stories: StoryScene[], trail: ChoiceTrail, end: Play
       const key = JSON.stringify(point);
       const visit = (visits.get(key) ?? 0) + 1;
       visits.set(key, visit);
-      history.push({ point, choice, visit });
+      const via = trail.steps[history.length] ?? undefined;
+      history.push({ point, choice, via, visit });
     }, { scene: start.sceneIndex, frames: [{ index: start.dialogueIndex }, ...start.branch!] });
   if (result?.position.kind !== 'line' || JSON.stringify(toPoint(result.position.cursor)) !== JSON.stringify(address(end))) {
     return null;
   }
   return history;
+}
+
+/** 只采用本次进入当前场景后、跳转位置之前的选择。回到同一场的入口也重新计数。 */
+export function jumpFromHistory(history:NonNullable<ReturnType<typeof replayTrail>>, index:number):PlaytestJump {
+  const point=address(history[index].point);
+  const choices:number[]=[];
+  for (let i=index; i>=0; i--) {
+    const visit=history[i];
+    if (visit.point.sceneIndex!==point.sceneIndex) break;
+    if (i<index && visit.via!==undefined) choices.push(visit.via);
+    if (visit.point.dialogueIndex===0 && !visit.point.branch?.length) {
+      return {...point,choices:choices.reverse()};
+    }
+  }
+  return point;
 }
 
 export function encodeCard(snapshot: string, point: PlaytestPoint, kind: IssueKind, note: string, quote: string,

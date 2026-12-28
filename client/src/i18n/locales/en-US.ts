@@ -1502,9 +1502,11 @@ const enUS = {
     failed: "Could not verify the locations. Check for overlap, protected text or connection problems.",
   },
   choiceTrail: {
+    sceneComplete: "This line is covered from scene start, including the choices made.",
+    scenePartial: "Recording started mid-scene. Earlier visuals may differ.",
     replace: "Use another card",
     begin: "Record a playtest",
-    memory: "Keep up to 1,024 steps in this tab. Restarting, jumping via the contents or refreshing clears the recording. Sharing is opt-in.",
+    memory: "The last 1,024 feedback steps are held on this page until restart, navigation or reload. Attach them only if you choose. Local reading progress separately saves scene choices to restore visuals.",
     start: "Record and resume",
     active: "Recording this route",
     clear: "Stop and clear",

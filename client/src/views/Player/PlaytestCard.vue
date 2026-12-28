@@ -59,7 +59,7 @@
         <p class="note">{{ card.note }}</p>
         <p>{{ t('playtest.resume') }}</p>
         <PlaytestTrail v-if="card.history" :stories="stories" :history="card.history" can-jump @jump="jump" />
-        <button class="primary" @click="jump(card.point)"><LocateFixed :size="16" />{{ t('playtest.jump') }}</button>
+        <button class="primary" @click="jump(card.history ? jumpFromHistory(card.history,card.history.length-1) : card.point)"><LocateFixed :size="16" />{{ t('playtest.jump') }}</button>
       </template>
       <p v-else-if="!importing" role="alert">{{ t('playtest.invalid') }}</p>
       <RevisitCase v-if="importing && snapshot.owner && (!raw || card?.history)" :snapshot="snapshot"
@@ -75,10 +75,10 @@ import { Copy, LocateFixed, MessageSquarePlus, X } from '@lucide/vue';
 import type { StoryScene } from '@/utils/scriptProgress';
 import RevisitCase from './RevisitCase.vue';
 import PlaytestTrail from './PlaytestTrail.vue';
-import { replayTrail, type ChoiceTrail, describePoint, encodeCard, issueKinds, readCard, type IssueKind, type PlaytestPoint, type PlaytestSnapshot } from '@/services/playtestCard';
+import { jumpFromHistory, replayTrail, type ChoiceTrail, describePoint, encodeCard, issueKinds, readCard, type IssueKind, type PlaytestPoint, type PlaytestJump, type PlaytestSnapshot } from '@/services/playtestCard';
 
 const props = defineProps<{ snapshot: PlaytestSnapshot; stories: StoryScene[]; point: PlaytestPoint; recording?: boolean; capture?: () => ChoiceTrail | undefined }>();
-const emit = defineEmits<{ jump: [point: PlaytestPoint]; record: [active: boolean] }>();
+const emit = defineEmits<{ jump: [point: PlaytestJump]; record: [active: boolean] }>();
 const { t } = useI18n();
 const dialog = ref<HTMLDialogElement>();
 const importing = ref(false);
@@ -126,7 +126,7 @@ function clear() {
   include.value = false;
   kind.value = 'typo';
 }
-function jump(point: PlaytestPoint) {
+function jump(point: PlaytestJump) {
   if (!importing.value || !props.snapshot.owner || !describePoint(props.stories, point)) return;
   dialog.value?.close();
   emit('jump', point);

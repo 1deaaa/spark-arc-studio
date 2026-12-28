@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createTrail, describePoint, encodeCard, readCard } from '../playtestCard';
+import { createTrail, describePoint, encodeCard, jumpFromHistory, readCard, replayTrail } from '../playtestCard';
+import { restoreSceneCues } from '@/utils/scriptProgress';
 
 const stories = [{ scene_name: '雾港', dlg: [{ opt: [
   { optn: '离岸', dia: [{ txt: '未走过的结局' }] },
@@ -38,6 +39,9 @@ describe('试玩反馈卡', () => {
     expect(card.history?.map(row => [row.visit, row.choice])).toEqual([
       [1,'回头'],[1,undefined],[2,'上船'],[1,undefined],
     ]);
+    expect(jumpFromHistory(card.history!,1).choices).toEqual([0]);
+    expect(jumpFromHistory(card.history!,2).choices).toEqual([]);
+    expect(jumpFromHistory(card.history!,3).choices).toEqual([1]);
     for (const steps of [[0], [1, 1], [null], [999], ['0'], Array(1025).fill(1)]) {
       const invalid = JSON.parse(raw);
       invalid.trail.steps = steps;
@@ -45,6 +49,17 @@ describe('试玩反馈卡', () => {
     }
     trail.reset();
     expect(trail.capture()).toBeUndefined();
+  });
+
+  it('回访使用已核对的选择恢复画面，半途开始的路线不补猜，单点卡不带选择',()=>{
+    const data=[{dlg:[{txt:'开头'},{txt:'转身',opt:[{dia:[{txt:'落雪',show:{illustration:'snow'}}]}]},{txt:'尾声'}]}];
+    const start={sceneIndex:0,dialogueIndex:0,branch:[]};
+    const end={...start,dialogueIndex:2};
+    const history=replayTrail(data,{start,steps:[null,0,null]},end)!;
+    const jump=jumpFromHistory(history,3);
+    expect(restoreSceneCues(data[0],{...jump,revision:'r',updatedAt:0,visitedSceneIndexes:[]})).toEqual([{illustration:'snow'}]);
+    expect(jumpFromHistory(history.slice(1),2).choices).toBeUndefined();
+    expect(JSON.parse(encodeCard('r',jump,'logic','','尾声')).point).toEqual(end);
   });
 
   it('越界或损坏的分支不回退到主线', () => {

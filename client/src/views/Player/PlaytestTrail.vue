@@ -28,7 +28,8 @@
         <small>{{ turn.i + 1 }}</small>{{ turn.choice }}
       </button>
     </div>
-    <button v-if="canJump && index !== history.length - 1" class="resume" @click="emit('jump', at.point)">
+    <small v-if="canJump">{{ t(destination.choices ? 'choiceTrail.sceneComplete':'choiceTrail.scenePartial') }}</small>
+    <button v-if="canJump && index !== history.length - 1" class="resume" @click="emit('jump', destination)">
       <LocateFixed :size="15" />{{ t('choiceTrail.here') }}
     </button>
   </div>
@@ -38,7 +39,7 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ChevronLeft, ChevronRight, LocateFixed } from '@lucide/vue';
-import { describePoint, type PlaytestPoint, type replayTrail } from '@/services/playtestCard';
+import { describePoint, jumpFromHistory, type PlaytestJump, type replayTrail } from '@/services/playtestCard';
 import type { StoryScene } from '@/utils/scriptProgress';
 
 const props = defineProps<{
@@ -47,9 +48,10 @@ const props = defineProps<{
   canJump: boolean;
   changes?: { index: number; before: string; after: string }[];
 }>();
-const emit = defineEmits<{ jump: [point: PlaytestPoint] }>();
+const emit = defineEmits<{ jump: [point: PlaytestJump] }>();
 const { t } = useI18n();
 const index = ref(props.changes?.[0]?.index ?? 0);
+const destination = computed(()=>jumpFromHistory(props.history,index.value));
 watch(() => props.history, () => { index.value = props.changes?.[0]?.index ?? 0; });
 const changed = computed(() => props.changes?.find(row => row.index === index.value));
 const at = computed(() => props.history[index.value]);

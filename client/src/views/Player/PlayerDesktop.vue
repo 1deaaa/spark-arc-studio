@@ -183,7 +183,7 @@ import { useI18n } from 'vue-i18n';
 import { fetchWithAuth } from '@/services/apiClient';
 import type { PresentationAsset, PresentationManifest, PresentationPayload } from '@/services/presentationService';
 import PlaytestCard from './PlaytestCard.vue';
-import { createTrail, type PlaytestPoint, type PlaytestSnapshot } from '@/services/playtestCard';
+import { createTrail, type PlaytestPoint, type PlaytestJump, type PlaytestSnapshot } from '@/services/playtestCard';
 import PlayerAmbient from './PlayerAmbient.vue';
 import ZhOnlyTag from '@/components/player/shared/ZhOnlyTag.vue';
 import BookNavButton from '@/components/player/shared/BookNavButton.vue';
@@ -668,7 +668,7 @@ const feedbackPoint = computed<PlaytestPoint>(() => ({
   branch: dialogueStack.value.map(({ via, index }) => ({ via, index })),
 }));
 
-function jumpToFeedback(point: PlaytestPoint) {
+function jumpToFeedback(point: PlaytestJump) {
   if (!playtest.value?.owner) return;
   startGame({ ...point, visitedSceneIndexes: visitedSceneIndexes.value, updatedAt: Date.now() });
 }

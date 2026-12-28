@@ -19,7 +19,7 @@
       <p>{{ t(result.changes.length ? 'revisit.diff' : 'revisit.equal', { count: result.changes.length }) }}</p>
       <PlaytestTrail :stories="stories" :history="result.history" :changes="result.changes" can-jump @jump="emit('jump', $event)" />
       <p>{{ t('playtest.resume') }}</p>
-      <button @click="emit('jump', result.history[result.history.length - 1].point)">
+      <button @click="emit('jump', jumpFromHistory(result.history,result.history.length-1))">
         <LocateFixed :size="15" />{{ t('revisit.end') }}
       </button>
     </template>
@@ -32,12 +32,12 @@ import { Download, FolderOpen, LocateFixed } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import { downloadBlob } from '@/utils/downloadBlob';
 import { caseLimit, checkRevisit, exportRevisit } from '@/services/playtestRevisit';
-import type { PlaytestPoint, PlaytestSnapshot } from '@/services/playtestCard';
+import { jumpFromHistory, type PlaytestJump, type PlaytestSnapshot } from '@/services/playtestCard';
 import type { StoryScene } from '@/utils/scriptProgress';
 import PlaytestTrail from './PlaytestTrail.vue';
 
 const props = defineProps<{ snapshot: PlaytestSnapshot; stories: StoryScene[]; raw?: string }>();
-const emit = defineEmits<{ jump: [point: PlaytestPoint] }>();
+const emit = defineEmits<{ jump: [point: PlaytestJump] }>();
 const { t } = useI18n();
 const error = ref('');
 const result = shallowRef<ReturnType<typeof checkRevisit>>();
