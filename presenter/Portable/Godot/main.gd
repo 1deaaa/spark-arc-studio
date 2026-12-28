@@ -1,4 +1,4 @@
-extends CenterContainer
+extends Control
 
 const Session = preload("res://spark_session.gd")
 const Bookmarks = preload("res://sample_bookmarks.gd")
@@ -7,6 +7,8 @@ var source := ""
 var bookmarks: Bookmarks
 var game: Dictionary
 var panel := VBoxContainer.new()
+var scroll := ScrollContainer.new()
+var first_action: Button
 var scheduled: RefCounted
 
 
@@ -21,11 +23,64 @@ func _notify_later(wait: RefCounted, event: String) -> void:
 		_render()
 
 
+const INK := Color("#203958")
+const BLUE := Color("#436990")
+
+
+## 只在窗口尺寸或灯光变化时重画，波纹不随翻页抖动。
+func _draw() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 174
+	for layer in 9:
+		var coast := PackedVector2Array([Vector2(0, size.y), size])
+		var depth := 12.0 + layer * 6
+		for x in range(int(size.x) + 8, -8, -6):
+			var u := x / size.x
+			var wave := sin(u * 13 + layer * 0.4) * 4 + cos(u * 24) * 2
+			var shore := depth * pow(abs(u - 0.48) * 2, 2) + 9
+			coast.append(Vector2(x, size.y - shore + wave + rng.randf_range(-2, 2)))
+		draw_colored_polygon(coast, Color(BLUE, 0.042))
+	var beacon := Vector2(size.x - 46, size.y - (54 if size.x > 800 else 32))
+	draw_colored_polygon(PackedVector2Array([
+		beacon + Vector2(-4, 4), beacon + Vector2(4, 4),
+		beacon + Vector2(8, 30), beacon + Vector2(-8, 30)
+	]), BLUE)
+	draw_line(beacon + Vector2(-5, -4), beacon + Vector2(0, -8), BLUE, 2, true)
+	draw_line(beacon + Vector2(0, -8), beacon + Vector2(5, -4), BLUE, 2, true)
+	draw_line(beacon + Vector2(-4, -4), beacon + Vector2(-4, 4), BLUE, 1, true)
+	draw_line(beacon + Vector2(4, -4), beacon + Vector2(4, 4), BLUE, 1, true)
+	draw_circle(beacon + Vector2(0, 13), 1.6, Color.WHITE)
+	draw_line(beacon + Vector2(-6, 4), beacon + Vector2(6, 4), BLUE, 2, true)
+	if game.get("lamp", false):
+		for radius in range(4, 43, 3):
+			draw_circle(beacon, radius, Color(0.99, 0.52, 0.31, 0.085))
+	draw_circle(beacon, 3.5, Color.WHITE if game.get("lamp", false) else Color.WHITE_SMOKE)
+
+
+func _layout_page() -> void:
+	var width := minf(696, size.x - clampf(size.x * 0.1, 28, 92))
+	scroll.size = Vector2(width, maxf(1, size.y - 80))
+	scroll.position = (size - scroll.size) / 2
+	queue_redraw()
+
+
 func _ready() -> void:
 	source = FileAccess.get_file_as_string("res://story.json")
 	bookmarks = Bookmarks.new(source)
-	add_child(panel)
-	panel.custom_minimum_size.x = 680
+	get_window().min_size = Vector2i(320, 300)
+	add_child(scroll)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.add_child(panel)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.alignment = BoxContainer.ALIGNMENT_CENTER
+	var typeface := SystemFont.new()
+	typeface.font_names = PackedStringArray(["LXGW WenKai", "霞鹜文楷", "KaiTi", "STKaiti", "SimSun", "Noto Serif CJK SC"])
+	panel.theme = Theme.new()
+	panel.theme.default_font = typeface
+	resized.connect(_layout_page)
+	_layout_page()
 	panel.add_theme_constant_override("separation", 16)
 	_start()
 
@@ -70,6 +125,7 @@ func _commit(expected: int, slot: Dictionary, commands: Array) -> bool:
 			updated.notice = command.args[0]
 		else:
 			push_warning("未绑定事件 " + command.name)
+	if updated.lamp != game.lamp: queue_redraw()
 	game = updated
 	return true
 
@@ -77,15 +133,44 @@ func _commit(expected: int, slot: Dictionary, commands: Array) -> bool:
 func _label(value: String, size: int) -> void:
 	var label := Label.new()
 	label.text = value
+	label.add_theme_color_override("font_color", INK if size >= 22 else BLUE)
+	label.add_theme_constant_override("line_spacing", 5)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", size)
 	panel.add_child(label)
 
 
+func _paper(fill: Color, edge: Color) -> StyleBoxFlat:
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = fill
+	paper.border_color = edge
+	paper.set_border_width_all(1)
+	paper.set_corner_radius_all(8)
+	return paper
+
+
 func _button(title: String, callback: Callable) -> void:
 	var button := Button.new()
-	button.text = title
-	button.custom_minimum_size.y = 46
+	if not first_action: first_action = button
+	button.add_theme_stylebox_override("normal", _paper(Color(Color.WHITE, 0.58), Color(BLUE, 0.25)))
+	button.add_theme_stylebox_override("hover", _paper(Color("#e9eff7"), Color(BLUE, 0.5)))
+	button.add_theme_stylebox_override("pressed", _paper(Color("#dae6f2"), BLUE))
+	button.add_theme_stylebox_override("focus", _paper(Color.TRANSPARENT, BLUE))
+	# 用标签计算多行按钮高度，兼容不支持按钮自动折行的引擎。
+	var caption := Label.new()
+	caption.text = title
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.add_theme_font_size_override("font_size", 19)
+	caption.add_theme_color_override("font_color", INK)
+	button.add_child(caption)
+	caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+	caption.minimum_size_changed.connect(func():
+		button.custom_minimum_size.y = maxf(48, caption.get_minimum_size().y + 22)
+	)
+	button.custom_minimum_size.y = 48
 	button.pressed.connect(callback, CONNECT_ONE_SHOT)
 	panel.add_child(button)
 
@@ -96,6 +181,8 @@ func _next(index: int) -> void:
 
 
 func _render(message: String = "") -> void:
+	first_action = null
+	queue_redraw()
 	for child in panel.get_children():
 		panel.remove_child(child)
 		child.queue_free()
@@ -107,6 +194,11 @@ func _render(message: String = "") -> void:
 		var button := Button.new()
 		button.text = action[0]
 		button.flat = true
+		for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
+			button.add_theme_color_override(state, BLUE if state == "font_color" else INK)
+		button.add_theme_stylebox_override("hover", _paper(Color(BLUE, 0.08), Color.TRANSPARENT))
+		button.add_theme_stylebox_override("pressed", _paper(Color(BLUE, 0.15), Color.TRANSPARENT))
+		button.add_theme_stylebox_override("focus", _paper(Color.TRANSPARENT, BLUE))
 		button.pressed.connect(action[1], CONNECT_ONE_SHOT)
 		tools.add_child(button)
 	if not message.is_empty():
@@ -145,9 +237,22 @@ func _render(message: String = "") -> void:
 		_button("重新开始", _start)
 	else:
 		_label(line.scene + "    ·    " + line.speaker, 21)
-		_label(line.text, 29)
+		_label(line.text, 26)
 		if line.choices.is_empty():
 			_button("继续", _next.bind(-1))
 		for i in line.choices.size():
 			_button(line.choices[i].label, _next.bind(i))
-	panel.get_child(-1).grab_focus()
+	# 翻页从首行读起，长稿不因默认焦点跳到末尾的选项。
+	scroll.scroll_vertical = 0
+	_focus_page(first_action, tools.get_child(0))
+
+
+func _focus_page(action: Button, bookmark: Button) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(action) or first_action != action or scroll.scroll_vertical > 0:
+		return
+	if action.get_global_rect().end.y <= scroll.get_global_rect().end.y:
+		action.grab_focus()
+	else:
+		bookmark.grab_focus()

@@ -8,8 +8,8 @@ config/features=PackedStringArray("4.3")
 [display]
 window/size/viewport_width=960
 window/size/viewport_height=600
-window/stretch/mode="canvas_items"
+window/size/resizable=true
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
-environment/defaults/default_clear_color=Color(0.035, 0.094, 0.118, 1)
+environment/defaults/default_clear_color=Color(0.973, 0.969, 0.949, 1)
