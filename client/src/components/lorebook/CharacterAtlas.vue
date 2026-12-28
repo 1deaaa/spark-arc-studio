@@ -206,17 +206,18 @@
           </div>
         </div>
       </template>
+      <ProfileConflict v-if="conflict" :current="conflict" @latest="resolveProfile(false)" @merge="resolveProfile(true)" />
       <div class="profile-form">
         <label>
           <span>{{ t('views.characters.nameLabel') }}</span>
-          <ui-input v-model:value="draftName" :placeholder="t('views.characters.namePlaceholder')" />
+          <ui-input v-model:value="draftName" :disabled="savingProfile" :placeholder="t('views.characters.namePlaceholder')" />
         </label>
         <label>
           <span>{{ t('views.characters.profileLabel') }}</span>
           <ui-input
-            v-model:value="draftContent"
+            v-model:value="draftContent" :disabled="savingProfile"
             type="textarea"
-            :autosize="{ minRows: 12, maxRows: 18 }"
+            :autosize="conflict ? { minRows: 4, maxRows: 8 } : { minRows: 12, maxRows: 18 }"
             :placeholder="t('views.characters.profilePlaceholder')"
           />
         </label>
@@ -247,8 +248,8 @@
             <ui-button @click="profileVisible = false">{{ t('common.cancel') }}</ui-button>
             <ui-button
               type="primary"
-              :loading="!activeCharacter && creatingCharacter"
-              :disabled="!draftName.trim()"
+              :loading="creatingCharacter || savingProfile"
+              :disabled="!draftName.trim() || !!conflict || savingProfile"
               @click="submitProfile"
             >
               {{ activeCharacter ? t('views.common.save') : t('views.characters.create') }}
@@ -313,6 +314,9 @@ import { ChevronRight, ImagePlus, Link2, Maximize2, Network, Plus, RefreshCw, Se
 import type { StoryCharacterDetail } from '@/services/aiContracts';
 import type { GraphRAGCharacterGraph } from '@/services/graphragService';
 import type { CharacterRelation } from '@/services/storyService';
+
+import ProfileConflict from './ProfileConflict.vue';
+import type { ProfileBase } from '@/services/storyService';
 
 type AtlasCharacter = StoryCharacterDetail & { id: number | string };
 type AtlasNode = {
@@ -413,7 +417,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   create: [payload: { name: string; content: string }, complete: (success: boolean) => void];
-  save: [payload: { character: AtlasCharacter; name: string; content: string }];
+  save: [payload: { character: AtlasCharacter; name: string; content: string }, complete: (ok: boolean, latest?: ProfileBase) => void];
   delete: [character: AtlasCharacter];
   sprite: [character: AtlasCharacter];
   'refresh-graph': [];
@@ -439,6 +443,19 @@ const activeCharacter = ref<AtlasCharacter | null>(null);
 const draftName = ref('');
 const draftContent = ref('');
 const creatingCharacter = ref(false);
+const savingProfile = ref(false);
+const conflict = ref<ProfileBase>();
+
+function resolveProfile(overwrite: boolean) {
+  if (!activeCharacter.value || !conflict.value || savingProfile.value || (overwrite && !draftName.value.trim())) return;
+  activeCharacter.value = { ...activeCharacter.value, ...conflict.value };
+  if (!overwrite) {
+    draftName.value = conflict.value.name;
+    draftContent.value = conflict.value.content;
+  }
+  conflict.value = undefined;
+  if (overwrite) submitProfile();
+}
 const relationMode = ref(false);
 const relationModalVisible = ref(false);
 const relationEditing = ref<AtlasEdge | null>(null);
@@ -848,7 +865,8 @@ function stopNodeDrag(event: PointerEvent) {
 
 function openEditModal(character: AtlasCharacter) {
   selectedId.value = String(character.id);
-  activeCharacter.value = character;
+  conflict.value = undefined;
+  activeCharacter.value = { ...character };
   draftName.value = character.name || '';
   draftContent.value = character.content || '';
   profileVisible.value = true;
@@ -980,8 +998,15 @@ function submitProfile() {
   const name = draftName.value.trim();
   if (!name) return;
   if (activeCharacter.value) {
-    emit('save', { character: activeCharacter.value, name, content: draftContent.value });
-    profileVisible.value = false;
+    if (savingProfile.value || conflict.value) return;
+    const character = activeCharacter.value;
+    savingProfile.value = true;
+    emit('save', { character, name, content: draftContent.value }, (ok, latest) => {
+      savingProfile.value = false;
+      if (character !== activeCharacter.value) return;
+      if (ok) profileVisible.value = false;
+      conflict.value = latest;
+    });
     return;
   }
   if (creatingCharacter.value) return;
@@ -1005,6 +1030,7 @@ function openSprite() {
 }
 
 function openCreateModal() {
+  conflict.value = undefined;
   creatingCharacter.value = false;
   activeCharacter.value = null;
   selectedId.value = null;
@@ -1021,7 +1047,12 @@ watch(
 
 watch(
   () => props.projectName,
-  projectName => loadNodePositions(projectName),
+  projectName => {
+    profileVisible.value = false;
+    activeCharacter.value = null;
+    conflict.value = undefined;
+    loadNodePositions(projectName);
+  },
   { immediate: true },
 );
 

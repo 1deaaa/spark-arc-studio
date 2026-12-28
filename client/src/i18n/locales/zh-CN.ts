@@ -2045,6 +2045,10 @@ const zhCN = {
     cancel: '取消',
   },
   reviewDesk: {
+    profileConflict: "「{name}」已在别处更新。你的修改还没保存，请对照以下新版。",
+    emptyProfile: "设定为空",
+    useLatest: "放弃草稿，使用新版",
+    saveMyVersion: "用我的修改替换新版",
     characterScope: "授权也包括普通角色设定。",
     characterLabel: "角色 · {name}（编号 {id}）",
     characterLines: "设定改动 {count} 行 · 不改姓名和关系",

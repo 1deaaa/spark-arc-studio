@@ -12,6 +12,8 @@ import re
 
 from core.auth import get_current_user, get_optional_user
 from core.character_store import (
+    commit_profile_text,
+    read_profile_snapshot,
     delete_character_record,
     next_character_id,
     read_character_records,
@@ -24,6 +26,7 @@ from core.character_relations import (
     remove_character_relations,
     update_character_relation,
 )
+from core.text_revision import RevisionConflict
 from core.request_context import get_current_project_name, resolve_project_name
 from core.utils import (
     ensure_project_characters_directory,
@@ -208,6 +211,40 @@ async def save_character(
     if is_system_character_id(data.id):
         return JSONResponse(status_code=403, content={'error': '系统保留角色不能编辑'})
     
+    if data.expected is not None:
+        cid = str(data.id)
+        rename = data.newName.strip() if data.newName is not None else None
+        if rename is not None and (error := _validate_arc_speaker_name(rename)):
+            return JSONResponse(status_code=400, content={'error': error})
+        try:
+            _, current, name = read_profile_snapshot(user_id, project_name, cid)
+            if (name, current.content) != (data.expected.name, data.expected.content):
+                raise RevisionConflict(current)
+            if rename == name:
+                rename = None
+            if rename or current.content != data.content:
+                commit_profile_text(user_id, project_name, cid, data.content, current.revision, new_name=rename)
+        except RevisionConflict:
+            try:
+                _, latest, latest_name = read_profile_snapshot(user_id, project_name, cid)
+            except (LookupError, ValueError):
+                return JSONResponse(status_code=409, content={'error': '角色已不可用'})
+            return JSONResponse(status_code=409, content={
+                'error': '角色设定已变化', 'code': 'profile_changed',
+                'current': {'name': latest_name, 'content': latest.content},
+            })
+        except FileExistsError:
+            return JSONResponse(status_code=409, content={'error': '角色名已存在'})
+        except LookupError:
+            return JSONResponse(status_code=404, content={'error': '角色不存在'})
+        except ValueError:
+            return JSONResponse(status_code=422, content={'error': '角色档案无法安全保存'})
+        if rename:
+            _sync_story_speaker_marker_rename(user_id, project_name, name, rename)
+        return {'success': True}
+    if data.newName is not None:
+        return JSONResponse(status_code=400, content={'error': '缺少原始角色设定'})
+
     records = read_character_records(user_id, project_name)
     record = records.get(str(data.id))
     if record is None:

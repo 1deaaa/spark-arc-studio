@@ -486,13 +486,22 @@ export async function createCharacter(projectName: string, name: string, content
 /**
  * 保存角色设定内容
  */
-export async function saveCharacter(projectName: string, id: number | string, content: string): Promise<ApiMutationResult> {
+export type ProfileBase = { name: string; content: string };
+export class ProfileChanged extends Error {
+  constructor(readonly current: ProfileBase) { super('profile_changed'); }
+}
+
+export async function saveCharacter(projectName: string, id: number | string, content: string,
+  expected?: ProfileBase, newName?: string): Promise<ApiMutationResult> {
   const response = await fetchWithAuth('/api/characters', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ projectName, id, content }),
+    body: JSON.stringify({ projectName, id, content, expected, newName }),
   });
-  const result = await response.json() as ApiMutationResult;
+  const result = await response.json() as ApiMutationResult & { code?: string; current?: ProfileBase };
+  if (response.status === 409 && result.code === 'profile_changed' && result.current) {
+    throw new ProfileChanged(result.current);
+  }
   if (!response.ok || result.success === false) {
     throw new Error(result.error || result.message || '保存角色失败');
   }

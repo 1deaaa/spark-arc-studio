@@ -125,15 +125,17 @@
       <ui-drawer v-if="!worldOnly" v-model:show="showSingleCharDrawer" placement="bottom" height="85%" class="mobile-char-drawer">
       <ui-drawer-content :title="editingChar.name || t('views.lorebook.mobile.newCharacter')" closable>
         <div class="char-editor-form" v-if="editingChar">
+           <ProfileConflict v-if="activeDraft?.conflict.value" :current="activeDraft.conflict.value"
+             @latest="resolveDraft(false)" @merge="resolveDraft(true)" />
            <div class="form-item">
              <label>{{ t('views.lorebook.mobile.characterName') }}</label>
-             <ui-input v-model:value="editingChar.name" :placeholder="t('views.lorebook.mobile.characterNamePlaceholder')" size="large" />
+             <ui-input :value="editingChar.name" @update:value="updateDraft('name', $event)" :placeholder="t('views.lorebook.mobile.characterNamePlaceholder')" size="large" />
            </div>
            
            <div class="form-item">
              <label>{{ t('views.lorebook.mobile.detailSetting') }}</label>
              <MobileTextArea 
-               v-model:value="editingChar.content" 
+               :value="editingChar.content" @update:value="updateDraft('content', $event)"
                :title="t('views.lorebook.mobile.detailSetting')"
                :placeholder="t('views.lorebook.mobile.detailSettingPlaceholder')" 
                customClass="desc-input"
@@ -173,7 +175,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, inject, watch, reactive, onBeforeUnmount } from 'vue';
+import { ref, shallowReactive, computed, onMounted, inject, watch, reactive, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import bus from '../../eventBus';
 import { UiButton, UiIcon, UiInput, UiSpin, UiDrawer, UiDrawerContent, useMessage } from '@/components/controls';
@@ -185,7 +187,7 @@ import GlobalLoading from '../../components/share/GlobalLoading.vue';
 import CharacterGeneratorPanel from '../../components/lorebook/CharacterGeneratorPanel.vue';
 import WorldGeneratorPanel from '../../components/lorebook/WorldGeneratorPanel.vue';
 import MobileTextArea from '../../components/editors/mobile/MobileTextArea.vue';
-import { fetchWithAuth, fetchCharacters, saveCharacter, deleteCharacter, renameCharacter } from '../../services/api';
+import { fetchWithAuth, fetchCharacters, deleteCharacter } from '../../services/api';
 import { useProjectStore } from '../../components/stores/projectStore';
 import { useCharacterStore } from '../../components/stores/characterStore';
 import { useSceneStore } from '../../components/stores/sceneStore';
@@ -193,7 +195,8 @@ import { useViewStore } from '../../components/stores/viewStore';
 import { MOBILE_FLOW_STEP, scrollToFlowStep } from '../../utils/mobileFlow';
 import { extractLoglineFromInspiration } from '../../utils/inspiration';
 import { buildCreativeCacheKey, isCreativeCacheEqual, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
-import { createAutoSaveScheduler } from '@/utils/autoSaveScheduler';
+import { createProfileDraft } from '@/components/lorebook/profileDraft';
+import ProfileConflict from '@/components/lorebook/ProfileConflict.vue';
 
 const { worldOnly = false } = defineProps<{ worldOnly?: boolean }>();
 
@@ -242,33 +245,22 @@ const editingChar = reactive<{
   content: ''
 });
 
-type CharacterSavePayload = {
-  projectName: string;
-  id: number | string;
-  name: string;
-  content: string;
-};
-
-const characterSaveScheduler = createAutoSaveScheduler<CharacterSavePayload>(async payload => {
-  const original = characters.value.find((character: any) => character.id === payload.id);
-  const oldName = String(original?.name || '').trim();
-  await saveCharacter(payload.projectName, payload.id, payload.content);
-  if (payload.name && payload.name !== oldName) {
-    await renameCharacter(payload.projectName, payload.id, payload.name);
-    sceneStore.renameSpeaker(oldName, payload.name);
-  }
-  if (original) {
-    original.name = payload.name || oldName;
-    original.content = payload.content;
-  }
+const drafts = shallowReactive(new Map<number | string, ReturnType<typeof createProfileDraft>>());
+const activeDraft = computed(() => editingChar.id == null ? undefined : drafts.get(editingChar.id));
+function updateDraft(field: 'name' | 'content', value: string) {
+  editingChar[field] = value;
+  activeDraft.value?.edit(editingChar);
   saveLorebookSnapshot();
-  await characterStore.reload(payload.projectName);
-}, {
-  onError: error => {
-    message.error(t('views.common.saveFailed'));
-    console.error('自动保存角色失败:', error);
-  },
-});
+}
+
+function resolveDraft(overwrite: boolean) {
+  const draft = activeDraft.value;
+  if (!draft?.conflict.value) return;
+  if (!overwrite) Object.assign(editingChar, draft.conflict.value);
+  draft.resolve(overwrite ? editingChar : undefined);
+  if (!overwrite) void loadCharacters();
+  saveLorebookSnapshot();
+}
 
 type LorebookMobileCacheSnapshot = {
   worldview: string;
@@ -397,6 +389,7 @@ async function loadCharacters() {
   loading.value = true;
   try {
     const remoteCharacters = await fetchCharacters(pid, true);
+    if (projectId.value !== pid) return;
     if (!isCreativeCacheEqual(characters.value, remoteCharacters)) {
       characters.value = userCharactersOnly(remoteCharacters);
     }
@@ -409,7 +402,26 @@ async function loadCharacters() {
 }
 
 async function editCharacter(ch) {
-  await characterSaveScheduler.flush();
+  const project = projectId.value;
+  if (!project) return;
+  const id = ch.id;
+  if (activeDraft.value?.dirty()) {
+    await activeDraft.value.flush();
+    if (project !== projectId.value) return;
+    if (activeDraft.value?.dirty()) {
+      showSingleCharDrawer.value = true;
+      return;
+    }
+  }
+  drafts.clear();
+  drafts.set(id, createProfileDraft(project, id, ch, (saved, previous) => {
+    if (projectId.value !== project) return;
+    if (saved.name !== previous.name) sceneStore.renameSpeaker(previous.name, saved.name);
+    const row = characters.value.find(row => row.id === id);
+    if (row) Object.assign(row, saved);
+    saveLorebookSnapshot();
+    void characterStore.reload(project);
+  }, () => message.error(t('views.common.saveFailed'))));
   editingChar.id = ch.id;
   editingChar.name = ch.name;
   editingChar.content = ch.content;
@@ -439,24 +451,9 @@ function onLorebookRefresh() {
   loadData();
 }
 
-watch(
-  [() => editingChar.name, () => editingChar.content],
-  () => {
-    saveLorebookSnapshot();
-    const pid = projectId.value;
-    if (!showSingleCharDrawer.value || !pid || editingChar.id === null) return;
-    characterSaveScheduler.schedule({
-      projectName: pid,
-      id: editingChar.id,
-      name: String(editingChar.name || '').trim(),
-      content: editingChar.content || '',
-    });
-  }
-);
-
 watch(showSingleCharDrawer, (visible) => {
   saveLorebookSnapshot();
-  if (!visible) void characterSaveScheduler.flush();
+  if (!visible) void activeDraft.value?.flush();
 });
 
 onMounted(() => {
@@ -473,10 +470,13 @@ onBeforeUnmount(() => {
     clearTimeout(worldviewSaveTimer);
     worldviewSaveTimer = null;
   }
-  void characterSaveScheduler.flush();
+  void activeDraft.value?.flush();
 });
 watch(projectId, () => {
-  characterSaveScheduler.cancel();
+  void activeDraft.value?.flush();
+  drafts.clear();
+  showSingleCharDrawer.value = false;
+  editingChar.id = null;
   if (worldviewSaveTimer) {
     clearTimeout(worldviewSaveTimer);
     worldviewSaveTimer = null;

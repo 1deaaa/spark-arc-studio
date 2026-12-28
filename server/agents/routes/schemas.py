@@ -239,7 +239,14 @@ class CharacterSettingsCreate(BaseModel):
     content: Optional[str] = None
 
 
+class CharacterEditBase(BaseModel):
+    name: str
+    content: str
+
+
 class CharacterSettingsSave(BaseModel):
+    expected: Optional[CharacterEditBase] = None
+    newName: Optional[str] = None
     projectName: Optional[str] = None
     id: int
     content: str = ""

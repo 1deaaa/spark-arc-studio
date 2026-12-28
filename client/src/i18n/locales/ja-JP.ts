@@ -2045,6 +2045,10 @@ const jaJP = {
     cancel: 'キャンセル',
   },
   reviewDesk: {
+    profileConflict: "「{name}」は別の場所で更新されました。下書きは未保存です。以下の最新版と比較してください。",
+    emptyProfile: "設定なし",
+    useLatest: "下書きを破棄して最新版を使う",
+    saveMyVersion: "自分の編集で最新版を上書き",
     characterScope: "通常のキャラクター設定も対象です。",
     characterLabel: "人物 · {name}（ID {id}）",
     characterLines: "設定 {count} 行を変更 · 名前と関係は維持",

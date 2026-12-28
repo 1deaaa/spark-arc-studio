@@ -2045,6 +2045,10 @@ const enUS = {
     cancel: 'Cancel',
   },
   reviewDesk: {
+    profileConflict: "{name} changed elsewhere. Your draft is unsaved. Compare with the latest version below.",
+    emptyProfile: "Empty profile",
+    useLatest: "Discard draft and use latest",
+    saveMyVersion: "Replace latest with my edits",
     characterScope: "Access includes regular character profiles.",
     characterLabel: "Character · {name} (ID {id})",
     characterLines: "{count} profile lines · name and relationships unchanged",

@@ -68,6 +68,34 @@ def test_character_api_hides_and_protects_system_characters(monkeypatch, tmp_pat
     asyncio.run(run_case())
 
 
+def test_profile_save_checks_name_and_text_before_rename(monkeypatch, tmp_path):
+    import json
+    from agents.routes.characters import create_character, save_character
+    from agents.routes.schemas import CharacterSettingsCreate, CharacterSettingsSave
+    from core.character_store import read_profile_snapshot, commit_profile_text
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    user = {"user_id": 7}
+    for name in ("灯", "青"):
+        asyncio.run(create_character(CharacterSettingsCreate(projectName="demo", name=name, content="旧"), user=user))
+    _, before, _ = read_profile_snapshot("7", "demo", "0")
+    commit_profile_text("7", "demo", "0", "已采纳", before.revision)
+
+    def save(base, name):
+        data = CharacterSettingsSave(projectName="demo", id=0, expected=base, newName=name, content="合稿")
+        return asyncio.run(save_character(data, user=user))
+
+    conflict = save({"name": "灯", "content": "旧"}, "小灯")
+    assert conflict.status_code == 409
+    current = json.loads(conflict.body)["current"]
+    assert current == {"name": "灯", "content": "已采纳"}
+    assert save(current, "青").status_code == 409
+    assert save(current, "小灯")["success"]
+    _, after, name = read_profile_snapshot("7", "demo", "0")
+    assert (name, after.content) == ("小灯", "合稿")
+    assert save({"name": "灯", "content": "合稿"}, "灯").status_code == 409
+
+
 def test_character_name_map_understands_unknown_system_character(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
 

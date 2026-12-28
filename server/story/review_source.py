@@ -15,6 +15,9 @@ class ReviewSource:
     character_name: str | None = None
 
 
+MAX_PROFILE_REVIEW_BYTES = 2 * 1024 * 1024
+
+
 def profile_id(target: str) -> str | None:
     # 冒号不属于合法稿件路径，角色标识绝不传给文件系统。
     match = re.fullmatch(r"character:(0|[1-9][0-9]{0,17})", target)
@@ -25,6 +28,8 @@ def read_review_source(user: str, project: str, target: str) -> ReviewSource:
     cid = profile_id(target)
     if cid is not None:
         path, snapshot, name = read_profile_snapshot(user, project, cid)
+        if len(snapshot.content.encode()) > MAX_PROFILE_REVIEW_BYTES:
+            raise ValueError("角色设定超出送审上限")
         return ReviewSource(path, snapshot, snapshot.content, name)
     path = resolve_manuscript(user, project, target)
     snapshot, raw = read_text_source(path)

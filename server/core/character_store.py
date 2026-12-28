@@ -185,7 +185,7 @@ def _review_profile(user_id: str, project: str, cid: str):
     if set(records) != set(normalized) or cid not in records:
         raise LookupError("角色编号不存在或无法唯一确认")
     content = records[cid].get("content")
-    if not isinstance(content, str) or len(content.encode()) > 2097152:
+    if not isinstance(content, str):
         raise ValueError("角色设定不可用")
     # 编号与整库版本共同绑定，不能把同一份 JSON 的版本挪给另一个角色。
     revision = _profile_revision(source.revision, cid)
@@ -200,7 +200,8 @@ def read_profile_snapshot(user_id: str, project: str, cid: str):
         return path, snapshot, records[cid]["name"]
 
 
-def commit_profile_text(user_id: str, project: str, cid: str, content: str, expected: str):
+def commit_profile_text(user_id: str, project: str, cid: str, content: str, expected: str, *,
+                        new_name: str | None = None):
     """只替换角色正文，保留其他记录及未识别字段。版本冲突时不重写角色库。"""
     from core.text_revision import RevisionConflict, TextSnapshot, commit_text
 
@@ -208,6 +209,10 @@ def commit_profile_text(user_id: str, project: str, cid: str, content: str, expe
         path, source, records, current = _review_profile(user_id, project, cid)
         if current.revision != expected:
             raise RevisionConflict(current)
+        if new_name is not None:
+            if any(info["name"] == new_name for key, info in records.items() if key != cid):
+                raise FileExistsError("角色名已存在")
+            records[cid]["name"] = new_name
         records[cid]["content"] = content
         encoded = json.dumps(records, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
         try:

@@ -9,7 +9,7 @@ from graphlib import TopologicalSorter
 from pathlib import Path, PurePosixPath
 
 from core.character_store import commit_profile_text
-from story.review_source import profile_id, read_review_source
+from story.review_source import MAX_PROFILE_REVIEW_BYTES, profile_id, read_review_source
 from core.json_state import json_state_lock, save_json_file_atomic
 from core.manuscript_lock import manuscript_lock
 from core.text_patch import PatchPlan, plan_patch
@@ -46,7 +46,7 @@ def _candidate(path: str, original: str, edits: list[Edit], *, replay: ReplayEdi
     plan = plan_patch(original, [(e.search, e.replacement) for e in edits], offsets=[e.offset for e in edits])
     impact = check_impact(path, original, plan.content, replay=replay)
     if character_name is not None:
-        if not plan.content.strip() or len(plan.content.encode()) > 2097152:
+        if not plan.content.strip() or len(plan.content.encode()) > MAX_PROFILE_REVIEW_BYTES:
             raise ValueError("角色设定不能为空或超限")
         impact = ChangeImpact(kind="character", lines=impact.lines, character_name=character_name)
     return plan, impact

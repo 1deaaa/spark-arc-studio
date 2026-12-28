@@ -2045,6 +2045,10 @@ const koKR = {
     cancel: '취소',
   },
   reviewDesk: {
+    profileConflict: "「{name}」에 다른 변경 사항이 있습니다. 초안은 저장되지 않았습니다. 아래 최신 버전과 비교하세요.",
+    emptyProfile: "설정 없음",
+    useLatest: "초안을 버리고 최신 버전 사용",
+    saveMyVersion: "내 수정본으로 최신 버전 덮어쓰기",
     characterScope: "일반 등장인물 설정도 포함됩니다.",
     characterLabel: "등장인물 · {name} (ID {id})",
     characterLines: "설정 {count}줄 변경 · 이름 및 관계 유지",

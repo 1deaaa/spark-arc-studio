@@ -112,9 +112,12 @@
                   </ui-space>
                 </template>
 
+                <ProfileConflict v-if="drafts.get(ch.id)?.conflict.value"
+                  :current="drafts.get(ch.id)!.conflict.value!"
+                  @latest="resolveInline(ch, false)" @merge="resolveInline(ch, true)" />
                 <StudioSeamlessTextarea
-                  v-model:value="ch.content"
-                  @input="onCharacterInput(ch)"
+                  :value="ch.content"
+                  @update:value="onCharacterInput(ch, $event)"
                   :placeholder="ch.id === -1 ? t('components.lorebookEditor.narratorPlaceholder') : t('components.lorebookEditor.characterPlaceholder')"
                   :disabled="ch.id === -1"
                   class="character-editor"
@@ -227,13 +230,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, computed, nextTick, onActivated, watch } from 'vue';
+import { ref, shallowReactive, onMounted, onBeforeUnmount, computed, nextTick, onActivated, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { UiCard, UiInput, UiButton, UiIcon, UiSpace, UiPopconfirm, UiModal, UiSelect, UiText, UiTag, UiTooltip } from '@/components/controls';
 import { ImagePlus, Plus, Scissors, Sparkles, SquarePen, Trash, Upload } from '@lucide/vue';
 import StudioSeamlessTextarea from '../editors/StudioSeamlessTextarea.vue';
 import ProjectImageUse from '../dlg-editor/ProjectImageUse.vue';
+import { ProfileChanged, type ProfileBase } from '@/services/storyService';
+import ProfileConflict from './ProfileConflict.vue';
+import { createProfileDraft } from './profileDraft';
 import CharacterAtlas from './CharacterAtlas.vue';
 import { useWorldDocument } from './useWorldDocument';
 import WorldviewMarkdownEditor from './WorldviewMarkdownEditor.vue';
@@ -243,7 +249,7 @@ import { useProjectStore } from '../stores/projectStore';
 import { useFileStore } from '../stores/fileStore';
 import { useCharacterStore } from '../stores/characterStore';
 import { useSceneStore } from '../stores/sceneStore';
-import { fetchWithAuth, fetchCharacters, createCharacter, saveCharacter as saveCharacterApi, renameCharacter as renameCharacterApi, deleteCharacter as deleteCharacterApi, fetchCharacterRelations, createCharacterRelation, updateCharacterRelation, deleteCharacterRelation, type CharacterRelation } from '../../services/api';
+import { fetchWithAuth, fetchCharacters, createCharacter, saveCharacter as saveCharacterApi, deleteCharacter as deleteCharacterApi, fetchCharacterRelations, createCharacterRelation, updateCharacterRelation, deleteCharacterRelation, type CharacterRelation } from '../../services/api';
 import {
   fetchPresentationImageModels,
   fetchPresentationManifest,
@@ -258,7 +264,6 @@ import {
 import { supportsImageInput } from '@/services/modelModalities';
 import { matteSprite } from '@/utils/spriteMatting';
 import { createStreamingTask, isAbortLikeError } from '@/utils/streamingRuntime';
-import { AUTO_SAVE_DEBOUNCE_TIME } from '../../config';
 import { buildCreativeCacheKey, isCreativeCacheEqual, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
 import {
   fetchGraphRAGCharacterGraph,
@@ -402,7 +407,13 @@ async function loadCharacters() {
     const remoteCharacters = await fetchCharacters(project, true);
     if (project !== projectStore.currentProject) return;
     if (!isCreativeCacheEqual(characters.value, remoteCharacters)) {
-      characters.value = userCharactersOnly(remoteCharacters);
+      const pending = new Map(characters.value.filter(row => drafts.get(row.id)?.dirty()).map(row => [row.id, row]));
+      const rows = userCharactersOnly(remoteCharacters).map(row => {
+        const local = pending.get(row.id);
+        pending.delete(row.id);
+        return local || row;
+      });
+      characters.value = [...rows, ...pending.values()];
     }
     try {
       const relations = await fetchCharacterRelations(project);
@@ -766,23 +777,31 @@ async function createAtlasCharacter(
   void characterStore.reload(projectName).catch(() => undefined);
 }
 
-async function saveAtlasCharacter(payload: { character: any; name: string; content: string }) {
+async function saveAtlasCharacter(payload: { character: any; name: string; content: string },
+  complete: (ok: boolean, latest?: ProfileBase) => void) {
   const projectName = projectStore.currentProject;
-  if (!projectName) return;
-  const oldName = String(payload.character.name || '').trim();
+  if (!projectName) return complete(false);
+  const oldName = payload.character.name;
   try {
-    if (payload.name !== oldName) {
-      await renameCharacterApi(projectName, payload.character.id, payload.name);
-      sceneStore.renameSpeaker(oldName, payload.name);
-    }
-    await saveCharacterApi(projectName, payload.character.id, payload.content || '');
+    await saveCharacterApi(projectName, payload.character.id, payload.content,
+      { name: oldName, content: payload.character.content || '' }, payload.name !== oldName ? payload.name : undefined);
+  } catch (error) {
+    if (error instanceof ProfileChanged) return complete(false, error.current);
+    complete(false);
+    bus.emit('toast', { type: 'error', message: t('views.characters.saveFailed') });
+    return;
+  }
+  complete(true);
+  if (projectName !== projectStore.currentProject) return;
+  if (payload.name !== oldName) sceneStore.renameSpeaker(oldName, payload.name);
+  try {
     await loadCharacters();
     markCharacterGraphStale();
     await characterStore.reload(projectName);
     window.dispatchEvent(new CustomEvent('saved'));
     bus.emit('toast', { type: 'success', message: t('views.characters.saved') });
   } catch {
-    bus.emit('toast', { type: 'error', message: t('views.characters.saveFailed') });
+    bus.emit('toast', { type: 'warning', message: t('reviewDesk.reloadProfile') });
   }
 }
 
@@ -840,15 +859,6 @@ async function deleteAtlasRelation(relation: CharacterRelation, complete: (succe
 }
 
 // 保存角色
-async function saveCharacter(ch) {
-  try {
-    await saveCharacterApi(projectStore.currentProject, ch.id, ch.content || '');
-    markCharacterGraphStale();
-    saveLorebookSnapshot();
-    window.dispatchEvent(new CustomEvent('saved'));
-  } catch {}
-}
-
 // 重命名角色
 async function renameCharacter(ch) {
   const newName = await new Promise(resolve => {
@@ -863,13 +873,18 @@ async function renameCharacter(ch) {
   const normalizedNewName = typeof newName === 'string' ? newName.trim() : '';
   if (!normalizedNewName || normalizedNewName === oldName) return;
   try {
-    await renameCharacterApi(projectStore.currentProject, ch.id, normalizedNewName);
+    const draft = drafts.get(ch.id);
+    if (draft) await draft.flush();
+    if (draft?.dirty() || !characters.value.includes(ch)) return;
+    await saveCharacterApi(projectStore.currentProject, ch.id, ch.content, { name: oldName, content: ch.content }, normalizedNewName);
     sceneStore.renameSpeaker(oldName, normalizedNewName);
     await loadCharacters();
     markCharacterGraphStale();
     await characterStore.reload(projectStore.currentProject);
     window.dispatchEvent(new CustomEvent('saved'));
-  } catch {}
+  } catch {
+    bus.emit('toast', { type: 'error', message: t('views.characters.saveFailed') });
+  }
 }
 
 // 删除角色
@@ -887,22 +902,38 @@ async function deleteCharacter(ch) {
   }
 }
 
-// 输入防抖自动保存角色
-const timers = new Map();
-function onCharacterInput(ch) {
-  const key = ch.id;
+const drafts = shallowReactive(new Map<number | string, ReturnType<typeof createProfileDraft>>());
+
+function onCharacterInput(ch, value: string) {
+  const project = projectStore.currentProject;
+  if (!project) return;
+  const id = ch.id;
+  if (!drafts.get(id)?.dirty()) {
+    drafts.set(id, createProfileDraft(project, id, ch, () => {
+      if (project !== projectStore.currentProject) return;
+      markCharacterGraphStale();
+      saveLorebookSnapshot();
+      window.dispatchEvent(new CustomEvent('saved'));
+    }, () => bus.emit('toast', { type: 'error', message: t('views.characters.saveFailed') })));
+  }
+  ch.content = value;
+  drafts.get(id)!.edit(ch);
   saveLorebookSnapshot();
-  clearTimeout(timers.get(key));
-  const timer = setTimeout(() => {
-    void saveCharacter(ch).finally(() => {
-      if (timers.get(key) === timer) timers.delete(key);
-    });
-  }, AUTO_SAVE_DEBOUNCE_TIME);
-  timers.set(key, timer);
 }
 
-// 当显示或项目变化时加载数据
-// 当显示或项目变化时加载数据
+function resolveInline(ch, overwrite: boolean) {
+  const draft = drafts.get(ch.id);
+  if (!draft?.conflict.value) return;
+  if (!overwrite) Object.assign(ch, draft.conflict.value);
+  draft.resolve(overwrite ? ch : undefined);
+  saveLorebookSnapshot();
+}
+
+function flushProfiles() {
+  drafts.forEach(draft => void draft.flush());
+  drafts.clear();
+}
+
 onMounted(() => {
   hydrateLorebookFromCache();
   if (showWorldview.value) loadWorldview();
@@ -924,6 +955,7 @@ onMounted(() => {
 
 watch(() => projectStore.currentProject, (nextProject, prevProject) => {
   if (nextProject === prevProject) return;
+  flushProfiles();
   leave();
   characters.value = [];
   manualRelations.value = [];
@@ -938,8 +970,7 @@ watch(() => projectStore.currentProject, (nextProject, prevProject) => {
 onBeforeUnmount(() => {
   stopCharacterGraphPolling();
   leave();
-  timers.forEach(timer => clearTimeout(timer));
-  timers.clear();
+  flushProfiles();
   bus.off('lorebook-refresh', onLorebookRefresh);
   bus.off('character-streamed', onStreamedCharacter);
   bus.off('characters-cleared', onCharactersCleared);
@@ -977,13 +1008,13 @@ async function refreshReviewedCharacter({ project, id }: { project: string; id: 
   if (project !== projectStore.currentProject) return;
   markCharacterGraphStale();
   const entry = characters.value.find(row => String(row.id) === id);
-  if (!entry || timers.has(entry.id)) return;
+  if (!entry || drafts.get(entry.id)?.dirty()) return;
   const before = entry.content;
   try {
     const rows = await fetchCharacters(project, true);
     const current = rows.find(row => String(row.id) === id);
     if (current && projectStore.currentProject === project && characters.value.includes(entry) &&
-        !timers.has(entry.id) && entry.content === before && current.name === entry.name) {
+        !drafts.get(entry.id)?.dirty() && entry.content === before && current.name === entry.name) {
       entry.content = current.content;
       saveLorebookSnapshot();
     }
