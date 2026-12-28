@@ -1613,6 +1613,8 @@ const koKR = {
     rights: "권한 미확인. 공개 전에 사용권을 확인하세요.",
   },
   ideaStage: {
+    startProject: "프로젝트 만들기",
+    localOnly: "돌아온 후 초안을 저장할지 결정하세요.",
     openFile: '작품 열기',
     exportFile: '작품 다운로드',
     original: '기존 초안',

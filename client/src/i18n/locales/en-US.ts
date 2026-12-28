@@ -1613,6 +1613,8 @@ const enUS = {
     rights: "Rights unverified. Check before publishing.",
   },
   ideaStage: {
+    startProject: "Start a project",
+    localOnly: "Choose whether to save this draft when you return.",
     openFile: 'Open work',
     exportFile: 'Download work',
     original: 'Original',

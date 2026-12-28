@@ -269,17 +269,21 @@ export const useProjectStore = defineStore('project', {
         return null;
       }
     },
-    async createProject() {
-      const result = await new Promise<ProjectCreateResult | null>((resolve) => bus.emit('project-create', { resolve }));
+    async createProject(initialMode: ProjectWorkspaceMode = 'script') {
+      const owner = getUserId();
+      const result = await new Promise<ProjectCreateResult | null>((resolve) => bus.emit('project-create', { resolve, initialMode }));
+      if (owner !== getUserId()) return null;
       const finalName = typeof result?.projectName === 'string' ? result.projectName.trim() : '';
       if (finalName && finalName !== 'undefined' && finalName !== 'null') {
         try {
           const workspaceMode = result?.workspaceMode === 'novel' ? 'novel' : 'script';
           await createProject(finalName, workspaceMode);
+          if (owner !== getUserId()) return null;
           const chatStore = useChatStore();
           chatStore.purgeProjectSessions(finalName);
           this.projectWorkspaceModes = { ...this.projectWorkspaceModes, [finalName]: workspaceMode };
           await this.loadProjects();
+          if (owner !== getUserId()) return null;
           // 创建成功后切换到新项目
           this.setCurrentProject(finalName);
           return finalName;

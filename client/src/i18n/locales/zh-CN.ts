@@ -1613,6 +1613,8 @@ const zhCN = {
     rights: "授权未核对，发布前请确认使用权。",
   },
   ideaStage: {
+    startProject: "从这里建项目",
+    localOnly: "返回后再决定是否保存试演稿。",
     openFile: '打开作品',
     exportFile: '下载作品',
     original: '手头稿',

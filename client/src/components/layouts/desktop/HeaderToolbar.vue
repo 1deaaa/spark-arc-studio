@@ -13,7 +13,7 @@
     </div>
 
     <div class="header-center">
-      <UiButton quaternary @click="projectStore.createProject"
+      <UiButton quaternary @click="projectStore.createProject()"
         ><FilePlus2 /><span>{{ t('components.projectSelector.newProject') }}</span></UiButton
       >
       <UiDropdown :options="fileOptions" @select="handleFileAction"

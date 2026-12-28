@@ -1,12 +1,14 @@
 <template>
-  <IdeaStage ref="stage" detached :key="projects.currentProject" :project="projects.currentProject"
+  <IdeaStage ref="stage" detached :key="revision" :project="creating ? '' : projects.currentProject"
+    :create-project="createFromDraft"
     :draft="draft" :novel-mode="projects.currentWorkspaceMode==='novel'"
     :readers="readers" @prepare="prepare" @committed="refreshChapters"/>
 </template>
 
 <script setup lang="ts">
 import {ideaReaders} from './ideaReaders';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { getUserId } from '@/services/apiClient';
 import { useChatStore } from '@/components/stores/chatStore';
 import { useAgentRegistry } from '@/composables/useAgentRegistry';
 import { useProjectStore } from '@/components/stores/projectStore';
@@ -24,6 +26,26 @@ const readers=computed(()=>projects.currentProject ? ideaReaders.flatMap(([id,ta
 }) : []);
 const draft=defineModel<string>('draft',{required:true});
 const stage=ref<InstanceType<typeof IdeaStage>>();
+const revision = ref(0);
+const creating = ref(false);
+// 常规切换隔离各项目。只有从本地试演显式创建时，才允许保留当前试演现场。
+watch(() => projects.currentProject, () => {
+  if (!creating.value) revision.value++;
+}, { flush: 'sync' });
+
+async function createFromDraft(mode: 'novel' | 'script') {
+  if (projects.currentProject || creating.value) return;
+  const owner = getUserId();
+  creating.value = true;
+  let created: string | null = null;
+  try {
+    created = await projects.createProject(mode);
+  } finally {
+    if (owner !== getUserId() || (projects.currentProject || null) !== created) revision.value++;
+    else if (created) void load();
+    creating.value = false;
+  }
+}
 function refreshChapters(project:string) {
   if (projects.currentProject===project && projects.currentWorkspaceMode==='novel') {
     void useFileStore().loadFileTree(project,'novel');
@@ -34,6 +56,7 @@ function prepare(text:string,id:string) {
   if (projects.currentProject) emit('recipient',id);
 }
 function open(idea?:string) {
+  if (creating.value) return;
   if (projects.currentProject) void load();
   stage.value?.open(idea);
 }

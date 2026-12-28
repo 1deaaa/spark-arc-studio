@@ -545,7 +545,7 @@ onMounted(() => {
 
   onProjectCreate = (p) => {
     projectCreateModal.name = '';
-    projectCreateModal.workspaceMode = 'script';
+    projectCreateModal.workspaceMode = p?.initialMode === 'novel' ? 'novel' : 'script';
     projectCreateModal._resolve = typeof p?.resolve === 'function' ? p.resolve : null;
     projectCreateModal.show = true;
   };

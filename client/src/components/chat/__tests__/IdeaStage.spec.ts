@@ -299,3 +299,31 @@ it('按选项找回试演，预览不替换手头稿，放弃切换保留临时�
     expect(view.get<HTMLTextAreaElement>('textarea[aria-label="firstReader.compare"]').element.value).toBe('');
   } finally {wrapper.unmount();confirm.mockRestore();}
 });
+
+it('本地试演建项取消后保留编辑，成功后仍须主动保存', async () => {
+  const create = vi.fn(async (_mode: 'novel' | 'script') => {});
+  const desk = mount(IdeaStage, { attachTo: document.body, props: { draft: '海边', createProject: create } });
+  try {
+    const view = new DOMWrapper(document.body);
+    const dialog = view.get('dialog').element as HTMLDialogElement;
+    dialog.showModal = () => { dialog.open = true; };
+    dialog.close = () => { dialog.open = false; };
+    await desk.get('button').trigger('click');
+    const start = () => view.findAll('button').find(b => b.text() === 'ideaStage.startProject')!;
+    const opening = () => view.get<HTMLTextAreaElement>('.page textarea:not(.seed)');
+    await opening().setValue('半夜，有人敲窗。');
+    await start().trigger('click');
+    await vi.waitFor(() => expect(dialog.open).toBe(true));
+    expect(create).toHaveBeenCalledWith('novel');
+    expect(opening().element.value).toBe('半夜，有人敲窗。');
+    await view.findAll('nav button').find(b => b.text() === 'ideaStage.script')!.trigger('click');
+    create.mockImplementationOnce(async () => { await desk.setProps({project:'新作'}); });
+    const saves = vi.mocked(saveIdea).mock.calls.length;
+    await start().trigger('click');
+    await vi.waitFor(() => expect(dialog.open).toBe(true));
+    expect(create).toHaveBeenLastCalledWith('script');
+    expect(opening().element.value).toBe('半夜，有人敲窗。');
+    expect(view.text()).toContain('ideaShelf.save');
+    expect(vi.mocked(saveIdea).mock.calls).toHaveLength(saves);
+  } finally { desk.unmount(); }
+});

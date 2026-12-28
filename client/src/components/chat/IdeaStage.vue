@@ -39,6 +39,12 @@
         <ExcerptStage ref="stage" v-if="!reviewing && !linking" :key="playback" :scenes="compiled?.scenes" />
         <section class="desk">
           <StageTabs v-model="tab" />
+          <div v-if="!project && createProject && tab !== 3" class="actions">
+            <button type="button" :disabled="reading || !content.seed.trim()" @click="startProject">
+              {{ t('ideaStage.startProject') }}
+            </button>
+            <small>{{ t('ideaStage.localOnly') }}</small>
+          </div>
           <ReadingLetter :active="tab === 3" :key="playback" :project="project" :scenes="compiled?.scenes" :arc="compiled?.arc" :routes="compiled?.routes"
           :branches="content.fork ? content.branches : undefined" @update:branches="content.branches = $event" @locate="(line,branch)=>stage?.followReply(line,branch)" @line="stage?.followReply($event, null)" @branch="stage?.followReply(0, $event)" />
           <div v-if="project" v-show="tab !== 3">
@@ -182,7 +188,8 @@ import GameTrialDesk from './GameTrialDesk.vue';
 import { reviewDraft, type ReviewDraft } from '@/services/gameTrial';
 
 
-const props = defineProps<{ readers?:Reader[]; draft: string; project?: string; novelMode?: boolean; detached?: boolean }>();
+const props = defineProps<{ readers?:Reader[]; draft: string; project?: string; novelMode?: boolean; detached?: boolean;
+  createProject?: (mode: 'novel' | 'script') => Promise<void> }>();
 const emit = defineEmits<{ prepare: [text: string, id:string]; committed: [project: string] }>();
 const { t } = useI18n();
 const dialog = ref<HTMLDialogElement>();
@@ -335,6 +342,22 @@ async function bindWork() {
 }
 
 defineExpose({ open });
+
+async function startProject() {
+  if (!props.createProject || props.project || !dialog.value?.open || reading.value) return;
+  // 原生模态框会让外部的创建窗口无法交互。只临时关闭，不重新解析或替换手稿。
+  dialog.value.close();
+  try {
+    await props.createProject(tab.value === 0 ? 'novel' : 'script');
+  } finally {
+    // 等本次 Escape 的浏览器默认关闭动作结束，否则它会把刚恢复的原生窗口一起关闭。
+    await new Promise(resolve => setTimeout(resolve, 0));
+    if (dialog.value?.isConnected) {
+      dialog.value.showModal();
+      void bindWork();
+    }
+  }
+}
 
 function open(idea?: string) {
   if (!bindingFailed.value) void bindWork();

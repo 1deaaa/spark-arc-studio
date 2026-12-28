@@ -1613,6 +1613,8 @@ const jaJP = {
     rights: "使用権未確認。公開前にご確認ください。",
   },
   ideaStage: {
+    startProject: "ここから作品を作る",
+    localOnly: "戻ってから下書きを保存するか選べます。",
     openFile: '作品を開く',
     exportFile: '作品をダウンロード',
     original: '元の原稿',
