@@ -5706,6 +5706,7 @@ const jaJP = {
       nodeStyleReferenceHint: 'プロジェクト全体のスタイルシード画像は世界観ページで生成またはアップロードします。このノードでは選択して参照するだけです。',
       noStyleReference: 'スタイルシード画像は未選択です。背景/立ち絵生成時はテキスト文脈のみを使います。',
       activeStyleReference: '現在のシード：{value}',
+      targetChanged: "対象が変更されたため紐付けを中止しました。元の作品の素材一覧をご確認ください。",
       bindingSaveFailed: '演出の紐付け保存に失敗しました',
       styleReferenceUploadSuccess: 'スタイルシード画像をアップロードしました',
       styleReferenceUploadFailed: 'スタイルシード画像のアップロードに失敗しました',

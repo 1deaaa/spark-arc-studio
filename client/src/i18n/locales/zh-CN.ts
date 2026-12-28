@@ -5709,6 +5709,7 @@ const zhCN = {
       nodeStyleReferenceHint: '项目级风格种子图在世界观页生成或上传；当前节点只选择并引用它。',
       noStyleReference: '尚未选择风格种子图；生成背景/立绘时会只使用文本上下文。',
       activeStyleReference: '当前种子：{value}',
+      targetChanged: "台词、项目或画面已变化，本次操作已停止绑定。请检查原项目的素材库。",
       bindingSaveFailed: '演出绑定保存失败',
       styleReferenceUploadSuccess: '风格种子图已上传',
       styleReferenceUploadFailed: '上传风格种子图失败',

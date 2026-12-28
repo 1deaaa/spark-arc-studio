@@ -5710,6 +5710,7 @@ const enUS = {
       nodeStyleReferenceHint: 'Create or upload project-wide style seed images on the worldview page. This node only selects and reuses them.',
       noStyleReference: 'No style seed image selected. Backgrounds and sprites will use text context only.',
       activeStyleReference: 'Current seed: {value}',
+      targetChanged: "The target changed. Nothing was attached. Check the original project’s asset library.",
       bindingSaveFailed: 'Failed to save presentation binding',
       styleReferenceUploadSuccess: 'Style seed image uploaded',
       styleReferenceUploadFailed: 'Failed to upload style seed image',

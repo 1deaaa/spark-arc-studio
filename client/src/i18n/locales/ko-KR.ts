@@ -5701,6 +5701,7 @@ const koKR = {
       nodeStyleReferenceHint: '프로젝트 전체 스타일 시드 이미지는 세계관 페이지에서 생성하거나 업로드합니다. 이 노드는 선택해서 참조만 합니다.',
       noStyleReference: '선택된 스타일 시드 이미지가 없습니다. 배경/스프라이트 생성은 텍스트 문맥만 사용합니다.',
       activeStyleReference: '현재 시드: {value}',
+      targetChanged: "대상이 변경되어 연결을 중지했습니다. 원래 프로젝트의 자료실을 확인하세요.",
       bindingSaveFailed: '연출 연결 저장 실패',
       styleReferenceUploadSuccess: '스타일 시드 이미지를 업로드했습니다',
       styleReferenceUploadFailed: '스타일 시드 이미지 업로드 실패',

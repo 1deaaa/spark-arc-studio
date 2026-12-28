@@ -231,7 +231,7 @@
 <script setup lang="ts">
 import FrameCrop from './FrameCrop.vue';
 import DialogueImages from './DialogueImages.vue';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { indexPresentationAssets, presentationAssetUrl } from '@/utils/playerPresentation';
 import { UiCollapse, UiCollapseItem, UiSelect, UiInput, UiButton, UiIcon, UiSpace, UiText } from '@/components/controls';
@@ -358,7 +358,8 @@ const selectedImageModel = computed(() => {
 });
 
 const presentationGenerationBusy = computed(() => (
-  backgroundGenerating.value
+  backgroundUploading.value || illustrationUploading.value
+  || backgroundGenerating.value
   || illustrationGenerating.value
   || illustrationConceptionGenerating.value
 ));
@@ -387,7 +388,7 @@ const canGenerateIllustrationConception = computed(() =>
 
 watch(
   () => [
-    currentDialogueNode.value?.id,
+    currentDialogueNode.value,
     normalizePresentationValue(currentPresentation.value.img ?? currentPresentation.value.illustration_prompt),
     normalizePresentationList(currentPresentation.value.characters).join('|'),
   ],
@@ -479,32 +480,49 @@ async function loadPresentationManifest() {
   }
 }
 
+// 台词编号只在局部唯一。来回切换同一节点，也要作废上一次操作。
+let selectionVersion = 0;
+function invalidateSelection() { selectionVersion++; }
+watch([() => projectStore.currentProject, () => sceneStore.currentFilePath,
+  () => sceneStore.currentScene, currentDialogueNode], invalidateSelection, { flush:'sync' });
+onBeforeUnmount(invalidateSelection);
+onDeactivated(invalidateSelection);
+
+function captureTarget() {
+  const version = selectionVersion;
+  const identity = sceneStore._currentStoryIdentity()?.key;
+  const snapshot = () => JSON.stringify([
+    currentDialogueNode.value?.txt, currentDialogueNode.value?.chr, currentDialogueNode.value?.speaker,
+    currentPresentation.value, illustrationPrompt.value.trim(), presentationCharacterIds.value,
+  ]);
+  const before = snapshot();
+  return () => {
+    if (identity && identity === sceneStore._currentStoryIdentity()?.key && selectionVersion === version
+        && before === snapshot() && sceneStore.conflict?.key !== identity) return true;
+    bus.emit('toast', { type:'warning', message:t('nodeEditor.presentation.targetChanged') });
+    return false;
+  };
+}
+
 async function savePresentationBinding() {
   try {
-    await sceneStore._saveStory?.();
+    if (sceneStore._currentStoryIdentity() && await sceneStore.flushStorySave()) return true;
+    bus.emit('toast', { type:'warning', message:t('nodeEditor.presentation.bindingSaveFailed') });
   } catch (error: unknown) {
-    bus.emit('toast', { type: 'warning', message: presentationErrorMessage(error, t('nodeEditor.presentation.bindingSaveFailed')) });
+    bus.emit('toast', { type:'warning', message:presentationErrorMessage(error, t('nodeEditor.presentation.bindingSaveFailed')) });
   }
+  return false;
 }
 
-function setNodePresentationValue(
-  node: ArcDialogueNode | null,
-  key: EditablePresentationKey,
-  value: EditablePresentationValue,
-) {
-  if (!node) return;
-  const update = updateCues(node, { [key]: value });
-  if (node === currentDialogueNode.value) sceneStore.updateCurrentDialogue(update);
-  else Object.assign(node, update);
-}
-
-function setDialoguePresentationValue(key: EditablePresentationKey, value: EditablePresentationValue) {
-  setNodePresentationValue(currentDialogueNode.value, key, value);
-  void savePresentationBinding();
+async function setDialoguePresentationValue(key: EditablePresentationKey, value: EditablePresentationValue) {
+  const node = currentDialogueNode.value;
+  if (!node) return false;
+  sceneStore.updateCurrentDialogue(updateCues(node, { [key]: value }));
+  return savePresentationBinding();
 }
 
 function triggerBackgroundUpload() {
-  if (presentationGenerationBusy.value || backgroundUploading.value) return;
+  if (presentationGenerationBusy.value) return;
   if (!projectStore.currentProject) {
     bus.emit('toast', { type: 'warning', message: t('nodeEditor.presentation.projectRequired') });
     return;
@@ -518,14 +536,15 @@ async function onBackgroundFileChange(event: Event) {
   if (input) input.value = '';
   const projectName = projectStore.currentProject;
   const targetNode = currentDialogueNode.value;
-  if (!file || !projectName || !targetNode || presentationGenerationBusy.value || backgroundUploading.value) return;
+  if (!file || !projectName || !targetNode || presentationGenerationBusy.value) return;
   backgroundUploading.value = true;
   try {
+    const stillCurrent = captureTarget();
     const result = await uploadPresentationBackground(projectName, file, file.name);
     if (!result.asset?.id) throw new Error(t('nodeEditor.presentation.uploadInvalidResult'));
+    if (!stillCurrent()) return;
     updateManifest(result.manifest);
-    setNodePresentationValue(targetNode, 'bg', result.asset.id);
-    await savePresentationBinding();
+    if (!await setDialoguePresentationValue('bg', result.asset.id)) return;
     bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.uploadSuccess') });
   } catch (error: unknown) {
     bus.emit('toast', { type: 'error', message: presentationErrorMessage(error, t('nodeEditor.presentation.uploadFailed')) });
@@ -534,8 +553,8 @@ async function onBackgroundFileChange(event: Event) {
   }
 }
 
-function clearDialogueBackground() {
-  setDialoguePresentationValue('bg', null);
+async function clearDialogueBackground() {
+  if (!await setDialoguePresentationValue('bg', null)) return;
   bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.clearSuccess') });
 }
 
@@ -559,7 +578,8 @@ async function generateBackgroundByAI() {
   });
   try {
     task.throwIfAborted();
-    saveIllustrationPrompt();
+    const stillCurrent = await prepareImage();
+    if (!stillCurrent || !stillCurrent()) return;
     const result = await generatePresentationBackground(projectName, {
       prompt,
       title: targetNode.txt?.trim().slice(0, 18) || t('nodeEditor.presentation.generatedBackgroundTitle'),
@@ -575,9 +595,9 @@ async function generateBackgroundByAI() {
     }, task.signal);
     task.throwIfAborted();
     if (!result.asset?.id) throw new Error(t('nodeEditor.presentation.uploadInvalidResult'));
+    if (!stillCurrent()) return;
     updateManifest(result.manifest);
-    setNodePresentationValue(targetNode, 'bg', result.asset.id);
-    await savePresentationBinding();
+    if (!await setDialoguePresentationValue('bg', result.asset.id)) return;
     bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.generateSuccess') });
   } catch (error: unknown) {
     if (isAbortLikeError(error) || task.aborted) return;
@@ -588,12 +608,18 @@ async function generateBackgroundByAI() {
   }
 }
 
-function saveIllustrationPrompt() {
+async function saveIllustrationPrompt() {
   const prompt = illustrationPrompt.value.trim();
   const node = currentDialogueNode.value;
-  if (!node) return;
+  if (!node) return false;
   sceneStore.updateCurrentDialogue(updateCues(node, illustrationPromptChange(prompt)));
-  void savePresentationBinding();
+  return savePresentationBinding();
+}
+
+async function prepareImage() {
+  const saved = saveIllustrationPrompt();
+  const stillCurrent = captureTarget();
+  return await saved ? stillCurrent : null;
 }
 
 function savePresentationCharacters() {
@@ -601,7 +627,7 @@ function savePresentationCharacters() {
 }
 
 function triggerIllustrationUpload() {
-  if (presentationGenerationBusy.value || illustrationUploading.value || !projectStore.currentProject || !visualIllustrationEnabled.value) return;
+  if (presentationGenerationBusy.value || !projectStore.currentProject || !visualIllustrationEnabled.value) return;
   illustrationFileInputRef.value?.click();
 }
 
@@ -612,19 +638,20 @@ async function onIllustrationFileChange(event: Event) {
   const projectName = projectStore.currentProject;
   const targetNode = currentDialogueNode.value;
   const targetScene = sceneStore.currentScene as ArcScene | null;
-  if (!file || !projectName || !targetNode || !targetScene || presentationGenerationBusy.value || illustrationUploading.value) return;
+  if (!file || !projectName || !targetNode || !targetScene || presentationGenerationBusy.value) return;
   illustrationUploading.value = true;
   try {
-    saveIllustrationPrompt();
+    const stillCurrent = await prepareImage();
+    if (!stillCurrent || !stillCurrent()) return;
     const result = await uploadPresentationIllustration(projectName, file, {
       title: file.name,
       sceneName: targetScene.scene || '',
       nodeId: String(targetNode.id),
     });
     if (!result.asset?.id) throw new Error(t('nodeEditor.presentation.uploadInvalidResult'));
+    if (!stillCurrent()) return;
     updateManifest(result.manifest);
-    setNodePresentationValue(targetNode, 'illustration', result.asset.id);
-    await savePresentationBinding();
+    if (!await setDialoguePresentationValue('illustration', result.asset.id)) return;
     bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.uploadSuccess') });
   } catch (error: unknown) {
     bus.emit('toast', { type: 'error', message: presentationErrorMessage(error, t('nodeEditor.presentation.uploadFailed')) });
@@ -633,8 +660,8 @@ async function onIllustrationFileChange(event: Event) {
   }
 }
 
-function clearDialogueIllustration() {
-  setDialoguePresentationValue('illustration', null);
+async function clearDialogueIllustration() {
+  if (!await setDialoguePresentationValue('illustration', null)) return;
   bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.clearSuccess') });
 }
 
@@ -658,7 +685,8 @@ async function generateIllustrationByAI() {
   });
   try {
     task.throwIfAborted();
-    saveIllustrationPrompt();
+    const stillCurrent = await prepareImage();
+    if (!stillCurrent || !stillCurrent()) return;
     const result = await generatePresentationIllustration(projectName, {
       prompt,
       title: targetNode.txt?.trim().slice(0, 18) || t('nodeEditor.presentation.generatedIllustrationTitle'),
@@ -676,9 +704,9 @@ async function generateIllustrationByAI() {
     }, task.signal);
     task.throwIfAborted();
     if (!result.asset?.id) throw new Error(t('nodeEditor.presentation.uploadInvalidResult'));
+    if (!stillCurrent()) return;
     updateManifest(result.manifest);
-    setNodePresentationValue(targetNode, 'illustration', result.asset.id);
-    await savePresentationBinding();
+    if (!await setDialoguePresentationValue('illustration', result.asset.id)) return;
     bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.generateSuccess') });
   } catch (error: unknown) {
     if (isAbortLikeError(error) || task.aborted) return;
@@ -706,6 +734,7 @@ async function generateIllustrationConceptionByAI() {
   });
   try {
     task.throwIfAborted();
+    const stillCurrent = captureTarget();
     const result = await generatePresentationIllustrationConception(projectName, {
       sceneName: targetScene.scene || '',
       nodeId: String(targetNode.id),
@@ -717,9 +746,9 @@ async function generateIllustrationConceptionByAI() {
       },
     }, task.signal);
     task.throwIfAborted();
-    if (result.prompt) {
+    if (result.prompt && stillCurrent()) {
       illustrationPrompt.value = result.prompt;
-      saveIllustrationPrompt();
+      if (!await saveIllustrationPrompt()) return;
       bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.generateSuccess') });
     }
   } catch (error: unknown) {
@@ -731,7 +760,21 @@ async function generateIllustrationConceptionByAI() {
   }
 }
 
-onMounted(() => { void loadPresentationImageModels(); });
+function refreshAssets(event:unknown) {
+  if (!event || typeof event !== 'object' || !('projectName' in event) ||
+      event.projectName !== projectStore.currentProject || isNovelMode.value) return;
+  if ('manifest' in event && event.manifest && typeof event.manifest === 'object') {
+    if (presentationManifest.value !== event.manifest) {
+      localManifestRevision++;
+      presentationManifest.value = event.manifest as PresentationManifest;
+    }
+  } else void loadPresentationManifest();
+}
+onMounted(() => {
+  bus.on('presentation-manifest-updated', refreshAssets);
+  void loadPresentationImageModels();
+});
+onBeforeUnmount(() => bus.off('presentation-manifest-updated', refreshAssets));
 watch([() => projectStore.currentProject, isNovelMode], () => {
   presentationManifest.value = null;
   visualIllustrationEnabled.value = false;
