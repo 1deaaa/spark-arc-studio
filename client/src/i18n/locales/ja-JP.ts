@@ -3942,6 +3942,10 @@ const jaJP = {
       confirmDeleteFinal: 'この操作は取り消せません！プロジェクト「{project}」の削除を再確認しますか？すべてのデータが永久に失われます！',
     },
     projectCreateModal: {
+      sample: "同じ物語の書き出し · 例",
+      scriptSample: "山あいの駅　夜\n終電が去る。澄は傘を畳み、線路を見つめる。\n澄「明日も迎えに来るよ」",
+      novelSample: "終電が最後の灯りを山の奥へと運んでいった。澄は傘を畳み、誰もいない線路に「明日も迎えに来るよ」と声をかけた。",
+      fixed: "作成後は形式を変更できません。何が変わりますか？",
       title: '新規プロジェクト',
       nameLabel: 'プロジェクト名',
       namePlaceholder: 'プロジェクト名を入力',

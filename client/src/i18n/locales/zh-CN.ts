@@ -3940,6 +3940,10 @@ const zhCN = {
       confirmDeleteFinal: '此操作不可撤销！再次确认删除项目 "{project}"？所有数据将永久丢失！',
     },
     projectCreateModal: {
+      sample: "同一个开场 · 示例",
+      scriptSample: "山间小站　夜\n末班车驶离。阿澄收起伞，望向空轨道。\n阿澄：明天，我还来接你。",
+      novelSample: "末班车把最后一点灯火带进了山里。阿澄收起伞，对着空荡荡的铁轨说：“明天，我还来接你。”",
+      fixed: "创建后格式固定。对写作有什么影响？",
       title: '新建项目',
       nameLabel: '项目名称',
       namePlaceholder: '输入项目名称',

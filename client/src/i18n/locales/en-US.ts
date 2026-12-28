@@ -3942,6 +3942,10 @@ const enUS = {
       confirmDeleteFinal: 'This action cannot be undone! Confirm again to delete project "{project}"? All data will be permanently lost!',
     },
     projectCreateModal: {
+      sample: "One opening, two forms · Example",
+      scriptSample: "Mountain station · Night\nThe last train leaves. Ren folds the umbrella.\nREN: I’ll be back for you tomorrow.",
+      novelSample: "The last train carried the last light into the hills. Ren folded the umbrella and told the empty tracks, “I’ll be back for you tomorrow.”",
+      fixed: "The format is fixed after creation. What changes?",
       title: 'New Project',
       nameLabel: 'Project name',
       namePlaceholder: 'Enter a project name',

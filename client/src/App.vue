@@ -70,37 +70,11 @@
         v-model:value="projectCreateModal.name"
         :placeholder="t('components.projectCreateModal.namePlaceholder')"
         :input-props="{ spellcheck: false, autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off' }"
-        @keydown.enter="handleProjectCreateConfirm"
+        @keydown.enter="!$event.isComposing && handleProjectCreateConfirm()"
         autofocus
       />
 
-      <div class="project-create-label project-create-mode-label">
-        {{ t('components.projectCreateModal.modeLabel') }}
-      </div>
-      <ui-radio-group v-model:value="projectCreateModal.workspaceMode" class="project-create-mode-list">
-        <ui-radio value="script" class="project-create-mode-option">
-          <span class="project-create-mode-content">
-            <ui-icon :component="Clapperboard" class="project-create-mode-icon is-script" />
-            <span class="project-create-mode-copy">
-              <span class="project-create-mode-title">{{ t('components.projectCreateModal.modeScript') }}</span>
-              <span class="project-create-mode-desc">{{ t('components.projectCreateModal.scriptDescription') }}</span>
-            </span>
-          </span>
-        </ui-radio>
-        <ui-radio value="novel" class="project-create-mode-option">
-          <span class="project-create-mode-content">
-            <ui-icon :component="BookOpen" class="project-create-mode-icon is-novel" />
-            <span class="project-create-mode-copy">
-              <span class="project-create-mode-title">{{ t('components.projectCreateModal.modeNovel') }}</span>
-              <span class="project-create-mode-desc">{{ t('components.projectCreateModal.novelDescription') }}</span>
-            </span>
-          </span>
-        </ui-radio>
-      </ui-radio-group>
-
-      <ui-alert type="warning" :show-icon="false" class="project-create-lock-notice">
-        {{ t('components.projectCreateModal.immutableNotice') }}
-      </ui-alert>
+      <ProjectFormat v-model="projectCreateModal.workspaceMode" />
     </div>
   </ui-modal>
 
@@ -112,10 +86,6 @@ import { ref, reactive, onMounted, onBeforeUnmount, computed, shallowRef, watch,
 import {
   UiModal,
   UiInput,
-  UiRadioGroup,
-  UiRadio,
-  UiAlert,
-  UiIcon,
   FeedbackHost,
 } from '@/components/controls';
 import Toast from './components/share/Toast.vue';
@@ -139,7 +109,7 @@ import { isLocalTauriShell, isTauriDesktop } from './composables/usePlatform';
 import { useSeoMeta } from './composables/useSeoMeta';
 import { useI18n } from 'vue-i18n';
 import router from './router';
-import { BookOpen, Clapperboard } from '@lucide/vue';
+import ProjectFormat from './components/share/ProjectFormat.vue';
 
 const themeStore = useThemeStore();
 usePaperTheme(themeStore);
@@ -741,78 +711,6 @@ onBeforeUnmount(() => {
   color: var(--spark-text-primary);
 }
 
-.project-create-mode-label {
-  margin-top: 4px;
-}
-
-.project-create-mode-list {
-  display: grid;
-  gap: 8px;
-}
-
-.project-create-mode-option {
-  width: 100%;
-  align-items: flex-start;
-  padding: 10px 12px;
-  border: 1px solid var(--spark-border);
-  border-radius: 8px;
-  background: var(--spark-panel-bg);
-}
-
-.project-create-mode-option .ui-radio__label {
-  min-width: 0;
-}
-
-.project-create-mode-content {
-  display: inline-flex;
-  align-items: flex-start;
-  gap: 10px;
-  min-width: 0;
-}
-
-.project-create-mode-icon {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: 1px;
-  border-radius: 7px;
-  transform: translateY(1px);
-}
-
-.project-create-mode-icon.is-script {
-  color: var(--spark-primary);
-  background: color-mix(in srgb, var(--spark-primary), transparent 86%);
-}
-
-.project-create-mode-icon.is-novel {
-  color: var(--spark-primary);
-  background: color-mix(in srgb, var(--spark-primary), transparent 86%);
-}
-
-.project-create-mode-copy {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.project-create-mode-title {
-  color: var(--spark-text-primary);
-  font-weight: 600;
-}
-
-.project-create-mode-desc {
-  color: var(--spark-text-secondary);
-  font-size: 12px;
-  line-height: 1.45;
-  white-space: normal;
-}
-
-.project-create-lock-notice {
-  margin-top: 2px;
-}
 main {
   display: flex;
   flex: 1;

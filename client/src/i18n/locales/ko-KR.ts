@@ -3937,6 +3937,10 @@ const koKR = {
       confirmDeleteFinal: '이 동작은 복구할 수 없는 작업입니다! 정말로 프로젝트 "{project}" 의 모든 창작 데이터를 영구히 파괴할까요?',
     },
     projectCreateModal: {
+      sample: "같은 이야기의 두 가지 시작 · 예시",
+      scriptSample: "산골 간이역　밤\n막차가 떠난다. 수현은 우산을 접고 빈 선로를 본다.\n수현: 내일도 마중 나올게.",
+      novelSample: "막차가 마지막 불빛을 싣고 산속으로 사라졌다. 수현은 우산을 접고 텅 빈 선로를 향해 말했다. “내일도 마중 나올게.”",
+      fixed: "만든 후에는 형식이 고정됩니다. 어떤 차이가 있나요?",
       title: '새 프로젝트',
       nameLabel: '프로젝트 이름',
       namePlaceholder: '프로젝트 이름을 입력하세요',
