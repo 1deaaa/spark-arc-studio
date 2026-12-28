@@ -13,7 +13,7 @@
     </header>
     
     <div class="flow-card-content">
-      <slot />
+      <slot v-if="visited" />
     </div>
     
     <footer class="flow-card-footer" v-if="showNextButton || $slots.footer">
@@ -37,7 +37,7 @@
 
 <script setup lang="ts">
 import { useFlowNavigation } from './flowNavigation';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 const { t } = useI18n();
@@ -69,6 +69,13 @@ const props = defineProps({
   }
 });
 
+// 滚动锚点始终在场，快速掠过的步骤不挂载。进入过的步骤保留未保存编辑。
+const visited=ref(props.isActive || typeof IntersectionObserver==='undefined');
+watch(()=>props.isActive,(active,_,cleanup)=>{
+  if(!active || visited.value)return;
+  const timer=setTimeout(()=>{visited.value=true;},100);
+  cleanup(()=>clearTimeout(timer));
+});
 const emit = defineEmits(['next']);
 
 // 未显式传入时使用统一的多语言文案。

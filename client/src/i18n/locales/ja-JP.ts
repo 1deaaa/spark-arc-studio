@@ -1038,6 +1038,7 @@ const jaJP = {
     task: "「{name}」の条件が未達成",
   },
   loadingArt: {
+    unavailable: "ページを読み込めませんでした。開いている原稿を残したまま再試行できます。",
     creating: "執筆中…",
     cancel: "生成を中止",
     stats: "{count} 字執筆 · 毎秒 {speed} 字",

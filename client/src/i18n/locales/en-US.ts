@@ -1038,6 +1038,7 @@ const enUS = {
     task: "Not ready for “{name}”",
   },
   loadingArt: {
+    unavailable: "This page could not load. Retry it without closing your open drafts.",
     creating: "Creating…",
     cancel: "Cancel generation",
     stats: "{count} characters · {speed} chars/sec",

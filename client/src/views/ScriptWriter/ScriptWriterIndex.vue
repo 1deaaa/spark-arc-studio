@@ -1,9 +1,11 @@
 
 <script setup lang="ts">
 import { useMobile } from '../../composables/useMobile';
-import Desktop from './ScriptWriterDesktop.vue';
-import Mobile from '../../components/layouts/mobile/MobileWorkspace.vue';
 import { useScriptWriterLogic } from '../../composables/useScriptWriterLogic';
+import {workspaceView} from '@/components/layouts/workspaceView';
+
+const Desktop=workspaceView(()=>import('./ScriptWriterDesktop.vue'));
+const Mobile=workspaceView(()=>import('../../components/layouts/mobile/MobileWorkspace.vue'));
 
 const { isMobile } = useMobile();
 const { initialSync } = useScriptWriterLogic();

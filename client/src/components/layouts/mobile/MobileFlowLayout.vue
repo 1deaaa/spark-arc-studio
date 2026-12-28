@@ -215,21 +215,6 @@ import GlobalChatFloat from '../../chat/GlobalChatFloat.vue';
 import ChatIdeaDesk from '../../chat/ChatIdeaDesk.vue';
 import ChatWelcomeScreen from '../../chat/ChatWelcomeScreen.vue';
 
-// 核心工作流视图
-import WorldMobile from '../../../views/World/WorldIndex.vue';
-import LorebookMobile from '../../../views/Lorebook/LorebookMobile.vue';
-import CharactersMobile from '../../../views/Characters/CharactersMobile.vue';
-import SynopsisMobile from '../../../views/Synopsis/SynopsisIndex.vue';
-import StructureMobile from '../../../views/Structure/StructureIndex.vue';
-import BlueprintIndex from '../../../views/Blueprint/BlueprintIndex.vue';
-import ProductionMobile from '../../../views/Production/ProductionIndex.vue';
-
-// 辅助功能（放入设置抽屉）
-import SettingsMobile from '../../../views/Settings/SettingsIndex.vue';
-import StyleMobile from '../../../views/Style/StyleIndex.vue';
-import EngineMobile from '../../../views/Engine/EngineIndex.vue';
-import DashboardMobile from '../../../views/Dashboard/DashboardIndex.vue';
-
 import { useProjectStore } from '../../stores/projectStore';
 import { useChatStore } from '../../stores/chatStore';
 import { useViewStore, type AppViewKey } from '../../stores/viewStore';
@@ -238,11 +223,24 @@ import { useFileStore } from '../../stores/fileStore';
 import { useFullscreen } from '../../../composables/useFullscreen';
 import { useOnboarding } from '../../../onboarding';
 import { mobilePageSceneIds } from '../../../onboarding/engine/stepDefinitions';
-import VersionManager from '../../dlg-editor/VersionManager.vue';
 import bus from '../../../eventBus';
 import { fetchWithAuth } from '../../../services/api';
 import ProjectTransfer from '@/components/share/ProjectTransfer.vue';
 import { closeDeferredBrowserTab, navigateDeferredBrowserTab, openDeferredBrowserTab } from '../../../utils/deferredBrowserTab';
+import {workspaceView} from '@/components/layouts/workspaceView';
+
+const WorldMobile=workspaceView(()=>import('../../../views/World/WorldMobile.vue'));
+const LorebookMobile=workspaceView(()=>import('../../../views/Lorebook/LorebookMobile.vue'));
+const CharactersMobile=workspaceView(()=>import('../../../views/Characters/CharactersMobile.vue'));
+const SynopsisMobile=workspaceView(()=>import('../../../views/Synopsis/SynopsisMobile.vue'));
+const StructureMobile=workspaceView(()=>import('../../../views/Structure/StructureMobile.vue'));
+const BlueprintIndex=workspaceView(()=>import('../../../views/Blueprint/BlueprintMobileNew.vue'));
+const ProductionMobile=workspaceView(()=>import('../../../views/Production/ProductionMobile.vue'));
+const SettingsMobile=workspaceView(()=>import('../../../views/Settings/SettingsMobile.vue'));
+const StyleMobile=workspaceView(()=>import('../../../views/Style/StyleMobile.vue'));
+const EngineMobile=workspaceView(()=>import('../../../views/Engine/EngineMobile.vue'));
+const DashboardMobile=workspaceView(()=>import('../../../views/Dashboard/DashboardMobile.vue'));
+const VersionManager=workspaceView(()=>import('../../dlg-editor/VersionManager.vue'));
 
 const projectStore = useProjectStore();
 const chat = useChatStore();
@@ -517,6 +515,7 @@ async function quickPreview() {
 let observer: IntersectionObserver | null = null;
 
 function setupObserver() {
+  if (typeof IntersectionObserver==='undefined') return;
   const options = {
     root: containerRef.value,
     rootMargin: '-40% 0px -40% 0px',
@@ -552,7 +551,7 @@ const onImmersiveChange = (active: unknown) => {
 };
 
 onMounted(() => {
-  setTimeout(setupObserver, 200);
+  setupObserver();
 
   // 确保移动端独立初始化项目列表并恢复上次选中的项目
   if (projectStore.projects.length === 0) {
@@ -561,8 +560,6 @@ onMounted(() => {
 
 
   bus.on('mobile-flow-immersive', onImmersiveChange);
-
-
 
   try {
     const stored = localStorage.getItem('spark_fullscreen');

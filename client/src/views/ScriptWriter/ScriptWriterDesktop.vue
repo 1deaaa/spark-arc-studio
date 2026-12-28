@@ -341,10 +341,8 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { UiButton, UiIcon, UiModal, UiTooltip } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { useOnboarding } from '../../onboarding';
-import VersionManager from '../../components/dlg-editor/VersionManager.vue';
 import HeaderToolbar from '../../components/layouts/desktop/HeaderToolbar.vue';
 import FileTree from '../../components/file-explorer/FileTree.vue';
-import BlueprintView from '../Blueprint/BlueprintIndex.vue';
 import DialogueTree from '../../components/dlg-editor/DialogueTree.vue';
 import SampleCopy from '../../components/dlg-editor/SampleCopy.vue';
 import ChangeReview from '../../components/dlg-editor/ChangeReview.vue';
@@ -353,8 +351,6 @@ import NovelReader from '../../components/dlg-editor/NovelReader.vue';
 import StorySaveStatus from '@/components/dlg-editor/StorySaveStatus.vue';
 import NodeEditor from '../../components/dlg-editor/NodeEditor.vue';
 import AiPanel from '../../components/dlg-editor/AiPanel.vue';
-import StoryMemoryPanel from '../../components/dlg-editor/StoryMemoryPanel.vue';
-import LorebookEditor from '../../components/lorebook/LorebookEditor.vue';
 import AiSettingsPanel from '../../components/lorebook/AiSettingsPanel.vue';
 import CharacterGeneratorPanel from '../../components/lorebook/CharacterGeneratorPanel.vue';
 import GlobalLoading from '../../components/share/GlobalLoading.vue';
@@ -363,17 +359,6 @@ import ChatPanel from '../../components/chat/ChatPanel.vue';
 import ChatFileImportButton from '../../components/chat/ChatFileImportButton.vue';
 import ActivityBar from '../../components/layouts/desktop/ActivityBar.vue';
 import OnboardingHelpButton from '../../onboarding/components/OnboardingHelpButton.vue';
-
-// 这里的 View 引用改为新的分发器路径
-import WorldView from '../World/WorldIndex.vue';
-import CharactersView from '../Characters/CharactersIndex.vue';
-import SynopsisView from '../Synopsis/SynopsisIndex.vue';
-import StructureView from '../Structure/StructureIndex.vue';
-import StyleView from '../Style/StyleIndex.vue';
-import EngineView from '../Engine/EngineIndex.vue';
-import SettingsView from '../Settings/SettingsIndex.vue';
-import DashboardView from '../Dashboard/DashboardIndex.vue';
-import ChatDesktopView from '../ChatDesktop/ChatDesktopIndex.vue';
 
 import bus from '../../eventBus';
 import { useResizer } from '../../hooks/useResizer';
@@ -387,6 +372,21 @@ import { useAgentRegistry } from '../../composables/useAgentRegistry';
 import { shouldShowProductionInspector } from './productionInspector';
 import { PanelRightClose, PanelLeftClose, PanelLeftOpen, ChevronLeft, ScrollText, Wrench, Feather } from '@lucide/vue';
 import NovelExport from '../../components/dlg-editor/NovelExport.vue';
+import {workspaceView} from '@/components/layouts/workspaceView';
+
+const VersionManager=workspaceView(()=>import('../../components/dlg-editor/VersionManager.vue'));
+const BlueprintView=workspaceView(()=>import('../Blueprint/BlueprintDesktop.vue'));
+const StoryMemoryPanel=workspaceView(()=>import('../../components/dlg-editor/StoryMemoryPanel.vue'));
+const LorebookEditor=workspaceView(()=>import('../../components/lorebook/LorebookEditor.vue'));
+const WorldView=workspaceView(()=>import('../World/WorldDesktop.vue'));
+const CharactersView=workspaceView(()=>import('../Characters/CharactersIndex.vue'));
+const SynopsisView=workspaceView(()=>import('../Synopsis/SynopsisDesktop.vue'));
+const StructureView=workspaceView(()=>import('../Structure/StructureDesktop.vue'));
+const StyleView=workspaceView(()=>import('../Style/StyleDesktop.vue'));
+const EngineView=workspaceView(()=>import('../Engine/EngineDesktop.vue'));
+const SettingsView=workspaceView(()=>import('../Settings/SettingsDesktop.vue'));
+const DashboardView=workspaceView(()=>import('../Dashboard/DashboardDesktop.vue'));
+const ChatDesktopView=workspaceView(()=>import('../ChatDesktop/ChatDesktopIndex.vue'));
 
 const { t } = useI18n();
 const sceneStore = useSceneStore();
@@ -594,8 +594,6 @@ onMounted(() => {
   loadAgentRegistry();
   bus.on('toggle-ai-toolbox', onToggleAiToolboxEvent);
   bus.on('trigger-bridge', onBridgeRequest);
-
-
 
 });
 onUnmounted(() => {

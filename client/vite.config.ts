@@ -21,6 +21,9 @@ const apiTarget = process.env.SPARKARC_DEV_SERVER_URL || 'http://localhost:6688'
 
 export default defineConfig({
   base: './',
+  // 工作台与启动器独立预构建，避免常驻开发服务混用另一轮生成的 Vue 运行时。
+  cacheDir: 'node_modules/.vite/workspace',
+  optimizeDeps: { include: ['vue', 'markstream-vue'] },
   plugins: [vue(),tailwindcss()],
   server: {
     host: '0.0.0.0',

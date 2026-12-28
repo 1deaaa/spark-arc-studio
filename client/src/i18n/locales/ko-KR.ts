@@ -1038,6 +1038,7 @@ const koKR = {
     task: "‘{name}’ 조건 미충족",
   },
   loadingArt: {
+    unavailable: "페이지를 불러오지 못했습니다. 열어 둔 원고를 유지한 채 다시 시도할 수 있습니다.",
     creating: "집필 중…",
     cancel: "생성 취소",
     stats: "{count}자 작성 · 초당 {speed}자",
