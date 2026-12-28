@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { encodeLineLocator, parseLocator } from '../playtestLocator';
 import { encodeCard } from '../playtestCard';
 import { checkRevisit, exportRevisit } from '../playtestRevisit';
 
@@ -26,6 +27,9 @@ it('文字未变也可定位画面变化，不泄露地址与构思，旧格式�
   const revised=stories('雨停了。');
   Object.assign(revised[0].dlg[1],{presentation:{bg:'sun',sprite:'clear',illustration:'sea'}});
   const report=await checkRevisit(next,revised,raw);
+  const locator = encodeLineLocator(revised, report.history[1].point);
+  expect(parseLocator(locator)).toMatchObject({ text: '雨停了。', note: '' });
+  expect(locator).not.toMatch(/私人留言|私有构思|未选中的结局|private.png|秘密提示/);
   expect(report.changes).toEqual([]);
   expect(report.visuals).toEqual([{index:1,tracks:['bg','illustration']}]);
   const {visual,...legacy}=JSON.parse(raw);

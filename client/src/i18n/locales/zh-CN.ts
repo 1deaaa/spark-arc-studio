@@ -1794,6 +1794,8 @@ const zhCN = {
     failed: '编译失败，请检查登录状态和连接。',
   },
   playtest: {
+    revisedLine: "在写作台找新版第 {n} 步",
+    revisedHint: "随回放位置更新。只复制新版台词和定位所需的场景、说话人、分支与选项，不带旧稿和留言。粘贴到剧本工具箱 → 审稿。",
     locatorTarget: "定位到",
     reportedLine: "收到反馈的这句",
     noLocator: "场景未命名或内容过长，请在播放器核对。",

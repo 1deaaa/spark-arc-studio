@@ -68,10 +68,7 @@
               </option>
             </select>
           </label>
-          <button v-if="locator" @click="copy"><Copy :size="16" />{{ t('playtest.copyLocator') }}</button>
-          <p v-else role="status">{{ t('playtest.noLocator') }}</p>
-          <textarea v-if="manual" :aria-label="t('playtest.copyLocator')" readonly :value="locator" rows="3" @focus="selectAll" />
-          <p v-if="copied" role="status">{{ t('playtest.locatorCopied') }}</p>
+          <CopyLocator :value="locator" />
         </details>
         <p>{{ t('playtest.resume') }}</p>
         <PlaytestTrail v-if="card.history" :stories="stories" :history="card.history" can-jump @jump="jump" />
@@ -91,6 +88,7 @@ import { Copy, LocateFixed, MessageSquarePlus, X } from '@lucide/vue';
 import type { StoryScene } from '@/utils/scriptProgress';
 import RevisitCase from './RevisitCase.vue';
 import { encodeLocator } from '@/services/playtestLocator';
+import CopyLocator from './CopyLocator.vue';
 import PlaytestTrail from './PlaytestTrail.vue';
 import { jumpFromHistory, replayTrail, type ChoiceTrail, describePoint, encodeCard, issueKinds, readCard, type IssueKind, type PlaytestPoint, type PlaytestJump, type PlaytestSnapshot } from '@/services/playtestCard';
 
@@ -121,8 +119,7 @@ watch(card, () => { turn.value = -1; });
 const turns = computed(() => card.value?.history?.flatMap((step, index) =>
   step.via === undefined ? [] : [{ index, choice: step.choice || '#' + (step.via + 1) }]) ?? []);
 const locator = computed(() => card.value ? encodeLocator(props.stories, card.value, turn.value) : '');
-const clipboardText = computed(() => importing.value ? locator.value : encoded.value);
-watch(clipboardText, () => { copied.value = manual.value = false; });
+watch(encoded, () => { copied.value = manual.value = false; });
 
 const title = computed(() => t(props.recording ? 'choiceTrail.active' : 'playtest.title'));
 function begin() {
@@ -158,13 +155,13 @@ function selectAll(event: FocusEvent) {
   (event.target as HTMLTextAreaElement).select();
 }
 async function copy() {
-  const text = clipboardText.value;
+  const text = encoded.value;
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
-    if (clipboardText.value === text) copied.value = true;
+    if (encoded.value === text) copied.value = true;
   } catch {
-    if (clipboardText.value === text) manual.value = true;
+    if (encoded.value === text) manual.value = true;
   }
 }
 </script>

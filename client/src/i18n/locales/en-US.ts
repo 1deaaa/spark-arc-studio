@@ -1794,6 +1794,8 @@ const enUS = {
     failed: 'Build failed. Check sign-in and connection.',
   },
   playtest: {
+    revisedLine: "Find step {n} in the revised script",
+    revisedHint: "Follows the replay. Copies the current line, scene, speaker, branch and choices without old text or notes. Paste in Toolbox → Review.",
     locatorTarget: "Find",
     reportedLine: "Reported line",
     noLocator: "Unnamed scene or oversized reference. Check in the player.",

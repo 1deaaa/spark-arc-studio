@@ -1,5 +1,5 @@
 import type { ArcDialogueNode, ArcOptionNode, ArcScene } from './arcParser';
-import { storyLocation, type readCard } from './playtestCard';
+import { storyLocation, type readCard, type PlaytestPoint } from './playtestCard';
 import type { StoryScene } from '@/utils/scriptProgress';
 
 const format = 'sparkarc.playtest-locator.v1';
@@ -10,12 +10,16 @@ export function encodeLocator(stories: StoryScene[], card: Card, turn = -1) {
   const step = card.history?.[turn];
   if (turn !== -1 && step?.via === undefined) return '';
   const point = step?.point ?? card.point;
+  return encodeLineLocator(stories, point, card.note, step?.via);
+}
+
+export function encodeLineLocator(stories: StoryScene[], point: PlaytestPoint, note = '', via?: number) {
   const location = storyLocation(stories, point);
   const scene = stories[point.sceneIndex]?.scene_name;
   if (!location || !scene) return '';
   const { node, choices } = location;
   const raw = JSON.stringify({
-    format, scene, choices, via: step?.via, text: node.txt ?? '', note: card.note,
+    format, scene, choices, via, text: node.txt ?? '', note,
     speaker: node.speaker || String(node.chr ?? ''),
     options: (node.opt ?? []).map(opt => opt.optn ?? ''),
   });

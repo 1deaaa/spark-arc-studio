@@ -20,7 +20,15 @@
       <p>{{ t(result.changes.length ? 'revisit.diff' : 'revisit.equal', { count: result.changes.length }) }}</p>
       <p>{{ t(result.visuals ? (result.visuals.length ? 'revisit.visualDiff' : 'revisit.visualSame') : 'revisit.noVisual',
         {count:result.visuals?.length ?? 0}) }}</p>
-      <PlaytestTrail :stories="stories" :history="result.history" :changes="result.changes" :visuals="result.visuals" can-jump @jump="emit('jump', $event)" />
+      <PlaytestTrail :stories="stories" :history="result.history" :changes="result.changes" :visuals="result.visuals" can-jump @jump="emit('jump', $event)">
+        <template #line="{ point, index }">
+          <details v-if="snapshot.owner">
+            <summary>{{ t('playtest.revisedLine', { n: index + 1 }) }}</summary>
+            <p>{{ t('playtest.revisedHint') }}</p>
+            <CopyLocator :value="encodeLineLocator(stories, point)" />
+          </details>
+        </template>
+      </PlaytestTrail>
       <p>{{ t('playtest.resume') }}</p>
       <button @click="emit('jump', jumpFromHistory(result.history,result.history.length-1))">
         <LocateFixed :size="15" />{{ t('revisit.end') }}
@@ -37,6 +45,8 @@ import { downloadBlob } from '@/utils/downloadBlob';
 import { caseLimit, checkRevisit, exportRevisit } from '@/services/playtestRevisit';
 import { jumpFromHistory, type PlaytestJump, type PlaytestSnapshot } from '@/services/playtestCard';
 import type { StoryScene } from '@/utils/scriptProgress';
+import { encodeLineLocator } from '@/services/playtestLocator';
+import CopyLocator from './CopyLocator.vue';
 import PlaytestTrail from './PlaytestTrail.vue';
 
 const props = defineProps<{ snapshot: PlaytestSnapshot; stories: StoryScene[]; raw?: string }>();

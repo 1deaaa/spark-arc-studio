@@ -1794,6 +1794,8 @@ const koKR = {
     failed: '로그인 상태와 연결을 확인하세요.',
   },
   playtest: {
+    revisedLine: "집필실에서 새 버전 {n}단계 찾기",
+    revisedHint: "재생 위치에 따라 새 대사, 장면, 화자, 분기와 선택지만 복사합니다. 이전 원고와 의견은 제외됩니다. 대본 도구함 검토 탭에 붙여 넣으세요.",
     locatorTarget: "찾을 위치",
     reportedLine: "의견이 달린 대사",
     noLocator: "장면 이름이 없거나 내용이 너무 깁니다. 플레이어에서 확인하세요.",

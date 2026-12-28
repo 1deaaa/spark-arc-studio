@@ -32,6 +32,7 @@
         <small>{{ turn.i + 1 }}</small>{{ turn.choice }}
       </button>
     </div>
+    <slot name="line" :point="at.point" :index="index" />
     <small v-if="canJump">{{ t(destination.choices ? 'choiceTrail.sceneComplete':'choiceTrail.scenePartial') }}</small>
     <button v-if="canJump && index !== history.length - 1" class="resume" @click="emit('jump', destination)">
       <LocateFixed :size="15" />{{ t('choiceTrail.here') }}
