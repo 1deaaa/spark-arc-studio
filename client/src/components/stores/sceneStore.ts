@@ -656,10 +656,12 @@ export const useSceneStore = defineStore('scene', {
         await this.loadStory(current.filePath);
       }
     },
-    async loadStory(filePath: string | null | undefined, expectedUnitId?: string) {
-      if (this.currentFilePath && this.currentFilePath !== filePath && !await this.flushStorySave()) return;
+    async loadStory(filePath: string | null | undefined, expectedUnitId?: string,
+      target?: { revision: string; active: () => boolean }) {
+      if (!target && this.currentFilePath && this.currentFilePath !== filePath && !await this.flushStorySave()) return;
+      if (target && !target.active()) return false;
       const requestId = ++storyLoadRequestSeq;
-      this.arcWarnings = null;
+      if (!target) this.arcWarnings = null;
         if (!filePath) {
           this.scriptData = [];
           this.currentFilePath = null;
@@ -682,10 +684,12 @@ export const useSceneStore = defineStore('scene', {
         const key = storyPersistKey(requestedProject, filePath);
         const pending = loadCreativeCache<PendingDraft>(draftKey(key));
         const recovering = this.currentFilePath !== filePath && pending?.base?.revision;
+        // 回执导航先核实身份和版本，避免将同路径缓存或待恢复草稿提前切进编辑器。
+        if (target && pending) return false;
         if (recovering && pending) {
           storyBases.set(key, pending.base);
           this._applyStorySnapshot(normalizeStoryResponse(filePath, pending.content));
-        } else if (filePath.endsWith('.md') && cached?.currentFilePath === filePath && this.currentFilePath !== filePath
+        } else if (!target && filePath.endsWith('.md') && cached?.currentFilePath === filePath && this.currentFilePath !== filePath
             && (!expectedUnitId || expectedUnitId === cached.unitId) && storyBases.has(key)) {
           this._applyStorySnapshot(cached);
         }
@@ -697,6 +701,7 @@ export const useSceneStore = defineStore('scene', {
           return;
         }
         if (key !== storyPersistKey(requestedProject, filePath)) return;
+        if (target && (!target.active() || target.revision !== data.revision || loadCreativeCache(draftKey(key)))) return false;
         if (expectedUnitId && data.unit_id !== expectedUnitId) {
           bus.emit('toast', { type: 'error', message: i18n.global.t('storyRename.changedUnit') });
           return false;
@@ -729,6 +734,7 @@ export const useSceneStore = defineStore('scene', {
         if (remoteSnapshot.fileFormat === 'novel') rememberChapter(requestedProject, filePath, data.unit_id);
         saveCreativeCache(cacheKey, { ...remoteSnapshot, unitId: data.unit_id });
         this._resetStoryHistory();
+        if (target) return true;
       } catch (error: unknown) {
         console.error('加载剧本失败:', error);
         bus.emit('toast', { type: 'error', message: `加载剧本失败: ${getErrorMessage(error)}` });

@@ -1471,6 +1471,10 @@ const jaJP = {
     none: "該当するプロジェクトはありません",
   },
   chatActivity: {
+    onlyAttention: "要確認の {n} 場面のみ",
+    allVerified: "すべての記録が原稿と一致しています。",
+    openCurrent: "現在の原稿を開く",
+    openFailed: "切り替えませんでした。編集を保存し、執筆モードを確認してから再照合してください。",
     tasks: "プロジェクトのタスク",
     writing: "直近の自動執筆",
     verify: "保存済み原稿を照合",

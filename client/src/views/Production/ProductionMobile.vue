@@ -41,7 +41,7 @@
               </ui-button>
             </ui-dropdown>
             <ManuscriptImport v-if="isNovelMode" ref="importDialog" :project="projectId || ''" dialog-only />
-            <ChangeReview ref="reviewDialog" :project="projectId || ''" dialog-only />
+            <ChangeReview writer ref="reviewDialog" :project="projectId || ''" dialog-only />
             <NovelExport v-if="isNovelMode" :project="projectId" compact />
           </div>
         </div>

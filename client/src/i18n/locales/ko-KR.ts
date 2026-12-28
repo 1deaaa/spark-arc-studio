@@ -1471,6 +1471,10 @@ const koKR = {
     none: "일치하는 프로젝트가 없습니다",
   },
   chatActivity: {
+    onlyAttention: "확인할 장면 {n}개만 보기",
+    allVerified: "모든 저장 기록이 원고와 일치합니다.",
+    openCurrent: "현재 원고 열기",
+    openFailed: "원고를 전환하지 않았습니다. 편집 내용을 저장하고 작업 모드를 확인한 뒤 버전을 다시 확인하세요.",
     tasks: "프로젝트 작업",
     writing: "최근 자동 집필",
     verify: "저장 원고 확인",

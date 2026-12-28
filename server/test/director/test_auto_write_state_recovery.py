@@ -71,7 +71,8 @@ def test_check_saved_versions_preserves_gaps_and_reads_only_on_demand(tmp_path, 
     (root / "1-4 岸边.arc").write_text("早期稿", encoding="utf8")
     (root / "甲.__spark__chap=001.scene=005.arc").write_text("甲", encoding="utf8")
     (root / "乙.__spark__chap=001.scene=005.arc").write_text("乙", encoding="utf8")
-    revision = state.read_text_snapshot(str(first)).revision
+    snapshot, unit_id = state.read_manuscript_snapshot("7", "sample", str(first))
+    revision = snapshot.revision
     state.save_auto_write_state("7", "sample", {"status": "interrupted", "savedScenes": [
         {"chapterIndex": 0, "sceneIndex": i, "revision": revision} for i in range(3)
     ]})
@@ -81,9 +82,25 @@ def test_check_saved_versions_preserves_gaps_and_reads_only_on_demand(tmp_path, 
         "verified", "changed", "missing", "existing", "ambiguous", "pending", "pending",
     ]
     assert [c["exists"] for c in verified["chapterFiles"]] == [True, False]
-    def unexpected_read(path):
+    assert verified["sceneFiles"][0]["openTarget"] == {"unitId": unit_id, "path": "开头", "revision": revision}
+    assert not any("openTarget" in row for row in verified["sceneFiles"][1:])
+
+    # 同一个文件改名仍能回看，同位置换了一份新稿则只显示版本变化。
+    state.save_auto_write_state("7", "sample", {"status": "complete", "savedScenes": [
+        {"chapterIndex": 0, "sceneIndex": 0, "revision": revision, "unitId": unit_id}
+    ]})
+    renamed = first.with_name("新标题.__spark__chap=001.scene=001.arc")
+    first.rename(renamed)
+    changed = state.build_auto_write_state_payload("7", "sample", outline, verify_saved=True)["sceneFiles"][0]
+    assert changed["recovery"] == "changed" and changed["openTarget"]["path"] == "新标题"
+    renamed.rename(first)
+    first.write_text("同位置的另一篇", encoding="utf8")
+    replaced = state.build_auto_write_state_payload("7", "sample", outline, verify_saved=True)["sceneFiles"][0]
+    assert "openTarget" not in replaced
+
+    def unexpected_read(*args):
         raise AssertionError("普通轮询不应读正文")
-    monkeypatch.setattr(state, "read_text_snapshot", unexpected_read)
+    monkeypatch.setattr(state, "read_manuscript_snapshot", unexpected_read)
     poll = state.build_auto_write_state_payload("7", "sample", outline)
     assert not any("recovery" in scene for scene in poll["sceneFiles"])
     assert set(root.iterdir()) == before

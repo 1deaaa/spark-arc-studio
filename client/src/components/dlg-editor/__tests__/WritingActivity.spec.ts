@@ -27,6 +27,21 @@ it('只展示本轮末次有效回执，主动核对才显示版本变化，关�
   await flushPromises();
   expect(read.mock.calls.map(([project, verify]) => [project, verify])).toEqual([['测试作品', false], ['测试作品', true]]);
   expect(view.text()).toContain(zhCN.writeRecovery.changed);
+  const checked = { ...state, savedScenes: [row, { ...row, sceneIndex: 2, filename: '新港' }],
+    sceneFiles: [
+      { chapterIndex: 0, sceneIndex: 1, recovery: 'changed' },
+      { chapterIndex: 0, sceneIndex: 2, recovery: 'verified',
+        openTarget: { path: '新港', revision: row.revision, unitId: 'new' } },
+    ] };
+  read.mockResolvedValueOnce(checked);
+  await view.setProps({ writer: true });
+  await view.get('button').trigger('click');
+  await flushPromises();
+  expect(view.findAll('li button')).toHaveLength(1);
+  await view.get('input').setValue(true);
+  expect(view.findAll('li')).toHaveLength(1);
+  expect(view.get('li').text()).toContain('雾港');
+  expect(view.find('li button').exists()).toBe(false);
   view.unmount();
   expect(read.mock.calls[0][2]?.aborted).toBe(true);
 });

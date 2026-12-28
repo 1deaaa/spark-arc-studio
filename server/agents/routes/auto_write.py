@@ -41,7 +41,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from core.auth import get_current_user
-from core.text_revision import read_text_snapshot
+from core.text_revision import read_manuscript_snapshot
 from core.utils import get_project_path, project_instance_key
 from core.project_settings import get_project_story_tags, get_workspace_mode
 from agents.story_terminology import get_story_terminology
@@ -760,7 +760,7 @@ async def generate_script_stream(
                     raise RuntimeError(
                         f"编剧报告已落盘，但找不到{terms['unit']}文件：{saved_relative_path}"
                     )
-                snapshot = read_text_snapshot(saved_absolute_path)
+                snapshot, unit_id = read_manuscript_snapshot(user_id, project_name, saved_absolute_path)
                 if saved_payload.get("revision") and saved_payload["revision"] != snapshot.revision:
                     raise RuntimeError("正文在保存后已被其他操作修改，请核对稿件后再继续。")
                 current_scene_full_text = snapshot.content.strip()
@@ -780,7 +780,7 @@ async def generate_script_stream(
                 next_chapter, next_scene = (i, scene_idx + 1) if scene_idx + 1 < len(scenes) else (i + 1, 0)
                 receipt = {
                     "chapterIndex": i, "sceneIndex": scene_idx, "filename": display_filename,
-                    "revision": snapshot.revision, "chars": total_chars,
+                    "revision": snapshot.revision, "chars": total_chars, "unitId": unit_id,
                 }
                 saved_scenes.append(receipt)
                 generated_scene_files.append(display_filename)

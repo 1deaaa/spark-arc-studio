@@ -1471,6 +1471,10 @@ const enUS = {
     none: "No matching projects",
   },
   chatActivity: {
+    onlyAttention: "Show only scenes to review ({n})",
+    allVerified: "All receipts match the current drafts.",
+    openCurrent: "Open current draft",
+    openFailed: "Draft not opened. Save your edits, check the workspace mode and verify the versions again.",
     tasks: "Project tasks",
     writing: "Latest auto-writing run",
     verify: "Check saved drafts",

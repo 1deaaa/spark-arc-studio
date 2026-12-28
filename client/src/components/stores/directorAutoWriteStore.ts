@@ -32,6 +32,7 @@ export type AutoWriteStatus =
   | 'error';
 
 interface SavedScene {
+  unitId?: string | null;
   chapterIndex: number;
   sceneIndex: number;
   filename: string;

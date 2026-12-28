@@ -3,18 +3,28 @@
     <header>
       <strong>{{ t('chatActivity.writing') }}</strong>
       <span v-if="state && !offline">{{ t('chatActivity.' + status) }}</span>
-      <button type="button" :disabled="loading" @click="load(true)">{{ t('chatActivity.verify') }}</button>
+      <button type="button" :disabled="loading || opening" @click="load(true)">{{ t('chatActivity.verify') }}</button>
     </header>
     <p v-if="offline" role="alert">{{ t('chatActivity.offline') }}</p>
     <template v-else-if="state">
       <p v-if="state.status === 'running'">{{ [state.currentChapterTitle, state.currentSceneTitle].filter(Boolean).join(' › ') }}</p>
       <details v-if="receipts.length" :key="state.runId">
         <summary>{{ t('components.directorAutoWrite.receipts', { count: receipts.length, chars }) }}</summary>
-        <ol>
-          <li v-for="row in receipts" :key="key(row)">
+        <label v-if="checked">
+          <input type="checkbox" v-model="onlyAttention" />
+          {{ t('chatActivity.onlyAttention', { n: attention.length }) }}
+        </label>
+        <p v-if="openFailed" role="alert">{{ t('chatActivity.openFailed') }}</p>
+        <p v-if="!displayed.length" role="status">{{ t('chatActivity.allVerified') }}</p>
+        <ol v-else>
+          <li v-for="row in displayed" :key="key(row)">
             <span>{{ row.chapterIndex + 1 }}.{{ row.sceneIndex + 1 }}</span>
-            <span>{{ row.filename }}</span>
-            <small>{{ t('writeRecovery.' + (verified.get(key(row)) ?? 'unchecked')) }}</small>
+            <span>{{ row.target?.path || row.filename }}</span>
+            <small>{{ t('writeRecovery.' + row.recovery) }}</small>
+            <button v-if="writer && row.target && state.status !== 'running'" type="button"
+              :disabled="opening || loading || disabled" @click="open(row.target)">
+              {{ t('chatActivity.openCurrent') }}
+            </button>
           </li>
         </ol>
       </details>
@@ -27,9 +37,10 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { mergeSavedScenes, type AutoWriteSnapshot } from '@/components/stores/directorAutoWriteStore';
-import { readAutoWriteState, type ScenePlanItem } from '@/services/autoWriteStatus';
+import { readAutoWriteState, type ScenePlanItem, type ReceiptTarget } from '@/services/autoWriteStatus';
 
-const props = defineProps<{ project: string }>();
+const props = defineProps<{ project: string; writer?: boolean; disabled?: boolean }>();
+const emit = defineEmits<{ opened: [] }>();
 const { t } = useI18n();
 const state = shallowRef<AutoWriteSnapshot & { sceneFiles?: ScenePlanItem[] }>();
 const status = computed(() => state.value?.status === 'complete' ? 'completed' : state.value?.status);
@@ -45,18 +56,53 @@ const receipts = computed(() => {
   }
   return mergeSavedScenes([], [...latest.values()]);
 });
-const verified = computed(() => new Map(state.value?.sceneFiles?.map(row => [key(row), row.recovery])));
+const checked = ref(false);
+const onlyAttention = ref(false);
+const opening = ref(false);
+const openFailed = ref(false);
+const rows = computed(() => {
+  const plan = new Map(state.value?.sceneFiles?.map(row => [key(row), row]));
+  return receipts.value.map(row => {
+    const item = plan.get(key(row));
+    const recovery = item?.recovery ?? 'unchecked';
+    const target = item?.openTarget;
+    const matches = target && (recovery === 'verified' ? target.revision === row.revision
+      : recovery === 'changed' && target.unitId === row.unitId);
+    return { ...row, recovery, target: matches ? target : undefined };
+  });
+});
+const attention = computed(() => rows.value.filter(row => row.recovery !== 'verified'));
+const displayed = computed(() => checked.value && onlyAttention.value ? attention.value : rows.value);
+
+async function open(target: ReceiptTarget) {
+  if (opening.value || loading.value || props.disabled || !props.writer) return;
+  opening.value = true;
+  openFailed.value = false;
+  try {
+    const { useFileStore } = await import('@/components/stores/fileStore');
+    if (controller.signal.aborted) return;
+    if (await useFileStore().openReceipt(props.project, target, controller.signal)) emit('opened');
+    else openFailed.value = true;
+  } catch {
+    openFailed.value = true;
+  } finally {
+    opening.value = false;
+  }
+}
 const chars = computed(() => receipts.value.reduce((sum, row) => sum + row.chars, 0).toLocaleString());
 let timer: ReturnType<typeof setTimeout>;
 
 async function load(verify = false) {
   const { signal } = controller;
-  if (loading.value || signal.aborted || document.hidden) return;
+  if (opening.value || loading.value || signal.aborted || document.hidden) return;
   clearTimeout(timer);
   loading.value = true;
   try {
     const response = await readAutoWriteState(props.project, verify, signal);
     if (signal.aborted) return;
+    if (state.value?.runId !== response.runId) onlyAttention.value = false;
+    checked.value = verify;
+    openFailed.value = false;
     state.value = response;
     offline.value = false;
   } catch {
@@ -84,6 +130,8 @@ onBeforeUnmount(() => {
 header { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; }
 button,summary { color:var(--spark-revision-mark); cursor:pointer; }
 button { margin-inline-start:auto; padding:.4rem; }
+label { display:flex; align-items:center; gap:.4rem; margin-top:.5rem; }
+li button { grid-column:2 / -1; }
 ol { max-height:30dvh; overflow:auto; padding:0; }
 li { display:grid; gap:.65rem; grid-template-columns:auto 1fr auto; padding:.55rem 0;
   border-top:1px dashed var(--spark-revision-rule); align-items:center; }

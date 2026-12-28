@@ -26,7 +26,7 @@
                   <div class="file-section-header">
                     <span class="file-section-title">{{ t('views.scriptWriter.desktop.workspaceManager') }}</span>
                     <SampleCopy v-if="visitedWriter" :project="projectStore.currentProject || ''" :mode="workspaceMode" />
-                    <ChangeReview v-if="visitedWriter" :project="projectStore.currentProject || ''" />
+                    <ChangeReview writer v-if="visitedWriter" :project="projectStore.currentProject || ''" />
                     <ManuscriptImport v-if="visitedWriter && isNovelWorkspace" :project="projectStore.currentProject || ''" />
                     <NovelExport v-if="visitedWriter && isNovelWorkspace" :project="projectStore.currentProject" />
                     <ui-tooltip trigger="hover">

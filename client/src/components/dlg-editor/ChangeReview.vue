@@ -19,7 +19,7 @@
       </div>
       <p v-else-if="referenceLost" role="status">{{ t('wording.lost') }}</p>
       <template v-if="visible && showTasks" :key="project">
-        <WritingActivity :project="project" />
+        <WritingActivity :project="project" :writer="writer" :disabled="busy" @opened="visible = false" />
         <ChatActivityList :project="project" />
       </template>
       <p v-if="newer || unavailable" role="status" class="notice">{{ t(newer ? 'reviewActivity.newer' : 'reviewActivity.offline') }}</p>
@@ -208,7 +208,7 @@ import { relocateChange, type TargetChoice, compareChange, type Comparison, appl
 
 const WritingActivity = defineAsyncComponent(() => import('./WritingActivity.vue'));
 const ChatActivityList = defineAsyncComponent(() => import('./ChatActivityList.vue'));
-const props = defineProps<{ project: string; dialogOnly?: boolean }>();
+const props = defineProps<{ project: string; dialogOnly?: boolean; writer?: boolean }>();
 const { t } = useI18n();
 const visible = ref(false);
 const showTasks = ref(false);

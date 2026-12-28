@@ -8,9 +8,10 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List
 
 from core.utils import get_project_path, get_project_stories_path, safe_join
-from core.text_revision import read_text_snapshot
+from core.text_revision import read_manuscript_snapshot
 from core.json_state import json_state_lock, load_json_file, save_json_file_atomic
 from story.file_naming import (
+    build_display_story_path,
     build_scene_story_filename,
     canonical_chapter_display_name,
     canonical_scene_display_name,
@@ -336,7 +337,7 @@ def _output_plan(user_id: str, project_name: str, outline: dict, export_format: 
     recent = set(list(receipts)[-128:])
     remaining = 8 * 1024 * 1024
 
-    def check(paths, position):
+    def check(paths, position, item):
         nonlocal remaining
         receipt = receipts.get(position)
         if len(paths) > 1:
@@ -355,10 +356,17 @@ def _output_plan(user_id: str, project_name: str, outline: dict, export_format: 
             if size > remaining:
                 return "unchecked"
             remaining -= size
-            current = read_text_snapshot(path)
-        except (OSError, ValueError):
+            current, unit_id = read_manuscript_snapshot(user_id, project_name, path)
+        except (OSError, LookupError, ValueError):
             return "unchecked"
-        return "verified" if receipt["revision"] == current.revision else "changed"
+        unchanged = receipt["revision"] == current.revision
+        # 旧回执只有版本号。版本变化时仅凭大纲位置或同名文件不能认定是原稿。
+        if unit_id and (unit_id == receipt.get("unitId") or (unchanged and not receipt.get("unitId"))):
+            item["openTarget"] = {
+                "path": build_display_story_path(*os.path.split(paths[0])),
+                "unitId": unit_id, "revision": current.revision,
+            }
+        return "verified" if unchanged else "changed"
 
     chapters, scenes = [], []
     nodes = [node for node in outline.get("nodes") or [] if node.get("type") == "chapter"]
@@ -377,7 +385,7 @@ def _output_plan(user_id: str, project_name: str, outline: dict, export_format: 
             filename = strip_story_filename_meta(os.path.basename(paths[0])) if paths else expected
             item = {**group, "sceneIndex": i, "sceneTitle": label, "filename": filename, "exists": bool(paths)}
             if verify is not None:
-                item["recovery"] = check(paths, (index, i))
+                item["recovery"] = check(paths, (index, i), item)
             scenes.append(item)
         chapters.append({**group, "filename": first or build_chapter_output_filename(title, export_format),
                          "exists": exists})

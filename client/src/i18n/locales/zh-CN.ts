@@ -1471,6 +1471,10 @@ const zhCN = {
     none: "没有符合的项目",
   },
   chatActivity: {
+    onlyAttention: "只看待核对的 {n} 场",
+    allVerified: "当前回执均与稿件一致。",
+    openCurrent: "打开当前稿",
+    openFailed: "未切换稿件。请先保存手头的修改，确认工作台模式，再重新核对版本。",
     tasks: "项目任务",
     writing: "最近一次自动写作",
     verify: "核对已保存稿件",

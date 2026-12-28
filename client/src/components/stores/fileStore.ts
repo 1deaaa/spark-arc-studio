@@ -1,3 +1,4 @@
+import type { ReceiptTarget } from '@/services/autoWriteStatus';
 import { lastChapter } from '@/utils/novelResume';
 import { defineStore } from 'pinia';
 import { fetchStoryFile, fetchFileTree, createFileOrFolder, deleteFileOrFolder, renameFileOrFolder } from '@/services/api';
@@ -200,6 +201,35 @@ export const useFileStore = defineStore('file', {
         bus.emit('toast', { type: 'error', message: i18n.global.t('storyRename.treeUnavailable') });
         console.error('加载文件树失败:', error);
       }
+    },
+    async openReceipt(project: string, target: ReceiptTarget, signal: AbortSignal) {
+      const scene = useSceneStore();
+      const owner = getUserId();
+      const file = scene.currentFilePath;
+      const selected = this.selectedFile;
+      const format = target.path.endsWith('.md') ? 'novel' : 'arc';
+      const active = () => !signal.aborted && !this.recovery && getUserId() === owner &&
+        useProjectStore().currentProject === project && scene.currentFilePath === file &&
+        this.selectedFile === selected && this.activeFormatFilter === format && !scene.conflict;
+      if (!active() || !target.unitId || !target.revision || !target.path) return false;
+      if (file && !await scene.flushStorySave()) return false;
+      const revision = scene.savedStoryRevision();
+      const valid = () => active() && (!file || (!!revision && scene.savedStoryRevision() === revision));
+      if (!valid()) return false;
+      // 树和正文都核对后才切换选中行，失败时不影响作者手上的旧稿。
+      const request = fileTreeRequestSeq;
+      const tree = await fetchFileTree(project, format);
+      const current = () => request === fileTreeRequestSeq && valid();
+      if (!current()) return false;
+      const matches = flattenFileTree(tree).filter(row => row.type === 'story' &&
+        (row.path === target.path || row.unit_id === target.unitId));
+      const match = matches[0];
+      if (matches.length !== 1 || match.path !== target.path || match.unit_id !== target.unitId) return false;
+      if (!await scene.loadStory(target.path, target.unitId, { revision: target.revision, active: current })) return false;
+      this.fileTree = tree;
+      this.confirmedTree = { owner, project, format };
+      this.selectedFile = match;
+      return true;
     },
     async setCurrentFile(projectName: string, filePath: string, exact = false) {
       // 确保文件树存在（首次进入时可能还未加载或未完成）

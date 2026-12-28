@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 
 const mocks = vi.hoisted(() => ({
   absorbStoryMemory: vi.fn(),
+  fetchFileTree: vi.fn(),
   fetchStoryFile: vi.fn(),
   fetchStoryRevision: vi.fn(),
   mergeStoryDialogue: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock('@/services/api', async () => {
   return {
     ...actual,
     absorbStoryMemory: mocks.absorbStoryMemory,
+    fetchFileTree: mocks.fetchFileTree,
     fetchStoryFile: mocks.fetchStoryFile,
     fetchStoryRevision: mocks.fetchStoryRevision,
     mergeStoryDialogue: mocks.mergeStoryDialogue,
@@ -25,6 +27,7 @@ vi.mock('@/services/api', async () => {
 
 import { useProjectStore } from '../projectStore';
 import { useSceneStore } from '../sceneStore';
+import { useFileStore } from '../fileStore';
 
 
 function deferred<T>() {
@@ -40,6 +43,7 @@ describe('sceneStore 并发契约', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     localStorage.clear();
+    mocks.fetchFileTree.mockReset();
     mocks.fetchStoryFile.mockReset();
     mocks.fetchStoryRevision.mockReset();
     mocks.mergeStoryDialogue.mockReset();
@@ -81,6 +85,40 @@ describe('sceneStore 并发契约', () => {
     await store.undoStoryEdit();
     expect(store.scriptData).toBe('本地');
     await store.flushStorySave();
+  });
+
+  it('从回执打开须同时匹配文件身份和版本，迟到的读取不能盖掉编辑中的稿件', async () => {
+    const store = useSceneStore();
+    const files = useFileStore();
+    const target = { path: '终章.md', unitId: 'u2', revision: 'v2' };
+    const node = { path: target.path, name: '终章', unit_id: target.unitId, type: 'story' };
+    const saved = { content: '终章内容', unit_id: target.unitId, revision: target.revision };
+    const signal = new AbortController().signal;
+    files.activeFormatFilter = 'novel';
+    mocks.fetchStoryFile.mockResolvedValueOnce({ content: '开场', revision: 'v1' });
+    await store.loadStory('开场.md');
+    mocks.fetchFileTree.mockResolvedValueOnce([node, { ...node, unit_id: 'other' }]).mockResolvedValue([node]);
+    expect(await files.openReceipt('demo', target, signal)).toBe(false);
+    expect(mocks.fetchStoryFile).toHaveBeenCalledTimes(1);
+    mocks.fetchStoryFile.mockResolvedValueOnce({ ...saved, revision: 'v3' });
+    expect(await files.openReceipt('demo', target, signal)).toBe(false);
+    expect(store.currentFilePath).toBe('开场.md');
+    const job = deferred<typeof saved>();
+    const started = deferred<boolean>();
+    mocks.fetchStoryFile.mockImplementationOnce(() => { started.resolve(true); return job.promise; });
+    const opening = files.openReceipt('demo', target, signal);
+    await started.promise;
+    store.scriptData = '刚写的开场';
+    job.resolve(saved);
+    expect(await opening).toBe(false);
+    expect(store.scriptData).toBe('刚写的开场');
+    expect(files.selectedFile).toBeNull();
+    mocks.saveStory.mockResolvedValueOnce({ revision: 'v1b' });
+    mocks.fetchStoryFile.mockResolvedValueOnce(saved);
+    expect(await files.openReceipt('demo', target, signal)).toBe(true);
+    expect(files.selectedFile?.path).toBe(target.path);
+    expect(store.scriptData).toBe('终章内容');
+    expect(mocks.saveStory).toHaveBeenCalledWith('demo', '开场.md', '刚写的开场', 'v1');
   });
 
   it('外部版本只提示，稍后再看不改稿，明确载入才替换且不回写', async () => {

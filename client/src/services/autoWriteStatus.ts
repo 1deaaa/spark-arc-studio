@@ -1,6 +1,9 @@
 import { fetchWithAuth } from './apiClient';
 
+export type ReceiptTarget = { path: string; unitId: string; revision: string };
+
 export type ScenePlanItem = {
+  openTarget?: ReceiptTarget;
   chapterIndex: number;
   sceneIndex: number;
   sceneTitle?: string;

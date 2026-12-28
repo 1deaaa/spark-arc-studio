@@ -764,7 +764,7 @@ def test_auto_write_emits_prewrite_before_writing_scene(monkeypatch, tmp_path: P
         return {"updatedAt": "now", **fields}
 
     monkeypatch.setattr(auto_write, "patch_auto_write_state", fake_patch_state)
-    monkeypatch.setattr(auto_write, "get_project_path", lambda *_args: str(tmp_path))
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
     monkeypatch.setattr(auto_write, "load_worldview", lambda *_args: "世界观")
     monkeypatch.setattr(auto_write, "load_all_roles", lambda *_args: ("角色", {1: "林舟"}))
     monkeypatch.setattr(auto_write, "load_full_outline", lambda *_args: "完整大纲")
@@ -772,7 +772,7 @@ def test_auto_write_emits_prewrite_before_writing_scene(monkeypatch, tmp_path: P
     monkeypatch.setattr(auto_write, "get_project_story_tags", lambda *_args: {})
     monkeypatch.setattr(auto_write, "build_story_tags_hint", lambda _tags: "")
     monkeypatch.setattr(auto_write, "build_scene_context", lambda *_args, **_kwargs: "前文上下文")
-    scene_path = tmp_path / "stories" / "一 · 开端" / "1-1 初遇.arc"
+    scene_path = Path(auto_write.get_project_path("u4", "p4")) / "stories" / "一 · 开端" / "1-1 初遇.arc"
     monkeypatch.setattr(
         auto_write,
         "resolve_planned_scene_file_path",
@@ -899,6 +899,7 @@ def test_auto_write_emits_prewrite_before_writing_scene(monkeypatch, tmp_path: P
     assert state_updates[-1]["status"] == "interrupted"
     assert state_updates[-1]["savedScenes"] == [saved["receipt"]]
     assert saved["receipt"]["revision"] == read_text_snapshot(str(scene_path)).revision
+    assert saved["receipt"]["unitId"] == auto_write.read_manuscript_snapshot("u4", "p4", str(scene_path))[1]
     stop.clear()
 
     def fail_checkpoint(*args, **fields):
