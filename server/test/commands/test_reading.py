@@ -959,6 +959,48 @@ def test_scene_declarations_use_visible_source_and_keep_original_line_numbers(ap
     assert api.post("/api/story-references/demo", json={"scene": "塔门", "cursor": "-1:0"}).status_code == 422
 
 
+def test_writing_receipts_cli_mcp_and_workspace_share_evidence(api, capsys):
+    from pathlib import Path
+    from agents.auto_write_state import save_auto_write_state
+    from agents.routes.auto_write import get_auto_write_state
+    from core.text_revision import read_text_snapshot
+    from mcp_server.spark_control.server import check_writing_receipts
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def mcp(owner, attention=False, offset=0):
+        current_user_id.set(owner)
+        return json.loads(check_writing_receipts("demo", attention, offset, limit=1))
+
+    root = Path(ensure_project_directory("7", "demo"))
+    (root / "大纲.txt").write_text("## Chapter 1: 开端\n### 相逢\n### 离开", encoding="utf8")
+    path = next((root / "stories").glob("*.arc"))
+    revision = read_text_snapshot(str(path)).revision
+    receipt = dict(chapterIndex=0, sceneIndex=0, filename="隐藏文件名", chars=9, revision=revision)
+    save_auto_write_state("7", "demo", dict(status="interrupted", lastError="私人错误",
+        streamingPreview="私人预览", savedScenes=[receipt, receipt, dict(receipt, sceneIndex=1)]))
+    before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    assert main(["work", "receipts", "--project", "demo", "--limit", "1", "--json"],
+                transport=httpx.MockTransport(dispatch)) == 0
+    page = json.loads(capsys.readouterr().out)["data"]
+    assert page == contextvars.Context().run(mcp, "7")
+    assert page["total"] == 2 and page["attention"] == 1 and page["next_offset"] == 1
+    desk = get_auto_write_state("demo", {"user_id": "7"}, True)
+    assert page["items"][0]["unit_id"] == desk["sceneFiles"][0]["openTarget"]["unitId"]
+    assert page["items"][0]["current_revision"] == revision
+    assert not any(text in str(page) for text in ("隐藏文件名", "私人错误", "私人预览", "样例正文"))
+    filtered = contextvars.Context().run(mcp, "7", True)
+    assert filtered["items"][0]["recovery"] == "missing"
+    assert filtered["items"] == contextvars.Context().run(mcp, "7", False, 1)["items"]
+    assert contextvars.Context().run(mcp, "8")["total"] == 0
+    assert before == {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    path.write_text("替换", encoding="utf8")
+    updated = contextvars.Context().run(mcp, "7", True)
+    assert updated["base"] != page["base"] and updated["items"][0]["unit_id"] is None
+
+
 def test_outline_plan_cli_and_mcp_scoped_without_writes(api, capsys):
     from pathlib import Path
     from agents.structure_artifacts import save_project_outline

@@ -11,7 +11,7 @@ from story.presentation_audit import ImageReferenceInput, ImageReferencePage
 from story.arc_recut import ArcCutPlan, CutReport
 from story.passage import PassageQuery, PassageLocation
 from story.work_search import SearchInput, SearchPage
-from story.work_inventory import Inventory, ManuscriptSummary, PublicationCheck, OutlinePlan
+from story.work_inventory import Inventory, ManuscriptSummary, PublicationCheck, OutlinePlan, WritingReceipts
 from story.workspace_check import WorkspaceCheck
 from story.sample import SamplePreview
 from story.arc_replay import Recording, ReplayReport
@@ -54,6 +54,10 @@ class InventoryInput(Arguments):
 
 class ManuscriptListInput(InventoryInput):
     unit_id: str | None = Field(default=None, pattern="^[0-9a-f]{64}$", description="按稿件身份查找当前路径")
+
+
+class WritingReceiptInput(InventoryInput):
+    attention_only: bool = Field(default=False, description="只列需要核对的回执，包括未核实和缺失项")
 
 
 class OutlinePlanInput(InventoryInput):
@@ -490,6 +494,9 @@ SCENE = Command("scene.read", "按逻辑索引读取正文，省略场景时读�
                 example_args=("--chapter-index", "0", "--scene-index", "0"))
 OUTLINE = Command("outline.read", "读取指定逻辑分组的大纲原文", ReadChapterOutlineRawInput, True, str, mcp_name="read_chapter_outline_raw",
                   example_args=("--chapter-index", "0"))
+RECEIPTS = Command("work.receipts", "核对本轮自动写作的保存回执和稿件版本，不返回正文",
+                   WritingReceiptInput, True, WritingReceipts, mcp_name="check_writing_receipts",
+                   example_args=("--attention-only",))
 OUTLINE_PLAN = Command("outline.plan", "分页核对大纲拟生成的底稿及同名正文，不创建文件",
                        OutlinePlanInput, True, OutlinePlan, mcp_name="plan_outline_files",
                        example_args=("--format", "novel"))
@@ -562,7 +569,7 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
                  example_args=("--request-id", "draft-01"))
 
 COMMANDS = {cmd.name: cmd for cmd in (
-    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION,
+    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION,
     INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

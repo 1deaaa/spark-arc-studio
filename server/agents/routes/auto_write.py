@@ -67,7 +67,8 @@ from agents.stream_semantics import (
 )
 from agents.auto_write_state import (
     begin_auto_write_run,
-    build_auto_write_state_payload,
+    auto_write_format,
+    project_write_state,
     build_scene_output_filename,
     AutoWriteRunConflict,
     acknowledge_auto_write,
@@ -154,11 +155,6 @@ def record_auto_write_scene_review(
             lastReviewTarget=source_rel_path or scene_title or "",
         )
         return None
-
-
-def _resolve_export_format(user_id: str, project_name: str) -> str:
-    """根据项目 story tags 解析自动写作输出格式。"""
-    return "novel" if get_workspace_mode(user_id, project_name) == "novel" else "arc"
 
 
 def _require_nonempty_scene_body(content: str, export_format: str) -> int:
@@ -960,7 +956,7 @@ async def auto_write_start(
     mode = data.get("mode", "chapter_by_chapter")
     start_chapter_index = data.get("start_chapter_index", 0)
     start_scene_index = data.get("start_scene_index", 0)
-    export_format = _resolve_export_format(user_id, project_name)
+    export_format = auto_write_format(user_id, project_name)
     auto_review = bool(data.get("auto_review", False))
 
     # 加载大纲
@@ -1019,29 +1015,7 @@ def get_auto_write_state(
     user: dict = Depends(get_current_user),
     verify_saved: bool = False,
 ):
-    user_id = str(user["user_id"])
-    resolved_export_format = _resolve_export_format(user_id, project_name)
-    from story.outline_parser import parse_outline_markup
-    outline_path = os.path.join(get_project_path(user_id, project_name), "大纲.txt")
-    if not os.path.exists(outline_path):
-        return {
-            **build_auto_write_state_payload(user_id, project_name, {"nodes": []}, export_format=resolved_export_format),
-            "outlineExists": False,
-        }
-
-    with open(outline_path, "r", encoding="utf-8") as f:
-        outline = parse_outline_markup(f.read())
-
-    return {
-        **build_auto_write_state_payload(
-            user_id,
-            project_name,
-            outline,
-            export_format=resolved_export_format,
-            verify_saved=verify_saved,
-        ),
-        "outlineExists": True,
-    }
+    return project_write_state(str(user["user_id"]), project_name, verify_saved=verify_saved)
 
 
 @auto_write_router.post("/api/outline/{project_name}/auto-write-pause")

@@ -33,6 +33,8 @@
 - 按需查询，例如 `{"characters":["3","7"],"documents":["synopsis","beats"],"question":"守灯人最后一次见到阿澄是什么时候？"}`。documents 另支持 worldview 与 outline。角色卡中的 relations 是作者确认关系。单独核对 missing_characters，不要把同名角色当成缺失 ID。记忆命中需与正文交叉核实。
 - 限定分支时单独使用 `{"route":{"path":"塔.arc","recording":录制对象}}`，把占位符替换为作者提供的 work.replay 录制对象。默认只读对照路线共有事实。仅在作者选定路线后使用 writing_scope 为 current 的记录。过期时索取新版记录，不能退回项目记忆猜测。
 
+作者想核对自动写作成果时，先用 work receipts --attention-only 或 control_check_writing_receipts（attention_only=true）。按 next_offset 翻页，同轮 base 必须一致。说明总回执和待核对数，章节与场次从零起，向作者展示时加一。仅在返回 unit_id 时按身份用 work inspect 核对 current_revision。changed 表示版本变过，unchecked、unmapped、ambiguous 表示尚不能确认，不推断丢稿或自动补写。只在作者明确要求后准备改稿提案。
+
 1. 用 work list、chapter list 与 outline read 分清物理稿件和逻辑章节。从大纲开写时，先用 outline plan（MCP 为 control_plan_outline_files）按目标选择 novel 或 arc。按 next_offset 翻页，base 改变就重新核对。exists 只代表同名文件已存在，不表示正文已完成。只向作者说明建议新建与保留的稿件，交由作者在大纲页预览和勾选。不要要求作者运行命令或提供密钥。按人物别名、物件、事件用 work search 翻页，结合 scene read 核对原句与在场者。无可用接口时只用授权材料。未找到依据的内容标为待核实。
 2. 在工作副本按「稿件身份与版本、位置、证据、改动、依赖」分组。例如把一张票改成两张，先核对检票规则，再查折票动机、互斥选择、扣票数量、到站事件和结局。仅记录受影响项。素材按实际资源标识核对，不能依据标题直接替换。
 3. 同一稿件合并改动，先预览差异。检查个人锁定台词、刻意留白和已批准设定。遇到基线变化，保留原提议并重读受影响部分。未获写权限时用独立草稿交付。有待审接口时按其支持的范围提交，查询决定后再宣称采纳。

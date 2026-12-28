@@ -6,7 +6,8 @@ from pydantic import BaseModel
 
 from agents import reading_service
 from agents.outline_export import plan_outline
-from .catalog import OUTLINE_PLAN
+from agents.auto_write_state import writing_receipts
+from .catalog import OUTLINE_PLAN, RECEIPTS
 from core.character_store import CHARACTER_STORE_FILENAME
 from core.utils import get_user_projects_root, get_project_path, validate_project_name
 from story.arc_references import preview_links, scene_references
@@ -60,6 +61,7 @@ _HANDLERS = {
     SCENE: reading_service.read_chapter_scene,
     OUTLINE: reading_service.read_chapter_outline_raw,
     OUTLINE_PLAN: plan_outline,
+    RECEIPTS: writing_receipts,
 }
 
 

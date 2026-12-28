@@ -23,6 +23,7 @@ from fastmcp import FastMCP
 
 from commands.catalog import (
     OUTLINE_PLAN,
+    RECEIPTS,
     DISCOVER, INSPECT, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, PROPOSE, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
 )
 from story.changes import ChangeConflict
@@ -67,6 +68,7 @@ mcp = FastMCP(
 - inspect_change_base / propose_change / get_change_status: 仅在作者临时授权 MCP 后读取基线、提交待审提案和核对结果。不能审批
 - list_manuscripts: 查看项目中小说和剧本稿件的相对路径
 - check_publication: 发布前核对已保存剧本和跨稿跳转
+- check_writing_receipts: 只读核对自动写作保存记录，按待处理项筛选
 - plan_outline_files: 只读核对小说或剧本底稿的文件名、同名正文和稿件版本
 - replay_manuscript: 复现工作台导出的路线记录
 - search_manuscripts: 检索可见正文，使用 next_cursor 继续
@@ -136,6 +138,13 @@ def read_story_context(project_name: str, input: ContextQuery) -> str:
 def list_manuscripts(project_name: str, offset: int = 0, limit: int = 50, unit_id: str | None = None) -> str:
     """分页读取作品内小说和剧本清单。可用 unit_id 找回改名、重排后的稿件。"""
     return _work_query(MANUSCRIPTS, project_name, offset=offset, limit=limit, unit_id=unit_id)
+
+
+@mcp.tool(name=RECEIPTS.mcp_name)
+def check_writing_receipts(project_name: str, attention_only: bool = False,
+                           offset: int = 0, limit: int = 50) -> str:
+    """按实际回执核对本轮自动写作。只对已核实身份的稿件返回 unit_id，未核实不等于缺稿。"""
+    return _work_query(RECEIPTS, project_name, attention_only=attention_only, offset=offset, limit=limit)
 
 
 @mcp.tool(name=OUTLINE_PLAN.mcp_name)

@@ -20,6 +20,7 @@
 | 查看场景、跳转、动作与背景 | work inspect | control_inspect_manuscript |
 | 核对章节 | chapter list | control_list_chapters |
 | 读大纲 | outline read | control_read_chapter_outline_raw |
+| 核对自动写作保存回执 | work receipts | control_check_writing_receipts |
 | 核对拟建底稿与同名文件 | outline plan | control_plan_outline_files |
 | 读正文 | scene read | control_read_chapter_scene |
 | 读取本指南 | skill read --topic novel | control_read_creation_guide |

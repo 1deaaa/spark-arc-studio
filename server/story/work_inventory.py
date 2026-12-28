@@ -28,6 +28,25 @@ class Inventory(BaseModel):
     next_offset: int | None
 
 
+class WritingReceipt(BaseModel):
+    chapter_index: int
+    scene_index: int
+    saved_revision: str
+    chars: int
+    recovery: Literal["verified", "changed", "unchecked", "missing", "ambiguous", "unmapped"]
+    unit_id: str | None
+    current_revision: str | None
+
+
+class WritingReceipts(BaseModel):
+    base: str
+    status: Literal["idle", "running", "chapter_paused", "interrupted", "complete", "error"]
+    total: int
+    attention: int
+    items: list[WritingReceipt]
+    next_offset: int | None
+
+
 class OutlineFile(BaseModel):
     chapter_index: int
     filename: str

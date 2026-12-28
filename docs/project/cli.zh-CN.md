@@ -41,6 +41,8 @@ python -m commands outline read --project 示例 --chapter-index 0
 python -m commands outline plan --project 示例 --format novel --offset 0 --limit 20 --json
 ```
 
+用 `python -m commands work receipts --project 示例 --attention-only --json` 或 MCP 的 `control_check_writing_receipts` 核对本轮自动写作。省略筛选可列出全部保存位置。total 是有回执的位置数，attention 是待核对数，均不以计划数推断。按 next_offset 翻页，base 变化时重新读取。章、场索引从零起。verified 表示与保存版本一致；changed、missing、ambiguous、unchecked、unmapped 分别表示版本变化、位置缺稿、同位置多稿、未核实、不在当前大纲。沿用工作台最近 128 个位置和 8 MiB 核验预算。仅对确认身份的当前稿提供 unit_id 和 current_revision，不返回正文、生成过程或错误原文。空回执不能证明从未写作。
+
 outline.plan 与 control_plan_outline_files 共享大纲页的底稿预览规则。format 必选，novel 按分组生成 Markdown 计划，arc 为剧本计划。命令只读，不返回正文或写入选项。chapter_index 从零开始，units 为逻辑单元数量。exists 表示正文根目录有同名稿件，revision 为该文件当前版本，不能据此认定作者已经写完。按 next_offset 翻页，跨页 base 变化需重新预览。目标是同一份存档大纲时才可合并结果。
 
 Web 的 export-to-files 仍允许旧调用新建不存在的 ARC。替换已有文件需要先用 check_only 获取 base 和 files，再提交同格式、同 base、targets 文件名到预览版本的映射及明确的 overwrite。空版本仅允许新建。旧版只传 overwrite 的请求会被拒绝，需重新预览。批次中断时 files 仅列出已成功写入项，重新预览再补缺。

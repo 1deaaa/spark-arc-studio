@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import uuid
 from datetime import datetime, timezone
@@ -400,6 +402,63 @@ def build_auto_write_chapter_plan(user_id: str, project_name: str, outline: Dict
 def build_auto_write_scene_plan(user_id: str, project_name: str, outline: Dict[str, Any],
                                 export_format: str = "arc") -> List[Dict[str, Any]]:
     return _output_plan(user_id, project_name, outline, export_format)[1]
+
+
+def auto_write_format(user_id: str, project: str) -> str:
+    from core.project_settings import get_workspace_mode
+
+    return "novel" if get_workspace_mode(user_id, project) == "novel" else "arc"
+
+
+def project_write_state(user_id: str, project: str, *, verify_saved: bool = False) -> dict:
+    """写作台与外部只读命令共享当前大纲、项目模式和回执核验。"""
+    from story.outline_parser import parse_outline_markup
+
+    path = safe_join(get_project_path(user_id, project), "大纲.txt")
+    exists = os.path.isfile(path)
+    outline = {"nodes": []}
+    if exists:
+        with open(path, encoding="utf-8") as handle:
+            outline = parse_outline_markup(handle.read())
+    return {**build_auto_write_state_payload(user_id, project, outline, auto_write_format(user_id, project),
+                                             verify_saved=verify_saved), "outlineExists": exists}
+
+
+def writing_receipts(user_id: str, project: str, *, offset: int, limit: int, attention_only: bool):
+    """仅投影保存证据。排除生成预览、私有错误、文件名和未核实的稿件身份。"""
+    from story.work_inventory import WritingReceipt, WritingReceipts
+
+    payload = project_write_state(user_id, project, verify_saved=True)
+    plan = {(row["chapterIndex"], row["sceneIndex"]): row for row in payload["sceneFiles"]}
+    latest = {}
+    for receipt in payload.get("savedScenes") or []:
+        if not isinstance(receipt, dict):
+            continue
+        chapter, scene = receipt.get("chapterIndex"), receipt.get("sceneIndex")
+        revision = receipt.get("revision")
+        if (not all(type(n) is int and n >= 0 for n in (chapter, scene, receipt.get("chars")))
+                or not isinstance(revision, str) or len(revision) != 64
+                or any(c not in "0123456789abcdef" for c in revision)):
+            raise ValueError("保存回执不可用")
+        latest[chapter, scene] = receipt
+
+    rows = []
+    for position, receipt in sorted(latest.items()):
+        item = plan.get(position, {})
+        target = item.get("openTarget") or {}
+        rows.append(WritingReceipt(
+            chapter_index=position[0], scene_index=position[1], chars=receipt["chars"],
+            saved_revision=receipt["revision"], recovery=item.get("recovery", "unmapped"),
+            unit_id=target.get("unitId"), current_revision=target.get("revision"),
+        ))
+    # 翻页期间若轮次、保存证据或当前核验状态改变，调用方可据此丢弃旧页。
+    evidence = [payload.get("runId"), payload["status"], [row.model_dump() for row in rows]]
+    base = hashlib.sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest()
+    attention = [row for row in rows if row.recovery != "verified"]
+    selected = attention if attention_only else rows
+    end = offset + limit
+    return WritingReceipts(base=base, status=payload["status"], total=len(rows), attention=len(attention),
+                           items=selected[offset:end], next_offset=end if end < len(selected) else None)
 
 
 def build_auto_write_state_payload(
