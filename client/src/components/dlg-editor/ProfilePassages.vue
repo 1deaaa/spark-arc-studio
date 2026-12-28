@@ -33,31 +33,27 @@
             <button v-if="writer && hits[0].unit_id && format === hits[0].format" type="button"
               :disabled="disabled || opening || loading || !!trial" @click="open(hits[0])">{{ t('chatActivity.openCurrent') }}</button>
           </header>
-          <template v-if="trial?.path === path">
-            <small>{{ t('reviewDesk.pickPassages') }}</small>
-            <label v-for="hit in hits" :key="hit.offset" class="option">
+          <small v-if="trial?.path === path">{{ t('reviewDesk.pickPassages') }}</small>
+          <div v-for="hit in hits" :key="hit.offset">
+            <small v-if="hit.arc" class="route">
+              <span>{{ hit.arc.scene }}</span>
+              <span v-for="(choice, depth) in hit.arc.choices" :key="depth">› {{ choice }}</span>
+              <b>{{ hit.arc.speaker || t(hit.arc.kind === 'option' ? 'reviewDesk.branchOption' : 'reviewDesk.sceneIntro') }}</b>
+            </small>
+            <label v-if="trial?.path === path && editable(hit)" class="option">
               <input type="checkbox" v-model="trial.offsets" :value="hit.offset" :disabled="disabled" />
               <span>{{ hit.before }}<template v-if="trial.offsets.includes(hit.offset)"><del>{{ hit.matched }}</del><ins>{{ edits[index].replacement }}</ins></template><mark v-else>{{ hit.matched }}</mark>{{ hit.after }}</span>
             </label>
-            <div class="tools">
-              <UiButton size="small" :disabled="disabled || !trial.offsets.length" @click="submit(hits)">
-                {{ t('reviewDesk.submitPassages', { count: trial.offsets.length }) }}
-              </UiButton>
-              <button type="button" :disabled="disabled" @click="trial = undefined">{{ t('common.cancel') }}</button>
-            </div>
-          </template>
-          <template v-else>
-            <div v-for="hit in hits" :key="hit.offset">
-              <small v-if="hit.arc" class="route">
-                <span>{{ hit.arc.scene }}</span>
-                <span v-for="(choice, depth) in hit.arc.choices" :key="depth">› {{ choice }}</span>
-                <b>{{ hit.arc.speaker || t(hit.arc.kind === 'option' ? 'reviewDesk.branchOption' : 'reviewDesk.sceneIntro') }}</b>
-              </small>
-              <p>{{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}</p>
-            </div>
-            <button v-if="!trial && eligible(hits)" type="button" :disabled="disabled || opening || loading"
-              @click="trial = { path, offsets: [] }">{{ t('reviewDesk.tryChapter') }}</button>
-          </template>
+            <p v-else>{{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}</p>
+          </div>
+          <div v-if="trial?.path === path" class="tools">
+            <UiButton size="small" :disabled="disabled || !trial.offsets.length" @click="submit(hits)">
+              {{ t('reviewDesk.submitPassages', { count: trial.offsets.length }) }}
+            </UiButton>
+            <button type="button" :disabled="disabled" @click="trial = undefined">{{ t('common.cancel') }}</button>
+          </div>
+          <button v-else-if="!trial && eligible(hits)" type="button" :disabled="disabled || opening || loading"
+            @click="trial = { path, offsets: [] }">{{ t(hits[0].format === 'arc' ? 'reviewDesk.tryDialogue' : 'reviewDesk.tryChapter') }}</button>
         </div>
         <div class="tools">
           <button v-if="history.length" type="button" :disabled="opening || loading || !!trial" @click="find('previous')">{{ t('novelSearch.previous') }}</button>
@@ -73,11 +69,11 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { BookOpenText, ChevronDown } from '@lucide/vue';
 import { UiButton } from '@/components/controls';
-import type { ChangeItem, proposeNovelEdits } from '@/services/changes';
+import type { ChangeItem, ProfileFollowup } from '@/services/changes';
 import { searchManuscripts, type ManuscriptHit, type ManuscriptPage } from '@/services/novelSearch';
 
 const props = defineProps<{ item: ChangeItem; project: string; writer?: boolean; disabled?: boolean }>();
-const emit = defineEmits<{ opened: []; submit: [data: Parameters<typeof proposeNovelEdits>[1]] }>();
+const emit = defineEmits<{ opened: []; submit: [data: ProfileFollowup] }>();
 const { t } = useI18n();
 const edits = computed(() => props.item.proposal.edits);
 const index = ref(0);
@@ -89,22 +85,42 @@ const terms = computed(() => [
 const short = (word: string) => Array.from(word).length > 14 ? Array.from(word).slice(0, 14).join('') + '…' : word;
 const trial = ref<{ path: string; offsets: number[] }>();
 
+function editable(hit: ManuscriptHit) {
+  if (hit.matched !== edits.value[index.value].search) return false;
+  if (hit.format === 'novel') return true;
+  const arc = hit.arc;
+  return !!arc && arc.kind === 'dialogue' && !!arc.speaker && arc.ordinal !== null &&
+    hit.offset >= arc.start && hit.offset + Array.from(hit.matched).length <= arc.start + arc.length;
+}
+
 function eligible(hits: ManuscriptHit[]) {
-  const edit = edits.value[index.value];
   return props.item.status === 'committed' && props.item.selected?.length === edits.value.length &&
-    query.value === edit.search && hits.every(hit => hit.format === 'novel' && hit.matched === edit.search);
+    query.value === edits.value[index.value].search && hits.some(editable);
 }
 
 function submit(hits: ManuscriptHit[]) {
   const choice = trial.value;
   if (props.disabled || !choice?.offsets.length || !eligible(hits) || hits[0].path !== choice.path) return;
-  const selected = hits.filter(hit => choice.offsets.includes(hit.offset));
+  const selected = hits.filter(hit => editable(hit) && choice.offsets.includes(hit.offset));
+  if (selected.length !== choice.offsets.length) return;
   const { search, replacement } = edits.value[index.value];
-  emit('submit', {
-    path: choice.path, base: hits[0].revision, requires: [props.item.request_id],
+  const common = {
+    path: choice.path, base: hits[0].revision, requires: [props.item.request_id] as [string],
     group: t('reviewDesk.profileGroup', { name: short(props.item.impact?.character_name || '') }),
-    edits: selected.map(hit => ({ search, replacement, offset: hit.offset })),
-  });
+  };
+  if (hits[0].format === 'novel') {
+    emit('submit', { ...common, format: 'novel',
+      edits: selected.map(hit => ({ search, replacement, offset: hit.offset })) });
+    return;
+  }
+  const lines: Extract<ProfileFollowup, { format: 'arc' }>['edits'] = [];
+  for (const hit of selected) {
+    const arc = hit.arc;
+    if (!arc?.speaker || arc.ordinal === null) return;
+    lines.push({ search, replacement, offset: hit.offset - arc.start, speaker: arc.speaker,
+      scene: arc.scene, scene_index: arc.scene_index, ordinal: arc.ordinal, choices: arc.choices });
+  }
+  emit('submit', { ...common, format: 'arc', edits: lines });
 }
 
 const expanded = ref(false);

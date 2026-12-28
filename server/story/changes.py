@@ -15,8 +15,8 @@ from core.manuscript_lock import manuscript_lock
 from core.text_patch import PatchPlan, plan_patch
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from core.project_private import private_folder
-from story.change_impact import check_impact, find_change_targets, replay_edit, speaker_edits
-from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, Proposal, Relocation, ReplayEdit, SpeakerEdits
+from story.change_impact import check_impact, find_change_targets, locate_dialogue_edits, replay_edit, speaker_edits
+from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, ProfileDialogueProposal, Proposal, Relocation, ReplayEdit, SpeakerEdits
 from story.file_naming import build_display_story_path, resolve_manuscript
 
 
@@ -227,6 +227,20 @@ class ChangeBook:
         proposal = data.model_copy(update={"edits": edits})
         key = key or "novel-" + _digest(proposal.model_dump(exclude_none=True))[:32]
         return self._propose(proposal, key, False, "author")
+
+    def propose_profile_dialogues(self, data: ProfileDialogueProposal):
+        with self._locked_project():
+            self._check_profile_edits(data)
+            path = resolve_manuscript(self.user, self.project, data.path, exact=True)
+            if not path.lower().endswith(".arc"):
+                raise ValueError("请选择剧本中的对白")
+            snapshot = read_text_snapshot(path)
+            if snapshot.revision != data.base:
+                raise ChangeConflict("原稿已变化")
+            edits = locate_dialogue_edits(snapshot.content, data.edits, whole_line=False)
+            proposal = Proposal(**data.model_dump(exclude={"edits"}), edits=edits)
+            key = "dialogue-" + _digest(proposal.model_dump(exclude_none=True))[:32]
+            return self._propose(proposal, key, False, "author")
 
     def _check_profile_edits(self, data: Proposal):
         """从人物设定带入的替换必须已完整采纳。正文仍走独立的提案和审批。"""

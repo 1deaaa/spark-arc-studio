@@ -1356,6 +1356,60 @@ def test_arc_objects_follow_edits_and_do_not_change_runtime(api, capsys):
     assert api.post(url, json=latest).json() == {"revision": result["revision"]}
 
 
+def test_author_uses_only_checked_dialogue_in_profile_followup(api):
+    from pathlib import Path
+    from core.auth import get_current_user
+    from core.character_store import upsert_character
+    from story.routes_changes import router as review_router
+    from story.routes_files import files_router
+    from story.changes import ChangeBook
+    from story.change_contract import Decision
+
+    api.app.include_router(review_router)
+    api.app.include_router(files_router)
+    path = Path(ensure_project_directory("7", "demo")) / "stories" / "渡口.arc"
+    raw = """# 渡口
+[青]
+选一条路
+<choice>
+<opt text="回家">
+[林]
+🌧她才十六岁
+</opt>
+<opt text="离开">
+[林]
+🌧她才十六岁
+@act light:main
+</opt>
+</choice>"""
+    path.write_text(raw, encoding="utf8")
+    upsert_character("7", "demo", 1, name="青", content="十六岁")
+    book = ChangeBook("7", "demo")
+    book.authorize(True)
+    pair = {"search": "十六岁", "replacement": "十七岁"}
+    profile = {"path": "character:1", "base": book.external("inspect", path="character:1")["revision"],
+               "edits": [pair]}
+    parent = book.external("propose", input=profile, request_id="cast", dry_run=False)
+    url = "/api/changes/demo/profile-dialogues"
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    hits = api.post("/api/story-search/demo", json={"query": "十六岁", "scope": "arc"}).json()["items"]
+    left, right = hits
+    arc = right["arc"]
+    row = {**pair, **{k: arc[k] for k in ("scene_index", "scene", "ordinal", "choices", "speaker")},
+           "offset": right["offset"] - arc["start"]}
+    payload = {"path": right["path"], "base": right["revision"], "requires": ["cast"], "edits": [row]}
+    assert api.post(url, json=payload).status_code == 409
+    book.decide(Decision(request_id="cast", digest=parent["digest"], action="apply", selected=[0]))
+    for invalid in [dict(ordinal=left["arc"]["ordinal"]), dict(choices=["回家"]), dict(speaker="青"),
+                    dict(offset=2), dict(replacement="十八岁")]:
+        assert api.post(url, json={**payload, "edits": [{**row, **invalid}]}).status_code == 400
+    item = api.post(url, json=payload).json()
+    assert item["status"] == "pending" and item["impact"]["dialogues"][0]["choices"] == ["离开"]
+    assert path.read_text(encoding="utf8") == raw
+    book.decide(Decision(request_id=item["request_id"], digest=item["digest"], action="apply", selected=[0]))
+    assert path.read_text(encoding="utf8") == raw.replace("十六岁\n@act", "十七岁\n@act")
+
+
 def test_author_reveal_edits_use_visible_offsets_and_review(api):
     from pathlib import Path
     from core.auth import get_current_user

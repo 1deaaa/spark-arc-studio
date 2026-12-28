@@ -2045,6 +2045,7 @@ const jaJP = {
     cancel: 'キャンセル',
   },
   reviewDesk: {
+    tryDialogue: "分岐別に台詞の変更を試す",
     branchOption: "選択肢",
     sceneIntro: "シーンの導入",
     profileStale: "人物設定または原稿が変わりました。再確認してください。",

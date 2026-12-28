@@ -7,7 +7,7 @@ from core.text_patch import plan_patch
 from story.arc_compatibility import editor_projection, inspect_arc
 from story.arc_parser import format_speaker_marker, parse_arc
 from story.arc_replay import Walker
-from story.change_contract import ChangeImpact, DialogueChange, Edit, ReplayEdit, SpeakerEdits
+from story.change_contract import ChangeImpact, DialogueChange, Edit, ProfileDialogueEdit, ReplayEdit, SpeakerEdits
 from story.conception import strip_conception_blocks
 from story.text_metrics import iter_arc_nodes
 
@@ -172,34 +172,43 @@ def merge_dialogues(source: str, base: str, draft: str, decisions: dict | None):
     return rows, result
 
 
-def speaker_edits(source: str, request: SpeakerEdits) -> list[Edit]:
-    """按场景内的对白顺序核对选择，再用全稿同文序号定位，避免误改旁人或分支中的同句。"""
+def locate_dialogue_edits(source: str, rows: list[ProfileDialogueEdit], *, whole_line: bool) -> list[Edit]:
+    """可见正文偏移不直接落盘。先核对路线与说话人，再定位到原稿中的同一句。"""
     parsed = inspect_arc(source)
     if parsed.issue:
         raise ValueError("请先核对剧本结构")
-    selected = {(row.scene_index, row.ordinal): row for row in request.lines}
-    if len(selected) != len(request.lines):
-        raise ValueError("请勿重复选择同一句")
-    texts = {row.search for row in request.lines}
-    positions = _dialogue_offsets(source, texts)
+    targets = defaultdict(list)
+    for row in rows:
+        targets[row.scene_index, row.ordinal].append(row)
+
     counts = Counter()
-    edits = []
+    located = []
     for index, scene in enumerate(parsed.scenes):
         for ordinal, (node, choices) in enumerate(_dialogues(scene["dia"])):
-            text = node.get("txt")
+            text = node.get("txt") or ""
             occurrence = counts[text]
             counts[text] += 1
-            row = selected.get((index, ordinal))
-            if not row:
-                continue
-            speaker = format_speaker_marker(node.get("chr"), node.get("speaker") or "")[1:-1]
-            if (scene["scene"] != row.scene or speaker != request.speaker or list(choices) != row.choices
-                    or text != row.search or occurrence >= len(positions[text])):
-                raise ValueError("场景、说话人、选项或对白与当前原稿不一致")
-            edits.append(Edit(search=text, replacement=row.replacement, offset=positions[text][occurrence]))
-    if len(edits) != len(selected) or any(len(positions[text]) != counts[text] for text in texts):
+            for row in targets.get((index, ordinal), ()):
+                speaker = format_speaker_marker(node.get("chr"), node.get("speaker") or "")[1:-1]
+                if (scene["scene"] != row.scene or list(choices) != row.choices or speaker != row.speaker
+                        or (whole_line and text != row.search)
+                        or not text.startswith(row.search, row.offset)):
+                    raise ValueError("场景、说话人、选项或对白与当前原稿不一致")
+                located.append((row, text, occurrence))
+    texts = {text for _, text, _ in located}
+    positions = _dialogue_offsets(source, texts)
+    if len(located) != len(rows) or any(len(positions[text]) != counts[text] for text in texts):
         raise ValueError("无法唯一定位所选对白")
-    return edits
+    return [Edit(search=row.search, replacement=row.replacement, offset=positions[text][occurrence] + row.offset)
+            for row, text, occurrence in located]
+
+
+def speaker_edits(source: str, request: SpeakerEdits) -> list[Edit]:
+    """按角色批改要求完整对白，不能通过提供短语绕过整句核对。"""
+    if len({(row.scene_index, row.ordinal) for row in request.lines}) != len(request.lines):
+        raise ValueError("请勿重复选择同一句")
+    rows = [ProfileDialogueEdit(**row.model_dump(), speaker=request.speaker, offset=0) for row in request.lines]
+    return locate_dialogue_edits(source, rows, whole_line=True)
 
 
 def replay_edit(source: str, request: ReplayEdit) -> Edit:

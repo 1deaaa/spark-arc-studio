@@ -72,6 +72,19 @@ export type SpeakerLine = {
   scene_index:number; scene:string; ordinal:number; choices:string[]; search:string; replacement:string;
 };
 
+export type ProfileFollowup = {
+  path: string; base: string; group: string; requires: [string];
+} & (
+  | { format: 'novel'; edits: { search: string; replacement: string; offset: number }[] }
+  | { format: 'arc'; edits: (SpeakerLine & { speaker: string; offset: number })[] }
+);
+
+export function proposeProfileFollowup(project: string, data: ProfileFollowup) {
+  const { format, ...proposal } = data;
+  if (format === 'novel') return proposeNovelEdits(project, proposal);
+  return request<ChangeItem>(project, '/profile-dialogues', proposal);
+}
+
 export function proposeSpeakerEdits(project:string,data:{
   request_id:string; path:string; base:string; speaker:string; lines:SpeakerLine[];
 }) {

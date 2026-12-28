@@ -2045,6 +2045,7 @@ const koKR = {
     cancel: '취소',
   },
   reviewDesk: {
+    tryDialogue: "분기별 대사 수정 미리보기",
     branchOption: "선택지",
     sceneIntro: "장면 도입부",
     profileStale: "인물 설정 또는 원고가 변경되었습니다. 다시 확인하세요.",

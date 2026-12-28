@@ -35,6 +35,15 @@ class DialogueSelection(BaseModel):
     replacement: str = Field(min_length=1, max_length=4096)
 
 
+class ProfileDialogueEdit(DialogueSelection):
+    speaker: str = Field(min_length=1, max_length=256)
+    offset: int = Field(ge=0, description="相对所选对白开头的 Unicode 码点偏移")
+
+
+class ProfileDialogueProposal(Proposal):
+    edits: list[ProfileDialogueEdit] = Field(min_length=1, max_length=32)
+
+
 class SpeakerEdits(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     request_id: str = Field(pattern=REQUEST)

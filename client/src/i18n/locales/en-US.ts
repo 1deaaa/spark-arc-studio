@@ -2045,6 +2045,7 @@ const enUS = {
     cancel: 'Cancel',
   },
   reviewDesk: {
+    tryDialogue: "Preview dialogue edits by branch",
     branchOption: "Choice",
     sceneIntro: "Scene introduction",
     profileStale: "The cast or manuscript changed. Check the latest version.",

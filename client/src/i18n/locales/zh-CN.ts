@@ -2045,6 +2045,7 @@ const zhCN = {
     cancel: '取消',
   },
   reviewDesk: {
+    tryDialogue: "按分支试改台词",
     branchOption: "选项",
     sceneIntro: "场景引言",
     profileStale: "角色库或原稿已变化，请重新核对。",

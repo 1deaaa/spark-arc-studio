@@ -210,7 +210,7 @@ import ChangeReplay from './ChangeReplay.vue';
 import ChangeRelocation from './ChangeRelocation.vue';
 import ProfilePassages from './ProfilePassages.vue';
 import ChangeComparison from './ChangeComparison.vue';
-import { proposeNovelEdits, relocateChange, type TargetChoice, compareChange, type Comparison, applyBatch, getOriginal, getReviewActivity, type ReviewActivity, type BatchRow, decide, getInbox, setAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
+import { proposeProfileFollowup, type ProfileFollowup, relocateChange, type TargetChoice, compareChange, type Comparison, applyBatch, getOriginal, getReviewActivity, type ReviewActivity, type BatchRow, decide, getInbox, setAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
 
 const WritingActivity = defineAsyncComponent(() => import('./WritingActivity.vue'));
 const ChatActivityList = defineAsyncComponent(() => import('./ChatActivityList.vue'));
@@ -468,13 +468,13 @@ function obsolete(item: ChangeItem) {
     && comparison.value.data.revision && comparison.value.data.status === 'pending' && !comparison.value.replay;
 }
 
-async function submitPassages(data: Parameters<typeof proposeNovelEdits>[1]) {
+async function submitPassages(data: ProfileFollowup) {
   if (busy.value || !visible.value) return;
   const id = ++generation;
   busy.value = true;
   error.value = '';
   try {
-    const receipt = await proposeNovelEdits(props.project, data);
+    const receipt = await proposeProfileFollowup(props.project, data);
     if (generation !== id) return;
     focusId.value = receipt.request_id;
     busy.value = false;

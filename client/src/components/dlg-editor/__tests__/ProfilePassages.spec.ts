@@ -76,6 +76,30 @@ it('仅为已完整采纳的设定提供小说试改，逐处勾选后仅送出�
   view.unmount();
 });
 
+it('剧本只勾选对白，保留路线、说话人和句内码点位置', async () => {
+  const result = await page('十六岁').json();
+  const hit = result.items[2];
+  hit.offset = 82;
+  if (!('arc' in hit)) throw new Error('缺少剧本位置');
+  const arc = { ...hit.arc, start: 80 };
+  result.items = [{ ...hit, offset: 60, arc: { ...arc, kind: 'option', start: 60 } }, { ...hit, arc }];
+  api.send.mockReset().mockResolvedValueOnce({ ok: true, json: async () => result });
+  const view = mount(ProfilePassages, { props: { project: '城', item: { ...item, status: 'committed', selected: [0, 1] } } });
+  const button = (key: string) => view.findAll('button').find(b => b.text().includes(key))!;
+  await button('checkPassages').trigger('click');
+  await flushPromises();
+  await button('tryDialogue').trigger('click');
+  expect(view.findAll('input[type=checkbox]')).toHaveLength(1);
+  await view.get('input[type=checkbox]').setValue(true);
+  await button('submitPassages').trigger('click');
+  expect(view.emitted('submit')?.[0][0]).toMatchObject({
+    format: 'arc', path: '夜.arc', requires: ['id'],
+    edits: [{ speaker: '青', scene: '渡口', scene_index: 0, choices: ['离开', '折返'], ordinal: 2,
+      search: '十六岁', replacement: '十七岁', offset: 2 }],
+  });
+  view.unmount();
+});
+
 it('切换设定会取消旧检索，迟到的结果不会混进新稿', async () => {
   let finish!: (result: ReturnType<typeof page>) => void;
   api.send.mockReset().mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
