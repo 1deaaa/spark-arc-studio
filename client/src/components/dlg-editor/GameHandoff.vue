@@ -102,6 +102,8 @@
             <small v-if="manual" role="alert">{{ t('handoffDesk.manual') }}</small>
           </details>
         </div>
+        <EventCoverage v-if="report.event_coverage && arc" :coverage="report.event_coverage"
+          :arc="arc" :baseline="report.baseline"/>
         <small v-if="report.changes" class="changes">
           <span v-if="report.changes.script">{{ t('gameExport.scriptChanged') }}</span>
           <span v-if="report.changes.intent">{{ t('gameExport.intentChanged') }}</span>
@@ -141,6 +143,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {useBriefCopy} from '@/composables/useBriefCopy';
+import EventCoverage from './EventCoverage.vue';
 import { Check, Copy, FileCheck2, Play, Send } from '@lucide/vue';
 import { downloadBlob } from '@/utils/downloadBlob';
 import { gameBaseline, handoffOrigin, parseGameReport, replayOutcomes, type GameReport, type ReplayPoint } from '@/services/gameReport';

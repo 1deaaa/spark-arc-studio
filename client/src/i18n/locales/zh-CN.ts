@@ -730,6 +730,13 @@ const zhCN = {
     reload: "已创建「{name}」，请刷新列表后打开。",
   },
   gameRecovery: {
+    paired: "等候和放行都试过的场景 · {paired} / {total}",
+    simulated: "只统计模拟路线。真实游戏里的机关能否触发，还要在游戏里试。",
+    waiting: "还没试过一直等候",
+    received: "还没试过收到信号后继续",
+    both: "两种情况都没试过",
+    supplement: "复制补测委托",
+    eventTask: "核对交接版本 {baseline}，用 game check --bindings 逐个检查场景入口。在隔离副本补齐等候和收到信号后继续的模拟路线，保留原稿。先给我看差异，确认后再生成新版并重新回放。另列真实游戏仍需验证的触发条件。",
     delegate: "委托重开验证",
     share: "把下方委托和同版交接单一起交给开发 Agent。复制时不含正文、回执备注和存档。",
     task: "只验证 {engines}。请核对交接单 baseline 为 {baseline}，不符就停下。按指南对每条路线分两次启动引擎，写入试演进度，再重开读档。核对接续位置、动作和结局。用配对日志生成 game report 回执，仅交回回执。无法实测时说明缺口，不用内存恢复代替。",

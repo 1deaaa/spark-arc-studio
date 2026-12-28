@@ -13,6 +13,11 @@ export interface GameReport {
   engines: ('Unity' | 'Godot')[];
   recovery?: Partial<Record<'Unity'|'Godot','memory'|'restart'>>;
   routes: number;
+  event_coverage?: {
+    total: number;
+    paired: number;
+    examples: { line: number; missing: 'waiting' | 'received' | 'both' }[];
+  };
   note: string;
   changes?: { saves?: 'same' | 'dialogue' | 'structure'; script: boolean; intent: boolean; updated: number[]; added: number[]; removed: number; first?: ReplayPoint[] };
 }
@@ -30,6 +35,19 @@ export function parseGameReport(text: string): GameReport {
     if (!value.recovery || typeof value.recovery !== 'object' || Array.isArray(value.recovery) ||
         Object.entries(value.recovery).some(([engine,kind])=>!value.engines.includes(engine) ||
           (kind!=='memory' && kind!=='restart'))) throw new Error('invalid_recovery');
+  }
+  if (value.event_coverage !== undefined) {
+    const { total, paired, examples } = value.event_coverage ?? {};
+    if (!Number.isSafeInteger(total) || total < 1 || !Number.isSafeInteger(paired) ||
+        paired < 0 || paired > total || !Array.isArray(examples) || examples.length > Math.min(5, total - paired)) {
+      throw new Error('invalid_coverage');
+    }
+    const lines = new Set<number>();
+    for (const gap of examples) {
+      if (!Number.isSafeInteger(gap?.line) || gap.line < 1 || lines.has(gap.line) ||
+          !['waiting', 'received', 'both'].includes(gap.missing)) throw new Error('invalid_gap');
+      lines.add(gap.line);
+    }
   }
   const changes = value.changes;
   if (changes !== undefined) {

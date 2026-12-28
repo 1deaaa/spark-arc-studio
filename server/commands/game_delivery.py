@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from story.game_bindings import BindingTrace
+from story.game_bindings import BindingTrace, EventCoverage
 from story.game_package import PackageError, cursor_change
 from .catalog import (
     BundleInput, BundleItem, BundleReport, BundleUnit, HandoffSource,
@@ -368,7 +368,8 @@ def report_game(args: GameReportInput):
     """只汇总两端验收脚本在全部路线通过后产生的摘要，不携带原稿和日志。"""
     kit = Path(__file__).resolve().parents[2] / "presenter/Portable"
     manifest = Path(args.manifest) if args.manifest else kit / "actions.json"
-    package, receipt, check, files, intent = _compile_sources(kit, manifest, args.handoff)
+    trace = BindingTrace()
+    package, receipt, check, files, intent = _compile_sources(kit, manifest, args.handoff, trace=trace)
     if check.issues:
         raise PackageError("交接单未通过路线或动作检查")
 
@@ -393,6 +394,7 @@ def report_game(args: GameReportInput):
     if not engines:
         raise PackageError("请提供本次 Unity 或 Godot 的路线验证日志")
     result = GameReport(baseline=_baseline(files, intent), engines=engines, routes=len(check.routes),
+                        event_coverage=EventCoverage.from_inputs(trace.event_inputs()),
                         recovery=recovery, note=args.note)
     if args.previous:
         from story.game_check import GameRoutes

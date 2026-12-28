@@ -9,7 +9,29 @@ import { parseProposals, proposedBranches } from '@/services/gameProposal';
 
 vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string,params:unknown) =>
-  ['gameRecovery.task','gameExport.checkId'].includes(key) ? JSON.stringify(params) : key }) }));
+  ['gameRecovery.task','gameRecovery.eventTask','gameExport.checkId'].includes(key) ? JSON.stringify(params) : key }) }));
+
+it('同版回执在本地定位缺测台词，补测委托只提供版本',async()=>{
+  const arc='岸边\n船已靠岸';
+  const routes=[{id:'A',choices:[],ending:'下船'}];
+  const result={format:'sparkarc.replay.v1',engines:['Godot'],recovery:{Godot:'restart'},routes:1,
+    baseline:await gameBaseline(arc,routes,''),note:'',event_coverage:{total:2,paired:1,examples:[{line:2,missing:'waiting'}]}};
+  const gap=result.event_coverage.examples[0];
+  for(const invalid of [{paired:3},{paired:2},{paired:0,examples:[gap,gap]},
+    {examples:[{...gap,line:0}]},{examples:[{...gap,missing:'unknown'}]}]){
+    expect(()=>parseGameReport(JSON.stringify({...result,event_coverage:{...result.event_coverage,...invalid}}))).toThrow();
+  }
+  const view=mount(GameHandoff,{props:{arc,routes}});
+  const picker=view.get('input[type=file]');
+  Object.defineProperty(picker.element,'files',{value:[{size:512,text:async()=>JSON.stringify(result)}]});
+  await picker.trigger('change');
+  await vi.waitFor(()=>expect(view.text()).toContain('gameRecovery.waiting'));
+  expect(view.text()).toContain('船已靠岸');
+  expect(JSON.parse((view.get('textarea[readonly]').element as HTMLTextAreaElement).value)).toEqual({baseline:result.baseline});
+  await view.setProps({arc:'另一个版本'});
+  expect(view.text()).not.toContain('gameRecovery.waiting');
+  view.unmount();
+});
 
 it('同名事件按编译入口对应台词，不合并场景或猜原文行号',()=>{
   const pack={entry:0,lines:['候船','到岸','江心'].map(text=>({text,choices:[]})),

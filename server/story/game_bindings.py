@@ -109,6 +109,31 @@ class EventInput(BaseModel):
     received_routes: list[str]
 
 
+class EventGap(BaseModel):
+    line: int
+    missing: Literal["waiting", "received", "both"]
+
+
+class EventCoverage(BaseModel):
+    total: int
+    paired: int
+    examples: list[EventGap] = Field(max_length=5)
+
+    @classmethod
+    def from_inputs(cls, inputs: list[EventInput]):
+        if not inputs:
+            return None
+        paired = 0
+        examples = []
+        for item in inputs:
+            if item.waiting_routes and item.received_routes:
+                paired += 1
+            elif item.source_line is not None and len(examples) < 5:
+                missing = "received" if item.waiting_routes else "waiting" if item.received_routes else "both"
+                examples.append(EventGap(line=item.source_line, missing=missing))
+        return cls(total=len(inputs), paired=paired, examples=examples)
+
+
 class BindingImpact(BaseModel):
     basis: Literal["inventory", "manifest", "delivery"]
     actions: list[ActionImpact]

@@ -730,6 +730,13 @@ const enUS = {
     reload: "Created “{name}”. Refresh the list to open it.",
   },
   gameRecovery: {
+    paired: "Scenes tested both waiting and proceeding · {paired} / {total}",
+    simulated: "Simulated routes only. Check real triggers in the game.",
+    waiting: "Waiting untested",
+    received: "Proceeding after the signal untested",
+    both: "Neither case tested",
+    supplement: "Copy test request",
+    eventTask: "Verify handoff {baseline}. Inspect each entry with game check --bindings. Add missing wait and resume routes in an isolated copy. Preserve the original. Show the diff before creating and replaying a new version with my approval. List triggers still requiring in-game testing.",
     delegate: "Request a restart check",
     share: "Give your development agent this request and the matching handoff. Copying excludes story text, report notes and saves.",
     task: "Check {engines} only. Stop if the handoff baseline differs from {baseline}. Follow the guide to save progress and restart the engine in a separate process for every route. Verify the resume point, actions and ending. Use paired logs for game report and return only the receipt. Report any gaps without substituting an in-memory check.",

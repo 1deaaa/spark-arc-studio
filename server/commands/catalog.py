@@ -20,6 +20,7 @@ from story.manuscript import Preview, RecutPlan, RecutReport
 from story.change_contract import REQUEST, ChangeReceipt, Proposal
 from core.text_revision import TextSnapshot
 from story.game_check import CheckReport, Issue
+from story.game_bindings import EventCoverage
 from story.game_package import CursorChange, PackageReceipt
 from story.trial_bookmark import BookmarkReport, TrialBookmark
 from story.game_review import FeedbackReport, ReplayPoint, ReviewPlan
@@ -208,6 +209,7 @@ class GameReport(BaseModel):
     recovery: dict[Literal["Unity", "Godot"], Literal["memory", "restart"]] = Field(
         default_factory=dict, exclude_if=lambda value: not value)
     routes: int
+    event_coverage: EventCoverage | None = Field(default=None, exclude_if=lambda value: value is None)
     note: str
     changes: ReplayChanges | None = Field(default=None, exclude_if=lambda value: value is None)
 

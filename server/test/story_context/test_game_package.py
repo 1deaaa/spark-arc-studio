@@ -13,7 +13,7 @@ FERRY = ROOT.parents[3] / "presenter/Portable/examples/ferry"
 
 
 def test_event_coverage_is_per_entry_and_excludes_failed_routes():
-    from story.game_bindings import BindingTrace
+    from story.game_bindings import BindingTrace, EventCoverage
 
     source = (FERRY / "story.arc").read_text(encoding="utf8")
     package, _ = compile_package(source)
@@ -31,6 +31,11 @@ def test_event_coverage_is_per_entry_and_excludes_failed_routes():
     assert events["对岸"].event == events["江心"].event == "ferry_arrived"
     assert events["对岸"].received_routes == ["sister"] and not events["对岸"].waiting_routes
     assert events["江心"].waiting_routes == ["wait"] and not events["江心"].received_routes
+    coverage = EventCoverage.from_inputs(list(events.values()))
+    assert coverage.total == 2 and coverage.paired == 0
+    assert {row.line: row.missing for row in coverage.examples} == {
+        events["江心"].source_line: "received", events["对岸"].source_line: "waiting",
+    }
     for row in events.values():
         assert source.splitlines()[row.source_line - 1].strip() == package.lines[row.entry].text
 

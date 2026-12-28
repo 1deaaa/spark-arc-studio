@@ -21,6 +21,8 @@ description: 将游戏开发者的一句话、已有小说或关卡需求变成�
 
 ## 确认谁发出信号
 
+回执中 event_coverage 的 paired 小于 total 时，examples 只是部分行号。用同版 event_inputs 查全缺口，在隔离副本补测并展示路线差异。作者同意后再更新交接单、重新生成并回放，不能沿用旧日志。模拟放行不证明真实回调已接好。
+
 在已生成的工程上运行 `game check --package demo/Godot/story.json --manifest demo/source/actions.json --routes demo/source/routes.json --source demo/source/story.arc --bindings --json`。先核对退出码、`data.source_check` 和 `data.issues`。从 `data.bindings.event_inputs` 逐入口检查。
 
 1. 用场景 `scene`、零起始入口 `entry` 和事件名 `event` 配对。相同信号能用于多个场景。按 `source_line` 找到通过后第一句。列出已有的宿主事件来源、订阅和解绑位置，不能确认的标为待接入。
