@@ -25,7 +25,7 @@ description: 将游戏开发者的一句话、已有小说或关卡需求变成�
 
 1. 用场景 `scene`、零起始入口 `entry` 和事件名 `event` 配对。相同信号能用于多个场景。按 `source_line` 找到通过后第一句。列出已有的宿主事件来源、订阅和解绑位置，不能确认的标为待接入。
 2. `waiting_routes` 是确实停下来等信号的模拟路线，`received_routes` 是消耗信号后通过了整条验收的模拟路线。任一为空时补对应的独立样例。背包不足或前置任务未完成不算已验证等待。路线检查不能证明游戏已接线。
-3. Unity 核对 SparkSession 的 PendingScene、PendingReason 和 WaitingFor，Godot 核对 pending_scene()、pending_reason() 和 waiting_for()。条件就绪且原因是 event 时，才由对应游戏事件调用 Resume 或 resume。异步回调绑定原存档槽和当时的会话版本，切换存档、读档或离开场景后丢弃旧回调。
+3. Unity 核对 SparkSession 的 PendingScene、PendingReason 和 WaitingFor，Godot 核对 pending_scene()、pending_reason() 和 waiting_for()。条件就绪且原因是 event 时，同步操作可以调用 Resume 或 resume。动画或战斗等异步操作在开始时使用 CaptureWait() 或 capture_wait() 取得本次等待对象。通知到达后在主线程重新取宿主当前会话，调用 ResumeWait(wait, signal) 或 resume_wait(wait, event)。不要捕获旧会话、序列化等待对象或在通知到达时补取新对象。提交或重开后旧等待失效。先检查已有 SDK 是否支持这组方法，旧版本在副本中升级并验证，勿覆盖定制脚本。
 4. 在真实宿主分别验证错误信号、正确恢复、重复通知、等待中读档。核对等待时未播放后续，恢复后第一句和动作只出现一次。向作者区分模拟路线、样例引擎运行和现有游戏的回调证据，不在回执中附入工程路径、玩家存档或原文。
 
 ## 把任务接到真实存档

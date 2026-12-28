@@ -132,7 +132,7 @@ namespace SparkArc.Portable
                         return MatchesResult();
                     }
                     var signal = events[consumed++];
-                    if (!player.Resume(signal) || !host.Check(player, session => session.Resume(signal))) return false;
+                    if (!player.Resume(signal) || !host.CheckSignal(player, signal)) return false;
                 }
                 var line = player.Current;
                 if (line == null) return false;
@@ -161,6 +161,7 @@ namespace SparkArc.Portable
         private sealed class HostProbe
         {
             private SparkSession _session;
+            private SparkSession.EventWait _lastWait;
             private readonly string _source, _resume;
             private string _previous;
             private bool _loaded;
@@ -186,6 +187,21 @@ namespace SparkArc.Portable
                 _commands = commands;
                 _version++;
                 return true;
+            }
+
+            public bool CheckSignal(SparkStory direct, string signal)
+            {
+                var wait = _session.CaptureWait();
+                if (wait == null || _session.ResumeWait(wait, signal + "?") ||
+                    _session.ResumeWait(_lastWait, signal)) return false;
+                _lastWait = wait;
+                // 相同进度重新读档，旧动画带回的通知也必须失效。
+                var restored = new SparkSession((_, _, _) => throw new InvalidDataException("旧通知不能提交到新会话"));
+                if (!restored.Load(_source, JsonUtility.FromJson<SparkSession.Slot>(_json)) ||
+                    restored.CaptureWait() == null || restored.ResumeWait(wait, signal)) return false;
+                // Check 会拒绝首次写入并重试。提交成功前，同一等待必须仍能使用。
+                if (!Check(direct, session => session.ResumeWait(wait, signal))) return false;
+                return !_session.ResumeWait(wait, signal);
             }
 
             public bool Check(SparkStory direct, Func<SparkSession, bool> move)

@@ -108,6 +108,19 @@ python -m commands game check --package new/story.json --previous-package old/st
 
 按[开发 Agent 接入指南](../../server/skills/sparkarc-game/SKILL.md#接到已有游戏的存档)分别启动交信、结算和核账三个进程。核账可反复执行，不应再次扣信件或发银币。另有单次故障演练，在独立临时槽模拟写入失败、重试和损坏记录。出现异常请保留现场。此演练仅供本地单写者使用，不负责硬件故障恢复、并行事务、归档清理或游戏正式存档。
 
+### 让过场结束通知只推进原来的等待
+
+在等待事件时点「两秒后通知」，马上点「模拟事件」或「重新开始」。即使下一扇门也等同名信号，先前安排的通知也不会打开它。仅等待两秒则正常进入后续。两端样例都可以这样试。
+
+动画、战斗或联网任务开始时，向当前会话索取这次等待的对象。收到通知后，在主线程取回宿主**此刻使用的会话**，用原对象和实际信号恢复。若切换了槽、重新读档或提交过新状态，旧对象无效。提交失败且会话没有变化时可以重试。等待对象只在内存中使用，不进存档。宿主仍须校验事件来源和游戏条件。
+
+| 操作 | Unity | Godot |
+|---|---|---|
+| 启动异步工作前记录当前等待 | `var wait = session.CaptureWait();` | `var wait = session.capture_wait()` |
+| 通知到达后，尝试推进当前会话 | `currentSession.ResumeWait(wait, signal)` | `current_session.resume_wait(wait, event)` |
+
+未等事件时第一步返回空。第二步返回 false 时不发奖、不强制跳转，也不能改用新的等待对象重投这条旧通知。原有同步 Resume 和 resume 保留。升级已有工程时同步更新 Session 和调用方，game sync 不覆盖宿主脚本。
+
 ## 任意剧情包的重开演练
 
 生成新工程后，在各自工程内用两个独立进程写档、读档。Unity 验收入口由 Run 改为 SaveRoutes 和 RestoreRoutes，Godot 用 `--script verify.gd -- save` 和 `--script verify.gd -- restore`。两阶段自动比较每条路线的剧情存档，读档后继续播放并核对结果，停留在首步的路线直接核对停留状态。默认验收不落盘。试演档 .sparkarc-replay.json 仅供隔离工程使用，不提交、不发布。双阶段日志配对见[作者回执](../../docs/project/cli.zh-CN.md#让作者看清重开后能否接续)。

@@ -17,6 +17,7 @@ namespace SparkArc.Portable
         private readonly Commit _commit;
         private SparkStory _live;
         private bool _busy;
+        private EventWait _wait;
         public int Version { get; private set; }
         public SparkStory.Line Current => _live?.Current;
         public bool Pending => _live?.Pending ?? false;
@@ -69,6 +70,21 @@ namespace SparkArc.Portable
             });
         }
 
+        // 仅供内存中异步回调携带。读档可恢复同一版本与同一事件名，但不会复用等待对象。
+        public sealed class EventWait { internal EventWait() {} }
+
+        public EventWait CaptureWait()
+        {
+            if (_busy || PendingReason != "event") return null;
+            return _wait ?? (_wait = new EventWait());
+        }
+
+        // 回调到达时从宿主重新取得当前会话，不要在旧会话上提交。
+        public bool ResumeWait(EventWait wait, string signal, SparkStory.Counter[] updates = null)
+        {
+            return wait != null && ReferenceEquals(wait, _wait) && Resume(signal, updates);
+        }
+
         private bool Step(Func<SparkStory, bool> move)
         {
             if (_busy || Version == int.MaxValue) return false;
@@ -83,6 +99,7 @@ namespace SparkArc.Portable
                 var slot = new Slot { version = Version + 1, story = candidate.Snapshot() };
                 if (!_commit(Version, slot, commands.ToArray())) return false;
                 _live = candidate;
+                _wait = null;
                 Version++;
                 return true;
             }

@@ -3,6 +3,7 @@ extends SceneTree
 var actions: Array = []
 const Session = preload("res://spark_session.gd")
 var session: Session
+var last_wait: RefCounted
 var stored := ""
 var version := 0
 var attempts := 0
@@ -123,7 +124,7 @@ func _replay(route: Dictionary) -> bool:
 				if stop != "event" and story.resume(story.waiting_for()):
 					return false
 				return _reload(story) and _matches(route, story.snapshot(), seen, choice)
-			if not story.resume(events[consumed]) or not _check(story, session.resume.bind(events[consumed])):
+			if not story.resume(events[consumed]) or not _check_signal(story, events[consumed]):
 				return false
 			consumed += 1
 		var line: Dictionary = story.current()
@@ -169,6 +170,24 @@ func _commit(expected: int, slot: Dictionary, batch: Array) -> bool:
 	commands = batch
 	version += 1
 	return true
+
+
+func _check_signal(direct, event: String) -> bool:
+	var wait := session.capture_wait()
+	if wait == null or session.resume_wait(wait, event + "?") or session.resume_wait(last_wait, event):
+		return false
+	last_wait = wait
+	# 同一进度重新读档，不得接受之前的等待对象。
+	var restored := Session.new(_commit)
+	if not restored.load_slot(source, JSON.parse_string(stored)) or restored.capture_wait() == null:
+		return false
+	var before := attempts
+	if restored.resume_wait(wait, event) or attempts != before:
+		return false
+	# 失败时可重试，成功后不能重放。
+	if not _check(direct, session.resume_wait.bind(wait, event)):
+		return false
+	return not session.resume_wait(wait, event)
 
 
 func _check(direct, move: Callable) -> bool:

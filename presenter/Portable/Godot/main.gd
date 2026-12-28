@@ -4,6 +4,18 @@ const Session = preload("res://spark_session.gd")
 var story: Session
 var game: Dictionary
 var panel := VBoxContainer.new()
+var scheduled: RefCounted
+
+
+## 模拟过场播放完毕。重开后旧通知不能推进新局。
+func _notify_later(wait: RefCounted, event: String) -> void:
+	scheduled = wait
+	_render()
+	await get_tree().create_timer(2.0, true, false, true).timeout
+	if scheduled == wait:
+		scheduled = null
+	if story.resume_wait(wait, event) or story.capture_wait() == wait:
+		_render()
 
 
 func _ready() -> void:
@@ -82,10 +94,16 @@ func _render() -> void:
 					_render()
 				)
 			"event":
-				_button("模拟事件  " + story.waiting_for(), func():
-					story.resume(story.waiting_for())
-					_render()
+				var wait := story.capture_wait()
+				var event := story.waiting_for()
+				_button("模拟事件  " + event, func():
+					if story.resume_wait(wait, event):
+						_render()
 				)
+				if scheduled == wait:
+					_label("等待通知中，可以试试重新开始。", 17)
+				else:
+					_button("两秒后通知", _notify_later.bind(wait, event))
 		_button("重新开始", _start)
 	elif line.is_empty():
 		_label("故事结束", 32)

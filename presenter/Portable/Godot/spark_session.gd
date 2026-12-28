@@ -7,6 +7,7 @@ var _commit: Callable
 var _live
 var _busy := false
 var _version := 0
+var _wait: RefCounted
 
 
 func _init(commit: Callable) -> void:
@@ -80,6 +81,19 @@ func resume(event: String = "", updates: Array = []) -> bool:
 	)
 
 
+## 等待对象只随异步回调保留，不进入存档。回调到达后要使用宿主当前会话。
+func capture_wait() -> RefCounted:
+	if _busy or pending_reason() != "event":
+		return null
+	if _wait == null:
+		_wait = RefCounted.new()
+	return _wait
+
+
+func resume_wait(wait: RefCounted, event: String, updates: Array = []) -> bool:
+	return wait != null and wait == _wait and resume(event, updates)
+
+
 func _step(move: Callable) -> bool:
 	if _busy or _version == 2147483647 or not _commit.is_valid():
 		return false
@@ -99,6 +113,7 @@ func _step(move: Callable) -> bool:
 		accepted = result is bool and result
 	if accepted:
 		_live = candidate
+		_wait = null
 		_version += 1
 	_busy = false
 	return accepted

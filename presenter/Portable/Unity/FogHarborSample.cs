@@ -16,6 +16,15 @@ namespace SparkArc.Portable
         private SparkSession _runtime;
         private Campaign _game;
         private bool _loaded;
+        private SparkSession.EventWait _scheduled;
+
+        // 模拟过场播放完毕。回调使用当前会话，即使玩家中途重开也不会推进新局。
+        private System.Collections.IEnumerator NotifyLater(SparkSession.EventWait wait, string signal)
+        {
+            yield return new WaitForSecondsRealtime(2);
+            if (_scheduled == wait) _scheduled = null;
+            _runtime.ResumeWait(wait, signal);
+        }
 
         private void Start() => Restart();
 
@@ -73,7 +82,14 @@ namespace SparkArc.Portable
                         }
                         break;
                     case "event":
-                        if (GUILayout.Button("模拟事件  " + _runtime.WaitingFor)) _runtime.Resume(_runtime.WaitingFor);
+                        var wait = _runtime.CaptureWait();
+                        var signal = _runtime.WaitingFor;
+                        if (GUILayout.Button("模拟事件  " + signal)) _runtime.ResumeWait(wait, signal);
+                        if (_scheduled == wait) GUILayout.Label("等待通知中，可以试试重新开始。");
+                        else if (GUILayout.Button("两秒后通知")) {
+                            _scheduled = wait;
+                            StartCoroutine(NotifyLater(wait, signal));
+                        }
                         break;
                 }
                 if (GUILayout.Button("重新开始")) Restart();
