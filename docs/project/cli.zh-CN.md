@@ -14,6 +14,16 @@ python -m commands scene read --help
 
 reference 离线生成 Markdown 速查表。每条示例是启动命令之后的参数，schema 和 capabilities 的 example_argv 提供相同的字符串数组。请将项目名与文件名换成真实值。速查表中的 client 路径相对独立客户端目录，在 server 下运行时需前置 ../。
 
+## 沿用作者的审稿问题
+
+在写作台的审稿区或「试演灵感」的审分支委托中勾选问题，选择「下载审稿笺」。可以把它交给另一位作者，或让外部 Agent 使用以下命令。审稿笺只记录勾选的问题，不保存额外文字、原稿、角色、授权和历史结果。
+
+```text
+sparkarc review card --input SparkArc.reading-card.json --language zh-CN --json
+```
+
+支持 zh-CN、en-US、ja-JP、ko-KR。返回 questions 和 evidence。问题由本地发行包提供，文件最多 2 KiB。未知编号、重复条目或额外字段均会被拒绝。独立运行无需模型或服务端，读取作品仍需单独授权。
+
 ## 读取自己的项目
 
 连接运行同版后端的实例。通过本地安全凭证管理工具向进程环境提供 SPARKARC_MCP_KEY，使用[统一 MCP 服务](mcp-integration.zh-CN.md)的本人凭证，不能填模型密钥。SPARKARC_URL 默认为 http://127.0.0.1:6688，远程要求 HTTPS。核对实例归属后再传入凭证，客户端不跟随 HTTP 重定向。不要把密钥填进脚本、命令行或问题报告。
@@ -28,7 +38,12 @@ python -m commands work search --project 示例 --query 灯塔 --scope novel --l
 python -m commands chapter list --project 示例
 python -m commands scene read --project 示例 --chapter-index 0 --scene-index 0 --json
 python -m commands outline read --project 示例 --chapter-index 0
+python -m commands outline plan --project 示例 --format novel --offset 0 --limit 20 --json
 ```
+
+outline.plan 与 control_plan_outline_files 共享大纲页的底稿预览规则。format 必选，novel 按分组生成 Markdown 计划，arc 为剧本计划。命令只读，不返回正文或写入选项。chapter_index 从零开始，units 为逻辑单元数量。exists 表示正文根目录有同名稿件，revision 为该文件当前版本，不能据此认定作者已经写完。按 next_offset 翻页，跨页 base 变化需重新预览。目标是同一份存档大纲时才可合并结果。
+
+Web 的 export-to-files 仍允许旧调用新建不存在的 ARC。替换已有文件需要先用 check_only 获取 base 和 files，再提交同格式、同 base、targets 文件名到预览版本的映射及明确的 overwrite。空版本仅允许新建。旧版只传 overwrite 的请求会被拒绝，需重新预览。批次中断时 files 仅列出已成功写入项，重新预览再补缺。
 
 workspace.check 使用本客户端示例清单中的 revision，检查服务端两类稿件资源版本、当前作品目录与可选文本模型配置。storage 为 new 表示保存首稿时才会创建目录，readonly 或 invalid 需要先检查权限或目录类型。sample 为 missing、invalid 或 mismatch 时检查安装包与客户端版本。model 为 missing 时仍可手动创作，unknown 表示配置服务不可用，configured 只说明有已配置凭证的文本模型。自检不会请求模型、验证额度或尝试创建文件。命令成功表示自检已执行，具体诊断见 data。
 
@@ -133,6 +148,8 @@ python -m commands work references --project 示例 --scene 塔门 --json
 
 ## 查前文
 
+写到某一幕想查读者已经读过的内容，可以给 work search 加 --scope novel --before 单元编号:保存版本:位置。三个值依次来自同一小说的 unit_id、revision 与原稿正文中从零起的 Unicode 码点偏移。只查分卷阅读顺序中较早的小说与这一章位置之前的片段。传 0 排除本章，分页持续带上同一 before。章已删除、位置越界或版本过期会报错。改动分卷顺序后应从头重查。该范围只作用于本次检索，不会收回调用方已有的其他权限。
+
 小说编辑器的「查前文」、命令 work.search 与统一 MCP 的 control_search_manuscripts 共用可见正文检索。使用单行字面短语，不区分大小写。scope 可取 novel、arc 或 all。小说查正文，剧本查引言、对白与选项，包含互斥分支。搜索命中不等于角色在某条路线中已经获知该信息。
 
 每页检查最多 50 份清单文件，另由 limit 限制命中数。若 next_cursor 有值，将其原样传给 `--cursor`，保持查询与范围不变。空页也可能有后续。skipped 列出本页未能检查的稿件，例如编码损坏或超过 2 MiB。搜索不加载模型，不创建向量索引。修改作品后从头查询。
@@ -194,6 +211,12 @@ CLI 和 MCP 的 work.replay 可在录制对象中增加 baseline，内容为另�
 
 #### 路线检查
 
+「路线试玩」的沙盒会根据剧本里能识别的物品和事件提供按钮。输入数量或补一件物品，按出现顺序添加事件，同一事件可以重复。空白表示游戏尚未提供数量，0 表示明确没有。复杂条件、文本标志、布尔值和单次标记仍可在「变量、事件与已完成标记」中编辑。
+
+例如，想确认玩家能否空手打开塔门，在沙盒中把「黄铜钥匙」的初值设为 0，添加「读到这句话前，必须持有…」，填入「门开了」和「黄铜钥匙」。每次遇到包含该短语的对白时，都会检查说话前的库存。只有正整数算持有，缺项或布尔标记不作为持有证明。离场才发放的道具不能提前使用。
+
+选择「自动探索 → 有界状态搜索」后，报告 survey.evidence 按检查项返回最早的违规处。witnesses 记录从零开始的检查项、试跑编号和步号、所在场景、相关短句和当时的整数数量。点击可从头走到该句。complete 只在本次固定初值下所有分支均展开且自然结束时为真。抽样、到达上限或中途等待时，只能说明已读部分；没有看到反例不能证明全部开局都安全。
+
 在「路线试玩」展开沙盒的「路线检查」，添加检查后运行。按文件保存在本机的检查项会在改稿后保留，复测时使用当前录制和输入。点击首处偏差回到现场。检查整条录制，含停留中的台词。未实际走到结尾时，结局检查不会通过。
 
 CLI 与 MCP 的 work.replay 接受同一组 checks，最多 32 项。示例为录制对象中新增的字段。
@@ -203,6 +226,7 @@ CLI 与 MCP 的 work.replay 接受同一组 checks，最多 32 项。示例为�
   "checks": [
     {"kind":"contains","key":"潮声"},
     {"kind":"excludes","key":"凶手是"},
+    {"kind":"requires_item","key":"门开了","value":"黄铜钥匙"},
     {"kind":"speaker","key":"阿蓝"},
     {"kind":"ending","key":"归来"},
     {"kind":"variable","key":"open","value":true},
@@ -229,6 +253,7 @@ CLI 和 MCP 继续使用 work.replay。以下为完整输入的结构示例。�
 }
 ```
 
+- 纸面演练先传 `"explore":{"mode":"players"}`，从 `survey.junctions` 读取选择点地址与选项，再按作者确认的可见信息传 `"explore":{"mode":"players","signals":[{"address":[0,0],"option":1,"traits":["side","cost"]}]}`。示例指首场首句的第二项。标注最多 256 项，risk 表示风险，cost 表示代价，side 表示支线。未标中性。四次独立出发，谨慎先避险再避成本，探索先找支线再找风险，直奔主线先避支线再避险，节省资源先避成本再避险。同分取靠前的选项。保留默认预算可走全四种策略。每条 decisions 记录步号、junctions 下标、选择下标和是否同分，均从零起算。属于规则演练，不预测真实玩家。
 - sample 使用固定种子抽样，允许重复。unseen 优先走未访问选项。search 按源码顺序排队探索分支，遇到同一路径上相同的台词位置、进场阶段、变量、标记、事件游标和断言命中状态时停止循环。探索始终从稿件开头开始。若 steps 非空，另对原录制进行常规检查。
 - 每次最多 32 条路线，每条最多 1024 步，总计最多试算 4096 步（含重放前缀）。默认 12 条，每条 256 步。超限、无外部输入、数值越界和循环都有明确提示。遇到游戏动作（含外部随机）停止，不尝试执行。
 - survey.coverage 依次记录已覆盖数与总数。场景和选项分母包含不可达部分，结局按结构上可能自然结束的末句地址去重。检查覆盖代表至少在一条完整路线执行过，与通过率分开。未走完的路线不下最终结论。unvisited 最多列 12 个选项。抽样完成不保证穷尽。
@@ -395,15 +420,210 @@ Windows PowerShell 7 可用 `$env:TEMP/sparkarc-baseline.json`。基线只从本
 
 ## 生成 Unity 与 Godot 共用的剧情包
 
+作者在「试玩书签」下载的文件含初始物品、选项序号和事件名。经作者指定后才用 `python -m commands game bookmark --file story.arc --input SparkArc.bookmark.json --json` 离线核对，书签最多 256 KiB，也可从标准输入传入。原稿须与保存时完全相同，包括换行。此命令没有网络和模型调用，不开放服务端本地文件读取。
+
+核对成功返回 verified。line 为最后看到的原稿行，occurrence 为第几次经过，pending_line 为停在门槛时尚未进入的原稿行。行号从 1 开始，没发生的项为 null。last_action_line 仅表示经过了动作声明。退出码 5 表示原稿不一致（source_changed）或路线无法复现（path_changed）。校验值用于检查一致性，不能证明文件来源。实际引擎动作仍要在宿主中复测。
+
+从首页空白「试演灵感」进入游戏，可以试试未来来信的守门任务。展开一条分支的后续，点「让这次选择改变任务」，选择接取、完成、失败、重试或再接。其他任务条件默认收起。试算一起显示正常结局和被拦住的原因。试读仍沿成功结局阅读，交接单则同时给出必要的反例。Web 和 `idea build` 用同一编译器，任务状态和宿主存档约定见[游戏接入技能](../../server/skills/sparkarc-game/SKILL.md#把任务接到真实存档)。
+
+在「游戏 → 选择之后」展开一条分支，填写要交出的道具后可选「玩家要先拿到」。作品文件用 `consequence.owned: true` 表示。旧稿省略时保持开场自带。相同道具共用库存，任一分支要求先取得就不会在开场发放。文字试演按成功情形呈现。「如果玩家空手来呢」调用剧情包试算，可从止步句返回修改。交接单附带 `blocked` 路线，设置了事件时还附带 `event` 路线。它们与成功路线共用选项，不能按选项名合并。没有携带该选项的旧版客户端请先升级再打开新版作品。
+
+作者在「试演灵感 → 游戏」、选段改编或雾港试玩中写下想让玩家体验的变化，下载创作交接单交给开发 Agent。仅在作者明确勾选时附上灵感或小说。开发 Agent 运行 `python -m commands game init --handoff SparkArc.handoff.json --output trial-01 --json`，只提取剧本与路线，使用样例动作清单。设计说明需由开发者或 Agent 在游戏中落实，编译不会把自然语言变成实际奖励。交接单与 --source 互斥。
+
+首页试演与选段改编开启分支后，在本机或 HTTPS 下载的交接单会附带版本摘要 baseline。开发 Agent 可按[改稿格式](../../server/skills/sparkarc-game/SKILL.md#把分支改稿交还作者)返回分支建议。作者点「查看回执或改稿」，核对变化并勾选，采纳只改当前草稿。版本摘要核对剧本、路线和设计意图，不证明发送者身份。新稿须重新交接验证。
+
+首页试演与选段改编的设计说明随作者主动保存的项目草稿保留，未保存时仅在当前页。开发 Agent 用[游戏接入技能](../../server/skills/sparkarc-game/SKILL.md)完成引擎回放，再通过 game report 将单次成功运行的日志核对为回执。至少提供一个引擎，两个引擎须来自同版 story.json 和 routes.json。版本按生成文件内容核对，手动格式化也需重新生成并回放。没有签名认证，回执只用于协作核对，不能证明日志真实或实际游戏奖励生效。
+
+作者通过 HTTPS 或本机页面在同一剧本中点「查看回执」，浏览器本地核对剧本、路线与设计说明，不上传文件。回执仅在本次查看时显示，不写入作品。可选附带的小说与灵感不参与回放。更改说明、对白或选项后重新交接。
+
+多任务工程使用 `python -m commands game batch --input batch.json --json`。输入为 1 到 128 项目录数组，例如 `["demo/source","quest/source"]`，相对路径以进程工作目录为准，传 - 可从标准输入读取。逐项只读编译，按输入顺序返回版本、路线数和首个问题。目录无效为 invalid，检查未通过为 failed，均不阻断其他项且总退出码为 5。整份输入不合法返回 2。
+
+批检前可用 --plan 只列范围，--only 1,3-5 按清单序号选择。--stop-on-error 遇到首个失败或无效目录就停。--previous 上次报告.json 仅读取本机可信基线，当前清单中上轮通过且正文、路线、动作文件摘要均未变化的项标为 unchanged。更换检查器版本后重新全检。旧版无摘要的报告不会跳过检查。
+
+返回 items 保留输入顺序，index 从 1 开始。planned、excluded、stopped、unchanged 分别代表仅预览、未选择、中止后未运行和复用，均不算本轮通过。checked 统计实际尝试项，retry 列待修及中止后未执行的序号，清单调序后应重新选择。发布前省略范围和基线，要求 full 为真、failed 为零，并核对退出码。报告可能含本机目录名，请勿公开私稿报告。
+
+
+### 批量交付独立剧情
+
+作者在首页「试演灵感 → 打开作品」可多选交接单或 ARC。每份最多 2 MiB，单次最多 128 份、合计 16 MiB。用作品集菜单切换，当前页面保留各自的修改、进度和审阅意见。只在点击「开始试演」后发送该稿的试演输入。替换整批、刷新或离开前，逐份下载改稿与反馈。导入失败保留原作品集。
+
+开发 Agent 在解压后的 sparkarc-cli 根目录运行下列命令。从源码的 server 目录调用时，用 python -m commands 替换前缀，并给清单文件及其内部各条相对路径加上 ../。
+
+```shell
+python -I . game bundle --input presenter/Portable/examples/bundle.json --output release-01 --json
+```
+
+[示例清单](../../presenter/Portable/examples/bundle.json) 使用可分享的自带引文。只接受可信工作副本里的清单，所有输入路径相对当前工作目录。数组每项须有 source、title、id。id 使用 1 至 48 个小写字母、数字、短横线或下划线，首字符为字母或数字，全批唯一。intent、review、context、novel、include_quotes 对应单项交接单参数，review 指向手记计划文件，未授权不得附原文。
+
+每项用同一份编译快照生成 play/unit-ID.handoff.json 与 games/unit-ID 下的 Unity 和 Godot 样例。bundle.json 只记录单元标识、标题、相对路径、版本、路线数和交接单摘要。源码、动作清单、验收答案和技能留在开发侧。输出目录必须是新路径。单元检查或暂存失败时总退出码 5，output 为空，其他项仍有诊断。输入清单格式错误、目标已存在或目录无法发布时退出码 2。成功仅表示编译和离线路线检查通过。每个单元分别生成自己的引擎日志与回执。各单元独立运行，跨场跳转与连续剧情应保留在同一单元。
+
+从 server 运行 `python -m commands game init --output ../.tmp/story-demo --json` 可离线生成两个样例和[开发 Agent 技能](../../server/skills/sparkarc-game/SKILL.md)。用 `--source 目录` 提供自己的 story.arc、actions.json、routes.json。命令先编译再核对动作和预期路线。退出码 5 时读取 data.check.issues，不产生交付目录。输出只允许新目录。原稿、路线答案和技能仅供开发使用。检查通过仍需在游戏中绑定实际动作。
+
+用 `--source ../presenter/Portable/examples/clocktown` 试跑多玩法样例。v2 路线可设置 initial 指定开局库存，用 stop 与 stop_scene 验证应该停住的分支。详见[停钟之夜](../../presenter/Portable/README.md#停钟之夜)。独立包从解压目录下的 presenter/Portable/examples 选取示例。
+
 在 server 目录运行 `python -m commands game build --file ../client/src/examples/fog-harbor/story.arc --output ../.tmp/game-demo/story.json --json`。命令只在本地新建文件，拒绝覆盖。输出摘要列出格式版本、运行修订、原稿摘要、句数、动作和未导出的网页演出数。给 `game check` 加 `--source 原稿.arc` 可离线重编译核对来源。source_check 为 verified 时，按问题的 source_line 回到对应原稿。若出现 source_mismatch，请先找回打包原稿或重新构建。使用范围与两个引擎的复测步骤见[跨引擎示例](../../presenter/Portable/README.md)。
 
 ## 自动化
 
+### 查录制单里的演员和读音
+
+在 server 目录运行以下命令。输入是作者主动提供的单份 `sparkarc.recording.v1` 文件或多份录制单组成的 JSON 数组，合计不超过 4 MiB。可用 `-` 从标准输入读取。无需服务、Node.js 或模型。
+
+```shell
+python -m commands recording guide --input part.recording.json --language zh-CN --speaker 青 --term 重楼 --json
+```
+
+语言必填，匹配忽略大小写。可选的 speaker 精确匹配说话人，term 匹配原句里的字面内容。结果 references 按角色和字段分组，包含示例原句、台词编号、参考值及次数。每次最多 24 项，还有内容时按 next_offset 传入 --offset。review 为真的行跳过，重复台词编号报错。外部结果仅是文件内的参考，离线命令无法知道原稿是否在导出后又改过。示例原句和演员信息也属于作者资料，仅在获准的工作区查看。
+
+### 把前一幕的选择带进下一幕
+
+在首页打开「试演灵感」，进入「游戏」后选「多幕连演」。可打开《第七根伞骨》续篇，或直接导入[双幕样稿](../../client/src/examples/linked-scenes/zh-CN.sequence.json)。展开路线，点「回到这一刻」查看拦在门外的原因，往前翻可重新选择。如果只改之前的一次选择就能通过同一条件，可以直接对照另一条路线。也可以从第一幕开始玩，自己决定要不要拿出收据。在门口听见门铃之前，旧地址不会被扣掉，钥匙也不会发放。
+
+- 加入当前一幕后，可写下一幕，或用「打开作品」导入另一份单幕稿再加入。取出副本改稿有独立编辑位。切回连演，核对幕次后点「用当前稿替换」。移动、移除和替换会重新连接相邻幕次。选项改名导致旧入口消失时，默认所有选择都继续，请重新核对。
+- 选择「通往下一幕」时可只指定一个选项，另一条在本幕结束。每幕只能接到相邻的下一幕。相同物品第一次按单幕设定供应，后面从现有背包扣，任务也沿用前一幕的状态。「整组开局」可以调整可由游戏提供的初始数量、任务进度。每条路线都从同一开局重放。
+- 下载可编辑连演稿后才能跨会话恢复。文件含各幕灵感和小说。给开发者时使用下面的游戏交接单，包含编译后的台词、选择、后果、验证路线和整组设计说明。台词若沿用小说原文，这些文字仍会进入交接单。回执必须对应同版剧本、路线和交接说明。
+- `sparkarc.sequence.v1` 支持 2–5 幕，源文件不超过 256 KiB。每项 acts 包含完整的单幕 idea 与 after，后者为去除首尾空格的选项名或 null，末幕必须为 null。initial 是不重复的 key、value 列表，需覆盖外部背包和任务状态，数量为非负整数。intent 是整组说明。合并后最多 32 个不同物品和任务，总 ARC 上限 65536 字符。试演允许查看走不通的编排，交付前须可达每一幕且至少有一条结局。循环、跨幕跳转和任意分支图继续用 ARC。
+
+开发 Agent 可从 server 运行以下命令，交接单沿用后文的 game init 与 game report 流程。
+
+```shell
+python -m commands idea build --input ../client/src/examples/linked-scenes/zh-CN.sequence.json --output duet.handoff.json --json
+```
+
+### 从外部创作回到试演
+
+作者在首页「试演灵感 → 打开作品」选择 [SparkArc.idea.json](../../presenter/Portable/examples/ferry/SparkArc.idea.json)，切换手头稿和导入稿，直接试玩、改写和保存。两份稿件分别跟踪版本。新来稿默认创建独立草稿，不自动写入项目。单幕的手头稿与导入稿各有一个临时位置，再次导入前先保存或下载上次的作品。下载作品含灵感、原文、手改台词、两条分支和设计说明，包含暂时关闭的分支。只交付运行内容时请使用「游戏」中的创作交接单。
+
+开发 Agent 使用随包示例或 `schema idea.build` 准备单场作品。为确保选项、道具、事件与回执版本一致，这条命令直接运行工作台的 TypeScript 编译器，需要 Node.js 24，无需 npm 安装。其他游戏命令仍可独立使用。以下命令从 server 运行，输出文件与目录须为新路径。
+
+```shell
+python -m commands idea build --input ../presenter/Portable/examples/ferry/SparkArc.idea.json --output SparkArc.handoff.json --json
+python -m commands game init --handoff SparkArc.handoff.json --output ferry-demo --json
+```
+
+输入限 256 KiB。scene 随稿保存，不依赖浏览器语言。dialogue 为 null 时跟随小说原文，非空字符串表示独立台词。fork 控制是否启用两条分支。命令检查 ARC 往返、编译结果、动作和验收路线。交接单不附加小说或灵感文件，台词取自原文时仍包含对应内容。作者可在「游戏」中直接核对为这份交接单生成的回执。多场任意分支剧本请继续使用 game init --source，不要转成单场试演文件。
+
+### 多场剧本交给作者试玩
+
+作者从首页「试演灵感 → 打开作品」选择 .arc 自由探索，或选择 .handoff.json 同时获得预设路线和回执核对。点击「开始试演」才向当前引火服务发送剧本和试演输入。可以从走过的分岔改选，补入起始数量或模拟事件，逐句改写台词。试演不会执行游戏动作或写入项目。关闭前下载改稿，交接单保留原验收预期。改到结局时请让开发 Agent 与作者核对预期，再复测。
+
+点选项旁的笔修改文案。提交时一并发送预设路线的选择、事件与起始数值，按原稿重放定位。只有实际经过这处分岔的对应选择会随之改名，其他场景的同名选项保持原样。这里不改跳转、奖励和结局预期。下载交接单才能带走同步后的路线，单独下载 ARC 只保留剧本。
+
+开发 Agent 从 server 运行以下命令。第一步检查整个剧情单元，第二步从同一交接单构建两端工程。最后一步使用这次构建的真实验收日志。
+
+```shell
+python -m commands game handoff --source ../presenter/Portable/examples/clocktown --intent "钟声响起之前，谁能交出信？" --output town.handoff.json --json
+python -m commands game init --handoff town.handoff.json --manifest ../presenter/Portable/examples/clocktown/actions.json --output town-demo --json
+python -m commands game report --handoff town.handoff.json --manifest ../presenter/Portable/examples/clocktown/actions.json --unity-log unity.log --godot-log godot.log --output town.replay.json --json
+```
+
+单次 ARC 最多 65536 字符，交接单须小于 2 MiB。交付前检查原稿注释、路线与设计说明是否适合分享。动作清单留在开发侧，自定义动作必须明确提供可信的本地清单。已有交付用 game sync 复用工程中的清单。不要直接沿用原目录的旧日志，打包时路线 JSON 的字节表示可能改变。双端回执只证明该版剧情在验收脚本中通过，实际游戏的战斗、存档和表现仍须另验。
+
+### 让作者看清重开后能否接续
+
+开发 Agent 按 [sparkarc-game 的集成与复测](../../server/skills/sparkarc-game/SKILL.md#集成与复测) 分别在两个引擎进程写入、恢复同一份试演进度。Unity 用 SaveRoutes、RestoreRoutes，Godot 用 `verify.gd -- save`、`verify.gd -- restore`。每个引擎的试演文件都留在自己的全新隔离工程。回执可示例使用以下命令。
+
+```shell
+python -m commands game report --handoff town.handoff.json --manifest ../presenter/Portable/examples/clocktown/actions.json --unity-save-log unity-save.log --unity-log unity-read.log --godot-save-log godot-save.log --godot-log godot-read.log --output town-restart.replay.json --json
+```
+
+`recovery` 按引擎标记验证方式。缺项只表示路线通过，memory 指进程内恢复，restart 要求两次运行的剧情包、路线、试演档摘要及写入进程一致，读取进程不同。每条路线保存结束前一步的剧情状态，仅有一步时保存该步。读取时同步到保存位置，再从磁盘恢复的会话继续核对后续动作和最终结果。结果只反映所给日志，不能鉴别伪造日志。CLI 不导出档案、路径和进程号。开发者说明由提供者负责脱敏。
+
+源码目录中的路线文件保留原排版，生成给引擎的两份 routes.json 统一使用交接单的缩进。旧工程若仅因排版出现差异，先查看 game sync 预览，在新工程回放，不手改日志。
+
+### 让作者看到选择的后果
+
+沿路线逐句推进，离场后显示刚才发生的数量变化、移除的变量和完成标记。回退时只显示当时已发生的变化。数量不足时试演会区分开局和当前库存，尝试按途中消耗反推出一个开局值，在原路线重演验证后才预填。调整只对本次试演生效。若前一场强制覆盖了数量，改变开局值可能无效。遇到多个条件时仍可能需要继续补足下一项。
+
+开发 Agent 可在 [actions.json](../../presenter/Portable/examples/clocktown/actions.json) 填写可选 review_labels，分 counters、events、actions、marks 四组，每组最多 1024 项，键和值各 1 至 128 字符。game handoff 只带出本章规则和动作引用的名称，Web 下载交接单时保留它们。旧版交接单和单独的 ARC 直接显示标识。名称只作展示，不进入引擎包、试演请求或路线回执的版本摘要。复交仍使用本地动作清单，外部交接单不能改写绑定。
+
+### 从原作到可试玩的改编手记
+
+作者在首页「试演灵感 → 打开作品」打开带手记的交接单，开始试演后可在手记中跳到指定路线和台词。选择「保留」「请修改」或写一段评论。翻页会保留本次意见。退出前下载意见，想带走试改的剧本还要单独下载新交接单。意见始终对应收到的原稿。浏览器需在本机或 HTTPS 环境下核对版本。
+
+开发 Agent 先从授权项目取 story context 的 JSON 快照，或使用作者提供的快照。以下从 server 运行，使用仓库内可分享的[渡轮示例](../../presenter/Portable/examples/ferry/review.json)。独立包从解压目录运行时将前缀换为 `python -I .`，路径从 presenter 开始。
+
+```shell
+python -m commands game handoff --source ../presenter/Portable/examples/ferry --context ../presenter/Portable/examples/ferry/context.json --novel ../presenter/Portable/examples/ferry/novel.md --input ../presenter/Portable/examples/ferry/review.json --intent "最后一张船票，该留给谁？" --include-quotes --output ferry.handoff.json --json
+python -m commands game feedback --source ../presenter/Portable/examples/ferry --context ../presenter/Portable/examples/ferry/context.json --novel ../presenter/Portable/examples/ferry/novel.md --input ../presenter/Portable/examples/ferry/review.json --intent "最后一张船票，该留给谁？" --include-quotes --feedback SparkArc.feedback.json --json
+```
+
+每份手记最多 64 项，每项最多 8 条引用，每条最多 320 个码点。小说按解析后的可见正文定位，角色按 ID 取 content，关系按 relations 用换行拼接。文档按名称取 documents 中的对应文本。统一 LF，offset 从零起，行列从一起。未提供 offset 时重复引文会被拒绝。场景默认取路线中首次进入的位置，可用 line 指定 ARC 台词行。未进入的等待场景不能作为已发生的戏。
+
+默认只带出处种类、位置、角色 ID 和所引用资料的摘要。--include-quotes 仅附选中的短句。作者说明、问题和 ARC 内容始终随交接单分享，请事先核对。手记不传给试演接口，不随游戏资源或二次下载的交接单分发。反馈只含原稿与手记版本、答复位置及答复内容。game feedback 只读核对本次提供的资料，不主动连接服务端。所引用正文改变、路线或说明版本不符时拒绝，未回答项单列。摘要用于识别版本，不证明作者身份或引文解释正确。
+
+### 绑定游戏存档
+
+游戏已有任务和背包时，让项目 Agent 按 [SparkSession 接入指南](../../server/skills/sparkarc-game/SKILL.md#接到已有游戏的存档)处理。独立包随附钟城的两个公会示例。引擎样例使用内存槽，真实场景还要核对游戏自己的持久化、冲突与奖励处理。已有工程需要单独合入适配器更新，game sync 不会替换游戏脚本。
+
+### 更新已有交付
+
+网页打开交接单后，可在「本次改稿」逐条对照、恢复对白、选项和设计说明。重新下载的交接单中，baseline 标识导出的当前内容，origin 分别记录打开时的剧本、路线和说明摘要。浏览器缺少摘要能力时会提示。开发 Agent 从既有稿件改编时，用 `game handoff --parent 起稿时的交接单.json` 或在 game bundle 各项提供 parent。只引用实际起稿所用文件，避免拿工程最新版补填。摘要用于识别变化，不提供来源认证。
+
+### 哪些场景需要重新试玩
+
+```sh
+python -m commands game check --package demo/Godot/story.json --manifest demo/source/actions.json --routes demo/source/routes.json --bindings --json
+python -m commands game check --package demo/Godot/story.json --manifest 新清单.json --previous-manifest demo/source/actions.json --routes demo/source/routes.json --json
+```
+
+第一条列出本稿调用、原稿行号、场景规则和覆盖路线。第二条保持剧情不变，比较两份动作清单的参数、可选性、默认值及方法。重名返回 duplicate_action 并令检查失败。未提供路线时不推测覆盖范围。涉及条件的路线可能停在入口，不能当作奖励已发放的证据。
+
+复交用 game sync。变更预览里的 check.bindings.basis 为 delivery 时，对照上次交付和新稿。未能核对旧文件时只展示 inventory。retest 供挑选接入复测路线，retired_routes 只列受影响的旧路线。仍应查看完整的 routes_changed、routes_added 和 issues。详情包含本地方法名及规则，不要直接公开。
+
+在网页的风格页展开 Unity 运行时映射，选择 Unity 导出的清单，展开动作可查看前后方法和剧本位置。新动作默认勾选，旧动作需要主动选择。每次查看至多核对项目顺序中的前 512 份稿件和其中 8 MiB 剧本，未核对数量单列。旧稿若未保留参数声明，首次补充也会列出。重名项须先在游戏或项目侧消除歧义。清单缺少的项不会自动删除。
+
+game sync 的 comparison.different 列出来稿与工程不同的部分。local_edits 和 incoming_edits 分别列出两边相对原稿的变化。same 表示内容相同，matched 表示可以接续。无来源且内容不同会报 handoff.unbased，覆盖会丢掉工程已有改动时报 handoff.diverged。两种情况都不产生计划。保留工程可直接停止。合并时以当前工程对应的交接单为起点重新改稿。只有作者明确选择整份来稿时，才在下方两条命令中都加 `--resolve incoming`，重新预览再应用。工程内未登记的手改、无效摘要、过期计划和验收失败仍会阻止写入。旧交接单仍可用于新建工程和试玩。
+
+开发 Agent 在同一工程复交时，先保存上一版交接单，确认作者给出的新版属于该作品，关闭正在写入资源的进程。game init 创建的 .sparkarc-delivery.json 记录上次交付的文件摘要、动作、路线与设计意图摘要，和开发目录一起保管，不随游戏发行。
+
+```shell
+python -m commands game sync --directory demo --handoff 新版.json --json
+python -m commands game sync --directory demo --handoff 新版.json --apply --plan <预览的完整摘要> --json
+```
+
+默认读取 demo/source。另给 --source 可从其他目录导入三份新版输入。--handoff 则沿用交付目录内的动作清单，两者互斥。预览检查全部路线，列出 changed 文件、动作与验收路线的增删、预期变化、设计意图变化和前后版本。验收预期没变也可能需要重测台词、动效和旧存档。计划摘要绑定本次目录、文件版本和新交付内容，不能替代作者授权。
+
+只更新 source 下的 story.arc、actions.json、routes.json，Godot 与 Unity/Assets 下的 story.json、routes.json，最后提交基线。脚本、场景、.meta 和其他文件不参与更新。旧项目未登记基线时，先不带 --source 或 --handoff 执行预览，只有当前源稿重编后逐字匹配两端资源，才可按预览登记。无法匹配时另建对照目录，保留手工修改。
+
+| 状态 | 处理 |
+|---|---|
+| preview、current、applied | 分别为待应用、已一致和已写入。均不代表已执行引擎验证 |
+| invalid、conflict、stale | 路线失败、现有文件与两版都不同或缺失、计划过期。未写入，核对 check.issues 和 conflicts 后重新预览 |
+| rolled_back、incomplete | 提交中断，已撤销本次成功写入或存在无法安全撤销的文件。保留现场并检查并行改动 |
+
+后两行返回 5。文件逐个原子替换，进程崩溃没有跨目录事务保证。中断后先对照备份，再以相同输入重新预览。不可通过删除基线来消除冲突。
+
+重跑两端后，在 game report 原命令附加 `--previous 上版.json`。回执的 changes 按路线 ID 比较预期，updated 和 added 使用新版从零开始的位置，removed 只给数量。script 和 intent 标明正文文件或意图是否改变。工作台从当前稿件展示玩家的选择和预期结果，旧版原文不进入回执。对照仅反映交接单差异，不能证明上一版也曾运行。
+
+如果玩家途中见到的内容有变，changes.first 会为同 ID 的路线记录首个差异。route、step 都是新版从零开始的位置，line 是从一起算的新版 ARC 台词行，0 表示最后一步之后的等待或结算。kind 区分对白与场景、选择、动作、数量与标记、到达事件和停留状态。改行号、调整无关分支、只修改验收断言都不会标成玩家经历有变。无变化时省略 first，旧版回执仍可打开。作者在「多场试演」打开新版、开始试演并载入回执后，点「试演首处变化」即可过去核对。定位来自本地推演，只覆盖交接单中给定的路线和起始条件。
+
+### 批量核对项目资料
+
+先用 workspace capabilities 核对目标实例的能力。终端可单读 worldview read、synopsis read、beats read、character read --character-name 阿澄。关联多项资料时，用 `python -m commands story context --project 示例 --input 资料.json --json`，或通过统一 MCP 的 control_read_story_context 传入 project_name 和 input。
+
+```json
+{"documents":["worldview","synopsis","beats","outline"],"cast":true,"assets":true,"limit":50}
+```
+
+只按需选取资料。outline 为逻辑章节概览。角色表与 Web 素材表分别按 next_cast、next_assets 继续，以对应值作为 offset，limit 最大 200。素材条目只提供绑定标识、类型、标题、关联角色和表情，不带文件路径与生图参数。随后用 `{"characters":["1","2"],"question":"阿澄见过船票吗？"}` 查询最多 20 份角色卡、确认关系和项目记忆。未找到的角色在 missing_characters 单列。记忆为衍生信息，须复核原稿。
+
+限定路线写作时，只传 route 对象，包含稿件相对路径 path 和作者的录制对象 recording。沿用 work.replay 的版本与知情检查，默认 common。过期、暂停或与项目资料混传都会失败。查询不会调用模型或提交改稿。详见[单 Agent 协作示例](../../server/skills/sparkarc/references/workflow.md)。
+
 ### 使用同一份官方创作指南
 
-在 server 目录运行 `python -m commands skill read`，按任务传入 `--topic novel`、`interactive`、`unity` 或 `access`。该命令离线可用，支持 --json。统一 MCP 使用 control_read_creation_guide。Studio 的技能管理页可将指南导入个人空间，经过现有质量适配器处理。同名包不会被替换，已导入的副本不会自动跟随发行包更新。
+在 server 目录运行 `python -m commands skill read`，按任务传入 `--topic workflow`、`novel`、`interactive`、`unity` 或 `access`。该命令离线可用，支持 --json。统一 MCP 使用 control_read_creation_guide。Studio 的技能管理页可将指南导入个人空间，经过现有质量适配器处理。同名包不会被替换，已导入的副本不会自动跟随发行包更新。
 
-第三方客户端可将仓库 [sparkarc 目录](../../server/skills/sparkarc/SKILL.md) 整体复制到目标项目的 .agents/skills/sparkarc，Claude Code 用 .claude/skills/sparkarc。保留 references，不覆盖已有内容。安装只提供文字方法，访问项目仍需单独授权。客户端能调用 MCP 时也可以跳过安装。
+六个专家主题 director、muse、lorebook、showrunner、scriptwriter、critic 与原生 Agent 共用默认质量偏好。原 agents/prompts/quality_profiles 下的 preference 已迁至 server/skills/sparkarc/references 同名 Markdown。维护时直接修改对应正文，保持原生三模态和工具协议在原 YAML 中。个人覆盖继续使用原设置，不对外提供。部署服务端须包含 server/skills/sparkarc。
+
+开发 Agent 可在服务端源码的 server 目录执行以下离线命令。目标为已有的本地作品或游戏工程。按使用的宿主选择 [Codex](https://developers.openai.com/codex/skills/) 的 codex 或 [Claude Code](https://code.claude.com/docs/en/skills) 的 claude。
+
+```shell
+python -m commands skill install --host codex --directory ../game --json
+python -m commands skill install --host codex --directory ../game --apply --json
+```
+
+默认只列出预期变更。确认目标后加 --apply，在 .agents/skills 或 .claude/skills 添加 sparkarc、sparkarc-game 及公开参考文件。same 表示与现有文件一致，new 表示缺失，created 表示本次已添加。发现 conflict 时整批不写入，先比较同名内容并保留作者定制。中途写入错误标记 failed，核对已创建的文件，修复后重试。两类异常均返回 5。ready 只表示项目目录内的文件齐全且一致。宿主发现技能、访问远端作品和提交改稿各有独立条件。不会安装全局技能、写凭证或改变宿主审批设置。
 
 命令通过服务端的 /api/commands/v1/ 加命令标识发起 POST 请求。认证复用 MCP 身份，只允许显式列出的命令。请求体由 project 和 args 组成，主体身份不从参数读取。携带 --json 的服务调用输出 schema_version、command、status 和 data 或 error。帮助和能力描述来自客户端内置契约，不能代表远端一定可用。
 

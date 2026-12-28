@@ -28,13 +28,13 @@
 
 - `@meta hidden` 与 `@meta hiden` 读入同一字段。明确写出的零优先级、空条件和布尔假值需要保留。条件或效果里的重复键、非有限数、超出网页安全整数范围的值，以及超出 Unity 有符号 32 位范围的优先级会阻止结构化改写。
 - 编辑器携带版本保存时，若改动可逐句定位，服务端按原文坐标更新单行对白。只有重新解析的结果与编辑稿一致才沿用原稿排版。重复台词按正文出现次序核对，跳过构思。结构修改、多行改写或无法可靠定位时沿用完整序列化。冲突比较使用实际保存的原文。
-- 遇到未知扩展、旧演出或分支结构损坏，优先查看只读原稿及行号。已有稿件的版本不匹配时先核对版本。发布检查会列出兼容导入时忽略的旧演出行，网页专用演出使用 `@show`。不要将旧的 `@progress` 当成合法 `@act` 动作。
+- 结构化编辑会跳过可单独定位的未知扩展、旧演出或异常指令。在保存状态旁悬停或点击提示可查看行号。按版本保存时把跳过的原行放回正文旁。结构损坏导致无法定位或安全还原时，保存仍会报错并保留原稿。已有稿件的版本不匹配时先核对版本。发布检查会列出兼容导入时忽略的旧演出行，网页专用演出使用 `@show`。不要将旧的 `@progress` 当成合法 `@act` 动作。
 
 ## 复查入口
 
 | 检查 | 样本和证据 |
 |---|---|
-| 编辑往返与只读保护 | [Python 解析与保存](../../server/test/story_context/test_arc_compatibility.py)、[前端解析](../../client/src/services/__tests__/arcParser.spec.ts)、[并发保存](../../client/src/components/stores/__tests__/sceneStore.concurrency.spec.ts) |
+| 编辑往返与扩展保留 | [Python 解析与保存](../../server/test/story_context/test_arc_compatibility.py)、[前端解析](../../client/src/services/__tests__/arcParser.spec.ts)、[并发保存](../../client/src/components/stores/__tests__/sceneStore.concurrency.spec.ts) |
 | 发布与位置诊断 | [坏稿保留上次数据库、双目标读回](../../server/test/story_context/test_runtime_validation.py)、[旧演出过滤与动作绑定](../../server/test/story_context/test_unity_runtime_export.py) |
 | 网页真实播放组件 | [显式跳转和分支恢复](../../client/src/views/Player/__tests__/PlayerDesktop.presentation.spec.ts)、[示例路线](../../client/src/views/Player/__tests__/FogHarbor.spec.ts) |
 | 效果结算 | [变量试算与退出次数](../../server/test/story_context/test_route_sandbox.py)、[Unity SDK 播放模式验收](../../presenter/UnitySDK/Examples/RuntimeChecks/README.md) |
