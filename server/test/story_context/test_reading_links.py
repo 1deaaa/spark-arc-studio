@@ -64,8 +64,12 @@ def test_link_snapshot_owner_and_expiry(links):
     result = client.get(url)
     assert result.headers["cache-control"] == "private, no-store"
     assert result.json()["title"] == "往事" and "user_id" not in result.json()
+    assert record["created"] == state.now.isoformat() + "Z"
+    assert "passage" not in client.get(root).json()["links"][0]
+    assert client.get(entry).json() == result.json()
     assert len(result.json()["version"]) == 64
     actor["user_id"] = 8
+    assert client.get(entry).status_code == 404
     assert not client.get(root).json()["links"]
     assert client.post(entry + "/revoke").status_code == client.delete(entry).status_code == 404
     state.disabled = True
@@ -78,7 +82,9 @@ def test_link_snapshot_owner_and_expiry(links):
     state.now += timedelta(days=1)
     assert client.get(url).status_code == 404
     assert client.get(root).json()["links"][0]["expired"]
+    assert client.get(entry).json() == result.json()
     assert client.delete(entry).is_success
+    assert client.get(entry).status_code == 404
     assert not client.get(root).json()["links"]
 
 

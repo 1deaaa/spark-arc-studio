@@ -2,7 +2,7 @@ import { fetchWithAuth, resolveApiUrl } from './apiClient';
 import type { ReaderCopy } from './readingLetter';
 
 export interface LinkSnapshot { title:string; question:string; color:string; passage:ReaderCopy }
-export interface ReadingLink { id:string; title:string; expires:string; expired:boolean; revoked:boolean; reviewed:boolean }
+export interface ReadingLink { id:string; title:string; created?:string; expires:string; expired:boolean; revoked:boolean; reviewed:boolean }
 export interface LinkList { disabled:boolean; review:boolean; links:ReadingLink[] }
 const path = '/api/reading-links';
 
@@ -16,6 +16,9 @@ async function request<T>(url:string, init?:RequestInit):Promise<T> {
 }
 export function ownLinks() {
   return request<LinkList>(path,{cache:'no-store'});
+}
+export function ownedLetter(id:string,signal:AbortSignal) {
+  return request<LinkSnapshot & {version:string}>(path+'/'+encodeURIComponent(id),{cache:'no-store',signal});
 }
 export function publishLink(snapshot:LinkSnapshot,days:number) {
   return request<ReadingLink>(path,{method:'POST',headers:{'Content-Type':'application/json'},

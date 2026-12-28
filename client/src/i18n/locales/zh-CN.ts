@@ -439,6 +439,12 @@ const zhCN = {
     pending: "无回执",
   },
   mailLink: {
+    inspect: "核对原信",
+    created: "发布于",
+    same: "与当前试读信文字一致",
+    changed: "与当前试读信不同，请确认版本",
+    pause: "第 {n} 段后提问，回答后可读后文。",
+    inspectFailed: "未能读取原信。请收起后重试。",
     name: "限时试读链接",
     mine: "我的试读链接",
     policy: "链接包含这次选定的试读内容。任何拿到链接的人都能打开。撤回无法收回已打开或保存的副本。",

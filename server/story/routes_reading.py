@@ -105,6 +105,7 @@ def _now() -> datetime:
 
 def _describe(link: ReadingLink) -> dict:
     return {"id": link.id, "title": link.title, "expires": link.expires_at.isoformat() + "Z",
+            "created": link.created_at.isoformat() + "Z",
             "revoked": link.revoked, "expired": link.expires_at <= _now(), "reviewed": link.reviewed}
 
 
@@ -150,10 +151,23 @@ def owned(user: dict = Depends(get_current_user)):
                             headers={"Cache-Control": "private, no-store"})
 
 
+def _owned_link(key: UUID, user: dict):
+    return select(ReadingLink).where(ReadingLink.id == str(key), ReadingLink.user_id == int(user["user_id"]))
+
+
+@reading_router.get("/api/reading-links/{key}")
+def owned_copy(key: UUID, user: dict = Depends(get_current_user)):
+    """仅供作者核对留存快照。公开访问仍须另行检查过期、撤回和审核状态。"""
+    with UserInfoSession() as session:
+        link = session.scalar(_owned_link(key, user))
+        if link is None:
+            _missing()
+        return _snapshot_response(link)
+
+
 def _withdraw(key: UUID, user: dict, remove: bool):
     with UserInfoSession() as session:
-        link = session.scalar(select(ReadingLink).where(
-            ReadingLink.id == str(key), ReadingLink.user_id == int(user["user_id"])).with_for_update())
+        link = session.scalar(_owned_link(key, user).with_for_update())
         if link is None:
             _missing()
         if remove:
@@ -183,11 +197,15 @@ def public_copy(key: UUID):
         if (link is None or link.revoked or link.expires_at <= _now()
                 or (not link.reviewed and is_force_public_share_review_effective())):
             _missing()
-        snapshot = Snapshot.model_validate_json(link.snapshot)
-        data = snapshot.model_dump(exclude_none=True)
-        # 与阅读器的文字稿版本一致。读者端即使在局域网 HTTP 下也可带回正确稿号。
-        payload = json.dumps(["sparkarc.letter.reply.v1", data["passage"]], ensure_ascii=False, separators=(",", ":"))
-        data["version"] = hashlib.sha256(payload.encode("utf-8")).hexdigest()
-        return JSONResponse(data, headers={
-            "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
-        })
+        return _snapshot_response(link)
+
+
+def _snapshot_response(link: ReadingLink) -> JSONResponse:
+    snapshot = Snapshot.model_validate_json(link.snapshot)
+    data = snapshot.model_dump(exclude_none=True)
+    # 与阅读器的文字稿版本一致。读者端即使在局域网 HTTP 下也可带回正确稿号。
+    payload = json.dumps(["sparkarc.letter.reply.v1", data["passage"]], ensure_ascii=False, separators=(",", ":"))
+    data["version"] = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    return JSONResponse(data, headers={
+        "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+    })

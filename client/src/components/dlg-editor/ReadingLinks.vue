@@ -1,5 +1,5 @@
 <template>
-  <details class="links" @toggle="($event.target as HTMLDetailsElement).open && refresh()">
+  <details class="links" @toggle="toggle">
     <summary><Link2 :size="16"/> {{ t(snapshot ? 'mailLink.name' : 'mailLink.mine') }}</summary>
     <div v-if="state" class="stack">
       <small v-if="state.disabled">{{ t('mailLink.disabled') }}</small>
@@ -16,7 +16,13 @@
       <small v-if="local">{{ t('mailLink.local') }}</small>
       <small v-if="!state.links.length">{{ t('mailLink.empty') }}</small>
       <article v-for="item in state.links" :key="item.id">
-        <strong>{{ item.title }}</strong>
+        <button class="snapshot" type="button" :aria-expanded="inspecting===item.id"
+          @click="inspecting=inspecting===item.id ? '' : item.id">
+          <BookOpen :size="16"/><strong>{{ item.title }}</strong>
+          <span>{{ t('mailLink.inspect') }}</span>
+        </button>
+        <small v-if="item.created">{{ t('mailLink.created') }} {{ new Date(item.created).toLocaleString(locale) }}</small>
+        <ReadingSnapshot v-if="inspecting===item.id" :id="item.id" :current="snapshot" />
         <small>{{ t('mailLink.until') }} {{ new Date(item.expires).toLocaleString(locale) }}</small>
         <small v-if="item.revoked || item.expired">{{ t('mailLink.gone') }}</small>
         <small v-else-if="!item.reviewed && state.review">{{ t('mailLink.unreviewed') }}</small>
@@ -38,7 +44,8 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { Link2, Copy } from '@lucide/vue';
+import { Link2, Copy, BookOpen } from '@lucide/vue';
+import ReadingSnapshot from './ReadingSnapshot.vue';
 import { ownLinks, publishLink, withdrawLink, type LinkList, type LinkSnapshot, type ReadingLink } from '@/services/readingLinks';
 import { getApiBaseUrl } from '@/services/apiClient';
 import { isLocalTauriShell } from '@/composables/usePlatform';
@@ -49,6 +56,11 @@ const busy = ref(false);
 const state = ref<LinkList>();
 const message = ref('');
 const copied = ref('');
+const inspecting = ref('');
+function toggle(event:Event) {
+  inspecting.value = '';
+  if ((event.target as HTMLDetailsElement).open) void refresh();
+}
 const base = isLocalTauriShell.value && getApiBaseUrl() ? getApiBaseUrl().replace(/\/+$/, '') + '/' : location.href.split(/[?#]/)[0];
 const local = /^(localhost|127\.|\[::1\]|tauri\.)/.test(new URL(base).hostname);
 const address = (id:string) => base+'#/read/'+encodeURIComponent(id);
@@ -68,8 +80,13 @@ function refresh() {
 }
 function publish() {
   const snapshot = props.snapshot;
-  if (!snapshot || !window.confirm(t('mailLink.confirm',{title:snapshot.title,n:days.value,count:snapshot.passage.branches.length}))) return;
-  return run(async()=>{ const link = await publishLink(snapshot,days.value); state.value?.links.unshift(link); });
+  if (!snapshot || !window.confirm(t('mailLink.confirm',{title:snapshot.title,n:days.value,count:snapshot.passage.branches.length})
+    + '\n' + t('letter.firstLines',{n:snapshot.passage.lines.length}) + ' · ' + snapshot.question)) return;
+  return run(async()=>{
+    const link = await publishLink(snapshot,days.value);
+    state.value?.links.unshift(link);
+    inspecting.value=link.id;
+  });
 }
 function withdraw(item:ReadingLink, remove:boolean) {
   if (!window.confirm(t(remove?'mailLink.deleteAsk':'mailLink.revokeAsk',{title:item.title}))) return;
@@ -91,6 +108,9 @@ summary svg { display:inline; vertical-align:middle; }
 .stack,article { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; padding-top:10px; overflow-wrap:anywhere; }
 .stack { max-height:52dvh; overflow:auto; }
 article { border-top:1px solid var(--spark-revision-rule); }
+.snapshot { background:transparent; border:0; padding:4px 0; text-align:start; }
+.snapshot strong { min-width:0; }
+.snapshot span { margin-inline-start:auto; font-size:14px; }
 small { color:var(--spark-text-muted); line-height:1.6; }
 .buttons,button { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 button,select,input { font:inherit; min-width:0; margin:0; padding:6px 9px; border-radius:5px; border:1px solid var(--spark-revision-rule); color:inherit; background:var(--spark-revision-paper); }

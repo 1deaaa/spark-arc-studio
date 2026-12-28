@@ -439,6 +439,12 @@ const enUS = {
     pending: "No report",
   },
   mailLink: {
+    inspect: "Check sent copy",
+    created: "Published",
+    same: "Text matches the current letter",
+    changed: "Different from the current letter. Check this version.",
+    pause: "Readers answer after passage {n}, then read on.",
+    inspectFailed: "Could not read the sent copy. Collapse and retry.",
     name: "Timed reading link",
     mine: "My reading links",
     policy: "Anyone with the link can open the selected reading. Revoking it cannot recall opened or saved copies.",
