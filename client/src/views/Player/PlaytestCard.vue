@@ -57,6 +57,22 @@
       <template v-else-if="card">
         <strong>{{ t(`playtest.${card.kind}`) }}</strong>
         <p class="note">{{ card.note }}</p>
+        <details>
+          <summary>{{ t('playtest.toDesk') }}</summary>
+          <p>{{ t('playtest.toDeskHint') }}</p>
+          <label v-if="turns.length">{{ t('playtest.locatorTarget') }}
+            <select v-model="turn" style="max-width:100%">
+              <option :value="-1">{{ t('playtest.reportedLine') }}</option>
+              <option v-for="step in turns" :key="step.index" :value="step.index">
+                {{ step.index + 1 }} · {{ step.choice }}
+              </option>
+            </select>
+          </label>
+          <button v-if="locator" @click="copy"><Copy :size="16" />{{ t('playtest.copyLocator') }}</button>
+          <p v-else role="status">{{ t('playtest.noLocator') }}</p>
+          <textarea v-if="manual" :aria-label="t('playtest.copyLocator')" readonly :value="locator" rows="3" @focus="selectAll" />
+          <p v-if="copied" role="status">{{ t('playtest.locatorCopied') }}</p>
+        </details>
         <p>{{ t('playtest.resume') }}</p>
         <PlaytestTrail v-if="card.history" :stories="stories" :history="card.history" can-jump @jump="jump" />
         <button class="primary" @click="jump(card.history ? jumpFromHistory(card.history,card.history.length-1) : card.point)"><LocateFixed :size="16" />{{ t('playtest.jump') }}</button>
@@ -74,6 +90,7 @@ import { useI18n } from 'vue-i18n';
 import { Copy, LocateFixed, MessageSquarePlus, X } from '@lucide/vue';
 import type { StoryScene } from '@/utils/scriptProgress';
 import RevisitCase from './RevisitCase.vue';
+import { encodeLocator } from '@/services/playtestLocator';
 import PlaytestTrail from './PlaytestTrail.vue';
 import { jumpFromHistory, replayTrail, type ChoiceTrail, describePoint, encodeCard, issueKinds, readCard, type IssueKind, type PlaytestPoint, type PlaytestJump, type PlaytestSnapshot } from '@/services/playtestCard';
 
@@ -99,7 +116,13 @@ const view = computed(() => importing.value ? card.value : captured.value && des
 const encoded = computed(() => captured.value && view.value && !importing.value && (!include.value || history.value)
   ? encodeCard(props.snapshot.snapshot, captured.value, kind.value, note.value, view.value.quote,
     include.value ? trail.value : undefined) : '');
-watch(encoded, () => { copied.value = manual.value = false; });
+const turn = ref(-1);
+watch(card, () => { turn.value = -1; });
+const turns = computed(() => card.value?.history?.flatMap((step, index) =>
+  step.via === undefined ? [] : [{ index, choice: step.choice || '#' + (step.via + 1) }]) ?? []);
+const locator = computed(() => card.value ? encodeLocator(props.stories, card.value, turn.value) : '');
+const clipboardText = computed(() => importing.value ? locator.value : encoded.value);
+watch(clipboardText, () => { copied.value = manual.value = false; });
 
 const title = computed(() => t(props.recording ? 'choiceTrail.active' : 'playtest.title'));
 function begin() {
@@ -135,13 +158,13 @@ function selectAll(event: FocusEvent) {
   (event.target as HTMLTextAreaElement).select();
 }
 async function copy() {
-  const text = encoded.value;
+  const text = clipboardText.value;
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
-    if (encoded.value === text) copied.value = true;
+    if (clipboardText.value === text) copied.value = true;
   } catch {
-    if (encoded.value === text) manual.value = true;
+    if (clipboardText.value === text) manual.value = true;
   }
 }
 </script>

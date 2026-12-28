@@ -162,7 +162,7 @@
     <ui-drawer v-model:show="showAiDrawer" placement="bottom" height="80%">
       <ui-drawer-content closable>
         <template #header>{{ t('nodeEditor.presentation.toolboxTitle') }}</template>
-        <AiPanel default-mode="multi-node" />
+        <AiPanel default-mode="multi-node" @located="showAiDrawer = false; showNodeEditor = true" />
       </ui-drawer-content>
     </ui-drawer>
 

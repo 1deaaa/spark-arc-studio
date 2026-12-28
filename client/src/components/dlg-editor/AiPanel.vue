@@ -145,6 +145,7 @@
         </section>
 
         <section v-if="section === 'review'" class="mode-content">
+          <PlaytestLocator v-if="!isNovelMode" @located="emit('located')" />
           <p>{{ t('studio.reviewHint') }}</p>
           <label>{{ t('studio.focus') }}
             <ui-input v-model:value="criticGuidance" type="textarea" :autosize="{minRows:3,maxRows:7}" :placeholder="t('studio.focusHint')"/>
@@ -219,6 +220,7 @@ import { CircleCheck, FileText, Gamepad2, GitBranch, PanelRightClose, SquarePen 
 
 const emit = defineEmits<{
   (e: 'close'): void;
+  (e: 'located'): void;
 }>();
 import bus from '@/eventBus';
 import MarkdownRenderer from '@/components/share/MarkdownRenderer.vue';
@@ -231,6 +233,7 @@ import { createStreamingTask, isAbortLikeError } from '@/utils/streamingRuntime'
 import type { CancelLoadingPayload } from '@/eventBus';
 import type { StoryCharacterDetail } from '@/services/aiContracts';
 import { formatSpeakerMarker, type ArcDialogueNode } from '@/services/arcParser';
+import PlaytestLocator from './PlaytestLocator.vue';
 import SceneBeats from "./SceneBeats.vue";
 type PanelMode = 'single-node' | 'multi-node' | 'rewrite-scene' | 'bridge';
 
