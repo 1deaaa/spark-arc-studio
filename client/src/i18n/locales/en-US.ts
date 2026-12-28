@@ -2045,6 +2045,9 @@ const enUS = {
     cancel: 'Cancel',
   },
   reviewDesk: {
+    draftHint: "Check related chapters first. The current profile stays unchanged until approval.",
+    reviewDraft: "Review with manuscript",
+    draftLimit: "Review supports edits within up to 32 existing lines. Save directly for added or removed lines and large rewrites.",
     tryDialogue: "Preview dialogue edits by branch",
     branchOption: "Choice",
     sceneIntro: "Scene introduction",

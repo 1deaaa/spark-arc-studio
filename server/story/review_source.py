@@ -5,6 +5,7 @@ import re
 from core.character_store import read_profile_snapshot
 from core.text_revision import TextSnapshot, read_text_source
 from story.file_naming import resolve_manuscript
+from story.change_contract import Edit
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,41 @@ class ReviewSource:
 
 
 MAX_PROFILE_REVIEW_BYTES = 2 * 1024 * 1024
+
+
+def profile_changes(original: str, content: str) -> list[Edit]:
+    """保留变动处所在的短语。年龄从十六岁到十七岁时，不把单字「六」送去全文核对。"""
+    before, after = original.split("\n"), content.split("\n")
+    if len(before) != len(after):
+        raise ValueError("整行增删请直接保存")
+    edits = []
+    offset = 0
+    separators = "：:，,；;。！？!?\t"
+    for old, new in zip(before, after, strict=True):
+        if old != new:
+            start = 0
+            for i, (a, b) in enumerate(zip(old, new)):
+                if a != b:
+                    break
+                if a in separators:
+                    start = i + 1
+            tail = 0
+            for i, (a, b) in enumerate(zip(reversed(old[start:]), reversed(new[start:]))):
+                if a != b:
+                    break
+                if a in separators:
+                    tail = i + 1
+            search = old[start:len(old) - tail]
+            replacement = new[start:len(new) - tail]
+            if not search.strip() or not replacement.strip():
+                raise ValueError("整段增删请直接保存")
+            edits.append(Edit(offset=offset + start, search=search, replacement=replacement))
+            if len(edits) > 32:
+                raise ValueError("一次最多送审 32 行")
+        offset += len(old) + 1
+    if not edits:
+        raise ValueError("设定未改动")
+    return edits
 
 
 def profile_id(target: str) -> str | None:

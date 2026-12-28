@@ -2045,6 +2045,9 @@ const jaJP = {
     cancel: 'キャンセル',
   },
   reviewDesk: {
+    draftHint: "関連する章を確認できます。採用するまで元の設定は変わりません。",
+    reviewDraft: "提出して本文と照合",
+    draftLimit: "既存の行内で最大32行まで修正できます。行の追加・削除や大幅な変更は直接保存してください。",
     tryDialogue: "分岐別に台詞の変更を試す",
     branchOption: "選択肢",
     sceneIntro: "シーンの導入",

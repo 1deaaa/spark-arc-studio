@@ -2045,6 +2045,9 @@ const zhCN = {
     cancel: '取消',
   },
   reviewDesk: {
+    draftHint: "想先核对相关章节？送审会保留旧设定，采纳后才写入。",
+    reviewDraft: "送审并查正文",
+    draftLimit: "送审支持在原有行内改写，最多 32 行。增删整行或大段重写请直接保存。",
     tryDialogue: "按分支试改台词",
     branchOption: "选项",
     sceneIntro: "场景引言",

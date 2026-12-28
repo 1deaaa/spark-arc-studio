@@ -196,7 +196,7 @@
       </div>
     </div>
 
-    <ui-modal v-model:show="profileVisible" preset="card" class="profile-modal" :bordered="false">
+    <ui-modal v-model:show="profileVisible" :mask-closable="!savingProfile" :close-on-esc="!savingProfile" preset="card" class="profile-modal" :bordered="false">
       <template #header>
         <div class="profile-title">
           <span class="profile-avatar">{{ draftName.trim().slice(0, 1) || '?' }}</span>
@@ -221,6 +221,11 @@
             :placeholder="t('views.characters.profilePlaceholder')"
           />
         </label>
+        <div v-if="canReview" class="review-branch">
+          <span>{{ t('reviewDesk.draftHint') }}</span>
+          <ui-button size="small" :disabled="savingProfile" @click="reviewDraft">{{ t('reviewDesk.reviewDraft') }}</ui-button>
+        </div>
+        <span v-if="draftError" role="alert">{{ t(draftError) }}</span>
       </div>
       <template #footer>
         <div class="profile-footer">
@@ -232,7 +237,7 @@
               @positive-click="confirmDelete"
             >
               <template #trigger>
-                <ui-button type="error" quaternary>
+                <ui-button type="error" quaternary :disabled="savingProfile">
                   <template #icon><ui-icon :component="Trash2" /></template>
                   {{ t('common.delete') }}
                 </ui-button>
@@ -245,7 +250,7 @@
             </ui-button>
           </div>
           <div>
-            <ui-button @click="profileVisible = false">{{ t('common.cancel') }}</ui-button>
+            <ui-button :disabled="savingProfile" @click="profileVisible = false">{{ t('common.cancel') }}</ui-button>
             <ui-button
               type="primary"
               :loading="creatingCharacter || savingProfile"
@@ -259,6 +264,7 @@
       </template>
     </ui-modal>
 
+    <ChangeReview v-if="pendingReview && projectName" ref="reviewDesk" dialog-only :project="projectName" />
     <ui-modal v-model:show="relationModalVisible" preset="card" class="relation-modal" :bordered="false">
       <template #header>{{ relationEditing ? t('views.characters.editRelation') : t('views.characters.createRelation') }}</template>
       <div class="relation-form">
@@ -307,7 +313,7 @@
 
 <script setup lang="ts">
 import FolioHeading from '@/components/share/FolioHeading.vue';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { UiButton, UiCheckbox, UiIcon, UiInput, UiModal, UiPopconfirm, UiSelect, UiTooltip } from '@/components/controls';
 import { ChevronRight, ImagePlus, Link2, Maximize2, Network, Plus, RefreshCw, Search, Trash2, ZoomIn, ZoomOut } from '@lucide/vue';
@@ -315,6 +321,8 @@ import type { StoryCharacterDetail } from '@/services/aiContracts';
 import type { GraphRAGCharacterGraph } from '@/services/graphragService';
 import type { CharacterRelation } from '@/services/storyService';
 
+import { newRequestId } from '@/utils/requestId';
+import { proposeProfileDraft } from '@/services/changes';
 import ProfileConflict from './ProfileConflict.vue';
 import type { ProfileBase } from '@/services/storyService';
 
@@ -445,6 +453,47 @@ const draftContent = ref('');
 const creatingCharacter = ref(false);
 const savingProfile = ref(false);
 const conflict = ref<ProfileBase>();
+
+const ChangeReview = defineAsyncComponent(() => import('../dlg-editor/ChangeReview.vue'));
+const reviewDesk = ref<InstanceType<typeof ChangeReview>>();
+const pendingReview = ref('');
+const draftError = ref('');
+const canReview = computed(() => !!props.projectName && activeCharacter.value && !conflict.value &&
+  draftName.value.trim() === activeCharacter.value.name && !!activeCharacter.value.content &&
+  !!draftContent.value.trim() && activeCharacter.value.content !== draftContent.value);
+let requestId = '';
+watch([activeCharacter, draftName, draftContent], () => {
+  draftError.value = '';
+  requestId = '';
+});
+watch([reviewDesk, pendingReview], ([desk, key]) => {
+  if (desk && key) desk.openProposal(key, 'author');
+}, { flush: 'post' });
+
+async function reviewDraft() {
+  const project = props.projectName;
+  const character = activeCharacter.value;
+  if (!project || !character || !canReview.value || savingProfile.value) return;
+  savingProfile.value = true;
+  draftError.value = '';
+  try {
+    requestId ||= newRequestId();
+    const item = await proposeProfileDraft(project, {
+      character_id: Number(character.id), name: character.name, original: character.content,
+      content: draftContent.value, request_id: requestId,
+    });
+    if (project !== props.projectName || character !== activeCharacter.value || !profileVisible.value) return;
+    profileVisible.value = false;
+    pendingReview.value = item.request_id;
+  } catch (error) {
+    if (project !== props.projectName || character !== activeCharacter.value) return;
+    const code = error instanceof Error ? error.message : '';
+    draftError.value = code === '409' ? 'reviewDesk.profileStale'
+      : ['400', '422'].includes(code) ? 'reviewDesk.draftLimit' : 'reviewDesk.failed';
+  } finally {
+    savingProfile.value = false;
+  }
+}
 
 function resolveProfile(overwrite: boolean) {
   if (!activeCharacter.value || !conflict.value || savingProfile.value || (overwrite && !draftName.value.trim())) return;
@@ -1051,6 +1100,7 @@ watch(
     profileVisible.value = false;
     activeCharacter.value = null;
     conflict.value = undefined;
+    pendingReview.value = '';
     loadNodePositions(projectName);
   },
   { immediate: true },
@@ -1131,6 +1181,11 @@ onBeforeUnmount(() => viewportResizeObserver?.disconnect());
 .profile-form { display: grid; gap: 16px; }
 .profile-form label { display: grid; gap: 7px; color: var(--spark-text); font-weight: 600; }
 .profile-form label > span { font-size: var(--spark-fs-sm); }
+.review-branch { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 8px; padding: 8px 12px; font-size: var(--spark-fs-sm); color: var(--spark-text-muted);
+  background: linear-gradient(105deg, var(--spark-revision-wash), transparent);
+  border-inline-start: 2px solid var(--spark-revision-mark); }
+.profile-form [role=alert] { color: var(--spark-revision-cut); }
 .profile-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .profile-footer > div { display: flex; justify-content: flex-end; gap: 8px; }
 :global(.profile-modal.ui-card) { width: min(720px, calc(100vw - 28px)); border-radius: 8px; }

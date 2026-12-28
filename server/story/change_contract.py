@@ -25,6 +25,15 @@ class Proposal(BaseModel):
     )
 
 
+class ProfileDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    character_id: int = Field(ge=0, le=999999999999999999)
+    name: str = Field(min_length=1, max_length=256)
+    original: str = Field(min_length=1, max_length=2097152)
+    content: str = Field(min_length=1, max_length=2097152)
+    request_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
 class DialogueSelection(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     scene_index: int = Field(ge=0)

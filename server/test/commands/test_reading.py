@@ -1356,6 +1356,39 @@ def test_arc_objects_follow_edits_and_do_not_change_runtime(api, capsys):
     assert api.post(url, json=latest).json() == {"revision": result["revision"]}
 
 
+def test_profile_draft_from_editor_preserves_original_and_needs_no_agent_grant(api):
+    from core.auth import get_current_user
+    from core.character_store import upsert_character, read_profile_snapshot
+    from story.routes_changes import router as review_router
+    from story.changes import ChangeBook
+    from story.change_contract import Decision
+
+    original = "🌧年龄：十六岁，住在海边。\n职业：邮差"
+    candidate = original.replace("十六", "十七").replace("邮差", "船长")
+    upsert_character("7", "demo", 0, name="灯", content=original)
+    api.app.include_router(review_router)
+    url = "/api/changes/demo/profile-draft"
+    data = dict(character_id=0, name="灯", original=original, content=candidate, request_id="a" * 32)
+    assert api.post(url, json=data, headers={"Authorization": "test-only"}).status_code == 401
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    assert api.post(url, json=dict(data, name="青")).status_code == 409
+    assert api.post(url, json=dict(data, original="旧稿")).status_code == 409
+    assert api.post(url, json=dict(data, content=candidate + "\n追加")).status_code == 400
+    assert api.post(url, json=dict(data, character_id=-1)).status_code == 422
+    item = api.post(url, json=data).json()
+    assert item["source"] == "author" and item["status"] == "pending"
+    assert api.post(url, json=data).json() == item
+    assert item["proposal"]["edits"] == [
+        {"offset": 4, "search": "十六岁", "replacement": "十七岁"},
+        {"offset": original.index("邮差"), "search": "邮差", "replacement": "船长"},
+    ]
+    assert read_profile_snapshot("7", "demo", "0")[1].content == original
+    book = ChangeBook("7", "demo")
+    assert not book.enabled("cli") and not book.enabled("mcp")
+    book.decide(Decision(request_id=item["request_id"], digest=item["digest"], action="apply", selected=[0, 1]))
+    assert read_profile_snapshot("7", "demo", "0")[1].content == candidate
+
+
 def test_author_uses_only_checked_dialogue_in_profile_followup(api):
     from pathlib import Path
     from core.auth import get_current_user

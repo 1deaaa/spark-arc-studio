@@ -1,14 +1,18 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
 import { nextTick } from 'vue';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UiInput } from '@/components/controls';
 
 import CharacterAtlas from '../CharacterAtlas.vue';
 import type { GraphRAGCharacterGraph } from '@/services/graphragService';
 import type { CharacterRelation } from '@/services/storyService';
 
+const submit = vi.hoisted(() => vi.fn());
+vi.mock('@/services/changes', () => ({ proposeProfileDraft: submit }));
+
 const messages = {
+  reviewDesk: { draftHint: '核对相关章节', reviewDraft: '先送审', profileStale: '旧稿已变化' },
   views: {
     common: { save: '保存' },
     characters: {
@@ -85,6 +89,27 @@ describe('角色画布 GraphRAG 融合', () => {
     const selected = wrapper.find('.character-node.selected');
     expect(selected.exists()).toBe(true);
     expect(selected.text()).toContain('周遥');
+  });
+
+  it('已有角色改稿可先送审，失败保留草稿并允许直接保存', async () => {
+    submit.mockRejectedValueOnce(new Error('409'));
+    const wrapper = mountAtlas(null);
+    await wrapper.findAll('.character-node').find(row => row.text().includes('沈棠'))!.trigger('click');
+    const form = wrapper.get('.profile-form');
+    expect(form.text()).not.toContain('先送审');
+    const changed = characters[0].content.replace('管理员', '作家');
+    await form.get('textarea').setValue(changed);
+    await form.get('button').trigger('click');
+    await flushPromises();
+    expect(submit).toHaveBeenCalledWith('test-project', expect.objectContaining({
+      character_id: 1, original: characters[0].content, content: changed,
+    }));
+    expect(wrapper.emitted('save')).toBeUndefined();
+    expect(form.text()).toContain('旧稿已变化');
+    expect(form.get('textarea').element.value).toBe(changed);
+    await wrapper.findAll('.profile-footer button').find(b => b.text().includes('保存'))!.trigger('click');
+    expect(wrapper.emitted('save')?.[0]?.[0]).toMatchObject({ content: changed });
+    wrapper.unmount();
   });
 
   it('创建角色时一次提交名称与完整档案', async () => {

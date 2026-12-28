@@ -2045,6 +2045,9 @@ const koKR = {
     cancel: '취소',
   },
   reviewDesk: {
+    draftHint: "관련 장을 먼저 확인할 수 있습니다. 승인 전에는 기존 설정이 유지됩니다.",
+    reviewDraft: "검토 요청 및 본문 확인",
+    draftLimit: "기존 줄 안에서 최대 32줄까지 수정할 수 있습니다. 줄 추가·삭제나 대규모 수정은 직접 저장하세요.",
     tryDialogue: "분기별 대사 수정 미리보기",
     branchOption: "선택지",
     sceneIntro: "장면 도입부",
