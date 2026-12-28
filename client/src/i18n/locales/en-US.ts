@@ -1705,6 +1705,10 @@ const enUS = {
     settle: 'Show item changes',
   },
   gameExport: {
+    eventCount: "Story entrances waiting for game signals: {n}",
+    eventBoundary: "Rehearsals can simulate signals. In the game, connect each real event before its lines can appear.",
+    arcLine: "Script line {n}",
+    eventTask: "Check event_inputs with game check --bindings. Identify the actual event source and resume point for each scene. Separate waiting and passing simulations, uncovered entrances and real host evidence.",
     expected: "What the player encounters · {n} paths",
     previewHint: "These are expected outcomes. Verify them in the running game.",
     notChecked: "{n} paths have no ending or stop condition to show.",

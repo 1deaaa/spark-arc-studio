@@ -19,6 +19,15 @@ description: 将游戏开发者的一句话、已有小说或关卡需求变成�
 
 完整交接单的路线可能有相同选项。按路线 ID 核对正常通行、空手止步（初值 0）、持有但事件未到。后两种停留不消耗物品、不发奖励、不触发后续动作。用测试初值独立复现，正式游戏由宿主读取真实库存，不能把验收初值当作发放脚本。改动条件或物品时复测相关停留路线。
 
+## 确认谁发出信号
+
+在已生成的工程上运行 `game check --package demo/Godot/story.json --manifest demo/source/actions.json --routes demo/source/routes.json --source demo/source/story.arc --bindings --json`。先核对退出码、`data.source_check` 和 `data.issues`。从 `data.bindings.event_inputs` 逐入口检查。
+
+1. 用场景 `scene`、零起始入口 `entry` 和事件名 `event` 配对。相同信号能用于多个场景。按 `source_line` 找到通过后第一句。列出已有的宿主事件来源、订阅和解绑位置，不能确认的标为待接入。
+2. `waiting_routes` 是确实停下来等信号的模拟路线，`received_routes` 是消耗信号后通过了整条验收的模拟路线。任一为空时补对应的独立样例。背包不足或前置任务未完成不算已验证等待。路线检查不能证明游戏已接线。
+3. Unity 核对 SparkSession 的 PendingScene、PendingReason 和 WaitingFor，Godot 核对 pending_scene()、pending_reason() 和 waiting_for()。条件就绪且原因是 event 时，才由对应游戏事件调用 Resume 或 resume。异步回调绑定原存档槽和当时的会话版本，切换存档、读档或离开场景后丢弃旧回调。
+4. 在真实宿主分别验证错误信号、正确恢复、重复通知、等待中读档。核对等待时未播放后续，恢复后第一句和动作只出现一次。向作者区分模拟路线、样例引擎运行和现有游戏的回调证据，不在回执中附入工程路径、玩家存档或原文。
+
 ## 把任务接到真实存档
 
 当选择要改变任务，在对应的 `consequence` 内加 `"quest":{"name":"守门","step":"complete","requires":"认出笔迹","excludes":"给陌生人带路"}`。两个依赖名可省略。只有执行本次选择的任务允许写，前置任务必须已完成，互斥任务不能正在进行。不能把扣除物品或奖励键当作任务键。

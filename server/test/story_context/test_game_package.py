@@ -12,6 +12,29 @@ ROUTES = json.loads((ROOT / "routes.json").read_text(encoding="utf-8"))
 FERRY = ROOT.parents[3] / "presenter/Portable/examples/ferry"
 
 
+def test_event_coverage_is_per_entry_and_excludes_failed_routes():
+    from story.game_bindings import BindingTrace
+
+    source = (FERRY / "story.arc").read_text(encoding="utf8")
+    package, _ = compile_package(source)
+    manifest = Manifest.model_validate_json((FERRY / "actions.json").read_bytes())
+    routes = GameRoutes.model_validate_json((FERRY / "routes.json").read_bytes())
+    sister, alone = routes.root
+    waiting = alone.model_copy(update={"id": "wait", "stop": "event", "stop_scene": "江心",
+                                      "ending": "", "events": []})
+    failed = alone.model_copy(update={"ending": "没出现的台词"})
+    trace = BindingTrace()
+    report = inspect_package(package, manifest, None, GameRoutes(root=[sister, waiting, failed]),
+                             source=source, trace=trace)
+    assert [issue.code for issue in report.issues] == ["route_ending_missing"]
+    events = {row.scene: row for row in trace.review().event_inputs}
+    assert events["对岸"].event == events["江心"].event == "ferry_arrived"
+    assert events["对岸"].received_routes == ["sister"] and not events["对岸"].waiting_routes
+    assert events["江心"].waiting_routes == ["wait"] and not events["江心"].received_routes
+    for row in events.values():
+        assert source.splitlines()[row.source_line - 1].strip() == package.lines[row.entry].text
+
+
 def test_changed_moment_follows_route_identity_and_skips_unvisited_dialogue():
     from story.game_review import first_changes
 

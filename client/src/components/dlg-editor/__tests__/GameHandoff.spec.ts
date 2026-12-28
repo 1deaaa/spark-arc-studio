@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
 import { downloadBlob } from '@/utils/downloadBlob';
 import GameHandoff from '../GameHandoff.vue';
+import { eventEntrances } from '@/services/gamePackage';
 import { gameBaseline, parseGameReport } from '@/services/gameReport';
 import { flushPromises } from '@vue/test-utils';
 import { parseProposals, proposedBranches } from '@/services/gameProposal';
@@ -10,8 +11,16 @@ vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string,params:unknown) =>
   ['gameRecovery.task','gameExport.checkId'].includes(key) ? JSON.stringify(params) : key }) }));
 
+it('同名事件按编译入口对应台词，不合并场景或猜原文行号',()=>{
+  const pack={entry:0,lines:['候船','到岸','江心'].map(text=>({text,choices:[]})),
+    rules:[{event:'',scene:'渡口',entry:0},{event:'靠岸',scene:'甲',entry:2},{event:'靠岸',scene:'乙',entry:1}]};
+  expect(eventEntrances(pack).map(row=>[row.scene,row.text,row.line])).toEqual([
+    ['甲','江心',undefined],['乙','到岸',undefined],
+  ]);
+});
+
 it('下载后可交给指定引擎，委托只绑定本次版本，改走法后清除',async()=>{
-  const routes=[{id:'A',choices:['点灯'],ending:'有人来接'}];
+  const routes=[{id:'A',choices:['点灯'],ending:'有人来接',events:['靠岸']}];
   const view=mount(GameHandoff,{props:{arc:'夜晚',idea:'灵感私稿',routes}});
   try {
     expect(view.text()).not.toContain('有人来接');
@@ -29,6 +38,8 @@ it('下载后可交给指定引擎，委托只绑定本次版本，改走法后�
     await view.get('select').setValue('Godot');
     const brief=(view.get('textarea[readonly]').element as HTMLTextAreaElement).value;
     expect(brief).toContain('Godot');
+    expect(brief).toContain('gameExport.eventTask');
+    expect(brief).not.toContain('靠岸');
     expect(brief).toContain(await gameBaseline('夜晚',routes,''));
     expect(brief).not.toMatch(/夜晚|灵感私稿|新灵感|点灯|有人来接/);
     await view.setProps({routes:[{id:'B',choices:['离开']}]});

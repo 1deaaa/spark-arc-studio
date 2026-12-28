@@ -1705,6 +1705,10 @@ const koKR = {
     settle: '물건 변화 확인',
   },
   gameExport: {
+    eventCount: "게임 신호를 기다리는 장면 {n}곳",
+    eventBoundary: "시연에서는 신호를 모의할 수 있습니다. 게임에서는 실제 이벤트를 연결해야 신호를 받은 뒤 대사가 나옵니다.",
+    arcLine: "대본 {n}행",
+    eventTask: "game check --bindings의 event_inputs를 확인하세요. 장면별 실제 이벤트 발신 주체와 재개 시점을 확인하고 대기 및 통과 모의 경로, 미검증 진입점, 실제 게임 연동 증거를 구분해 보고하세요.",
     expected: "플레이어가 겪는 일 · 경로 {n}개",
     previewHint: "작가의 예상 결과입니다. 실제 결과는 게임에서 확인하세요.",
     notChecked: "결말이나 중단 조건을 표시할 수 없는 경로가 {n}개 있습니다.",

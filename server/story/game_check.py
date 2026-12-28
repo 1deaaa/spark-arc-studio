@@ -134,6 +134,7 @@ def _replay(package: GamePackage, route: GameRoute, report: CheckReport, mapping
     marks = set()
     cursor = GameCursor(package, SandboxInput(events=route.events, variables={item.key: item.value for item in route.initial}))
     state = cursor.state
+    received: set[int] = set()
 
     def fail(code: str, action: str | None = None, action_index: int | None = None):
         source_line = None
@@ -158,6 +159,8 @@ def _replay(package: GamePackage, route: GameRoute, report: CheckReport, mapping
         if marks != set(route.marks):
             return fail("route_marks_mismatch")
         result.completed = True
+        if trace:
+            trace.record_events(route.id, received, at if result.stopped == "event" else None)
 
     if route.initial and not cursor.rules:
         return fail("route_initial_requires_v2")
@@ -167,7 +170,10 @@ def _replay(package: GamePackage, route: GameRoute, report: CheckReport, mapping
         line = package.lines[at]
         if trace:
             trace.entered[line.scene].add(route.id)
+        consumed = state.consumed
         frame = cursor.enter()
+        if trace and state.consumed > consumed:
+            received.add(at)
         if frame and frame.status != "ready":
             if route.stop == frame.status and route.stop_scene == line.scene:
                 result.stopped = frame.status

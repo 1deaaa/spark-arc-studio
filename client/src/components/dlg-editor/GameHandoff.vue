@@ -13,6 +13,7 @@
       <summary>{{ t('gameExport.expected',{n:routes.length}) }}</summary>
       <template v-if="previewOpen">
       <small>{{ t('gameExport.previewHint') }}</small>
+      <small v-if="hasEvents">{{ t('gameExport.eventBoundary') }}</small>
       <ol class="outcomes">
         <li v-for="row in outcomes" :key="row.index">
           <span>{{ row.index+1 }}</span>
@@ -177,6 +178,8 @@ const report = ref<GameReport>();
 const showAll = ref(false);
 const engines=['Unity','Godot'] as const;
 const engine=ref('');
+const hasEvents=computed(()=>props.routes?.some(route=>route && typeof route==='object' &&
+  (('events' in route && Array.isArray(route.events) && route.events.length) || ('stop' in route && route.stop==='event'))));
 const delivery=computed(()=>{
   if (!prepared.value) return '';
   const id=prepared.value.baseline;
@@ -184,6 +187,7 @@ const delivery=computed(()=>{
     t('gameExport.receiver')+' · '+(engine.value||t('gameExport.detect')),
     id?t('gameExport.checkId',{id}):'',
     t(!id?'gameExport.sourceOnly':retest.value?'gameExport.retestTask':'gameExport.firstTask'),
+    id && hasEvents.value && !retest.value ? t('gameExport.eventTask') : '',
   ].filter(Boolean).join('\n\n');
 });
 const {copy:copyDelivery,copied:deliveryCopied,expanded:deliveryExpanded,selectText:selectDelivery,manual:deliveryManual}=useBriefCopy(delivery);

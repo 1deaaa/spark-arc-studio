@@ -99,6 +99,16 @@ class GateImpact(BaseModel):
     after: Gate | None
 
 
+class EventInput(BaseModel):
+    """按入口区分同名信号。这里只记录模拟验收，不代表宿主已发出信号。"""
+    event: str
+    scene: str
+    entry: int
+    source_line: int | None
+    waiting_routes: list[str]
+    received_routes: list[str]
+
+
 class BindingImpact(BaseModel):
     basis: Literal["inventory", "manifest", "delivery"]
     actions: list[ActionImpact]
@@ -106,6 +116,7 @@ class BindingImpact(BaseModel):
     retest: list[str]
     retired_routes: list[str]
     summary: str
+    event_inputs: list[EventInput] = Field(default_factory=list)
 
 
 class BindingTrace:
@@ -117,6 +128,9 @@ class BindingTrace:
         self.lines = defaultdict(list)
         self.played = defaultdict(dict)
         self.entered = defaultdict(set)
+        self.event_lines: dict[int, int] = {}
+        self.waiting: dict[int, set[str]] = defaultdict(set)
+        self.received: dict[int, set[str]] = defaultdict(set)
         self.rules = {}
         self.routes = set()
 
@@ -130,6 +144,24 @@ class BindingTrace:
                     self.lines[action.name].append(mapping.locations[index].actions[pos])
         self.rules = {rule.scene: rule for rule in package.rules or []
                       if rule.event or rule.once or rule.tests or rule.changes}
+        if mapping:
+            self.event_lines = {rule.entry: mapping.locations[rule.entry].line
+                                for rule in self.rules.values() if rule.event}
+
+    def record_events(self, route: str, received: set[int], waiting: int | None):
+        for entry in received:
+            self.received[entry].add(route)
+        if waiting is not None:
+            self.waiting[waiting].add(route)
+
+    def event_inputs(self) -> list[EventInput]:
+        return [
+            EventInput(event=rule.event, scene=rule.scene, entry=rule.entry,
+                       source_line=self.event_lines.get(rule.entry),
+                       waiting_routes=sorted(self.waiting.get(rule.entry, ())),
+                       received_routes=sorted(self.received.get(rule.entry, ())))
+            for rule in self.rules.values() if rule.event
+        ]
 
     def record_action(self, route: str, scene: str, name: str, args: list[str]):
         self.played[name].setdefault(route, []).append((scene, args))
@@ -190,5 +222,5 @@ class BindingTrace:
             summary += f"建议复测 {len(retest)} 条现有路线。"
         if retired:
             summary += f"另有 {len(retired)} 条旧路线已移除。"
-        return BindingImpact(basis=basis, actions=actions, gates=gates, retest=retest,
+        return BindingImpact(basis=basis, actions=actions, gates=gates, retest=retest, event_inputs=self.event_inputs(),
                              retired_routes=retired, summary=summary)

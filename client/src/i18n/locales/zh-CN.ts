@@ -1705,6 +1705,10 @@ const zhCN = {
     settle: '看看得失',
   },
   gameExport: {
+    eventCount: "有 {n} 处剧情要等游戏信号",
+    eventBoundary: "试演可以模拟信号。游戏里需要接入真实事件，收到信号后才会出现对应台词。",
+    arcLine: "剧本第 {n} 行",
+    eventTask: "用 game check --bindings 核对 event_inputs。按场景确认游戏中谁发送事件、何时恢复。分别列出等待与放行的模拟路线、未覆盖入口和真实宿主接入证据。",
     expected: "玩家会遇到什么 · {n} 条路线",
     previewHint: "这里列出作者预期。实际效果要等游戏运行后核对。",
     notChecked: "还有 {n} 条路线没有可展示的结局或停止条件。",

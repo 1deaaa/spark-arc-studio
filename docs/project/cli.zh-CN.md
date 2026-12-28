@@ -569,6 +569,8 @@ python -m commands game check --package demo/Godot/story.json --manifest 新清�
 
 第一条列出本稿调用、原稿行号、场景规则和覆盖路线。第二条保持剧情不变，比较两份动作清单的参数、可选性、默认值及方法。重名返回 duplicate_action 并令检查失败。未提供路线时不推测覆盖范围。涉及条件的路线可能停在入口，不能当作奖励已发放的证据。
 
+`data.bindings.event_inputs` 列出当前包所有等待游戏信号的场景入口。每项包含 event、scene、从零开始的 entry、通过后第一句的原稿行号 source_line（没有可核对的映射时为空）。waiting_routes 列出停在该入口等信号的路线，received_routes 列出实际消耗这个信号的路线。两列只收录整条验收通过的模拟路线。空列表说明还没有对应证据。同名事件按入口分开。即使只比较动作清单，这里仍是当前包的完整事件清单。使用前检查整份报告的 issues 和原稿版本。真实游戏回调还需另验。
+
 复交用 game sync。变更预览里的 check.bindings.basis 为 delivery 时，对照上次交付和新稿。未能核对旧文件时只展示 inventory。retest 供挑选接入复测路线，retired_routes 只列受影响的旧路线。仍应查看完整的 routes_changed、routes_added 和 issues。详情包含本地方法名及规则，不要直接公开。
 
 在网页的风格页展开 Unity 运行时映射，选择 Unity 导出的清单，展开动作可查看前后方法和剧本位置。新动作默认勾选，旧动作需要主动选择。每次查看至多核对项目顺序中的前 512 份稿件和其中 8 MiB 剧本，未核对数量单列。旧稿若未保留参数声明，首次补充也会列出。重名项须先在游戏或项目侧消除歧义。清单缺少的项不会自动删除。
