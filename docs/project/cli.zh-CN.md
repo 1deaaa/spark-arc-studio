@@ -659,6 +659,8 @@ python -m commands change status --project 示例 --request-id draft-01 --json
 
 作者可在审阅箱展开「核对相关章节」，选择原设定、新设定、姓名或自行输入短语。相同检索可用 `python -m commands work search --project 示例 --scope all --query 十七岁 --json`。结果来自已保存的小说和剧本可见正文，按文件分组，需继续翻页并检查跳过的稿件。写作台可打开当前编辑格式下身份和版本均通过核验的稿件。
 
+剧本检索新增可选 arc 定位信息。kind 为 intro、option 或 dialogue，scene_index 与 ordinal 从零开始，后者只用于对白，按场景内分支的原稿顺序计数。choices 记录所在的选项路径，命中选项本身时包含该选项。speaker 为对白的说话人标记。start 和 length 以可见正文的 Unicode 码点计量，不能用作原文件偏移。剧本摘录限制在命中段内，避免把互斥分支拼成连续对白。
+
 edits.json 形如以下内容。base 使用 inspect 返回的 revision。也可用 `--input -` 从标准输入读取。提案包含原文片段，勿提交到代码仓库。
 
 ```json

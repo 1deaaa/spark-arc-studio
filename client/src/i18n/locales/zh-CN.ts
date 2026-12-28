@@ -2045,6 +2045,8 @@ const zhCN = {
     cancel: '取消',
   },
   reviewDesk: {
+    branchOption: "选项",
+    sceneIntro: "场景引言",
     profileStale: "角色库或原稿已变化，请重新核对。",
     profileGroup: "人物设定 · {name}",
     tryChapter: "试改本章",

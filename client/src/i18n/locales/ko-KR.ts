@@ -2045,6 +2045,8 @@ const koKR = {
     cancel: '취소',
   },
   reviewDesk: {
+    branchOption: "선택지",
+    sceneIntro: "장면 도입부",
     profileStale: "인물 설정 또는 원고가 변경되었습니다. 다시 확인하세요.",
     profileGroup: "인물 설정 · {name}",
     tryChapter: "이 장 수정 미리보기",

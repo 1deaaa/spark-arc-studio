@@ -307,6 +307,64 @@ def test_change_review_flow(api, tmp_path, capsys):
     assert run("status", "--request-id", "abc", code=3)["code"] == "permission_denied"
 
 
+def test_search_shows_only_the_matching_arc_branch(api, capsys):
+    from pathlib import Path
+    from core.auth import get_current_user
+    from core.utils import get_project_path
+    from mcp_server.spark_control.server import search_manuscripts
+    from story.routes_files import files_router
+
+    story = Path(get_project_path("7", "demo")) / "stories" / "渡口.arc"
+    story.write_text("""# 渡口
+@intro 旧信沉在水下
+
+[林]
+把旧信给我
+<choice>
+<opt text="藏起旧信">
+[青]
+🌧旧信在家
+</opt>
+<opt text="离开">
+[灯]
+🌧旧信在家
+</opt>
+</choice>
+# 次日
+[旁白]
+旧信不见了""", encoding="utf8")
+    api.app.include_router(files_router)
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    query = {"query": "旧信", "scope": "arc", "limit": 4}
+    first = api.post("/api/story-search/demo", json=query).json()
+    intro, speaker, option, left = first["items"]
+    assert intro["arc"]["kind"] == "intro"
+    assert speaker["arc"]["ordinal"] == 0 and speaker["arc"]["speaker"] == "林"
+    assert option["arc"]["kind"] == "option"
+    assert left["arc"]["choices"] == ["藏起旧信"] and left["arc"]["speaker"] == "青"
+    assert left["before"] == "🌧" and left["after"] == "在家"
+    cursor = first["next_cursor"]
+    assert cursor
+    second = api.post("/api/story-search/demo", json={**query, "cursor": cursor}).json()
+
+    def mcp():
+        current_user_id.set("7")
+        return json.loads(search_manuscripts("demo", cursor=cursor, **query))
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    assert main(["work", "search", "--project", "demo", "--query", "旧信", "--scope", "arc",
+                 "--cursor", cursor, "--limit", "4", "--json"], transport=httpx.MockTransport(dispatch)) == 0
+    assert second == json.loads(capsys.readouterr().out)["data"] == contextvars.Context().run(mcp)
+    right, end = second["items"]
+    assert right["arc"]["choices"] == ["离开"] and right["arc"]["speaker"] == "灯"
+    assert right["arc"]["ordinal"] == 2 and right["offset"] == right["arc"]["start"] + 1
+    assert right["before"] == "🌧" and right["after"] == "在家"
+    assert end["arc"]["scene"] == "次日" and end["arc"]["ordinal"] == 0
+
+
 def test_search_pages_literal_visible_body_across_cli_and_mcp(api, capsys):
     from pathlib import Path
     from core.utils import get_project_path

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Iterable
+from typing import Any, Iterable, Literal, NamedTuple
 
 
 _MARKUP_TAG_RE = re.compile(
@@ -20,20 +20,47 @@ def _count_letters_and_numbers(text: Any) -> int:
     return sum(1 for char in str(text or "") if char.isalnum())
 
 
-def _iter_dialogue_text(nodes: Iterable[dict[str, Any]]) -> Iterable[str]:
+def iter_arc_nodes(nodes: Iterable[dict[str, Any]], choices: tuple[str, ...] = ()):
+    """按原稿顺序交替提供对白节点和选项，空对白也占用场景内序号。"""
     for node in nodes:
         if not isinstance(node, dict):
             continue
-        text = node.get("txt")
-        if text:
-            yield str(text)
+        yield "dialogue", node, choices
         for option in node.get("opt") or []:
             if not isinstance(option, dict):
                 continue
-            option_text = option.get("optn")
-            if option_text:
-                yield str(option_text)
-            yield from _iter_dialogue_text(option.get("dia") or [])
+            branch = (*choices, str(option.get("optn") or ""))
+            yield "option", option, branch
+            yield from iter_arc_nodes(option.get("dia") or [], branch)
+
+
+class ArcPassage(NamedTuple):
+    text: str
+    kind: Literal["intro", "dialogue", "option"]
+    scene_index: int
+    scene: str
+    choices: tuple[str, ...]
+    ordinal: int | None = None
+    speaker: str | None = None
+
+
+def iter_arc_passages(scenes: Iterable[dict[str, Any]]) -> Iterable[ArcPassage]:
+    from story.arc_parser import format_speaker_marker
+
+    for index, scene in enumerate(scenes):
+        title = str(scene.get("scene") or "")
+        if scene.get("intro"):
+            yield ArcPassage(str(scene["intro"]), "intro", index, title, ())
+        ordinal = 0
+        for kind, node, choices in iter_arc_nodes(scene.get("dia") or []):
+            if kind == "option":
+                if node.get("optn"):
+                    yield ArcPassage(str(node["optn"]), kind, index, title, choices)
+                continue
+            if node.get("txt"):
+                speaker = format_speaker_marker(node.get("chr"), node.get("speaker") or "")[1:-1]
+                yield ArcPassage(str(node["txt"]), kind, index, title, choices, ordinal, speaker)
+            ordinal += 1
 
 
 def find_story_markup_violations(content: str, export_format: str) -> list[str]:
@@ -113,11 +140,8 @@ def validate_story_document(
 
 def iter_arc_body(scenes: Iterable[dict[str, Any]]) -> Iterable[str]:
     """按场景和分支的原稿顺序读取引言、台词和选项。"""
-    for scene in scenes:
-        intro = scene.get("intro")
-        if intro:
-            yield str(intro)
-        yield from _iter_dialogue_text(scene.get("dia") or [])
+    for passage in iter_arc_passages(scenes):
+        yield passage.text
 
 
 def count_story_body_chars(content: str, export_format: str, *,

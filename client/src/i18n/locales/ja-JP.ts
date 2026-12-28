@@ -2045,6 +2045,8 @@ const jaJP = {
     cancel: 'キャンセル',
   },
   reviewDesk: {
+    branchOption: "選択肢",
+    sceneIntro: "シーンの導入",
     profileStale: "人物設定または原稿が変わりました。再確認してください。",
     profileGroup: "人物設定 · {name}",
     tryChapter: "この章の変更を試す",

@@ -47,7 +47,14 @@
             </div>
           </template>
           <template v-else>
-            <p v-for="hit in hits" :key="hit.offset">{{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}</p>
+            <div v-for="hit in hits" :key="hit.offset">
+              <small v-if="hit.arc" class="route">
+                <span>{{ hit.arc.scene }}</span>
+                <span v-for="(choice, depth) in hit.arc.choices" :key="depth">› {{ choice }}</span>
+                <b>{{ hit.arc.speaker || t(hit.arc.kind === 'option' ? 'reviewDesk.branchOption' : 'reviewDesk.sceneIntro') }}</b>
+              </small>
+              <p>{{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}</p>
+            </div>
             <button v-if="!trial && eligible(hits)" type="button" :disabled="disabled || opening || loading"
               @click="trial = { path, offsets: [] }">{{ t('reviewDesk.tryChapter') }}</button>
           </template>
@@ -208,6 +215,8 @@ form input { flex: 1; }
 .option input { flex: none; accent-color: var(--spark-primary); }
 del { color: var(--spark-revision-cut); margin-inline-end: 4px; }
 ins { color: var(--spark-revision-mark); background: var(--spark-revision-wash); text-underline-offset: 3px; }
+.route { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; margin-block: 12px 0; }
+.route b { color: var(--spark-revision-mark); font-weight: 500; }
 .chapter { border-top: 1px solid var(--spark-border); padding-block: 6px; }
 p { white-space: pre-wrap; line-height: 1.8; margin: 6px 0; }
 mark { color: inherit; background: var(--spark-revision-wash); border-bottom: 1px solid var(--spark-revision-mark); }

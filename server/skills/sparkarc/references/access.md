@@ -29,7 +29,7 @@
 
 场景改名前检查原名和新名的引用。按 next_cursor 翻页，检查 skipped 和每份文件的 revision。local_titles 表示同稿重名数量，0 或多个都需要作者核对。跨稿同名不等于存在跳转绑定。
 
-查前文用 `python -m commands work search --project 示例 --query 灯塔 --scope novel --json` 或 control_search_manuscripts。核对 skipped，沿 next_cursor 翻页。台词命中需要回到对应场景核对路线和听众。可见正文坐标不能直接用作原文件改稿偏移。
+查前文用 `python -m commands work search --project 示例 --query 灯塔 --scope novel --json` 或 control_search_manuscripts。核对 skipped，沿 next_cursor 翻页。剧本命中看 arc.kind。intro 是场景引言，option 是选择文字，dialogue 才是对白。按 arc.scene、choices、speaker 回到对应场景核对路线和听众。同一场景中的不同分支不代表角色同时听见。可见正文坐标不能直接用作原文件改稿偏移。
 
 本机可用 `python -m commands check route --bundle ../client/src/examples/fog-harbor --route B2 --revision fog-1 --variant broken --json` 复现教学错误。改为 fixed 重新检查。退出码 5 时检查 findings 和 errors。此命令只回放本机样例。
 

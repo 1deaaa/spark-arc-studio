@@ -22,7 +22,8 @@ function page(word: string, next: string | null = null) {
   const hit = { format: 'novel', matched: word, path: '海.__spark__.md', display_path: '海.md',
     before: '她才', after: '。', offset: 2, unit_id: 'one', revision: 'v1' };
   return { ok: true, json: async () => ({ items: [hit, { ...hit, offset: 90 },
-    { ...hit, path: '夜.arc', display_path: '夜', format: 'arc' }], scanned: 2, skipped: ['风.md'], next_cursor: next }) };
+    { ...hit, path: '夜.arc', display_path: '夜', format: 'arc',
+      arc: { scene: '渡口', speaker: '青', choices: ['离开', '折返'], kind: 'dialogue', scene_index: 0, ordinal: 2, start: 0, length: 6 } }], scanned: 2, skipped: ['风.md'], next_cursor: next }) };
 }
 
 it('按需查小说和剧本，合并同章上下文，按当前编辑格式和稳定身份打开', async () => {
@@ -35,6 +36,7 @@ it('按需查小说和剧本，合并同章上下文，按当前编辑格式和�
   expect(JSON.parse(api.send.mock.calls[0][1].body)).toEqual({ query: '十六岁', scope: 'all', cursor: '0:0' });
   expect(view.text()).toContain('她才十六岁。');
   expect(view.text()).toContain('风.md');
+  expect(view.text()).toMatch(/渡口.*离开.*折返.*青/);
   expect(view.findAll('header')).toHaveLength(2);
   expect(view.findAll('button').filter(b => b.text().includes('openCurrent'))).toHaveLength(1);
   await button('novelSearch.more').trigger('click');

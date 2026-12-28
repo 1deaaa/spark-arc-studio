@@ -9,6 +9,7 @@ from story.arc_parser import format_speaker_marker, parse_arc
 from story.arc_replay import Walker
 from story.change_contract import ChangeImpact, DialogueChange, Edit, ReplayEdit, SpeakerEdits
 from story.conception import strip_conception_blocks
+from story.text_metrics import iter_arc_nodes
 
 
 def find_change_targets(user: str, project: str, path: str, search: str, start: int, *,
@@ -50,11 +51,10 @@ def _visible_changes(original: str, candidate: str):
             yield number, old.strip(), new.strip()
 
 
-def _dialogues(nodes, choices=()):
-    for node in nodes:
-        yield node, choices
-        for option in node.get("opt", []):
-            yield from _dialogues(option["dia"], (*choices, option["optn"]))
+def _dialogues(nodes):
+    for kind, node, choices in iter_arc_nodes(nodes):
+        if kind == "dialogue":
+            yield node, choices
 
 
 def _dialogue_offsets(source: str, texts: set[str]):

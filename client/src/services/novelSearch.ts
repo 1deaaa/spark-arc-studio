@@ -43,7 +43,13 @@ export async function searchNovel(project: string, query: string, cursor: string
   return searchManuscripts(project, query, cursor, signal, { scope: 'novel', before });
 }
 
-export type ManuscriptHit = NovelHit & { format: 'novel' | 'arc' };
+export type ArcLocation = {
+  kind: 'intro' | 'dialogue' | 'option';
+  scene_index: number; scene: string; choices: string[];
+  ordinal: number | null; speaker: string | null;
+  start: number; length: number;
+};
+export type ManuscriptHit = NovelHit & { format: 'novel' | 'arc'; arc?: ArcLocation | null };
 export type ManuscriptPage = Omit<NovelPage, 'items'> & { items: ManuscriptHit[] };
 
 export async function searchManuscripts(project: string, query: string, cursor: string, signal: AbortSignal,
