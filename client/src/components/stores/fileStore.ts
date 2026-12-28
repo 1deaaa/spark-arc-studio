@@ -1,4 +1,4 @@
-import type { ReceiptTarget } from '@/services/autoWriteStatus';
+import type { ManuscriptTarget } from '@/services/storyService';
 import { lastChapter } from '@/utils/novelResume';
 import { defineStore } from 'pinia';
 import { fetchStoryFile, fetchFileTree, createFileOrFolder, deleteFileOrFolder, renameFileOrFolder } from '@/services/api';
@@ -202,7 +202,7 @@ export const useFileStore = defineStore('file', {
         console.error('加载文件树失败:', error);
       }
     },
-    async openReceipt(project: string, target: ReceiptTarget, signal: AbortSignal) {
+    async openVerifiedManuscript(project: string, target: ManuscriptTarget, signal: AbortSignal) {
       const scene = useSceneStore();
       const owner = getUserId();
       const file = scene.currentFilePath;

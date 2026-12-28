@@ -172,6 +172,8 @@
             </span>
           </label>
           </template>
+          <ProfilePassages v-if="visible && item.impact?.kind === 'character'" :key="project"
+            :project="project" :item="item" :writer="writer" :disabled="busy" @opened="visible = false" />
           <ui-space v-if="item.status === 'pending'">
             <ui-button v-if="!obsolete(item)" type="primary" :disabled="busy || !selection[item.request_id]?.length || needsBatch(item)"
               @click="review(item, 'apply')">{{ t('reviewDesk.apply') }}</ui-button>
@@ -205,6 +207,7 @@ import type {WordingOption} from '@/services/reviewSelection';
 import BlindReading from './BlindReading.vue';
 import ChangeReplay from './ChangeReplay.vue';
 import ChangeRelocation from './ChangeRelocation.vue';
+import ProfilePassages from './ProfilePassages.vue';
 import ChangeComparison from './ChangeComparison.vue';
 import { relocateChange, type TargetChoice, compareChange, type Comparison, applyBatch, getOriginal, getReviewActivity, type ReviewActivity, type BatchRow, decide, getInbox, setAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
 

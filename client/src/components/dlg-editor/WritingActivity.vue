@@ -37,7 +37,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { mergeSavedScenes, type AutoWriteSnapshot } from '@/components/stores/directorAutoWriteStore';
-import { readAutoWriteState, type ScenePlanItem, type ReceiptTarget } from '@/services/autoWriteStatus';
+import { readAutoWriteState, type ScenePlanItem } from '@/services/autoWriteStatus';
 
 const props = defineProps<{ project: string; writer?: boolean; disabled?: boolean }>();
 const emit = defineEmits<{ opened: [] }>();
@@ -74,14 +74,14 @@ const rows = computed(() => {
 const attention = computed(() => rows.value.filter(row => row.recovery !== 'verified'));
 const displayed = computed(() => checked.value && onlyAttention.value ? attention.value : rows.value);
 
-async function open(target: ReceiptTarget) {
+async function open(target: NonNullable<ScenePlanItem['openTarget']>) {
   if (opening.value || loading.value || props.disabled || !props.writer) return;
   opening.value = true;
   openFailed.value = false;
   try {
     const { useFileStore } = await import('@/components/stores/fileStore');
     if (controller.signal.aborted) return;
-    if (await useFileStore().openReceipt(props.project, target, controller.signal)) emit('opened');
+    if (await useFileStore().openVerifiedManuscript(props.project, target, controller.signal)) emit('opened');
     else openFailed.value = true;
   } catch {
     openFailed.value = true;

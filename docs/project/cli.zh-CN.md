@@ -657,6 +657,8 @@ python -m commands change status --project 示例 --request-id draft-01 --json
 
 人物设定使用 `character:数字编号` 作为 path，例如 `change inspect --project 示例 --path character:7 --json`。先用 story context 的 cast 核对编号。只支持已存入角色库的普通人物，不改姓名、头像、关系或其他字段。采纳前核对整库版本，所以同一批只提交一份角色提案。角色库有任何变动时重新 inspect 和送审。标识仅用于改稿，不能当作文件路径。
 
+作者可在审阅箱展开「核对相关章节」，选择原设定、新设定、姓名或自行输入短语。相同检索可用 `python -m commands work search --project 示例 --scope all --query 十七岁 --json`。结果来自已保存的小说和剧本可见正文，按文件分组，需继续翻页并检查跳过的稿件。写作台可打开当前编辑格式下身份和版本均通过核验的稿件。
+
 edits.json 形如以下内容。base 使用 inspect 返回的 revision。也可用 `--input -` 从标准输入读取。提案包含原文片段，勿提交到代码仓库。
 
 ```json

@@ -2045,6 +2045,12 @@ const enUS = {
     cancel: 'Cancel',
   },
   reviewDesk: {
+    checkPassages: "Check related chapters",
+    passageHint: "Search saved prose and scripts. Matching words may refer to different people or times. Check the context.",
+    beforeEdit: "Original",
+    afterEdit: "Proposed",
+    byName: "Name",
+    shortPhrase: "Choose a phrase of 1 to 128 characters.",
     profileConflict: "{name} changed elsewhere. Your draft is unsaved. Compare with the latest version below.",
     emptyProfile: "Empty profile",
     useLatest: "Discard draft and use latest",

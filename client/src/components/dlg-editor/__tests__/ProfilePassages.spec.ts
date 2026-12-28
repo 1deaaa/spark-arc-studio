@@ -1,0 +1,71 @@
+import { expect, it, vi } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import ProfilePassages from '../ProfilePassages.vue';
+import type { ChangeItem } from '@/services/changes';
+
+const api = vi.hoisted(() => ({ send: vi.fn(), open: vi.fn() }));
+vi.mock('@/services/apiClient', () => ({ fetchWithAuth: api.send }));
+vi.mock('@/components/stores/fileStore', () => ({
+  useFileStore: () => ({ activeFormatFilter: 'novel', openVerifiedManuscript: api.open }),
+}));
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock('@/components/controls', () => ({ UiButton: { template: '<button><slot/></button>' } }));
+
+const item: ChangeItem = {
+  source: 'native', status: 'pending', request_id: 'id', digest: 'digest',
+  impact: { kind: 'character', character_name: '林', lines: 2, dialogues: [], actions: 0, options: 0, visuals: 0, jumps: 0 },
+  proposal: { base: 'v1', path: 'character:7', edits: [
+    { search: '十六岁', replacement: '十七岁' }, { search: '海边', replacement: '山里' },
+  ] },
+};
+function page(word: string, next: string | null = null) {
+  const hit = { format: 'novel', matched: word, path: '海.__spark__.md', display_path: '海.md',
+    before: '她才', after: '。', offset: 2, unit_id: 'one', revision: 'v1' };
+  return { ok: true, json: async () => ({ items: [hit, { ...hit, offset: 90 },
+    { ...hit, path: '夜.arc', display_path: '夜', format: 'arc' }], scanned: 2, skipped: ['风.md'], next_cursor: next }) };
+}
+
+it('按需查小说和剧本，合并同章上下文，按当前编辑格式和稳定身份打开', async () => {
+  api.send.mockReset().mockResolvedValueOnce(page('十六岁', '2:9')).mockResolvedValueOnce(page('十六岁'));
+  const view = mount(ProfilePassages, { props: { project: '城', item, writer: true } });
+  const button = (key: string) => view.findAll('button').find(b => b.text().includes(key))!;
+  expect(api.send).not.toHaveBeenCalled();
+  await button('checkPassages').trigger('click');
+  await flushPromises();
+  expect(JSON.parse(api.send.mock.calls[0][1].body)).toEqual({ query: '十六岁', scope: 'all', cursor: '0:0' });
+  expect(view.text()).toContain('她才十六岁。');
+  expect(view.text()).toContain('风.md');
+  expect(view.findAll('header')).toHaveLength(2);
+  expect(view.findAll('button').filter(b => b.text().includes('openCurrent'))).toHaveLength(1);
+  await button('novelSearch.more').trigger('click');
+  await flushPromises();
+  expect(JSON.parse(api.send.mock.calls[1][1].body).cursor).toBe('2:9');
+  api.open.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  await button('openCurrent').trigger('click');
+  await flushPromises();
+  expect(api.open).toHaveBeenCalledWith('城', { path: '海.md', unitId: 'one', revision: 'v1' }, expect.anything());
+  expect(view.emitted('opened')).toBeUndefined();
+  expect(view.text()).toContain('openFailed');
+  await button('openCurrent').trigger('click');
+  await flushPromises();
+  expect(view.emitted('opened')).toHaveLength(1);
+  view.unmount();
+});
+
+it('切换设定会取消旧检索，迟到的结果不会混进新稿', async () => {
+  let finish!: (result: ReturnType<typeof page>) => void;
+  api.send.mockReset().mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce(page('海边')).mockResolvedValueOnce(page('山里'));
+  const view = mount(ProfilePassages, { props: { project: '城', item } });
+  await view.get('button').trigger('click');
+  await view.get('select').setValue('1');
+  await flushPromises();
+  expect(api.send.mock.calls[0][1].signal.aborted).toBe(true);
+  expect(JSON.parse(api.send.mock.calls[1][1].body).query).toBe('海边');
+  await view.findAll('button').find(b => b.text().includes('afterEdit'))!.trigger('click');
+  finish(page('十六岁'));
+  await flushPromises();
+  expect(view.get('mark').text()).toBe('山里');
+  expect(view.text()).not.toContain('openCurrent');
+  view.unmount();
+});

@@ -2045,6 +2045,12 @@ const zhCN = {
     cancel: '取消',
   },
   reviewDesk: {
+    checkPassages: "核对相关章节",
+    passageHint: "查找已保存的小说与剧本原句。相同的字词可能指向不同的人或时间，请结合上下文判断。",
+    beforeEdit: "原设定",
+    afterEdit: "新设定",
+    byName: "姓名",
+    shortPhrase: "请截取 1 至 128 字的关键词查找。",
     profileConflict: "「{name}」已在别处更新。你的修改还没保存，请对照以下新版。",
     emptyProfile: "设定为空",
     useLatest: "放弃草稿，使用新版",

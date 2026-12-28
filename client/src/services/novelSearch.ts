@@ -40,9 +40,17 @@ export type NovelPage = { items: NovelHit[]; skipped: string[]; scanned: number;
 
 export async function searchNovel(project: string, query: string, cursor: string, signal: AbortSignal,
                                   before?: string): Promise<NovelPage> {
+  return searchManuscripts(project, query, cursor, signal, { scope: 'novel', before });
+}
+
+export type ManuscriptHit = NovelHit & { format: 'novel' | 'arc' };
+export type ManuscriptPage = Omit<NovelPage, 'items'> & { items: ManuscriptHit[] };
+
+export async function searchManuscripts(project: string, query: string, cursor: string, signal: AbortSignal,
+  options: { scope: 'novel'; before?: string } | { scope: 'all' | 'arc' }): Promise<ManuscriptPage> {
   const res = await fetchWithAuth('/api/story-search/' + encodeURIComponent(project), {
     method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, scope: 'novel', cursor, before }),
+    body: JSON.stringify({ query, cursor, ...options }),
   });
   if (!res.ok) throw new Error(String(res.status));
   return res.json();

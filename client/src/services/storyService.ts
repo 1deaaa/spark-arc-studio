@@ -486,6 +486,8 @@ export async function createCharacter(projectName: string, name: string, content
 /**
  * 保存角色设定内容
  */
+export type ManuscriptTarget = { path: string; unitId: string; revision: string };
+
 export type ProfileBase = { name: string; content: string };
 export class ProfileChanged extends Error {
   constructor(readonly current: ProfileBase) { super('profile_changed'); }

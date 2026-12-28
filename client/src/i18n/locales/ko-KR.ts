@@ -2045,6 +2045,12 @@ const koKR = {
     cancel: '취소',
   },
   reviewDesk: {
+    checkPassages: "관련 장 확인",
+    passageHint: "저장된 소설과 대본에서 찾습니다. 같은 표현이라도 인물이나 시점이 다를 수 있으니 문맥을 확인하세요.",
+    beforeEdit: "기존 설정",
+    afterEdit: "수정안",
+    byName: "이름",
+    shortPhrase: "1~128자의 검색어를 선택하세요.",
     profileConflict: "「{name}」에 다른 변경 사항이 있습니다. 초안은 저장되지 않았습니다. 아래 최신 버전과 비교하세요.",
     emptyProfile: "설정 없음",
     useLatest: "초안을 버리고 최신 버전 사용",

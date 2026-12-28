@@ -2045,6 +2045,12 @@ const jaJP = {
     cancel: 'キャンセル',
   },
   reviewDesk: {
+    checkPassages: "関連する章を確認",
+    passageHint: "保存済みの小説と脚本を検索します。同じ言葉でも人物や時期が異なる場合があります。前後の文を確認してください。",
+    beforeEdit: "元の設定",
+    afterEdit: "変更案",
+    byName: "名前",
+    shortPhrase: "1〜128文字の語句を選んでください。",
     profileConflict: "「{name}」は別の場所で更新されました。下書きは未保存です。以下の最新版と比較してください。",
     emptyProfile: "設定なし",
     useLatest: "下書きを破棄して最新版を使う",

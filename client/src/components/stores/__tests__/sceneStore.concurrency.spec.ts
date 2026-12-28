@@ -98,15 +98,15 @@ describe('sceneStore 并发契约', () => {
     mocks.fetchStoryFile.mockResolvedValueOnce({ content: '开场', revision: 'v1' });
     await store.loadStory('开场.md');
     mocks.fetchFileTree.mockResolvedValueOnce([node, { ...node, unit_id: 'other' }]).mockResolvedValue([node]);
-    expect(await files.openReceipt('demo', target, signal)).toBe(false);
+    expect(await files.openVerifiedManuscript('demo', target, signal)).toBe(false);
     expect(mocks.fetchStoryFile).toHaveBeenCalledTimes(1);
     mocks.fetchStoryFile.mockResolvedValueOnce({ ...saved, revision: 'v3' });
-    expect(await files.openReceipt('demo', target, signal)).toBe(false);
+    expect(await files.openVerifiedManuscript('demo', target, signal)).toBe(false);
     expect(store.currentFilePath).toBe('开场.md');
     const job = deferred<typeof saved>();
     const started = deferred<boolean>();
     mocks.fetchStoryFile.mockImplementationOnce(() => { started.resolve(true); return job.promise; });
-    const opening = files.openReceipt('demo', target, signal);
+    const opening = files.openVerifiedManuscript('demo', target, signal);
     await started.promise;
     store.scriptData = '刚写的开场';
     job.resolve(saved);
@@ -115,7 +115,7 @@ describe('sceneStore 并发契约', () => {
     expect(files.selectedFile).toBeNull();
     mocks.saveStory.mockResolvedValueOnce({ revision: 'v1b' });
     mocks.fetchStoryFile.mockResolvedValueOnce(saved);
-    expect(await files.openReceipt('demo', target, signal)).toBe(true);
+    expect(await files.openVerifiedManuscript('demo', target, signal)).toBe(true);
     expect(files.selectedFile?.path).toBe(target.path);
     expect(store.scriptData).toBe('终章内容');
     expect(mocks.saveStory).toHaveBeenCalledWith('demo', '开场.md', '刚写的开场', 'v1');
