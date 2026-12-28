@@ -25,10 +25,10 @@
                 <div class="sidebar-section file-section">
                   <div class="file-section-header">
                     <span class="file-section-title">{{ t('views.scriptWriter.desktop.workspaceManager') }}</span>
-                    <SampleCopy :project="projectStore.currentProject || ''" :mode="workspaceMode" />
-                    <ChangeReview :project="projectStore.currentProject || ''" />
-                    <ManuscriptImport v-if="isNovelWorkspace" :project="projectStore.currentProject || ''" />
-                    <NovelExport v-if="isNovelWorkspace" :project="projectStore.currentProject" />
+                    <SampleCopy v-if="visitedWriter" :project="projectStore.currentProject || ''" :mode="workspaceMode" />
+                    <ChangeReview v-if="visitedWriter" :project="projectStore.currentProject || ''" />
+                    <ManuscriptImport v-if="visitedWriter && isNovelWorkspace" :project="projectStore.currentProject || ''" />
+                    <NovelExport v-if="visitedWriter && isNovelWorkspace" :project="projectStore.currentProject" />
                     <ui-tooltip trigger="hover">
                       <template #trigger>
                         <ui-button quaternary circle size="tiny" class="sidebar-collapse-btn" @click="toggleSidebar">
@@ -82,7 +82,7 @@
                 </ui-tooltip>
               </div>
 
-              <Transition name="workspace-mode" mode="out-in">
+              <Transition v-if="visitedWriter" name="workspace-mode" mode="out-in">
                 <LorebookEditor v-if="settingsVisible" key="settings" :visible="true" @close="settingsVisible = false" />
                 <NovelReader v-else-if="isNovelWorkspace" key="novel-editor" :content="typeof sceneStore.scriptData === 'string' ? sceneStore.scriptData : ''" />
                 <DialogueTree v-else key="dialogue-tree" />
@@ -92,7 +92,7 @@
             </div>
 
             <!-- 故事记忆停靠面板：编辑器右侧、节点面板左侧；剧本/小说模式共用同一位置 -->
-            <template v-if="memoryPanelVisible">
+            <template v-if="visitedWriter && memoryPanelVisible">
               <div class="resizer" data-resize="memory" @mousedown="handleMouseDown"></div>
               <div class="panel memory-panel" :style="{ width: memoryWidth + 'px' }">
                 <StoryMemoryPanel @close="closeMemoryPanel" />
@@ -343,16 +343,12 @@ import { useI18n } from 'vue-i18n';
 import { useOnboarding } from '../../onboarding';
 import HeaderToolbar from '../../components/layouts/desktop/HeaderToolbar.vue';
 import FileTree from '../../components/file-explorer/FileTree.vue';
-import DialogueTree from '../../components/dlg-editor/DialogueTree.vue';
 import SampleCopy from '../../components/dlg-editor/SampleCopy.vue';
 import ChangeReview from '../../components/dlg-editor/ChangeReview.vue';
-import ManuscriptImport from '../../components/dlg-editor/ManuscriptImport.vue';
-import NovelReader from '../../components/dlg-editor/NovelReader.vue';
 import StorySaveStatus from '@/components/dlg-editor/StorySaveStatus.vue';
 import NodeEditor from '../../components/dlg-editor/NodeEditor.vue';
 import AiPanel from '../../components/dlg-editor/AiPanel.vue';
 import AiSettingsPanel from '../../components/lorebook/AiSettingsPanel.vue';
-import CharacterGeneratorPanel from '../../components/lorebook/CharacterGeneratorPanel.vue';
 import GlobalLoading from '../../components/share/GlobalLoading.vue';
 import GlobalChatFloat from '../../components/chat/GlobalChatFloat.vue';
 import ChatPanel from '../../components/chat/ChatPanel.vue';
@@ -371,9 +367,13 @@ import { useChatActions } from '../../composables/useChatActions';
 import { useAgentRegistry } from '../../composables/useAgentRegistry';
 import { shouldShowProductionInspector } from './productionInspector';
 import { PanelRightClose, PanelLeftClose, PanelLeftOpen, ChevronLeft, ScrollText, Wrench, Feather } from '@lucide/vue';
-import NovelExport from '../../components/dlg-editor/NovelExport.vue';
 import {workspaceView} from '@/components/layouts/workspaceView';
 
+const DialogueTree=workspaceView(()=>import('../../components/dlg-editor/DialogueTree.vue'));
+const NovelReader=workspaceView(()=>import('../../components/dlg-editor/NovelReader.vue'));
+const CharacterGeneratorPanel=workspaceView(()=>import('../../components/lorebook/CharacterGeneratorPanel.vue'));
+const ManuscriptImport=workspaceView(()=>import('../../components/dlg-editor/ManuscriptImport.vue'));
+const NovelExport=workspaceView(()=>import('../../components/dlg-editor/NovelExport.vue'));
 const VersionManager=workspaceView(()=>import('../../components/dlg-editor/VersionManager.vue'));
 const BlueprintView=workspaceView(()=>import('../Blueprint/BlueprintDesktop.vue'));
 const StoryMemoryPanel=workspaceView(()=>import('../../components/dlg-editor/StoryMemoryPanel.vue'));
@@ -572,11 +572,16 @@ function closeMemoryPanel() {
   persistMemoryPanelVisible();
 }
 
+// 聊天、跨场衔接与文件刷新需要常驻监听。正文首次进入后保留挂载，切页不丢编辑现场。
+const visitedWriter = ref(false);
+
 // 进入写作视图时拉取一次总览，驱动标题栏角标显示待处理风险/工单数
 watch(
   () => viewStore.currentView,
   (view) => {
-    if (view === 'production' && projectStore.currentProject) {
+    if (view !== 'production') return;
+    visitedWriter.value = true;
+    if (projectStore.currentProject) {
       void storyMemoryStore.fetch(projectStore.currentProject);
     }
   },

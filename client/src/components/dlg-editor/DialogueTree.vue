@@ -34,7 +34,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, watch } from 'vue';
+import { watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import Draggable from 'vuedraggable';
@@ -97,13 +97,6 @@ function saveAfterDrag(evt) {
 function onDragEndRoot(evt) {
   saveAfterDrag(evt);
 }
-
-onMounted(() => {
-  // 项目初始加载时确保角色列表已就绪
-  if (projectStore.currentProject) {
-    characterStore.load(projectStore.currentProject);
-  }
-});
 
 // 在项目切换或首次进入时加载角色
 watch(() => projectStore.currentProject, (p) => { characterStore.load(p); }, { immediate: true });
