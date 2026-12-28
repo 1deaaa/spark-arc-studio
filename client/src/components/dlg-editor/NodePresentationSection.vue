@@ -8,69 +8,12 @@
             <span>{{ t('nodeEditor.presentation.visualNovel') || '演出画面' }}</span>
           </span>
         </template>
-        <template #header-extra>
-          <ui-space :size="4" align="center">
-            <SparkTag v-if="currentBackgroundId" type="primary" size="small">
-              {{ t('nodeEditor.presentation.backgroundShort', { value: currentBackgroundId }) }}
-            </SparkTag>
-            <SparkTag v-if="currentIllustrationId" type="success" size="small">
-              {{ t('nodeEditor.presentation.illustrationShort', { value: currentIllustrationId }) }}
-            </SparkTag>
-          </ui-space>
-        </template>
 
         <div class="presentation-content-stack">
           <DialogueImages v-if="currentDialogueNode && presentationManifest" :project="projectStore.currentProject"
             :key="JSON.stringify([projectStore.currentProject,sceneStore.currentFilePath,currentDialogueNode.id])"
             :node="currentDialogueNode" :assets="manifestAssets" :characters="characterNames"/>
-          <!-- 生图模型选择 -->
-          <div class="presentation-field-group">
-            <div class="field-label-row">
-              <span class="field-label">{{ t('nodeEditor.presentation.imageModelLabel') }}</span>
-            </div>
-            <ui-select
-              v-model:value="selectedImageModelKey"
-              class="presentation-select"
-              size="small"
-              clearable
-              :loading="imageModelsLoading"
-              :disabled="presentationGenerationBusy"
-              :options="imageModelSelectOptions"
-              :placeholder="t('nodeEditor.presentation.imageModelPlaceholder')"
-            />
-            <ui-text v-if="!imageModelsLoading && availableImageModels.length === 0" depth="3" class="field-hint-text">
-              {{ t('nodeEditor.presentation.imageModelMissing') }}
-            </ui-text>
-          </div>
-
-          <!-- 唯一演出构思编辑框 -->
-          <div class="presentation-field-group">
-            <div class="field-label-row">
-              <span class="field-label">{{ t('nodeEditor.presentation.conceptionLabel') }}</span>
-              <ui-button
-                v-if="currentIllustrationPending"
-                size="tiny"
-                type="primary"
-                secondary
-                :disabled="!canGenerateIllustrationConception"
-                :loading="illustrationConceptionGenerating"
-                @click="generateIllustrationConceptionByAI"
-              >
-                <template #icon><ui-icon :component="Sparkles" /></template>
-                {{ t('nodeEditor.presentation.generateIllustrationConception') }}
-              </ui-button>
-            </div>
-            <ui-input
-              v-model:value="illustrationPrompt"
-              type="textarea"
-              size="small"
-              :autosize="{ minRows: 2, maxRows: 5 }"
-              :placeholder="t('nodeEditor.presentation.conceptionPlaceholder')"
-              @blur="saveIllustrationPrompt"
-            />
-          </div>
-
-          <!-- 背景配置与生成 -->
+          <!-- 手动选图和上传不依赖生图服务。 -->
           <div class="presentation-field-group">
             <div class="field-label-row">
               <span class="field-label">{{ t('nodeEditor.presentation.background') }}</span>
@@ -85,7 +28,7 @@
               @update:value="setDialoguePresentationValue('bg', $event || null)"
             />
             
-            <div class="background-preview-box" :class="{ 'is-empty': !currentBackgroundPreviewUrl || backgroundPreviewFailed }">
+            <div v-if="currentBackgroundId" class="background-preview-box">
               <img
                 v-if="currentBackgroundPreviewUrl && !backgroundPreviewFailed"
                 :src="currentBackgroundPreviewUrl"
@@ -93,8 +36,7 @@
                 @error="backgroundPreviewFailed = true"
               />
               <div v-else class="background-preview-placeholder">
-                <ui-icon :component="ImagePlus" :size="20" />
-                <span>{{ currentBackgroundId ? t('nodeEditor.presentation.backgroundPreviewUnavailable') : t('nodeEditor.presentation.noBackground') }}</span>
+                <span>{{ t('nodeEditor.presentation.backgroundPreviewUnavailable') }}</span>
               </div>
             </div>
             <FrameCrop v-if="currentBackgroundPreviewUrl && !backgroundPreviewFailed" compact
@@ -121,17 +63,6 @@
               >
                 <template #icon><ui-icon :component="Eraser" /></template>
                 {{ t('nodeEditor.presentation.clearBackground') }}
-              </ui-button>
-              <ui-button
-                size="tiny"
-                type="primary"
-                secondary
-                :disabled="!canGenerateBackground"
-                :loading="backgroundGenerating"
-                @click="generateBackgroundByAI"
-              >
-                <template #icon><ui-icon :component="Sparkles" /></template>
-                {{ t('nodeEditor.presentation.generateBackground') }}
               </ui-button>
             </div>
             <input
@@ -163,7 +94,6 @@
           <div v-if="visualIllustrationEnabled" class="presentation-field-group illustration-group">
             <div class="field-label-row">
               <span class="field-label">{{ t('nodeEditor.presentation.illustration') }}</span>
-              <span v-if="currentIllustrationId" class="illustration-badge">{{ currentIllustrationId }}</span>
             </div>
 
             <details ref="shelf" class="illustration-shelf" @toggle="toggleShelf">
@@ -182,20 +112,6 @@
                 </IllustrationShelf>
               </template>
             </details>
-
-            <div class="participants-box">
-              <div class="field-sublabel">{{ t('nodeEditor.presentation.participatingCharacters') }}</div>
-              <ui-select
-                v-model:value="presentationCharacterIds"
-                multiple
-                clearable
-                filterable
-                size="small"
-                :options="characterSelectOptions"
-                :placeholder="t('nodeEditor.presentation.participatingCharactersPlaceholder')"
-                @update:value="savePresentationCharacters"
-              />
-            </div>
 
             <div class="action-button-row">
               <ui-button
@@ -219,17 +135,6 @@
                 <template #icon><ui-icon :component="Eraser" /></template>
                 {{ t('nodeEditor.presentation.clearIllustration') }}
               </ui-button>
-              <ui-button
-                size="tiny"
-                type="primary"
-                secondary
-                :disabled="!canGenerateIllustration"
-                :loading="illustrationGenerating"
-                @click="generateIllustrationByAI"
-              >
-                <template #icon><ui-icon :component="Sparkles" /></template>
-                {{ t('nodeEditor.presentation.generateIllustration') }}
-              </ui-button>
             </div>
             <input
               ref="illustrationFileInputRef"
@@ -239,6 +144,103 @@
               @change="onIllustrationFileChange"
             />
           </div>
+
+          <details class="paint-tools" @toggle="toggleGeneration">
+            <summary>
+              <Sparkles :size="15" aria-hidden="true"/> {{ t('plates.generate') }}
+              <small v-if="backgroundGenerating || illustrationGenerating || illustrationConceptionGenerating" role="status">
+                {{ t('common.generating') }}
+              </small>
+              <small v-else-if="currentIllustrationPending">{{ t('plates.pending') }}</small>
+            </summary>
+            <div v-if="generationVisited" class="presentation-content-stack">
+              <!-- 唯一演出构思编辑框 -->
+              <div class="presentation-field-group">
+                <div class="field-label-row">
+                  <span class="field-label">{{ t('nodeEditor.presentation.conceptionLabel') }}</span>
+                  <ui-button
+                    v-if="currentIllustrationPending"
+                    size="tiny"
+                    type="primary"
+                    secondary
+                    :disabled="!canGenerateIllustrationConception"
+                    :loading="illustrationConceptionGenerating"
+                    @click="generateIllustrationConceptionByAI"
+                  >
+                    <template #icon><ui-icon :component="Sparkles" /></template>
+                    {{ t('nodeEditor.presentation.generateIllustrationConception') }}
+                  </ui-button>
+                </div>
+                <ui-input
+                  v-model:value="illustrationPrompt"
+                  type="textarea"
+                  size="small"
+                  :autosize="{ minRows: 2, maxRows: 5 }"
+                  :placeholder="t('nodeEditor.presentation.conceptionPlaceholder')"
+                  @blur="saveIllustrationPrompt"
+                />
+              </div>
+
+              <div v-if="visualIllustrationEnabled" class="participants-box">
+                <div class="field-sublabel">{{ t('nodeEditor.presentation.participatingCharacters') }}</div>
+                <ui-select
+                  v-model:value="presentationCharacterIds"
+                  multiple
+                  clearable
+                  filterable
+                  size="small"
+                  :options="characterSelectOptions"
+                  :placeholder="t('nodeEditor.presentation.participatingCharactersPlaceholder')"
+                  @update:value="savePresentationCharacters"
+                />
+              </div>
+
+              <!-- 生图模型选择 -->
+              <div class="presentation-field-group">
+                <div class="field-label-row">
+                  <span class="field-label">{{ t('nodeEditor.presentation.imageModelLabel') }}</span>
+                </div>
+                <ui-select
+                  v-model:value="selectedImageModelKey"
+                  class="presentation-select"
+                  size="small"
+                  clearable
+                  :loading="imageModelsLoading"
+                  :disabled="presentationGenerationBusy"
+                  :options="imageModelSelectOptions"
+                  :placeholder="t('nodeEditor.presentation.imageModelPlaceholder')"
+                />
+                <ui-text v-if="!imageModelsLoading && availableImageModels.length === 0" depth="3" class="field-hint-text">
+                  {{ t('nodeEditor.presentation.imageModelMissing') }}
+                </ui-text>
+              </div>
+
+              <div class="action-button-row">
+                <ui-button
+                  size="tiny"
+                  type="primary"
+                  secondary
+                  :disabled="!canGenerateBackground"
+                  :loading="backgroundGenerating"
+                  @click="generateBackgroundByAI"
+                >
+                  <template #icon><ui-icon :component="Sparkles" /></template>
+                  {{ t('nodeEditor.presentation.generateBackground') }}
+                </ui-button>
+                <ui-button v-if="visualIllustrationEnabled"
+                  size="tiny"
+                  type="primary"
+                  secondary
+                  :disabled="!canGenerateIllustration"
+                  :loading="illustrationGenerating"
+                  @click="generateIllustrationByAI"
+                >
+                  <template #icon><ui-icon :component="Sparkles" /></template>
+                  {{ t('nodeEditor.presentation.generateIllustration') }}
+                </ui-button>
+              </div>
+            </div>
+          </details>
         </div>
       </ui-collapse-item>
     </ui-collapse>
@@ -252,9 +254,8 @@ import IllustrationShelf from './IllustrationShelf.vue';
 import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { indexPresentationAssets, presentationAssetUrl } from '@/utils/playerPresentation';
-import { UiCollapse, UiCollapseItem, UiSelect, UiInput, UiButton, UiIcon, UiSpace, UiText } from '@/components/controls';
-import SparkTag from '../share/SparkTag.vue';
-import { Eraser, ImagePlus, Images, Sparkles, Upload } from '@lucide/vue';
+import { UiCollapse, UiCollapseItem, UiSelect, UiInput, UiButton, UiIcon, UiText } from '@/components/controls';
+import { Eraser, Images, Sparkles, Upload } from '@lucide/vue';
 import bus from '@/eventBus';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import { useProjectStore } from '@/components/stores/projectStore';
@@ -394,14 +395,8 @@ const imageModelSelectOptions = computed(() => availableImageModels.value.map(mo
   value: imageModelKey(model),
 })));
 
-const selectedImageModel = computed(() => {
-  const key = selectedImageModelKey.value;
-  if (key) {
-    const matched = availableImageModels.value.find(model => imageModelKey(model) === key);
-    if (matched) return matched;
-  }
-  return availableImageModels.value[0] || null;
-});
+const selectedImageModel = computed(() => availableImageModels.value
+  .find(model => imageModelKey(model) === selectedImageModelKey.value) ?? null);
 
 const presentationGenerationBusy = computed(() => (
   backgroundUploading.value || illustrationUploading.value
@@ -477,6 +472,13 @@ function updateManifest(manifest: PresentationManifest | undefined | null) {
       manifest,
     });
   }
+}
+
+const generationVisited = ref(false);
+function toggleGeneration(event: Event) {
+  if (!(event.currentTarget as HTMLDetailsElement).open) return;
+  generationVisited.value = true;
+  if (!imageModelsLoading.value && !imageModels.value.length) void loadPresentationImageModels();
 }
 
 async function loadPresentationImageModels() {
@@ -823,7 +825,6 @@ function refreshAssets(event:unknown) {
 }
 onMounted(() => {
   bus.on('presentation-manifest-updated', refreshAssets);
-  void loadPresentationImageModels();
 });
 onBeforeUnmount(() => bus.off('presentation-manifest-updated', refreshAssets));
 watch([() => projectStore.currentProject, isNovelMode], () => {
@@ -888,7 +889,7 @@ watch([() => projectStore.currentProject, isNovelMode], () => {
 
 .background-preview-box {
   width: 100%;
-  height: 100px;
+  min-height: 2em;
   border-radius: 6px;
   overflow: hidden;
   background: rgba(0, 0, 0, 0.04);
@@ -900,8 +901,8 @@ watch([() => projectStore.currentProject, isNovelMode], () => {
 
 .background-preview-box img {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  max-height: 128px;
+  object-fit: contain;
 }
 
 .background-preview-placeholder {
@@ -920,16 +921,14 @@ watch([() => projectStore.currentProject, isNovelMode], () => {
   margin-top: 4px;
 }
 
-.illustration-badge {
-  font-size: var(--spark-fs-2xs, 11px);
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--spark-primary) 15%, transparent);
-  color: var(--spark-primary);
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.paint-tools { border-top:1px solid var(--spark-revision-rule); min-width:0; }
+.paint-tools summary { cursor:pointer; color:var(--spark-revision-mark); padding-block:.65em; }
+.paint-tools summary svg { display:inline; vertical-align:middle; }
+.paint-tools summary small { margin-inline-start:.5em; color:var(--spark-text-muted); }
+.paint-tools[open] { padding-inline:.5em; background:linear-gradient(110deg,var(--spark-revision-wash),transparent 85%); }
+@media(prefers-reduced-motion:no-preference) {
+  .paint-tools[open] > div { animation:ink-open .2s ease-out; }
+  @keyframes ink-open { from { opacity:.3; transform:translateY(3px); } }
 }
 
 .participants-box {

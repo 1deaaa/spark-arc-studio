@@ -3,7 +3,7 @@ import { reactive } from 'vue';
 import { beforeEach, expect, it, vi } from 'vitest';
 import NodePresentationSection from '../NodePresentationSection.vue';
 
-const mocks = vi.hoisted(() => ({ upload:vi.fn(), update:vi.fn(), save:vi.fn(), emit:vi.fn(), catalog:vi.fn() }));
+const mocks = vi.hoisted(() => ({ upload:vi.fn(), update:vi.fn(), save:vi.fn(), emit:vi.fn(), catalog:vi.fn(), models:vi.fn() }));
 const project = reactive({ currentProject:'灯塔' });
 const scene = reactive({
   workspaceMode:'script', currentScene:{scene:'门'}, currentFilePath:'塔.arc',
@@ -16,7 +16,7 @@ vi.mock('@/components/stores/characterStore',()=>({useCharacterStore:()=>({list:
 vi.mock('@/eventBus',()=>({default:{emit:mocks.emit,on:vi.fn(),off:vi.fn()}}));
 vi.mock('@/utils/streamingRuntime',()=>({createStreamingTask:vi.fn(),isAbortLikeError:vi.fn()}));
 vi.mock('@/services/presentationService',()=>({
-  fetchPresentationManifest:mocks.catalog, fetchPresentationImageModels:async()=>({models:[]}),
+  fetchPresentationManifest:mocks.catalog, fetchPresentationImageModels:mocks.models,
   uploadPresentationBackground:mocks.upload, getPresentationErrorMessage:(_:unknown,message:string)=>message,
 }));
 vi.mock('vue-i18n',()=>({useI18n:()=>({t:(key:string)=>key})}));
@@ -31,8 +31,26 @@ vi.mock('../../share/SparkTag.vue',()=>({default:'span'}));
 beforeEach(()=>{
   vi.clearAllMocks();
   mocks.catalog.mockResolvedValue({});
+  mocks.models.mockResolvedValue({models:[{platform_id:1,model_id:2,model_name:'sample'}]});
   project.currentProject='灯塔';
   scene.currentNode={id:1,chr:'青',txt:'开门'};
+});
+
+it('手动配图不加载模型，展开构思再加载且收起后保留',async()=>{
+  const view=mount(NodePresentationSection);
+  await flushPromises();
+  expect(mocks.models).not.toHaveBeenCalled();
+  expect(view.text()).not.toContain('nodeEditor.presentation.imageModelLabel');
+  const panel=view.get('details');
+  for(const open of [true,false,true]){
+    panel.element.open=open;
+    await panel.trigger('toggle');
+    await flushPromises();
+    expect(panel.text()).toContain('nodeEditor.presentation.conceptionLabel');
+  }
+  expect(mocks.models).toHaveBeenCalledOnce();
+  expect(mocks.save).not.toHaveBeenCalled();
+  view.unmount();
 });
 
 it('重开插图库取回新图，找场景并看清图片后才可绑定，不重新上传',async()=>{
@@ -60,6 +78,7 @@ it('重开插图库取回新图，找场景并看清图片后才可绑定，不�
   expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({presentation:{illustration:'image6'}}));
   expect(mocks.save).toHaveBeenCalledOnce();
   expect(mocks.upload).not.toHaveBeenCalled();
+  expect(mocks.models).not.toHaveBeenCalled();
   view.unmount();
 });
 
