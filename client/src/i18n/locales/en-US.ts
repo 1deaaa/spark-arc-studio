@@ -1935,6 +1935,7 @@ const enUS = {
     scene: 'Excerpt',
   },
   novelSearch: {
+    penReturn: "Resume writing here",
     startProject: "Name your project and choose a novel or a script.",
     checkDirectory: "Check the project files before opening or creating a draft.",
     continueDraft: "Continue writing or start a new page.",

@@ -1935,6 +1935,7 @@ const koKR = {
     scene: '발췌',
   },
   novelSearch: {
+    penReturn: "마지막으로 쓰던 곳으로",
     startProject: "작품 이름을 짓고 소설이나 대본을 선택하세요.",
     checkDirectory: "작품 목록을 확인한 후 원고를 열거나 만들 수 있습니다.",
     continueDraft: "이어서 쓰거나 새 페이지를 시작하세요.",

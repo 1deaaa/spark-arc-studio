@@ -73,7 +73,10 @@ export type NovelSelection = { start: number; end: number; affinity: 'before' | 
 export function novelSelection(editor: HTMLElement, body: string): NovelSelection | null {
   const selection = window.getSelection();
   if (!selection?.rangeCount) return null;
-  const range = selection.getRangeAt(0);
+  return novelRangeOffsets(editor, body, selection.getRangeAt(0));
+}
+
+export function novelRangeOffsets(editor: HTMLElement, body: string, range: Range): NovelSelection | null {
   if (!editor.contains(range.commonAncestorContainer) || flatText(editor.textContent ?? '') !== flatText(body)) return null;
   const prefix = document.createRange();
   prefix.selectNodeContents(editor);

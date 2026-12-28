@@ -49,6 +49,8 @@
 {{ t('components.novelEditor.placeholderLine2') }}
           </div>
           <WritingStart v-show="!sceneStore.currentFilePath" @opened="focusChapter" />
+          <PenReturn v-if="sceneStore.currentFilePath" ref="pen" :project="projects.currentProject"
+            :path="sceneStore.currentFilePath" :body="localContent" :editor="editorRef" :frame="frameRef"/>
           <div
             v-show="sceneStore.currentFilePath"
             ref="editorRef"
@@ -78,6 +80,7 @@
 
 <script setup lang="ts">
 import WritingStart from './WritingStart.vue';
+import PenReturn from './PenReturn.vue';
 import { computed, ref, watch, onMounted, nextTick, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { UiButton, UiIcon, UiInput, UiPopover, UiTooltip } from '@/components/controls';
@@ -106,6 +109,7 @@ async function focusChapter(path: string) {
 }
 
 const excerpts = ref<InstanceType<typeof ExcerptScene>>();
+const pen = ref<InstanceType<typeof PenReturn>>();
 const lookup = ref<InstanceType<typeof NovelSearch>>();
 const editorRef = ref<HTMLDivElement | null>(null);
 const frameRef = ref<HTMLDivElement | null>(null);
@@ -204,6 +208,7 @@ watch(() => props.content, (value) => {
 
 function handleInput() {
   const nextValue = getEditorText();
+  pen.value?.capture(nextValue);
   localContent.value = nextValue;
   sceneStore.scriptData = nextValue;
   sceneStore.selectionType = 'novel';

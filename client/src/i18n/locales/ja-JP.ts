@@ -1935,6 +1935,7 @@ const jaJP = {
     scene: '抜粋',
   },
   novelSearch: {
+    penReturn: "書きかけの箇所へ",
     startProject: "作品に名前を付け、小説か脚本を選びます。",
     checkDirectory: "作品の一覧を確認すると、原稿を開いたり作成したりできます。",
     continueDraft: "続きを書くか、新しいページを始めましょう。",

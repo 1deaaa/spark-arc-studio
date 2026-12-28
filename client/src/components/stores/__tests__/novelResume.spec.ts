@@ -4,6 +4,13 @@ import { setUserId } from '@/services/apiClient';
 import { useFileStore } from '../fileStore';
 import { useProjectStore } from '../projectStore';
 import { useSceneStore } from '../sceneStore';
+import { mount } from '@vue/test-utils';
+import PenReturn from '@/components/dlg-editor/PenReturn.vue';
+import { penKey, readPen } from '@/utils/novelResume';
+
+vi.mock('vue-i18n', async () => ({
+  ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'), useI18n: () => ({ t: (key: string) => key }),
+}));
 
 const api = vi.hoisted(() => ({
   fetchStoryFile: vi.fn(), fetchFileTree: vi.fn(), getProjectWorkspaceMode: vi.fn(),
@@ -78,6 +85,37 @@ it('续写位置按账号、项目原名及作品格式隔离', async () => {
   setUserId('10');
   await fresh.loadFileTree(novel, 'novel');
   expect(fresh.resumeChapter(novel)).toBeNull();
+});
+
+it('停笔记录随章节身份移动，正文变化、同名替换、切换账号后都不显示旧位置', async () => {
+  const files = enter();
+  api.fetchFileTree.mockResolvedValue([{...target,unit_id:'chapter'}]);
+  await files.loadFileTree(novel,'novel');
+  const editor=document.createElement('div');
+  editor.innerHTML='雨夜<br>🌧灯还亮着';
+  document.body.append(editor);
+  const body='雨夜\n🌧灯还亮着';
+  const props={project:novel,path:target.path,body,editor,frame:editor};
+  const first=mount(PenReturn,{props});
+  window.getSelection()!.collapse(editor.lastChild!,3);
+  first.vm.capture(body);
+  window.getSelection()!.collapse(editor.firstChild!,1);
+  first.unmount();
+  const key=penKey(novel,'chapter');
+  expect((await readPen(key,body))?.caret.start).toBe(5);
+  expect(localStorage.getItem('spark_cache_'+key)).not.toContain('雨夜');
+  api.fetchFileTree.mockResolvedValue([{...other,unit_id:'chapter'},{...target,unit_id:'new'}]);
+  await files.loadFileTree(novel,'novel');
+  const view=mount(PenReturn,{props:{...props,path:other.path}});
+  await vi.waitFor(()=>expect(view.text()).toContain('雨夜🌧灯'));
+  await view.setProps({body:'晴天\n🌧灯还亮着'});
+  expect(view.text()).toBe('');
+  expect(await readPen(key,'晴天\n🌧灯还亮着')).toBeNull();
+  expect(await readPen(penKey(novel,'new'),body)).toBeNull();
+  setUserId('10');
+  expect(await readPen(penKey(novel,'chapter'),body)).toBeNull();
+  view.unmount();
+  editor.remove();
 });
 
 it('切换项目清空多选、旧目录与尚未完成的请求', async () => {
