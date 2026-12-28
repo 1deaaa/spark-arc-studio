@@ -120,7 +120,12 @@ it('四语故事都能交付双分支，从样例试演后可以回到手头稿'
   await mounted.get('button').trigger('click');
   await view.get('textarea.seed').setValue('最后一位乘客');
   const click = (label: string) => view.findAll('button').find(b => b.text().includes(label))!.trigger('click');
-  await click('第七根伞骨');
+  await click('starts.peek');
+  expect(view.text()).toContain('拿出半张收据');
+  expect(view.text()).toContain('谁的左肩会湿');
+  expect(view.text()).not.toContain('寄件人是我');
+  expect((view.get('textarea.seed').element as HTMLTextAreaElement).value).toBe('最后一位乘客');
+  await click('starts.tryCopy');
   expect(view.get('.stage').text()).toContain('赵姨');
   await click('ideaStage.original');
   expect((view.get('textarea.seed').element as HTMLTextAreaElement).value).toBe('最后一位乘客');

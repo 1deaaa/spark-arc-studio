@@ -834,6 +834,10 @@ const koKR = {
     title: "확인이 필요한 설정 {n}개",
   },
   starts: {
+    peek: "도입부와 선택지 보기",
+    prose: "소설 첫 대목",
+    choose: "플레이어 선택지",
+    tryCopy: "사본으로 시연",
     title: "이야기로 시작하기",
     hint: "작업 중인 원고는 그대로 두고 사본으로 체험합니다.",
     umbrella: "추리 · 증거물",

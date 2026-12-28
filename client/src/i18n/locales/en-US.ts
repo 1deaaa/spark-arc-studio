@@ -834,6 +834,10 @@ const enUS = {
     title: "{n} fields need review",
   },
   starts: {
+    peek: "Preview the opening and choices",
+    prose: "Opening passage",
+    choose: "Player choices",
+    tryCopy: "Try in a copy",
     title: "Start with a story",
     hint: "Try a separate copy and keep your current draft.",
     umbrella: "Mystery · Evidence",

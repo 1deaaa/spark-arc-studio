@@ -834,6 +834,10 @@ const zhCN = {
     title: "{n} 处设定待核对",
   },
   starts: {
+    peek: "先看开场与选择",
+    prose: "小说开篇",
+    choose: "玩家可以选择",
+    tryCopy: "用副稿试演",
     title: "从一个故事开场",
     hint: "在副稿试演，手头稿会保留。",
     umbrella: "推理 · 证物",

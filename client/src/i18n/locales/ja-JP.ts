@@ -834,6 +834,10 @@ const jaJP = {
     title: "要確認の設定 {n} 件",
   },
   starts: {
+    peek: "冒頭と選択肢を見る",
+    prose: "小説の冒頭",
+    choose: "プレイヤーの選択肢",
+    tryCopy: "コピーで試演",
     title: "物語から始める",
     hint: "作業中の原稿を残して、別の原稿で試せます。",
     umbrella: "推理 · 証拠品",
