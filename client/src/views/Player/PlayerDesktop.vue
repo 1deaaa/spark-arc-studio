@@ -190,6 +190,7 @@ import BookNavButton from '@/components/player/shared/BookNavButton.vue';
 import type { NavItem } from '@/components/player/shared/SceneNavPanel.vue';
 import { addVisitedIndex, filterItemsByVisited, normalizeVisitedIndexes } from '@/utils/playerProgress';
 import { isCssColorValue, indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
+import { cueText, isHiddenImage, illustrationChange } from '@/services/dialogueCues';
 import ReadingOptions from './ReadingOptions.vue';
 import { useReadingOptions } from '@/composables/useReadingOptions';
 import { SPARKARC_GITHUB_URL } from '@/config';
@@ -425,27 +426,13 @@ function applyBackgroundValue(rawValue: unknown) {
 }
 
 function applyIllustrationValue(rawValue: unknown) {
-  const value = Array.isArray(rawValue) ? rawValue[0] : rawValue;
-  if (value === false || value === null) {
-    activeIllustrationUrl.value = '';
-    return;
-  }
-  const text = typeof value === 'string' ? value.trim() : '';
-  if (!text || ['clear', 'none', 'hide', 'off'].includes(text.toLowerCase())) {
-    activeIllustrationUrl.value = '';
-    return;
-  }
-  activeIllustrationUrl.value = resolvePresentationAssetUrl(resolveAsset.value(text, 'scene_illustration'));
+  const text = illustrationChange({illustration:rawValue});
+  activeIllustrationUrl.value = text ? resolvePresentationAssetUrl(resolveAsset.value(text, 'scene_illustration')) : '';
 }
 
 function applySpriteValue(rawValue: unknown) {
-  const value = Array.isArray(rawValue) ? rawValue[0] : rawValue;
-  if (value === false || value === null) {
-    resetPresentationSprite();
-    return;
-  }
-  const text = typeof value === 'string' ? value.trim() : '';
-  if (!text || ['clear', 'none', 'hide', 'off'].includes(text.toLowerCase())) {
+  const text = cueText(rawValue);
+  if (!text || isHiddenImage(text)) {
     resetPresentationSprite();
     return;
   }

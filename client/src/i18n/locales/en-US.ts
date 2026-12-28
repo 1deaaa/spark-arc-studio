@@ -1611,6 +1611,12 @@ const enUS = {
     failed: "Could not verify this list. Refresh its status before retrying.",
   },
   plates: {
+    hidden: "Earlier illustrations disappear at this line.",
+    varies: "The previous illustration depends on the player’s choice.",
+    carry: "Continuing with “{name}”",
+    restore: "Use previous state",
+    unset: "Remove this cue",
+    hideHere: "Hide illustration from here",
     generate: "AI artwork and scene direction",
     pending: "Needs direction",
     filter: "Search by title, scene or ID",

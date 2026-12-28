@@ -1611,6 +1611,12 @@ const zhCN = {
     failed: "未能核对清单，请刷新进度后再试。",
   },
   plates: {
+    hidden: "从本句起不再显示上文插图。",
+    varies: "上文插图随玩家的选择而变。",
+    carry: "沿用上文插图「{name}」",
+    restore: "沿用上文",
+    unset: "移除本句设置",
+    hideHere: "从本句收起插图",
     generate: "AI 配图与演出构思",
     pending: "待构思",
     filter: "搜图名、场景或编号",

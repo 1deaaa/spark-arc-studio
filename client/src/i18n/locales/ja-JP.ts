@@ -1611,6 +1611,12 @@ const jaJP = {
     failed: "リストを確認できません。進捗を更新してください。",
   },
   plates: {
+    hidden: "この台詞から直前の挿絵を非表示にします。",
+    varies: "直前の挿絵は選択肢によって変わります。",
+    carry: "前の挿絵「{name}」を引き継ぎます",
+    restore: "前の状態を引き継ぐ",
+    unset: "この指定を解除",
+    hideHere: "ここから挿絵を隠す",
     generate: "AI 画像生成と演出メモ",
     pending: "構想待ち",
     filter: "画像名・場面・ID で検索",

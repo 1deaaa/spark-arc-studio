@@ -22,6 +22,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { isHiddenImage } from '@/services/dialogueCues';
 import type { PresentationAsset } from '@/services/presentationService';
 import { indexPresentationAssets, presentationAssetUrl } from '@/utils/playerPresentation';
 
@@ -40,7 +41,7 @@ const pictures=computed(()=>{
         !(asset.targets ?? ['web']).includes('web') ||
         (asset.type!=='scene_illustration' && !(props.includeBackground && asset.type==='background'))) return [];
     const id=key;
-    if (!props.includeBackground && (/[,\s]/.test(id) || ['clear','none','hide','off'].includes(id.toLowerCase()))) return [];
+    if (!props.includeBackground && (/[,\s]/.test(id) || isHiddenImage(id))) return [];
     if (resolve(id,asset.type)!==asset) return [];
     // 只展示项目库中的图片，不自动访问素材记录中的外部 URL。
     const url=presentationAssetUrl({...asset,url:undefined},props.base);

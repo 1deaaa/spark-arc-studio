@@ -1,7 +1,34 @@
 import { expect,it } from 'vitest';
+import { incomingIllustration, updateCues } from '../dialogueCues';
+import { advanceFrame } from '../excerptScene';
+import { parseArc, serializeToArc, type ArcDialogueNode } from '../arcParser';
 import {untimedClips,readClipTime} from '../clipTimes';
 import { lineImpacts, voiceTargets,takeFields,localClips, stageCaptions, recordingRows,recordingSheet,returnedSheet,captionPlan,subtitleFile } from '../recordingSheet';
 import type { SavedExcerpt } from '../excerptDrafts';
+
+it('分支回到本场才参与上文插图判断，换背景会结束插图',()=>{
+  const line=(id:number, illustration?:string):ArcDialogueNode=>({id,txt:'夜',chr:-1,presentation:{illustration}});
+  const fork=line(1,'star'), left=line(2,'moon'), right=line(3), end=line(4);
+  fork.opt=[{optn:'左',dia:[left],__oid:'a'},{optn:'右',dia:[right],__oid:'b'}];
+  const lines=[fork,end];
+  expect(incomingIllustration(lines,right)).toEqual({kind:'known',id:'star'});
+  expect(incomingIllustration(lines,end)).toEqual({kind:'varies'});
+  left.next='另一场';
+  expect(incomingIllustration(lines,end)).toEqual({kind:'known',id:'star'});
+  end.presentation={bg:'night'};
+  expect(incomingIllustration(lines,end)).toEqual({kind:'known',id:''});
+});
+
+it('主动退场与沿用上文经过 ARC 保存重开仍有不同播放结果',()=>{
+  const scenes=parseArc('# 门\n[旁白]\n雨\n@show illustration:rain\n[旁白]\n停\n');
+  const target=scenes[0].dia[1];
+  for (const [value,expected] of [['clear',undefined],[null,'rain']] as const) {
+    Object.assign(target,updateCues(target,{illustration:value}));
+    const reopened=parseArc(serializeToArc(scenes))[0].dia;
+    expect(reopened.reduce<ReturnType<typeof advanceFrame>>((prior,node)=>
+      advanceFrame(prior,node.show ?? node.presentation),{}).illustration).toBe(expected);
+  }
+});
 
 it('逐句改编核对画面继承、空行后的位置、保护与同一轨道各语言的原句',()=>{
   const take={speaker:'青',actor:'',pronunciation:'',translation:'',duration_ms:null};

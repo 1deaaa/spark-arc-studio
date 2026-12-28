@@ -1611,6 +1611,12 @@ const koKR = {
     failed: "목록 확인에 실패했습니다. 진행 상황을 다시 확인해 주세요.",
   },
   plates: {
+    hidden: "이 대사부터 앞의 삽화가 사라집니다.",
+    varies: "앞의 삽화는 선택에 따라 달라집니다.",
+    carry: "앞의 삽화 “{name}” 유지",
+    restore: "앞 상태 유지",
+    unset: "이 대사의 설정 삭제",
+    hideHere: "여기부터 삽화 숨기기",
     generate: "AI 이미지 생성과 연출 구상",
     pending: "구상 대기",
     filter: "이미지 이름, 장면 또는 ID 검색",

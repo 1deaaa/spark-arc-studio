@@ -91,12 +91,16 @@
           </div>
 
           <!-- 完整场景插图（整合区） -->
-          <div v-if="visualIllustrationEnabled" class="presentation-field-group illustration-group">
+          <div v-if="visualIllustrationEnabled || currentIllustrationId || hasPreviousPicture" class="presentation-field-group illustration-group">
             <div class="field-label-row">
               <span class="field-label">{{ t('nodeEditor.presentation.illustration') }}</span>
             </div>
 
-            <details ref="shelf" class="illustration-shelf" @toggle="toggleShelf">
+            <small v-if="pictureHidden" class="picture-note">{{ t('plates.hidden') }}</small>
+            <small v-else-if="!currentIllustrationId && hasPreviousPicture" class="picture-note">
+              {{ incoming?.kind==='varies' ? t('plates.varies') : t('plates.carry',{name:previousPictureName}) }}
+            </small>
+            <details v-if="visualIllustrationEnabled" ref="shelf" class="illustration-shelf" @toggle="toggleShelf">
               <summary>{{ t('plates.reuse') }}</summary>
               <template v-if="shelfOpen">
                 <small v-if="refreshing" role="status">{{ t('plates.loading') }}</small>
@@ -115,6 +119,7 @@
 
             <div class="action-button-row">
               <ui-button
+                v-if="visualIllustrationEnabled"
                 size="tiny"
                 secondary
                 :disabled="illustrationUploading || presentationGenerationBusy"
@@ -128,12 +133,15 @@
                 v-if="currentIllustrationId"
                 size="tiny"
                 secondary
-                type="warning"
                 :disabled="illustrationUploading || presentationGenerationBusy"
-                @click="clearDialogueIllustration"
+                @click="setDialoguePresentationValue('illustration',null)"
               >
                 <template #icon><ui-icon :component="Eraser" /></template>
-                {{ t('nodeEditor.presentation.clearIllustration') }}
+                {{ t(hasPreviousPicture ? 'plates.restore' : 'plates.unset') }}
+              </ui-button>
+              <ui-button v-if="hasPreviousPicture && !pictureHidden" size="tiny" secondary
+                :disabled="presentationGenerationBusy" @click="setDialoguePresentationValue('illustration','clear')">
+                {{ t('plates.hideHere') }}
               </ui-button>
             </div>
             <input
@@ -275,7 +283,8 @@ import {
 } from '@/services/presentationService';
 import { createStreamingTask, isAbortLikeError } from '@/utils/streamingRuntime';
 import { type ArcDialogueNode, type ArcScene } from '@/services/arcParser';
-import { updateCues, illustrationPromptChange, type EditablePresentationKey, type EditablePresentationValue } from '@/services/dialogueCues';
+import { updateCues, illustrationPromptChange, incomingIllustration, isHiddenImage, cueText as normalizePresentationValue,
+  type EditablePresentationKey, type EditablePresentationValue } from '@/services/dialogueCues';
 
 const { t } = useI18n();
 const sceneStore = useSceneStore();
@@ -318,6 +327,14 @@ const currentPresentation = computed<Record<string, unknown>>(() => {
 
 const currentBackgroundId = computed(() => normalizePresentationValue(currentPresentation.value.bg));
 const currentIllustrationId = computed(() => normalizePresentationValue(currentPresentation.value.illustration));
+const pictureHidden = computed(() => isHiddenImage(currentIllustrationId.value));
+const incoming = computed(() => currentDialogueNode.value
+  ? incomingIllustration(sceneStore.currentScene?.dia ?? [],currentDialogueNode.value) : null);
+const hasPreviousPicture = computed(() => incoming.value?.kind === 'varies' || !!incoming.value?.id);
+const previousPictureName = computed(() => {
+  const id = incoming.value?.kind === 'known' ? incoming.value.id : '';
+  return resolveAsset.value(id,'scene_illustration')?.title || id;
+});
 const currentSpriteId = computed(() => normalizePresentationValue(currentPresentation.value.sprite));
 const currentIllustrationPending = computed(() => (
   !normalizePresentationValue(currentPresentation.value.img ?? currentPresentation.value.illustration_prompt)
@@ -443,11 +460,6 @@ watch(
 watch(currentBackgroundPreviewUrl, () => {
   backgroundPreviewFailed.value = false;
 });
-
-function normalizePresentationValue(value: unknown): string {
-  const raw = Array.isArray(value) ? value[0] : value;
-  return typeof raw === 'string' ? raw.trim() : '';
-}
 
 function normalizePresentationList(value: unknown): string[] {
   const values = Array.isArray(value) ? value : (value ? [value] : []);
@@ -713,11 +725,6 @@ async function onIllustrationFileChange(event: Event) {
   }
 }
 
-async function clearDialogueIllustration() {
-  if (!await setDialoguePresentationValue('illustration', null)) return;
-  bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.clearSuccess') });
-}
-
 async function generateIllustrationByAI() {
   if (presentationGenerationBusy.value) return;
   const projectName = projectStore.currentProject;
@@ -856,6 +863,7 @@ watch([() => projectStore.currentProject, isNovelMode], () => {
   padding: 4px 0;
 }
 .illustration-shelf { min-width:0; line-height:1.65; overflow-wrap:anywhere; }
+.picture-note { color:var(--spark-text-muted); line-height:1.6; overflow-wrap:anywhere; }
 .illustration-shelf summary { color:var(--spark-revision-mark); cursor:pointer; padding:.4em 0; }
 .illustration-shelf p { padding:.45em .8em; margin:.3em 0; background:linear-gradient(95deg,var(--spark-revision-wash),transparent); }
 

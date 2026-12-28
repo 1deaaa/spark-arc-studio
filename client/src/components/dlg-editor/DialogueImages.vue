@@ -16,6 +16,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { isHiddenImage } from '@/services/dialogueCues';
 import type { ArcDialogueNode } from '@/services/arcParser';
 import type { PresentationAsset } from '@/services/presentationService';
 import { shotTracks, type ShotKey } from '@/services/excerptScene';
@@ -35,7 +36,7 @@ const images = computed(() => {
     const automatic = track === 'sprite' && cue.sprite === undefined;
     const value = automatic ? resolveDefaultCharacterSprite(props.node, props.characters, props.assets)?.id : cue[track];
     const id = (Array.isArray(value) ? value[0] : value)?.trim();
-    if (!id || (track === 'bg' ? isCssColorValue(id) : ['clear','none','hide','off'].includes(id.toLowerCase()))) return [];
+    if (!id || (track === 'bg' ? isCssColorValue(id) : isHiddenImage(id))) return [];
     const asset = resolve.value(id, shotTracks[track]);
     if (!asset) return [];
     return [{ track, id, automatic, name:asset.title || id, url:presentationAssetUrl(asset, base) }];

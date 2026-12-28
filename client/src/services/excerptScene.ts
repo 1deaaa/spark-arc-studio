@@ -1,5 +1,5 @@
 import { parseArc, serializeToArc, type ArcDialogueNode, type ArcScene, type SceneEffectItem } from './arcParser.ts';
-import { updateCues } from './dialogueCues.ts';
+import { updateCues, illustrationChange, cueText } from './dialogueCues.ts';
 import { questRule, validQuest, type QuestStep } from './questRules.ts';
 import type { PassageReference } from './novelSearch';
 
@@ -10,9 +10,10 @@ export type ExcerptShot = { line: number | null; caption: string } & Partial<Rec
 type Frame = { bg?: string; illustration?: string };
 
 export function advanceFrame(previous: Frame, cue?: { bg?: unknown; illustration?: unknown }): Frame {
-  const next = typeof cue?.bg === 'string' && cue.bg ? { bg: cue.bg } : previous;
-  if (typeof cue?.illustration !== 'string' || !cue.illustration) return next;
-  return { ...next, illustration: cue.illustration === 'clear' ? undefined : cue.illustration };
+  const bg=cueText(cue?.bg);
+  const next=bg ? { bg } : previous;
+  if (!cue?.illustration) return next;
+  return { ...next, illustration: illustrationChange(cue) || undefined };
 }
 
 // 按实际播放的继承顺序比较。插图可以收起，角色立绘只属于当前句。
