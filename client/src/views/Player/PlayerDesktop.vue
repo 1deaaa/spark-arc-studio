@@ -196,7 +196,7 @@ import { useReadingOptions } from '@/composables/useReadingOptions';
 import { SPARKARC_GITHUB_URL } from '@/config';
 
 import { resolveSceneTarget } from '@/services/arcReplay';
-import { readScriptProgress, restoreBranch, type StoryChoice, type StoryDialogue, type StoryScene,
+import { readScriptProgress, restoreBranch, restoreSceneCues, type StoryChoice, type StoryDialogue, type StoryScene,
   type DialogueStackItem, type ScriptProgressState } from '@/utils/scriptProgress';
 
 type PlayerDataResponse = {
@@ -276,6 +276,7 @@ const gameEnded = ref(false);
 const stageRef = ref<HTMLElement | null>(null);
 const storyData = ref<StoryScene[]>([]);
 let scriptRevision = '';
+let sceneChoices:number[] | undefined;
 const playtest = ref<PlaytestSnapshot>();
 let loadSequence = 0;
 const charMap = ref<Record<string, string>>({});
@@ -484,10 +485,21 @@ function primeBackgroundForProgress(progress: ScriptProgressState) {
   resetPresentationBackground();
   resetPresentationSprite();
   const scene = storyData.value[progress.sceneIndex];
+  const cues = scene && restoreSceneCues(scene, progress);
+  if (cues) {
+    sceneChoices = progress.choices?.slice();
+    for (const cue of cues) applyPresentationCue(cue);
+    return;
+  }
+  // 老进度没有经过的选项，保留根对白和仍在场的分支，不推测已走完的路线。
+  sceneChoices = progress.dialogueIndex===0 && !dialogueStack.value.length ? [] : undefined;
   const dialogues = scene?.dlg || [];
   const end = Math.min(progress.dialogueIndex, dialogues.length - 1);
   for (let i = 0; i <= end; i += 1) {
     applyPresentationCue(dialogues[i]?.show || dialogues[i]?.presentation);
+  }
+  for (const { list, index } of dialogueStack.value) {
+    for (const node of list.slice(0, index+1)) applyPresentationCue(node.show || node.presentation);
   }
 }
 
@@ -575,6 +587,7 @@ function clampScriptProgress(progress: ScriptProgressState): ScriptProgressState
     dialogueIndex,
     revision: scriptRevision || undefined,
     branch: dialogueIndex === progress.dialogueIndex && sceneIndex === progress.sceneIndex ? progress.branch : undefined,
+    choices: dialogueIndex === progress.dialogueIndex && sceneIndex === progress.sceneIndex ? progress.choices : undefined,
     updatedAt: progress.updatedAt || Date.now(),
     visitedSceneIndexes: normalizeVisitedIndexes(
       progress.visitedSceneIndexes,
@@ -611,6 +624,7 @@ function resolveInitialScriptProgress(): ScriptProgressState | null {
   if (queryProgress && storedProgress && queryProgress.sceneIndex === storedProgress.sceneIndex
       && queryProgress.dialogueIndex === storedProgress.dialogueIndex) {
     queryProgress.branch = storedProgress.branch;
+    queryProgress.choices = storedProgress.choices;
   }
 
   const base = queryProgress || storedProgress;
@@ -669,6 +683,7 @@ function persistScriptProgress() {
     updatedAt: Date.now(),
     visitedSceneIndexes: visitedSceneIndexes.value,
     branch: scriptRevision ? feedbackPoint.value.branch : undefined,
+    choices: scriptRevision ? sceneChoices : undefined,
   });
   writeScriptProgressToStorage(progress);
   syncScriptProgressToQuery(progress);
@@ -741,9 +756,6 @@ function startGame(initialProgress: ScriptProgressState | null = null) {
   showThought.value = false;
   gameEnded.value = false;
   primeBackgroundForProgress(progress);
-  for (const { list, index } of dialogueStack.value) {
-    for (const node of list.slice(0, index)) applyPresentationCue(node.show || node.presentation);
-  }
   showSceneTitle();
   processCurrentNode(!!initialProgress);
 }
@@ -861,6 +873,7 @@ function advanceIndex() {
 
 function handleChoice(opt: StoryChoice, via: number) {
   if (!waitingForChoice.value || currentChoices.value[via] !== opt) return;
+  sceneChoices?.push(via);
   if (recording.value) trail.record(feedbackPoint.value, via);
   if (document.activeElement?.classList.contains('choice-btn')) stageRef.value?.focus({ preventScroll: true });
   if (opt.dia && opt.dia.length > 0) {
@@ -879,6 +892,7 @@ function handleChoice(opt: StoryChoice, via: number) {
 }
 
 function enterScene(index: number) {
+  sceneChoices = [];
   currentSceneIndex.value = index;
   markSceneVisited(index);
   currentDialogueIndex.value = 0;

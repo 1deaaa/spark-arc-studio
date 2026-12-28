@@ -1,4 +1,4 @@
-import { readScriptProgress, restoreBranch } from '@/utils/scriptProgress';
+import { readScriptProgress, restoreBranch, restoreSceneCues } from '@/utils/scriptProgress';
 import { describe, expect, it } from 'vitest';
 import {
   addVisitedIndex,
@@ -27,6 +27,27 @@ describe('播放器渐进目录进度', () => {
 });
 
 describe('分支剧本恢复', () => {
+  it('已汇合的选择只恢复本次路线经过的演出，不带回动作、其他分支或外部地址',()=>{
+    const scene={dlg:[
+      {show:{bg:'dock'},opt:[
+        {dia:[{show:{illustration:'boat'},act:{gift:1},opt:[
+          {dia:[{presentation:{illustration:'clear'}}]}, {dia:[{show:{illustration:'wave'}}]},
+        ]}]},
+        {dia:[{show:{bg:'island'}}]},
+      ]},
+      {txt:'岸边'},
+    ]};
+    const restore=(choices:unknown,branch:unknown=[],dialogueIndex=1)=>{
+      const raw=JSON.stringify({sceneIndex:0,dialogueIndex,revision:'r',branch,choices,show:{bg:'outside'}});
+      return restoreSceneCues(scene,readScriptProgress(raw,'r',[scene])!);
+    };
+    expect(restore([0,0])).toEqual([{bg:'dock'},{illustration:'boat'},{illustration:'clear'}]);
+    expect(restore([0,1])).toEqual([{bg:'dock'},{illustration:'boat'},{illustration:'wave'}]);
+    expect(restore([1])).toEqual([{bg:'dock'},{bg:'island'}]);
+    expect(restore([0,1],[{via:0,index:0},{via:1,index:0}],0)).toEqual([{bg:'dock'},{illustration:'boat'}]);
+    expect(restore([0,1],[{via:0,index:0},{via:0,index:0}],0)).toBeNull();
+    for(const path of [undefined,[],[0],[1,0],[-1],[3],['1']]) expect(restore(path)).toBeNull();
+  });
   const scenes = [{}, {}, { dlg: [
     { opt: [{ dia: [{ opt: [{ dia: [{ txt: '原句' }] }] }] }] },
   ] }];
