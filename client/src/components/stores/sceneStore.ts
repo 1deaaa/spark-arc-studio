@@ -1,3 +1,4 @@
+import { editableNovel } from '@/services/storyComparison';
 import { rememberChapter } from '@/utils/novelResume';
 import type { ArcIssue } from '@/services/aiContracts';
 import { getUserId } from '@/services/apiClient';
@@ -569,7 +570,7 @@ export const useSceneStore = defineStore('scene', {
       this.conflict = { preview: true, key, filePath, base: base.content,
         draft: lastPersistedStoryPayload.get(key)!, current: { ...data, revision } };
     },
-    async resolveConflict(action: 'discard' | 'compare' | 'apply' | 'later') {
+    async resolveConflict(action: 'discard' | 'compare' | 'apply' | 'later', merged?: string) {
       const conflict = this.conflict;
       const identity = this._currentStoryIdentity();
       if (!conflict || !identity || conflict.key !== identity.key) return;
@@ -611,6 +612,11 @@ export const useSceneStore = defineStore('scene', {
         return;
       }
       if (!current || draft !== serializeStoryDataForSave(filePath, this.scriptData, this.novelConception)) return;
+      if (merged !== undefined) {
+        if (!filePath.endsWith('.md') || !merged.trim() || !editableNovel(merged)) return;
+        this._applyStorySnapshot(normalizeStoryResponse(filePath, merged));
+        this._trackStoryChange(true);
+      }
       storyBases.set(key, current);
       lastPersistedStoryPayload.delete(key);
       this.conflict = null;

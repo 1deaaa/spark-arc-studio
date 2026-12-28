@@ -1,3 +1,4 @@
+import { compareExcerpt, suggestNovelMerge } from '@/services/storyComparison';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 
@@ -42,6 +43,41 @@ describe('sceneStore 并发契约', () => {
     mocks.saveStory.mockReset();
     mocks.absorbStoryMemory.mockReset();
     useProjectStore()._currentProject = 'demo';
+  });
+
+  it('仅建议分开的段落改动，同一处插入与特殊排版交给作者', () => {
+    const base = '潮水\n\n雾港\n\n归航';
+    const remote = base.replace('潮水', '潮落');
+    const draft = base.replace('归航', '返航');
+    expect(suggestNovelMerge(base, remote, draft)).toBe('潮落\n\n雾港\n\n返航');
+    expect(suggestNovelMerge(base, '甲\n' + base, '乙\n' + base)).toBeNull();
+    expect(suggestNovelMerge(base, remote + '<!-- 保留 -->', draft)).toBeNull();
+    expect(compareExcerpt(base, draft).line).toBe(5);
+  });
+
+  it('合稿使用对照时的版本，如再发生冲突保留合稿，重试成功后能撤回到原草稿', async () => {
+    const store = useSceneStore();
+    mocks.fetchStoryFile.mockResolvedValueOnce({ content: '原文', revision: 'first' });
+    await store.loadStory('合稿.md');
+    store.scriptData = '本地';
+    store.scheduleStorySave();
+    mocks.saveStory.mockRejectedValueOnce({ code: 'revision_conflict', current: { content: '远端', revision: 'second' } })
+      .mockRejectedValueOnce({ code: 'revision_conflict', current: { content: '又改', revision: 'third' } })
+      .mockResolvedValue({ revision: 'final' });
+    await store.flushStorySave();
+    await store.resolveConflict('apply', '<!-- 不应静默丢失 -->');
+    expect(store.scriptData).toBe('本地');
+    await store.resolveConflict('apply', '合稿一');
+    expect(mocks.saveStory).toHaveBeenLastCalledWith('demo', '合稿.md', '合稿一', 'second');
+    expect(store.conflict).toMatchObject({ draft: '合稿一', current: { revision: 'third' } });
+    await store.resolveConflict('apply', '合稿二');
+    expect(mocks.saveStory).toHaveBeenLastCalledWith('demo', '合稿.md', '合稿二', 'third');
+    expect(store.savedStoryRevision()).toBe('final');
+    await store.undoStoryEdit();
+    expect(store.scriptData).toBe('合稿一');
+    await store.undoStoryEdit();
+    expect(store.scriptData).toBe('本地');
+    await store.flushStorySave();
   });
 
   it('外部版本只提示，稍后再看不改稿，明确载入才替换且不回写', async () => {

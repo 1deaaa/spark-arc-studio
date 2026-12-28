@@ -6,12 +6,18 @@
         <span>{{ excerpt.same ? t('storySave.sameText') : t('storySave.changesFrom', { line: excerpt.line }) }}</span>
         <label><input type="checkbox" v-model="fullText"> {{ t('storySave.fullText') }}</label>
       </div>
-      <div class="columns" :class="{ preview: conflict.preview }">
+      <div class="columns" :class="{ preview: conflict.preview, editing }">
         <section v-for="column in visibleColumns" :key="column">
           <strong>{{ labels[column] }}</strong>
-          <pre>{{ excerpt && !fullText ? excerpt.parts[column] : column === 'current' ? conflict.current?.content ?? t('storyConflict.missing') : conflict[column] }}</pre>
+          <pre>{{ excerpt && !fullText && column !== 'draft' ? excerpt.parts[column] : column === 'current' ? conflict.current?.content ?? t('storyConflict.missing') : conflict[column] }}</pre>
         </section>
       </div>
+      <label v-if="editing" class="merge">
+        <strong>{{ t('storyConflict.mergeTitle') }}</strong>
+        <span>{{ t(suggestion === null ? 'storyConflict.manual' : 'storyConflict.suggested') }}</span>
+        <textarea v-model="merged" rows="8" :disabled="busy" />
+        <span v-if="!validMerge" role="alert">{{ t('storyConflict.invalidMerge') }}</span>
+      </label>
       <p v-if="conflict.current?.edit_issue">{{ t('storyConflict.protected', { line: conflict.current.edit_issue.line, reason: t('storyConflict.' + conflict.current.edit_issue.code) }) }}</p>
       <p v-if="failed" role="alert">{{ t('storyConflict.failed') }}</p>
       <template #footer>
@@ -19,8 +25,15 @@
           <ui-button @click="resolve('later')">{{ t('storySave.later') }}</ui-button>
           <ui-button type="primary" @click="resolve('discard')">{{ t('storySave.loadVersion') }}</ui-button>
         </ui-space>
+        <ui-space v-else-if="editing">
+          <ui-button :disabled="busy" @click="editing = false">{{ t('storyConflict.back') }}</ui-button>
+          <ui-button :disabled="busy" @click="download(merged)">{{ t('storyConflict.exportMerge') }}</ui-button>
+          <ui-button type="primary" :disabled="busy || !validMerge" @click="resolve('apply')">{{ t('storyConflict.saveMerge') }}</ui-button>
+        </ui-space>
         <ui-space v-else>
-          <ui-button @click="download">{{ t('storyConflict.copy') }}</ui-button>
+          <ui-button v-if="conflict.current && conflict.filePath.endsWith('.md')" type="primary" :disabled="busy"
+            @click="startMerge">{{ t('storyConflict.merge') }}</ui-button>
+          <ui-button @click="download(conflict.draft)">{{ t('storyConflict.copy') }}</ui-button>
           <ui-button :disabled="busy" @click="resolve('compare')">{{ t('storyConflict.compare') }}</ui-button>
           <ui-button :disabled="busy" @click="resolve('discard')">{{ t('storyConflict.discard') }}</ui-button>
           <ui-button type="warning" :disabled="busy || !conflict.current" @click="resolve('apply')">{{ t('storyConflict.apply') }}</ui-button>
@@ -34,6 +47,7 @@
 import { computed, ref, watch } from 'vue';
 import { UiButton, UiCard, UiModal, UiSpace } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
+import { compareExcerpt, editableNovel, suggestNovelMerge } from '@/services/storyComparison';
 import { useSceneStore } from '@/components/stores/sceneStore';
 
 const { t } = useI18n();
@@ -45,20 +59,26 @@ const labels = computed(() => ({
   base: t('storyConflict.base'), current: t('storyConflict.current'), draft: t('storyConflict.draft'),
 }));
 const fullText = ref(false);
-watch(conflict, () => { fullText.value = false; failed.value = false; });
+const editing = ref(false);
+const merged = ref('');
+const validMerge = computed(() => !!merged.value.trim() && editableNovel(merged.value));
+const suggestion = computed(() => {
+  const entry = conflict.value;
+  return entry?.current ? suggestNovelMerge(entry.base, entry.current.content, entry.draft) : null;
+});
+function startMerge() {
+  if (!conflict.value) return;
+  if (!merged.value) merged.value = suggestion.value ?? conflict.value.draft;
+  editing.value = true;
+}
+watch([conflict, () => conflict.value?.current?.revision], () => {
+  fullText.value = failed.value = editing.value = false;
+  merged.value = '';
+});
 const excerpt = computed(() => {
   const entry = conflict.value;
   if (!entry?.preview || !entry.current) return null;
-  const before = entry.base.split('\n');
-  const after = entry.current.content.split('\n');
-  let first = 0;
-  while (first < before.length && before[first] === after[first]) first++;
-  let tail = 0;
-  while (tail < Math.min(before.length, after.length) - first &&
-    before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
-  const slice = (lines: string[]) => lines.slice(Math.max(0, first - 2), lines.length - tail + 2).join('\n');
-  return { same: entry.base === entry.current.content, line: first + 1,
-    parts: { base: slice(before), current: slice(after), draft: '' } };
+  return compareExcerpt(entry.base, entry.current.content);
 });
 const busy = ref(false);
 const failed = ref(false);
@@ -67,7 +87,7 @@ async function resolve(action: 'compare' | 'discard' | 'apply' | 'later') {
   busy.value = true;
   failed.value = false;
   try {
-    await store.resolveConflict(action);
+    await store.resolveConflict(action, editing.value && action === 'apply' ? merged.value : undefined);
   } catch {
     failed.value = true;
   } finally {
@@ -75,11 +95,11 @@ async function resolve(action: 'compare' | 'discard' | 'apply' | 'later') {
   }
 }
 
-function download() {
+function download(text: string) {
   if (!conflict.value) return;
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([conflict.value.draft], { type: 'text/plain;charset=utf-8' }));
-  link.download = 'draft-' + conflict.value.filePath.split('/').pop();
+  link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  link.download = (editing.value ? 'merge-' : 'draft-') + conflict.value.filePath.split('/').pop();
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
@@ -88,6 +108,10 @@ function download() {
 <style scoped>
 .compare { width: min(94vw, 1160px); max-height: 94dvh; overflow: auto; }
 .reading { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:space-between; margin-bottom:1rem; color:var(--accent-color); }
+.merge { display:grid; gap:.5rem; margin-block:1rem; }
+.merge textarea { padding:.9rem; border-radius:.6rem; border:1px solid var(--accent-color); font:inherit;
+  line-height:1.8; color:inherit; background:color-mix(in srgb,var(--accent-color) 4%,transparent); }
+.columns.editing pre { max-height:21dvh; }
 .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 52dvh; font: inherit; }
 @media (min-width: 721px) { .columns.preview { grid-template-columns: repeat(2, minmax(0,1fr)); } }
