@@ -894,7 +894,9 @@ function onCharacterInput(ch) {
   saveLorebookSnapshot();
   clearTimeout(timers.get(key));
   const timer = setTimeout(() => {
-    saveCharacter(ch);
+    void saveCharacter(ch).finally(() => {
+      if (timers.get(key) === timer) timers.delete(key);
+    });
   }, AUTO_SAVE_DEBOUNCE_TIME);
   timers.set(key, timer);
 }
@@ -915,6 +917,7 @@ onMounted(() => {
   bus.on('worldview-stream-chunk', onWorldviewStreamChunk);
   bus.on('worldview-stream-end', onWorldviewStreamEnd);
   bus.on('lorebook-refresh-worldview', onLorebookRefreshWorldview);
+  bus.on('character-reviewed', refreshReviewedCharacter);
   bus.on('lorebook-refresh-characters', onLorebookRefreshCharacters);
   bus.on('presentation-manifest-updated', onPresentationManifestUpdated);
 });
@@ -944,6 +947,7 @@ onBeforeUnmount(() => {
   bus.off('worldview-stream-chunk', onWorldviewStreamChunk);
   bus.off('worldview-stream-end', onWorldviewStreamEnd);
   bus.off('lorebook-refresh-worldview', onLorebookRefreshWorldview);
+  bus.off('character-reviewed', refreshReviewedCharacter);
   bus.off('lorebook-refresh-characters', onLorebookRefreshCharacters);
   bus.off('presentation-manifest-updated', onPresentationManifestUpdated);
 });
@@ -967,6 +971,25 @@ function onLorebookRefresh() {
 function onLorebookRefreshWorldview() {
   loadWorldview();
   markCharacterGraphStale();
+}
+
+async function refreshReviewedCharacter({ project, id }: { project: string; id: string }) {
+  if (project !== projectStore.currentProject) return;
+  markCharacterGraphStale();
+  const entry = characters.value.find(row => String(row.id) === id);
+  if (!entry || timers.has(entry.id)) return;
+  const before = entry.content;
+  try {
+    const rows = await fetchCharacters(project, true);
+    const current = rows.find(row => String(row.id) === id);
+    if (current && projectStore.currentProject === project && characters.value.includes(entry) &&
+        !timers.has(entry.id) && entry.content === before && current.name === entry.name) {
+      entry.content = current.content;
+      saveLorebookSnapshot();
+    }
+  } catch {
+    if (project === projectStore.currentProject) bus.emit('toast', { type: 'warning', message: t('reviewDesk.reloadProfile') });
+  }
 }
 
 function onLorebookRefreshCharacters() {

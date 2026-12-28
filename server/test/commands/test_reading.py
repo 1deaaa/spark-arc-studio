@@ -852,6 +852,15 @@ def test_review_permissions_and_retries_across_transports(api, capsys):
             assert {"propose_change", "search_manuscripts"} <= await names()
             base = await call("inspect_change_base", path=path)
             assert base == cli("change.inspect", path=path).json()["data"]
+            from core.character_store import upsert_character
+            upsert_character("7", "demo", 7, name="林", content="旧居在海边")
+            role = await call("inspect_change_base", path="character:7")
+            assert role == cli("change.inspect", path="character:7").json()["data"]
+            preview_role = {"request_id": "profile", "dry_run": True, "input": {
+                "path": "character:7", "base": role["revision"],
+                "edits": [{"search": "海边", "replacement": "山里"}]}}
+            assert (await call("propose_change", request=preview_role))["impact"]["kind"] == "character"
+            assert cli("change.propose", **preview_role).json()["data"]["status"] == "preview"
             proposal = {"path": path, "base": base["revision"],
                         "edits": [{"search": "样例正文", "replacement": "新正文"}]}
             request = {"request_id": "cross", "input": proposal}

@@ -30,6 +30,20 @@ def author(monkeypatch, tmp_path):
         current_agent_id.reset(agent)
 
 
+def test_director_profile_review_does_not_save_without_author(author):
+    from core.character_store import upsert_character, read_profile_snapshot
+
+    upsert_character("7", "海", 7, name="林", content="来自山里")
+    query = {"path": "character:7", "search": "山里"}
+    page = json.loads(find_review_text.invoke(query))
+    result = submit_manuscript_review.invoke({"path": query["path"], "base": page["base"],
+        "edits": [{"search": "山里", "replacement": "海边", "offset": page["hits"][0]["offset"]}]})
+    assert not is_tool_result_failure(submit_manuscript_review.name, result)
+    item, = ChangeBook("7", "海").inbox()["items"]
+    assert item["status"] == "pending" and item["impact"]["kind"] == "character"
+    assert read_profile_snapshot("7", "海", "7")[1].content == "来自山里"
+
+
 def test_director_proposal_and_receipt(author):
     tools = {tool.name for tool in get_tools_for_agent("agent_director")}
     assert {"find_review_text", "submit_manuscript_review"} <= tools

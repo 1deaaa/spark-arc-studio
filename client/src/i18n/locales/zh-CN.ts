@@ -2045,6 +2045,11 @@ const zhCN = {
     cancel: '取消',
   },
   reviewDesk: {
+    characterScope: "授权也包括普通角色设定。",
+    characterLabel: "角色 · {name}（编号 {id}）",
+    characterLines: "设定改动 {count} 行 · 不改姓名和关系",
+    characterStore: "角色库",
+    reloadProfile: "设定已采纳，请重新打开人物页核对。",
     inspectReceipt: '核对这份稿件',
     resumeRecording: '回到上次试玩 · 第 {step} 步',
     visitLine: '原路线经过改句的位置',

@@ -14,12 +14,11 @@ from story.conception import strip_conception_blocks
 def find_change_targets(user: str, project: str, path: str, search: str, start: int, *,
                         with_context: bool = False) -> dict:
     """给正文提案提供原文件码点位置，避免混用检索视图中已去掉构思和演出后的坐标。"""
-    from core.text_revision import read_text_snapshot
-    from story.file_naming import resolve_manuscript
+    from story.review_source import read_review_source
 
     if not search.strip() or "\n" in search or "\r" in search:
         raise ValueError("请输入一行原文")
-    snapshot = read_text_snapshot(resolve_manuscript(user, project, path))
+    snapshot = read_review_source(user, project, path).snapshot
     source = snapshot.content
     visible = strip_conception_blocks(source, preserve_lines=True, strict=True)
     hits = []

@@ -220,7 +220,7 @@ def workspace_capabilities(project_name: str) -> str:
 
 @mcp.tool(name=INSPECT.mcp_name)
 def inspect_change_base(project_name: str, path: str) -> str:
-    """作者临时授权后读取改稿基线和版本，可能含构思。仅在用户要求改稿时调用。"""
+    """作者临时授权后按稿件路径或 character:数字编号 读取改稿基线和版本，可能含构思。仅在用户要求改稿时调用。"""
     return _work_query(INSPECT, project_name, path=path)
 
 

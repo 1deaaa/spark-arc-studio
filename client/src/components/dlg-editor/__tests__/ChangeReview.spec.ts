@@ -25,6 +25,22 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({
   t: (key: string, params?: object) => key + JSON.stringify(params || {}),
 }) }));
 
+it('同名角色的提案显示姓名和编号，明确只改设定', async () => {
+  const item = {
+    request_id: 'profile', digest: 'one', status: 'pending', source: 'native',
+    proposal: { path: 'character:7', base: 'v1', edits: [{ search: '山里', replacement: '海边' }] },
+    impact: { kind: 'character', character_name: '青', lines: 1 }, locations: [{ line: 1, column: 1 }],
+  };
+  api.getInbox.mockResolvedValueOnce({ items: [item], total: 1 });
+  const view = mount(ChangeReview, { props: { project: '试读' } });
+  await view.findAll('button').find(b => b.text().includes('reviewDesk.title'))!.trigger('click');
+  await flushPromises();
+  const row = view.get('article').text();
+  expect(row).toContain('reviewDesk.characterLabel{"name":"青","id":"7"}');
+  expect(row).toContain('reviewDesk.characterLines');
+  view.unmount();
+});
+
 it('同句只核对同稿同位置，选中后只预勾这处，不提交，过期时转去核对',async()=>{
   const item={
     request_id:'writer',digest:'one',status:'pending',source:'native',

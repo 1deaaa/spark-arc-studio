@@ -35,6 +35,54 @@ def test_preserve_arc_controls(draft, search, replacement):
     assert book.inbox()["total"] == 0
 
 
+def test_profile_review_preserves_same_name_and_extra_fields(draft):
+    import json
+    from core.character_store import get_character_store_path, write_character_records
+
+    book, _, _ = draft
+    write_character_records("1", "故事", {"1": {"name": "青", "content": "十七岁\n旧姓林"},
+                                           "2": {"name": "青", "content": "另一位\n十七岁"}})
+    path = Path(get_character_store_path("1", "故事"))
+    original = json.loads(path.read_text(encoding="utf8"))
+    original["1"]["extra"] = {"portrait": 7}
+    path.write_text(json.dumps(original), encoding="utf8")
+    one = book.external("inspect", path="character:1")
+    assert one["content"] == "十七岁\n旧姓林"
+    assert one["revision"] != book.external("inspect", path="character:2")["revision"]
+    for invalid in ("-1", "01", "../2", "3"):
+        with pytest.raises((LookupError, ValueError)):
+            book.external("inspect", path="character:" + invalid)
+    payload = dict(path="character:1", base=one["revision"],
+                   edits=[dict(search="十七", replacement="十八"), dict(search="林", replacement="许")])
+    with pytest.raises(changes.ChangeConflict):
+        book.external("propose", input=dict(payload, path="character:2"), request_id="wrong", dry_run=False)
+    item = book.external("propose", input=payload, request_id="profile1", dry_run=False)
+    assert item["impact"]["character_name"] == "青"
+    assert book.compare("profile1", item["digest"], [0])["candidate"] == "十八岁\n旧姓林"
+    decision = Decision(request_id="profile1", digest=item["digest"], action="apply", selected=[0])
+    book.decide(decision)
+    expected = {**original, "1": dict(original["1"], content="十八岁\n旧姓林")}
+    assert json.loads(path.read_text(encoding="utf8")) == expected
+    reverse = book.decide(decision.model_copy(update={"action": "reverse"}))
+    book.decide(Decision(request_id=reverse["request_id"], digest=reverse["digest"], action="apply", selected=[0]))
+    assert json.loads(path.read_text(encoding="utf8")) == original
+
+
+def test_profile_review_stops_on_library_change(draft):
+    from core.character_store import upsert_character
+
+    book, _, _ = draft
+    upsert_character("1", "故事", 1, name="青", content="旧信")
+    base = book.external("inspect", path="character:1")["revision"]
+    payload = dict(path="character:1", base=base, edits=[dict(search="旧信", replacement="新信")])
+    item = book.external("propose", input=payload, request_id="letter", dry_run=False)
+    upsert_character("1", "故事", 2, name="乙", content="作者刚写的")
+    assert book.compare("letter", item["digest"])["stale"]
+    with pytest.raises(changes.ChangeConflict):
+        book.decide(Decision(request_id="letter", digest=item["digest"], action="apply", selected=[0]))
+    assert book.external("inspect", path="character:1")["content"] == "旧信"
+
+
 def test_speaker_edits_check_branch_and_actor_then_allow_partial_review(draft):
     book, _, path = draft
     original = """# 开头

@@ -2045,6 +2045,11 @@ const jaJP = {
     cancel: 'キャンセル',
   },
   reviewDesk: {
+    characterScope: "通常のキャラクター設定も対象です。",
+    characterLabel: "人物 · {name}（ID {id}）",
+    characterLines: "設定 {count} 行を変更 · 名前と関係は維持",
+    characterStore: "人物一覧",
+    reloadProfile: "設定を反映しました。人物画面を開き直して確認してください。",
     inspectReceipt: '原稿を確認',
     resumeRecording: '前回のテストの {step} 歩目へ',
     visitLine: 'この行の通過履歴',

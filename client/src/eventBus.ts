@@ -33,6 +33,7 @@ export type ChatDraftRequest = {
 };
 
 type AppEventMap = {
+  'character-reviewed': { project: string; id: string };
   'prepare-chat-draft': ChatDraftRequest;
 	'cancel-loading': CancelLoadingPayload;
 	'global-loading': GlobalLoadingPayload;

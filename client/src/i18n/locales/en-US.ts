@@ -2045,6 +2045,11 @@ const enUS = {
     cancel: 'Cancel',
   },
   reviewDesk: {
+    characterScope: "Access includes regular character profiles.",
+    characterLabel: "Character · {name} (ID {id})",
+    characterLines: "{count} profile lines · name and relationships unchanged",
+    characterStore: "Character library",
+    reloadProfile: "Profile accepted. Reopen Characters to verify it.",
     inspectReceipt: 'Review this draft',
     resumeRecording: 'Resume playtest at step {step}',
     visitLine: 'Visits to this line',

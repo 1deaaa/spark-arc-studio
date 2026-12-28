@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import threading
@@ -156,6 +157,65 @@ def existing_character_records(user_id: str, project_name: str) -> dict[str, dic
         if not path.exists() and not (path.parent / LEGACY_CHARACTER_BIND_FILENAME).exists():
             return {}
         return read_character_records_from_path(str(path))
+
+
+def _profile_revision(store_revision: str, cid: str) -> str:
+    return hashlib.sha256(f"{store_revision}:{cid}".encode()).hexdigest()
+
+
+def _review_profile(user_id: str, project: str, cid: str):
+    """只开放已落盘的普通角色，拒绝非规范或重复的编号及外链。"""
+    from core.text_revision import TextSnapshot, read_text_snapshot
+
+    path = Path(get_character_store_path(user_id, project))
+    if not cid.isascii() or not cid.isdecimal() or str(int(cid)) != cid or int(cid) in SYSTEM_CHARACTER_IDS:
+        raise ValueError("无效的角色编号")
+    if path.resolve() != path.absolute() or not path.is_file() or path.stat().st_nlink != 1:
+        raise LookupError("角色库不可用")
+
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("角色库包含重复键")
+        return result
+
+    source = read_text_snapshot(str(path))
+    records = json.loads(source.content, object_pairs_hook=unique)
+    normalized = _normalize_records(records)
+    if set(records) != set(normalized) or cid not in records:
+        raise LookupError("角色编号不存在或无法唯一确认")
+    content = records[cid].get("content")
+    if not isinstance(content, str) or len(content.encode()) > 2097152:
+        raise ValueError("角色设定不可用")
+    # 编号与整库版本共同绑定，不能把同一份 JSON 的版本挪给另一个角色。
+    revision = _profile_revision(source.revision, cid)
+    if not isinstance(records[cid].get("name"), str):
+        raise ValueError("角色姓名无效")
+    return str(path), source, records, TextSnapshot(content, revision)
+
+
+def read_profile_snapshot(user_id: str, project: str, cid: str):
+    with _STORE_LOCK:
+        path, _, records, snapshot = _review_profile(user_id, project, cid)
+        return path, snapshot, records[cid]["name"]
+
+
+def commit_profile_text(user_id: str, project: str, cid: str, content: str, expected: str):
+    """只替换角色正文，保留其他记录及未识别字段。版本冲突时不重写角色库。"""
+    from core.text_revision import RevisionConflict, TextSnapshot, commit_text
+
+    with _STORE_LOCK:
+        path, source, records, current = _review_profile(user_id, project, cid)
+        if current.revision != expected:
+            raise RevisionConflict(current)
+        records[cid]["content"] = content
+        encoded = json.dumps(records, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+        try:
+            saved = commit_text(path, encoded, expected=source.revision)
+        except RevisionConflict:
+            # 冲突响应不能带出其他角色的记录。
+            raise RevisionConflict(None) from None
+        return TextSnapshot(content, _profile_revision(saved.revision, cid))
 
 
 def _write_records_to_path(store_path: str, records: dict[str, dict[str, str]]) -> None:

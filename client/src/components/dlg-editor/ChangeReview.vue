@@ -27,7 +27,7 @@
         <summary>{{ t('reviewActivity.access') }}
           <strong v-if="channels"> · {{ t('reviewActivity.active',{channels}) }}</strong>
         </summary>
-        <p>{{ t('reviewDesk.scope') }}</p>
+        <p>{{ t('reviewDesk.scope') }} {{ t('reviewDesk.characterScope') }}</p>
         <ui-space>
           <ui-button :disabled="busy || !inbox || newer || unavailable" :type="inbox?.enabled ? 'warning' : 'default'"
             @click="run(project => setAccess(project, !inbox?.enabled, 'cli'))">
@@ -116,7 +116,8 @@
             {{ t('reviewDesk.prerequisite') }} · {{ item.proposal.requires.join(' · ') }}
           </p>
           <div v-if="item.impact">
-            <strong>{{ t(item.impact.kind === 'arc' ? 'reviewDesk.dialogueLines' : 'reviewDesk.proseLines',
+            <strong v-if="item.impact.kind === 'character'">{{ t('reviewDesk.characterLines', { count: item.impact.lines }) }}</strong>
+            <strong v-else>{{ t(item.impact.kind === 'arc' ? 'reviewDesk.dialogueLines' : 'reviewDesk.proseLines',
               { count: item.impact.lines }) }}</strong>
             <template v-if="item.impact.kind === 'arc'">
               <div v-for="entry in item.impact.dialogues" :key="entry.line">
@@ -135,7 +136,7 @@
           <template v-if="comparison?.id === item.request_id">
             <ChangeReplay v-if="comparison.replay && item.impact" :project="project" :base="item.proposal.base" :revision="item.revision"
               :comparison="comparison.data" :impact="comparison.data.impact ?? item.impact" />
-            <template v-else-if="comparison.data.stale && comparison.data.revision && comparison.data.status === 'pending'">
+            <template v-else-if="item.impact?.kind !== 'character' && comparison.data.stale && comparison.data.revision && comparison.data.status === 'pending'">
               <ChangeRelocation :key="comparison.data.revision + ':' + (comparison.data.selected?.[0] ?? 0)"
                 :initial-index="comparison.data.selected?.[0]" :item="item" :project="project"
                 :revision="comparison.data.revision" :busy="busy" @send="targets => moveToCurrent(item, targets)" />
@@ -196,6 +197,7 @@ import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { UiButton, UiCard, UiModal, UiPagination, UiSpace } from '@/components/controls';
 import { fetchSemanticSearchSingleStatus, semanticIndexStatus } from '@/services/semanticSearchService';
+import bus from '@/eventBus';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import { batchLimit, dependencyStatus, restoreSelection, reviewBlockers, reviewItems } from '@/services/reviewSelection';
 import WordingReview from './WordingReview.vue';
@@ -268,7 +270,8 @@ watch(visible,shown=>{
 const groups = computed(() => [...new Set(pending.value.flatMap(item => item.proposal.group ? [item.proposal.group] : []))]);
 const chosen = computed(() => reviewItems(inbox.value).filter(item => selection.value[item.request_id]?.length));
 const duplicatePaths = computed(() => {
-  const paths = chosen.value.map(item => item.proposal.path);
+  const paths = chosen.value.map(item => item.impact?.kind === 'character'
+    ? t('reviewDesk.characterStore') : item.proposal.path);
   return [...new Set(paths.filter((path, i) => paths.indexOf(path) !== i))];
 });
 const missing = computed(() => inbox.value ? reviewBlockers(inbox.value, chosen.value, selection.value) : []);
@@ -323,6 +326,9 @@ const channels = computed(() => {
   return [state?.enabled && 'CLI', state?.mcp_enabled && 'MCP'].filter(Boolean).join(' · ');
 });
 function displayName(item:ChangeItem) {
+  if (item.impact?.kind === 'character') {
+    return t('reviewDesk.characterLabel', { name: item.impact.character_name, id: item.proposal.path.split(':')[1] });
+  }
   return inbox.value?.details?.[item.request_id]?.display_path ?? item.proposal.path;
 }
 function updated(item:ChangeItem) {
@@ -583,7 +589,7 @@ function applyChosen() {
     for (const row of result.items) {
       if (id !== generation) return;
       const item = items.find(i => i.request_id === row.request_id);
-      if (item && row.status === 'committed') await store.refreshReviewedStory(item.proposal.base);
+      if (item && row.status === 'committed') await refreshTarget(item, store);
     }
   }, 1);
 }
@@ -591,6 +597,14 @@ function applyChosen() {
 function selectGroup(item: ChangeItem, event: Event) {
   selection.value[item.request_id] = (event.target as HTMLInputElement).checked
     ? item.proposal.edits.map((_, index) => index) : [];
+}
+
+async function refreshTarget(item: ChangeItem, store: ReturnType<typeof useSceneStore>) {
+  if (item.impact?.kind === 'character') {
+    bus.emit('character-reviewed', { project: props.project, id: item.proposal.path.split(':')[1] });
+  } else {
+    await store.refreshReviewedStory(item.proposal.base);
+  }
 }
 
 function review(item: ChangeItem, action: ReviewAction) {
@@ -601,7 +615,7 @@ function review(item: ChangeItem, action: ReviewAction) {
     const result = await decide(project, item, action, selected);
     if (id === generation && result.status === 'committed') {
       void checkIndex();
-      await store.refreshReviewedStory(item.proposal.base);
+      await refreshTarget(item, store);
     }
   }, 1, item);
 }

@@ -10,7 +10,8 @@ export type ChangeItem = {
   has_backup?: boolean;
   relocated_from?: string;
   impact?: {
-    kind: 'arc' | 'novel';
+    kind: 'arc' | 'novel' | 'character';
+    character_name?: string;
     lines: number;
     dialogues: { line: number; scene: string; choices: string[] }[];
     options: number;

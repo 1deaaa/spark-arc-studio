@@ -8,10 +8,12 @@ from dataclasses import dataclass
 from graphlib import TopologicalSorter
 from pathlib import Path, PurePosixPath
 
+from core.character_store import commit_profile_text
+from story.review_source import profile_id, read_review_source
 from core.json_state import json_state_lock, save_json_file_atomic
 from core.manuscript_lock import manuscript_lock
 from core.text_patch import PatchPlan, plan_patch
-from core.text_revision import RevisionConflict, commit_text, read_text_snapshot, read_text_source
+from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from core.project_private import private_folder
 from story.change_impact import check_impact, find_change_targets, replay_edit, speaker_edits
 from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, Proposal, Relocation, ReplayEdit, SpeakerEdits
@@ -36,12 +38,18 @@ def _selected_edits(proposal: Proposal, selected: list[int]) -> list[Edit]:
     return [proposal.edits[i] for i in sorted(selected)]
 
 
-def _candidate(path: str, original: str, edits: list[Edit], *, replay: ReplayEdit | None = None) -> tuple[PatchPlan, ChangeImpact]:
+def _candidate(path: str, original: str, edits: list[Edit], *, replay: ReplayEdit | None = None,
+               character_name: str | None = None) -> tuple[PatchPlan, ChangeImpact]:
     for edit in edits:
         if edit.search == edit.replacement or any(c in edit.search + edit.replacement for c in "\r\n\0\v\f\x1c\x1d\x1e\x85\u2028\u2029"):
             raise ValueError("仅允许单行正文修改")
     plan = plan_patch(original, [(e.search, e.replacement) for e in edits], offsets=[e.offset for e in edits])
-    return plan, check_impact(path, original, plan.content, replay=replay)
+    impact = check_impact(path, original, plan.content, replay=replay)
+    if character_name is not None:
+        if not plan.content.strip() or len(plan.content.encode()) > 2097152:
+            raise ValueError("角色设定不能为空或超限")
+        impact = ChangeImpact(kind="character", lines=impact.lines, character_name=character_name)
+    return plan, impact
 
 
 def _novel_edits(source: str, edits: list[Edit], *, source_offsets: bool) -> list[Edit]:
@@ -103,7 +111,8 @@ class ChangeBook:
         if item["status"] in {"applying", "verify"}:
             proposal = Proposal.model_validate(item["proposal"])
             try:
-                snapshot = read_text_snapshot(resolve_manuscript(self.user, self.project, proposal.path))
+                target = read_review_source(self.user, self.project, proposal.path)
+                snapshot = target.snapshot
             except (LookupError, ValueError, FileNotFoundError):
                 # 稿件移走或暂时超限时保留待核对记录，其他稿件仍可审阅。
                 return {**item, "status": "verify"}
@@ -113,7 +122,8 @@ class ChangeBook:
                 if "proposal_impact" in item:
                     item["impact"] = item.pop("proposal_impact")
                 item.pop("selected", None)
-            elif _digest(snapshot.content) == item["candidate_digest"]:
+            elif (_digest(snapshot.content) == item["candidate_digest"]
+                  and target.character_name == (item.get("impact") or {}).get("character_name")):
                 item.update(status="committed", revision=snapshot.revision)
             else:
                 item["status"] = "conflict"
@@ -154,7 +164,7 @@ class ChangeBook:
             if not self._enabled(channel):
                 raise PermissionError("项目未授权")
             if operation == "inspect":
-                snapshot = read_text_snapshot(resolve_manuscript(self.user, self.project, args["path"]))
+                snapshot = read_review_source(self.user, self.project, args["path"]).snapshot
                 return vars(snapshot)
             if operation == "status":
                 return self._load(args["request_id"])
@@ -255,15 +265,16 @@ class ChangeBook:
         for dependency in prerequisites:
             if self._load(dependency)["status"] not in {"pending", "committed"}:
                 raise ChangeConflict("先行提案已不可用")
-        path = resolve_manuscript(self.user, self.project, proposal.path)
-        current = read_text_snapshot(path)
+        target = read_review_source(self.user, self.project, proposal.path)
+        current = target.snapshot
         if current.revision != proposal.base:
             raise ChangeConflict("基线已变更")
-        plan, impact = _candidate(path, current.content, proposal.edits, replay=replay)
+        plan, impact = _candidate(target.storage, current.content, proposal.edits, replay=replay,
+                                  character_name=target.character_name)
         locations = [{"line": current.content.count("\n", 0, pos) + 1,
                       "column": pos - current.content.rfind("\n", 0, pos)} for pos in plan.starts]
         item = {"request_id": key, "digest": fingerprint, "proposal": proposal.model_dump(exclude_none=True),
-                "source": source, "impact": impact.model_dump(), "locations": locations, "status": "preview" if preview else "pending"}
+                "source": source, "impact": impact.model_dump(exclude_none=True), "locations": locations, "status": "preview" if preview else "pending"}
         if relocated_from:
             item["relocated_from"] = relocated_from
         if not preview:
@@ -306,7 +317,8 @@ class ChangeBook:
                 file = PurePosixPath(item["proposal"]["path"].replace("\\", "/"))
                 directory = "" if file.parent == PurePosixPath(".") else str(file.parent)
                 details[item["request_id"]] = {"updated": stat.st_mtime,
-                                               "display_path": build_display_story_path(directory, file.name)}
+                                               "display_path": (item.get("impact") or {}).get("character_name")
+                                               or build_display_story_path(directory, file.name)}
             result = {"enabled": state["enabled"], "mcp_enabled": state["mcp_enabled"],
                       "items": items, "total": len(paths)}
             if include_activity:
@@ -351,8 +363,8 @@ class ChangeBook:
                 parent = self._load(key)
                 if parent["status"] != "committed":
                     return parent["status"]
-                path = resolve_manuscript(self.user, self.project, parent["proposal"]["path"])
-                if read_text_snapshot(path).revision != parent["revision"]:
+                target = read_review_source(self.user, self.project, parent["proposal"]["path"])
+                if target.snapshot.revision != parent["revision"]:
                     return "stale"
             if len(parent["selected"]) != len(parent["proposal"]["edits"]):
                 return "partial"
@@ -379,21 +391,21 @@ class ChangeBook:
         if item["status"] != "pending":
             raise ChangeConflict("提案已处理或需要核对")
         edits = _selected_edits(proposal, selected)
-        path = resolve_manuscript(self.user, self.project, proposal.path)
-        current, raw = read_text_source(path)
+        target = read_review_source(self.user, self.project, proposal.path)
+        current, raw = target.snapshot, target.raw
         if current.revision != proposal.base:
             raise ChangeConflict("基线已变更")
-        plan, impact = _candidate(path, current.content, edits)
+        plan, impact = _candidate(target.storage, current.content, edits, character_name=target.character_name)
         if "impact" in item and len(selected) != len(proposal.edits):
             item["proposal_impact"] = item["impact"]
-        item.update(status="applying", impact=impact.model_dump(), selected=selected, candidate_digest=_digest(plan.content),
+        item.update(status="applying", impact=impact.model_dump(exclude_none=True), selected=selected, candidate_digest=_digest(plan.content),
                     result_starts=plan.result_starts)
-        if "\r" in raw:
+        if raw != current.content and "\r" in raw:
             # 提案只允许行内替换。回执和逆向坐标保留规范化视图，写盘沿用逐行的原换行符。
             endings = iter(re.findall(r"\r\n?|\n", raw))
             output = re.sub("\n", lambda _: next(endings), plan.content)
             plan = PatchPlan(output, plan.starts, plan.result_starts)
-        return _Prepared(path, current.content, plan, item)
+        return _Prepared(target.storage, current.content, plan, item)
 
     def _commit(self, change: _Prepared):
         item = change.item
@@ -402,7 +414,11 @@ class ChangeBook:
         record = str(self._record(item["request_id"]))
         save_json_file_atomic(record, item)
         try:
-            saved = commit_text(change.path, change.plan.content, expected=proposal.base)
+            cid = profile_id(proposal.path)
+            if cid is not None:
+                saved = commit_profile_text(self.user, self.project, cid, change.plan.content, proposal.base)
+            else:
+                saved = commit_text(change.path, change.plan.content, expected=proposal.base)
         except RevisionConflict as exc:
             item["status"] = "conflict"
             save_json_file_atomic(record, item)
@@ -467,6 +483,8 @@ class ChangeBook:
 
     def _relocatable(self, key: str, digest: str, revision: str) -> Proposal:
         item, proposal = self._verified(key, digest)
+        if profile_id(proposal.path) is not None:
+            raise ChangeConflict("请按最新角色档案重新提议")
         if item["status"] != "pending" or revision == proposal.base:
             raise ChangeConflict("仅可对照已过期的待审提案")
         return proposal
@@ -502,8 +520,10 @@ class ChangeBook:
         """作者按需读取三份文本。旧记录只有当前版本仍等于基线时才能补出原文。"""
         with self._locked_project():
             item, proposal = self._verified(key, digest)
-            target = resolve_manuscript(self.user, self.project, proposal.path)
-            current = read_text_snapshot(target)
+            target = read_review_source(self.user, self.project, proposal.path)
+            current = target.snapshot
+            if target.character_name != (item.get("impact") or {}).get("character_name"):
+                raise ChangeConflict("角色已变化，请重新核对")
             stale = current.revision != proposal.base
             try:
                 original = self._read_baseline(item)
@@ -519,15 +539,16 @@ class ChangeBook:
                 if item["status"] != "pending":
                     raise ChangeConflict("提案状态已变化，请重新核对")
                 edits = _selected_edits(proposal, selected)
-            plan, impact = _candidate(target, original, edits)
+            plan, impact = _candidate(target.storage, original, edits, character_name=target.character_name)
             directory = PurePosixPath(proposal.path.replace("\\", "/")).parent
-            display_path = build_display_story_path("" if directory == PurePosixPath(".") else str(directory), Path(target).name)
+            display_path = target.character_name or build_display_story_path(
+                "" if directory == PurePosixPath(".") else str(directory), Path(target.storage).name)
             result = {"display_path": display_path, "original": original, "current": current.content, "candidate": plan.content,
                       "stale": stale, "status": item["status"]}
             if include_revision:
                 result["revision"] = current.revision
             if selected is not None:
-                result.update(impact=impact.model_dump(), selected=sorted(selected))
+                result.update(impact=impact.model_dump(exclude_none=True), selected=sorted(selected))
             return result
 
     def apply_batch(self, batch: BatchDecision):

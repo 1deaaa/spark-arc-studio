@@ -2045,6 +2045,11 @@ const koKR = {
     cancel: '취소',
   },
   reviewDesk: {
+    characterScope: "일반 등장인물 설정도 포함됩니다.",
+    characterLabel: "등장인물 · {name} (ID {id})",
+    characterLines: "설정 {count}줄 변경 · 이름 및 관계 유지",
+    characterStore: "인물 목록",
+    reloadProfile: "설정이 반영되었습니다. 인물 화면을 다시 열어 확인하세요.",
     inspectReceipt: '원고 확인',
     resumeRecording: '지난 플레이 {step}단계로 이동',
     visitLine: '이 대사를 거친 위치',
