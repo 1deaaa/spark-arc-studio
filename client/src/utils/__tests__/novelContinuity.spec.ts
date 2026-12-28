@@ -23,6 +23,21 @@ it('同名角色按目录与行内位置查找上一章最近记录，排除未�
   expect(summary.clues).toEqual([clue]);
 });
 
+it('读者在本章只看光标前完整的同版标注，连上下文也不能越过揭晓处', () => {
+  const clue = appearance('中', 2, '灯');
+  clue.text = '作者知道答案';
+  Object.assign(clue.hit, {unit_id:'u', after:'亮。凶手是她'});
+  const notes = [appearance('前',0),clue,
+    {...clue,hit:{...clue.hit,revision:'old'}},
+    {...clue,hit:{...clue.hit,matched:'灯亮。凶手'}},
+    {...clue,hit:{...clue.hit,offset:5,matched:'凶手'}}];
+  const cut = {unit:'u',revision:'v',at:4,body:'🌧\n灯亮。凶手是她'};
+  const {evidence} = novelContinuity(notes,['前','中'],'中',new Map([['u','中']]),cut);
+  expect(evidence).toEqual([notes[0].hit,{...clue.hit,before:'🌧\n',after:'亮'}]);
+  expect(JSON.stringify(evidence)).not.toMatch(/凶手|作者/);
+  expect(clue.hit.after).toBe('亮。凶手是她');
+});
+
 it('目录不存在或展示名歧义时不猜测顺序', () => {
   const notes = [appearance('重名', 1), appearance('已删除', 0), appearance('中', 1)];
   const paths = ['重名', '重名', '中'];

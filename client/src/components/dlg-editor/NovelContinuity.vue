@@ -8,7 +8,7 @@
   <ui-spin v-else-if="loading" />
   <p v-else-if="!summary.available" role="alert">{{ t('novelSearch.stale') }}</p>
   <section v-else-if="mode === 'reader'">
-    <small>{{ t('storyTime.scope') }}</small>
+    <small>{{ t(cut ? 'storyTime.cursorScope' : 'storyTime.scope') }}</small>
     <p v-if="!summary.evidence.length">{{ t('bookRhythm.empty') }}</p>
     <h3>{{ t('storyTime.evidence') }} · {{ summary.evidence.length }}</h3>
     <article v-for="(hit, i) in summary.evidence" :key="i">
@@ -82,10 +82,10 @@ import { PenLine } from '@lucide/vue';
 import NovelIdentity from './NovelIdentity.vue';
 import type { newStudy } from '@/services/revealStudy';
 import NovelRhythm from './NovelRhythm.vue';
-import { novelContinuity, orderedNotes, storyOrder } from '@/utils/novelContinuity';
+import { novelContinuity, orderedNotes, storyOrder, type ReaderCut } from '@/utils/novelContinuity';
 import { useFileStore } from '../stores/fileStore';
 
-const props = defineProps<{ project: string; chapter: string | null; disabled: boolean; studying?:boolean }>();
+const props = defineProps<{ project: string; chapter: string | null; disabled: boolean; studying?:boolean; cut?: ReaderCut }>();
 const emit = defineEmits<{ study:[session:ReturnType<typeof newStudy>]; open: [hit: NovelHit]; annotate:[note?:NovelNote] }>();
 const { t } = useI18n();
 const { flatOptions } = useStoryFileOptions(() => '');
@@ -98,7 +98,8 @@ const mode = ref<typeof views[number]>('here');
 const paths = computed(() => flatOptions.value.map(option => option.value));
 const book = computed(() => orderedNotes(notes.value, paths.value, files.pathsByUnit));
 const inOrder = computed(()=>book.value.ordered.map(row=>row.note));
-const summary = computed(() => novelContinuity(notes.value, paths.value, props.chapter, files.pathsByUnit));
+const summary = computed(() => novelContinuity(notes.value, paths.value, props.chapter, files.pathsByUnit,
+  mode.value === 'reader' ? props.cut : undefined));
 function age(note:NovelNote) {
   const gap = summary.value.here - summary.value.rank.get(note.hit.display_path)!;
   return gap ? t('bookRhythm.since',{n:gap}) : t('notes.chapter');

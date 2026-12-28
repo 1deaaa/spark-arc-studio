@@ -14,6 +14,7 @@
     <ui-drawer-content :title="t('notes.overview')" closable>
       <p v-if="error" role="alert">{{ t(error) }}</p>
       <NovelContinuity v-if="project && overview" :key="project" :project="project"
+        :cut="readerCut"
         :chapter="scene.currentFilePath" :disabled="opening" :studying="!!study || !!terms" @open="openHit" @annotate="startNotes" @study="startIdentityStudy" />
     </ui-drawer-content>
   </ui-drawer>
@@ -159,7 +160,14 @@ type Bookmark = {
   path: string; unit?: string; top: number; selection: NovelSelection | null; body: string;
 };
 let pendingBookmark: Bookmark | undefined;
-const boundary = shallowRef<{ path: string; token: string; cursor: boolean }>();
+const boundary = shallowRef<{ path: string; token: string; cursor: boolean; unit: string; revision: string; at: number }>();
+const readerCut = computed(() => {
+  const limit = boundary.value;
+  if (!overview.value || !limit?.cursor || limit.path !== scene.currentFilePath ||
+      typeof scene.scriptData !== 'string' || scene.scriptData !== pendingBookmark?.body ||
+      scene.savedStoryRevision() !== limit.revision || files.pathsByUnit.get(limit.unit) !== limit.path) return;
+  return { unit: limit.unit, revision: limit.revision, at: limit.at, body: scene.scriptData };
+});
 const limited = ref(false);
 const offline = ref(false);
 const selectedEvidence = ref<number[]>([]);
@@ -216,10 +224,6 @@ async function startNotes(note?: NovelNote) {
 
 function showLookup(isOverview: boolean) {
   if (!pendingBookmark || pendingBookmark.path !== scene.currentFilePath) capture();
-  if (isOverview) {
-    overview.value = true;
-    return;
-  }
   boundary.value = undefined;
   limited.value = false;
   const mark = pendingBookmark;
@@ -227,10 +231,12 @@ function showLookup(isOverview: boolean) {
     const revision = scene.savedStoryRevision();
     const at = mark.selection ? novelBodyOffset(mark.body, mark.selection.start) : 0;
     if (revision && at >= 0) {
-      boundary.value = { path: mark.path, token: [mark.unit, revision, at].join(':'), cursor: !!mark.selection };
+      boundary.value = { path: mark.path, token: [mark.unit, revision, at].join(':'), cursor: !!mark.selection,
+        unit: mark.unit, revision, at };
     }
   }
-  visible.value = true;
+  if (isOverview) overview.value = true;
+  else visible.value = true;
 }
 
 function restorePosition(bookmark: Bookmark | NonNullable<typeof origin.value>) {

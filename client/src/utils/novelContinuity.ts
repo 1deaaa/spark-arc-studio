@@ -2,6 +2,20 @@ import type { NovelHit, NovelNote, StoryMoment } from '@/services/novelSearch';
 
 type TimedNote = NovelNote & { moment: StoryMoment };
 type Appearance = { current: NovelNote; previous?: NovelNote };
+export type ReaderCut = { unit: string; revision: string; body: string; at: number };
+
+// 本章摘录必须从已读部分重新取，标注时留存的上下文可能含有下一句的答案。
+function chapterEvidence(hits: NovelHit[], cut: ReaderCut) {
+  const read = Array.from(cut.body).slice(0, cut.at);
+  return hits.flatMap(hit => {
+    if (hit.unit_id !== cut.unit || hit.revision !== cut.revision || !hit.matched ||
+        !Number.isSafeInteger(hit.offset) || hit.offset < 0) return [];
+    const end = hit.offset + Array.from(hit.matched).length;
+    if (end > read.length || read.slice(hit.offset, end).join('') !== hit.matched) return [];
+    return [{ ...hit, before: read.slice(Math.max(0, hit.offset - 24), hit.offset).join(''),
+      after: read.slice(end, end + 24).join('') }];
+  });
+}
 
 export function currentChapter(hit: NovelHit, pathsByUnit: ReadonlyMap<string, string | null>) {
   return hit.unit_id ? pathsByUnit.get(hit.unit_id) ?? null : hit.display_path;
@@ -31,7 +45,7 @@ export function orderedNotes(notes: NovelNote[], paths: string[],
 }
 
 export function novelContinuity(notes: NovelNote[], paths: string[], chapter: string | null,
-  pathsByUnit: ReadonlyMap<string, string | null> = new Map()) {
+  pathsByUnit: ReadonlyMap<string, string | null> = new Map(), cut?: ReaderCut) {
   const { ordered, skipped, here, rank } = orderedNotes(notes, paths, pathsByUnit, chapter);
   const cast = new Map<string, Appearance>();
   const previous = new Map<string, NovelNote>();
@@ -45,6 +59,10 @@ export function novelContinuity(notes: NovelNote[], paths: string[], chapter: st
   }
   // 读者只看已读章节的原文证据，不携带作者注释、处理状态或身份揭露。
   const evidence = ordered.filter(({ index }) => index < here).map(({ note }) => note.hit);
+  if (cut && Number.isSafeInteger(cut.at) && cut.at > 0) {
+    const current = ordered.filter(({ index }) => index === here).map(({ note }) => note.hit);
+    evidence.push(...chapterEvidence(current, cut));
+  }
   const timeline = ordered.map(({ note }) => note).filter((note): note is TimedNote => !!note.moment);
   return { available: here >= 0, here, rank, evidence, timeline, cast: [...cast.values()], clues, skipped };
 }

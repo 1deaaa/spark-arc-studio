@@ -32,6 +32,7 @@ const enUS = {
     failed: 'Check the original files, encoding and archive size.',
   },
   storyTime: {
+    cursorScope: "Excerpts from earlier chapters and verified marks before the cursor or selection in this chapter. Author notes are hidden.",
     include: 'Add to story timeline',
     subject: 'Subject ID, e.g. Mina at the port',
     strand: 'Storyline, e.g. Lighthouse years',
