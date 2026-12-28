@@ -1895,6 +1895,12 @@ const jaJP = {
     scene: '抜粋',
   },
   novelSearch: {
+    startProject: "作品に名前を付け、小説か脚本を選びます。",
+    checkDirectory: "作品の一覧を確認すると、原稿を開いたり作成したりできます。",
+    continueDraft: "続きを書くか、新しいページを始めましょう。",
+    firstChapter: "最初の章を作り、一番書きたい場面から始めましょう。",
+    firstScene: "最初のシーンを作り、誰が何を話すか書いてみましょう。",
+    openFirst: "最初の原稿を開く",
     return: '執筆位置に戻る',
     changed: '本文が変更されました。保存した原文と照らし合わせ、範囲を選び直してください。',
     resume: "続きを書く",

@@ -31,10 +31,27 @@ import { useFileStore } from '../fileStore';
 describe('fileStore.createFile', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    mocks.projectStore.currentProject = '测试项目';
     localStorage.clear();
     mocks.sceneStore.workspaceMode = 'script';
     mocks.promptValue = '清晨相遇';
     vi.clearAllMocks();
+  });
+
+  it('输入名称期间切换项目，旧提示框不能在新项目创建文件', async () => {
+    const pending = useFileStore().createFile('story');
+    mocks.projectStore.currentProject = '另一部作品';
+    expect(await pending).toBeNull();
+    expect(mocks.createFileOrFolder).not.toHaveBeenCalled();
+  });
+
+  it('创建请求发出后切换项目，不刷新新项目或打开旧稿', async () => {
+    mocks.createFileOrFolder.mockImplementationOnce(async () => {
+      mocks.projectStore.currentProject = '另一部作品';
+      return { success: true };
+    });
+    expect(await useFileStore().createFile('story')).toBeNull();
+    expect(mocks.fetchFileTree).not.toHaveBeenCalled();
   });
 
   it('创建剧本场景后返回文件树使用的无扩展名路径', async () => {

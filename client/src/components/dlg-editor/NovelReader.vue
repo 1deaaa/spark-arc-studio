@@ -48,13 +48,7 @@
 
 {{ t('components.novelEditor.placeholderLine2') }}
           </div>
-          <div v-if="!sceneStore.currentFilePath" class="novel-start">
-            <template v-if="recent">
-              <strong>{{ recent.path }}</strong>
-              <ui-button type="primary" :loading="opening" @click="resume">{{ t('novelSearch.resume') }}</ui-button>
-            </template>
-            <FolioHeading v-else scene="synopsis" :title="t('activityBar.production')" :hint="t('novelSearch.chooseChapter')" />
-          </div>
+          <WritingStart v-show="!sceneStore.currentFilePath" @opened="focusChapter" />
           <div
             v-show="sceneStore.currentFilePath"
             ref="editorRef"
@@ -83,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import FolioHeading from '@/components/share/FolioHeading.vue';
+import WritingStart from './WritingStart.vue';
 import { computed, ref, watch, onMounted, nextTick, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { UiButton, UiIcon, UiInput, UiPopover, UiTooltip } from '@/components/controls';
@@ -92,7 +86,6 @@ import ExcerptScene from './ExcerptScene.vue';
 import NovelSearch from './NovelSearch.vue';
 import NovelBackdrop from '@/components/player/shared/NovelBackdrop.vue';
 import { useProjectStore } from '@/components/stores/projectStore';
-import { useFileStore } from '@/components/stores/fileStore';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import { useMobile } from '@/composables/useMobile';
 
@@ -106,25 +99,10 @@ const props = defineProps({
 });
 
 const sceneStore = useSceneStore();
-const files = useFileStore();
 const projects = useProjectStore();
-const opening = ref(false);
-const recent = computed(() => sceneStore.currentFilePath ? null : files.resumeChapter(projects.currentProject || ''));
-
-async function resume() {
-  const project = projects.currentProject;
-  const target = project && files.resumeChapter(project);
-  if (!project || !target || opening.value || sceneStore.currentFilePath) return;
-  opening.value = true;
-  try {
-    await files.setCurrentFile(project, target.path, true);
-    await nextTick();
-    if (projects.currentProject === project && sceneStore.currentFilePath === target.path) {
-      editorRef.value?.focus();
-    }
-  } finally {
-    opening.value = false;
-  }
+async function focusChapter(path: string) {
+  await nextTick();
+  if (sceneStore.currentFilePath === path) editorRef.value?.focus();
 }
 
 const excerpts = ref<InstanceType<typeof ExcerptScene>>();
@@ -267,19 +245,6 @@ onBeforeUnmount(() => {
 <style scoped>
 .novel-reader {
   height: 100%;
-}
-
-.novel-start {
-  width:min(100%,740px);
-  margin-inline:auto;
-  grid-template-columns:minmax(0,1fr);
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 16px;
-  height: 100%;
-  overflow-wrap: anywhere;
-  color: var(--spark-text);
 }
 
 .reader-stage {

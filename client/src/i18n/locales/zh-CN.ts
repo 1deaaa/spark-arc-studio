@@ -1895,6 +1895,12 @@ const zhCN = {
     scene: '选段',
   },
   novelSearch: {
+    startProject: "给故事取个名字，再选写小说还是剧本。",
+    checkDirectory: "核对作品目录后，就能打开或新建稿件。",
+    continueDraft: "接着写，或从新的一页开始。",
+    firstChapter: "新建第一章，从你最想写的一幕开始。",
+    firstScene: "新建第一个场景，写下谁在场、说了什么。",
+    openFirst: "打开首篇",
     return: '回到写作处',
     changed: '正文已改动，请对照保存的原句重新选择。',
     resume: "继续写",

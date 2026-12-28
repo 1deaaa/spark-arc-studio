@@ -1895,6 +1895,12 @@ const enUS = {
     scene: 'Excerpt',
   },
   novelSearch: {
+    startProject: "Name your project and choose a novel or a script.",
+    checkDirectory: "Check the project files before opening or creating a draft.",
+    continueDraft: "Continue writing or start a new page.",
+    firstChapter: "Create a chapter and start with the moment you want to write most.",
+    firstScene: "Create a scene. Who is there, and what do they say?",
+    openFirst: "Open first draft",
     return: 'Back to draft',
     changed: 'The chapter text changed. Compare the saved excerpt and select the passage again.',
     resume: "Continue writing",

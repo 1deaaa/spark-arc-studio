@@ -1,9 +1,6 @@
 <template>
   <div id="dialogue-tree" class="dialogue-tree">
-    <div v-if="!sceneStore.currentScene" class="dialogue-tree-empty">
-      <FolioHeading scene="synopsis" :title="t('views.scriptWriter.desktop.noSceneSelected')"
-        :hint="t('views.scriptWriter.desktop.noFileSubtitle')" />
-    </div>
+    <WritingStart v-if="!sceneStore.currentScene" />
     <template v-else>
       <RouteReplay />
       <Draggable
@@ -35,18 +32,16 @@
 
 <script setup lang="ts">
 import { watch } from 'vue';
-import { useI18n } from 'vue-i18n';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import Draggable from 'vuedraggable';
 import { useProjectStore } from '@/components/stores/projectStore';
 import { useFileStore } from '@/components/stores/fileStore';
 import { useCharacterStore } from '@/components/stores/characterStore';
-import FolioHeading from '@/components/share/FolioHeading.vue';
+import WritingStart from './WritingStart.vue';
 import RouteReplay from './RouteReplay.vue';
 import DialogueNode from './DialogueNode.vue';
 import bus from '@/eventBus';
 
-const { t } = useI18n();
 const sceneStore = useSceneStore();
 const projectStore = useProjectStore();
 const fileStore = useFileStore();
@@ -112,12 +107,6 @@ function onDragEndOptions(evt, d) {
   flex: 1;
   overflow-y: auto;
   padding-right: 5px;
-}
-
-.dialogue-tree-empty {
-  width:min(88%,740px);
-  margin:clamp(24px,10vh,105px) auto;
-  animation:paper-in .32s var(--ease-paper);
 }
 
 .sortable-ghost {

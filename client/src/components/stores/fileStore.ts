@@ -233,6 +233,14 @@ export const useFileStore = defineStore('file', {
     async createFile(type: 'folder' | 'story', parentDir = '', opts: Record<string, unknown> = {}): Promise<string | null> {
       const projectStore = useProjectStore();
       const sceneStore = useSceneStore();
+      const project = projectStore.currentProject;
+      const owner = getUserId();
+      const format = this.activeFormatFilter;
+      const mode = sceneStore.workspaceMode;
+      // 输入名称期间可能切换项目，不能把旧窗口的操作落到新目录。
+      const sameTarget = () => project && projectStore.currentProject === project && getUserId() === owner
+        && this.activeFormatFilter === format && sceneStore.workspaceMode === mode && !this.recovery;
+      if (!sameTarget()) return null;
       // prompt 弹窗始终居中显示，不使用鼠标坐标定位（坐标仅 confirm 类弹窗使用）
       const { x: _x, y: _y, ...promptOpts } = opts as { x?: unknown; y?: unknown; [k: string]: unknown };
       // 兜底文案：当调用方未传入 i18n 文案时使用（应尽量由调用方传入 i18n 文案）
@@ -251,15 +259,17 @@ export const useFileStore = defineStore('file', {
           ...promptOpts
         });
       });
-      if (name) {
+      if (name && sameTarget()) {
         try {
           let normalizedName = String(name || '').trim();
           if (type === 'story' && !/\.(arc|md)$/i.test(normalizedName)) {
             normalizedName += this.activeFormatFilter === 'novel' ? '.md' : '.arc';
           }
           const target = parentDir ? `${parentDir.replace(/\/+$/,'').replace(/^\/+/, '')}/${normalizedName}` : normalizedName;
-          await createFileOrFolder(projectStore.currentProject, type, target);
-          await this.loadFileTree(projectStore.currentProject, this.activeFormatFilter);
+          await createFileOrFolder(project, type, target);
+          if (!sameTarget()) return null;
+          await this.loadFileTree(project, format);
+          if (!sameTarget()) return null;
           return type === 'story' && this.activeFormatFilter === 'arc'
             ? target.replace(/\.arc$/i, '')
             : target;

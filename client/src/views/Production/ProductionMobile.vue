@@ -53,12 +53,7 @@
         <NovelReader v-else :content="typeof sceneStore.scriptData === 'string' ? sceneStore.scriptData : ''" />
       </div>
 
-      <MobileEmptyState
-        v-else-if="!loading"
-        fill
-        :icon="isNovelMode ? BookOpen : Clapperboard"
-        :title="t('views.production.mobile.selectOrCreateFile')"
-      />
+      <WritingStart v-else-if="!loading" :create-story="() => handleFileAction(isNovelMode ? 'chapter' : 'scene')" />
 
       <div v-if="selectedFilePath" class="detail-bottom-actions" :class="{ novel: isNovelMode }">
         <ui-button v-if="!isNovelMode" quaternary @click="showNodeEditor = true" :disabled="!sceneStore.selectionType">
@@ -184,8 +179,8 @@ import ArcRecut from '@/components/dlg-editor/ArcRecut.vue';
 import { ref, computed, h, onMounted, onUnmounted, inject, watch, type Ref } from 'vue';
 import { UiIcon, UiSpin, UiButton, UiSelect, UiDrawer, UiDrawerContent, UiTabs, UiTabPane, UiDropdown, useMessage, type DropdownOption } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
-import MobileEmptyState from '../../components/layouts/mobile/MobileEmptyState.vue';
-import { BookOpen, Clapperboard, Clipboard, FilePlus2, FolderPlus, Pencil, Ellipsis, RadioTower, Sparkles, SquarePen } from '@lucide/vue';
+import WritingStart from '@/components/dlg-editor/WritingStart.vue';
+import { Clipboard, FilePlus2, FolderPlus, Pencil, Ellipsis, RadioTower, Sparkles, SquarePen } from '@lucide/vue';
 import { useSceneStore } from '../../components/stores/sceneStore';
 import { useFileStore } from '../../components/stores/fileStore';
 import { lastChapter } from '@/utils/novelResume';
@@ -351,8 +346,7 @@ async function handleFileAction(key: string | number) {
     const promptMessage = t(storyTerminologyKey(workspaceMode.value, nodeType, 'promptMessage'));
     const createdPath = await fileStore.createFile(type, parentDir, { title, message: promptMessage });
     if (createdPath && type === 'story') {
-      await fileStore.setCurrentFile(projectId.value, createdPath);
-      selectedFilePath.value = createdPath;
+      await fileStore.setCurrentFile(projectId.value, createdPath, true);
     }
   } finally {
     creatingFile.value = false;
@@ -385,7 +379,7 @@ watch([projectId, workspaceMode], async () => {
   await loadFiles();
 });
 watch(() => fileStore.confirmedTree, (tree) => {
-  if (tree && !selectedFilePath.value) void openConfirmedChapter();
+  if (tree && !creatingFile.value && !selectedFilePath.value) void openConfirmedChapter();
 });
 watch(() => fileStore.selectedFile?.path, (val) => {
   selectedFilePath.value = val || '';

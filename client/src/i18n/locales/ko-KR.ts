@@ -1895,6 +1895,12 @@ const koKR = {
     scene: '발췌',
   },
   novelSearch: {
+    startProject: "작품 이름을 짓고 소설이나 대본을 선택하세요.",
+    checkDirectory: "작품 목록을 확인한 후 원고를 열거나 만들 수 있습니다.",
+    continueDraft: "이어서 쓰거나 새 페이지를 시작하세요.",
+    firstChapter: "첫 장을 만들고 가장 쓰고 싶은 순간부터 시작하세요.",
+    firstScene: "첫 장면을 만들고 누가 무슨 말을 하는지 적어 보세요.",
+    openFirst: "첫 원고 열기",
     return: '작성 위치로 돌아가기',
     changed: '본문이 변경되었습니다. 저장된 원문과 대조하고 구간을 다시 선택하세요.',
     resume: "이어서 쓰기",
