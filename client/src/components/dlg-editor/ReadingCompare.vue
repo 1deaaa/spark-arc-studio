@@ -107,10 +107,10 @@ import { computed, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {compareReadingRoutes} from '@/services/readingRoutes';
 import { ArrowUpRight, Archive, BookOpenCheck, X } from '@lucide/vue';
-import { compareLines, maxBatchBytes, parseBatch, serializeBatch, type ReadingBatch } from '@/services/readingBatch';
+import { compareLines, maxBatchBytes, parseBatch, type ReadingBatch } from '@/services/readingBatch';
 import ReplyMargins from './ReplyMargins.vue';
 import { readingPath } from '@/services/readingLetter';
-import { downloadBlob } from '@/utils/downloadBlob';
+import { prepareArchive } from '@/services/readingArchive';
 
 const props = defineProps<ReadingBatch>();
 const emit = defineEmits<{ revisit:[reply:ReadingBatch['replies'][number],source:ReadingBatch]; locate:[line:number,branch:number]; line:[index:number]; restore:[replies:ReadingBatch['replies']] }>();
@@ -128,14 +128,18 @@ const rows = computed(() => compareLines(past.value?.copy.lines ?? [], props.cop
 const visible = computed(() => rows.value.filter(row => all.value || !row.same));
 const target = (row:typeof rows.value[number]) => row.same ? row.index : mapping.value[row.index];
 watch([past, () => props.version], () => { mapping.value = {}; picking.value = undefined; all.value = false; });
+function openArchive(batch: ReadingBatch) {
+  if (busy.value) return false;
+  error.value = false;
+  past.value = batch;
+  return true;
+}
+defineExpose({openArchive});
 async function save() {
   busy.value = true;
   error.value = false;
   try {
-    const raw = serializeBatch(props);
-    const snapshot = await parseBatch(raw);
-    past.value = snapshot;
-    downloadBlob(new Blob([raw], {type:'application/json'}), 'SparkArc-'+snapshot.version.slice(0,8)+'.batch.json');
+    past.value = await prepareArchive(props, true);
   } catch { error.value = true; }
   finally { busy.value = false; }
 }

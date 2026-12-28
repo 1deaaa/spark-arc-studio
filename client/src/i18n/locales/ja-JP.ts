@@ -439,6 +439,10 @@ const jaJP = {
     pending: "結果なし",
   },
   mailLink: {
+    keep: "手紙と返信を保存",
+    private: "端末内で照合します。手紙を閉じる前に保存してください。本文と感想は公開しないでください。",
+    compare: "手元の原稿と比較",
+    matched: "追加 {count} 件、版または質問の違い {different} 件、重複 {duplicates} 件、読取不可 {invalid} 件。",
     inspect: "公開時の手紙を確認",
     created: "公開日時",
     same: "現在の手紙と文面が一致します",

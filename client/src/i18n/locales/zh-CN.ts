@@ -439,6 +439,10 @@ const zhCN = {
     pending: "无回执",
   },
   mailLink: {
+    keep: "留存原信与回信",
+    private: "只在本机核对。收起原信前请下载留存，文件含正文与读者意见，请勿公开。",
+    compare: "与手头稿对读",
+    matched: "新增 {count} 封，版本或提问不同 {different} 封，重复 {duplicates} 封，无法读取 {invalid} 封。",
     inspect: "核对原信",
     created: "发布于",
     same: "与当前试读信文字一致",

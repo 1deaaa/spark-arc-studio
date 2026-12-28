@@ -439,6 +439,10 @@ const enUS = {
     pending: "No report",
   },
   mailLink: {
+    keep: "Keep this letter and replies",
+    private: "Checked locally. Save before closing this letter. Keep the text and reader comments private.",
+    compare: "Compare with my draft",
+    matched: "Added {count}. Different version or question: {different}. Duplicates: {duplicates}. Unreadable: {invalid}.",
     inspect: "Check sent copy",
     created: "Published",
     same: "Text matches the current letter",

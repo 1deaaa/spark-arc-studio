@@ -22,7 +22,7 @@
           <span>{{ t('mailLink.inspect') }}</span>
         </button>
         <small v-if="item.created">{{ t('mailLink.created') }} {{ new Date(item.created).toLocaleString(locale) }}</small>
-        <ReadingSnapshot v-if="inspecting===item.id" :id="item.id" :current="snapshot" />
+        <ReadingSnapshot v-if="inspecting===item.id" :id="item.id" :current="snapshot" @compare="emit('compare',$event)" />
         <small>{{ t('mailLink.until') }} {{ new Date(item.expires).toLocaleString(locale) }}</small>
         <small v-if="item.revoked || item.expired">{{ t('mailLink.gone') }}</small>
         <small v-else-if="!item.reviewed && state.review">{{ t('mailLink.unreviewed') }}</small>
@@ -46,6 +46,8 @@ import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Link2, Copy, BookOpen } from '@lucide/vue';
 import ReadingSnapshot from './ReadingSnapshot.vue';
+import type { ReadingBatch } from '@/services/readingBatch';
+const emit = defineEmits<{compare:[batch:ReadingBatch]}>();
 import { ownLinks, publishLink, withdrawLink, type LinkList, type LinkSnapshot, type ReadingLink } from '@/services/readingLinks';
 import { getApiBaseUrl } from '@/services/apiClient';
 import { isLocalTauriShell } from '@/composables/usePlatform';

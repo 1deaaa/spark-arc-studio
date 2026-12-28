@@ -63,10 +63,10 @@
             <button :disabled="!version" @click="preview()"><BookOpen :size="15"/>{{ t('letter.preview') }}</button>
             <button :disabled="!version" @click="download"><Download :size="15"/>{{ t('letter.export') }}</button>
           </div>
-          <ReadingLinks v-if="project && version" :snapshot="snapshot" />
+          <ReadingLinks v-if="project && version" :snapshot="snapshot" @compare="compareSent" />
         </div>
         <p v-if="!unavailable && !version && pane !== 'compose'">{{ t('postDesk.loading') }}</p>
-        <ReadingCompare v-show="version && pane === 'compare'" :copy="copy" :version="version" :replies="replies"
+        <ReadingCompare ref="comparison" v-show="version && pane === 'compare'" :copy="copy" :version="version" :replies="replies"
           :title="title.trim() || t('letter.letter')" :question="question.trim() || suggestion"
           @line="emit('line',$event)" @restore="restore" @revisit="preview"
           @locate="(line,branch)=>emit('locate',line,sourceBranch(branch))" />
@@ -208,6 +208,10 @@ const emit = defineEmits<{ locate:[line:number,branch:number|null]; line:[index:
 const { t, locale } = useI18n();
 const panes = ['compose','answers','compare'] as const;
 const pane = ref<typeof panes[number]>('compose');
+const comparison = ref<InstanceType<typeof ReadingCompare>>();
+function compareSent(batch:ReadingBatch) {
+  if (version.value && comparison.value?.openArchive(batch)) pane.value = 'compare';
+}
 const opened = ref(false);
 watch(() => props.active, active => { if (active) opened.value = true; }, { immediate:true });
 const decisionDesk = ref<HTMLElement>();

@@ -439,6 +439,10 @@ const koKR = {
     pending: "결과 없음",
   },
   mailLink: {
+    keep: "원본 편지와 답장 보관",
+    private: "기기에서만 확인합니다. 편지를 닫기 전에 저장하세요. 본문과 독자 의견이 담긴 파일은 공개하지 마세요.",
+    compare: "현재 원고와 비교",
+    matched: "추가 {count}개, 버전 또는 질문 불일치 {different}개, 중복 {duplicates}개, 읽기 실패 {invalid}개.",
     inspect: "발행한 편지 확인",
     created: "발행일",
     same: "현재 편지와 내용이 같습니다",
