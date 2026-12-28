@@ -68,6 +68,47 @@ def test_profile_review_preserves_same_name_and_extra_fields(draft):
     assert json.loads(path.read_text(encoding="utf8")) == original
 
 
+@pytest.mark.parametrize("state", ["partial", "changed", "approved"])
+def test_novel_follows_only_approved_profile_edits(draft, state):
+    from core.character_store import upsert_character
+    from story.change_contract import Proposal
+
+    book, _, path = draft
+    upsert_character("1", "故事", 7, name="灯", content="十六岁，住在海边")
+    profile = dict(path="character:7", base=book.external("inspect", path="character:7")["revision"],
+                   edits=[dict(search="十六岁", replacement="十七岁"), dict(search="海边", replacement="山里")])
+    parent = book.external("propose", input=profile, request_id="age", dry_run=False)
+    chapter = path.with_name("灯.md")
+    raw = "<conception>十六岁</conception>\n\n她十六岁。\n🌧十六岁。"
+    chapter.write_text(raw, encoding="utf8")
+    data = Proposal(path=chapter.name, base=changes.read_text_snapshot(str(chapter)).revision,
+                    requires=["age"], edits=[dict(search="十六岁", replacement="十七岁", offset=7)])
+    with pytest.raises(changes.ChangeConflict):
+        book.propose_novel_edits(data)
+    book.decide(Decision(request_id="age", digest=parent["digest"], action="apply",
+                         selected=[0] if state == "partial" else [0, 1]))
+    if state == "partial":
+        with pytest.raises(changes.ChangeConflict):
+            book.propose_novel_edits(data)
+        return
+    wrong = data.model_copy(deep=True)
+    wrong.edits[0].replacement = "十八岁"
+    with pytest.raises(ValueError):
+        book.propose_novel_edits(wrong)
+    item = book.propose_novel_edits(data)
+    assert book.propose_novel_edits(data) == item
+    assert item["status"] == "pending" and chapter.read_text(encoding="utf8") == raw
+    decision = Decision(request_id=item["request_id"], digest=item["digest"], action="apply", selected=[0])
+    if state == "changed":
+        upsert_character("1", "故事", 7, name="灯", content="二十岁")
+        with pytest.raises(changes.ChangeConflict):
+            book.decide(decision)
+        assert chapter.read_text(encoding="utf8") == raw
+    else:
+        book.decide(decision)
+        assert chapter.read_text(encoding="utf8") == raw.replace("🌧十六岁", "🌧十七岁")
+
+
 def test_profile_review_stops_on_library_change(draft):
     from core.character_store import upsert_character
 

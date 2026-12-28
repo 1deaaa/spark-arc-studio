@@ -215,8 +215,10 @@ class ChangeBook:
 
     def _novel_proposal(self, data: Proposal, key: str | None = None):
         path = resolve_manuscript(self.user, self.project, data.path, exact=True)
-        if path.lower().endswith(".arc") or data.requires:
+        if path.lower().endswith(".arc"):
             raise ValueError("只接受小说正文试改")
+        if data.requires:
+            self._check_profile_edits(data)
         snapshot = read_text_snapshot(path)
         if snapshot.revision != data.base:
             raise ChangeConflict("原稿已变化")
@@ -225,6 +227,19 @@ class ChangeBook:
         proposal = data.model_copy(update={"edits": edits})
         key = key or "novel-" + _digest(proposal.model_dump(exclude_none=True))[:32]
         return self._propose(proposal, key, False, "author")
+
+    def _check_profile_edits(self, data: Proposal):
+        """从人物设定带入的替换必须已完整采纳。正文仍走独立的提案和审批。"""
+        if len(data.requires or []) != 1:
+            raise ValueError("一次只对照一份角色提案")
+        parent = self._load(data.requires[0])
+        original = Proposal.model_validate(parent["proposal"])
+        if profile_id(original.path) is None:
+            raise ValueError("仅接受角色设定作为先行提案")
+        self._check_dependencies(data, {})
+        approved = {(edit.search, edit.replacement) for edit in original.edits}
+        if any((edit.search, edit.replacement) not in approved for edit in data.edits):
+            raise ValueError("改动与已采纳的设定不一致")
 
     def _dialogue_source(self, data: ReplayEdit | SpeakerEdits) -> str:
         path = resolve_manuscript(self.user, self.project, data.path)

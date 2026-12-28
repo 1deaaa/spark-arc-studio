@@ -63,7 +63,7 @@ export function getInbox(project: string, page: number, pinned: string[] = [], r
 export const setAccess = (project: string, enabled: boolean, channel: Channel) => request(project, '/access', { enabled, channel });
 // 查前文的位置按可见正文码点提供，回执中的位置已由服务端映射到源文件。
 export function proposeNovelEdits(project: string, data: {
-  path: string; base: string; group: string; edits: { search: string; replacement: string; offset: number }[];
+  path: string; base: string; group: string; requires?: string[]; edits: { search: string; replacement: string; offset: number }[];
 }) {
   return request<ChangeItem>(project, '/novel-edits', data);
 }

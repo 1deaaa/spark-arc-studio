@@ -2045,6 +2045,11 @@ const enUS = {
     cancel: 'Cancel',
   },
   reviewDesk: {
+    profileStale: "The cast or manuscript changed. Check the latest version.",
+    profileGroup: "Character · {name}",
+    tryChapter: "Preview chapter edits",
+    pickPassages: "Select only the passages on this page that need changing. The manuscript changes only after separate approval.",
+    submitPassages: "Submit {count} edits for review",
     checkPassages: "Check related chapters",
     passageHint: "Search saved prose and scripts. Matching words may refer to different people or times. Check the context.",
     beforeEdit: "Original",

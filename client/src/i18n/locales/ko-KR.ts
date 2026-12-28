@@ -2045,6 +2045,11 @@ const koKR = {
     cancel: '취소',
   },
   reviewDesk: {
+    profileStale: "인물 설정 또는 원고가 변경되었습니다. 다시 확인하세요.",
+    profileGroup: "인물 설정 · {name}",
+    tryChapter: "이 장 수정 미리보기",
+    pickPassages: "이 페이지에서 바꿀 부분만 선택하세요. 검토 요청 후 별도로 승인해야 원고가 변경됩니다.",
+    submitPassages: "선택한 {count}곳 검토 요청",
     checkPassages: "관련 장 확인",
     passageHint: "저장된 소설과 대본에서 찾습니다. 같은 표현이라도 인물이나 시점이 다를 수 있으니 문맥을 확인하세요.",
     beforeEdit: "기존 설정",

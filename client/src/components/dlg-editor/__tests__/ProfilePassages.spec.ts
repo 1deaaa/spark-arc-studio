@@ -52,6 +52,28 @@ it('按需查小说和剧本，合并同章上下文，按当前编辑格式和�
   view.unmount();
 });
 
+it('仅为已完整采纳的设定提供小说试改，逐处勾选后仅送出所选位置', async () => {
+  api.send.mockReset().mockResolvedValueOnce(page('十六岁'));
+  const view = mount(ProfilePassages, { props: { project: '城', item: { ...item, status: 'committed', selected: [0] } } });
+  const buttons = (key: string) => view.findAll('button').filter(b => b.text().includes(key));
+  await buttons('checkPassages')[0].trigger('click');
+  await flushPromises();
+  expect(buttons('tryChapter')).toHaveLength(0);
+  await view.setProps({ item: { ...item, status: 'committed', selected: [0, 1] } });
+  expect(buttons('tryChapter')).toHaveLength(1);
+  await buttons('tryChapter')[0].trigger('click');
+  expect(view.findAll('ins')).toHaveLength(0);
+  await view.findAll('input[type=checkbox]')[1].setValue(true);
+  expect(view.get('ins').text()).toBe('十七岁');
+  expect(view.emitted('submit')).toBeUndefined();
+  await buttons('submitPassages')[0].trigger('click');
+  expect(view.emitted('submit')?.[0][0]).toMatchObject({
+    path: '海.__spark__.md', base: 'v1', requires: ['id'],
+    edits: [{ search: '十六岁', replacement: '十七岁', offset: 90 }],
+  });
+  view.unmount();
+});
+
 it('切换设定会取消旧检索，迟到的结果不会混进新稿', async () => {
   let finish!: (result: ReturnType<typeof page>) => void;
   api.send.mockReset().mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))

@@ -2045,6 +2045,11 @@ const jaJP = {
     cancel: 'キャンセル',
   },
   reviewDesk: {
+    profileStale: "人物設定または原稿が変わりました。再確認してください。",
+    profileGroup: "人物設定 · {name}",
+    tryChapter: "この章の変更を試す",
+    pickPassages: "このページで修正が必要な箇所だけを選びます。提出後、別途採用すると原稿に反映されます。",
+    submitPassages: "選択した{count}件を提出",
     checkPassages: "関連する章を確認",
     passageHint: "保存済みの小説と脚本を検索します。同じ言葉でも人物や時期が異なる場合があります。前後の文を確認してください。",
     beforeEdit: "元の設定",

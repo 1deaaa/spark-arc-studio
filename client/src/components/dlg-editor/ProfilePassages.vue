@@ -1,23 +1,23 @@
 <template>
   <section class="passages">
-    <button type="button" class="toggle" :aria-expanded="expanded" @click="toggle">
+    <button type="button" class="toggle" :aria-expanded="expanded" :disabled="disabled && !!trial" @click="toggle">
       <BookOpenText :size="16" /> {{ t('reviewDesk.checkPassages') }} <ChevronDown :size="15" />
     </button>
     <div v-if="expanded" class="reading">
       <small>{{ t('reviewDesk.passageHint') }}</small>
       <div class="tools">
-        <select v-if="edits.length > 1" v-model.number="index" :disabled="opening"
+        <select v-if="edits.length > 1" v-model.number="index" :disabled="opening || !!trial"
           :aria-label="t('reviewDesk.checkPassages')" @change="pick(edits[index].search)">
           <option v-for="(edit, i) in edits" :key="i" :value="i">{{ i + 1 }} · {{ short(edit.search) }}</option>
         </select>
-        <button v-for="term in terms" :key="term.label" type="button" :disabled="opening"
+        <button v-for="term in terms" :key="term.label" type="button" :disabled="opening || !!trial"
           :title="term.value" :aria-pressed="query === term.value" @click="pick(term.value)">
           {{ t(term.label) }} · {{ short(term.value) }}
         </button>
       </div>
       <form @submit.prevent="find('first')">
-        <input v-model="query" :aria-label="t('reviewDesk.checkPassages')" :disabled="opening" @input="reset" />
-        <UiButton size="small" attr-type="submit" :disabled="!valid || opening" :loading="loading">{{ t('novelSearch.find') }}</UiButton>
+        <input v-model="query" :aria-label="t('reviewDesk.checkPassages')" :disabled="opening || !!trial" @input="reset" />
+        <UiButton size="small" attr-type="submit" :disabled="!valid || opening || !!trial" :loading="loading">{{ t('novelSearch.find') }}</UiButton>
       </form>
       <small v-if="!valid">{{ t('reviewDesk.shortPhrase') }}</small>
       <p v-if="error" role="alert">{{ t(error) }}</p>
@@ -31,13 +31,30 @@
           <header>
             <strong>{{ t(hits[0].format === 'arc' ? 'ideaStage.script' : 'ideaStage.novel') }} · {{ hits[0].display_path }}</strong>
             <button v-if="writer && hits[0].unit_id && format === hits[0].format" type="button"
-              :disabled="disabled || opening || loading" @click="open(hits[0])">{{ t('chatActivity.openCurrent') }}</button>
+              :disabled="disabled || opening || loading || !!trial" @click="open(hits[0])">{{ t('chatActivity.openCurrent') }}</button>
           </header>
-          <p v-for="hit in hits" :key="hit.offset">{{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}</p>
+          <template v-if="trial?.path === path">
+            <small>{{ t('reviewDesk.pickPassages') }}</small>
+            <label v-for="hit in hits" :key="hit.offset" class="option">
+              <input type="checkbox" v-model="trial.offsets" :value="hit.offset" :disabled="disabled" />
+              <span>{{ hit.before }}<template v-if="trial.offsets.includes(hit.offset)"><del>{{ hit.matched }}</del><ins>{{ edits[index].replacement }}</ins></template><mark v-else>{{ hit.matched }}</mark>{{ hit.after }}</span>
+            </label>
+            <div class="tools">
+              <UiButton size="small" :disabled="disabled || !trial.offsets.length" @click="submit(hits)">
+                {{ t('reviewDesk.submitPassages', { count: trial.offsets.length }) }}
+              </UiButton>
+              <button type="button" :disabled="disabled" @click="trial = undefined">{{ t('common.cancel') }}</button>
+            </div>
+          </template>
+          <template v-else>
+            <p v-for="hit in hits" :key="hit.offset">{{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}</p>
+            <button v-if="!trial && eligible(hits)" type="button" :disabled="disabled || opening || loading"
+              @click="trial = { path, offsets: [] }">{{ t('reviewDesk.tryChapter') }}</button>
+          </template>
         </div>
         <div class="tools">
-          <button v-if="history.length" type="button" :disabled="opening || loading" @click="find('previous')">{{ t('novelSearch.previous') }}</button>
-          <button v-if="page.next_cursor" type="button" :disabled="opening || loading" @click="find('next')">{{ t('novelSearch.more') }}</button>
+          <button v-if="history.length" type="button" :disabled="opening || loading || !!trial" @click="find('previous')">{{ t('novelSearch.previous') }}</button>
+          <button v-if="page.next_cursor" type="button" :disabled="opening || loading || !!trial" @click="find('next')">{{ t('novelSearch.more') }}</button>
         </div>
       </template>
     </div>
@@ -49,11 +66,11 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { BookOpenText, ChevronDown } from '@lucide/vue';
 import { UiButton } from '@/components/controls';
-import type { ChangeItem } from '@/services/changes';
+import type { ChangeItem, proposeNovelEdits } from '@/services/changes';
 import { searchManuscripts, type ManuscriptHit, type ManuscriptPage } from '@/services/novelSearch';
 
 const props = defineProps<{ item: ChangeItem; project: string; writer?: boolean; disabled?: boolean }>();
-const emit = defineEmits<{ opened: [] }>();
+const emit = defineEmits<{ opened: []; submit: [data: Parameters<typeof proposeNovelEdits>[1]] }>();
 const { t } = useI18n();
 const edits = computed(() => props.item.proposal.edits);
 const index = ref(0);
@@ -63,6 +80,26 @@ const terms = computed(() => [
   { label: 'reviewDesk.byName', value: props.item.impact?.character_name || '' },
 ].filter(term => term.value.trim()));
 const short = (word: string) => Array.from(word).length > 14 ? Array.from(word).slice(0, 14).join('') + '…' : word;
+const trial = ref<{ path: string; offsets: number[] }>();
+
+function eligible(hits: ManuscriptHit[]) {
+  const edit = edits.value[index.value];
+  return props.item.status === 'committed' && props.item.selected?.length === edits.value.length &&
+    query.value === edit.search && hits.every(hit => hit.format === 'novel' && hit.matched === edit.search);
+}
+
+function submit(hits: ManuscriptHit[]) {
+  const choice = trial.value;
+  if (props.disabled || !choice?.offsets.length || !eligible(hits) || hits[0].path !== choice.path) return;
+  const selected = hits.filter(hit => choice.offsets.includes(hit.offset));
+  const { search, replacement } = edits.value[index.value];
+  emit('submit', {
+    path: choice.path, base: hits[0].revision, requires: [props.item.request_id],
+    group: t('reviewDesk.profileGroup', { name: short(props.item.impact?.character_name || '') }),
+    edits: selected.map(hit => ({ search, replacement, offset: hit.offset })),
+  });
+}
+
 const expanded = ref(false);
 const loading = ref(false);
 const opening = ref(false);
@@ -87,6 +124,7 @@ onBeforeUnmount(() => controller?.abort());
 
 function reset() {
   controller?.abort();
+  trial.value = undefined;
   page.value = undefined;
   history.value = [];
   error.value = '';
@@ -106,7 +144,7 @@ function pick(word: string) {
 }
 
 async function find(direction: 'first' | 'previous' | 'next') {
-  if (!valid.value || opening.value || loading.value) return;
+  if (!valid.value || opening.value || loading.value || trial.value) return;
   const next = direction === 'first' ? '0:0' : direction === 'next' ? page.value?.next_cursor : history.value.at(-1);
   if (!next) return;
   controller?.abort();
@@ -164,7 +202,12 @@ button:disabled { opacity: .6; cursor: default; }
 small { display: block; color: var(--spark-text-muted); margin-block: 6px; }
 input, select { min-width: 0; max-width: 100%; background: var(--spark-bg); color: inherit; padding: 6px 8px;
   border: 1px solid var(--spark-border); border-radius: 6px; }
-input { flex: 1; }
+form input { flex: 1; }
+.option { display: flex; gap: 10px; align-items: baseline; line-height: 1.8; padding-block: 6px; cursor: pointer; }
+.option span { white-space: pre-wrap; min-width: 0; }
+.option input { flex: none; accent-color: var(--spark-primary); }
+del { color: var(--spark-revision-cut); margin-inline-end: 4px; }
+ins { color: var(--spark-revision-mark); background: var(--spark-revision-wash); text-underline-offset: 3px; }
 .chapter { border-top: 1px solid var(--spark-border); padding-block: 6px; }
 p { white-space: pre-wrap; line-height: 1.8; margin: 6px 0; }
 mark { color: inherit; background: var(--spark-revision-wash); border-bottom: 1px solid var(--spark-revision-mark); }

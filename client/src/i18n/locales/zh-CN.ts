@@ -2045,6 +2045,11 @@ const zhCN = {
     cancel: '取消',
   },
   reviewDesk: {
+    profileStale: "角色库或原稿已变化，请重新核对。",
+    profileGroup: "人物设定 · {name}",
+    tryChapter: "试改本章",
+    pickPassages: "只勾选本页需要改的句子。送审后还要单独采纳，原稿才会更新。",
+    submitPassages: "送审选中的 {count} 处",
     checkPassages: "核对相关章节",
     passageHint: "查找已保存的小说与剧本原句。相同的字词可能指向不同的人或时间，请结合上下文判断。",
     beforeEdit: "原设定",
