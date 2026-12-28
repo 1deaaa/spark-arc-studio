@@ -3,7 +3,7 @@
     <summary>{{ t('imageUse.scripts') }}</summary>
     <small>{{ t('imageUse.explicit') }}</small>
     <article v-for="(row,i) in rows" :key="i">
-      <small>{{ row.display_path }} · {{ t('gameExport.arcLine',{n:row.line}) }}</small>
+      <small>{{ t(row.kind === 'automatic' ? 'imageUse.automatic' : 'imageUse.visible') }} · {{ row.display_path }} · {{ t('gameExport.arcLine',{n:row.line}) }}</small>
       <b>{{ row.scene }}</b> {{ row.quote }}
     </article>
     <details v-if="skipped.size">

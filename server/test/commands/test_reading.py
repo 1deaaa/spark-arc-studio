@@ -1104,6 +1104,33 @@ def test_explicit_image_references_across_entries(api, capsys):
     assert skipped == {"坏.arc"}
 
 
+def test_default_sprite_uses_visible_dialogue_and_character_identity(api):
+    from pathlib import Path
+    from core.character_store import upsert_character
+    from core.utils import get_project_path
+    from story.presentation_audit import image_references
+    from story.presentation_manifest import upload_character_sprite_asset
+
+    upsert_character("7", "demo", 19, name="青", content="角色私注")
+
+    def sprite(expression):
+        return upload_character_sprite_asset(user_id="7", project_name="demo", data=b"image",
+                                             content_type="image/png", character_id="019", expression=expression)["id"]
+
+    base, other = sprite("base"), sprite("laugh")
+    path = Path(get_project_path("7", "demo")) / "stories" / "夜.arc"
+    path.write_text(f"# 塔\n[青]\n雨\n[青]\n躲\n@show sprite:hide\n[青]\n笑\n@show sprite:{other}\n"
+                    '[旁白]\n夜\n<choice>\n<opt text="开门">\n[19]\n灯\n</opt>\n</choice>', encoding="utf8")
+
+    def uses(asset):
+        page = image_references("7", "demo", asset=asset, cursor="0:0", limit=10)
+        assert not page.skipped
+        return [(row.kind, row.line, row.quote) for row in page.items]
+
+    assert uses(base) == [("automatic", 3, "雨"), ("automatic", 15, "灯")]
+    assert uses(other) == [("explicit", 9, "笑")]
+
+
 def test_asset_identity_in_object_preview(api):
     from pathlib import Path
     from core.utils import get_project_path

@@ -1364,7 +1364,7 @@ const enUS = {
   },
   imageUse: {
     scripts: "Check usage in scripts",
-    explicit: "Only explicit cues in saved scripts. Excludes automatic sprites, inherited images and releases.",
+    explicit: "Explicit cues and default sprites in saved scripts. Excludes inherited images and releases. Visibility and reachability are not checked.",
     skipped: "Scripts not verified · {count}",
     scriptError: "Could not verify scripts or the asset library.",
     excerpts: "Excerpts and references",

@@ -468,7 +468,7 @@ OBJECTS = Command("work.objects", "定位剧本场景、选项、动作和演出
                   ObjectPage, mcp_name="list_arc_objects", example_args=("--path", "正文.arc"))
 LINKS = Command("work.links", "只读预览单稿场景引用的候选行、同名歧义和丢失跳转", LinkInput, True,
                 LinkPreview, mcp_name="preview_scene_links", example_args=("--path", "正文.arc"))
-IMAGES = Command("work.images", "按素材身份定位已保存剧本中显式指定的画面与台词", ImageReferenceInput, True,
+IMAGES = Command("work.images", "按素材身份定位已保存剧本中的指定画面与默认立绘", ImageReferenceInput, True,
                  ImageReferencePage, mcp_name="list_image_references", example_args=("--asset", "night"))
 REFERENCES = Command("work.references", "查找项目内同名场景和跳转声明", ReferenceInput, True,
                      ReferencePage, mcp_name="list_scene_references", example_args=("--scene", "塔门"))

@@ -1,5 +1,6 @@
 """按网页演出的实际取值核对显式素材引用，不按标题猜测身份。"""
 from collections import defaultdict
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -81,6 +82,7 @@ class ImageReferenceInput(BaseModel, extra="forbid"):
 
 
 class ImageReference(BaseModel):
+    kind: Literal["explicit", "automatic"]
     path: str
     display_path: str
     revision: str
@@ -96,13 +98,62 @@ class ImageReferencePage(BaseModel):
     next_cursor: str | None = None
 
 
+def _character_key(value):
+    raw = str(value if value is not None else "").strip()
+    if re.fullmatch(r"-?[0-9]+", raw):
+        if len(raw) > 16 or abs(int(raw)) > 2**53 - 1:
+            raise ValueError("角色编号超出网页播放器的精确范围")
+        return str(int(raw))
+    return raw
+
+
+def _default_owner(assets, key):
+    """与网页播放器 selectDefaultCharacterSprite 使用同一默认优先级。"""
+    record = assets.get(key)
+    if not record or record.get("type") != "character_sprite":
+        return None
+    owner = _character_key(record.get("characterId"))
+    if owner in {"", "-1", "旁白"}:
+        return None
+    candidates = {}
+    for name, item in assets.items():
+        if item.get("type") != "character_sprite" or _character_key(item.get("characterId")) != owner:
+            continue
+        base = str(item.get("expression") or "").strip().lower() in {"", "default", "base"}
+        candidates[name] = base, str(item.get("createdAt") or "").strip()
+    best = max(candidates.values())
+    tied = [name for name, score in candidates.items() if score == best]
+    # 旧库若使用自定义键，浏览器的区域排序可能不同，不能猜测胜出者。
+    if len(tied) > 1 and any(not re.fullmatch(r"[a-z0-9_]+", name) for name in tied):
+        raise ValueError("同一时间存在多个无法确认优先级的立绘")
+    if max(tied) != key:
+        return None
+    alias = str(record.get("id") or "").strip() or key
+    if len(_asset_index(assets).get(alias, [])) != 1:
+        raise ValueError("默认立绘标识不唯一")
+    return owner
+
+
+def _automatic_lines(nodes, owner):
+    for node in nodes:
+        show = node.get("show") or node.get("presentation") or {}
+        if ("sprite" not in show and _character_key(node.get("chr")) == owner
+                and node.get("speaker") not in {"旁白", "-1"}):
+            yield node
+        for option in node.get("opt", []):
+            yield from _automatic_lines(option["dia"], owner)
+
+
 def image_references(user_id: str, project: str, *, asset: str, cursor: str, limit: int) -> ImageReferencePage:
-    """定位显式演出指令，不把默认立绘和沿用画面当作作者指定的素材。"""
+    """区分作者指定的素材与网页播放器为每句对白选取的默认立绘。"""
+    from core.character_store import existing_character_records
+    from story.presentation_manifest import web_manifest
     from story.arc_compatibility import inspect_arc
     from story.arc_parser import iter_arc_objects
     from story.arc_references import scan_arc_references
 
-    index = _asset_index(load_manifest_from_root(get_project_path(user_id, project), strict=True)["assets"])
+    manifest = load_manifest_from_root(get_project_path(user_id, project), strict=True)
+    index = _asset_index(manifest["assets"])
     found = index.get(asset, [])
     if len(found) != 1:
         raise ValueError("素材不存在或标识不唯一")
@@ -111,13 +162,20 @@ def image_references(user_id: str, project: str, *, asset: str, cursor: str, lim
     tracks = {name for name, spec in bindings.items() if spec["type"] == record.get("type")}
     if not tracks:
         raise ValueError("不支持的演出素材类型")
+    owner = _default_owner(web_manifest(manifest)["assets"], key) if "sprite" in tracks else None
+    characters = {int(cid): value["name"] for cid, value in existing_character_records(user_id, project).items()} if owner else None
 
     def collect(content):
-        parsed = inspect_arc(content, track_lines=True)
+        parsed = inspect_arc(content, track_lines=True, chr_map=characters)
         if parsed.issue:
             return None
         rows = []
         for scene in parsed.scenes:
+            if owner:
+                for node in _automatic_lines(scene["dia"], owner):
+                    if not node.get("source_line"):
+                        return None
+                    rows.append((node["source_line"], dict(kind="automatic", scene=scene["scene"], quote=node["txt"][:120])))
             for obj in iter_arc_objects([scene]):
                 if obj.kind != "show" or obj.name not in tracks or not obj.cue or _is_directive(obj.name, obj.cue):
                     continue
@@ -127,7 +185,7 @@ def image_references(user_id: str, project: str, *, asset: str, cursor: str, lim
                 if matches and matches[0][0] == key:
                     if not obj.line:
                         return None
-                    rows.append((obj.line, dict(scene=scene["scene"], quote=(obj.dialogue or "")[:120])))
+                    rows.append((obj.line, dict(kind="explicit", scene=scene["scene"], quote=(obj.dialogue or "")[:120])))
         return sorted(rows, key=lambda row: row[0])
 
     return scan_arc_references(user_id, project, cursor, limit, ImageReferencePage(), ImageReference, collect)
