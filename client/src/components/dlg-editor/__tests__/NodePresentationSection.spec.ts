@@ -3,7 +3,7 @@ import { reactive } from 'vue';
 import { beforeEach, expect, it, vi } from 'vitest';
 import NodePresentationSection from '../NodePresentationSection.vue';
 
-const mocks = vi.hoisted(() => ({ upload:vi.fn(), update:vi.fn(), save:vi.fn(), emit:vi.fn() }));
+const mocks = vi.hoisted(() => ({ upload:vi.fn(), update:vi.fn(), save:vi.fn(), emit:vi.fn(), catalog:vi.fn() }));
 const project = reactive({ currentProject:'灯塔' });
 const scene = reactive({
   workspaceMode:'script', currentScene:{scene:'门'}, currentFilePath:'塔.arc',
@@ -16,7 +16,7 @@ vi.mock('@/components/stores/characterStore',()=>({useCharacterStore:()=>({list:
 vi.mock('@/eventBus',()=>({default:{emit:mocks.emit,on:vi.fn(),off:vi.fn()}}));
 vi.mock('@/utils/streamingRuntime',()=>({createStreamingTask:vi.fn(),isAbortLikeError:vi.fn()}));
 vi.mock('@/services/presentationService',()=>({
-  fetchPresentationManifest:async()=>({}), fetchPresentationImageModels:async()=>({models:[]}),
+  fetchPresentationManifest:mocks.catalog, fetchPresentationImageModels:async()=>({models:[]}),
   uploadPresentationBackground:mocks.upload, getPresentationErrorMessage:(_:unknown,message:string)=>message,
 }));
 vi.mock('vue-i18n',()=>({useI18n:()=>({t:(key:string)=>key})}));
@@ -30,8 +30,37 @@ vi.mock('../../share/SparkTag.vue',()=>({default:'span'}));
 
 beforeEach(()=>{
   vi.clearAllMocks();
+  mocks.catalog.mockResolvedValue({});
   project.currentProject='灯塔';
   scene.currentNode={id:1,chr:'青',txt:'开门'};
+});
+
+it('重开插图库取回新图，找场景并看清图片后才可绑定，不重新上传',async()=>{
+  const settings={visualIllustration:{effectiveEnabled:true}};
+  const assets=Object.fromEntries(Array.from({length:8},(_,i)=>['image'+i,{
+    id:'old'+i,type:'scene_illustration',path:'img/'+i+'.png',title:'画'+i,sceneName:i===6?'塔顶':'走廊',
+  }]));
+  mocks.catalog.mockResolvedValueOnce({settings,manifest:{assets:{}}}).mockResolvedValue({settings,manifest:{assets}});
+  mocks.save.mockResolvedValueOnce(true);
+  const view=mount(NodePresentationSection);
+  await flushPromises();
+  const panel=view.get('details');
+  panel.element.open=true;
+  await panel.trigger('toggle');
+  await flushPromises();
+  await panel.get('input[type=search]').setValue('塔顶');
+  expect(panel.findAll('button')).toHaveLength(1);
+  await panel.get('button').trigger('click');
+  expect(mocks.update).not.toHaveBeenCalled();
+  expect(panel.text()).not.toContain('plates.apply');
+  await panel.get('figure img').trigger('load');
+  expect(panel.text()).toContain('开门');
+  await panel.get('figure button').trigger('click');
+  await flushPromises();
+  expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({presentation:{illustration:'image6'}}));
+  expect(mocks.save).toHaveBeenCalledOnce();
+  expect(mocks.upload).not.toHaveBeenCalled();
+  view.unmount();
 });
 
 async function startUpload() {

@@ -8,16 +8,8 @@
       <button type="button" :disabled="disabled" :aria-label="t('plates.remove')" @click="bindings.splice(index,1)"><X :size="16" /></button>
     </article>
     <template v-if="bindings.length < 12">
-      <p v-if="catalog && !assets.length">{{ t('plates.empty') }}</p>
-      <template v-if="assets.length">
-        <img v-if="chosen" class="preview" :src="image(chosen)" alt="" />
-        <div class="shelf">
-          <button v-for="asset in assets" :key="asset.id" type="button" :aria-pressed="asset.id === chosen"
-            :disabled="disabled || loading" @click="chosen = asset.id">
-            <img :src="image(asset.id)" :alt="asset.title || asset.id" loading="lazy" />
-          </button>
-        </div>
-        <template v-if="chosen">
+      <IllustrationShelf v-if="catalog?.manifest" v-model="chosen" :assets="catalog.manifest.assets || {}"
+        :base="catalog.assetBaseUrl" include-background :disabled="disabled || loading">
           <div class="search">
             <input v-model="query" :disabled="loading || disabled" maxlength="128"
               :placeholder="t('plates.search')" :aria-label="t('plates.search')" @keydown.enter.stop.prevent="locate" />
@@ -33,15 +25,15 @@
               <span>{{ hit.before }}<mark>{{ query.trim() }}</mark>{{ hit.after }}</span>
             </button>
           </template>
-        </template>
-      </template>
+      </IllustrationShelf>
     </template>
     <p v-if="loading" role="status">{{ t('plates.loading') }}</p>
     <p v-if="failed" role="alert">{{ t('plates.stale') }}</p>
   </details>
 </template>
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { onBeforeUnmount, ref, watch } from 'vue';
+import IllustrationShelf from './IllustrationShelf.vue';
 import { X } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import { fetchWithAuth } from '@/services/apiClient';
@@ -54,8 +46,6 @@ type Binding = Location & {quote:string;asset:string;alt:string};
 const props = defineProps<{project:string;disabled:boolean}>();
 const { t } = useI18n();
 const catalog = ref<PresentationPayload>();
-const assets = computed(() => Object.values(catalog.value?.manifest?.assets ?? {}).filter(item =>
-  ['background','scene_illustration'].includes(item.type) && item.path && (item.targets ?? ['web']).includes('web')));
 function image(id:string) {
   const asset = catalog.value?.manifest?.assets?.[id];
   return asset && presentationAssetUrl({...asset,url:undefined},catalog.value?.assetBaseUrl);
@@ -107,13 +97,9 @@ summary,button { color:var(--spark-revision-mark); cursor:pointer; }
 p,small { display:block; font-size:.87em; line-height:1.6; margin:6px 0; }
 button,input { font:inherit; background:none; border:0; min-width:0; padding:7px; }
 input { border:1px solid var(--spark-revision-rule); width:100%; border-radius:6px; color:inherit; }
-.search,article,.shelf { display:flex; align-items:center; gap:10px; margin:8px 0; }
+.search,article { display:flex; align-items:center; gap:10px; margin:8px 0; }
 .search input,article div { flex:1; min-width:0; }
-.shelf { overflow:auto; padding:3px; }
 img { display:block; height:66px; width:94px; object-fit:cover; border-radius:5px; }
-.preview { width:100%; height:clamp(110px,20vh,200px); object-fit:contain; }
-.shelf button { flex:none; padding:3px; border-radius:6px; }
-button[aria-pressed=true] { outline:2px solid var(--spark-revision-mark); }
 .passage { width:100%; text-align:start; line-height:1.7; }
 .passage span { color:var(--spark-text); }
 button:disabled { opacity:.55; cursor:default; }

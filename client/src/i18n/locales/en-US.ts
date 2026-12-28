@@ -1611,6 +1611,10 @@ const enUS = {
     failed: "Could not verify this list. Refresh its status before retrying.",
   },
   plates: {
+    filter: "Search by title, scene or ID",
+    noImages: "No matching images",
+    reuse: "Choose a project illustration",
+    apply: "Use for this line",
     title: "Illustrations in the text",
     scope: "Pick an image, then find a line. Only this reading edition includes it. Sharing also publishes the image and description. One image per paragraph.",
     empty: "No images yet. Upload a background or illustration in the scene preview first.",

@@ -166,6 +166,23 @@
               <span v-if="currentIllustrationId" class="illustration-badge">{{ currentIllustrationId }}</span>
             </div>
 
+            <details ref="shelf" class="illustration-shelf" @toggle="toggleShelf">
+              <summary>{{ t('plates.reuse') }}</summary>
+              <template v-if="shelfOpen">
+                <small v-if="refreshing" role="status">{{ t('plates.loading') }}</small>
+                <button v-else-if="!presentationManifest" type="button" @click="refreshShelf">{{ t('common.retry') }}</button>
+                <IllustrationShelf v-else v-model="candidate" :assets="manifestAssets" :disabled="presentationGenerationBusy || applying"
+                  :base="'/api/presentation/' + encodeURIComponent(projectStore.currentProject) + '/assets'">
+                  <template #default="{picture}">
+                    <p>{{ currentDialogueNode?.txt }}</p>
+                    <FrameCrop :key="picture.url" compact :src="picture.url" :name="picture.name"/>
+                    <ui-button size="small" :loading="applying" :disabled="presentationGenerationBusy || applying || alreadyBound"
+                      @click="applyPicture">{{ t(alreadyBound ? 'imageTrial.same' : 'plates.apply') }}</ui-button>
+                  </template>
+                </IllustrationShelf>
+              </template>
+            </details>
+
             <div class="participants-box">
               <div class="field-sublabel">{{ t('nodeEditor.presentation.participatingCharacters') }}</div>
               <ui-select
@@ -231,6 +248,7 @@
 <script setup lang="ts">
 import FrameCrop from './FrameCrop.vue';
 import DialogueImages from './DialogueImages.vue';
+import IllustrationShelf from './IllustrationShelf.vue';
 import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { indexPresentationAssets, presentationAssetUrl } from '@/utils/playerPresentation';
@@ -314,6 +332,34 @@ const manifestAssets = computed<Record<string, PresentationAsset>>(() => {
 const resolveAsset = computed(() => indexPresentationAssets(manifestAssets.value));
 const characterNames = computed(() => Object.fromEntries(characterStore.list.map(c => [c.id, c.name || ''])));
 const currentBackgroundAsset = computed(() => resolveAsset.value(currentBackgroundId.value, 'background'));
+const shelf = ref<HTMLDetailsElement>();
+const shelfOpen = ref(false);
+const candidate = ref('');
+const applying = ref(false);
+const refreshing = ref(false);
+const alreadyBound = computed(() => !!candidate.value && resolveAsset.value(currentIllustrationId.value,'scene_illustration')
+  === resolveAsset.value(candidate.value,'scene_illustration'));
+async function refreshShelf() {
+  refreshing.value = true;
+  try { await loadPresentationManifest(); }
+  finally { refreshing.value = false; }
+}
+function toggleShelf() {
+  shelfOpen.value = !!shelf.value?.open;
+  if (shelfOpen.value && !refreshing.value) void refreshShelf();
+}
+async function applyPicture() {
+  if (applying.value || presentationGenerationBusy.value || !candidate.value || alreadyBound.value ||
+      !resolveAsset.value(candidate.value,'scene_illustration')) return;
+  const version = selectionVersion;
+  applying.value = true;
+  try {
+    if (await setDialoguePresentationValue('illustration', candidate.value) && version === selectionVersion && shelf.value) {
+      shelf.value.open = false;
+      candidate.value = '';
+    }
+  } finally { applying.value = false; }
+}
 const currentBackgroundPreviewUrl = computed(() => (
   presentationAssetUrl(currentBackgroundAsset.value, '/api/presentation/' + encodeURIComponent(projectStore.currentProject) + '/assets')
 ));
@@ -482,7 +528,12 @@ async function loadPresentationManifest() {
 
 // 台词编号只在局部唯一。来回切换同一节点，也要作废上一次操作。
 let selectionVersion = 0;
-function invalidateSelection() { selectionVersion++; }
+function invalidateSelection() {
+  selectionVersion++;
+  candidate.value = '';
+  shelfOpen.value = false;
+  if (shelf.value) shelf.value.open = false;
+}
 watch([() => projectStore.currentProject, () => sceneStore.currentFilePath,
   () => sceneStore.currentScene, currentDialogueNode], invalidateSelection, { flush:'sync' });
 onBeforeUnmount(invalidateSelection);
@@ -803,6 +854,9 @@ watch([() => projectStore.currentProject, isNovelMode], () => {
   gap: 12px;
   padding: 4px 0;
 }
+.illustration-shelf { min-width:0; line-height:1.65; overflow-wrap:anywhere; }
+.illustration-shelf summary { color:var(--spark-revision-mark); cursor:pointer; padding:.4em 0; }
+.illustration-shelf p { padding:.45em .8em; margin:.3em 0; background:linear-gradient(95deg,var(--spark-revision-wash),transparent); }
 
 .presentation-field-group {
   display: flex;
