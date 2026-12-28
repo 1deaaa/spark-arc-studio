@@ -153,6 +153,24 @@ export async function saveStory(projectName: string, filename: string, data: str
   return result;
 }
 
+export type DialogueMergeRow = {
+  index: number; scene: string; speaker: string; choices: string[];
+  base: string; current: string; draft: string; conflict: boolean;
+};
+export type DialogueDecisions = Record<number, 'current' | 'draft'>;
+type MergeResult = { rows: DialogueMergeRow[] } | (Pick<StoryFileContentResponse,
+  'content' | 'editor_content' | 'edit_issue' | 'edit_issues'> & { revision: string });
+
+export async function mergeStoryDialogue(projectName: string, filename: string, expectedRevision: string,
+  base: string, draft: string, decisions?: DialogueDecisions): Promise<MergeResult> {
+  const response = await fetchWithAuth('/api/story-dialogue-merge', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ projectName, filename, expectedRevision, base, draft, decisions }),
+  });
+  if (!response.ok) throw new Error(response.status === 409 ? 'stale' : response.status === 422 ? 'structure' : 'failed');
+  return response.json();
+}
+
 export async function absorbStoryMemory(projectName: string, filename: string, expectedRevision?: string): Promise<StoryMutationResult & { queued?: boolean }> {
   const response = await fetchWithAuth('/api/story-memory/absorb-story', {
     method: 'POST',

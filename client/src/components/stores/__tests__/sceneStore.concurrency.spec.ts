@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   absorbStoryMemory: vi.fn(),
   fetchStoryFile: vi.fn(),
   fetchStoryRevision: vi.fn(),
+  mergeStoryDialogue: vi.fn(),
   saveStory: vi.fn(),
 }));
 
@@ -16,6 +17,7 @@ vi.mock('@/services/api', async () => {
     absorbStoryMemory: mocks.absorbStoryMemory,
     fetchStoryFile: mocks.fetchStoryFile,
     fetchStoryRevision: mocks.fetchStoryRevision,
+    mergeStoryDialogue: mocks.mergeStoryDialogue,
     saveStory: mocks.saveStory,
     getProjectWorkspaceMode: vi.fn(async () => 'script'),
   };
@@ -40,6 +42,7 @@ describe('sceneStore 并发契约', () => {
     localStorage.clear();
     mocks.fetchStoryFile.mockReset();
     mocks.fetchStoryRevision.mockReset();
+    mocks.mergeStoryDialogue.mockReset();
     mocks.saveStory.mockReset();
     mocks.absorbStoryMemory.mockReset();
     useProjectStore()._currentProject = 'demo';
@@ -232,6 +235,29 @@ describe('sceneStore 并发契约', () => {
     store.scriptData = '定稿';
     await store.flushStorySave();
     expect(mocks.saveStory).toHaveBeenLastCalledWith('demo', '比较.md', '定稿', 'r4');
+  });
+
+  it('ARC 合稿预览不替换草稿，提交失败保留现场，成功载入实际投影且不重复保存', async () => {
+    const store = useSceneStore();
+    const base = '# 夜\n[旁白]\n雨落';
+    const current = base.replace('雨落', '起风');
+    mocks.fetchStoryFile.mockResolvedValueOnce({ content: base, revision: 'v1' });
+    await store.loadStory('合稿剧本');
+    store.currentScene!.dia[0].txt = '下雪';
+    mocks.saveStory.mockRejectedValueOnce({ code: 'revision_conflict', current: { revision: 'v2', content: current } });
+    await store.flushStorySave();
+    const rows = [{ index: 0, conflict: true }];
+    mocks.mergeStoryDialogue.mockResolvedValueOnce({ rows }).mockRejectedValueOnce(new Error('stale'))
+      .mockResolvedValueOnce({ content: current + '\n@plugin wind', editor_content: current, revision: 'v3' });
+    expect(await store.mergeConflictDialogue()).toEqual(rows);
+    await expect(store.mergeConflictDialogue({ 0: 'draft' })).rejects.toThrow('stale');
+    expect(store.currentScene!.dia[0].txt).toBe('下雪');
+    await store.mergeConflictDialogue({ 0: 'current' });
+    expect(store.currentScene!.dia[0].txt).toBe('起风');
+    expect(store.conflict).toBeNull();
+    expect(store.savedStoryRevision()).toBe('v3');
+    await store.flushStorySave();
+    expect(mocks.saveStory).toHaveBeenCalledTimes(1);
   });
 
   it('局部改句按落盘原文恢复比较基线，不为排版差异重复提交', async () => {

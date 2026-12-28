@@ -2487,6 +2487,12 @@ const koKR = {
     canvas: '캔버스',
   },
   storyConflict: {
+    dialogueMerge: "대사별 병합",
+    mergeCount: "변경 {total}개 · 선택 필요 {left}개",
+    agree: "양쪽 일치",
+    mergeStale: "버전이 바뀌었습니다. 돌아가서 다시 비교하세요.",
+    mergeStructure: "대사 위치가 불분명하거나 구조가 달라졌습니다. 원고를 직접 비교하세요.",
+    mergeFailed: "병합 결과를 확인할 수 없습니다. 다시 비교하세요.",
     merge: "원고 합치기",
     mergeTitle: "병합 미리보기",
     suggested: "양쪽 수정을 반영했습니다. 저장하기 전에 확인하세요.",

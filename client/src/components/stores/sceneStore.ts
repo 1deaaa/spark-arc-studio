@@ -5,7 +5,7 @@ import { getUserId } from '@/services/apiClient';
 import { defineStore } from 'pinia';
 import { reactive } from 'vue';
 import { i18n } from '@/i18n';
-import { absorbStoryMemory, fetchStoryFile, fetchStoryRevision, saveStory, getProjectWorkspaceMode } from '@/services/api';
+import { absorbStoryMemory, fetchStoryFile, fetchStoryRevision, mergeStoryDialogue, type DialogueDecisions, saveStory, getProjectWorkspaceMode } from '@/services/api';
 import { useProjectStore } from './projectStore';
 import bus from '@/eventBus';
 import { parseArc, serializeToArc, type ActValue, type ArcDialogueNode, type ArcOptionNode, type ArcScene } from '@/services/arcParser';
@@ -569,6 +569,29 @@ export const useSceneStore = defineStore('scene', {
           storySaveSchedulers.get(key)?.hasPending()) return;
       this.conflict = { preview: true, key, filePath, base: base.content,
         draft: lastPersistedStoryPayload.get(key)!, current: { ...data, revision } };
+    },
+    async mergeConflictDialogue(decisions?: DialogueDecisions) {
+      const identity = this._currentStoryIdentity();
+      const entry = this.conflict;
+      const revision = entry?.current?.revision;
+      if (!entry || entry.preview || !identity || entry.key !== identity.key || !revision ||
+          entry.filePath.endsWith('.md')) throw new Error('stale');
+      const unchanged = () => this.conflict === entry && entry.current?.revision === revision &&
+        this._currentStoryIdentity()?.key === identity.key &&
+        entry.draft === serializeStoryDataForSave(entry.filePath, this.scriptData, this.novelConception);
+      if (!unchanged()) throw new Error('stale');
+      const response = await mergeStoryDialogue(identity.projectName, entry.filePath, revision,
+        entry.base, entry.draft, decisions);
+      if (!unchanged()) throw new Error('stale');
+      if ('rows' in response) {
+        if (decisions || !response.rows.length) throw new Error('structure');
+        return response.rows;
+      }
+      if (!decisions || !response.revision || typeof response.content !== 'string') throw new Error('failed');
+      // 只在服务端确认提交后接纳实际落盘稿，保留扩展指令的投影与原文两份视图。
+      entry.current = response;
+      saveCreativeCache(memoryKey(identity.key), { revision: response.revision, state: 'pending' });
+      await this.resolveConflict('discard');
     },
     async resolveConflict(action: 'discard' | 'compare' | 'apply' | 'later', merged?: string) {
       const conflict = this.conflict;

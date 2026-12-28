@@ -2487,6 +2487,12 @@ const zhCN = {
     canvas: '连线画布',
   },
   storyConflict: {
+    dialogueMerge: "逐句合稿",
+    mergeCount: "改动 {total} 句 · 待选择 {left} 句",
+    agree: "两边一致",
+    mergeStale: "版本已变化，请返回重新比较。",
+    mergeStructure: "无法确定台词位置或结构有变化，请对照原稿手动处理。",
+    mergeFailed: "无法核对合稿结果，请重新比较后确认。",
     merge: "一起合稿",
     mergeTitle: "合稿预览",
     suggested: "已把两边的修改放进同一份草稿。请核对后再保存。",

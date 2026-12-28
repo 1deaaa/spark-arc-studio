@@ -6,7 +6,8 @@
         <span>{{ excerpt.same ? t('storySave.sameText') : t('storySave.changesFrom', { line: excerpt.line }) }}</span>
         <label><input type="checkbox" v-model="fullText"> {{ t('storySave.fullText') }}</label>
       </div>
-      <div class="columns" :class="{ preview: conflict.preview, editing }">
+      <DialogueMerge v-if="lines" :rows="lines" :busy="busy" @apply="reviewDialogue" @back="lines = undefined" />
+      <div v-else class="columns" :class="{ preview: conflict.preview, editing }">
         <section v-for="column in visibleColumns" :key="column">
           <strong>{{ labels[column] }}</strong>
           <pre>{{ excerpt && !fullText && column !== 'draft' ? excerpt.parts[column] : column === 'current' ? conflict.current?.content ?? t('storyConflict.missing') : conflict[column] }}</pre>
@@ -19,6 +20,7 @@
         <span v-if="!validMerge" role="alert">{{ t('storyConflict.invalidMerge') }}</span>
       </label>
       <p v-if="conflict.current?.edit_issue">{{ t('storyConflict.protected', { line: conflict.current.edit_issue.line, reason: t('storyConflict.' + conflict.current.edit_issue.code) }) }}</p>
+      <p v-if="mergeError" role="alert">{{ t('storyConflict.' + mergeError) }}</p>
       <p v-if="failed" role="alert">{{ t('storyConflict.failed') }}</p>
       <template #footer>
         <ui-space v-if="conflict.preview">
@@ -30,9 +32,11 @@
           <ui-button :disabled="busy" @click="download(merged)">{{ t('storyConflict.exportMerge') }}</ui-button>
           <ui-button type="primary" :disabled="busy || !validMerge" @click="resolve('apply')">{{ t('storyConflict.saveMerge') }}</ui-button>
         </ui-space>
-        <ui-space v-else>
+        <ui-space v-else-if="!lines">
           <ui-button v-if="conflict.current && conflict.filePath.endsWith('.md')" type="primary" :disabled="busy"
             @click="startMerge">{{ t('storyConflict.merge') }}</ui-button>
+          <ui-button v-else-if="conflict.current" type="primary" :disabled="busy"
+            @click="reviewDialogue()">{{ t('storyConflict.dialogueMerge') }}</ui-button>
           <ui-button @click="download(conflict.draft)">{{ t('storyConflict.copy') }}</ui-button>
           <ui-button :disabled="busy" @click="resolve('compare')">{{ t('storyConflict.compare') }}</ui-button>
           <ui-button :disabled="busy" @click="resolve('discard')">{{ t('storyConflict.discard') }}</ui-button>
@@ -48,6 +52,8 @@ import { computed, ref, watch } from 'vue';
 import { UiButton, UiCard, UiModal, UiSpace } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { compareExcerpt, editableNovel, suggestNovelMerge } from '@/services/storyComparison';
+import type { DialogueDecisions, DialogueMergeRow } from '@/services/storyService';
+import DialogueMerge from './DialogueMerge.vue';
 import { useSceneStore } from '@/components/stores/sceneStore';
 
 const { t } = useI18n();
@@ -60,6 +66,24 @@ const labels = computed(() => ({
 }));
 const fullText = ref(false);
 const editing = ref(false);
+const lines = ref<DialogueMergeRow[]>();
+const mergeError = ref('');
+async function reviewDialogue(decisions?: DialogueDecisions) {
+  if (busy.value) return;
+  busy.value = true;
+  mergeError.value = '';
+  const entry = conflict.value;
+  try {
+    lines.value = await store.mergeConflictDialogue(decisions);
+  } catch (error) {
+    if (entry === conflict.value) {
+      mergeError.value = error instanceof Error && error.message === 'stale' ? 'mergeStale'
+        : error instanceof Error && error.message === 'structure' ? 'mergeStructure' : 'mergeFailed';
+    }
+  } finally {
+    busy.value = false;
+  }
+}
 const merged = ref('');
 const validMerge = computed(() => !!merged.value.trim() && editableNovel(merged.value));
 const suggestion = computed(() => {
@@ -74,6 +98,8 @@ function startMerge() {
 watch([conflict, () => conflict.value?.current?.revision], () => {
   fullText.value = failed.value = editing.value = false;
   merged.value = '';
+  lines.value = undefined;
+  mergeError.value = '';
 });
 const excerpt = computed(() => {
   const entry = conflict.value;

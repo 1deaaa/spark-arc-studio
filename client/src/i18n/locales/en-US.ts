@@ -2487,6 +2487,12 @@ const enUS = {
     canvas: 'Canvas',
   },
   storyConflict: {
+    dialogueMerge: "Merge dialogue",
+    mergeCount: "{total} changed · {left} to choose",
+    agree: "Both agree",
+    mergeStale: "Version changed. Go back and compare again.",
+    mergeStructure: "Uncertain position or structural changes. Review the originals manually.",
+    mergeFailed: "Could not verify the merge. Compare again.",
     merge: "Merge drafts",
     mergeTitle: "Merge preview",
     suggested: "Both sets of edits are included. Review before saving.",

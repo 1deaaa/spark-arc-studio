@@ -4,7 +4,7 @@ import re
 from collections import Counter, defaultdict
 
 from core.text_patch import plan_patch
-from story.arc_compatibility import inspect_arc
+from story.arc_compatibility import editor_projection, inspect_arc
 from story.arc_parser import format_speaker_marker, parse_arc
 from story.arc_replay import Walker
 from story.change_contract import ChangeImpact, DialogueChange, Edit, ReplayEdit, SpeakerEdits
@@ -71,14 +71,23 @@ def _dialogue_offsets(source: str, texts: set[str]):
     return offsets
 
 
+def _arc_signature(scenes):
+    # 只归一化场景字段的顺序，保留节点内动作的派发顺序和元数据值类型。
+    return json.dumps([dict(sorted(scene.items())) for scene in scenes], ensure_ascii=False, allow_nan=False)
+
+
+def _patch_dialogues(source, counts, changes):
+    positions = _dialogue_offsets(source, {text for text, _, _ in changes})
+    if any(len(positions[text]) != counts[text] for text, _, _ in changes):
+        raise ValueError("无法唯一定位台词")
+    return plan_patch(source, [(a, b) for a, b, _ in changes],
+                      offsets=[positions[a][ordinal] for a, _, ordinal in changes]).content
+
+
 def preserve_dialogue_layout(source: str, edited: str) -> str:
     """仅当逐句回填能完整重建编辑器提交的解析树时，沿用原稿排版。"""
     def parse(text):
         return parse_arc(text.replace("\r\n", "\n").replace("\r", "\n"))
-
-    def signature(scenes):
-        # 只归一化场景字段的顺序，保留节点内动作的派发顺序和元数据值类型。
-        return json.dumps([dict(sorted(scene.items())) for scene in scenes], ensure_ascii=False, allow_nan=False)
 
     try:
         before, after = parse(source), parse(edited)
@@ -97,19 +106,71 @@ def preserve_dialogue_layout(source: str, edited: str) -> str:
                 changes.append((text, replacement, seen[text]))
                 left["txt"] = replacement
             seen[text] += 1
-        if not changes or signature(before) != signature(after) or inspect_arc(edited).issue:
+        if not changes or _arc_signature(before) != _arc_signature(after) or inspect_arc(edited).issue:
             return edited
-        texts = {text for text, _, _ in changes}
-        positions = _dialogue_offsets(source, texts)
-        if any(len(positions[text]) != counts[text] for text in texts):
-            return edited
-        result = plan_patch(source, [(a, b) for a, b, _ in changes],
-                            offsets=[positions[a][ordinal] for a, _, ordinal in changes])
-        if signature(parse(result.content)) == signature(after):
-            return result.content
+        result = _patch_dialogues(source, counts, changes)
+        if _arc_signature(parse(result)) == _arc_signature(after):
+            return result
     except (ValueError, RecursionError):
         pass
     return edited
+
+
+def _merge_tree(source: str):
+    normalized = source.replace("\r\n", "\n").replace("\r", "\n")
+    projected, skipped = editor_projection(normalized)
+    if inspect_arc(projected).issue:
+        raise ValueError("结构异常")
+    tree = parse_arc(projected)
+    entries = [(scene["scene"], node, path) for scene in tree for node, path in _dialogues(scene["dia"])]
+    lines = normalized.split("\n")
+    return tree, entries, [lines[issue.line - 1] for issue in skipped]
+
+
+def merge_dialogues(source: str, base: str, draft: str, decisions: dict | None):
+    """以最新原文件为唯一回填目标。预览和提交重新核对三份稿的结构、顺序和每个位置。"""
+    current, live, ignored = _merge_tree(source)
+    original, old, _ = _merge_tree(base)
+    proposed, local, unknown = _merge_tree(draft)
+    if unknown or not live or len(live) != len(old) or len(old) != len(local):
+        raise ValueError("台词结构不一致")
+    # 同一说话人连续台词互换时树形可能完全相同，不能将调序误认为两处独立改写。
+    originals = {node["txt"] for _, node, _ in old}
+    counts = Counter(node["txt"] for _, node, _ in live)
+    seen = Counter()
+    rows, changes, required = [], [], set()
+    for index, ((scene, node, choices), (_, previous, _), (_, edited, _)) in enumerate(zip(live, old, local, strict=True)):
+        text, initial, candidate = node["txt"], previous["txt"], edited["txt"]
+        ordinal = seen[text]
+        seen[text] += 1
+        target = text
+        if text != initial or candidate != initial:
+            if not all(value and "\n" not in value for value in (text, initial, candidate)):
+                raise ValueError("只支持单行台词")
+            if any(value != initial and value in originals for value in (text, candidate)):
+                raise ValueError("疑似台词调序")
+            conflict = text != initial and candidate != initial and text != candidate
+            if conflict:
+                required.add(str(index))
+            if text == initial or (conflict and decisions and decisions.get(str(index)) == "draft"):
+                target = candidate
+            rows.append(dict(index=index, scene=scene, choices=choices,
+                             speaker=format_speaker_marker(node.get("chr"), node.get("speaker") or "")[1:-1],
+                             base=initial, current=text, draft=candidate, conflict=conflict))
+            if target != text:
+                changes.append((text, target, ordinal))
+        # 统一台词后比较整棵树，分支、动作、构思等任何其他字段变化都终止合稿。
+        node["txt"] = previous["txt"] = edited["txt"] = target
+    expected = _arc_signature(current)
+    if _arc_signature(original) != expected or _arc_signature(proposed) != expected or not rows:
+        raise ValueError("只支持台词变更")
+    if decisions is not None and set(decisions) != required:
+        raise ValueError("需要逐句核对冲突")
+    result = _patch_dialogues(source, counts, changes) if changes else source
+    checked, _, preserved = _merge_tree(result)
+    if preserved != ignored or _arc_signature(checked) != expected:
+        raise ValueError("保留原排版失败")
+    return rows, result
 
 
 def speaker_edits(source: str, request: SpeakerEdits) -> list[Edit]:

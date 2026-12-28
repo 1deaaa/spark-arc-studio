@@ -2487,6 +2487,12 @@ const jaJP = {
     canvas: 'キャンバス',
   },
   storyConflict: {
+    dialogueMerge: "台詞ごとに統合",
+    mergeCount: "変更 {total} 件 · 残り {left} 件",
+    agree: "両方一致",
+    mergeStale: "版が変わりました。戻って再比較してください。",
+    mergeStructure: "台詞の位置が不明か構造が異なります。原稿を確認してください。",
+    mergeFailed: "統合結果を確認できません。再比較してください。",
     merge: "原稿を統合",
     mergeTitle: "統合プレビュー",
     suggested: "両方の変更をまとめました。確認してから保存してください。",

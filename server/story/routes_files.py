@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
-from typing import List, Optional, Any
+from typing import List, Optional, Any, Literal
 import os
 import json
 import shutil
@@ -18,7 +18,7 @@ from core.utils import (
 )
 from core.manuscript_identity import ManuscriptIdentities
 from core.text_revision import RevisionConflict, commit_text, read_manuscript_snapshot, read_text_snapshot, read_text_source
-from story.change_impact import preserve_dialogue_layout
+from story.change_impact import merge_dialogues, preserve_dialogue_layout
 from story.rename_service import RenameRequest, folder_revision, rename_story
 from story.rename_recovery import RecoveryConflict, pending_rename, recover_rename
 from story.arc_references import ReferenceInput, ReferencePage, scene_references
@@ -30,6 +30,7 @@ from story.arc_compatibility import editor_fields, editor_projection, editor_war
 from story.arc_parser import serialize_to_arc
 from story.reading_order import ReadingOrder
 from story.file_naming import (
+    resolve_manuscript,
     StoryRenameConflictError,
     build_display_story_path,
     build_story_filename,
@@ -345,6 +346,42 @@ async def get_file_content(project_name: str, path: str, user: Optional[dict] = 
         return JSONResponse(status_code=503, content={"error": "manuscript_unavailable"})
     except Exception as exc:
         return JSONResponse(status_code=500, content={"error": f"读取文件失败: {exc}"})
+
+
+class DialogueMergeRequest(BaseModel):
+    projectName: str
+    filename: str
+    expectedRevision: str = Field(min_length=1)
+    base: str = Field(max_length=2097152)
+    draft: str = Field(max_length=2097152)
+    decisions: dict[str, Literal["draft", "current"]] | None = None
+
+
+@files_router.post('/api/story-dialogue-merge')
+async def merge_story_dialogue(data: DialogueMergeRequest, user: dict = Depends(get_current_user)):
+    """省略决策时只预览。提交必须再次提供同一版号和每个冲突位置的选择。"""
+    try:
+        owner = str(user["user_id"])
+        project = normalize_project_name(data.projectName)
+        if blocked := _recovery_required(get_project_stories_path(owner, project)):
+            return blocked
+        path = resolve_manuscript(owner, project, data.filename)
+        if not path.lower().endswith(".arc"):
+            raise ValueError("需要 ARC")
+        current, source = read_text_source(path)
+        if current.revision != data.expectedRevision:
+            raise RevisionConflict(current)
+        rows, result = merge_dialogues(source, data.base, data.draft, data.decisions)
+        if data.decisions is None:
+            return {"rows": rows}
+        saved = commit_text(path, result, expected=current.revision)
+        return {**vars(saved), **editor_fields(saved.content)}
+    except RevisionConflict:
+        return JSONResponse(status_code=409, content={"code": "revision_conflict"})
+    except (ValueError, RecursionError, UnsafePathError):
+        return JSONResponse(status_code=422, content={"code": "arc_merge"})
+    except (LookupError, OSError):
+        return JSONResponse(status_code=409, content={"code": "manuscript_unavailable"})
 
 
 @files_router.post('/api/save-story')
