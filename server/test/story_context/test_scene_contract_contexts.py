@@ -301,3 +301,13 @@ def test_scriptwriter_handoff_context_resolves_outline_contract_from_task(monkey
     assert "当前场景事实包" in context
     assert "沈棠、林烬" in context
     assert "写作前核对本交接包" in context
+
+
+def test_outline_keeps_reader_emotion_and_mixed_references() -> None:
+    raw = "## 一 · 开端\n### 1-1 起航\n> 目标：出海 | 情感目标：如释重负 | 情绪：紧张 | 对应节拍：[节拍 3][7]、归航"
+    outline = parse_outline_markup(serialize_outline_to_markup(parse_outline_markup(raw)))
+    scene = outline["nodes"][0]["children"][0]
+    assert scene["objective"] == "出海"
+    assert scene["emotional_target"] == "如释重负"
+    assert scene["mood"] == "紧张"
+    assert scene["beat_refs"] == ["Beat 3", "7", "归航"]

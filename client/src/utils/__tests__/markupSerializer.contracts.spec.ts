@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   parseBeatSheetMarkup,
   parseOutlineMarkup,
+  outlineBeats,
   serializeBeatSheetToMarkup,
   serializeOutlineToMarkup,
 } from '../markupSerializer';
@@ -79,4 +80,12 @@ describe('结构产物 Markup 契约', () => {
     expect(parsed.nodes[0].children[0].beat_refs).toEqual(['Beat 1']);
     expect(serializeOutlineToMarkup(parsed)).toContain('对应节拍：Beat 1');
   });
+});
+
+it('改换节拍后保留自定义引用，区分场景目标和读者感受',()=>{
+  const raw='## 一 · 开端\n### 1-1 起航\n> 目标：出海 | 情感目标：如释重负 | 情绪：紧张 | 张力：Explosive | 对应节拍：Beat 1';
+  const data=parseOutlineMarkup(raw);
+  Object.assign(data.nodes[0].children[0],outlineBeats('[节拍 3][7]、归航'));
+  const scene=parseOutlineMarkup(serializeOutlineToMarkup(data)).nodes[0].children[0];
+  expect(scene).toMatchObject({beat_refs:['Beat 3','7','归航'],mapped_beats:[3,7],objective:'出海',emotional_target:'如释重负',mood:'紧张',tension:'Explosive'});
 });

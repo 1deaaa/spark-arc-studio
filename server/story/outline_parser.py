@@ -164,7 +164,9 @@ def parse_outline_markup(text: str) -> Dict[str, Any]:
                     if len(kv) == 2:
                         k = kv[0].strip()
                         v = kv[1].strip()
-                        if '情绪' in k or 'mood' in k.lower():
+                        if k.lower() in ('情绪目标', '情感目标', 'emotional_target'):
+                            current_scene['emotional_target'] = v
+                        elif '情绪' in k or 'mood' in k.lower():
                             current_scene['mood'] = v
                         elif '张力' in k or 'tension' in k.lower():
                             current_scene['tension'] = v
@@ -478,6 +480,8 @@ def serialize_outline_to_markup(outline: Dict[str, Any]) -> str:
 
             # 场景元数据
             meta_parts = []
+            if scene.get('emotional_target'):
+                meta_parts.append(f"情感目标：{scene['emotional_target']}")
             mood = scene.get('mood', '')
             if mood:
                 meta_parts.append(f"情绪：{mood}")
@@ -629,12 +633,7 @@ def serialize_synopsis_to_markup(synopsis: Dict[str, Any]) -> str:
 def _parse_beat_refs(value: str) -> list[str]:
     """解析节拍引用，避免把 ``[beat 1]`` 按空格拆成两个引用。"""
     text = str(value or "").strip()
-    labeled = re.findall(
-        r"(?:beat|节拍)\s*[,，:：]?\s*(\d+)",
-        text,
-        flags=re.IGNORECASE,
-    )
-    if labeled:
-        return [f"Beat {number}" for number in labeled]
-    text = text.strip("[]【】")
-    return [item.strip() for item in re.split(r"[,，、;；]+", text) if item.strip()]
+    text = re.sub(r"[\]】]\s*[\[【]", ",", text)
+    text = re.sub(r"(?:beat|节拍)\s*[,，:：]?\s*(\d+)", r"Beat \1", text, flags=re.IGNORECASE)
+    parts = (item.strip().strip("[]【】").strip() for item in re.split(r"[,，、;；]+", text))
+    return [item for item in parts if item]

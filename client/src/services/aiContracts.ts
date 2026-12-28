@@ -306,13 +306,14 @@ export type OutlineScene = {
   type: 'scene';
   description: string;
   mood: string;
-  tension: 'Low' | 'Medium' | 'High';
+  tension: 'Low' | 'Medium' | 'High' | 'Explosive';
   characters: string[];
   mapped_beats: number[];
   beat_refs?: string[];
   guide?: string;
   key_dialogues?: string[];
   location?: string;
+  emotional_target?: string;
   time?: string;
   pre_state?: string;
   objective?: string;

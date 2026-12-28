@@ -204,14 +204,17 @@ function generateId(prefix: string): string {
   return `${prefix}_${Date.now()}_${++_idCounter}`;
 }
 
-function parseBeatRefs(value: string): string[] {
-  const labeled = Array.from(value.matchAll(/(?:beat|节拍)\s*[,，:：]?\s*(\d+)/gi));
-  if (labeled.length > 0) return labeled.map(match => `Beat ${match[1]}`);
-  return value
-    .replace(/^[\[【]|[\]】]$/g, '')
+export function outlineBeats(value: string) {
+  // 修复旧稿拆开的编号，同时保留混排的数字与作者命名的节拍。
+  const beat_refs = value.replace(/[\]】]\s*[\[【]/g, ',').replace(/(?:beat|节拍)\s*[,，:：]?\s*(\d+)/gi, 'Beat $1')
     .split(/[,，、;；]+/)
-    .map(item => item.trim())
+    .map(item=>item.trim().replace(/^[\[【]|[\]】]$/g,'').trim())
     .filter(Boolean);
+  const mapped_beats = beat_refs.flatMap(item=>{
+    const id=item.match(/^(?:Beat )?(\d+)$/);
+    return id ? [Number(id[1])] : [];
+  });
+  return {beat_refs,mapped_beats};
 }
 
 export function parseOutlineMarkup(text: string): OutlineData {
@@ -325,9 +328,11 @@ export function parseOutlineMarkup(text: string): OutlineData {
           const k = kv[0].trim().toLowerCase();
           const v = kv[1].trim();
 
-          if (k.includes('情绪') || k.includes('mood')) currentScene.mood = v;
+          if (['情感目标','情绪目标','emotional_target'].includes(k)) currentScene.emotional_target = v;
+          else if (k.includes('情绪') || k.includes('mood')) currentScene.mood = v;
           else if (k.includes('张力') || k.includes('tension')) {
-            if (v.toLowerCase().includes('low') || v.includes('低')) currentScene.tension = 'Low';
+            if (v.toLowerCase()==='explosive' || v==='极强') currentScene.tension='Explosive';
+            else if (v.toLowerCase().includes('low') || v.includes('低')) currentScene.tension = 'Low';
             else if (v.toLowerCase().includes('high') || v.includes('高')) currentScene.tension = 'High';
             else currentScene.tension = 'Medium';
           }
@@ -335,10 +340,7 @@ export function parseOutlineMarkup(text: string): OutlineData {
             currentScene.characters = v.split(/[,，、]+/).map(s => s.trim()).filter(Boolean);
           }
           else if (k.includes('节拍') || k.includes('beat')) {
-            currentScene.beat_refs = parseBeatRefs(v);
-            currentScene.mapped_beats = v.split(/[,，、]+/)
-              .map(s => parseInt(s.replace(/\D/g, '')))
-              .filter(n => !isNaN(n));
+            Object.assign(currentScene,outlineBeats(v));
           }
           else if (k.includes('指引') || k.includes('guide')) currentScene.guide = v;
           else if (k.includes('地点') || k.includes('location')) currentScene.location = v;
@@ -386,6 +388,41 @@ export function parseOutlineMarkup(text: string): OutlineData {
 
 // ==================== 序列化器（容错） ====================
 
+// 历史对照与存盘共用场景元数据的字段、顺序和节拍引用规则。
+export function outlineSceneMetadata(scene:OutlineScene):string[] {
+  // 场景元数据
+  const metaParts: string[] = [];
+  if (scene.emotional_target) metaParts.push('情感目标：'+scene.emotional_target);
+  if (scene.mood) metaParts.push(`情绪：${scene.mood}`);
+  if (scene.tension) metaParts.push(`张力：${scene.tension}`);
+  if (scene.characters && scene.characters.length > 0) {
+    metaParts.push(`登场：${scene.characters.join(', ')}`);
+  }
+  const beatRefs = scene.beat_refs?.length
+    ? scene.beat_refs
+    : (scene.mapped_beats || []).map(String);
+  if (beatRefs.length > 0) metaParts.push(`对应节拍：${beatRefs.join(', ')}`);
+  if (scene.guide) metaParts.push(`指引：${scene.guide}`);
+  const scalarFields: Array<[string, keyof OutlineScene]> = [
+    ['地点', 'location'], ['时间', 'time'], ['前置状态', 'pre_state'],
+    ['目标', 'objective'], ['冲突', 'conflict'], ['转折', 'turn'],
+    ['后置状态', 'post_state'], ['知情前', 'knowledge_before'],
+    ['知情后', 'knowledge_after'], ['禁止铺垫', 'forbidden_setup'],
+  ];
+  for (const [label, key] of scalarFields) {
+    const value = scene[key];
+    if (typeof value === 'string' && value.trim()) metaParts.push(`${label}：${value.trim()}`);
+  }
+  for (const [label, values] of [
+    ['因果依赖', scene.causal_dependencies],
+    ['设置引用', scene.setup_refs],
+    ['兑现引用', scene.payoff_refs],
+  ] as Array<[string, string[] | undefined]>) {
+    if (values?.length) metaParts.push(`${label}：${values.join(', ')}`);
+  }
+  return metaParts;
+}
+
 /**
  * 将大纲结构化数据序列化为 Outline Markup 文本
  * 容错：缺失字段使用默认值，空数组跳过
@@ -418,35 +455,7 @@ export function serializeOutlineToMarkup(outline: OutlineData): string {
       const scTitle = scene.title || scene.name || '未命名场景';
       lines.push(`### ${scTitle}`);
 
-      // 场景元数据
-      const metaParts: string[] = [];
-      if (scene.mood) metaParts.push(`情绪：${scene.mood}`);
-      if (scene.tension) metaParts.push(`张力：${scene.tension}`);
-      if (scene.characters && scene.characters.length > 0) {
-        metaParts.push(`登场：${scene.characters.join(', ')}`);
-      }
-      const beatRefs = scene.beat_refs?.length
-        ? scene.beat_refs
-        : (scene.mapped_beats || []).map(String);
-      if (beatRefs.length > 0) metaParts.push(`对应节拍：${beatRefs.join(', ')}`);
-      if (scene.guide) metaParts.push(`指引：${scene.guide}`);
-      const scalarFields: Array<[string, keyof OutlineScene]> = [
-        ['地点', 'location'], ['时间', 'time'], ['前置状态', 'pre_state'],
-        ['目标', 'objective'], ['冲突', 'conflict'], ['转折', 'turn'],
-        ['后置状态', 'post_state'], ['知情前', 'knowledge_before'],
-        ['知情后', 'knowledge_after'], ['禁止铺垫', 'forbidden_setup'],
-      ];
-      for (const [label, key] of scalarFields) {
-        const value = scene[key];
-        if (typeof value === 'string' && value.trim()) metaParts.push(`${label}：${value.trim()}`);
-      }
-      for (const [label, values] of [
-        ['因果依赖', scene.causal_dependencies],
-        ['设置引用', scene.setup_refs],
-        ['兑现引用', scene.payoff_refs],
-      ] as Array<[string, string[] | undefined]>) {
-        if (values?.length) metaParts.push(`${label}：${values.join(', ')}`);
-      }
+      const metaParts=outlineSceneMetadata(scene);
       if (metaParts.length > 0) lines.push('> ' + metaParts.join(' | '));
 
       const scDesc = (scene.description || '').trim();
