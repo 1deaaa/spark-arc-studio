@@ -1667,6 +1667,18 @@ const jaJP = {
     layer: "表示する内容",
     view: "表示切替",
   },
+  sourceReview: {
+    title: "反映されていない資料は？",
+    scope: "前回の索引と現在の対象を比較します。各分類で最大5件を表示し、人物や添付は件数のみです。改名や範囲変更で対象外になる場合もあります。",
+    semantic: "意味検索の索引",
+    graph: "物語グラフ",
+    checkGraph: "物語グラフを確認",
+    unknown: "未確認です。再試行してください",
+    added_files: "追加 {n} 件",
+    changed_files: "変更 {n} 件",
+    removed_files: "対象外 {n} 件",
+    others: "ほか {n} 件",
+  },
   reviewActivity: {
     permissionScope: "このアカウントの有効な MCP キーを持つ人は、許可した経路で「{project}」の原稿（構想を含む）、設定、提案を読み、文章や画像の変更を提案できます。採用した変更だけが反映され、選択しなかった変更は破棄されます。",
     duration: "今回の許可期間",

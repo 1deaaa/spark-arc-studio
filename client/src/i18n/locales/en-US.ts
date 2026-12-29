@@ -1667,6 +1667,18 @@ const enUS = {
     layer: "Show",
     view: "Change view",
   },
+  sourceReview: {
+    title: "Which sources are out of date?",
+    scope: "Compares current sources with the last index. Up to five titles per group. Characters and attachments are counted only. Renames or scope changes can remove entries.",
+    semantic: "Semantic index",
+    graph: "Story graph",
+    checkGraph: "Check story graph",
+    unknown: "Unverified. Try again.",
+    added_files: "{n} added",
+    changed_files: "{n} changed",
+    removed_files: "{n} removed",
+    others: "{n} more",
+  },
   reviewActivity: {
     permissionScope: "Anyone with this account’s valid MCP key can use the enabled channel to read drafts (including planning notes), settings and proposals in “{project}” and suggest edits or image swaps. Only accepted edits are applied. Unselected edits are discarded.",
     duration: "Grant duration",

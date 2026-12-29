@@ -21,6 +21,7 @@ from langchain_openai import OpenAIEmbeddings
 from core.utils import get_project_path
 from llm.agen_matchbox import matchbox
 from story.project_files import collect_project_files
+from story.index_changes import index_delta, summarize_sources
 from story.semantic_chunker import SemanticChunker, SemanticChunk
 from .embedding_contract import (
     QWEN3_EMBEDDING_BATCH_SIZE,
@@ -523,7 +524,7 @@ class VectorIndexService:
                 )
 
             total_files = len(current_hashes)
-            delta = self._compute_index_delta(metadata, current_hashes)
+            delta = index_delta(metadata, current_hashes)
             metadata_supported = self._supports_incremental_meta(metadata)
             embedding_supported = self._is_embedding_contract_compatible(metadata)
             full_rebuild = (
@@ -816,7 +817,8 @@ class VectorIndexService:
             score_threshold: 最大向量距离阈值（0.0 = 不过滤）
         """
         status = self.get_status(check_freshness=True)
-        if not status.get("exists"):
+        if (not status.get("exists") or status.get("needs_rebuild")
+                or (status.get("build_state") or {}).get("status") != "ready"):
             raise IndexBuildNotReadyError(status)
 
         embeddings = self._get_embeddings()
@@ -862,6 +864,7 @@ class VectorIndexService:
         exists = self._table_exists()
         metadata = self._load_meta() if exists else {}
         build_state = self.get_build_state()
+        source_changes = {}
         needs_rebuild = False
         if exists and not self._supports_incremental_meta(metadata):
             needs_rebuild = True
@@ -881,7 +884,9 @@ class VectorIndexService:
                 }
         elif check_freshness and exists and metadata and build_state.get("status") not in (_ACTIVE_BUILD_STATUSES | {"error"}):
             try:
-                needs_rebuild = self._needs_rebuild(metadata)
+                delta = index_delta(metadata, self._compute_file_hashes())
+                needs_rebuild = any(delta.values())
+                source_changes = summarize_sources(delta)
             except Exception:
                 # 临时读取失败不能证明索引仍有效，也不应据此自动启动重建。
                 build_state = {
@@ -901,6 +906,7 @@ class VectorIndexService:
             "user_id": self.user_id,
             "exists": exists,
             "persist_dir": self._persist_dir,
+            "source_changes": source_changes,
             "backend": "lancedb",
             "metadata": metadata,
             "needs_rebuild": needs_rebuild,
@@ -1091,7 +1097,7 @@ class VectorIndexService:
         """计算当前索引输入源的内容哈希。
 
         除项目正文文件外，若项目开启了附件入索，也必须把附件哈希纳入，
-        否则上传/删除附件后 ``_needs_rebuild`` 无法感知变更，
+        否则上传/删除附件后 索引无法感知变更，
         会导致 ``semantic_search(scope=["attachment"])`` 命中旧索引甚至查不到附件。
         """
         hashes: dict[str, str] = {}
@@ -1099,6 +1105,7 @@ class VectorIndexService:
             self.user_id,
             self.project_name,
             max_source_chars=_VECTOR_INDEX_MAX_SOURCE_CHARS,
+            strict_read=True,
         )
         for pf in files:
             hashes[pf.rel_path] = hashlib.md5(pf.content.encode("utf-8")).hexdigest()
@@ -1109,39 +1116,6 @@ class VectorIndexService:
             _, attachment_hashes = self._collect_attachment_chunks()
             hashes.update({str(rel_path): str(file_hash or "") for rel_path, file_hash in attachment_hashes.items()})
         return hashes
-
-    def _compute_index_delta(self, metadata: dict, current_hashes: dict[str, str]) -> dict[str, list[str]]:
-        """基于索引元数据与当前文件哈希，计算增量更新差异。"""
-        stored_hashes = metadata.get("file_hashes", {}) if isinstance(metadata, dict) else {}
-        if not isinstance(stored_hashes, dict):
-            stored_hashes = {}
-
-        added_files = sorted(
-            rel_path for rel_path in current_hashes.keys()
-            if rel_path not in stored_hashes
-        )
-        removed_files = sorted(
-            rel_path for rel_path in stored_hashes.keys()
-            if rel_path not in current_hashes
-        )
-        changed_files = sorted(
-            rel_path
-            for rel_path, current_hash in current_hashes.items()
-            if rel_path in stored_hashes and stored_hashes.get(rel_path) != current_hash
-        )
-        return {
-            "added_files": added_files,
-            "changed_files": changed_files,
-            "removed_files": removed_files,
-        }
-
-    def _needs_rebuild(self, metadata: dict) -> bool:
-        """比对文件哈希判断是否需要重建"""
-        if not self._supports_incremental_meta(metadata):
-            return True
-        current_hashes = self._compute_file_hashes()
-        delta = self._compute_index_delta(metadata, current_hashes)
-        return bool(delta["added_files"] or delta["changed_files"] or delta["removed_files"])
 
     def _load_meta(self) -> dict:
         """加载索引元数据"""

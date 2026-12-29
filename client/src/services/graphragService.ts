@@ -52,7 +52,9 @@ export interface GraphRAGStatusResponse {
   default_enabled: boolean;
 }
 
-export interface GraphRAGSingleStatusResponse extends GraphRAGProjectStatus {}
+export interface GraphRAGSingleStatusResponse extends GraphRAGProjectStatus {
+  source_changes?:import('./semanticSearchService').SourceChanges;
+}
 
 export interface GraphRAGToggleResponse extends GraphRAGProjectStatus {
   success: boolean;
@@ -117,6 +119,7 @@ type RawGraphRAGStatusResponse = Omit<GraphRAGStatusResponse, 'projects'> & {
 };
 
 type RawGraphRAGSingleStatusResponse = RawGraphRAGProjectStatus & {
+  source_changes?:GraphRAGSingleStatusResponse['source_changes'];
   detail?: string;
 };
 
@@ -282,7 +285,7 @@ export async function fetchGraphRAGSingleStatus(projectName: string): Promise<Gr
   const response = await fetchWithAuth(`/api/graphrag/status?projectName=${encodeURIComponent(projectName)}`);
   const result = await response.json() as RawGraphRAGSingleStatusResponse;
   if (!response.ok) throw new Error(result.detail || '获取知识图谱状态失败');
-  return normalizeProjectStatus(result);
+  return {...normalizeProjectStatus(result),source_changes:result.source_changes};
 }
 
 export async function fetchGraphRAGCharacterGraph(projectName: string): Promise<GraphRAGCharacterGraph> {

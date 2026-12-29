@@ -34,6 +34,26 @@ def test_freshness_failure_does_not_claim_ready_or_trigger_embedding(index, monk
     assert index.get_status()["build_state"]["status"] == "stale"
 
 
+def test_changed_sources_only_describe_safe_names_without_second_scan(index, monkeypatch):
+    hashes = {"stories/卷一/港口.md": "a", "stories/未寄.arc": "b", "../secret.md": "removed",
+              ".attachments/private/full.txt":"old"}
+    monkeypatch.setattr(index, "_load_meta", lambda: {"file_hashes": hashes, "file_doc_ids": {}})
+    calls = []
+
+    def current():
+        calls.append(True)
+        return {"stories/卷一/港口.md": "revised", "世界观.txt": "new"}
+
+    monkeypatch.setattr(index, "_compute_file_hashes", current)
+    assert not index.get_status(check_freshness=False)["source_changes"]
+    result = index.get_status()["source_changes"]
+    assert calls == [True]
+    assert result["changed_files"] == {"count": 1, "titles": ["卷一/港口.md"]}
+    assert result["added_files"] == {"count": 1, "titles": ["世界观.txt"]}
+    assert result["removed_files"]["count"] == 3
+    assert "secret" not in str(result) and "private" not in str(result)
+
+
 def test_index_without_metadata_requires_rebuild(index, monkeypatch):
     monkeypatch.setattr(index, "_load_meta", lambda: {})
     result = index.get_status()

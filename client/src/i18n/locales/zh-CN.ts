@@ -1667,6 +1667,18 @@ const zhCN = {
     layer: "查看内容",
     view: "切换视角",
   },
+  sourceReview: {
+    title: "哪些资料还没跟上？",
+    scope: "对比本项目上次建库与当前纳入的资料。每类最多列五个名称，角色或附件等内部条目只计数。移出也可能是改名或范围变化。",
+    semantic: "语义索引",
+    graph: "故事图谱",
+    checkGraph: "核对故事图谱",
+    unknown: "未能核实，请重试",
+    added_files: "新增 {n} 项",
+    changed_files: "变动 {n} 项",
+    removed_files: "移出 {n} 项",
+    others: "另有 {n} 项",
+  },
   reviewActivity: {
     permissionScope: "持有本账号有效 MCP 密钥的人，可通过开放的入口读取「{project}」的原稿（含构思）、设定和提案，提交文字与换图建议。只有你采纳才会写入，未选中的修改会作废。",
     duration: "本次授权",

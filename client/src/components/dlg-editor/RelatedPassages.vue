@@ -76,6 +76,7 @@ const props = defineProps<{ item: ChangeItem; project: string; writer?: boolean;
   phrases?: Record<number,{search:string;replacement:string}> }>();
 const emit = defineEmits<{ opened: []; submit: [data: SettingFollowup] }>();
 const { t } = useI18n();
+const setting=computed(()=>['character','worldview','outline'].includes(props.item.impact?.kind ?? ''));
 const edits = computed(() => props.item.proposal.edits);
 const index = ref(0);
 const phrase=computed(()=>props.phrases?.[index.value]);
@@ -83,8 +84,8 @@ const preferred=computed(()=>phrase.value?.search ?? edits.value[index.value].se
 const terms = computed(() => [
   { label: 'reviewDesk.oldPhrase', value: phrase.value?.search || '' },
   { label: 'reviewDesk.newPhrase', value: phrase.value?.replacement || '' },
-  { label: 'reviewDesk.beforeEdit', value: edits.value[index.value].search },
-  { label: 'reviewDesk.afterEdit', value: edits.value[index.value].replacement },
+  { label: setting.value ? 'reviewDesk.beforeEdit' : 'reviewDesk.oldPhrase', value: edits.value[index.value].search },
+  { label: setting.value ? 'reviewDesk.afterEdit' : 'reviewDesk.newPhrase', value: edits.value[index.value].replacement },
   { label: 'reviewDesk.byName', value: props.item.impact?.character_name || '' },
 ].filter(term => term.value.trim()));
 const short = (word: string) => Array.from(word).length > 14 ? Array.from(word).slice(0, 14).join('') + '…' : word;
@@ -99,7 +100,7 @@ function editable(hit: ManuscriptHit) {
 }
 
 function eligible(hits: ManuscriptHit[]) {
-  return props.item.status === 'committed' && props.item.selected?.length === edits.value.length &&
+  return setting.value && props.item.status === 'committed' && props.item.selected?.length === edits.value.length &&
     query.value === change.value.search && hits.some(editable);
 }
 

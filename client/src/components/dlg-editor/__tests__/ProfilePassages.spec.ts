@@ -54,6 +54,19 @@ it('按需查小说和剧本，合并同章上下文，按当前编辑格式和�
   view.unmount();
 });
 
+it('正文审批后仍可精确复查其他章节，不把正文当成先行设定',async()=>{
+  api.send.mockReset().mockResolvedValueOnce(page('十六岁'));
+  const entry:ChangeItem={...item,status:'committed',selected:[0,1],
+    impact:{...item.impact!,kind:'novel',character_name:undefined}};
+  const view=mount(ProfilePassages,{props:{project:'城',item:entry}});
+  await view.get('button').trigger('click');
+  await flushPromises();
+  expect(view.text()).toContain('她才十六岁');
+  expect(view.text()).not.toContain('reviewDesk.tryChapter');
+  expect(view.text()).not.toContain('reviewDesk.tryDialogue');
+  view.unmount();
+});
+
 it('大纲先查变化短语，改动只带入作者选中的位置',async()=>{
   api.send.mockReset().mockResolvedValueOnce(page('白桦镇'));
   const draft: ChangeItem={...item,status:'committed',selected:[0],

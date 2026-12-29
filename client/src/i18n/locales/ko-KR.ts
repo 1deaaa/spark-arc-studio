@@ -1667,6 +1667,18 @@ const koKR = {
     layer: "표시 내용",
     view: "보기 변경",
   },
+  sourceReview: {
+    title: "아직 반영되지 않은 자료는?",
+    scope: "마지막 색인과 현재 자료를 비교합니다. 유형별로 제목은 최대 5개이며 인물과 첨부 파일 등은 개수만 표시합니다. 이름이나 범위 변경으로 제외될 수도 있습니다.",
+    semantic: "의미 검색 색인",
+    graph: "이야기 그래프",
+    checkGraph: "이야기 그래프 확인",
+    unknown: "미확인 상태입니다. 다시 시도하세요.",
+    added_files: "추가 {n}개",
+    changed_files: "변경 {n}개",
+    removed_files: "제외 {n}개",
+    others: "외 {n}개",
+  },
   reviewActivity: {
     permissionScope: "이 계정의 유효한 MCP 키를 가진 사람은 허용된 경로로 「{project}」의 원고(구상 포함), 설정과 제안을 읽고 글과 이미지 수정을 제안할 수 있습니다. 채택한 수정만 적용되며 나머지는 폐기됩니다.",
     duration: "이번 허용 시간",

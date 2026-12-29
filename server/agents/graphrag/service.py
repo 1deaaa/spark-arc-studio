@@ -22,6 +22,7 @@ from core.utils import get_project_path, safe_join
 from llm.agen_matchbox import matchbox
 from agents.language_policy import prepend_prompt_language_policy
 from story.project_files import collect_project_files
+from story.index_changes import index_delta, summarize_sources
 from story.semantic_chunker import SemanticChunker
 
 GraphRAGQueryMode = Literal["local", "global", "drift"]
@@ -321,14 +322,12 @@ class GraphRAGService:
         """
         hashes: dict[str, str] = {}
 
-        try:
-            project_files = collect_project_files(
-                self.user_id,
-                self.project_name,
-                max_source_chars=self._max_source_chars,
-            )
-        except Exception:
-            project_files = []
+        project_files = collect_project_files(
+            self.user_id,
+            self.project_name,
+            max_source_chars=self._max_source_chars,
+            strict_read=True,
+        )
 
         for pf in project_files:
             # 只对 GraphRAG 真正消费的文件做 freshness 比对，
@@ -339,20 +338,8 @@ class GraphRAGService:
 
         return hashes
 
-    def _needs_rebuild(self, metadata: dict[str, Any]) -> bool:
-        """对比 metadata 中存的 file_hashes 与当前源文件哈希。"""
-        if not isinstance(metadata, dict):
-            return True
-        if metadata.get("chunking_strategy") != GRAPHRAG_CHUNKING_STRATEGY_VERSION:
-            return True
-        stored = metadata.get("file_hashes")
-        if not isinstance(stored, dict):
-            # 旧版 metadata 没有 file_hashes，视为需要重建
-            return True
-        current = self._compute_file_hashes()
-        if set(stored.keys()) != set(current.keys()):
-            return True
-        return any(stored.get(key) != current.get(key) for key in current)
+    def _matches_source_version(self, metadata: dict[str, Any]) -> bool:
+        return metadata.get("chunking_strategy") == GRAPHRAG_CHUNKING_STRATEGY_VERSION
 
     @staticmethod
     def _extract_text_from_message(message: Any) -> str:
@@ -893,12 +880,19 @@ class GraphRAGService:
         build_state = self.get_build_state()
 
         needs_rebuild = False
+        source_changes = {}
         if graph_ready and metadata_ready:
             if check_freshness and build_state.get("status") not in (_ACTIVE_BUILD_STATUSES | {"error"}):
                 try:
-                    needs_rebuild = self._needs_rebuild(metadata)
+                    if not self._matches_source_version(metadata) or not isinstance(metadata.get("file_hashes"), dict):
+                        needs_rebuild = True
+                    else:
+                        delta = index_delta(metadata, self._compute_file_hashes())
+                        needs_rebuild = any(delta.values())
+                        source_changes = summarize_sources(delta)
                 except Exception:
-                    needs_rebuild = False
+                    build_state = {**build_state, "status": "error", "stage": "freshness",
+                                   "error": "无法核对图谱来源，请检查文件可读性后重试"}
                 if needs_rebuild:
                     build_state = {
                         **build_state,
@@ -924,6 +918,7 @@ class GraphRAGService:
             "needs_rebuild": needs_rebuild,
             "build_state": build_state,
             "artifacts_dir": artifacts.base_dir,
+            "source_changes": source_changes,
             "metadata": metadata,
             "build_usage_key": self._build_usage_key,
             "query_agent_policy": "follow_caller_agent",
@@ -980,9 +975,9 @@ class GraphRAGService:
             if graph_ready and not force_rebuild:
                 stored_hashes = existing_metadata.get("file_hashes") if isinstance(existing_metadata, dict) else None
                 if (
-                    isinstance(stored_hashes, dict)
-                    and set(stored_hashes.keys()) == set(current_hashes.keys())
-                    and all(stored_hashes.get(k) == current_hashes.get(k) for k in current_hashes)
+                    self._matches_source_version(existing_metadata)
+                    and isinstance(stored_hashes, dict)
+                    and stored_hashes == current_hashes
                 ):
                     metadata = dict(existing_metadata or {})
                     metadata["reused"] = True

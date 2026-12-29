@@ -52,6 +52,8 @@
         <ui-button size="small" :disabled="busy || checkingIndex" @click="checkIndex">{{ t('reviewDesk.checkIndex') }}</ui-button>
         {{ indexStatus ? t(`components.semanticSearchCard.${indexStatus}`) : t('reviewDesk.unchecked') }}
       </p>
+      <IndexEvidence v-if="visible && indexStatus && inbox?.items.some(item=>item.status==='committed')"
+        :key="project" :project="project" :semantic="indexChanges" />
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-else-if="inbox?.total === 0">{{ t('reviewDesk.empty') }}</p>
       <div v-if="summary.length" role="status">
@@ -192,7 +194,8 @@
             </span>
           </label>
           </template>
-          <RelatedPassages v-if="visible && item.impact && ['character','worldview','outline'].includes(item.impact.kind)"
+          <RelatedPassages v-if="visible && item.impact && !item.impact.image_swap &&
+            (item.status==='committed' || ['character','worldview','outline'].includes(item.impact.kind))"
             :key="project+':'+item.digest+':'+item.status" :phrases="inbox?.details?.[item.request_id]?.phrases"
             :project="project" :item="item" :writer="writer" :disabled="busy"
             @opened="visible = false" @submit="submitPassages" />
@@ -220,7 +223,8 @@
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { UiButton, UiCard, UiModal, UiPagination, UiSpace } from '@/components/controls';
-import { fetchSemanticSearchSingleStatus, semanticIndexStatus } from '@/services/semanticSearchService';
+import IndexEvidence from './IndexEvidence.vue';
+import { fetchSemanticSearchSingleStatus, semanticIndexStatus, type SourceChanges } from '@/services/semanticSearchService';
 import bus from '@/eventBus';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import { batchLimit, dependencyStatus, restoreSelection, reviewBlockers, reviewItems } from '@/services/reviewSelection';
@@ -245,6 +249,7 @@ watch(visible, shown => { if (!shown) showTasks.value = false; });
 const busy = ref(false);
 const page = ref(1);
 const indexStatus = ref<ReturnType<typeof semanticIndexStatus>>();
+const indexChanges=ref<SourceChanges>();
 const checkingIndex = ref(false);
 let indexRequest = 0;
 
@@ -258,10 +263,14 @@ async function checkIndex() {
   const project = props.project;
   const id = ++indexRequest;
   checkingIndex.value = true;
+  indexChanges.value = undefined;
   indexStatus.value = undefined;
   try {
     const result = await fetchSemanticSearchSingleStatus(project);
-    if (id === indexRequest && result.projectName === project) indexStatus.value = semanticIndexStatus(result);
+    if (id === indexRequest && result.projectName === project) {
+      indexChanges.value=result.source_changes;
+      indexStatus.value = semanticIndexStatus(result);
+    }
   } catch {
     if (id === indexRequest) indexStatus.value = 'statusError';
   } finally {

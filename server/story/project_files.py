@@ -75,14 +75,14 @@ def classify_file(rel_path: str, filename: str) -> Optional[str]:
 
 # ==================== 文件读取 ====================
 
-def _read_file_text(file_path: str) -> str:
+def _read_file_text(file_path: str, *, strict: bool = False) -> str:
     """读取文件文本内容，.json 文件序列化为格式化文本"""
     if file_path.endswith(".json"):
         with open(file_path, "r", encoding="utf-8") as f:
             data = json.load(f)
         return json.dumps(data, ensure_ascii=False, indent=2)
 
-    with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+    with open(file_path, "r", encoding="utf-8", errors="strict" if strict else "ignore") as f:
         return f.read()
 
 
@@ -234,6 +234,7 @@ def collect_project_files(
     max_source_chars: int = 600_000,
     *,
     include_attachments: bool = False,
+    strict_read: bool = False,
 ) -> list[ProjectFile]:
     """
     收集项目下所有文本文件，按叙事顺序排列。
@@ -284,8 +285,11 @@ def collect_project_files(
             return
 
         try:
-            text = _read_file_text(file_path)
+            text = _read_file_text(file_path, strict=strict_read)
         except Exception:
+            if strict_read:
+                # 索引比对不能把暂时不可读的稿件视为删除。
+                raise ValueError("无法核对项目资料，请检查文件编码与可读性") from None
             return
 
         text = (text or "").strip()

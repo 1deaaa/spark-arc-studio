@@ -287,6 +287,55 @@ def test_graphrag_uses_semantic_chunks_with_narrative_metadata(monkeypatch, tmp_
     assert all("[2] =" not in doc.page_content for doc in arc_docs)
 
 
+def test_graph_tool_keeps_confirmed_relations_when_source_cannot_be_verified(monkeypatch, tmp_path):
+    from agents.tools import research
+    from agents.graphrag import GraphRAGService as Graph
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    root = tmp_path / "uid_33" / "projects" / "demo"
+    root.mkdir(parents=True)
+    (root / "世界观.txt").write_bytes(b"\xff")
+    service = Graph("33", "demo")
+    files = service._artifacts
+    Path(files.base_dir).mkdir(exist_ok=True)
+    Path(files.json_path).write_text("{}", encoding="utf8")
+    Path(files.metadata_path).write_text(json.dumps({
+        "chunking_strategy": GRAPHRAG_CHUNKING_STRATEGY_VERSION, "file_hashes": {}}), encoding="utf8")
+    monkeypatch.setattr(research.ToolExecutionContext, "get_context", lambda: ("33", "demo"))
+    monkeypatch.setattr(research.ToolExecutionContext, "get_agent_id", lambda: "agent_director")
+    monkeypatch.setattr(research, "_manual_relation_lines", lambda *args: ["甲与乙同盟"])
+    calls = []
+    monkeypatch.setattr(Graph, "query", lambda *args, **kw: calls.append(True))
+    result = research.graph_rag_tool.invoke({"action":"query", "question":"谁是甲的盟友？"})
+    assert "甲与乙同盟" in result and not calls
+    assert service.get_status()["build_state"]["stage"] == "freshness"
+
+
+def test_graph_freshness_shows_affected_sources_and_rejects_unreadable_inputs(monkeypatch, tmp_path):
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    (tmp_path / "uid_33" / "projects" / "demo").mkdir(parents=True)
+    service = GraphRAGService("33", "demo")
+    files = service._artifacts
+    Path(files.base_dir).mkdir(exist_ok=True)
+    Path(files.json_path).write_text("{}", encoding="utf8")
+    Path(files.metadata_path).write_text("{}", encoding="utf8")
+    monkeypatch.setattr(service, "get_build_state", lambda: {"status":"ready"})
+    monkeypatch.setattr(service, "_load_metadata", lambda: {
+        "chunking_strategy": GRAPHRAG_CHUNKING_STRATEGY_VERSION, "file_hashes":{"世界观.txt":"a"}})
+    monkeypatch.setattr(service, "_compute_file_hashes", lambda: {"世界观.txt":"b"})
+    status = service.get_status()
+    assert status["needs_rebuild"] and status["source_changes"]["changed_files"]["titles"] == ["世界观.txt"]
+
+    def unreadable():
+        raise OSError("内部路径")
+
+    monkeypatch.setattr(service, "_compute_file_hashes", unreadable)
+    failed = service.get_status()
+    assert failed["build_state"]["status"] == "error"
+    assert failed["build_state"]["stage"] == "freshness"
+    assert "内部路径" not in str(failed) and not failed["source_changes"]
+
+
 def test_graphrag_chunking_uses_same_source_budget_as_freshness(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
     (tmp_path / "uid_33" / "projects" / "demo").mkdir(parents=True)

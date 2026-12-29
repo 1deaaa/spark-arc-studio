@@ -4,6 +4,33 @@ from agents.tools.search import search_project
 from core.request_context import current_project_name, current_user_id
 
 
+def test_stale_semantic_search_reads_current_literal_in_requested_scope(monkeypatch, tmp_path):
+    from agents.tools.search import semantic_search
+    from agents.vector_index import VectorIndexService
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    folder = tmp_path / "uid_77" / "projects" / "demo" / "stories"
+    folder.mkdir(parents=True)
+    (folder / "港口.md").write_text("渡口[新] 在城北", encoding="utf8")
+    (folder / "旧稿.md").write_text("渡口新 不应命中", encoding="utf8")
+    (folder / "灯.arc").write_text("# 灯\n[旁白]\n渡口[新] 排除剧本", encoding="utf8")
+    monkeypatch.setattr("core.project_settings.is_semantic_search_enabled", lambda *_: True)
+    monkeypatch.setattr(VectorIndexService, "__init__", lambda *_: None)
+    monkeypatch.setattr(VectorIndexService, "get_status", lambda *_a, **_kw: {
+        "exists": True, "needs_rebuild": True, "build_state": {"status": "stale"}})
+    calls = []
+    monkeypatch.setattr(VectorIndexService, "_get_embeddings", lambda *_: calls.append("embedding"))
+    user = current_user_id.set("77")
+    project = current_project_name.set("demo")
+    try:
+        result = semantic_search.invoke({"query":"渡口[新]", "scope":["novel"]})
+    finally:
+        current_project_name.reset(project)
+        current_user_id.reset(user)
+    assert not calls and "在城北" in result
+    assert "不应命中" not in result and "排除剧本" not in result
+
+
 def test_regex_project_search_stops_at_requested_result_limit(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
     project_path = tmp_path / "uid_77" / "projects" / "demo"

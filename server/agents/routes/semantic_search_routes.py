@@ -59,7 +59,7 @@ def _resolve_project_semantic_status_sync(
 ) -> dict:
     """同步实现：读 build_state（按需做 freshness 比对）。
 
-    重要：``check_freshness`` 控制是否进行哈希扫盘（``_needs_rebuild``）。
+    重要：``check_freshness`` 控制是否进行哈希扫盘（比对索引来源）。
 
     - **列表模式默认 False**：避免每次 GET /status 都对所有项目串行扫盘
       （项目正文 + 附件全文 md5），防止"项目越多越卡"。
@@ -68,6 +68,7 @@ def _resolve_project_semantic_status_sync(
     """
     index_exists = False
     build_state = _empty_build_state()
+    source_changes = {}
     needs_rebuild = False
     if not project_name:
         return {
@@ -86,6 +87,7 @@ def _resolve_project_semantic_status_sync(
         index_exists = bool(status.get("exists", False))
         needs_rebuild = bool(status.get("needs_rebuild", False))
         build_state = status.get("build_state", build_state)
+        source_changes = status.get("source_changes", {})
     except Exception as e:
         build_state = {
             **_empty_build_state(),
@@ -97,6 +99,7 @@ def _resolve_project_semantic_status_sync(
     return {
         "index_exists": index_exists,
         "needs_rebuild": needs_rebuild,
+        "source_changes": source_changes,
         "build_state": build_state,
     }
 
@@ -320,6 +323,7 @@ async def get_semantic_search_status(
             "index_exists": index_status["index_exists"],
             "needs_rebuild": index_status["needs_rebuild"],
             "build_state": index_status["build_state"],
+            "source_changes": index_status.get("source_changes", {}),
         }
     else:
         # 全部项目批量查询

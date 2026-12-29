@@ -56,7 +56,7 @@ def _resolve_project_graphrag_status_sync(
 ) -> dict:
     """同步实现：读图谱状态、读取 build_state（按需做 freshness 比对）。
 
-    重要：``check_freshness`` 控制是否进行哈希扫盘（``_needs_rebuild``）。
+    重要：``check_freshness`` 控制是否进行哈希扫盘（比对索引来源）。
     - **列表模式默认 False**：避免每次 GET /status 都对所有项目串行扫盘，
       防止"项目越多越卡"。
     - **单项目模式默认 True**：用户主动查看某个项目，愿意付出一次扫盘代价
@@ -65,6 +65,7 @@ def _resolve_project_graphrag_status_sync(
     graph_ready = False
     metadata_ready = False
     build_state = _empty_build_state()
+    source_changes = {}
     needs_rebuild = False
     metadata: dict = {}
 
@@ -88,6 +89,7 @@ def _resolve_project_graphrag_status_sync(
         metadata_ready = bool(status.get("metadata_ready", False))
         needs_rebuild = bool(status.get("needs_rebuild", False))
         build_state = status.get("build_state", build_state)
+        source_changes = status.get("source_changes", {})
         metadata = status.get("metadata", {}) or {}
     except Exception as e:
         build_state = {
@@ -101,6 +103,7 @@ def _resolve_project_graphrag_status_sync(
         "graph_ready": graph_ready,
         "metadata_ready": metadata_ready,
         "needs_rebuild": needs_rebuild,
+        "source_changes": source_changes,
         "build_state": build_state,
         "metadata": _summarize_metadata(metadata),
     }
@@ -293,6 +296,7 @@ async def get_graphrag_status(
             "metadata_ready": index_status["metadata_ready"],
             "needs_rebuild": index_status["needs_rebuild"],
             "build_state": index_status["build_state"],
+            "source_changes": index_status.get("source_changes", {}),
             "metadata": index_status["metadata"],
         }
 

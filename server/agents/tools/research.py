@@ -51,7 +51,9 @@ def _guard_not_ready_message(status: dict) -> str:
     """生成 AI 友好的“未就绪”提示，引导用户去设置中刷新，而不是自己触发构建。"""
     build_state = status.get("build_state") or {}
     state_status = str(build_state.get("status") or "").lower()
-    if state_status in {"building", "queued"}:
+    if state_status == "error":
+        return "暂时无法核实知识图谱。请先按原文查找证据，不能将旧图谱当作当前事实。"
+    if state_status in {"building", "queued", "cancelling"}:
         progress = build_state.get("progress") or {}
         return (
             "GraphRAG 当前正在后台构建（"
@@ -121,13 +123,12 @@ def graph_rag_tool(
 
         # 查询前做就绪检查，不就绪/过期直接返回友好提示，绝不私自构建
         status = service.get_status(check_freshness=True)
-        if not status.get("graph_ready") or status.get("needs_rebuild"):
+        state = (status.get("build_state") or {}).get("status")
+        if (not status.get("graph_ready") or not status.get("metadata_ready")
+                or status.get("needs_rebuild") or state != "ready"):
             manual_text = "\n".join(f"- {line}" for line in manual_relations)
             prefix = "作者确认关系（优先保持）\n" + (manual_text or "- 暂无") + "\n\n"
             return prefix + _guard_not_ready_message(status)
-        build_state = status.get("build_state") or {}
-        if str(build_state.get("status") or "").lower() in {"queued", "building"}:
-            return _guard_not_ready_message(status)
 
         payload = service.query(
             question=question,

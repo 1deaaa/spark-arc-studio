@@ -516,15 +516,9 @@ def semantic_search(query: str, scope: list[str] | None = None, k: int = 8) -> s
         progress = build_state.get("progress", {})
         # 降级链同样限定附件：scope=["attachment"] 时降级为附件正则，避免
         # 把项目正文灌进来淹没附件命中。定义不变，只是透传 scope。
-        # 注意 search_project 是 @tool 函数，直接调用走 LangChain 的
-        # __call__（与 .invoke 等价），保持与文件内历史调用一致。
-        fallback_scope = list(scope) if scope else None
-        if fallback_scope:
-            fallback = search_project(
-                escape_search_literal(query), case_sensitive=False, scope=fallback_scope,
-            )
-        else:
-            fallback = search_project(escape_search_literal(query), case_sensitive=False)
+        fallback = search_project.invoke({
+            "pattern": escape_search_literal(query), "case_sensitive": False, "scope": scope,
+        })
         progress_text = ""
         total_chunks = int(progress.get("total_chunks", 0) or 0)
         embedded_chunks = int(progress.get("embedded_chunks", 0) or 0)
@@ -532,6 +526,10 @@ def semantic_search(query: str, scope: list[str] | None = None, k: int = 8) -> s
             progress_text = f"当前进度：{embedded_chunks}/{total_chunks} 个分块。"
         if build_state.get("status") in {"queued", "building"}:
             prefix = "语义索引正在后台更新，当前还未就绪。"
+        elif build_state.get("status") == "error":
+            prefix = "无法确认索引可用，以下仅为能读取到的原文，未命中不能视为不存在。"
+        elif (e.status_payload or {}).get("needs_rebuild"):
+            prefix = "索引与当前稿件或模型配置不一致，本次未查询旧索引。"
         else:
             prefix = (
                 "语义索引尚未就绪。"

@@ -100,16 +100,8 @@ class CharacterGraphService(GraphRAGService):
             "角色目录": self._hash_text(roster),
         }
 
-    def _needs_rebuild(self, metadata: dict[str, Any]) -> bool:
-        if not isinstance(metadata, dict):
-            return True
-        if metadata.get("character_graph_version") != CHARACTER_GRAPH_VERSION:
-            return True
-        stored = metadata.get("file_hashes")
-        current = self._compute_file_hashes()
-        if not isinstance(stored, dict) or set(stored) != set(current):
-            return True
-        return any(stored.get(key) != value for key, value in current.items())
+    def _matches_source_version(self, metadata: dict[str, Any]) -> bool:
+        return metadata.get("character_graph_version") == CHARACTER_GRAPH_VERSION
 
     def build_index(self, force_rebuild: bool = False) -> dict[str, Any]:
         metadata = super().build_index(force_rebuild=force_rebuild)

@@ -48,7 +48,10 @@ export interface SemanticSearchStatusResponse {
   embedding_contract?: EmbeddingContract;
 }
 
+export type SourceChanges = Partial<Record<'added_files'|'changed_files'|'removed_files',{count:number;titles:string[]}>>;
+
 export interface SemanticSearchSingleStatusResponse extends SemanticSearchProjectStatus {
+  source_changes?:SourceChanges;
   embedding_ready: boolean;
   embedding_model_name: string;
 }
