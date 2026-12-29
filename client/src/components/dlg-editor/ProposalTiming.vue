@@ -1,12 +1,12 @@
 <template>
-  <details v-if="c && stops.length" class="timing" :open="!!model || undefined">
-    <summary>{{ t('proposalTrial.before') }} · {{ stops[0] }}{{ stops.length>1?' …':'' }}</summary>
+  <details v-if="c && (stops.length || model)" class="timing" :open="!!model || undefined">
+    <summary>{{ t('proposalTrial.before') }} · {{ stops[0] ?? t('inventoryTrial.after') }}{{ stops.length>1?' …':'' }}</summary>
     <small>{{ t('proposalTrial.timingHint') }}</small>
     <div class="pair">
       <label>
         <strong>{{ t('consequence.immediate') }}</strong>
         <span>{{ stops.join(' · ') }}</span>
-        <textarea rows="4" maxlength="2048" :value="outcome" @input="edit('outcome',$event)" />
+        <textarea ref="immediate" rows="4" maxlength="2048" :value="outcome" @input="edit('outcome',$event)" />
       </label>
       <label>
         <strong>{{ t('inventoryTrial.after') }}</strong>
@@ -18,17 +18,23 @@
       @click="model={outcome:'',text:moved}">{{ t('proposalTrial.move') }}</button>
     <button v-if="model" type="button" @click="model=undefined">{{ t('proposalTrial.reset') }}</button>
     <small v-if="!outcome.trim() || !after.trim()" role="alert">{{ t('proposalTrial.fill') }}</small>
+    <ConsequenceTrial v-if="draft && gates.length" :draft="draft" :index="index" :change="c"
+      :event-only="gates.every(row=>row.stop==='event')" @revise="immediate?.focus()" />
   </details>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { StageBranch } from '@/services/excerptScene';
+import ConsequenceTrial from './ConsequenceTrial.vue';
+import type { CompiledExcerpt, StageBranch } from '@/services/excerptScene';
 import { questRule, questBlock } from '@/services/questRules';
 
 export type TimingEdit = {outcome:string;text:string};
-const props=defineProps<{branch:StageBranch}>();
+const props=defineProps<{branch:StageBranch;draft?:CompiledExcerpt|null;index:number}>();
+const immediate=ref<HTMLTextAreaElement>();
+const gates=computed(()=>props.draft?.handoffRoutes.flatMap(row=>
+  'stop' in row && row.choices[0]===props.branch.label.trim() ? [row] : []) ?? []);
 const model=defineModel<TimingEdit>();
 const {t}=useI18n();
 const c=computed(()=>props.branch.consequence);
@@ -39,7 +45,10 @@ const stops=computed(()=>{
   const value=c.value;
   if(!value) return [];
   const reasons:string[]=[];
-  if(value.cost.trim()) reasons.push(t('inventoryTrial.before',{item:value.cost}));
+  const cost=value.cost.trim();
+  if (cost && (value.owned || gates.value.some(route=>route.initial.some(item=>item.key===cost && item.value===0)))) {
+    reasons.push(t('inventoryTrial.before',{item:cost}));
+  }
   if(value.quest) {
     for(const issue of questRule(value.quest).blocked) {
       const problem=questBlock(value.quest,{[issue.key]:issue.value});

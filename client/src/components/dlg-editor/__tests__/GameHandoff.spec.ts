@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
+import {fetchWithAuth} from '@/services/apiClient';
 import { downloadBlob } from '@/utils/downloadBlob';
 import GameHandoff from '../GameHandoff.vue';
 import { eventEntrances } from '@/services/gamePackage';
@@ -8,6 +9,7 @@ import { flushPromises } from '@vue/test-utils';
 import { compileExcerpt, type StageBranch } from '@/services/excerptScene';
 import { parseProposals, proposedBranches } from '@/services/gameProposal';
 
+vi.mock('@/services/apiClient',()=>({fetchWithAuth:vi.fn()}));
 vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string,params:unknown) =>
   ['gameRecovery.task','gameRecovery.eventTask','gameExport.checkId'].includes(key) ? JSON.stringify(params) : key }) }));
@@ -422,7 +424,18 @@ it('放行前移动交票台词，填好新的即时回应才能试走，不覆�
   expect(view.find('pre').exists()).toBe(false);
   await panel.get('textarea').setValue('她往口袋里摸去。');
   const expected={...branches[0],outcome:'她往口袋里摸去。',consequence:{...branches[0].consequence!,text:'她交出船票。\n信到了。'}};
-  expect(view.get('pre').text()).toBe(compileCandidate([expected,branches[1]])!.arc.trim());
+  const updated=compileCandidate([expected,branches[1]])!;
+  expect(view.get('pre').text()).toBe(updated.arc.trim());
+  vi.mocked(fetchWithAuth).mockResolvedValueOnce(Response.json([
+    {status:'blocked',key:'船票',actions:0,counters:{船票:0},text:expected.outcome,pending_scene:'branch_1'},
+    {status:'event',key:'靠岸',actions:0,counters:{船票:1},text:expected.outcome,pending_scene:'branch_1'},
+    {status:'end',key:'',actions:0,counters:{船票:0,回信:1},text:'信到了。',pending_scene:null},
+  ]));
+  await panel.findAll('button').find(b=>b.text()==='inventoryTrial.test')!.trigger('click');
+  await flushPromises();
+  expect(JSON.parse(String(vi.mocked(fetchWithAuth).mock.lastCall?.[1]?.body)).source).toBe(updated.arc);
+  expect(panel.text()).toContain('回信 × 1');
+  expect(panel.text()).toContain('船票 × 0');
   expect(view.emitted('update:branches')).toBeUndefined();
   await adopt.trigger('click');
   expect(view.emitted('update:branches')).toEqual([[[expected,branches[1]]]]);

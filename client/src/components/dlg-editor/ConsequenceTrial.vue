@@ -19,7 +19,7 @@
           <p v-else-if="!row.stop || row.text !== firstBlocked?.text">{{ row.text }}</p>
           <small>{{ t(row.stop ? 'inventoryTrial.halt' : 'inventoryTrial.complete') }}
             <template v-if="!row.stop && change.reward.trim()"> · {{ t('questExample.rewardCount',{item:change.reward.trim()}) }}</template>
-            <template v-if="change.cost.trim()"> · {{ change.cost }} × {{ row.left }}</template>
+            <template v-for="entry in row.stock" :key="entry.name"> · {{ entry.name }} × {{ entry.count }}</template>
             <template v-if="row.state"> · {{ t('quest.'+row.state) }}</template>
           </small>
         </div>
@@ -39,7 +39,7 @@ import { playCases, trialPath } from '@/services/gameTrial';
 const emit = defineEmits<{ revise:[] }>();
 const props = defineProps<{ draft?:CompiledExcerpt|null; index:number; change:Consequence; eventOnly?:boolean }>();
 const { t } = useI18n();
-type Result = { id:string; stop?:string; key:string; text:string; left:number; block?:ReturnType<typeof questBlock>; state?:string };
+type Result = { id:string; stop?:string; key:string; text:string; stock:{name:string;count:number}[]; block?:ReturnType<typeof questBlock>; state?:string };
 const rows = ref<Result[]>([]);
 const firstBlocked = computed(()=>rows.value.find(row=>row.stop==='blocked' || row.stop==='event'));
 const pending = ref(false);
@@ -81,7 +81,10 @@ async function run() {
       const block = quest && stop==='blocked' ? questBlock(quest,path.initial) : undefined;
       if (stop==='blocked' && result.key !== (block?.key ?? cost.trim())) throw new Error('wrong_condition');
       if (stop==='event' && result.key !== props.change.event.trim()) throw new Error('wrong_event');
-      return { id:route.id, stop, key:result.key, text:result.text, left:result.counters[cost.trim()], block,
+      const stock=[...new Set([cost.trim(),props.change.reward.trim()])]
+        .filter(name=>name && Object.hasOwn(result.counters,name))
+        .map(name=>({name,count:result.counters[name]}));
+      return { id:route.id, stop, key:result.key, text:result.text, stock, block,
         state:quest ? questStates[result.counters[questKey(quest.name)]] : undefined };
     });
     if (!signal.aborted) rows.value = results;

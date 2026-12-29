@@ -3,7 +3,7 @@
     <GameHandoff v-model:intent="intent" :arc="arc" :idea="idea" :novel="novel" :routes="routes"
       :branches="branches" :compile-candidate="compileCandidate" @update:branches="emit('update:branches', $event)">
       <template #trial="{draft,branches:proposed}">
-        <PlayOpening :key="draft.arc" :draft="draft" :branches="proposed" />
+        <PlayOpening preview-only :key="draft.arc" :draft="draft" :branches="proposed" />
       </template>
     </GameHandoff>
     <details>

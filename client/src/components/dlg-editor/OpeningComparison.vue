@@ -22,7 +22,7 @@
               : t('differentStart.need',{item:outcome.key}) }}</small>
           </div>
         </div>
-        <button type="button" v-if="row.outcomes.some(outcome=>outcome.status!=='end')" @click="emit('revise',branch)">
+        <button type="button" v-if="!previewOnly && row.outcomes.some(outcome=>outcome.status!=='end')" @click="emit('revise',branch)">
           <PenLine :size="14"/>{{ t('inventoryTrial.revise') }}
         </button>
       </article>
@@ -38,7 +38,7 @@ import type { CompiledExcerpt } from '@/services/excerptScene';
 import { compareOpenings, type OpeningVariant } from '@/services/playOpening';
 import { questName } from '@/services/questRules';
 
-const props=defineProps<{draft:CompiledExcerpt;options:OpeningVariant[];mode:number;quests:string[]}>();
+const props=defineProps<{previewOnly?:boolean;draft:CompiledExcerpt;options:OpeningVariant[];mode:number;quests:string[]}>();
 const emit=defineEmits<{play:[index:number];revise:[index:number]}>();
 const {t}=useI18n();
 const rows=shallowRef<Awaited<ReturnType<typeof compareOpenings>>>([]);

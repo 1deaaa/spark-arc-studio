@@ -42,7 +42,7 @@
             {{ t('questTrial.retry',{value: describe(row.suggestion)}) }}
           </button>
           <button type="button" @click="emit('play',{...stock},index)"><Play :size="14"/>{{ t('questTrial.resume') }}</button>
-          <button type="button" @click="emit('revise',index)"><PenLine :size="14"/>{{ t('inventoryTrial.revise') }}</button>
+          <button v-if="!previewOnly" type="button" @click="emit('revise',index)"><PenLine :size="14"/>{{ t('inventoryTrial.revise') }}</button>
         </div>
       </article>
       <button type="button" @click="emit('play',{...stock})"><Play :size="15"/>{{ t('differentStart.try') }}</button>
@@ -58,7 +58,7 @@ import {compareQuestPaths, type Stock} from '@/services/playOpening';
 import {questName, questStates} from '@/services/questRules';
 import type {CompiledExcerpt, StageBranch} from '@/services/excerptScene';
 
-const props = defineProps<{draft:CompiledExcerpt; branches:StageBranch[]; initial:Stock; quests:string[]}>();
+const props = defineProps<{previewOnly?:boolean;draft:CompiledExcerpt; branches:StageBranch[]; initial:Stock; quests:string[]}>();
 const emit = defineEmits<{play:[stock:Stock,branch?:number];revise:[index:number]}>();
 const {t} = useI18n();
 const edited = shallowRef<Stock>();

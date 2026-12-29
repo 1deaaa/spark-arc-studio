@@ -17,10 +17,10 @@
         {{ profiles.quests.includes(String(key)) ? questName(String(key))+' · '+(questStates[value] ? t('quest.'+questStates[value]) : value) : key+' × '+value }}
       </div>
       <small>{{ t('walkIn.scope') }}</small>
-      <QuestComparison v-if="draft && profiles.quests.length" :draft="draft" :branches="branches"
+      <QuestComparison :preview-only="previewOnly" v-if="draft && profiles.quests.length" :draft="draft" :branches="branches"
         :initial="initial" :quests="profiles.quests" @play="(stock, index) => launch(stock, t('questTrial.custom'), index)"
         @revise="emit('revise',$event)" />
-      <OpeningComparison v-if="hasInputs && draft" :draft="draft" :options="options" :quests="profiles.quests"
+      <OpeningComparison :preview-only="previewOnly" v-if="hasInputs && draft" :draft="draft" :options="options" :quests="profiles.quests"
         :mode="mode" @play="play" @revise="emit('revise',$event)" />
     </details>
     <small>{{ t('walkIn.local') }}</small>
@@ -48,7 +48,7 @@ import QuestComparison from './QuestComparison.vue';
 import OpeningComparison from './OpeningComparison.vue';
 import GameTrialDesk from '../chat/GameTrialDesk.vue';
 
-const props=defineProps<{draft?:CompiledExcerpt|null; branches:StageBranch[];project?:string|null}>();
+const props=defineProps<{previewOnly?:boolean;draft?:CompiledExcerpt|null; branches:StageBranch[];project?:string|null}>();
 const emit=defineEmits<{revise:[index:number]}>();
 const {t}=useI18n();
 const mode=ref(0);

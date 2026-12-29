@@ -74,7 +74,7 @@
           <del>{{ row.before || '—' }}</del>
           <ins>{{ row.after || '—' }}</ins>
         </div>
-        <ProposalTiming v-if="selected.includes(item.index)" :branch="effective(item)"
+        <ProposalTiming v-if="selected.includes(item.index)" :branch="effective(item)" :draft="playable" :index="item.index"
           v-model="timings[timingKey(item.index)]" />
       </article>
       <small v-if="selected.length && !candidate" role="alert">{{ t(noChange?'proposalTrial.noChange':'gameExport.invalidSelection') }}</small>
