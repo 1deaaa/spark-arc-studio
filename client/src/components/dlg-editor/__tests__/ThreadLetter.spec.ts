@@ -19,7 +19,7 @@ it('回稿仅更新选定试句，保留手写稿可撤回，修改后旧委托�
     {position:2,replacement:'雪停了。',reason:'天晴了'}]});
   await view.get('textarea').setValue(reply);
   await view.findAll('input')[1].setValue(true);
-  await view.get('details button').trigger('click');
+  await view.get('details:last-of-type button').trigger('click');
   const plan=view.emitted('draft')![0][0] as RevisionPlan;
   expect(plan).toEqual({last:{replacement:'雪停了。'}});
   await view.setProps({choices:plan});

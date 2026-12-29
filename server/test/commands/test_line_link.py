@@ -73,3 +73,36 @@ def test_pair_cancel_disconnect(monkeypatch):
         assert calls.count("stopped") == 2
 
     asyncio.run(asyncio.wait_for(run(), 10))
+
+def test_thread_session_never_accepts_line_requests(monkeypatch):
+    from commands.catalog import ThreadReport
+
+    calls = []
+    async def worker(args):
+        calls.append(args.input)
+        return ThreadReport(status="completed", request=args.input,
+                            candidate=json.dumps(dict(request=args.input.request, changes=[])))
+
+    monkeypatch.setattr(line_link, "run_line", worker)
+
+    async def run():
+        ready = asyncio.get_running_loop().create_future()
+        server = asyncio.create_task(line_link.serve_link(ORIGIN, ready.set_result, purpose="thread", lifetime=5))
+        port, key = (await ready).split("-")
+        url = f"ws://127.0.0.1:{port}"
+        async with connect(url+"/line", origin=ORIGIN, proxy=None) as socket:
+            with pytest.raises(ConnectionClosed):
+                await socket.recv()
+        async with connect(url+"/thread", origin=ORIGIN, proxy=None) as socket:
+            await _pair(socket, bytes.fromhex(key))
+            assert not calls
+            brief = dict(request="a"*32, passages=[dict(position=2, role="payoff", quote="钥匙。")])
+            await socket.send(json.dumps(brief))
+            assert await socket.recv() == "started"
+            assert json.loads(await socket.recv())["request"] == brief
+            await socket.send(json.dumps(LINE))
+            with pytest.raises(ConnectionClosed):
+                await socket.recv()
+        assert (await server).attempts == len(calls) == 1
+
+    asyncio.run(asyncio.wait_for(run(), 10))

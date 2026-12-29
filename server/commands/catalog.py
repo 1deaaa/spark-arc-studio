@@ -97,6 +97,7 @@ ProbeHost = Literal["codebuddy", "opencode", "opencode-desktop"]
 
 
 class AgentLinkInput(Arguments):
+    purpose: Literal["line", "thread"] = Field(default="line", description="仅允许单句 line 或伏笔试改 thread")
     origin: str = Field(description="本机工作台来源，包含明确端口",
                         pattern=r"^http://(?:localhost|127\.0\.0\.1):[1-9][0-9]{0,4}$")
 
@@ -123,11 +124,46 @@ class LineInput(Arguments):
     run: bool = Field(default=False, description="允许使用本机 CodeBuddy 登录状态和额度执行一次，否则只预览")
 
 
-class LineReport(Arguments):
+class ThreadPassage(Arguments, strict=True):
+    position: int = Field(ge=1, le=1000)
+    role: Literal["setup", "payoff"]
+    quote: str = Field(min_length=1, max_length=4096)
+    draft: str | None = Field(default=None, min_length=1, max_length=4096, exclude_if=lambda v: v is None)
+    reference: bool = Field(default=False, exclude_if=lambda v: not v)
+
+
+class ThreadBrief(Arguments, strict=True):
+    request: str = Field(pattern=r"^[0-9a-f]{32}$")
+    passages: list[ThreadPassage] = Field(min_length=1, max_length=32)
+
+    @model_validator(mode="after")
+    def check_selection(self):
+        positions = [row.position for row in self.passages]
+        if positions != sorted(set(positions)) or all(row.reference for row in self.passages):
+            raise ValueError("请选择不重复且可试改的原句")
+        for row in self.passages:
+            if (row.position == 1) != (row.role == "setup") or row.reference != (row.role == "setup" and bool(row.draft)):
+                raise ValueError("已试改的伏笔必须作为只读参考")
+        return self
+
+
+class ThreadInput(Arguments):
+    input: ThreadBrief = Field(description="作者选中的伏笔及兑现原句，不含项目路径或私人批注")
+    run: bool = Field(default=False, description="明确使用本机 CodeBuddy 账号和额度试改一次，默认预览")
+
+
+class WritingReport(Arguments):
     status: Literal["preview", "completed", "cancelled", "timeout", "denied", "invalid", "failed", "missing", "auth_required"]
-    request: LineBrief
     candidate: str | None = None
     cancellation: Literal["none", "unconfirmed", "acknowledged"] = "none"
+
+
+class LineReport(WritingReport):
+    request: LineBrief
+
+
+class ThreadReport(WritingReport):
+    request: ThreadBrief
 
 
 class AgentProbeInput(Arguments):
@@ -663,9 +699,12 @@ MANUSCRIPT = Command("novel.preview", "离线预览原稿的章节边界", Manus
 
 BENCH = Command("bench.run", "在临时目录与仓库虚构样例上运行确定性对照", BenchInput, False, BenchReport, local=True)
 
-AGENT_LINK = Command("agent.connect", "为指定本机工作台临时开放单句试写，需在工作台配对确认",
+AGENT_LINK = Command("agent.connect", "为指定本机工作台临时开放单句或伏笔试改，需按用途配对确认",
                      AgentLinkInput, False, LinkReport, local=True, effect="launch",
                      example_args=("--origin", "http://127.0.0.1:12346"))
+AGENT_THREAD = Command("agent.thread", "预览伏笔试改委托，加 --run 交给本机 CodeBuddy，仅返回候选",
+                       ThreadInput, False, ThreadReport, local=True, effect="launch", input_limit=65536,
+                       example_args=("--input", "thread.json"))
 AGENT_LINE = Command("agent.line", "预览单句委托，加 --run 交给本机 CodeBuddy 试写，不写入作品",
                      LineInput, False, LineReport, local=True, effect="launch", input_limit=65536,
                      example_args=("--input", "line.json"))
@@ -737,7 +776,7 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
                  example_args=("--request-id", "draft-01"))
 
 COMMANDS = {cmd.name: cmd for cmd in (
-    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, AGENT_PROBE, AGENT_LINE, AGENT_LINK, ADAPTATION,
+    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, AGENT_PROBE, AGENT_LINE, AGENT_THREAD, AGENT_LINK, ADAPTATION,
     INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_PROPOSAL, GAME_ARRIVALS, GAME_REPRODUCE, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

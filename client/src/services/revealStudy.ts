@@ -129,7 +129,7 @@ export function threadSuggestions(text:string, request:string, quotes:ThreadQuot
   if(!request || text.length>65536) throw Error('invalid_reply');
   const reply:unknown=JSON.parse(text);
   if(!exact(reply,['request','changes']) || reply.request!==request || !Array.isArray(reply.changes) ||
-    !reply.changes.length || reply.changes.length>quotes.length) throw Error('invalid_reply');
+    reply.changes.length>quotes.length) throw Error('invalid_reply');
   const sent=new Map(quotes.map(row=>[row.position,row]));
   return reply.changes.map((row:unknown)=>{
     if(!exact(row,['position','replacement','reason']) || typeof row.position!=='number') throw Error('invalid_change');

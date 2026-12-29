@@ -1,12 +1,28 @@
 <template>
   <small v-if="quotes.some(row=>row.reference)">{{ t('threads.fixedSeed') }}</small>
   <section v-if="quotes.some(row=>!row.reference)">
-    <ReadingBrief :text="letter" :disabled="disabled"/>
+    <strong>{{ t('lineLink.previewThread',{n:quotes.length}) }}</strong>
+    <div class="preview">
+      <div v-for="row in quotes" :key="row.position">
+        <small>{{ row.position }} · {{ t(row.role==='setup'?'notes.clue':'storyTime.payoff') }}</small>
+        <span>{{ row.quote }}</span>
+        <ins v-if="row.draft">{{ row.draft }}</ins>
+      </div>
+    </div>
     <details>
+      <summary>{{ t('lineLink.manualThread') }}</summary>
+      <ReadingBrief :text="letter" :disabled="disabled"/>
+    </details>
+    <LocalLineLink v-if="local && withinLimit" purpose="thread" :request="payload"
+      :disabled="disabled || !!reply.trim()" @candidate="receive" />
+    <small v-else-if="local && !withinLimit">{{ t('lineLink.limit') }}</small>
+    <details ref="panel">
       <summary>{{ t('threads.receive') }}</summary>
-      <textarea v-model="reply" rows="3" maxlength="65536" :disabled="disabled"
+      <UiButton v-if="automatic" size="small" @click="clearReply">{{ t('lineLink.discard') }}</UiButton>
+      <textarea v-else v-model="reply" rows="3" maxlength="65536" :disabled="disabled"
         :aria-label="t('threads.receive')" :placeholder="t('threads.paste')"/>
-      <small v-if="reply.trim() && !suggestions.length" role="alert">{{ t('threads.invalid') }}</small>
+      <small v-if="reply.trim() && !parsed" role="alert">{{ t('threads.invalid') }}</small>
+      <small v-else-if="parsed && !suggestions.length" role="status">{{ t('lineLink.unchanged') }}</small>
       <label v-for="row in suggestions" :key="row.position">
         <input v-model="picked" type="checkbox" :disabled="disabled" :value="row.position"/>
         <span>
@@ -31,14 +47,27 @@
 import {computed,ref,shallowRef,watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {UiButton} from '@/components/controls';
+import LocalLineLink from './LocalLineLink.vue';
 import ReadingBrief from './ReadingBrief.vue';
 import {newRequestId} from '@/utils/requestId';
 import {threadQuotes,threadSuggestions,type ReadingMark,type RevisionPlan} from '@/services/revealStudy';
 
-const props=defineProps<{marks:ReadingMark[];choices:RevisionPlan;selected:string[];anchor:string;disabled:boolean}>();
+const props=defineProps<{marks:ReadingMark[];choices:RevisionPlan;selected:string[];anchor:string;disabled:boolean;local?:boolean}>();
 const emit=defineEmits<{draft:[plan:RevisionPlan]}>();
 const {t}=useI18n();
 const reply=ref('');
+const panel=ref<HTMLDetailsElement>();
+const automatic=ref(false);
+function receive(text:string) {
+  if(props.disabled || reply.value.trim()) return;
+  reply.value=text;
+  automatic.value=true;
+  if(panel.value) panel.value.open=true;
+}
+function clearReply(){
+  automatic.value=false;
+  reply.value='';
+}
 const picked=ref<number[]>([]);
 const quotes=computed(()=>threadQuotes(props.marks,props.choices,props.selected,props.anchor));
 // 版本和原文位置仅用于本地识别同文异处，不带入外部委托。
@@ -46,15 +75,18 @@ const request=ref('');
 watch(()=>JSON.stringify(quotes.value.map(row=>[props.marks[row.position-1].key,row])),()=>{
   request.value=quotes.value.length ? newRequestId() : '';
 },{immediate:true});
+const payload=computed(()=>JSON.stringify({request:request.value,passages:quotes.value}));
+const withinLimit=computed(()=>quotes.value.length<=32 && new TextEncoder().encode(payload.value).length<=65536);
 const letter=computed(()=>[
   t('threads.request'),t('threads.replySpec'),
   JSON.stringify({request:request.value,passages:quotes.value},null,2),
   JSON.stringify({request:request.value,changes:[{position:quotes.value.find(row=>!row.reference)?.position,replacement:'',reason:''}]}),
 ].join('\n\n'));
-const suggestions=computed(()=>{
+const parsed=computed(()=>{
   try {return threadSuggestions(reply.value,request.value,quotes.value);}
-  catch {return [];}
+  catch {return undefined;}
 });
+const suggestions=computed(()=>parsed.value??[]);
 watch(suggestions,()=>{picked.value=[];});
 const undo=shallowRef<{previous:RevisionPlan;after:string}>();
 watch(()=>JSON.stringify(props.choices),now=>{
@@ -71,7 +103,7 @@ function apply(){
     plan[key]={...plan[key],replacement:row.replacement};
   }
   undo.value={previous:props.choices,after:JSON.stringify(plan)};
-  reply.value='';
+  clearReply();
   emit('draft',plan);
 }
 function restore(){
@@ -82,6 +114,8 @@ function restore(){
 </script>
 
 <style scoped>
+.preview { max-height:24dvh; overflow:auto; line-height:1.65; }
+.preview > div { padding:.45em .2em; border-bottom:1px dashed var(--spark-revision-rule); }
 section { min-width:0; overflow-wrap:anywhere; }
 summary,label { cursor:pointer; }
 details { margin:.6em 0; }

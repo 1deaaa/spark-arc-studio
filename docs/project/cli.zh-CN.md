@@ -750,3 +750,9 @@ preview 不创建记录。pending 待作者选择确认，committed 表示写入
 本机网页中打开「两人对戏 → 让外部助手试一句 → 连接本机助手」，可复制启动请求给开发助手。本地源码在 server 目录用 `python -m commands agent connect --origin http://127.0.0.1:12346`。交互终端显示的短期配对码仅填入指定工作台。只支持带端口的本机 HTTP 来源，域名与端口要完全一致。不能通过站点 API、MCP 或重定向终端取得配对码。
 
 配对本身不试写。每次主动发送用本机 CodeBuddy 账号和额度。最多五次，五分钟未配对或空闲后退出。关闭连接会停止等待并尝试取消任务。候选在本机浏览器参与对读，不自动写稿。手机、远程站点和不支持 WebCrypto 的环境可继续用文件或粘贴。
+
+### 连接本机助手核对伏笔
+
+本机工作台从「人物与伏笔 → 全书 → 沿伏笔看全书」进入试改，打开邀请助手，选择希望核对的原句。请开发助手在本机交互终端执行 `python -m commands agent connect --purpose thread --origin http://127.0.0.1:12346`，来源以页面提供的为准。配对码仅填在该面板。单句排练默认使用 line，用途与地址不可混用。确认发送后才会使用本机 CodeBuddy 额度，回稿按句勾选，仍需另行送审。收起本机连接会断开。站点部署、移动端和其他助手可使用复制委托。
+
+只想离线预览时，将委托里含 request 和 passages 的对象单独存为 thread.json，在 server 下运行 `python -m commands agent thread --input thread.json --json`。加 `--run` 才会试写。每次最多 32 处，输入限 64 KiB。完成时 data.candidate 为候选 JSON 文本，受保护的伏笔不能作为回填目标。命令回执含选中的原句，请勿公开日志。

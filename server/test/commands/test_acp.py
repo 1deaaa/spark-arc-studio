@@ -146,3 +146,29 @@ def test_never_accept_partial_or_tool(event):
             assert writer.requests[-1]["method"] == "session/cancel"
 
     asyncio.run(run())
+
+def test_thread_preview_and_readonly_reference(monkeypatch):
+    monkeypatch.setattr(acp, "_executable", lambda _: pytest.fail("预览不能启动助手"))
+    seed = dict(position=1, role="setup", quote="银", draft="铜", reference=True)
+    rows = [seed, dict(position=3, role="payoff", quote="银锁")]
+    request = "b"*32
+    args = acp.ThreadInput(input={"request":request, "passages":rows})
+    report = acp.rewrite_line(args)
+    assert report.status == "preview"
+    for invalid in ([seed], rows[::-1], [dict(seed, reference=False), rows[1]], [dict(rows[1], path="x")]):
+        with pytest.raises(ValueError):
+            acp.ThreadBrief(request=request, passages=invalid)
+
+    async def turn(position):
+        reader, writer = asyncio.StreamReader(), Outbox()
+        _session(reader)
+        text = json.dumps(dict(request=request, changes=[dict(position=position, replacement="铜锁", reason="呼应")]))
+        _frame(reader, method="session/update", params={"sessionId":"test","update":{
+            "sessionUpdate":"agent_message_chunk","content":{"type":"text","text":text}}})
+        _frame(reader, id=3, result={"stopReason":"end_turn"})
+        return await acp._line_turn(reader, writer, "/tmp", report)
+
+    assert json.loads(asyncio.run(turn(3)))["changes"][0]["replacement"] == "铜锁"
+    for position in (1,2):
+        with pytest.raises(ValueError):
+            asyncio.run(turn(position))

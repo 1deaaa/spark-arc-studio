@@ -14,7 +14,7 @@
     <template v-else>
       <p>{{ t('lineLink.charge',{n:remaining}) }}</p>
       <div class="tools">
-        <button v-if="!running" type="button" :disabled="disabled || !remaining" @click="send">{{ t('lineLink.run') }}</button>
+        <button v-if="!running" type="button" :disabled="disabled || !remaining" @click="send">{{ t(thread?'lineLink.threadRun':'lineLink.run') }}</button>
         <button v-else type="button" :disabled="stopping" @click="cancel">{{ t('lineLink.stop') }}</button>
         <button type="button" @click="disconnect()">{{ t('lineLink.leave') }}</button>
       </div>
@@ -29,12 +29,13 @@ import {useBriefCopy} from '@/composables/useBriefCopy';
 import {linkPort,linkProof} from '@/services/localLineLink';
 import {lineCandidate} from '@/services/roleRehearsal';
 
-const props=defineProps<{request:string;disabled:boolean}>();
+const props=defineProps<{request:string;disabled:boolean;purpose?:'thread'}>();
 const emit=defineEmits<{candidate:[text:string]}>();
 const {t}=useI18n();
 const origin=window.location.origin;
 const available=/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin) && !!globalThis.crypto?.subtle;
-const instructions=computed(()=>t('lineLink.instruction',{origin}));
+const thread=props.purpose==='thread';
+const instructions=computed(()=>t(thread?'lineLink.threadInstruction':'lineLink.instruction',{origin}));
 const {copy,copied,manual,selectText}=useBriefCopy(instructions);
 const code=ref('');
 const notice=ref('');
@@ -65,7 +66,7 @@ function pair(){
   pairing.value=true;
   notice.value='waiting';
   let ws:WebSocket;
-  try {ws=new WebSocket('ws://127.0.0.1:'+port+'/line');}
+  try {ws=new WebSocket('ws://127.0.0.1:'+port+(thread?'/thread':'/line'));}
   catch {disconnect('lost');return;}
   socket=ws;
   timeout=setTimeout(()=>disconnect('lost'),8000);
@@ -95,11 +96,12 @@ function pair(){
       if (stopping.value || report.status==='cancelled'){
         notice.value=report.cancellation==='acknowledged'?'stopped':'uncertain';
       } else {
-        const text=lineCandidate(raw,props.request);
+        const text=thread ? (report.status==='completed' && report.request?.request===JSON.parse(props.request).request &&
+          typeof report.candidate==='string' ? report.candidate : null) : lineCandidate(raw,props.request);
         if (text && !props.disabled) {
           emit('candidate',text);
-          notice.value='done';
-        } else notice.value=report.status==='denied'?'denied':report.status==='auth_required'?'login':'failed';
+          notice.value=thread?'threadDone':'done';
+        } else notice.value=report.status==='denied'?'denied':report.status==='auth_required'?'login':thread?'threadFailed':'failed';
       }
       stopping.value=false;
       if (!remaining.value) disconnect(notice.value);
