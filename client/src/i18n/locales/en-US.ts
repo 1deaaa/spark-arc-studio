@@ -2039,6 +2039,9 @@ const enUS = {
     separateHint: "These items have no line binding. Their original passage is unknown. Inspect a shot before relinking it.",
   },
   sourceAudit: {
+    trace: 'Revisit the novel',
+    linked: 'Source linked to this line',
+    passage: 'Original passage · no line-specific link',
     before: 'Before',
     after: 'After',
     title: 'Check sources and shots',

@@ -12,6 +12,8 @@
         <span>{{ path[note.at] }}</span><ArrowUpRight :size="15"/>
       </button>
       <blockquote v-else>{{ path[note.at] }}</blockquote>
+      <slot v-if="!readonly && note.at >= lead && note.at < lead + copy.lines.length" name="origin"
+        :line="note.at-lead" :quote="path[note.at]" />
       <p v-if="note.comment">{{ note.comment }}</p>
       <template v-if="note.suggestion">
         <p class="suggestion">{{ t('letter.proposal') }}　{{ note.suggestion }}</p>

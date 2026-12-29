@@ -2039,6 +2039,9 @@ const zhCN = {
     separateHint: "这些资料已与台词脱开，不能确定属于哪段原文。点镜头查看，确认后再重连。",
   },
   sourceAudit: {
+    trace: '回看小说铺垫',
+    linked: '这句单独关联的原文',
+    passage: '改编原段 · 未单独关联这句',
     before: '改前',
     after: '改后',
     title: '核对出处与镜头',

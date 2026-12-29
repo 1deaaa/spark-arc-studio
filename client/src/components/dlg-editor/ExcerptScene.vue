@@ -126,7 +126,13 @@
             :branches="fork ? branches : undefined" @update:branches="branches = $event" />
         </div>
         <ReadingLetter :inert="recordingDirty" :active="tab === 3" :key="saved?.id ?? requestId" :project="projects.currentProject || undefined" :chapter="saved?.hit.display_path ?? scene.currentFilePath ?? undefined" :scenes="draft?.scenes" :arc="draft?.arc" :routes="draft?.routes"
-          :branches="fork ? branches : undefined" @update:branches="branches = $event" @locate="(line,branch)=>stage?.followReply(line,branch)" @line="stage?.followReply($event, null)" @branch="stage?.followReply(0, $event)" />
+          :branches="fork ? branches : undefined" @update:branches="branches = $event" @locate="(line,branch)=>stage?.followReply(line,branch)" @line="stage?.followReply($event, null)" @branch="stage?.followReply(0, $event)">
+          <template v-if="tab===3 && saved && projects.currentProject && !changed && !hasLineEdits && !recordingDirty"
+            #origin="{ line, quote }">
+            <ReplyOrigin :project="projects.currentProject" :item="saved" :line="line" :quote="quote"
+              :busy="busy" @source="returnToSource" />
+          </template>
+        </ReadingLetter>
         <div v-show="tab !== 3" class="save-row">
           <small v-if="tab === 0">{{ t('excerpt.hint') }}</small>
           <span v-if="status" role="status">{{ t(status) }}</span>
@@ -144,6 +150,7 @@ import { Clapperboard } from '@lucide/vue';
 import PlayOpening from './PlayOpening.vue';
 import GamePackageExport from './GamePackageExport.vue';
 import BranchConsequences from './BranchConsequences.vue';
+import ReplyOrigin from './ReplyOrigin.vue';
 import ExcerptSources from './ExcerptSources.vue';
 import ExcerptShots from './ExcerptShots.vue';
 import { fetchPresentationManifest, uploadPresentationBackground, type FrameFocus, type PresentationPayload } from '@/services/presentationService';

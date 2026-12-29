@@ -141,6 +141,7 @@
               <button v-if="reply.line !== null" class="quote" @click="emit('line',reply.line)">
                 <Bookmark :size="14"/> {{ reply.line+1 }} · {{ copy.lines[reply.line] }}
               </button>
+              <slot v-if="reply.line !== null" name="origin" :line="reply.line" :quote="copy.lines[reply.line]" />
               <button type="button" @click="preview(reply)">
                 <BookOpen :size="15"/>{{ t('letter.revisit') }}
                 <small v-if="reply.paper">{{ reply.paper.size }} px
@@ -156,7 +157,9 @@
               <small v-if="reply.confirmation !== undefined">{{ t('letter.certain') }} · {{ readingPath(copy,reply.branch)[reply.confirmation] }}</small>
               <p v-if="reply.after"><b>{{ t('letter.after') }}</b>　{{ reply.after }}</p>
               <ReplyMargins :copy="copy" :reply="reply" :pending-only="pendingOnly" @toggle="toggle(reply,$event)"
-                @locate="(line,branch)=>emit('locate',line,branch===null ? null : sourceBranch(branch))" />
+                @locate="(line,branch)=>emit('locate',line,branch===null ? null : sourceBranch(branch))">
+                <template #origin="position"><slot name="origin" v-bind="position" /></template>
+              </ReplyMargins>
             </article>
             <div ref="decisionDesk" v-if="canRetest && selected.length">
               <LetterDecision :routes="retestRoutes" :arc="arc!" :positions="positions" :copy="copy"

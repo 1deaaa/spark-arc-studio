@@ -2039,6 +2039,9 @@ const jaJP = {
     separateHint: "台詞との対応が外れており、元の箇所は不明です。カットを確認してから再接続してください。",
   },
   sourceAudit: {
+    trace: '小説の前後を読む',
+    linked: 'この台詞に紐づく原文',
+    passage: '原作の抜粋 · 台詞単位のリンクなし',
     before: '変更前',
     after: '変更後',
     title: '出典とカットを確認',

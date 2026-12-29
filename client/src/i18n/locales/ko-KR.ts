@@ -2039,6 +2039,9 @@ const koKR = {
     separateHint: "대사와 분리되어 원문 위치를 확인할 수 없습니다. 장면을 확인한 후 다시 연결하세요.",
   },
   sourceAudit: {
+    trace: '소설의 앞뒤 맥락 보기',
+    linked: '이 대사에 연결된 원문',
+    passage: '각색한 원문 구절 · 개별 대사 연결 없음',
     before: '수정 전',
     after: '수정 후',
     title: '출처와 장면 확인',

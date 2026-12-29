@@ -44,12 +44,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import SourceAssets from './SourceAssets.vue';
 import ExcerptEvidence from './ExcerptEvidence.vue';
-import { checkExcerptSources, type SourceCheck, type SavedExcerpt } from '@/services/excerptDrafts';
-import { describeShot, excerptRows } from '@/services/excerptScene';
+import { useExcerptAudit } from '@/composables/useExcerptAudit';
+import type { SavedExcerpt } from '@/services/excerptDrafts';
+import { describeShot } from '@/services/excerptScene';
 import { indexPresentationAssets } from '@/utils/playerPresentation';
 import type { PresentationPayload } from '@/services/presentationService';
 import type { NovelHit } from '@/services/novelSearch';
@@ -57,39 +58,15 @@ import type { NovelHit } from '@/services/novelSearch';
 const props = defineProps<{ project: string; item: SavedExcerpt; current: number; busy: boolean; payload?: PresentationPayload }>();
 const emit = defineEmits<{ visit:[index:number,language?:string]; detached:[index:number]; seek: [index: number]; source: [hit: NovelHit]; compare: [hit: NovelHit, line: number | null] }>();
 const { t } = useI18n();
-const open = ref(false);
-const pending = ref(false);
-const error = ref('');
-const checks = ref<SourceCheck[]>([]);
-const controller = new AbortController();
-onBeforeUnmount(() => controller.abort());
-
-async function toggle() {
-  open.value = !open.value;
-  if (!open.value) return;
-  pending.value = true;
-  error.value = '';
-  checks.value = [];
-  try {
-    checks.value = await checkExcerptSources(props.project, props.item, controller.signal);
-  } catch (e) {
-    error.value = e instanceof Error && e.message === '409' ? 'excerpt.conflict' : 'sourceAudit.failed';
-  } finally {
-    pending.value = false;
-  }
-}
-
+const { open,pending,error,sources,toggle } = useExcerptAudit(props);
 const attention = computed(() => groups.value.filter(c => !c.confirmed).length);
 const groups = computed(() => {
-  const { hit, line_sources: links = {}, text, shots = [] } = props.item;
+  const { shots = [] } = props.item;
   const resolve = indexPresentationAssets(props.payload?.manifest?.assets ?? {});
   const art = new Map(shots.map(s => [s.line, describeShot(s, resolve)]));
-  const rows = excerptRows(text).map((row, index) => ({ ...row, index, art: art.get(row.id) }));
-  return checks.value.map(check => ({
+  return sources.value.map(check => ({
     ...check,
-    confirmed: check.status === 'verified' || check.status === 'intact',
-    hit: check.line === null ? hit : links[check.line],
-    rows: rows.filter(row => check.line === null ? !links[row.id] : row.id === check.line),
+    rows: check.rows.map(row => ({...row, art:art.get(row.id)})),
   })).sort((a, b) => Number(a.confirmed) - Number(b.confirmed));
 });
 const uncertainLines = computed(() => new Set(groups.value.flatMap(group =>
