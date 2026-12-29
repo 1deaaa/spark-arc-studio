@@ -1845,6 +1845,13 @@ const koKR = {
     failed: '로그인 상태와 연결을 확인하세요.',
   },
   playtest: {
+    compareDraft: "대사가 바뀌었나요? 현재 원고와 비교",
+    compareScope: "같은 장면, 분기, 화자, 선택지의 대사입니다. 원래 대사인지 앞뒤 내용을 확인하세요.",
+    filterDraft: "현재 원고나 앞뒤 대사 검색",
+    otherLines: "비교할 대사 {count}개",
+    oldQuote: "시독 당시",
+    newQuote: "현재 원고",
+    moreLines: "더 보기",
     revisedLine: "집필실에서 새 버전 {n}단계 찾기",
     revisedHint: "재생 위치에 따라 새 대사, 장면, 화자, 분기와 선택지만 복사합니다. 이전 원고와 의견은 제외됩니다. 대본 도구함 검토 탭에 붙여 넣으세요.",
     locatorTarget: "찾을 위치",

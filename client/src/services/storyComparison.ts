@@ -10,6 +10,14 @@ function changedSpan(base: string[], revised: string[]) {
   return { start, end: base.length - tail, tail, lines: revised.slice(start, revised.length - tail) };
 }
 
+/** 单句对照只标出首尾之间的变化范围，按码点切分以免拆开代理对。 */
+export function compareDialogue(original:string, revised:string) {
+  const base=Array.from(original);
+  const {start,end,lines}=changedSpan(base,Array.from(revised));
+  return {prefix:base.slice(0,start).join(''), removed:base.slice(start,end).join(''),
+    inserted:lines.join(''), suffix:base.slice(end).join('')};
+}
+
 export function compareExcerpt(base: string, current: string) {
   const before = base.split('\n');
   const after = current.split('\n');

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { encodeCard, readCard } from '../playtestCard';
-import { encodeLocator, locateInDraft, parseLocator } from '../playtestLocator';
+import { compareInDraft, encodeLocator, locateInDraft, parseLocator } from '../playtestLocator';
 
 const text = '雪'.repeat(185) + '停了';
 const line = { id: 1, txt: text, chr: '南星' };
@@ -26,6 +26,17 @@ it('按分支和完整台词找回重排后的原句，不误选同前缀或另�
   expect(hits[0].parent).toBe(parent);
   expect(hits[0].path).toEqual([2, 2, 1, 2]);
   expect(locator.note).toBe('信从哪来');
+});
+
+it('改句对照排除同名场景中的其他选项和其他说话人',()=>{
+  const locator=parseLocator(reference())!;
+  const revised={...line,txt:'天亮了。'};
+  const changed={...fork,opt:[{...option,optn:'留信',dia:[revised]},
+    {...option,dia:[{...revised,chr:'北辰'},revised]}]};
+  const scenes=[{...scene,dia:[changed]}];
+  expect(compareInDraft(scenes,locator).map(hit=>hit.path)).toEqual([[1,1,2,2]]);
+  expect(compareInDraft(scenes,{...locator,speaker:''})).toEqual([]);
+  expect(compareInDraft(scenes,{...locator,options:['上船']})).toEqual([]);
 });
 
 it('重复句保留全部候选及上下文，改名后不退回旧坐标', () => {

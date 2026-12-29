@@ -1845,6 +1845,13 @@ const jaJP = {
     failed: 'ログインと接続を確認してください。',
   },
   playtest: {
+    compareDraft: "台詞を変更しましたか？ 現在の原稿と比較",
+    compareScope: "同じ場面、分岐、話者、選択肢の台詞です。元の台詞かどうか前後を確認してください。",
+    filterDraft: "現在の台詞や前後の文を検索",
+    otherLines: "比較候補 {count} 件",
+    oldQuote: "試読時",
+    newQuote: "現在の原稿",
+    moreLines: "さらに表示",
     revisedLine: "新版のステップ {n} を執筆画面で探す",
     revisedHint: "再生位置に合わせて新版の台詞と場面、話者、分岐、選択肢だけをコピーします。旧稿やコメントは含みません。台本のツールボックスのレビュー欄に貼り付けてください。",
     locatorTarget: "移動先",

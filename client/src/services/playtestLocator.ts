@@ -49,7 +49,19 @@ export function parseLocator(raw: string) {
 }
 
 // 发布版与在写稿的序号可能已错开。只按语义路径找候选，重复句交给作者确认。
-export function locateInDraft<T extends ArcScene>(scenes: T[], locator: NonNullable<ReturnType<typeof parseLocator>>) {
+type Locator = NonNullable<ReturnType<typeof parseLocator>>;
+
+export function locateInDraft<T extends ArcScene>(scenes: T[], locator: Locator) {
+  return findLines(scenes, locator, text => text === locator.text);
+}
+
+/** 仅在作者选择对照时放宽台词文本。不能退回快照坐标，也不能猜测改名后的选项。 */
+export function compareInDraft<T extends ArcScene>(scenes:T[], locator:Locator) {
+  if (!locator.speaker) return [];
+  return findLines(scenes, locator, text => text !== locator.text);
+}
+
+function findLines<T extends ArcScene>(scenes: T[], locator: Locator, matches:(text:string)=>boolean) {
   const hits: { scene: T; node: ArcDialogueNode; parent: ArcOptionNode | null;
     option?: ArcOptionNode; path: number[]; before?: string; after?: string }[] = [];
   for (const [index, scene] of scenes.entries()) {
@@ -64,7 +76,7 @@ export function locateInDraft<T extends ArcScene>(scenes: T[], locator: NonNulla
           });
           continue;
         }
-        if (node.txt !== locator.text || (locator.speaker && node.speaker !== locator.speaker &&
+        if (!matches(node.txt) || (locator.speaker && node.speaker !== locator.speaker &&
             String(node.chr) !== locator.speaker) || options.length !== locator.options.length ||
             options.some((option, j) => option.optn !== locator.options[j])) continue;
         hits.push({ scene, node, parent, option: locator.via === undefined ? undefined : options[locator.via], path: [...path, i + 1],

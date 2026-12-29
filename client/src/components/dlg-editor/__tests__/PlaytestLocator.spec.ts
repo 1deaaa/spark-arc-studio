@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { encodeCard, readCard } from '@/services/playtestCard';
-import { encodeLocator } from '@/services/playtestLocator';
+import { encodeLineLocator, encodeLocator } from '@/services/playtestLocator';
 import PlaytestLocator from '../PlaytestLocator.vue';
 
 const options = ['回头', '上船'].map(optn => ({ optn, dia: [], __oid: optn }));
@@ -10,6 +10,31 @@ const scene = { scene: '港口', dia: lines };
 const store = { scriptData: [scene], selectScene: vi.fn(), selectOption: vi.fn(), selectDialogue: vi.fn() };
 vi.mock('@/components/stores/sceneStore', () => ({ useSceneStore: () => store }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+
+beforeEach(()=>{vi.clearAllMocks();});
+
+it('改句只展示相同分支条件的对照，作者确认后才打开选项',async()=>{
+  const stories = [{scene_name:scene.scene, dlg:[{...lines[0],txt:'走吧？'}]}];
+  const point = {sceneIndex:0,dialogueIndex:0,branch:[]};
+  const wrapper=mount(PlaytestLocator);
+  const input=wrapper.get('textarea');
+  await input.setValue(encodeLineLocator(stories,point,'旧台词',1));
+  expect(wrapper.find('button').exists()).toBe(false);
+  const fold=wrapper.get('details details');
+  (fold.element as HTMLDetailsElement).open=true;
+  await fold.trigger('toggle');
+  expect(wrapper.get('del').text()).toBe('吧');
+  expect(wrapper.get('ins').text()).toBe('吗');
+  expect(store.selectScene).not.toHaveBeenCalled();
+  const search=wrapper.get('input');
+  await search.setValue('不相干');
+  expect(wrapper.find('button').exists()).toBe(false);
+  await search.setValue('起雾');
+  await wrapper.get('button').trigger('click');
+  expect(store.selectOption).toHaveBeenCalledWith(options[1],lines[0]);
+  expect(store.selectDialogue).not.toHaveBeenCalled();
+  wrapper.unmount();
+});
 
 it('汇合后的反馈可回到玩家选过的选项，粘贴只预览，点击才定位', async () => {
   const stories = [{ scene_name: scene.scene, dlg: lines }];

@@ -1845,6 +1845,13 @@ const zhCN = {
     failed: '编译失败，请检查登录状态和连接。',
   },
   playtest: {
+    compareDraft: "这句改过了？对照当前稿",
+    compareScope: "只列出同场景、分支、说话人和选项的台词。它们未必是原句，请核对前后文。",
+    filterDraft: "搜现稿台词或相邻句子",
+    otherLines: "可对照 {count} 处",
+    oldQuote: "试读时",
+    newQuote: "当前稿",
+    moreLines: "再看几句",
     revisedLine: "在写作台找新版第 {n} 步",
     revisedHint: "随回放位置更新。只复制新版台词和定位所需的场景、说话人、分支与选项，不带旧稿和留言。粘贴到剧本工具箱 → 审稿。",
     locatorTarget: "定位到",
