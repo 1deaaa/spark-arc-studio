@@ -1,0 +1,37 @@
+import type {WritingFacts} from './routeKnowledge';
+
+export type RoleCard={name:string; fact:string; step:number};
+export const tactics=['offer','wait','hold'] as const;
+export type Tactic=typeof tactics[number];
+export type Role={card:RoleCard; tactic:Tactic};
+type Turn={speaker:string; move:'reveal'|'return'|'ask'|'refuse'|'insist'|'withdraw'; fact?:string};
+
+// 只交给角色此刻可使用的命题，不传批注依据、其他分支或作者设定。
+export function roleCards(pack:WritingFacts):RoleCard[] {
+  if (pack.scope!=='current' || !Number.isSafeInteger(pack.through_step) || pack.through_step<0) return [];
+  return pack.current.flatMap(item=>{
+    const step=item.source_step;
+    if (item.perspective!=='belief' || item.known!==true || !item.basis.trim() ||
+        step===null || !Number.isSafeInteger(step) || step<0 || step>pack.through_step ||
+        !item.character.trim() || !item.fact.trim()) return [];
+    return [{name:item.character.trim(),fact:item.fact.trim(),step}];
+  });
+}
+
+function speak(role:Role, heard?:Turn):Turn {
+  const speaker=role.card.name;
+  if (role.tactic==='hold') return {speaker,move:'refuse'};
+  if (heard?.fact) return {speaker,move:'return',fact:role.card.fact};
+  if (role.tactic==='offer') return {speaker,move:'reveal',fact:role.card.fact};
+  return {speaker,move:heard?'insist':'ask'};
+}
+
+export function negotiate(first:Role, second:Role):Turn[] {
+  if (first.card.name===second.card.name) return [];
+  const opening=speak(first);
+  const reply=speak(second,opening);
+  const turns=[opening,reply];
+  if (first.tactic==='wait' && reply.fact) turns.push(speak(first,reply));
+  else if (opening.move==='ask' && !reply.fact) turns.push({speaker:first.card.name,move:'withdraw'});
+  return turns;
+}

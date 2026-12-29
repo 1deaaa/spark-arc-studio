@@ -86,9 +86,11 @@
       <template v-if="notes.length">
         <ui-text depth="3">{{ t('routeFacts.packTip') }}</ui-text>
         <ui-space>
-          <ui-button size="small" :disabled="busy" @click="copyFacts('current')">{{ t('routeFacts.copyCurrent') }}</ui-button>
-          <ui-button v-if="baseline" size="small" :disabled="busy" @click="copyFacts('common')">{{ t('routeFacts.copyCommon') }}</ui-button>
+          <ui-button size="small" :disabled="busy" @click="useFacts('current','copy')">{{ t('routeFacts.copyCurrent') }}</ui-button>
+          <ui-button size="small" :disabled="busy" @click="cast ? cast=null : useFacts('current','rehearse')">{{ t(cast?'rolePlay.close':'rolePlay.open') }}</ui-button>
+          <ui-button v-if="baseline" size="small" :disabled="busy" @click="useFacts('common','copy')">{{ t('routeFacts.copyCommon') }}</ui-button>
         </ui-space>
+        <RoleRehearsal v-if="cast" :cards="cast" @seek="emit('seek',$event)"/>
         <ui-text v-if="copied" type="success" role="status">{{ t('routeFacts.copied', { n: copied }) }}</ui-text>
       </template>
       <ui-text v-if="error" type="error">{{ t(error) }}</ui-text>
@@ -128,6 +130,8 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { UiButton, UiCheckbox, UiInput, UiSelect, UiSpace, UiText } from '@/components/controls';
+import RoleRehearsal from './RoleRehearsal.vue';
+import {roleCards, type RoleCard} from '@/services/roleRehearsal';
 import RouteImpacts from './RouteImpacts.vue';
 import type { Impact, WritingScope } from '@/services/routeKnowledge';
 import { useSceneStore } from '../stores/sceneStore';
@@ -216,6 +220,7 @@ const here = computed(() => {
 });
 const error = ref('');
 const copied = ref(0);
+const cast = ref<RoleCard[] | null>(null);
 const busy = ref(false);
 const page = ref<KnowledgePage | null>(null);
 const findings = computed(() => page.value?.stops.flatMap(stop =>
@@ -260,6 +265,7 @@ let controller: AbortController | undefined;
 function invalidate() {
   controller?.abort();
   removal.value = null;
+  cast.value = null;
   copied.value = 0;
   page.value = null;
   error.value = '';
@@ -268,6 +274,7 @@ function invalidate() {
 watch(() => props.steps, invalidate);
 watch([() => props.index, () => props.steps], () => {
   copied.value = 0;
+  cast.value = null;
   if (busy.value) invalidate();
   if (editing.value) cancelEdit();
   else basis.value = '';
@@ -306,7 +313,7 @@ function add() {
   change([...retained, note]);
 }
 
-async function copyFacts(scope: WritingScope) {
+async function useFacts(scope: WritingScope, action:'copy'|'rehearse') {
   if (busy.value) return;
   copied.value = 0;
   error.value = '';
@@ -321,9 +328,13 @@ async function copyFacts(scope: WritingScope) {
     }, 0, 1, signal);
     if (signal.aborted) return;
     const pack = report.writing;
-    if (!pack || pack.scope !== scope || pack.revision !== props.revision || pack.through_step > props.index ||
+    if (!pack || pack.scope !== scope || pack.revision !== props.revision || !Number.isSafeInteger(pack.through_step) || pack.through_step > props.index ||
       (scope === 'common' && (pack.current.length || pack.uncertain.length))) {
       error.value = 'routeKnowledge.mismatch';
+      return;
+    }
+    if (action==='rehearse') {
+      cast.value=roleCards(pack);
       return;
     }
     const count = pack.current.length + pack.shared.length + pack.uncertain.length;
@@ -334,7 +345,7 @@ async function copyFacts(scope: WritingScope) {
     await navigator.clipboard.writeText(JSON.stringify(pack, null, 2));
     if (!signal.aborted) copied.value = count;
   } catch {
-    if (!signal.aborted) error.value = 'routeFacts.copyFailed';
+    if (!signal.aborted) error.value = action==='rehearse'?'routeKnowledge.error':'routeFacts.copyFailed';
   } finally {
     if (!signal.aborted) busy.value = false;
   }

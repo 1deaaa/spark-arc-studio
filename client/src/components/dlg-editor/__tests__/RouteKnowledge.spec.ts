@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useSceneStore } from '../../stores/sceneStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { buildCreativeCacheKey, saveCreativeCache } from '@/utils/creativeLocalCache';
+import {negotiate} from '@/services/roleRehearsal';
 import RouteKnowledge from '../RouteKnowledge.vue';
 
 const send = vi.hoisted(() => vi.fn());
@@ -78,6 +79,48 @@ it('只复制当前时点的共有事实，不复制其他路线或报告内容'
     vi.unstubAllGlobals();
     view.unmount();
   }
+});
+
+it('对戏只保留当前已知信念，切换时点清空，不自动复制或落盘',async()=>{
+  const {view,click}=await annotate();
+  const writeText=vi.fn();
+  vi.stubGlobal('navigator',{clipboard:{writeText}});
+  try {
+    const note={perspective:'belief',character:'甲',fact:'港口关闭',basis:'不应传给角色的批注',known:true,source_step:0};
+    const writing={scope:'current',through_step:1,revision:'one',needs_route:false,
+      current:[note,{...note,character:'乙',fact:'还有一艘船'},
+        {...note,fact:'未来',source_step:2},{...note,fact:'否认',known:false},
+        {...note,fact:'作者知道',perspective:'canon'},{...note,fact:'传闻',basis:''}],
+      shared:[{...note,fact:'另一条线'}],uncertain:[{...note,fact:'待核实'}]};
+    send.mockResolvedValueOnce(Response.json({writing}));
+    await click('rolePlay.open');
+    await flushPromises();
+    const content=view.text();
+    expect(content).toContain('港口关闭');
+    expect(content).toContain('还有一艘船');
+    for (const word of ['未来','否认','作者知道','传闻','另一条线','待核实',note.basis]) expect(content).not.toContain(word);
+    expect(writeText).not.toHaveBeenCalled();
+    await view.findAll('label input[type="checkbox"]').at(-1)!.setValue(true);
+    await click('rolePlay.copy');
+    expect(writeText.mock.calls[0][0]).toBe('[乙]\nrolePlay.return');
+    await view.setProps({index:0});
+    expect(view.text()).not.toContain('港口关闭');
+    expect(send).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+    view.unmount();
+  }
+});
+
+it('交换条件独立，守口与僵持不泄漏底牌',()=>{
+  const a={name:'甲',fact:'甲的底牌',step:1};
+  const b={name:'乙',fact:'乙的底牌',step:2};
+  const quiet=negotiate({card:a,tactic:'wait'},{card:b,tactic:'hold'});
+  expect(quiet.every(line=>!line.fact)).toBe(true);
+  const trade=negotiate({card:a,tactic:'wait'},{card:b,tactic:'offer'});
+  expect(trade.map(line=>line.fact)).toEqual([undefined,b.fact,a.fact]);
+  const one=negotiate({card:a,tactic:'offer'},{card:b,tactic:'hold'});
+  expect(one.map(line=>line.fact)).toEqual([a.fact,undefined]);
 });
 
 it('删除预览不会改写标注，改稿后旧证据只读且不参与检查', async () => {

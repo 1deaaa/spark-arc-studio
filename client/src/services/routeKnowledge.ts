@@ -66,13 +66,21 @@ export type Impact = {
 
 export type RouteSample = ReplayRecord & { notes: KnowledgeNote[] };
 export type WritingScope = 'current' | 'common';
+export type WritingFact = {
+  perspective: Perspective;
+  character: string;
+  fact: string;
+  source_step: number | null;
+  basis: string;
+  known: boolean | null;
+};
 export type WritingFacts = {
   scope: WritingScope;
   revision: string;
   through_step: number;
-  shared: unknown[];
-  current: unknown[];
-  uncertain: unknown[];
+  shared: WritingFact[];
+  current: WritingFact[];
+  uncertain: WritingFact[];
   needs_route: boolean;
 };
 
