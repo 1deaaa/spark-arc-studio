@@ -113,7 +113,7 @@
 import {computed, nextTick, ref, shallowRef, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {Check, Undo2, Download, LibraryBig, X} from '@lucide/vue';
-import {compareEditions, selectWorldFields, previewSeriesWorld, exportSeriesWorld, parseSeriesWorld, worldDependencies,
+import {compareEditions, incomingChanges, selectWorldFields, previewSeriesWorld, exportSeriesWorld, parseSeriesWorld, worldDependencies,
   worldLimit, type SeriesWorld} from '@/services/seriesWorld';
 import type {WorldviewSection} from '@/utils/worldviewMarkdown';
 import SeriesShelf from './SeriesShelf.vue';
@@ -140,10 +140,7 @@ const copyState = ref('copy');
 const ticket = ref(0);
 const local = computed(()=>props.sections.filter(section=>!section.legacy));
 const rows = computed(()=>visible.value ? compareEditions(local.value,incoming.value?.entries ?? local.value,base.value) : []);
-const safe = computed(()=>rows.value.map(row=>({
-  whole:row.origin==='upstream',
-  fields:row.origin==='diverged' ? row.fields.filter(f=>f.origin==='upstream').map(f=>f.label) : [],
-})));
+const safe = computed(()=>incomingChanges(rows.value));
 const safeCount = computed(()=>safe.value.filter(row=>row.whole || row.fields.length).length);
 function pickSafe() {
   indices.value=safe.value.flatMap((row,i)=>row.whole ? [i] : []);

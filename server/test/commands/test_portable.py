@@ -126,6 +126,19 @@ def test_portable_distribution(tmp_path):
     assert invoke(*check)["data"]["ready"]
     assert invoke("project", "list", "--json", code=3)["error"]["code"] == "auth_required"
     assert invoke("skill", "read", "--topic", "novel", "--json")["data"]
+    def world(name, material, memo, series="雾港"):
+        data = dict(format="sparkarc.world.v1", series=series, edition=name,
+                    entries=[dict(title="私人桥名", body=f"{memo}\n- 材质：{material}")])
+        (tmp_path / name).write_text(json.dumps(data), encoding="utf8")
+
+    compare = ("series", "compare", "--previous", "old.json", "--book", "book.json", "--incoming", "new.json", "--json")
+    world("old.json", "木", "正文")
+    world("book.json", "木", "隐藏备注")
+    world("new.json", "石", "正文")
+    report = invoke(*compare)["data"]
+    assert report == {"entries": [dict(n=1, state="diverged", in_book=True, in_previous=True, whole=False, lines=[2])]}
+    world("new.json", "石", "正文", "另一系列")
+    assert invoke(*compare, code=2)["status"] == "error"
     idea = root / "presenter/Portable/examples/ferry/SparkArc.idea.json"
     serial = root / "client/src/examples/linked-scenes/zh-CN.sequence.json"
     result = invoke("idea", "build", "--input", str(serial), "--output", "duet.json", "--json")["data"]

@@ -119,3 +119,5 @@ Agent 在独立包内可执行以下命令。需要 Node.js 24。
 ## 本机排练
 
 在可信本机工作台的两人对戏中，使用「连接本机助手」。在本机交互终端执行 `python . agent connect --origin http://127.0.0.1:12346`，按浏览器地址栏调整来源。将临时码只输入自己的工作台。每次试写会由本机 CodeBuddy 执行并可能使用额度。未安装或远程访问时仍可用文件交接。
+
+作者交付三份同系列设定快照时，可用 Node.js 24 运行 `python -I . series compare --previous old.json --book book.json --incoming new.json --json`。只在本机核对，返回来稿中从 1 开始的条目和建议字段行号，不读取书架。

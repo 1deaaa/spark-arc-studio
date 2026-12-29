@@ -1,4 +1,4 @@
-import { parseWorldviewMarkdown, parseWorldviewFields, updateWorldviewField, type WorldviewField, type WorldviewSection } from '../utils/worldviewMarkdown.ts';
+import { parseWorldviewMarkdown, parseWorldviewFields, updateWorldviewField, type WorldviewField } from '../utils/worldviewMarkdown.ts';
 import { propertySpec } from '../utils/worldviewCards.ts';
 
 export const worldLimit = 1024 * 1024;
@@ -53,8 +53,8 @@ export function worldDependencies(entries:WorldEntry[], available:string[]) {
   return [...missing];
 }
 
-export function compareWorld(sections:WorldviewSection[], entries:WorldEntry[]) {
-  const unique = new Map<string, WorldviewSection|null>();
+export function compareWorld<T extends WorldEntry & {legacy?:boolean}>(sections:T[], entries:WorldEntry[]) {
+  const unique = new Map<string, T|null>();
   for (const section of sections) {
     if (!section.legacy) unique.set(section.title,unique.has(section.title) ? null : section);
   }
@@ -81,7 +81,7 @@ function originOf(local:string|undefined, incoming:string, prior?:string) {
   return 'diverged';
 }
 
-export function compareEditions(sections:WorldviewSection[], entries:WorldEntry[], base?:SeriesWorld) {
+export function compareEditions(sections:WorldEntry[], entries:WorldEntry[], base?:SeriesWorld) {
   const previous = new Map(base?.entries.map(row=>[row.title,row]));
   return compareWorld(sections,entries).map(row=>{
     const prior=previous.get(row.entry.title);
@@ -90,6 +90,26 @@ export function compareEditions(sections:WorldviewSection[], entries:WorldEntry[
     const fields=row.local && row.status==='changed' ? fieldSuggestions(row.local,row.entry,prior) : [];
     return {...row, prior, origin, fields};
   });
+}
+
+export function incomingChanges(rows:ReturnType<typeof compareEditions>) {
+  return rows.map(row=>({
+    whole:row.origin==='upstream',
+    fields:row.origin==='diverged' ? row.fields.filter(f=>f.origin==='upstream').map(f=>f.label) : [],
+  }));
+}
+
+// 离线报告只指向来稿的条目和行号，文件内的标题、人物名和正文不进入日志。
+export function seriesReport(previous:SeriesWorld, book:SeriesWorld, incoming:SeriesWorld) {
+  if (previous.series!==book.series || book.series!==incoming.series) throw new Error('series_mismatch');
+  const rows=compareEditions(book.entries,incoming.entries,previous);
+  const selected=incomingChanges(rows);
+  return { entries:rows.map((row,i)=>{
+    const labels=new Set(selected[i].fields);
+    const lines=labels.size ? parseWorldviewFields(row.entry.body)
+      .filter(field=>labels.has(field.label)).map(field=>field.lineIndex+1) : [];
+    return { n:i+1, state:row.origin ?? row.status, in_book:!!row.local, in_previous:!!row.prior, whole:selected[i].whole, lines };
+  }) };
 }
 
 // 仅同名且结构一致的唯一字段可以更新，重复字段交给作者手动处理。

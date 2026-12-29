@@ -201,6 +201,25 @@ class ProposeInput(RequestIdInput):
     dry_run: bool = Field(default=False, description="预览且不保存提案")
 
 
+class SeriesCompareInput(Arguments):
+    previous: str = Field(min_length=1, description="当初参考的系列设定文件")
+    book: str = Field(min_length=1, description="本书选定模块的设定快照")
+    incoming: str = Field(min_length=1, description="希望核对的来稿")
+
+
+class SeriesEntry(BaseModel):
+    n: int
+    state: Literal["same", "unknown", "diverged", "upstream", "localOnly"]
+    in_book: bool
+    in_previous: bool
+    whole: bool
+    lines: list[int]
+
+
+class SeriesReport(BaseModel):
+    entries: list[SeriesEntry]
+
+
 class AdaptationArgs(Arguments):
     input: AdaptationInput = Field(description="本机改编对照 JSON 文件或 -，含关联来源、目标基线、当前值和候选")
 
@@ -736,6 +755,9 @@ GUIDE = Command("skill.read", "阅读内置创作指南，不访问账户或项�
 INSTALL = Command("skill.install", "预览或添加项目级创作和游戏技能，保留已有修改", InstallInput, False,
                   InstallReport, local=True, effect="local_write", example_args=("--host", "codex", "--directory", "."))
 
+SERIES_COMPARE = Command("series.compare", "离线核对同系列三份设定，返回来稿条目和字段行号，需要 Node.js 24",
+                         SeriesCompareInput, False, SeriesReport, local=True, input_limit=1024 * 1024,
+                         example_args=("--previous", "old.json", "--book", "book.json", "--incoming", "new.json"))
 ADAPTATION = Command("adapt.compare", "离线核对原稿、手改演出和改编候选", AdaptationArgs, False,
                      AdaptationReport, local=True, example_args=("--input", "client/src/examples/fog-harbor/adaptation.json"))
 
@@ -817,7 +839,7 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
                  example_args=("--request-id", "draft-01"))
 
 COMMANDS = {cmd.name: cmd for cmd in (
-    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, AGENT_PROBE, AGENT_LINE, AGENT_THREAD, AGENT_LINK, ADAPTATION,
+    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, AGENT_PROBE, AGENT_LINE, AGENT_THREAD, AGENT_LINK, ADAPTATION, SERIES_COMPARE,
     INSTALL, REVIEW_CARD, TRANSLATIONS, CAPTIONS, CAPTION_CARRY, RECORDING_GUIDE, VOICE_BIND, VOICE_CHECK, VOICE_STAGE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_PROPOSAL, GAME_ARRIVALS, GAME_REPRODUCE, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, PASSAGE_IMPACT, IMPACTS, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

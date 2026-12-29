@@ -8,7 +8,7 @@ from pydantic import TypeAdapter
 from story.route_check import Route, Scenario, check_route
 from .catalog import (
     GAME_BATCH, GAME_PROPOSAL, GAME_ARRIVALS, GAME_BOOKMARK, GAME_REPRODUCE, GAME_BUNDLE, GAME_HANDOFF, GAME_FEEDBACK, GAME_INIT, GAME_REPORT, GAME_SYNC, IDEA_BUILD, YARN_BUILD, INSTALL,
-    ADAPTATION, BENCH, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, CHECK_SPRITES, SpriteCheckInput, SpriteCheckReport, SpriteCheckRow, RECEIVE_ART, GUIDE, AGENT_PROBE, AGENT_LINE, AGENT_THREAD, AGENT_LINK, GAME_BUILD, GAME_CHECK,
+    ADAPTATION, SERIES_COMPARE, SeriesReport, BENCH, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, CHECK_SPRITES, SpriteCheckInput, SpriteCheckReport, SpriteCheckRow, RECEIVE_ART, GUIDE, AGENT_PROBE, AGENT_LINE, AGENT_THREAD, AGENT_LINK, GAME_BUILD, GAME_CHECK,
     CheckRouteInput, ManuscriptInput, TRANSLATIONS, CAPTIONS, CAPTION_CARRY, RECORDING_GUIDE, VOICE_BIND, VOICE_CHECK, VOICE_STAGE, REVIEW_CARD, ReadingCardInput, ReadingQuestions,
 )
 from .guides import read_guide
@@ -246,6 +246,12 @@ def execute_local(command, args):
             raise ValueError("未找到小说存档")
         with path.open("rb") as stream:
             return verify_archive(stream).model_dump(), 0
+    if command == SERIES_COMPARE:
+        from .studio import compile_studio
+
+        snapshots = {name: read_json_file(path, command.input_limit) for name, path in args.model_dump().items()}
+        report = SeriesReport.model_validate(compile_studio(json.dumps(snapshots).encode(), mode="series"))
+        return report.model_dump(), 0
     if command == ADAPTATION:
         from story.adaptation import compare_adaptation
         report = compare_adaptation(args.input)

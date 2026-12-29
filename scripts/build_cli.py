@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = {
-    "commands": "__init__ __main__ catalog guides bench bench_cases offline acp line_link game_delivery game_sync skill_install",
+    "commands": "__init__ __main__ catalog guides bench bench_cases offline acp line_link game_delivery game_sync skill_install studio",
     "core": "json_state manuscript_identity manuscript_lock project_private prompt_text text_patch text_revision text_source utils",
     "llm": "external_session",
     "story": ("__init__ adaptation arc_compatibility arc_objects arc_parser arc_recut arc_references arc_replay art_package change_contract conception file_naming game_check "
@@ -51,6 +51,7 @@ def _members() -> dict[str, bytes]:
     for leaf in ("scripts/compile-idea.mjs", "src/services/ideaFile.ts", "src/services/ideaSequence.ts",
                  "src/services/gameProposal.ts", "src/services/yarnBridge.ts", "src/services/excerptScene.ts",
                  "src/services/questRules.ts", "src/services/dialogueCues.ts",
+                 "src/services/seriesWorld.ts", "src/utils/worldviewMarkdown.ts", "src/utils/worldviewCards.ts",
                  "src/services/characterIdentity.ts", "src/services/arcParser.ts"):
         paths[f"client/{leaf}"] = f"client/{leaf}"
     questions = "client/src/i18n/readingQuestions.json"

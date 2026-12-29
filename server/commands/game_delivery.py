@@ -15,6 +15,7 @@ from .catalog import (
     ArrivalInput, ArrivalReport, ProposalInput, ProposalReport, BookmarkInput, ReproduceInput, GameBatchInput, GameBatchItem, GameBatchRow, GameBatchReport, GameInitInput, GameInitReceipt, GameInput, GameCheckInput,
     HostObservation, GameReport, GameReportInput, ReplayChanges, IdeaBuildInput, YarnBuildInput, YarnReport, HandoffInput, FeedbackInput,
 )
+from .studio import compile_studio
 from .guides import GAME_GUIDE, read_guide
 
 
@@ -193,7 +194,7 @@ def check_proposal(args: ProposalInput) -> ProposalReport:
     if not isinstance(proposal, dict) or proposal.get("baseline") != baseline:
         raise PackageError("改稿与交接版本不符，请从本次交接单重新改写")
     payload = json.dumps({"choices": choices, "proposal": proposal}).encode()
-    return ProposalReport(baseline=baseline, **_compile_studio(payload, mode="proposal"))
+    return ProposalReport(baseline=baseline, **compile_studio(payload, mode="proposal"))
 
 
 def locate_arrivals(args: ArrivalInput) -> ArrivalReport:
@@ -260,40 +261,6 @@ def _compile_text(arc: str, answers: str, actions: str, intent: str, *,
     return package, receipt, report, files, intent
 
 
-def _compile_studio(payload: bytes, *, mode: str = "idea") -> dict:
-    """终端和 Web 复用同一转换器，仅将正文作为标准输入。"""
-    import os
-    import subprocess
-
-    root = Path(__file__).resolve().parents[2]
-    script = root / "client/scripts/compile-idea.mjs"
-    # 只在显式配置的绝对 PATH 目录查找，避免 Windows 默认优先运行作品目录下的同名文件。
-    executable = "node.exe" if os.name == "nt" else "node"
-    candidates = (Path(folder) / executable for folder in os.get_exec_path() if Path(folder).is_absolute())
-    node = next((p for p in candidates if p.is_file() and os.access(p, os.X_OK)), None)
-    if not node or not script.is_file() or script.resolve() != script:
-        raise PackageError("请检查 Node.js 24 和随包发布的试演编译器")
-    try:
-        result = subprocess.run(
-            [node, str(script), mode], cwd=script.parent, input=payload,
-            env={k: v for k, v in os.environ.items() if k.upper() in {"SYSTEMROOT", "WINDIR", "LANG"}},
-            capture_output=True, timeout=15,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise PackageError("试演编译器启动失败或超时，请检查 Node.js 24") from exc
-    if mode == "proposal" and result.returncode == 4:
-        raise PackageError("选项重复或超出范围，请逐字复制本次路线的 choices 首项，每项仅提交一次")
-    if result.returncode == 3:
-        raise PackageError("有幕次无法到达或所有路线都停在结局前，请核对连演的开局和入口")
-    if result.returncode == 2:
-        if mode == "proposal":
-            raise PackageError("请检查改稿字段，每个 choice 必须是本次路线的首个选项且只能出现一次")
-        raise PackageError("作品无法试演，请核对场景名、台词、选项和后续内容")
-    if result.returncode:
-        raise PackageError("试演编译器不可用，请核对 Node.js 24 和终端发行包")
-    return json.loads(result.stdout)
-
-
 def _deliver_studio(output: str, brief: dict) -> GameInitReceipt:
     kit = Path(__file__).resolve().parents[2] / "presenter/Portable"
     compiled = _compile_sources(kit, kit / "actions.json", brief)
@@ -323,7 +290,7 @@ def reproduce_trial(args: ReproduceInput) -> GameInitReceipt:
 
 
 def build_idea(args: IdeaBuildInput) -> GameInitReceipt:
-    return _deliver_studio(args.output, _compile_studio(args.input.model_dump_json().encode("utf8")))
+    return _deliver_studio(args.output, compile_studio(args.input.model_dump_json().encode("utf8")))
 
 
 def build_yarn(args: YarnBuildInput) -> YarnReport:
@@ -334,7 +301,7 @@ def build_yarn(args: YarnBuildInput) -> YarnReport:
         data = handle.read(256 * 1024 + 1)
     if len(data) > 256 * 1024:
         raise PackageError("Yarn 文件超过 256 KiB")
-    result = _compile_studio(data.decode("utf-8-sig").encode(), mode="yarn")
+    result = compile_studio(data.decode("utf-8-sig").encode(), mode="yarn")
     receipt = _deliver_studio(args.output, result["brief"]) if result["brief"] else None
     return YarnReport(notes=result["notes"], delivery=receipt)
 

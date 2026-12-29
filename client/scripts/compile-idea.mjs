@@ -20,7 +20,11 @@ try {
     }));
   } else {
     const value=JSON.parse(raw);
-    if (process.argv[2]==='proposal') {
+    if (process.argv[2]==='series') {
+      const {parseSeriesWorld, seriesReport}=await import('../src/services/seriesWorld.ts');
+      const read=data=>parseSeriesWorld(JSON.stringify(data));
+      process.stdout.write(JSON.stringify(seriesReport(read(value.previous),read(value.book),read(value.incoming))));
+    } else if (process.argv[2]==='proposal') {
       const changes=readBranchChanges(value.proposal,value.choices);
       process.stdout.write(JSON.stringify({changes:changes.length,
         full_consequences:changes.filter(({consequence:c})=>c===null || (c && 'event' in c)).length}));

@@ -804,3 +804,7 @@ recording check 与 recording stage 也支持工作台「全部路线」导出�
 `python -m commands recording carry --previous-package old/story.json --package story.json --input old/captions.json --json` 默认只读。kept 列出同版或仅台词变化时可继续显示原译的游标。review 中的 at 来自旧版，candidate 指新版可能位置。rewritten 需要检查改写，structure 只提示两版同场同人同句且唯一的位置，ambiguous 表示存在重句，not_found 表示未找到。变更结构后一律不自动迁移。
 
 追加 --output new-captions.json 仅将 kept 中的译文另存为新版，拒绝覆盖。没有可沿用的字幕时不建文件。检查 written 判断是否写出。有待复核项退出码为 5，即便已写出部分译文。命令不比较语境和情感变化。
+
+### 在本机核对系列设定
+
+`python -m commands series compare --previous old.json --book book.json --incoming new.json --json`。三份文件均为同系列 sparkarc.world.v1，各不超过 1 MiB。需要 Node.js 24，直接使用工作台的条目和字段比较规则，不访问私人书架，不写项目。entries 按来稿顺序，n 从 1 开始。in_book 和 in_previous 表示本书和旧版是否包含同名条目。state 可为 same（一致）、unknown（缺旧值）、localOnly（仅本书有差异）、upstream（仅来稿有差异）、diverged（双方有差异）。whole 表示工作台「勾选仅来稿改动的部分」将勾选整条，否则 lines 列出将勾选的来稿正文行号（从 1 开始）。缺少条目可能只是导出范围不同。成功只表示对照已完成。

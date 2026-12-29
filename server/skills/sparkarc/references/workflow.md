@@ -47,3 +47,5 @@
 示例
 
     {"format":"sparkarc.world.v1","series":"桥上","edition":"春","entries":[{"title":"南桥","body":"南桥是镇上唯一的石桥。\n- 材质：石"}]}
+
+作者要核对系列版本时，只使用明确提供的旧版、本书、来稿三份同系列快照。调用 `series compare --previous old.json --book book.json --incoming new.json --json`（Node.js 24）。entries 的 n 是来稿中从 1 开始的条目号。whole 为真时整条只有来稿修改。lines 是来稿 body 从 1 开始的候选字段行号，仅列出双方修改时本书没动过的字段。按原文件解释具体差异，缺项或重名时不能推断删除。不要替作者勾选或打开书架，提醒其在工作台核对结果。
