@@ -375,6 +375,11 @@ const koKR = {
     fileError: 'ARC 또는 전달 파일을 선택하세요. 대본은 65536자, 파일은 2 MiB까지입니다.',
   },
   letter: {
+    attachLanguage: '오프라인 편지에 번역 첨부',
+    originalOnly: '원문만',
+    attached: '포함할 번역 · {n}개',
+    translateScope: '선택 범위에서 검토한 번역만 첨부합니다. 링크, 답장 위치 및 버전 비교에는 원문을 사용합니다.',
+    bilingual: '번역 함께 보기',
     whole: "본문 전체",
     prefix: "첫 몇 단락만 보내기",
     lastSent: "어느 단락까지 보낼까요?",

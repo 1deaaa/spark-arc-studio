@@ -375,6 +375,11 @@ const zhCN = {
     fileError: '请选择有效的 .arc 或创作交接单。剧本最多 65536 字符，文件最多 2 MiB。',
   },
   letter: {
+    attachLanguage: '给离线信附上译文',
+    originalOnly: '只发原文',
+    attached: '将附上 {n} 句译文',
+    translateScope: '只附当前范围内已核对的译文。在线链接、回信定位与版本对比仍使用原文。',
+    bilingual: '对照译文',
     whole: "全部正文",
     prefix: "只寄前几段",
     lastSent: "寄到哪一段为止？",

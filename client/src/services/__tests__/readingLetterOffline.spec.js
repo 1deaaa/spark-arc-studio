@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { compileExcerpt } from '../excerptScene';
-import { readerPosition, readerCopy, parseReply, printLetter, letterVersion } from '../readingLetter';
+import { letterCaptions } from '../letterCaptions';
+import { letterEdition, readerPosition, readerCopy, parseReply, printLetter, letterVersion } from '../readingLetter';
 
 it('多幕只提供当前前缀下的选项，结局回信与作者回看落到同一路线',async()=>{
   const {JSDOM}=await import('jsdom');
@@ -112,4 +113,38 @@ it('离线读者可以只留批注，移除后不会把旧意见塞进回信', a
   } finally {
     page.window.close();
   }
+});
+
+it('双语信按截稿和单条路线裁剪译文，切换不改变回信的原文位置', async()=>{
+  const {JSDOM}=await import('jsdom');
+  const cue=(track,line,source,translation)=>({key:track+line,track,line,takes:{en:{
+    source,speaker:'',translation,actor:'私人姓名',pronunciation:'私人读音',duration_ms:null,
+  }}});
+  const saved={speaker:'',text:'清晨。\n船来了。\n走吗？',fork:true,
+    branches:[{label:'走',outcome:'好。'},{label:'留',outcome:'好。'}],
+    cues:[cue('main',0,'清晨。','Morning'),cue('main',1,'旧稿','Outdated'),cue('main',2,'走吗？','Shall we?'),
+      cue('choice:走',0,'好。','Excluded'),cue('choice:留',0,'好。','Stay </script><em>here</em>')]};
+  const full=readerCopy(compileExcerpt('信','',saved.text,saved.branches).scenes,3);
+  const prefix=letterEdition(full,'prefix',1,1).copy;
+  expect(letterCaptions(saved,prefix,'en')).toEqual({language:'en',main:['Morning'],branches:[]});
+  const copy=letterEdition(full,'only:留').copy;
+  const version=await letterVersion(copy);
+  const html=printLetter(copy,version,{title:'信',question:'如何？',locale:'zh-CN',color:'#335d98',words:{},
+    translations:letterCaptions(saved,copy,'en'),translationLabel:'对照'});
+  expect(html).not.toMatch(/Excluded|Outdated|私人姓名|私人读音/);
+  const page=new JSDOM(html,{runScripts:'dangerously',beforeParse(window){
+    window.HTMLElement.prototype.scrollIntoView=()=>{};
+  }});
+  try {
+    const doc=page.window.document;
+    expect(doc.querySelector('#opening .translation').textContent).toBe('Morning');
+    doc.querySelector('#bilingual').click();
+    expect(doc.documentElement.classList.contains('original')).toBe(true);
+    doc.querySelector('#actions button').click();
+    doc.querySelector('#bilingual').click();
+    expect(doc.querySelector('#ending .translation').textContent).toBe('Stay </script><em>here</em>');
+    expect(doc.querySelector('#ending em')).toBeNull();
+    doc.querySelector('#ending p').click();
+    expect(doc.querySelector('#annotations select').selectedIndex).toBe(3);
+  } finally { page.window.close(); }
 });

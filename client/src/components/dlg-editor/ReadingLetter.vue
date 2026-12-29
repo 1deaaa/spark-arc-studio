@@ -59,6 +59,17 @@
             <ReadingProof :copy="copy" />
           </details>
           <small>{{ t('letter.offline') }}</small>
+          <label v-if="languages.length">{{ t('letter.attachLanguage') }}
+            <select v-model="language">
+              <option value="">{{ t('letter.originalOnly') }}</option>
+              <option v-for="tag in languages" :key="tag" :value="tag">{{ tag }}</option>
+            </select>
+          </label>
+          <details v-if="translations" class="enclosure">
+            <summary>{{ t('letter.attached', { n:included.length }) }}</summary>
+            <small>{{ t('letter.translateScope') }}</small>
+            <p v-for="(text, i) in included" :key="i">{{ text }}</p>
+          </details>
           <div class="row">
             <button :disabled="!version" @click="preview()"><BookOpen :size="15"/>{{ t('letter.preview') }}</button>
             <button :disabled="!version" @click="download"><Download :size="15"/>{{ t('letter.export') }}</button>
@@ -214,7 +225,10 @@ import ReadingProof from './ReadingProof.vue';
 import ReadingCompare from './ReadingCompare.vue';
 import { downloadBlob } from '@/utils/downloadBlob';
 
-const props = defineProps<{ active:boolean; payload?:PresentationPayload; positions?:ReadingPositions; passage?:ReaderCopy; scenes?: ArcScene[]; project?:string; chapter?:string; arc?:string; routes?: readonly LetterRoute[]; compileCandidate?:BranchCompiler; branches?:StageBranch[] }>();
+import { letterCaptions, letterLanguages } from '@/services/letterCaptions';
+import type { SavedExcerpt } from '@/services/excerptDrafts';
+
+const props = defineProps<{ recorded?:SavedExcerpt; active:boolean; payload?:PresentationPayload; positions?:ReadingPositions; passage?:ReaderCopy; scenes?: ArcScene[]; project?:string; chapter?:string; arc?:string; routes?: readonly LetterRoute[]; compileCandidate?:BranchCompiler; branches?:StageBranch[] }>();
 const emit = defineEmits<{ locate:[line:number,branch:number|null]; line:[index:number]; branch:[index:number]; 'update:branches':[items:StageBranch[]] }>();
 const { t, locale } = useI18n();
 const panes = ['compose','answers','compare'] as const;
@@ -274,6 +288,13 @@ const fullLabel=computed(()=>{
 });
 const edition=computed(()=>original.value && letterEdition(original.value,scope.value,pause.value,limit.value));
 const copy=computed(()=>edition.value?.copy ?? null);
+const language = ref('');
+const languages = computed(() => props.active && props.recorded ? letterLanguages(props.recorded) : []);
+watch([scope, limit, () => props.recorded, () => props.active], () => { language.value = ''; }, { flush:'sync' });
+const translations = computed(() => props.recorded && copy.value && languages.value.includes(language.value)
+  ? letterCaptions(props.recorded, copy.value, language.value) : undefined);
+const included = computed(() => translations.value
+  ? [...translations.value.main, ...translations.value.branches.flat()].filter(Boolean) : []);
 // 多幕的公开编号随寄送范围重排。只向复测交出该版本已核对过的路线。
 const retestRoutes=computed(()=>{
   const routes=props.routes ?? [];
@@ -396,6 +417,8 @@ function render(reply?:ReviewedReply,at?:number,source?:ReadingBatch) {
   const edition=source?.version??version.value;
   const words = Object.fromEntries(letterKeys.map(key => [key,t('letter.'+key)])) as Record<typeof letterKeys[number],string>;
   return printLetter(passage, edition, {
+    ...(!reply && !source && included.value.length && { translations:translations.value,
+      translationLabel:t('letter.bilingual') }),
     title:source?.title??snapshot.value.title, question:reply?.question ?? snapshot.value.question,
     ...(reply && {revisit:{...readerPosition(passage,reply),...(at!==undefined && {focus:at})}}),
     locale:locale.value, words, color:snapshot.value.color,
@@ -409,7 +432,7 @@ function preview(reply?:ReviewedReply,source?:ReadingBatch) {
   viewer.value?.showModal();
 }
 function download() {
-  downloadBlob(new Blob([render()], { type:'text/html;charset=utf-8' }), 'SparkArc-'+version.value.slice(0,8)+'.html');
+  downloadBlob(new Blob([render()], { type:'text/html;charset=utf-8' }), 'SparkArc-'+version.value.slice(0,8)+(included.value.length ? '-'+language.value : '')+'.html');
 }
 function forget(id:string) {
   if (!window.confirm(t('postDesk.forgetAsk'))) return;

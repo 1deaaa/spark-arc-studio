@@ -375,6 +375,11 @@ const jaJP = {
     fileError: 'ARC または引き渡しファイルを選んでください。脚本は最大 65536 文字、ファイルは 2 MiB までです。',
   },
   letter: {
+    attachLanguage: 'オフラインの手紙に訳文を添付',
+    originalOnly: '原文のみ',
+    attached: '添付する訳文 · {n} 行',
+    translateScope: '選択範囲の確認済み訳文だけを添付します。リンク、返信の位置、版の比較には原文を使います。',
+    bilingual: '訳文を併記',
     whole: "本文すべて",
     prefix: "冒頭の数段落だけ送る",
     lastSent: "最後に含める段落",

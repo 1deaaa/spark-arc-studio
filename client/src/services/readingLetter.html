@@ -26,6 +26,10 @@ button:active{transform:scale(.98)}
 button:focus-visible,textarea:focus-visible{outline:2px solid var(--mark);outline-offset:3px}
 button:disabled{cursor:default;opacity:.48}
 p,.passage{margin:0 0 12px;padding:2px 0;white-space:pre-wrap;width:100%;color:inherit}
+.translation{display:block;margin:.15em 0 .6em;padding-inline-start:.9em;border-inline-start:2px solid var(--rule);color:var(--muted);font-size:.93em;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.original .translation,#bilingual[hidden]{display:none}
+#bilingual{font-size:.88em;padding:4px 12px;color:var(--mark);margin-bottom:12px}
+#bilingual[aria-pressed=true]{background:var(--wash)}
 .passage{position:relative;border:none;background:none;display:block;border-radius:2px}
 .passage[aria-disabled=true]{cursor:default}
 .passage[aria-pressed=true]{background:linear-gradient(-5deg,transparent 12%,var(--wash) 22% 80%,transparent 96%);color:var(--mark)}
@@ -141,6 +145,7 @@ textarea,select,#margins,#beforeNote,#annotations button,#noteTools{font-size:ma
   <small id="imprint"></small><h1 id="title"></h1>
 </header>
 <main>
+<button id="bilingual" type="button" hidden aria-pressed="true"></button>
 <details id="reading">
   <summary id="readingTools"></summary>
   <div id="paperTools">
@@ -218,12 +223,29 @@ textarea,select,#margins,#beforeNote,#annotations button,#noteTools{font-size:ma
 <script>
 'use strict';
 const el=id=>document.getElementById(id);
-const {copy,format,version,words,locale,title,question,color,revisit}=JSON.parse(el('data').textContent);
+const {copy,format,version,words,locale,title,question,color,revisit,translations,translationLabel}=JSON.parse(el('data').textContent);
 document.documentElement.lang=locale;
 if(/^#[0-9a-f]{6}$/i.test(color)) document.documentElement.style.setProperty('--accent',color);
 document.title=title;
 for(const key of ['readingTools','readingSize','readingInk','readingStill','readingKeys','readingSkip','readingReset']){
   el(key).textContent=words[key]||'';
+}
+if(translations){
+  const button=el('bilingual');
+  button.hidden=false;
+  button.textContent=translationLabel+' · '+translations.language;
+  button.onclick=()=>{
+    const original=document.documentElement.classList.toggle('original');
+    button.setAttribute('aria-pressed',String(!original));
+  };
+}
+function translated(node,text){
+  if(!text)return;
+  const note=document.createElement('span');
+  note.className='translation';
+  note.lang=translations.language;
+  note.textContent=text;
+  node.append(note);
 }
 function setPaper(){
   const root=document.documentElement;
@@ -307,6 +329,7 @@ if(copy.lead?.length){
 for(const [i,text] of copy.lines.slice(0,copy.pause).entries()){
   const row=add('opening','button',text);
   row.className='passage';
+  translated(row,translations?.main[i]);
   row.onkeydown=event=>{
     if(el('prompt').hidden||el('before').disabled||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
     const lines=el('opening').children;
@@ -374,7 +397,11 @@ function finish(i,start=0){
     el('picked').textContent=path?words.chosen+' · '+label:words.first;
     const note=el('before').value.trim();
     el('beforeNote').textContent=note?question+'　'+note:'';
-    for(const text of path?path.lines:copy.lines.slice(copy.pause))add('ending','p',text);
+    const ending=path?path.lines:copy.lines.slice(copy.pause);
+    for(const [n,text] of ending.entries()){
+      const note=path?translations?.branches[i][n]:translations?.main[copy.pause+n];
+      translated(add('ending','p',text),note);
+    }
     el('items').textContent=(path?.changes||[]).map(x=>x.item+' '+(x.delta>0?'+':'')+x.delta).join('   ·   ');
     if(copy.lead?.length)moments('certain','know',[...copy.lead,...copy.lines,...(path?.lines||[])],Number(el('guess').value));
     el('result').hidden=false;
@@ -404,7 +431,8 @@ function enableNotes(){
     node.classList.add('annotatable');
     node.tabIndex=0;
     node.removeAttribute('aria-disabled');
-    node.setAttribute('aria-label',words.marginFocus+' · '+node.textContent);
+    if(node.querySelector('.translation'))node.setAttribute('aria-description',words.marginFocus);
+    else node.setAttribute('aria-label',words.marginFocus+' · '+node.textContent);
     if(node.tagName!=='BUTTON'){
       node.setAttribute('role','button');
       node.onkeydown=event=>{

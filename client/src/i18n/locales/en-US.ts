@@ -375,6 +375,11 @@ const enUS = {
     fileError: 'Choose an ARC or a handoff file. Limit 65,536 script characters and 2 MiB per file.',
   },
   letter: {
+    attachLanguage: 'Include translations in the offline letter',
+    originalOnly: 'Original only',
+    attached: 'Translations included · {n}',
+    translateScope: 'Only reviewed translations in this selection are attached. Links, replies and version comparisons use the original.',
+    bilingual: 'Show translations',
     whole: "Full text",
     prefix: "Send only the first passages",
     lastSent: "Last passage to include",

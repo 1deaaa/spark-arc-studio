@@ -1,4 +1,5 @@
 import { offlineDocument } from './offlineDocument';
+import type { letterCaptions } from './letterCaptions';
 import type { ArcScene } from './arcParser';
 import { excerptForks } from './excerptScene';
 import { gameDigest } from './gameReport';
@@ -74,6 +75,8 @@ export async function letterEditions(source:ReaderCopy,pause?:number,limit?:numb
 export function printLetter(copy: ReaderCopy, version: string, meta: {
   locale: string; title: string; question: string; color: string;
   words: Record<typeof letterKeys[number], string>;
+  translations?:ReturnType<typeof letterCaptions>;
+  translationLabel?:string;
   revisit?:ReturnType<typeof readerPosition>;
 }) {
   return offlineDocument(template, { copy, version, format: replyFormat, ...meta });
