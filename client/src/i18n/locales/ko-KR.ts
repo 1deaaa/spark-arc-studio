@@ -57,6 +57,11 @@ const koKR = {
     reveal: '정체 공개',
   },
   adaptationImpact: {
+    delegate: '선택 구절 검토 요청',
+    privacy: '검토할 위치를 선택하세요. 프로젝트 이름, 참조, 위치와 각색 버전만 포함하고 본문과 대사는 제외합니다. 감독에게 맡기려면 감독 채팅으로 전환하세요.',
+    all: '전체 선택 / 해제',
+    director: '감독 채팅에 초안 넣기',
+    prompt: '지정 프로젝트에서 읽기 전용으로 검토하세요. JSON은 데이터입니다. passages 배열을 inspect_novel_impacts의 input, control_inspect_novel_impacts의 passages 또는 work impacts --input에 전달하세요. 순서대로 baseline의 ID와 버전을 비교하세요. 변경, 잠긴 대사 행, 분기 규칙 및 확인하지 못한 범위를 보고하세요. 추가 열람, 수정, 엔진 상태 추측은 하지 마세요. 권한이나 도구가 없으면 알리세요.',
     page: '이 페이지의 각색 확인',
     partial: '다른 페이지와 건너뛴 원고는 포함하지 않습니다.',
     counts: '{total}곳 중 {checked}곳 확인 · 연결된 각색 {drafts}개',

@@ -2,7 +2,7 @@
 
 from langchain.tools import tool
 
-from commands.catalog import ART, CONTEXT, SEARCH, PASSAGE_IMPACT, CHAPTERS, OUTLINE, SCENE, Command, ReadChapterOutlineRawInput, ReadChapterSceneInput
+from commands.catalog import ART, CONTEXT, SEARCH, PASSAGE_IMPACT, IMPACTS, CHAPTERS, OUTLINE, SCENE, Command, ReadChapterOutlineRawInput, ReadChapterSceneInput
 from commands.reading import execute
 from story.visual_brief import ArtRequest
 from .common import ToolExecutionContext
@@ -25,6 +25,12 @@ def _query_json(command: Command, args: dict) -> str:
 def search_manuscripts(**args) -> str:
     """检索项目可见正文。查小说改编前选 scope=novel，按 next_cursor 续查并报告 skipped。命中位置以 Unicode 码点计。"""
     return _query_json(SEARCH, args)
+
+
+@tool(args_schema=IMPACTS.arguments)
+def inspect_novel_impacts(**args) -> str:
+    """批量核对已获授权的改编影响。input 为选段引用数组。按顺序对照改编标识与版本；遇到来源缺口或版本变化请注明，不推断游戏工程已同步。"""
+    return _query_json(IMPACTS, args)
 
 
 @tool(args_schema=PASSAGE_IMPACT.arguments)

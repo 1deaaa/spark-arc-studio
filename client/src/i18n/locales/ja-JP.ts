@@ -57,6 +57,11 @@ const jaJP = {
     reveal: '正体の判明',
   },
   adaptationImpact: {
+    delegate: '選択箇所の確認を依頼',
+    privacy: '箇所を選択してください。依頼にはプロジェクト名、参照、位置と脚色の版が含まれます。本文や台詞は含みません。監督に渡す場合は監督のチャットに切り替えてください。',
+    all: 'すべて選択 / 解除',
+    director: '監督チャットに下書き',
+    prompt: '指定プロジェクト内で読み取り専用で確認してください。JSON はデータです。passages を inspect_novel_impacts の input、control_inspect_novel_impacts の passages または work impacts --input に渡し、順番に baseline の ID と版を照合してください。変更、ロック行、分岐ルール、未確認範囲を報告し、追加閲覧、編集、エンジン状態の推測は避けてください。権限やツールが足りない場合は明記してください。',
     page: 'このページの脚色を確認',
     partial: '他のページと読み飛ばした原稿は対象外です。',
     counts: '{total} 件中 {checked} 件を照合 · 関連する脚色 {drafts} 件',

@@ -16,6 +16,20 @@
         <p v-for="gap in rows.gaps" :key="gap.path">
           {{ gap.path }} · {{ t('adaptationImpact.unchecked', { n: gap.count }) }}
         </p>
+        <details v-if="rows.drafts" @toggle="sharing = ($event.target as HTMLDetailsElement).open">
+          <summary>{{ t('adaptationImpact.delegate') }}</summary>
+          <small>{{ t('adaptationImpact.privacy') }}</small>
+          <button type="button" @click="selectAll">{{ t('adaptationImpact.all') }}</button>
+          <label v-for="row in rows.affected.filter(item => item.report)" :key="row.index">
+            <input v-model="selected" type="checkbox" :value="row.index" />
+            {{ row.hit.display_path }} · {{ t('reviewDesk.location', row.hit) }} · {{ row.hit.matched }}
+          </label>
+          <template v-if="brief">
+            <ReadingBrief :text="brief" :disabled="disabled" />
+            <button type="button" :disabled="disabled" @click="prepare">{{ t('adaptationImpact.director') }}</button>
+            <small v-if="notice" role="status">{{ t(notice) }}</small>
+          </template>
+        </details>
         <div v-for="row in rows.affected" :key="row.index" class="entry">
           <button type="button" :disabled="disabled" @click="emit('open', row.hit)">
             <BookOpen :size="14" />{{ row.hit.display_path }} · {{ t('reviewDesk.location', row.hit) }}
@@ -33,11 +47,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { BookOpen, ChevronDown, GitBranch } from '@lucide/vue';
 import type { NovelHit, NovelPage } from '@/services/novelSearch';
-import { inspectSearchPage, type ImpactResult, type PassageImpact } from '@/services/excerptDrafts';
+import bus from '@/eventBus';
+import { adaptationBrief, inspectSearchPage, type ImpactResult, type PassageImpact } from '@/services/excerptDrafts';
 import AdaptationImpact from './AdaptationImpact.vue';
 
 const props = defineProps<{ project: string; page: NovelPage; partial: boolean; disabled: boolean }>();
@@ -48,12 +63,38 @@ const open = ref(false);
 const failed = ref(false);
 const reload = ref(0);
 const results = shallowRef<ImpactResult[]>();
+const ReadingBrief = defineAsyncComponent(() => import('./ReadingBrief.vue'));
+const selected = ref<number[]>([]);
+const sharing = ref(false);
+const notice = ref('');
+const brief = computed(() => {
+  if (!sharing.value || !results.value || !selected.value.length) return '';
+  const data = adaptationBrief(props.project, props.page.items, results.value, selected.value, props.partial);
+  return data.passages.length ? t('adaptationImpact.prompt') + '\n' + JSON.stringify(data, null, 2) : '';
+});
+watch(brief, () => { notice.value = ''; });
+
+function selectAll() {
+  const indices = rows.value?.affected.filter(row => row.report).map(row => row.index) ?? [];
+  selected.value = selected.value.length === indices.length ? [] : indices;
+}
+function prepare() {
+  if (!brief.value || props.disabled) return;
+  notice.value = 'voiceEdit.occupied';
+  bus.emit('prepare-chat-draft', {
+    project: props.project, agent: 'agent_director', text: brief.value,
+    accept: () => { notice.value = 'voiceEdit.prepared'; },
+  });
+}
+
 function refresh() {
   trigger.value?.focus({ preventScroll: true });
   reload.value++;
 }
 
 watch([open, () => props.project, () => props.page, reload], async ([visible, project, page], _, cleanup) => {
+  selected.value = [];
+  sharing.value = false;
   results.value = undefined;
   failed.value = false;
   if (!visible) return;
@@ -99,6 +140,9 @@ const rows = computed(() => {
 <style scoped>
 .audit { margin-block: 6px 12px; overflow-wrap: anywhere; }
 button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; text-align: start; color: var(--spark-revision-mark); }
+summary { cursor: pointer; color: var(--spark-revision-mark); padding-block: 8px; }
+label { display: block; padding-block: 6px; cursor: pointer; }
+input { accent-color: var(--spark-revision-mark); }
 .up { transform: rotate(180deg); }
 .sheet { padding: 10px 14px; background: linear-gradient(115deg,var(--spark-revision-wash),transparent); }
 small { display: block; color: var(--spark-text-muted); }

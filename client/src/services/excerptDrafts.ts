@@ -1,6 +1,6 @@
 import { fetchWithAuth } from './apiClient';
 import type { DialogueCue, RecordingRequest, VoiceGuide } from './recordingSheet';
-import { passageReference, novelBodyOffset, type NovelHit } from './novelSearch';
+import { passageReference, novelBodyOffset, type NovelHit, type PassageReference } from './novelSearch';
 import type { ExcerptBranch, ExcerptShot } from './excerptScene';
 
 export interface ExcerptScript {
@@ -47,6 +47,31 @@ export interface PassageImpact {
 }
 
 export type ImpactResult = PassageImpact | 'unavailable' | 'invalid';
+
+/** 只投递引用和版本。原句、路径、规则名与对白留在作者的工作台。 */
+export function adaptationBrief(project: string, hits: NovelHit[], reports: ImpactResult[],
+  selected: number[], partial: boolean) {
+  const passages: PassageReference[] = [];
+  const baseline: Pick<PassageImpact['uses'][number], 'excerpt' | 'version'>[][] = [];
+  const unchecked = new Map<string, number>();
+  let unresolved = 0;
+  for (const [index, hit] of hits.entries()) {
+    const row = reports[index];
+    const reference = passageReference(hit);
+    if (!row || typeof row === 'string' || row.status !== 'verified' || !reference) {
+      unresolved++;
+      continue;
+    }
+    unchecked.set(reference.unit_id, row.unchecked);
+    if (!selected.includes(index) || !row.uses.length) continue;
+    passages.push(reference);
+    baseline.push(row.uses.map(({ excerpt, version }) => ({ excerpt, version })));
+  }
+  return {
+    project_name: project, passages, baseline,
+    scope: { partial, page_hits: hits.length, unresolved, unchecked: [...unchecked.values()].reduce((a, b) => a + b, 0) },
+  };
+}
 
 export async function inspectSearchPage(project: string, hits: NovelHit[], signal: AbortSignal): Promise<ImpactResult[]> {
   const references = hits.map(passageReference);

@@ -11,3 +11,5 @@
 交付改稿时分别给出本章建议、可能受影响的后文与未查范围。作者没有要求改编时不增加选项或游戏标记。
 
 多处命中可用 work impacts --project 示例 --input 选段引用.json --json 或 control_inspect_novel_impacts(project_name, passages) 一次核对 1 至 50 个选段引用。结果按数组位置对应。遇到 unavailable、invalid 或 changed 不猜测关联。按稿件统计 unchecked，避免同章重复计数；按 excerpt 统计改编数。检索还有下一页或存在跳过稿件时，不能声称覆盖全书。
+
+作者从核对页复制委托时，passages 与 baseline 按位置一一对应。仅将 passages 交给批量工具，原生导演使用 inspect_novel_impacts(input=passages)。核对各位置关联的 excerpt 与 version 是否仍一致。缺失、新增和版本变化都应提醒核对，不按旧版给出改写结论。scope 是范围说明，未选位置不在委托内。

@@ -1582,6 +1582,7 @@ class SparkBaseAgent:
             "preview_art_brief": "正在核对绘图委托…",
             "preview_sprite_brief": "正在核对立绘画面要求…",
             "search_manuscripts": "正在检索作品正文…",
+            "inspect_novel_impacts": "正在核对改编与分支规则…",
             "inspect_novel_impact": "正在核对改编与分支规则…",
             "list_missing_sprites": "正在核对哪些角色还缺立绘…",
             "list_chapters": "正在查阅章节结构...",

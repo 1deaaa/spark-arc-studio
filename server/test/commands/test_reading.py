@@ -2016,7 +2016,7 @@ def test_impact_matches_only_overlapping_saved_sources(api, capsys, tmp_path, mo
         from commands.catalog import PASSAGE_IMPACT, SEARCH
         set_agent_context("7", "demo")
         tools = {tool.name: tool for tool in get_tools_for_agent("agent_director", "7")}
-        pair = ("search_manuscripts", "inspect_novel_impact")
+        pair = ("search_manuscripts", "inspect_novel_impact", "inspect_novel_impacts")
         assert not set(pair).intersection(tool.name for tool in get_tools_for_agent("agent_critic", "7"))
         assert tools[pair[0]].args_schema is SEARCH.arguments
         assert tools[pair[1]].args_schema is PASSAGE_IMPACT.arguments
@@ -2024,6 +2024,8 @@ def test_impact_matches_only_overlapping_saved_sources(api, capsys, tmp_path, mo
         found = json.loads(tools[pair[0]].invoke({"query": "银", "scope": "novel", "limit": 1}))["items"][0]
         args = {key: found[key] for key in ("unit_id", "body_digest", "offset")}
         result = json.loads(tools[pair[1]].invoke(dict(**args, length=len(found["matched"]))))
+        report = json.loads(tools[pair[2]].invoke({"input": [query, {**query, "unit_id": "0" * 64}]}))
+        assert report["items"] == [result, "unavailable"]
         assert before == [tools[name].tool_call_schema.model_json_schema() for name in pair]
         return result
 
