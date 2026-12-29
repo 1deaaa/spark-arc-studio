@@ -7,6 +7,8 @@ import { useFileStore } from '../../stores/fileStore';
 import { locateNovelHit, passageReference, resolveNovelHit } from '@/services/novelSearch';
 import { excerptOffset } from '@/services/excerptDrafts';
 import {continueTerms,termScope,termsAtReveal,planTermRange,termChapters,markedTerms, type Decision,type termApi} from '@/services/termSheet';
+import TermDesk from '../TermDesk.vue';
+import {newTerms} from '@/services/termSheet';
 import TermBatch from '../TermBatch.vue';
 import TermRecheck from '../TermRecheck.vue';
 import TermRange from '../TermRange.vue';
@@ -30,6 +32,35 @@ beforeEach(() => {
   setActivePinia(createPinia());
   useProjectStore()._currentProject = 'demo';
   send.mockReset();
+});
+
+it('按用法试读不同章的同名文字，不改变保留决定或扩大整章勾选',async()=>{
+  const paths=['一.md','二.md'];
+  useFileStore().fileTree=paths.map(path=>({type:'story',path,name:path}));
+  const items=[0,1,1].map((i,index)=>({...hit,path:paths[i],display_path:paths[i],offset:index*10,before:'望见'}));
+  const page={items,scanned:2,skipped:[],next_cursor:null};
+  const session=reactive(newTerms('灯塔',page));
+  session.scope='a'.repeat(64);
+  session.replacement='灯楼';
+  session.variants.speech='老塔';
+  const {marks}=readingMarks([page],paths);
+  session.choices[marks[0].key]={keep:false,role:'speech'};
+  session.choices[marks[1].key]={keep:true,role:'other'};
+  const view=mount(TermDesk,{props:{project:'demo',session,disabled:false,reviewing:false}});
+  try {
+    await flushPromises();
+    const lens=view.get('select[aria-label="termLook.all"]');
+    await lens.setValue('speech');
+    await view.findAll('button').find(b=>b.text()==='termLook.read')!.trigger('click');
+    expect(view.text()).toContain('望见老塔。');
+    expect(view.text()).not.toContain('terms.choose');
+    await lens.setValue('other');
+    expect(view.text()).toContain('望见灯塔。');
+    await lens.setValue('pending');
+    expect(view.findAll('article')).toHaveLength(1);
+    expect(markedTerms(marks,session.choices).map(m=>m.keep)).toEqual([false,true]);
+    expect(send).not.toHaveBeenCalled();
+  } finally { view.unmount(); }
 });
 
 it('码点列定位到跨 DOM 文本节点的原句，正文不一致时停止定位', () => {

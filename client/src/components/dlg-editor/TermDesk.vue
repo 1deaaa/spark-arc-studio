@@ -70,18 +70,44 @@
       <p v-if="session.boundary">{{ t('turningName.hint') }}</p>
       <TermRange v-if="matches.length>1" :boundary="session.boundary" v-model="choices" :matches="matches" :replacement="replacement"
         :variants="forms" :disabled="busy || !!lost" :partial="!!pages.at(-1)?.next_cursor || !!found.skipped.length" />
+      <details v-if="matches.length > 1" class="audit">
+        <summary>{{ t('termLook.title', { n: byChapter.size, left: matches.length - marks.length }) }}</summary>
+        <p>{{ t('termLook.scope') }}</p>
+        <div class="index">
+          <button v-for="row in progress" :key="row.path" type="button" :aria-pressed="filter === row.path"
+            @click="filter = filter === row.path ? '' : row.path">
+            <span>{{ row.name }}</span>
+            <small>{{ t('termLook.count',row) }}</small>
+          </button>
+        </div>
+      </details>
       <select v-if="byChapter.size > 1" v-model="filter" class="filter" :aria-label="t('terms.chapter')">
         <option value="">{{ t('terms.chapter') }}</option>
         <option v-for="[path,entries] in byChapter" :key="path" :value="path">{{ entries[0].hit.display_path }} · {{ entries.length }}</option>
       </select>
+      <div v-if="matches.length > 1" class="look">
+        <select v-model="lens" :aria-label="t('termLook.all')">
+          <option v-for="mode in modes" :key="mode" :value="mode">
+            {{ t(mode === 'other' || addressRoles.some(role=>role===mode) ? 'terms.'+mode : 'termLook.'+mode) }} · {{ counts[mode] }}
+          </option>
+        </select>
+        <button type="button" :aria-pressed="reading" @click="reading=!reading">
+          <BookOpen :size="15" />{{ t('termLook.read') }}
+        </button>
+      </div>
+      <p v-if="reading">{{ t('termLook.single') }}</p>
+      <p v-if="lens !== 'all' || filter" role="status">
+        {{ t('termLook.filtered',{ n:counts[lens] }) }}
+        <button type="button" @click="filter='';lens='all'">{{ t('termLook.reset') }}</button>
+      </p>
       <div v-for="[path,entries] in shown" :key="path">
         <header class="chapter">
           <b>{{ entries[0].hit.display_path }}</b>
-          <button :disabled="busy || entries.length !== byChapter.get(path)?.length" @click="selectChapter(entries)">{{ t('terms.choose') }}</button>
+          <button v-if="lens === 'all'" :disabled="busy || entries.length !== byChapter.get(path)?.length" @click="selectChapter(entries)">{{ t('terms.choose') }}</button>
         </header>
         <article v-for="{hit,key} in entries" :key="key">
           <button class="quote" :disabled="busy || disabled" @click="emit('open',hit)">
-            {{ hit.before }}<mark>{{ hit.matched }}</mark><ins v-if="choices[key] && !choices[key].keep">{{ addressFor(choices[key].role,replacement,forms) }}</ins>{{ hit.after }}
+            {{ hit.before }}<mark v-if="!reading || !proposed(key)">{{ hit.matched }}</mark><ins v-if="proposed(key)" :class="{ flow:reading }">{{ proposed(key) }}</ins>{{ hit.after }}
           </button>
           <div class="tools">
             <button :disabled="busy || choices[key]?.role === 'other'" :aria-pressed="!!choices[key] && !choices[key].keep" @click="decide(key,false)">
@@ -113,7 +139,7 @@ import TermRecheck from './TermRecheck.vue';
 import {continueTerms} from '@/services/termSheet';
 import TermBatch from './TermBatch.vue';
 import { computed, onBeforeUnmount, onMounted, ref, toRefs, watch } from 'vue';
-import { ArrowRight, Check, ChevronLeft, ChevronRight, LockKeyhole } from '@lucide/vue';
+import { ArrowRight, BookOpen, Check, ChevronLeft, ChevronRight, LockKeyhole } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import { workScope } from '@/services/workScope';
 import TermRange from './TermRange.vue';
@@ -142,20 +168,53 @@ const byChapter = computed(() => {
   return map;
 });
 const filter = ref('');
+const modes = ['all','pending','changing','kept',...usages] as const;
+type Lens = typeof modes[number];
+const lens = ref<Lens>('all');
+const reading = ref(false);
 const visibleCount = ref(60);
-watch(filter,()=>{visibleCount.value=60;});
+watch([filter,lens],()=>{visibleCount.value=60;});
+
+function proposed(key:string) {
+  const item = choices.value[key];
+  return item && !item.keep && item.role !== 'other' ? addressFor(item.role,replacement.value,forms.value) : '';
+}
+function status(key:string) {
+  const item = choices.value[key];
+  if (!item) return 'pending';
+  return item.keep || item.role === 'other' ? 'kept' : 'changing';
+}
+const progress = computed(() => Array.from(byChapter.value, ([path, entries]) => {
+  const row = {path, name: entries[0].hit.display_path, pending:0, kept:0, changing:0};
+  for (const {key} of entries) row[status(key)]++;
+  return row;
+}));
+const counts = computed(() => {
+  const totals = Object.fromEntries(modes.map(mode => [mode,0])) as Record<Lens,number>;
+  for (const {hit,key} of matches.value) {
+    if (filter.value && filter.value !== hit.path) continue;
+    totals.all++;
+    totals[status(key)]++;
+    const role = choices.value[key]?.role;
+    if (role) totals[role]++;
+  }
+  return totals;
+});
 const shown = computed(() => {
   const groups = new Map<string,ReadingMark[]>();
   let left = visibleCount.value;
   for (const [path,entries] of byChapter.value) {
     if (filter.value && filter.value !== path) continue;
-    groups.set(path,entries.slice(0,left));
-    left -= entries.length;
+    const rows = lens.value === 'all' ? entries : entries.filter(({key}) =>
+      status(key) === lens.value || choices.value[key]?.role === lens.value);
+    if (!rows.length) continue;
+    groups.set(path,rows.slice(0,left));
+    left -= rows.length;
     if (left <= 0) break;
   }
   return groups;
 });
-const hasMore = computed(() => (filter.value ? byChapter.value.get(filter.value)?.length ?? 0 : matches.value.length) > visibleCount.value);
+const hasMore = computed(() => counts.value[lens.value] > visibleCount.value);
 const marks = computed(() => markedTerms(matches.value,choices.value));
 const lost = computed(() => Object.keys(choices.value).length - marks.value.length);
 const preserved = computed(() => marks.value.filter(m=>m.keep).length);
@@ -274,6 +333,13 @@ input,select { padding:7px; background:var(--spark-revision-paper); border:1px s
 .variants { display:flex; flex-wrap:wrap; gap:6px 14px; color:var(--spark-revision-mark); }
 .form { display:grid; grid-template-columns:minmax(5em, 1fr) minmax(0, 2fr); align-items:center; gap:10px; margin-bottom:6px; }
 .filter { width:100%; }
+.audit { margin:.75rem 0; border-block:1px solid var(--spark-revision-rule); }
+.index { max-height:29dvh; overflow:auto; overscroll-behavior:contain; }
+.index button { display:flex; justify-content:space-between; flex-wrap:wrap; width:100%; text-align:start; }
+.index small { color:var(--spark-text-muted); }
+.look { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin-top:.5rem; }
+.look select { flex:1; min-width:8rem; max-width:100%; }
+ins.flow { margin:0; text-decoration:none; background:linear-gradient(transparent 70%,var(--spark-revision-wash)); }
 .rename b { max-width:45%; }
 .rename input { flex:1; }
 .tools { flex-wrap:wrap; font-size:.9em; }
