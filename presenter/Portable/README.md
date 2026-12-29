@@ -180,3 +180,9 @@ python -m commands game check --package new/story.json --previous-package old/st
 ## 技术选型依据
 
 [Godot 官方 C# 说明](https://docs.godotengine.org/en/stable/tutorials/scripting/c_sharp/index.html)说明标准版没有内置 C# 支持，Godot 4 的 C# 还有网页导出限制。因此先用标准版和[原生 JSON 接口](https://docs.godotengine.org/en/stable/classes/class_json.html)做轻量适配。[Yarn Spinner 的 Godot 集成](https://github.com/YarnSpinnerTool/YarnSpinner-Godot)和 [Godot Ink](https://github.com/paulloz/godot-ink)保留为已有工程的互操作参照。Unity 使用 TextAsset 便于拖放和打包，避开[不同平台直接访问 StreamingAssets 的差异](https://docs.unity3d.com/6000.0/Documentation/Manual/StreamingAssets.html)。
+
+### 给样例绑定本地配音
+
+由开发助手执行 [生成引擎配音目录](../../docs/project/cli.zh-CN.md#生成引擎配音目录)，将生成的 voices 文件夹分别放在 Unity/Assets/Resources/ 和 Godot/ 下，目录结构为 voices/游戏包版本/游标.wav。使用原有 Unity 场景时确保只有一个启用的 AudioListener，新建样例场景会自动添加。Godot 编辑器需先导入 WAV，导出时将对应资源加入导出预设，默认资源名单不含后加的动态音频。
+
+两端只在成功切换游戏位置后尝试播放，等待、无资源、结尾时停止。缺少配音不影响推进。样例使用单语言，更新游戏包后必须重新核对版本和游标。未验证独立导出包的声音。

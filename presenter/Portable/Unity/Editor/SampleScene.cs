@@ -50,6 +50,7 @@ namespace SparkArc.Portable
                 if (SceneManager.GetActiveScene() != scene && !SceneManager.SetActiveScene(scene))
                     throw new InvalidOperationException("不能激活样例场景。");
                 var camera = new GameObject("Preview Camera").AddComponent<Camera>();
+                camera.gameObject.AddComponent<AudioListener>();
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 camera.backgroundColor = new Color(0.047f, 0.071f, 0.12f);
                 var sample = new GameObject("SparkArc").AddComponent<FogHarborSample>();

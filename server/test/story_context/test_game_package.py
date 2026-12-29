@@ -572,3 +572,38 @@ def test_voice_map_distinguishes_same_dialogue_on_two_routes(tmp_path, capsys):
             bind_voices(VoiceRequest(**{**data, "rows": [data["rows"][0], wrong, after]}))
     with pytest.raises(ValueError):
         bind_voices(VoiceRequest(**{**data, "path": {"choices": ["留下"]}}))
+
+
+def test_recording_stage_publishes_only_complete_wav_directory(tmp_path):
+    import wave
+    from uuid import uuid4
+    from commands.catalog import VoiceStageInput
+    from commands.game_delivery import stage_voices
+    from story.game_voice import VoiceRequest, bind_voices
+
+    source = "# 渡口\n[旁白]\n风停了。\n[旁白]\n走吧。"
+    rows = [dict(key=uuid4(), track="main", source=line, speaker="", selected=True, review=False)
+            for line in ["风停了。", "走吧。"]]
+    mapping = bind_voices(VoiceRequest(source=source, excerpt=uuid4(), version=1, language="zh",
+                                       path={}, rows=rows))
+    package = tmp_path / "story.json"
+    package.write_text(compile_package(source)[0].model_dump_json(), encoding="utf-8")
+    target = tmp_path / "kit"
+    args = VoiceStageInput(input=mapping, package=str(package), clips=str(tmp_path), output=str(target))
+    paths = [tmp_path / f"{row['key']}.wav" for row in rows]
+
+    def silent(path):
+        with wave.open(str(path), "wb") as out:
+            out.setparams((1, 2, 16000, 8000, "NONE", ""))
+            out.writeframes(bytes(16000))
+
+    silent(paths[0])
+    paths[1].write_bytes(b"truncated")
+    with pytest.raises(PackageError):
+        stage_voices(args)
+    assert not target.exists()
+    silent(paths[1])
+    assert stage_voices(args).count == 2
+    assert sorted(p.name for p in (target / "voices" / mapping.revision).iterdir()) == ["0.wav", "1.wav"]
+    with pytest.raises(PackageError):
+        stage_voices(args)

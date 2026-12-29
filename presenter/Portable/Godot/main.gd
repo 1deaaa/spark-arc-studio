@@ -11,6 +11,29 @@ var panel := VBoxContainer.new()
 var scroll := ScrollContainer.new()
 var first_action: Button
 var scheduled: RefCounted
+var voice := AudioStreamPlayer.new()
+var heard: Dictionary = {}
+
+
+# 只在成功换句或恢复书签后切换声音，界面重绘和操作失败不重复播放。
+func _sync_voice() -> void:
+	var slot: Dictionary = game.slot if not story.current().is_empty() else {}
+	if is_same(heard, slot):
+		return
+	voice.stop()
+	voice.stream = null
+	heard = slot
+	if slot.is_empty():
+		return
+	var revision: String = slot.story.revision
+	if revision.length() != 64 or not revision.is_valid_hex_number(false):
+		return
+	var path := "res://voices/%s/%d.wav" % [revision, int(slot.story.at)]
+	if not ResourceLoader.exists(path, "AudioStream"):
+		return
+	voice.stream = load(path) as AudioStream
+	if voice.stream:
+		voice.play()
 
 
 ## 模拟过场播放完毕。重开后旧通知不能推进新局。
@@ -66,6 +89,7 @@ func _layout_page() -> void:
 
 
 func _ready() -> void:
+	add_child(voice)
 	source = FileAccess.get_file_as_string("res://story.json")
 	bookmarks = Bookmarks.new(source)
 	get_window().min_size = Vector2i(320, 300)
@@ -200,6 +224,7 @@ func _reconsider() -> void:
 
 
 func _render(message: String = "") -> void:
+	_sync_voice()
 	first_action = null
 	queue_redraw()
 	for child in panel.get_children():

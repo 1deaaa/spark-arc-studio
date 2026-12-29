@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from story.game_bindings import BindingTrace, EventCoverage
 from story.game_package import PackageError, cursor_change
 from .catalog import (
-    VoiceCheckInput, BundleInput, BundleItem, BundleReport, BundleUnit, HandoffSource,
+    VoiceStageInput, StagedVoices, VoiceCheckInput, BundleInput, BundleItem, BundleReport, BundleUnit, HandoffSource,
     ArrivalInput, ArrivalReport, ProposalInput, ProposalReport, BookmarkInput, ReproduceInput, GameBatchInput, GameBatchItem, GameBatchRow, GameBatchReport, GameInitInput, GameInitReceipt, GameInput, GameCheckInput,
     HostObservation, GameReport, GameReportInput, ReplayChanges, IdeaBuildInput, YarnBuildInput, YarnReport, HandoffInput, FeedbackInput,
 )
@@ -799,3 +799,52 @@ def check_voices(args: VoiceCheckInput):
         files.append(VoiceFile(at=slot.at, key=slot.key, state=state, filename=name))
     return VoiceCheck(revision=package.revision, language=mapping.language,
                       complete=all(row.state == "matched" for row in files), files=files)
+
+
+def stage_voices(args: VoiceStageInput) -> StagedVoices:
+    """只打包已核对的一条路线。逐份解码 PCM 头并检查对齐，失败不发布半份目录。"""
+    import os
+    import stat
+    import wave
+
+    result = check_voices(args)
+    if not result.complete:
+        raise PackageError("配音未齐，请先用 recording check 核对")
+    target = Path(args.output).absolute()
+    ensure_new_directory(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    remaining = 512 * 1024 * 1024
+    with TemporaryDirectory(dir=target.parent) as staging:
+        folder = Path(staging) / "kit"
+        out = folder / "voices" / result.revision
+        out.mkdir(parents=True)
+        for row in result.files:
+            if not row.filename or not row.filename.lower().endswith(".wav"):
+                raise PackageError("样例请提供 16 位 PCM WAV")
+            path = Path(args.clips) / row.filename
+            expected = path.lstat()
+            if not stat.S_ISREG(expected.st_mode) or expected.st_nlink != 1:
+                raise PackageError("录音文件已变化")
+            try:
+                with path.open("rb") as handle, wave.open(handle, "rb") as recording:
+                    if not os.path.samestat(os.fstat(handle.fileno()), expected):
+                        raise PackageError("录音文件已变化")
+                    frames, rate = recording.getnframes(), recording.getframerate()
+                    channels = recording.getnchannels()
+                    size = frames * channels * 2
+                    if (recording.getsampwidth() != 2 or channels not in (1, 2)
+                            or not 8000 <= rate <= 96000 or not 0.3 <= frames / rate <= 120 or size > remaining):
+                        raise PackageError("请核对 WAV 采样格式、时长和总量")
+                    pcm = recording.readframes(frames)
+                    if len(pcm) != size:
+                        raise PackageError("录音内容不完整")
+                    remaining -= size
+                # 只保留声音数据，去除录制软件附加的个人信息和路径。
+                with wave.open(str(out / f"{row.at}.wav"), "wb") as output:
+                    output.setparams((channels, 2, rate, frames, "NONE", "not compressed"))
+                    output.writeframes(pcm)
+            except (EOFError, wave.Error) as exc:
+                raise PackageError("无法读取 PCM WAV") from exc
+        ensure_new_directory(target)
+        folder.rename(target)
+    return StagedVoices(output=args.output, revision=result.revision, language=result.language, count=len(result.files))

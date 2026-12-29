@@ -329,6 +329,17 @@ class VoiceCheckInput(Arguments):
     clips: str = Field(min_length=1, description="授权检查的单一语言录音目录，只核对顶层文件")
 
 
+class VoiceStageInput(VoiceCheckInput):
+    output: str = Field(min_length=1, description="新的离线输出目录，包含两端通用的 voices 目录")
+
+
+class StagedVoices(BaseModel):
+    revision: str
+    language: str
+    count: int
+    output: str
+
+
 class VoiceBindInput(Arguments):
     input: VoiceRequest = Field(description="选段 ARC、路线与录制位置 JSON 文件或 -")
 
@@ -729,6 +740,10 @@ YARN_BUILD = Command("yarn.build", "从单文件 Yarn 对白、选择和跳转�
 REVIEW_CARD = Command("review.card", "按工作台的语言展开审稿笺，不读作品、不调用模型", ReadingCardInput,
                       False, ReadingQuestions, local=True, input_limit=2048,
                       example_args=("--input", "SparkArc.reading-card.json", "--language", "zh-CN"))
+VOICE_STAGE = Command("recording.stage", "只将完整匹配的 PCM WAV 复制为引擎样例的版本化配音目录",
+                      VoiceStageInput, False, StagedVoices, local=True, effect="create_local_file",
+                      example_args=("--input", "route.voice-map.json", "--package", "story.json", "--clips", "voices",
+                                    "--output", "voice-kit"))
 VOICE_CHECK = Command("recording.check", "核对配音位置表、游戏版本及本地录音文件是否唯一对应",
                       VoiceCheckInput, False, VoiceCheck, local=True,
                       example_args=("--input", "route.voice-map.json", "--package", "story.json", "--clips", "voices"))
@@ -776,6 +791,6 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, AGENT_PROBE, AGENT_LINE, AGENT_THREAD, AGENT_LINK, ADAPTATION,
-    INSTALL, REVIEW_CARD, RECORDING_GUIDE, VOICE_BIND, VOICE_CHECK, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_PROPOSAL, GAME_ARRIVALS, GAME_REPRODUCE, GAME_CHECK,
+    INSTALL, REVIEW_CARD, RECORDING_GUIDE, VOICE_BIND, VOICE_CHECK, VOICE_STAGE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_PROPOSAL, GAME_ARRIVALS, GAME_REPRODUCE, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, PASSAGE_IMPACT, IMPACTS, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

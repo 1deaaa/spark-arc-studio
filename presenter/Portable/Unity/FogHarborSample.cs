@@ -20,6 +20,40 @@ namespace SparkArc.Portable
         private SparkSession _runtime;
         private Campaign _game;
         private bool _loaded;
+        private AudioSource _voice;
+        private SparkSession.Slot _heard;
+
+        // 只跟随提交成功的会话。声音不参与剧情推进，也不写进书签。
+        private void SyncVoice()
+        {
+            var slot = _loaded && _runtime.Current != null ? _game.slot : null;
+            if (ReferenceEquals(slot, _heard)) return;
+            StopVoice();
+            _heard = slot;
+            if (slot == null) return;
+            var revision = slot.story.revision;
+            if (revision == null || !System.Text.RegularExpressions.Regex.IsMatch(revision, @"\A[0-9a-f]{64}\z")) return;
+            var clip = Resources.Load<AudioClip>($"voices/{revision}/{slot.story.at}");
+            if (clip == null) return;
+            if (_voice == null)
+            {
+                _voice = gameObject.AddComponent<AudioSource>();
+                _voice.playOnAwake = false;
+                _voice.spatialBlend = 0;
+            }
+            _voice.clip = clip;
+            _voice.Play();
+        }
+
+        private void StopVoice()
+        {
+            _heard = null;
+            if (_voice == null) return;
+            _voice.Stop();
+            _voice.clip = null;
+        }
+
+        private void OnDisable() => StopVoice();
         private SparkSession.EventWait _scheduled;
 
         // 模拟过场播放完毕。回调使用当前会话，即使玩家中途重开也不会推进新局。
@@ -77,6 +111,7 @@ namespace SparkArc.Portable
 
         private void LateUpdate()
         {
+            SyncVoice();
             if (tower != null && tower.enabled != _game.lit) tower.enabled = _game.lit;
         }
 

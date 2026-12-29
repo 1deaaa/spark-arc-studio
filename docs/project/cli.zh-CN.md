@@ -780,3 +780,7 @@ python -m commands work impact --project 示例 --unit-id 稿件标识 --body-di
 ### 检查开发者本地配音目录
 
 `python -m commands recording check --input route.voice-map.json --package story.json --clips voices --json`。每种语言单独使用一个授权目录，录音文件名为录制 UUID，扩展名可用 wav、ogg、mp3、m4a、flac。只核对顶层，不跟随文件链接，不打开音频。matched 仅确认该候选有唯一同名非空普通文件。absent 表示找不到，ambiguous 有多份，unusable 表示文件不可用。missing、review、unassigned 沿用位置表的未选、待复核和无编号状态，不自动配对。存在缺口时退出码 5，读取 data.files 查看结果。版本不符或路线断开时重新交付。静态检查不能证明引擎能解码声音或玩家已满足任务条件。
+
+### 生成引擎配音目录
+
+`python -m commands recording stage --input route.voice-map.json --package story.json --clips voices --output voice-kit --json`。仅在作者允许复制录音后使用。输出目录必须不存在。只接受唯一匹配的 16 位 PCM WAV，单声道或双声道，8–96 kHz，每句 0.3–120 秒，音频数据合计上限 512 MiB。命令只复制录音数据并去除附加元数据，不改变原文件。输出 voice-kit/voices/游戏包版本/游标.wav。按[玩法样例](../../presenter/Portable/README.md#给样例绑定本地配音)导入。
