@@ -141,6 +141,7 @@ from agents.tools.shared_read import (
     list_chapters,
     list_missing_sprites,
     preview_sprite_brief,
+    preview_art_brief,
     read_chapter_outline_raw,
     read_chapter_scene,
 )
@@ -273,6 +274,7 @@ __all__ = [
     "list_chapters",
     "list_missing_sprites",
     "preview_sprite_brief",
+    "preview_art_brief",
     "organize_scenes_to_chapter",
     "rename_chapter",
     "rename_scene",

@@ -127,7 +127,7 @@ const brief=computed(()=>{
   const header=batch.value>=0 && batches.value.length>1
     ? t('castArt.batch',{index:batch.value+1,count:batches.value.length,limit})+'\n' : '';
   const requirements=header+t('castArt.rules',{count:copies.value,limit});
-  return prepare(props.project,'character_sprite',requirements) + '\n\n' + JSON.stringify(jobs.value,null,2);
+  return prepare(props.project,artRequest('character_sprite',requirements)) + '\n\n' + JSON.stringify(jobs.value,null,2);
 });
 const {expanded,copied,manual,copy,selectText}=useBriefCopy(brief);
 </script>

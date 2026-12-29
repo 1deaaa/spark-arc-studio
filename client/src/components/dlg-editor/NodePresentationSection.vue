@@ -203,7 +203,7 @@
                 />
               </div>
 
-              <ArtHandoff :project="projectStore.currentProject" :prompt="illustrationPrompt"
+              <ArtHandoff :project="projectStore.currentProject" :prompt="illustrationPrompt" :scene="handoffScene"
                 :kinds="visualIllustrationEnabled ? ['background', 'scene_illustration'] : ['background']"
                 :character-ids="presentationCharacterIds" />
 
@@ -323,6 +323,21 @@ const currentDialogueNode = computed<ArcDialogueNode | null>(() => {
   const node = sceneStore.currentNode;
   if (!node || typeof node !== 'object' || !('id' in node)) return null;
   return node as ArcDialogueNode;
+});
+
+function sceneArtwork(scene: ArcScene, node: ArcDialogueNode) {
+  return {
+    sceneName: scene.scene || '',
+    sceneIntro: scene.intro || '',
+    sceneConception: scene.thought || '',
+    nodeText: String(node.txt || '').trim(),
+  };
+}
+
+const handoffScene = computed(() => {
+  const scene = sceneStore.currentScene as ArcScene | null;
+  const node = currentDialogueNode.value;
+  return scene && node ? sceneArtwork(scene, node) : undefined;
 });
 
 const currentPresentation = computed<Record<string, unknown>>(() => {
@@ -656,12 +671,7 @@ async function generateBackgroundByAI() {
       size: '1536x1024',
       platformId: Number(model.platform_id),
       modelId: Number(model.model_id),
-      context: {
-        sceneName: targetScene.scene || '',
-        sceneIntro: targetScene.intro || '',
-        sceneConception: targetScene.thought || '',
-        nodeText: String(targetNode.txt || '').trim(),
-      },
+      context: sceneArtwork(targetScene, targetNode),
     }, task.signal);
     task.throwIfAborted();
     if (!result.asset?.id) throw new Error(t('nodeEditor.presentation.uploadInvalidResult'));
@@ -760,12 +770,7 @@ async function generateIllustrationByAI() {
       modelId: Number(model.model_id),
       sceneName: targetScene.scene || '',
       nodeId: String(targetNode.id),
-      context: {
-        sceneName: targetScene.scene || '',
-        sceneIntro: targetScene.intro || '',
-        sceneConception: targetScene.thought || '',
-        nodeText: String(targetNode.txt || '').trim(),
-      },
+      context: sceneArtwork(targetScene, targetNode),
     }, task.signal);
     task.throwIfAborted();
     if (!result.asset?.id) throw new Error(t('nodeEditor.presentation.uploadInvalidResult'));
@@ -803,12 +808,7 @@ async function generateIllustrationConceptionByAI() {
     const result = await generatePresentationIllustrationConception(projectName, {
       sceneName: targetScene.scene || '',
       nodeId: String(targetNode.id),
-      context: {
-        sceneName: targetScene.scene || '',
-        sceneIntro: targetScene.intro || '',
-        sceneConception: targetScene.thought || '',
-        nodeText: String(targetNode.txt || '').trim(),
-      },
+      context: sceneArtwork(targetScene, targetNode),
     }, task.signal);
     task.throwIfAborted();
     if (result.prompt && stillCurrent()) {

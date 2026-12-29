@@ -46,7 +46,7 @@ import { BookOpen,Copy,Gamepad2,GitFork,Palette,PenLine } from '@lucide/vue';
 import { UiButton } from '@/components/controls';
 import { useProjectStore } from '@/components/stores/projectStore';
 import { getReviewActivity, type ReviewActivity } from '@/services/changes';
-import { artKinds, useArtBrief } from '@/composables/useArtBrief';
+import { artKinds, artRequest, useArtBrief } from '@/composables/useArtBrief';
 import {useBriefCopy} from '@/composables/useBriefCopy';
 import ReadingCard from '@/components/share/ReadingCard.vue';
 import ChangeReview from '@/components/dlg-editor/ChangeReview.vue';
@@ -94,7 +94,7 @@ watch([project,task,()=>review.value?.visible,refreshCount],async ([name,topic,o
 },{immediate:true});
 const brief=computed(()=>{
   if (task.value==='art') {
-    return prepareArt(project.value || '',artKind.value,requests.art);
+    return prepareArt(project.value || '',artRequest(artKind.value,requests.art));
   }
   const topic=task.value==='edit'?'workflow':task.value;
   const access=offline.value ? t('handoffDesk.localOnly') :

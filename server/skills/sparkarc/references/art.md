@@ -16,6 +16,8 @@
 
 连接引火后用 story context 的 cast 和 assets 核对角色编号、素材 ID。读不到项目时用作者提供的片段和图片，注明未核对的设定。不要扫描服务端用户目录。接入工具时以实际 capabilities 为准。
 
+收到已挑选的场景片段时，保留作者编辑过的内容。sceneName 是场景名，sceneIntro 是引言，sceneConception 是导演构思，nodeText 是台词。未附的原文不自行补读。原生导演的 preview_art_brief 接受同一个 input 对象。切换助手时使用作者确认的请求，避免把包含完整项目资料的返回提示词直接转交出去。
+
 用 CLI `work art --project 作品名 --input 画面.json --json`，或统一 MCP 的 `control_prepare_art_brief(project_name, input)`。input 是下列对象。CLI 前缀按安装方式使用 sparkarc 或在 server 中用 python -m commands。此操作只准备要求，不会生成图片或修改项目。
 
 ```json
@@ -24,6 +26,7 @@
   "prompt": "潮水漫上第三阶，守灯人把信藏在背后。保留门框和湿外套。",
   "characterIds": ["7"],
   "sceneName": "渡口",
+  "sceneConception": "视线沿门框落在藏信的手上。",
   "nodeText": "他没有把信递出去。",
   "referenceAssets": [
     {"assetId": "实际人物素材ID", "role": "character"},

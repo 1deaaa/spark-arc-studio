@@ -96,10 +96,9 @@ export type PresentationReferenceDescriptor = {
   role: PresentationReferenceRole;
 };
 
-export interface ArtworkInput {
+export interface ArtworkInput extends PresentationGenerationContext {
   assetType: string;
   prompt: string;
-  characterIds?: string[];
   referenceAssets?: PresentationReferenceDescriptor[];
   useReferences?: boolean;
 }

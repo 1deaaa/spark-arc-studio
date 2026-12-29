@@ -4,6 +4,7 @@ from langchain.tools import tool
 
 from commands.catalog import ART, CONTEXT, CHAPTERS, OUTLINE, SCENE, Command, ReadChapterOutlineRawInput, ReadChapterSceneInput
 from commands.reading import execute
+from story.visual_brief import ArtRequest
 from .common import ToolExecutionContext
 
 
@@ -16,14 +17,21 @@ def _read(command: Command, **args) -> str:
 
 
 @tool
+def preview_art_brief(input: ArtRequest) -> str:
+    """核对背景、场景插画、立绘或参考图的绘图委托。input 与 work art 一致，只带获准的原文与素材编号。返回提示词和规格，不附图片、不出图、不保存。"""
+    return _art_preview(input)
+
+
+def _art_preview(request: ArtRequest) -> str:
+    user_id, project_name = ToolExecutionContext.get_context()
+    return execute(ART, user_id, project_name, {"input": request}).model_dump_json()
+
+
+@tool
 def preview_sprite_brief(character_id: str, prompt: str, use_references: bool = True) -> str:
     """按角色编号与画面要求核对单人立绘的已存档案、画风及提示词。仅返回资料，参考图未附带，不出图。纯文字绘制时关闭 use_references。"""
-    user_id, project_name = ToolExecutionContext.get_context()
-    brief = execute(ART, user_id, project_name, {"input": {
-        "assetType": "character_sprite", "characterIds": [character_id],
-        "prompt": prompt, "useReferences": use_references,
-    }})
-    return brief.model_dump_json()
+    return _art_preview(ArtRequest(assetType="character_sprite", characterIds=[character_id],
+                                   prompt=prompt, useReferences=use_references))
 
 
 @tool

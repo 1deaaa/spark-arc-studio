@@ -27,6 +27,7 @@ class ArtRequest(BaseModel):
     characterIds: list[CharacterId] = Field(default_factory=list, max_length=8)
     sceneName: str = Field(default="", max_length=200)
     sceneIntro: str = Field(default="", max_length=1600)
+    sceneConception: str = Field(default="", max_length=1600)
     nodeText: str = Field(default="", max_length=1000)
     nearbyDialogue: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=list, max_length=8)
     referenceAssets: list[ArtReference] = Field(default_factory=list, max_length=10)

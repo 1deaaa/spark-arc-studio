@@ -95,6 +95,20 @@ def test_art_brief_uses_native_project_style_without_images_or_writes(api, tmp_p
         web.dependency_overrides[get_current_user] = lambda: {"user_id": "8"}
         assert browser.post(url, json=data).status_code == 400
 
+    def director_art(request):
+        set_agent_context("7", "demo")
+        tool = next(t for t in get_tools_for_agent("agent_director", "7") if t.name == "preview_art_brief")
+        return json.loads(tool.invoke({"input": request}))
+
+    assert contextvars.Context().run(director_art, data) == brief
+    scene = {"assetType": "scene_illustration", "prompt": "雾", "sceneName": "旧码头",
+             "sceneIntro": "船已离岸", "sceneConception": "只留一盏灯", "nodeText": "别回头",
+             "nearbyDialogue": ["我会回来"], "characterIds": ["0"], "referenceAssets": data["referenceAssets"]}
+    proof = contextvars.Context().run(director_art, scene)
+    assert proof == contextvars.Context().run(mcp, "7", scene)
+    assert all(word in proof["prompt"] for word in ("旧码头", "船已离岸", "只留一盏灯", "别回头", "我会回来"))
+    assert "未授权的另一人" not in proof["prompt"]
+
     def director_preview():
         set_agent_context("7", "demo")
         tool = next(t for t in get_tools_for_agent("agent_director", "7") if t.name == "preview_sprite_brief")
@@ -111,6 +125,7 @@ def test_art_brief_uses_native_project_style_without_images_or_writes(api, tmp_p
     assert not any(word in str(brief) for word in ("private_path", "private_note", "未授权的另一人"))
     for kind in ("style_reference", "background", "scene_reference", "scene_illustration"):
         text = contextvars.Context().run(mcp, "7", {"assetType": kind, "prompt": "雨", "useReferences": False})
+        assert contextvars.Context().run(director_art, {"assetType": kind, "prompt": "雨", "useReferences": False}) == text
         assert text["size"] == "1536x1024" and text["references"] == [] and text["omittedReferences"] == ["ink"]
         assert "干笔飞白" in text["prompt"] and "左手有痣" not in text["prompt"]
     assert {f: f.stat().st_mtime_ns for f in root.rglob("*")} == before

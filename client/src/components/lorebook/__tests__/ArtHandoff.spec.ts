@@ -11,6 +11,31 @@ vi.mock('@/services/presentationService', () => ({ previewArt: vi.fn(), fetchArt
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key:string) => key }) }));
 vi.mock('@/services/sceneReferences', () => ({ findImageReferences: vi.fn() }));
 
+it('场景交接只使用勾选且改写过的片段，切换节点后取消旧核对', async () => {
+  const scene = {sceneName:'渡口',sceneConception:'保密构思',nodeText:'原句'};
+  const view = mount(ArtHandoff, {props:{ project:'夜渡',kinds:['background'] as const, prompt:'留白', scene }});
+  await view.get('button[aria-expanded]').trigger('click');
+  const request = () => {
+    const message = (view.get('textarea[readonly]').element as HTMLTextAreaElement).value;
+    return JSON.parse(message.slice(message.indexOf('{')));
+  };
+  expect(request()).toEqual({assetType:'background',prompt:'留白'});
+  await view.findAll('.excerpts input')[2].setValue(true);
+  await view.get('.excerpts textarea').setValue('删去人名');
+  expect(scene.nodeText).toBe('原句');
+  expect(request()).toEqual({assetType:'background',prompt:'留白',nodeText:'删去人名'});
+  const preview = vi.mocked(previewArt);
+  preview.mockImplementationOnce(() => new Promise(() => {}));
+  await view.findAll('button').find(b => b.text() === 'artProof.check')!.trigger('click');
+  const [,job,signal] = preview.mock.calls[0];
+  expect(job).toEqual(request());
+  await view.setProps({scene:{...scene,nodeText:'下一句'}});
+  expect(signal.aborted).toBe(true);
+  expect(request()).toEqual({assetType:'background',prompt:'留白'});
+  view.unmount();
+  preview.mockClear();
+});
+
 describe('人物立绘与外部绘图', () => {
   it('展开才查用图，切换旧版取消上一个请求，使用清单键', async () => {
     vi.mocked(findImageReferences).mockImplementation(() => new Promise(() => {}));

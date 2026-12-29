@@ -18,8 +18,8 @@ export type ArtRequest = ReturnType<typeof artRequest>;
 
 export function useArtBrief() {
   const { t } = useI18n();
-  return (project: string, kind: ArtKind, prompt: string, ids: readonly string[] = [], referenceAssets: PresentationReferenceDescriptor[] = [], textOnly = false) => {
-    const request = artRequest(kind, prompt, ids, referenceAssets, textOnly);
+  return (project: string, request: ArtworkInput) => {
+    const kind = request.assetType;
     const characterIds = request.characterIds ?? [];
     const valid = request.prompt && Array.from(request.prompt).length <= 4000 &&
       characterIds.length <= 8 && characterIds.every(id => /^[0-9]{1,20}$/.test(id)) &&
