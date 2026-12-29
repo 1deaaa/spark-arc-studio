@@ -84,12 +84,12 @@ public sealed class GuildHost
         }
     }
 
-    private SparkSession Restore()
+    private SparkSession Restore(SparkSession.Commit write = null)
     {
         int version = Head();
         if (version == 0) throw new InvalidDataException("缺少公会存档");
         var world = JsonUtility.FromJson<World>(File.ReadAllText(Record(version)));
-        var session = new SparkSession(Commit);
+        var session = new SparkSession(write ?? Commit);
         if (!Consistent(world, version) || !session.Load(_json, world.slot))
             throw new InvalidDataException("公会存档损坏或剧情版本已变化");
         _world = world;
@@ -149,6 +149,24 @@ public sealed class GuildHost
             throw new InvalidDataException("旧游标未被拒绝");
     }
 
+    // 模拟存档已经发布，但成功回执未送达。旧会话不能凭失败返回值再发一次奖励。
+    private void CheckLostAck()
+    {
+        var stale = new GuildHost(_root).Restore();
+        var current = Restore((expected, slot, commands) =>
+        {
+            if (!Commit(expected, slot, commands))
+                throw new InvalidDataException("未能发布结算存档");
+            return false;
+        });
+        int before = current.Version;
+        if (current.Advance() || current.Version != before || Head() != before + 1 ||
+            stale.Advance() || Head() != before + 1)
+            throw new InvalidDataException("回执丢失后重复结算或错误推进游标");
+        new GuildHost(_root).CheckReward();
+        Debug.Log("SparkArc GuildHost lost-ack OK");
+    }
+
     private void CheckReward()
     {
         var restored = Restore();
@@ -192,8 +210,7 @@ public sealed class GuildHost
             throw new InvalidDataException("拒写时推进了剧情或奖励");
         host._evidence.Add($"rejected:{host._world.slot.story.at}:0");
         Directory.Delete(obstacle);
-        host.SettleReward();
-        host.CheckReward();
+        host.CheckLostAck();
 
         // 故障注入仅在本次生成的临时槽进行，禁止回退到旧版本继续发奖。
         File.WriteAllText(host.Record(host.Head() + 1), "{}");

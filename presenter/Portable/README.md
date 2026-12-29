@@ -124,7 +124,7 @@ python -m commands game check --package new/story.json --previous-package old/st
 
 每个游戏存档槽创建一个会话。新局从游戏读取起始库存。读档用 Load 或 load_slot 直接恢复，不能同时传入起始库存。会话沿用原来的进入、事件与离场判定，先在候选游标上推进，再让游戏同步处理旧版本号、候选存档与这一刻的动作。提交失败保留原游标。未提交前不要做不可撤销的外部操作。游戏负责版本冲突、存储事务和动作幂等。详情见[开发 Agent 接入指南](../../server/skills/sparkarc-game/SKILL.md#接到已有游戏的存档)。
 
-可运行的[公会示例（Unity）](examples/clocktown/GuildHost.cs)与[公会示例（Godot）](examples/clocktown/guild_host.gd)演示两个会话争用同一份存档。引擎验证脚本还会逐步拒写一次、重试并比较动作、库存与任务进度。以随包的 `presenter/Portable/examples/clocktown` 目录作为 game init 的源，会额外带上这两份脚本。脚本在隔离工程自己的 .sparkarc-guild 目录逐版本保存世界和剧情，临时文件读回一致后才发布。两端默认播放器都可手动留本机书签，书签不跨引擎。
+可运行的[公会示例（Unity）](examples/clocktown/GuildHost.cs)与[公会示例（Godot）](examples/clocktown/guild_host.gd)演示两个会话争用同一份存档。引擎验证脚本还会逐步拒写一次、重试并比较动作、库存与任务进度。以随包的 `presenter/Portable/examples/clocktown` 目录作为 game init 的源，会额外带上这两份脚本。脚本在隔离工程自己的 .sparkarc-guild 目录逐版本保存世界和剧情，临时文件读回一致后才发布。默认演练还会在奖励写入成功后丢弃一次回执。旧会话重放必须被拒，重新读盘后任务已结算且奖励只到账一次。两端默认播放器都可手动留本机书签，书签不跨引擎。
 
 按[开发 Agent 接入指南](../../server/skills/sparkarc-game/SKILL.md#接到已有游戏的存档)分别启动交信、结算和核账三个进程。核账可反复执行，不应再次扣信件或发银币。另有单次故障演练，在独立临时槽模拟写入失败、重试和损坏记录。出现异常请保留现场。此演练仅供本地单写者使用，不负责硬件故障恢复、并行事务、归档清理或游戏正式存档。
 

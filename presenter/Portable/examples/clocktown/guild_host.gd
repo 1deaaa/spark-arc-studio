@@ -71,12 +71,12 @@ func _publish(expected: int, next: Dictionary) -> bool:
 	return DirAccess.rename_absolute(temp, _record(expected + 1)) == OK
 
 
-func _restore() -> Session:
+func _restore(write: Callable = _commit) -> Session:
 	var version := _head()
 	if version <= 0:
 		return null
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(_record(version)))
-	var session := Session.new(_commit)
+	var session := Session.new(write)
 	if not _consistent(saved, version) or not session.load_slot(source, saved.slot):
 		return null
 	world = saved
@@ -137,6 +137,28 @@ func _verify() -> bool:
 		and world.letters == 1 and world.silver == 45 and world.paid and world.notices == 1
 
 
+# 模拟存档已经发布，但成功回执未送达。恢复前保留旧世界，靠磁盘版本挡住重放。
+func _lose_ack(expected: int, slot: Dictionary, commands: Array) -> bool:
+	var previous := world
+	if _commit(expected, slot, commands):
+		world = previous
+	return false
+
+
+func _check_lost_ack() -> bool:
+	var stale := _restore()
+	var current := _restore(_lose_ack)
+	if current == null or stale == null:
+		return false
+	var before := current.version()
+	if current.advance() or current.version() != before or _head() != before + 1:
+		return false
+	if stale.advance() or _head() != before + 1 or not _verify():
+		return false
+	print("SparkArc GuildHost lost-ack OK")
+	return true
+
+
 func _check_recovery() -> bool:
 	if not _deposit():
 		return false
@@ -151,7 +173,7 @@ func _check_recovery() -> bool:
 	if current.advance() or current.version() != expected or _head() != expected or world.silver != 40 or world.paid:
 		return false
 	evidence.append("rejected:%d:0" % world.slot.story.at)
-	if DirAccess.remove_absolute(obstacle) != OK or not _settle() or not _verify():
+	if DirAccess.remove_absolute(obstacle) != OK or not _check_lost_ack():
 		return false
 	# 最新版本损坏时必须停止，不自动回滚到旧版本。
 	var broken := FileAccess.open(_record(_head() + 1), FileAccess.WRITE)

@@ -190,7 +190,7 @@ dialogue 设为 null 表示跟随小说。没有分支时 fork 设为 false，�
 
 用独立包内置目录执行 `game init --source presenter/Portable/examples/clocktown --output town --json`，由你在全新可写的隔离工程完成以下演练。生成的 Unity/Assets/Editor/GuildHost.cs 和 Godot/guild_host.gd 仅随内置样例交付，不要从外部交接目录复制脚本。不要要求作者运行这些命令。
 
-1. Unity 用 `-batchmode -nographics -projectPath <town/Unity绝对路径> -executeMethod GuildHost.Run -quit`，Godot 用 `--headless --path town/Godot --script guild_host.gd -- run`。两者在单独临时槽故意拒写，验证原游标和余额不动、重读后结算、旧会话拒写、损坏版本拒读。Unity 有一次预期的临时文件拒写警告，核对最终成功标记和退出码。
+1. Unity 用 `-batchmode -nographics -projectPath <town/Unity绝对路径> -executeMethod GuildHost.Run -quit`，Godot 用 `--headless --path town/Godot --script guild_host.gd -- run`。两者在单独临时槽故意拒写，验证原游标和余额不动、重读后结算、旧会话拒写、损坏版本拒读。核对 `SparkArc GuildHost lost-ack OK`。若写入结果不明，停用旧会话，从宿主最新有效存档核对剧情、背包和任务结果后再继续，不能仅凭超时重发奖励。Unity 有一次预期的临时文件拒写警告，核对最终成功标记和退出码。
 2. 再以三个独立进程依次运行 Unity 的 GuildHost.Deposit、GuildHost.Settle、GuildHost.Verify，或将 Godot 的 run 依次换成 deposit、settle、verify。每次等引擎退出，并核对日志。三个阶段共用该工程的 .sparkarc-guild 目录。已有进度只读验证，不清空、不覆盖，不同测试用不同新工程。
 3. 交信前 2 封信、40 银币，结算后 1 封信、45 银币、通知一次。只报告实际执行过的引擎和阶段。示例用单写者逐版本文件保留现场，不支持并行写入、断电保证或生产存档迁移。用户工程请复用游戏的权威存档事务。
 
