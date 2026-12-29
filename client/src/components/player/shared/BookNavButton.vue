@@ -15,7 +15,9 @@
       :empty-hint="emptyHint"
       @close="panelVisible = false"
       @select="onSelect"
-    />
+    >
+      <slot :close="closePanel" />
+    </SceneNavPanel>
   </div>
 </template>
 
@@ -52,6 +54,10 @@ function warmupPanelFont() {
 function togglePanel() {
   warmupPanelFont();
   panelVisible.value = !panelVisible.value;
+}
+
+function closePanel() {
+  panelVisible.value = false;
 }
 
 function onSelect(item: NavItem) {

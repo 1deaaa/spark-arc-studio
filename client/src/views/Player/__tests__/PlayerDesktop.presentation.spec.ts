@@ -243,12 +243,45 @@ it('分支中的显式跳转清空嵌套栈，跳过默认下一幕与父级剩�
   wrapper.unmount();
 });
 
+it('结局回到嵌套分岔只保留之前的选择与画面，重开后仍在该分岔', async()=>{
+  localStorage.clear();
+  mocks.routerReplace.mockReset().mockResolvedValue(undefined);
+  const data={...playerData,script_revision:'forks',stories:[{scene_name:'港口',dlg:[
+    {opt:[{optn:'登船',dia:[
+      {show:{bg:'#123456'},opt:[{optn:'看海'}]},
+      {txt:'信给谁？',opt:[{optn:'船长',dia:[{show:{bg:'#654321'},opt:[{optn:'离去'}]}]},{optn:'未见的旅客'}]},
+    ]},{optn:'未见的岸'}]},
+  ]}]};
+  const view=await mountPlayer('1',data);
+  await view.get('.game-stage').trigger('click');
+  for(let i=0;i<4;i++) await view.get('.choice-btn').trigger('click');
+  const panel=view.get('dialog[aria-labelledby="fork-title"]').element as HTMLDialogElement;
+  panel.showModal=()=>{panel.open=true;};
+  panel.close=()=>{panel.open=false;};
+  await view.get('.end-content .reconsider').trigger('click');
+  expect(panel.open).toBe(true);
+  expect(panel.textContent).not.toContain('未见的');
+  const history=view.findAll('dialog[open] li button');
+  expect(history.map(b=>b.get('strong').text())).toEqual(['船长','登船']);
+  await history[0].trigger('click');
+  expect(view.get('.choice-btn').text()).toContain('船长');
+  expect(view.get('.player-container').attributes('style')).toContain('#123456');
+  expect(view.findAll('dialog li button')).toHaveLength(1);
+  expect(view.find('.previous-option').exists()).toBe(true);
+  view.unmount();
+  const restored=await mountPlayer('1',data);
+  expect(restored.get('.choice-btn').text()).toBe('船长');
+  expect(restored.get('.player-container').attributes('style')).toContain('#123456');
+  expect(restored.find('.reconsider').exists()).toBe(false);
+  restored.unmount();
+});
+
 it('从选择回到主线后玩家可选附路线，关闭再打开默认仅附当前位置', async () => {
   localStorage.clear();
   mocks.routerReplace.mockReset().mockResolvedValue(undefined);
   const view = await mountPlayer('1', { ...playerData, script_revision: 'feedback',
     playtest: { snapshot: 'v1', owner: true },
-    stories: [{ scene_name:'码头', dlg:[{opt:[{optn:'交出船票'}]}, {opt:[{optn:'登船'}]}] }],
+    stories: [{ scene_name:'码头', dlg:[{opt:[{optn:'交出船票'},{optn:'留在岸上'}]}, {opt:[{optn:'登船'}]}] }],
   });
   await view.get('.game-stage').trigger('click');
   const start = view.get('.playtest dialog').element as HTMLDialogElement;
@@ -270,6 +303,18 @@ it('从选择回到主线后玩家可选附路线，关闭再打开默认仅附�
   await view.get('.playtest dialog').trigger('close');
   await view.get('.playtest .pin').trigger('click');
   expect(read().trail).toBeUndefined();
+  dialog.open=false;
+  await view.get('.choice-btn').trigger('click');
+  const forks=view.get('dialog[aria-labelledby="fork-title"]');
+  const element=forks.element as HTMLDialogElement;
+  element.showModal=()=>{element.open=true;};
+  element.close=()=>{element.open=false;};
+  await view.get('.end-content .reconsider').trigger('click');
+  expect(forks.get('li button').attributes('disabled')).toBeDefined();
+  await forks.get('.record button').trigger('click');
+  await forks.get('li button').trigger('click');
+  expect(view.findAll('.choice-btn')).toHaveLength(2);
+  expect(view.find('.playtest .pin.recording').exists()).toBe(false);
   view.unmount();
 });
 

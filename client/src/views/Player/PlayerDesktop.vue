@@ -55,7 +55,12 @@
             :panel-title="t('views.player.desktop.sceneNav')"
             :empty-hint="t('views.player.desktop.noScenesHint')"
             @select="handleSceneNavSelect"
-          />
+            v-slot="{ close }"
+          >
+            <button v-if="forks.length" class="reconsider" type="button" @click="close(); historyPanel?.open()">
+              <GitFork :size="16" />{{ t('forks.title') }}
+            </button>
+          </BookNavButton>
         </div>
 
         <button v-if="readAhead" class="read-ahead" type="button" @click.stop="skipRead"
@@ -136,7 +141,9 @@
                     @click.stop="handleChoice(opt, idx)"
                   >
                     <span class="choice-no" aria-hidden="true"></span>
-                    <span class="choice-text">{{ opt.optn }}</span>
+                    <span class="choice-text">{{ opt.optn }}
+                      <small v-if="previousOption === idx" class="previous-option">{{ t('forks.previous') }}</small>
+                    </span>
                   </button>
                 </div>
               </div>
@@ -173,17 +180,22 @@
           </div>
           <h1>{{ t('views.player.desktop.theEnd') }}</h1>
           <p>{{ t('views.player.desktop.thanksForPlaying') }}</p>
+          <button v-if="forks.length" class="reconsider" type="button" @click="historyPanel?.open()">
+            <GitFork :size="17" />{{ t('forks.title') }}
+          </button>
           <button class="btn-restart" @click="restartGame">{{ t('views.player.desktop.restart') }}</button>
         </div>
       </div>
     </transition>
 
+    <ChoiceHistory v-if="forks.length" ref="historyPanel" :entries="forks" :recording="recording" @clear="setRecording(false)" @return="rewind" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { ChevronsRight } from '@lucide/vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import ChoiceHistory from './ChoiceHistory.vue';
+import { ChevronsRight, GitFork } from '@lucide/vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { fetchWithAuth } from '@/services/apiClient';
@@ -343,6 +355,7 @@ function handleSceneNavSelect(item: NavItem) {
   const idx = Number(String(item.id).replace('scene-', ''));
   if (Number.isSafeInteger(idx) && idx >= 0 && idx < storyData.value.length) {
     setRecording(false);
+    clearForks();
     enterScene(idx);
   }
 }
@@ -663,6 +676,37 @@ function syncScriptProgressToQuery(progress: ScriptProgressState) {
   });
 }
 
+const historyPanel = ref<InstanceType<typeof ChoiceHistory>>();
+const previousOption = ref<number>();
+const forks = shallowRef<ReturnType<typeof captureFork>[]>([]);
+
+function clearForks() {
+  forks.value = [];
+  previousOption.value = undefined;
+}
+
+// 只记真正走过的选项。未带版本号的旧作品也能在本次播放中还原背景，不把素材地址写入存档。
+function captureFork(via: number) {
+  return {
+    scene: allSceneNavItems.value[currentSceneIndex.value].title,
+    question: currentDialogue.value?.txt || '',
+    answer: currentChoices.value[via].optn || '',
+    via,
+    point: {...feedbackPoint.value, choices:sceneChoices?.slice()},
+    background: backgroundKey.value,
+    color: stageBackgroundColor.value,
+    illustration: activeIllustrationUrl.value,
+  };
+}
+
+function rewind(index: number) {
+  const target = forks.value[index];
+  if (!target || loading.value || error.value || recording.value) return;
+  forks.value = forks.value.slice(0, index);
+  startGame({ ...target.point, visitedSceneIndexes:visitedSceneIndexes.value, updatedAt:Date.now() }, target);
+  void nextTick(() => stageRef.value?.focus({preventScroll:true}));
+}
+
 const trail = createTrail();
 const recording = ref(false);
 function setRecording(enabled: boolean) {
@@ -701,6 +745,7 @@ function persistScriptProgress() {
 let passedLines = new WeakSet<StoryDialogue>();
 async function loadGame() {
   passedLines = new WeakSet();
+  clearForks();
   const sequence = ++loadSequence;
   setRecording(false);
   loading.value = true;
@@ -749,8 +794,9 @@ async function loadGame() {
   }
 }
 
-function startGame(initialProgress: ScriptProgressState | null = null) {
+function startGame(initialProgress: ScriptProgressState | null = null, fork?: ReturnType<typeof captureFork>) {
   setRecording(false);
+  if (!fork) clearForks();
   const progress = initialProgress
     ? clampScriptProgress(initialProgress)
     : { sceneIndex: 0, dialogueIndex: 0, updatedAt: Date.now(), visitedSceneIndexes: [] };
@@ -765,8 +811,19 @@ function startGame(initialProgress: ScriptProgressState | null = null) {
   waitingForChoice.value = false;
   showThought.value = false;
   gameEnded.value = false;
-  primeBackgroundForProgress(progress);
-  showSceneTitle();
+  if (fork) {
+    clearTitleTimer();
+    showTitle.value = false;
+    previousOption.value = fork.via;
+    sceneChoices = fork.point.choices?.slice();
+    resetPresentationSprite();
+    backgroundKey.value = fork.background;
+    stageBackgroundColor.value = fork.color;
+    activeIllustrationUrl.value = fork.illustration;
+  } else {
+    primeBackgroundForProgress(progress);
+    showSceneTitle();
+  }
   processCurrentNode(!!initialProgress);
 }
 
@@ -912,6 +969,8 @@ function advanceIndex() {
 
 function handleChoice(opt: StoryChoice, via: number) {
   if (!waitingForChoice.value || currentChoices.value[via] !== opt) return;
+  if (currentChoices.value.length > 1) forks.value = [...forks.value.slice(-31), captureFork(via)];
+  previousOption.value = undefined;
   sceneChoices?.push(via);
   if (recording.value) trail.record(feedbackPoint.value, via);
   if (document.activeElement?.classList.contains('choice-btn')) stageRef.value?.focus({ preventScroll: true });

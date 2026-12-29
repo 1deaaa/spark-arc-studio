@@ -1602,6 +1602,12 @@ const enUS = {
     seek: "Scrub through the route",
     here: "Resume from this step",
   },
+  forks: {
+    title: "Revisit a choice",
+    hint: "The last 32 decisions on this path. Return to a choice to replace progress after it. Reloading clears this list.",
+    previous: "Last choice",
+    number: "Option {n}",
+  },
   playerReading: {
     skipRead: "Skip {n} read lines",
     skipScope: "Only lines passed in this session. Stop at choices, actions or staging cues.",

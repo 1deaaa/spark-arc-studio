@@ -259,6 +259,21 @@
 }
 
 /* --- 场景翻页按钮 --- */
+.reconsider {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    cursor: pointer;
+    font: inherit;
+    min-height: 44px;
+    border: none;
+    background: linear-gradient(98deg, transparent, var(--accent-glow), transparent);
+    color: var(--text-color);
+}
+.scene-book-nav .reconsider { width: 100%; font-size: .95rem; }
+.end-content .reconsider { margin: 1.2rem auto 0; padding: .45rem 1.4rem; }
+.previous-option { margin-inline-start: .65em; color: var(--accent-color); white-space: nowrap; }
 .read-ahead {
     position: absolute;
     z-index: 58;

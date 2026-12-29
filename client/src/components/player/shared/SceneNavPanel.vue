@@ -5,6 +5,7 @@
         <span class="panel-title">{{ title }}</span>
         <button class="panel-close" @click="$emit('close')" aria-label="Close">×</button>
       </div>
+      <slot />
       <ul class="panel-list" role="listbox">
         <li
           v-for="item in items"

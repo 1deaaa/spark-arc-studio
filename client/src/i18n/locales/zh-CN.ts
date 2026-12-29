@@ -1602,6 +1602,12 @@ const zhCN = {
     seek: "逐句回看这段路线",
     here: "从这一步继续试玩",
   },
+  forks: {
+    title: "回到分岔",
+    hint: "这里记着这一路最近 32 次选择。选一句回到决定之前，之后的进度会被替换。刷新后清空这份记录。",
+    previous: "上次选择",
+    number: "选项 {n}",
+  },
   playerReading: {
     skipRead: "跳过已读 {n} 句",
     skipScope: "仅跳过本次打开后读完的连续台词，遇到选择、动作或演出提示停下。",
