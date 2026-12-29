@@ -11,6 +11,41 @@ vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string,params:unknown) =>
   ['gameRecovery.task','gameRecovery.eventTask','gameExport.checkId'].includes(key) ? JSON.stringify(params) : key }) }));
 
+it('多处插入只突出未配对位置，重复访问不猜测，原始委托保留首差与真实编号',async()=>{
+  const a={line:1,kind:'action' as const,count:1};
+  const b={line:2,kind:'state' as const,count:2};
+  const c={line:3,kind:'rejected' as const,count:0,secret:'玩家资料'};
+  const engines:('Unity'|'Godot')[]=['Unity','Godot'];
+  const compare=(Unity:(typeof a|typeof b|typeof c)[],Godot:(typeof a|typeof b|typeof c)[])=>
+    compareHostRecords({engines,host:{Unity,Godot}}).alignment;
+  expect(compare([a,a,b],[a,b])).toEqual({engine:'Unity',ambiguous:true});
+  expect(compare([a,b,c],[b,a])).toBeUndefined();
+  expect(compare([a,c,b],[a,{...b,count:3}])).toBeUndefined();
+  expect(compare([a,b],[c,a,c,b])).toMatchObject({engine:'Godot',unmatched:[{position:1},{position:3}]});
+  const arc='登船\n靠岸\n拒绝';
+  const routes=[{id:'A',choices:[],ending:'抵达'}];
+  const baseline=await gameBaseline(arc,routes,'');
+  const report={format:'sparkarc.replay.v1',engines,routes:1,baseline,note:'',host:{Unity:[a,c,b],Godot:[a,b]}};
+  const view=mount(GameHandoff,{props:{arc,routes}});
+  const picker=view.get('input[type=file]');
+  Object.defineProperty(picker.element,'files',{value:[{size:512,text:async()=>JSON.stringify(report)}]});
+  await picker.trigger('change');
+  await vi.waitFor(()=>expect(view.text()).toContain('gameHost.offset'));
+  const host=view.getComponent({name:'HostReceipt'});
+  expect(host.text()).toContain('Unity #2');
+  expect(host.text()).not.toContain('gameHost.state');
+  await host.findAll('button').find(button=>button.text()==='gameHost.raw')!.trigger('click');
+  expect(host.text()).toContain('gameHost.state');
+  const task=host.findAll('details').find(d=>d.get('summary').text()==='outcome.delegate')!;
+  (task.element as HTMLDetailsElement).open=true;
+  await task.trigger('toggle');
+  const text=host.get<HTMLTextAreaElement>('textarea').element.value;
+  expect(JSON.parse(text.split('\n\n').at(-1)!)).toMatchObject({position:2,
+    alignment:{engine:'Unity',unmatched:[{position:2,line:3,kind:'rejected'}]}});
+  expect(text).not.toContain('玩家资料');
+  view.unmount();
+});
+
 it('双端报告保留重复访问，指出顺序、数量或尾部差异，开发委托只带定位数据',async()=>{
   const arc='渡船\n未公开的结局';
   const routes=[{id:'A',choices:[],ending:'抵达'}];

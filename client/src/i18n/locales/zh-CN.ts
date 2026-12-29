@@ -839,6 +839,10 @@ const zhCN = {
     reload: "已创建「{name}」，请刷新列表后打开。",
   },
   gameHost: {
+    ambiguous: '同样的记录出现多次，无法确定对应哪一次。以下保留原顺序。',
+    offset: '{engine} 有 {n} 条记录无法配对，其余记录依次相符。请先核对报告范围，再判断动作是否执行。',
+    raw: '展开原始逐条对照',
+    foldRaw: '收起原始对照',
     first: "第 {n} 条开始不同",
     agree: "两端所列记录一致",
     incomplete: "宿主记录不全",

@@ -32,6 +32,33 @@ export interface GameReport {
   changes?: { saves?: 'same' | 'dialogue' | 'structure'; script: boolean; intent: boolean; updated: number[]; added: number[]; removed: number; first?: ReplayPoint[] };
 }
 
+function observationDifference(a:HostObservation,b:HostObservation) {
+  return a.line!==b.line || a.kind!==b.kind ? 'sequence' : a.count!==b.count ? 'quantity' : null;
+}
+
+// 只有短表能保持顺序完整嵌入长表，才解释错位。最早和最晚匹配不同即存在歧义。
+function alignHostRecords(Unity:HostObservation[],Godot:HostObservation[]) {
+  if (!Unity.length || !Godot.length || Unity.length === Godot.length) return;
+  const engine = Unity.length > Godot.length ? 'Unity' as const : 'Godot' as const;
+  const [long,short] = engine==='Unity' ? [Unity,Godot] : [Godot,Unity];
+  const earliest:number[] = [];
+  let at=0;
+  for (const record of short) {
+    while (at<long.length && observationDifference(long[at],record)) at++;
+    if (at===long.length) return;
+    earliest.push(at++);
+  }
+  at=long.length-1;
+  for (let i=short.length-1;i>=0;i--) {
+    while (at>earliest[i] && observationDifference(long[at],short[i])) at--;
+    if (at!==earliest[i]) return {engine,ambiguous:true as const};
+    at--;
+  }
+  const paired=new Set(earliest);
+  const unmatched=long.flatMap((record,index)=>paired.has(index) ? [] : [{record,position:index+1}]);
+  return {engine,ambiguous:false as const,unmatched};
+}
+
 // 仅按回执原顺序比较，不把未报告的步骤记作零次，也不合并同一行的重复访问。
 export function compareHostRecords(report: Pick<GameReport,'engines'|'host'>) {
   const missing=report.engines.filter(engine=>!report.host?.[engine]?.length);
@@ -40,11 +67,10 @@ export function compareHostRecords(report: Pick<GameReport,'engines'|'host'>) {
   const rows=Array.from({length:Math.max(Unity.length,Godot.length)},(_,at)=>{
     const a=Unity[at], b=Godot[at];
     const difference=!paired ? null : !a || !b ? 'short'
-      : a.line!==b.line || a.kind!==b.kind ? 'sequence'
-      : a.count!==b.count ? 'quantity' : null;
+      : observationDifference(a,b);
     return {at,difference,Unity:a,Godot:b};
   });
-  return {missing,paired,rows,first:rows.find(row=>row.difference)};
+  return {missing,paired,rows,alignment:alignHostRecords(Unity,Godot),first:rows.find(row=>row.difference)};
 }
 
 export function parseGameReport(text: string, arc?: string): GameReport {

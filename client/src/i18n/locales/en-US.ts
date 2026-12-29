@@ -839,6 +839,10 @@ const enUS = {
     reload: "Created “{name}”. Refresh the list to open it.",
   },
   gameHost: {
+    ambiguous: 'Repeated entries allow several matches. The original order is shown.',
+    offset: '{engine} has {n} unmatched entries. The rest match in order. Check report scope before drawing conclusions about execution.',
+    raw: 'Compare original positions',
+    foldRaw: 'Hide original comparison',
     first: "First difference at record {n}",
     agree: "Reported entries match",
     incomplete: "Missing host evidence",

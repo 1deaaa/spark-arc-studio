@@ -5,7 +5,19 @@
     <p v-if="review.missing.length">{{ t('gameHost.notReported',{engines:review.missing.join(' / ')}) }}</p>
     <template v-if="review.first">
       <p>{{ t('gameHost.orderHint') }}</p>
-      <button type="button" :aria-pressed="all" @click="all=!all">
+      <p v-if="alignment?.ambiguous">{{ t('gameHost.ambiguous') }}</p>
+      <template v-else-if="alignment">
+        <p>{{ t('gameHost.offset',{engine:alignment.engine,n:alignment.unmatched.length}) }}</p>
+        <section v-for="{record,position} in alignment.unmatched" :key="position">
+          <strong>{{ alignment.engine }} #{{ position }} · {{ t('gameHost.'+record.kind,{n:record.count}) }}</strong>
+          <small>{{ t('gameExport.arcLine',{n:record.line}) }}</small>
+          <slot :line="record.line" />
+        </section>
+      </template>
+      <button v-if="alignment && !alignment.ambiguous" type="button" :aria-expanded="all" @click="all=!all">
+        {{ t(all?'gameHost.foldRaw':'gameHost.raw') }}
+      </button>
+      <button v-else type="button" :aria-pressed="all" @click="all=!all">
         {{ t(all?'gameHost.onlyDiff':'gameHost.allRecords') }}
       </button>
     </template>
@@ -45,6 +57,7 @@ const {t}=useI18n();
 const all=ref(false);
 watch(()=>props.report,()=>{all.value=false;});
 const review=computed(()=>compareHostRecords(props.report));
+const alignment=computed(()=>review.value.alignment);
 const status=computed(()=>{
   const {missing,first,paired}=review.value;
   if(first) return t('gameHost.first',{n:first.at+1});
@@ -56,7 +69,11 @@ const columns=computed(()=>{
   const available=props.report.engines.filter(engine=>props.report.host?.[engine]);
   return paired && !first ? available.slice(0,1) : available;
 });
-const shown=computed(()=>review.value.rows.filter(row=>all.value || !review.value.first || row.difference));
+const shown=computed(()=>{
+  if (all.value || !review.value.first) return review.value.rows;
+  if (alignment.value && !alignment.value.ambiguous) return [];
+  return review.value.rows.filter(row=>row.difference);
+});
 function lines(row:ReturnType<typeof compareHostRecords>['rows'][number]){
   return [...new Set(columns.value.flatMap(engine=>row[engine]?[row[engine].line]:[]))];
 }
@@ -65,9 +82,11 @@ function point(entry?:HostObservation){
   return entry ? {kind:entry.kind,line:entry.line,count:entry.count} : null;
 }
 const brief=computed(()=>{
-  const {missing,first}=review.value;
+  const {missing,first,alignment}=review.value;
   if(!missing.length && !first) return '';
   const target={baseline:props.report.baseline,engines:props.report.engines,missing,
+    alignment:alignment && {engine:alignment.engine,ambiguous:alignment.ambiguous,
+      unmatched:alignment.unmatched?.map(({position,record})=>({position,...point(record)}))},
     position:first ? first.at+1 : undefined,
     Unity:first ? point(first.Unity) : undefined,Godot:first ? point(first.Godot) : undefined};
   return t('gameHost.task')+'\n\n'+JSON.stringify(target,null,2);
