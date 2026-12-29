@@ -16,6 +16,12 @@ it('同版回执在本地定位缺测台词，补测委托只提供版本',async
   const routes=[{id:'A',choices:[],ending:'下船'}];
   const result={format:'sparkarc.replay.v1',engines:['Godot'],recovery:{Godot:'restart'},routes:1,
     baseline:await gameBaseline(arc,routes,''),note:'',event_coverage:{total:2,paired:1,examples:[{line:2,missing:'waiting'}]}};
+  expect(parseGameReport(JSON.stringify(result)).host).toBeUndefined();
+  const refused={line:1,kind:'rejected',count:0};
+  for(const host of [{Unity:[refused]}, {Godot:[]}, {Godot:[{...refused,count:1}]}, {Godot:[{...refused,line:3}]}]){
+    expect(()=>parseGameReport(JSON.stringify({...result,host}),arc)).toThrow();
+  }
+  const observed={...result,host:{Godot:[refused,{line:1,kind:'state',count:2}]}};
   const gap=result.event_coverage.examples[0];
   for(const invalid of [{paired:3},{paired:2},{paired:0,examples:[gap,gap]},
     {examples:[{...gap,line:0}]},{examples:[{...gap,missing:'unknown'}]}]){
@@ -23,13 +29,15 @@ it('同版回执在本地定位缺测台词，补测委托只提供版本',async
   }
   const view=mount(GameHandoff,{props:{arc,routes}});
   const picker=view.get('input[type=file]');
-  Object.defineProperty(picker.element,'files',{value:[{size:512,text:async()=>JSON.stringify(result)}]});
+  Object.defineProperty(picker.element,'files',{value:[{size:512,text:async()=>JSON.stringify(observed)}]});
   await picker.trigger('change');
   await vi.waitFor(()=>expect(view.text()).toContain('gameRecovery.waiting'));
   expect(view.text()).toContain('船已靠岸');
+  expect(view.text()).toMatch(/gameHost.rejected.*岸边.*gameHost.state/);
   expect(JSON.parse((view.get('textarea[readonly]').element as HTMLTextAreaElement).value)).toEqual({baseline:result.baseline});
   await view.setProps({arc:'另一个版本'});
   expect(view.text()).not.toContain('gameRecovery.waiting');
+  expect(view.text()).not.toContain('gameHost.state');
   view.unmount();
 });
 

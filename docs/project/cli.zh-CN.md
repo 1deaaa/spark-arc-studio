@@ -534,6 +534,14 @@ python -m commands game report --handoff town.handoff.json --manifest ../present
 python -m commands game report --handoff town.handoff.json --manifest ../presenter/Portable/examples/clocktown/actions.json --unity-save-log unity-save.log --unity-log unity-read.log --godot-save-log godot-save.log --godot-log godot-read.log --output town-restart.replay.json --json
 ```
 
+可选的宿主实测与路线回放分开。给同引擎的回放命令加 `--unity-host-log unity-host.log` 或 `--godot-host-log godot-host.log`。钟城的 GuildHost.Run 与无阶段参数的 guild_host.gd 跑完后各输出一行，示例格式如下。
+
+```text
+SparkArc.Host.v1 Godot <story.json的SHA256> action:9:1 rejected:7:0 state:7:2
+```
+
+一次运行只取一行，按顺序记录 1 至 32 项。中间数字是剧情包从零起的台词位置。action 记录进入台词后已提交的动作数，state 记录离开台词时实际改变的不同状态键数。rejected 只在证实拒写且没有推进后记录，末位固定为零。钟城故意拒写一次，随后重试。CLI 核对引擎、剧情摘要、位置与计数范围，host 按引擎只返回原稿行号（从 1 起）、类别和计数。开发端负责保证真实性，记录不代表其他路线或正式玩家档案已验证。未提供时省略 host，旧回执仍可用。
+
 `recovery` 按引擎标记验证方式。缺项只表示路线通过，memory 指进程内恢复，restart 要求两次运行的剧情包、路线、试演档摘要及写入进程一致，读取进程不同。每条路线保存结束前一步的剧情状态，仅有一步时保存该步。读取时同步到保存位置，再从磁盘恢复的会话继续核对后续动作和最终结果。结果只反映所给日志，不能鉴别伪造日志。CLI 不导出档案、路径和进程号。开发者说明由提供者负责脱敏。
 
 源码目录中的路线文件保留原排版，生成给引擎的两份 routes.json 统一使用交接单的缩进。旧工程若仅因排版出现差异，先查看 game sync 预览，在新工程回放，不手改日志。

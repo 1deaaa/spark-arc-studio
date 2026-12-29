@@ -8,6 +8,7 @@ var world := {"letters": 2, "silver": 40, "notices": 0, "paid": false, "slot": {
 # 仅在可写的隔离工程内演练。正式导出游戏应接入宿主存档服务。
 var slot_dir := "res://.sparkarc-guild"
 var source := ""
+var evidence := PackedStringArray()
 
 
 func _record(version: int) -> String:
@@ -99,6 +100,13 @@ func _commit(expected: int, slot: Dictionary, commands: Array) -> bool:
 		next.notices += 1
 	if not _publish(expected, next):
 		return false
+	# 仅记录已提交的通知和背包变化，不输出物品标识、余额或动作参数。
+	var delivered := int(next.notices) - int(world.notices)
+	if delivered > 0:
+		evidence.append("action:%d:%d" % [slot.story.at, delivered])
+	var changed := int(next.silver != world.silver) + int(next.letters != world.letters)
+	if changed > 0:
+		evidence.append("state:%d:%d" % [world.slot.story.at, changed])
 	world = next
 	return true
 
@@ -142,6 +150,7 @@ func _check_recovery() -> bool:
 		return false
 	if current.advance() or current.version() != expected or _head() != expected or world.silver != 40 or world.paid:
 		return false
+	evidence.append("rejected:%d:0" % world.slot.story.at)
 	if DirAccess.remove_absolute(obstacle) != OK or not _settle() or not _verify():
 		return false
 	# 最新版本损坏时必须停止，不自动回滚到旧版本。
@@ -169,6 +178,8 @@ func _initialize() -> void:
 		push_error("交信、旧游标拒绝或游戏存档恢复错误")
 		quit(1)
 		return
+	if phase == "run":
+		print("SparkArc.Host.v1 Godot ", source.sha256_text(), " ", " ".join(evidence))
 	if phase == "run" or phase == "verify":
 		print("SparkArc GuildHost OK letters=1 silver=45 paid=true notices=1")
 	else:

@@ -764,6 +764,13 @@ const zhCN = {
     failed: "未收到导入确认。请先刷新项目列表，再决定是否重试。",
     reload: "已创建「{name}」，请刷新列表后打开。",
   },
+  gameHost: {
+    title: "游戏里发生了什么",
+    scope: "仅列出开发端在本次试跑中记录的片段。没有记录的路线，仍需进游戏确认。",
+    action: "触发了 {n} 个动作",
+    state: "有 {n} 项游戏状态改变",
+    rejected: "存档写入被拒，进度未推进",
+  },
   gameRecovery: {
     paired: "等候和放行都试过的场景 · {paired} / {total}",
     simulated: "只统计模拟路线。真实游戏里的机关能否触发，还要在游戏里试。",

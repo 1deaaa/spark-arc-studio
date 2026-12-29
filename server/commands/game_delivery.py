@@ -13,7 +13,7 @@ from story.game_package import PackageError, cursor_change
 from .catalog import (
     BundleInput, BundleItem, BundleReport, BundleUnit, HandoffSource,
     BookmarkInput, GameBatchInput, GameBatchItem, GameBatchRow, GameBatchReport, GameInitInput, GameInitReceipt, GameInput, GameCheckInput,
-    GameReport, GameReportInput, ReplayChanges, IdeaBuildInput, YarnBuildInput, YarnReport, HandoffInput, FeedbackInput,
+    HostObservation, GameReport, GameReportInput, ReplayChanges, IdeaBuildInput, YarnBuildInput, YarnReport, HandoffInput, FeedbackInput,
 )
 from .guides import GAME_GUIDE, read_guide
 
@@ -364,6 +364,33 @@ def _replay_evidence(path: str, engine: str, fingerprints: str, phase: str | Non
     return match[1], match[2]
 
 
+def _host_evidence(path: str, engine: str, story_digest: str, package) -> list[HostObservation]:
+    """只接收位置和计数。宿主的原始日志、玩家状态与回调参数留在开发端。"""
+    prefix = "SparkArc.Host.v1 "
+    records = [line.strip()[len(prefix):] for line in _delivery_text(path).splitlines()
+               if line.strip().startswith(prefix)]
+    if len(records) != 1 or not package.source_map:
+        raise PackageError(f"{engine} 缺少单次宿主记录或原稿位置")
+    fields = records[0].split()
+    if fields[:2] != [engine, story_digest] or not 1 <= len(fields[2:]) <= 32:
+        raise PackageError(f"{engine} 宿主引擎、剧情版本或记录数量不符")
+    changes = {rule.scene: len({item.key for item in rule.changes}) for rule in package.rules or []}
+    result = []
+    for field in fields[2:]:
+        match = re.fullmatch(r"(action|state|rejected):([0-9]{1,8}):([0-9]{1,5})", field)
+        if not match or int(match[2]) >= len(package.lines):
+            raise PackageError(f"{engine} 宿主记录或台词位置无效")
+        kind, index, count = match[1], int(match[2]), int(match[3])
+        node = package.lines[index]
+        line = package.source_map.locations[index].line
+        if ((kind == "rejected" and count != 0)
+                or (kind == "action" and not 0 < count <= len(node.actions))
+                or (kind == "state" and not 0 < count <= changes.get(node.scene, 0))):
+            raise PackageError(f"{engine} 原稿第 {line} 行与宿主报告的动作或状态数量不符")
+        result.append(HostObservation(line=line, kind=kind, count=count))
+    return result
+
+
 def report_game(args: GameReportInput):
     """只汇总两端验收脚本在全部路线通过后产生的摘要，不携带原稿和日志。"""
     kit = Path(__file__).resolve().parents[2] / "presenter/Portable"
@@ -374,12 +401,18 @@ def report_game(args: GameReportInput):
         raise PackageError("交接单未通过路线或动作检查")
 
     answers = files["source/routes.json"]
-    fingerprints = f"{digest(package.model_dump_json(indent=2))} {digest(answers)}"
+    story_digest = digest(package.model_dump_json(indent=2))
+    fingerprints = f"{story_digest} {digest(answers)}"
     engines = []
     recovery = {}
-    for engine, path, saved in (("Unity", args.unity_log, args.unity_save_log),
-                                ("Godot", args.godot_log, args.godot_save_log)):
+    host = {}
+    for engine, path, saved, observed in (
+        ("Unity", args.unity_log, args.unity_save_log, args.unity_host_log),
+        ("Godot", args.godot_log, args.godot_save_log, args.godot_host_log),
+    ):
         if not path:
+            if observed:
+                raise PackageError(f"{engine} 宿主记录需配合同一引擎的回放日志")
             if saved:
                 raise PackageError(f"{engine} 缺少读档日志")
             continue
@@ -390,12 +423,14 @@ def report_game(args: GameReportInput):
             recovery[engine] = "restart"
         elif _replay_evidence(path, engine, fingerprints, None):
             recovery[engine] = "memory"
+        if observed:
+            host[engine] = _host_evidence(observed, engine, story_digest, package)
         engines.append(engine)
     if not engines:
         raise PackageError("请提供本次 Unity 或 Godot 的路线验证日志")
     result = GameReport(baseline=_baseline(files, intent), engines=engines, routes=len(check.routes),
                         event_coverage=EventCoverage.from_inputs(trace.event_inputs()),
-                        recovery=recovery, note=args.note)
+                        recovery=recovery, host=host, note=args.note)
     if args.previous:
         from story.game_check import GameRoutes
         from story.game_review import first_changes

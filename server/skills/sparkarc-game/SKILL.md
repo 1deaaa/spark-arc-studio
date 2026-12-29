@@ -198,6 +198,8 @@ v2 先检查 Pending 或 pending，等待时不要把空台词判成结束。用
 - Godot 在 verify.gd 后依次加 `-- save` 和 `-- restore`，每次独立启动。分别保存 godot-save.log 和 godot-read.log。
 - 确认每次成功退出。给 game report 的参数改成 `--unity-save-log unity-save.log --unity-log unity-read.log` 和 / 或 `--godot-save-log godot-save.log --godot-log godot-read.log`。不要把两个阶段合成一个日志，不提交 .sparkarc-replay.json。存档已存在、输入版本变化或核对失败时保留现场，在新工程重验。重开检查只覆盖生成的剧情适配器，不能宣称玩家背包、云档或整个游戏都验证过。
 
+如果作者关心奖励是否到账、机关是否真的响应，单独跑获准的宿主集成用例。钟城内置样例用 GuildHost.Run 或不带阶段参数的 guild_host.gd，确认完整成功后，将本次独立日志通过 `--unity-host-log` 或 `--godot-host-log` 加给同引擎的 game report。仅使用实际产生的 SparkArc.Host.v1 记录。拒写是样例故意触发的保护检查，说明重试结果。未接入的游戏省略该参数，不用回放推测到账，不向作者发送玩家数据。
+
 工作台交接时，Unity 在双横线前加 `--log-file <独立日志绝对路径>`。Godot 将本次标准输出保存为 UTF-8。每个引擎只取一次成功运行的新日志，不能拼接或自造摘要。运行 `game report --handoff SparkArc.handoff.json --unity-log unity.log --godot-log godot.log --note "玩家能看见的变化及剩余事项" --output SparkArc.replay.json --json`，删去未运行端的日志参数。将回执文件交还作者，可在原稿中点「查看回执」。若改动了作者剧本或预期路线，先交回修改建议并取得新版交接单，不篡改旧回执。日志和工作目录不随回执发送。
 
 批量修改多个任务时，把目录数组（例如 `["prologue/source","harbor/source"]`）写到 batch.json，路径相对命令工作目录。执行 `game batch --input batch.json --json`，或用 --input - 从标准输入传入。用 --plan 预览，只使用作者授权的目录。--only 1,3-5 按序号选择，--stop-on-error 在首个错误后暂停，retry 列出有误及未执行的序号。使用 --previous 本机上次报告.json 可复用原稿、动作和路线均未变的通过项。不得将外部报告当作可信基线。只处理本轮变动及受影响的任务。逐项检查 status、first_issue 和 error，修完重验，保留未修改任务的运行资源。批检不会生成游戏文件。回复时区分 checked 和 unchanged。发布全检须移除范围、预览与复用选项，确认 full 为真且 failed 为零。

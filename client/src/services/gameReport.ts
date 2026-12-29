@@ -9,11 +9,18 @@ export interface ReplayPoint {
   kind: typeof pointKinds[number];
 }
 
-/** 回执只说明对应样例的路线回放结果。传入的 JSON 和开发者说明都不具备执行权限。 */
+export interface HostObservation {
+  line: number;
+  kind: 'action' | 'state' | 'rejected';
+  count: number;
+}
+
+/** 回执中的路线和可选宿主记录均为开发端报告，不具备执行权限。 */
 export interface GameReport {
   format: 'sparkarc.replay.v1';
   baseline: string;
   engines: ('Unity' | 'Godot')[];
+  host?: Partial<Record<'Unity' | 'Godot', HostObservation[]>>;
   recovery?: Partial<Record<'Unity'|'Godot','memory'|'restart'>>;
   routes: number;
   event_coverage?: {
@@ -25,7 +32,7 @@ export interface GameReport {
   changes?: { saves?: 'same' | 'dialogue' | 'structure'; script: boolean; intent: boolean; updated: number[]; added: number[]; removed: number; first?: ReplayPoint[] };
 }
 
-export function parseGameReport(text: string): GameReport {
+export function parseGameReport(text: string, arc?: string): GameReport {
   const value = JSON.parse(text);
   if (value?.format !== 'sparkarc.replay.v1' || typeof value.baseline !== 'string' ||
     !/^[a-f0-9]{64}$/.test(value.baseline) || typeof value.note !== 'string' || value.note.length > 4096 ||
@@ -33,6 +40,22 @@ export function parseGameReport(text: string): GameReport {
     !Array.isArray(value.engines) || !value.engines.length || new Set(value.engines).size !== value.engines.length ||
     value.engines.some((name: unknown) => name !== 'Unity' && name !== 'Godot')) {
     throw new Error('invalid_report');
+  }
+  if (value.host !== undefined) {
+    const host = value.host;
+    if (!host || typeof host !== 'object' || Array.isArray(host) || !Object.keys(host).length)
+      throw new Error('invalid_host');
+    const lines = arc?.split(/\r\n?|\n/);
+    for (const [engine, events] of Object.entries(host)) {
+      if (!value.engines.includes(engine) || !Array.isArray(events) || !events.length || events.length > 32)
+        throw new Error('invalid_host');
+      for (const event of events) {
+        if (!Number.isSafeInteger(event?.line) || event.line < 1 || (lines && !lines[event.line - 1]?.trim()) ||
+            !['action', 'state', 'rejected'].includes(event.kind) || !Number.isInteger(event.count) ||
+            event.count > 99999 || (event.kind === 'rejected' ? event.count !== 0 : event.count < 1))
+          throw new Error('invalid_observation');
+      }
+    }
   }
   if (value.recovery !== undefined) {
     if (!value.recovery || typeof value.recovery !== 'object' || Array.isArray(value.recovery) ||

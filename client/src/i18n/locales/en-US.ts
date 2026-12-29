@@ -764,6 +764,13 @@ const enUS = {
     failed: "Import not confirmed. Refresh the project list before retrying.",
     reload: "Created “{name}”. Refresh the list to open it.",
   },
+  gameHost: {
+    title: "What happened in the game?",
+    scope: "Only moments reported by the developer during this run are shown. Other routes still need in-game checks.",
+    action: "Actions triggered · {n}",
+    state: "Game values changed · {n}",
+    rejected: "Save rejected. Progress stayed put.",
+  },
   gameRecovery: {
     paired: "Scenes tested both waiting and proceeding · {paired} / {total}",
     simulated: "Simulated routes only. Check real triggers in the game.",

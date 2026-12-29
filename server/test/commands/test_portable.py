@@ -207,7 +207,20 @@ def test_portable_distribution(tmp_path):
     replay = invoke(*report_args)["data"]
     assert replay["engines"] == ["Godot"] and replay["routes"] == 4
     assert json.loads((tmp_path / "report.json").read_bytes()) == replay
-    assert "recovery" not in replay
+    assert "recovery" not in replay and "host" not in replay
+    host_args = (*report_args[:-3], "--godot-host-log", "game.log", "--output", "host.json", "--json")
+    host_log = tmp_path / "game.log"
+    host_marker = f"SparkArc.Host.v1 Godot {story_hash} rejected:0:0"
+    for bad in (host_marker.replace(story_hash, routes_hash), host_marker + "\n" + host_marker,
+                host_marker + " action:0:99999", host_marker + " rejected:0:1"):
+        host_log.write_text(bad, encoding="utf8")
+        assert invoke(*host_args, code=2)["status"] == "error"
+        assert not (tmp_path / "host.json").exists()
+    host_log.write_text("本地玩家信息\n" + host_marker, encoding="utf8")
+    source_line = json.loads((runtime / "story.json").read_bytes())["source_map"]["locations"][0]["line"]
+    assert invoke(*host_args)["data"] == {
+        **replay, "host": {"Godot": [{"line": source_line, "kind": "rejected", "count": 0}]}}
+
     memory = marker + marker.replace("Replay", "Memory")
     log.write_text(memory, encoding="utf8")
     assert invoke(*report_args[:-3], "--output", "memory.json", "--json")["data"]["recovery"] == {"Godot": "memory"}

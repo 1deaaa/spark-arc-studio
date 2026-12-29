@@ -196,6 +196,8 @@ class GameReportInput(HandoffBinding):
     previous: str | None = Field(default=None, min_length=1, description="上一版交接单，比较预期和各条路线首处试演差异")
     unity_log: str | None = Field(default=None, min_length=1, description="本次 Unity 路线验证日志")
     godot_log: str | None = Field(default=None, min_length=1, description="本次 Godot 路线验证日志")
+    unity_host_log: str | None = Field(default=None, min_length=1, description="Unity 实际游戏宿主验证日志，配合同版 unity_log")
+    godot_host_log: str | None = Field(default=None, min_length=1, description="Godot 实际游戏宿主验证日志，配合同版 godot_log")
     unity_save_log: str | None = Field(default=None, min_length=1, description="Unity 重开前写入试演存档的独立日志，配合 unity_log 读档日志")
     godot_save_log: str | None = Field(default=None, min_length=1, description="Godot 重开前写入试演存档的独立日志，配合 godot_log 读档日志")
     output: str = Field(min_length=1, description="新建的作者回执 JSON 文件")
@@ -212,7 +214,15 @@ class ReplayChanges(BaseModel):
     first: list[ReplayPoint] = Field(default_factory=list, exclude_if=lambda value: not value)
 
 
+class HostObservation(BaseModel):
+    line: int = Field(ge=1)
+    kind: Literal["action", "state", "rejected"]
+    count: int = Field(ge=0)
+
+
 class GameReport(BaseModel):
+    host: dict[Literal["Unity", "Godot"], list[HostObservation]] = Field(
+        default_factory=dict, exclude_if=lambda value: not value)
     format: Literal["sparkarc.replay.v1"] = "sparkarc.replay.v1"
     baseline: str
     engines: list[Literal["Unity", "Godot"]]

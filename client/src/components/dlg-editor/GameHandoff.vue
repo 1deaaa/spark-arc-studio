@@ -102,6 +102,7 @@
             <small v-if="manual" role="alert">{{ t('handoffDesk.manual') }}</small>
           </details>
         </div>
+        <HostReceipt v-if="report.host && arc" :host="report.host" :arc="arc" />
         <EventCoverage v-if="report.event_coverage && arc" :coverage="report.event_coverage"
           :arc="arc" :baseline="report.baseline"/>
         <small v-if="report.changes" class="changes">
@@ -143,6 +144,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {useBriefCopy} from '@/composables/useBriefCopy';
+import HostReceipt from './HostReceipt.vue';
 import EventCoverage from './EventCoverage.vue';
 import { Check, Copy, FileCheck2, Play, Send } from '@lucide/vue';
 import { downloadBlob } from '@/utils/downloadBlob';
@@ -316,7 +318,7 @@ async function readReport() {
       }
       return;
     }
-    const result = parseGameReport(raw);
+    const result = parseGameReport(raw, props.arc);
     if (digest !== result.baseline || result.routes !== props.routes.length) warning.value = 'gameExport.outdated';
     else report.value = result;
   } catch {

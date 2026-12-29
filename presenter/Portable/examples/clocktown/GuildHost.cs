@@ -1,5 +1,8 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
 using UnityEngine;
 using SparkArc.Portable;
 
@@ -16,6 +19,7 @@ public sealed class GuildHost
     private World _world = new World { letters = 2, silver = 40 };
 
     // 隔离工程中的单写者示例。每次提交只发布一个新文件，临时文件不算已提交。
+    private readonly List<string> _evidence = new List<string>();
     private readonly string _root;
     private readonly string _json;
 
@@ -113,6 +117,11 @@ public sealed class GuildHost
             candidate.notices++;
         }
         if (!Consistent(candidate, expected + 1) || !Publish(expected, candidate)) return false;
+        // 写入成功才计入宿主证据。新台词发出动作，刚离开的台词结算背包。
+        int delivered = candidate.notices - _world.notices;
+        if (delivered > 0) _evidence.Add($"action:{next.story.at}:{delivered}");
+        int changed = (candidate.silver != _world.silver ? 1 : 0) + (candidate.letters != _world.letters ? 1 : 0);
+        if (changed > 0) _evidence.Add($"state:{_world.slot.story.at}:{changed}");
         _world = candidate;
         return true;
     }
@@ -181,6 +190,7 @@ public sealed class GuildHost
         if (current.Advance() || current.Version != expected || host.Head() != expected ||
             host._world.silver != 40 || host._world.paid)
             throw new InvalidDataException("拒写时推进了剧情或奖励");
+        host._evidence.Add($"rejected:{host._world.slot.story.at}:0");
         Directory.Delete(obstacle);
         host.SettleReward();
         host.CheckReward();
@@ -191,6 +201,11 @@ public sealed class GuildHost
         try { host.Restore(); }
         catch (InvalidDataException) { rejected = true; }
         if (!rejected) throw new InvalidDataException("损坏存档未被拒绝");
+        using (var sha = SHA256.Create())
+        {
+            string digest = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(host._json))).Replace("-", "").ToLowerInvariant();
+            Debug.Log("SparkArc.Host.v1 Unity " + digest + " " + string.Join(" ", host._evidence));
+        }
         Debug.Log("SparkArc GuildHost OK letters=1 silver=45 paid=true notices=1");
     }
 }
