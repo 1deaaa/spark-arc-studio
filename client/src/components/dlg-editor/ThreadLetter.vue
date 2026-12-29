@@ -17,6 +17,11 @@
         <UiButton size="small" :disabled="disabled" @click="saveProof(true)">{{ t('threads.clean') }}</UiButton>
       </div>
     </details>
+    <details @toggle="toggleReader">
+      <summary>{{ t('threads.reader') }}</summary>
+      <ThreadReader v-if="readerMounted" :active="readerOpen && !!local" :quotes="quotes" :marks="marks"
+        @locate="emit('locate',$event)" />
+    </details>
     <template v-if="quotes.some(row=>!row.reference)">
     <div v-if="withinLimit" class="native">
       <UiButton v-if="!waiting" size="small" :disabled="disabled || external || !!reply.trim()" @click="review">
@@ -61,7 +66,7 @@
 </template>
 
 <script setup lang="ts">
-import {computed,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
+import {computed,defineAsyncComponent,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {UiButton} from '@/components/controls';
 import LocalLineLink from './LocalLineLink.vue';
@@ -72,8 +77,15 @@ import {reviewThread} from '@/services/threadReview';
 import {newRequestId} from '@/utils/requestId';
 import {threadQuotes,threadSuggestions,type ReadingMark,type RevisionPlan} from '@/services/revealStudy';
 
+const ThreadReader=defineAsyncComponent(()=>import('./ThreadReader.vue'));
+const readerOpen=ref(false);
+const readerMounted=ref(false);
+function toggleReader(event:Event){
+  readerOpen.value=(event.target as HTMLDetailsElement).open;
+  if(readerOpen.value) readerMounted.value=true;
+}
 const props=defineProps<{marks:ReadingMark[];choices:RevisionPlan;selected:string[];anchor:string;disabled:boolean;local?:boolean}>();
-const emit=defineEmits<{draft:[plan:RevisionPlan]}>();
+const emit=defineEmits<{draft:[plan:RevisionPlan];locate:[key:string]}>();
 const {t,locale}=useI18n();
 const reply=ref('');
 const panel=ref<HTMLDetailsElement>();

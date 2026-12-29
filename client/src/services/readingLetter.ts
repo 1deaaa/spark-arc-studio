@@ -22,6 +22,11 @@ export type ReaderCopy = Omit<ReturnType<typeof readerCopy>,'branches'> & {
   branches:ReaderBranch[];lead?:string[];imprint?:string;
 };
 
+// 旧版回信按序列化内容识别版本。统一排布公开字段，避免相同摘录因对象构造顺序不同而错版。
+export function readingPassage(lines:string[],branches:ReaderBranch[]=[],pause=lines.length):ReaderCopy {
+  return {speaker:'',lines,branches,pause:branches.length ? lines.length : Math.min(pause,lines.length)};
+}
+
 // 读者编号从零开始，只有作者端保留到原稿选项的对应关系。改名后禁止回退到全部路线。
 export function letterEdition(source:ReaderCopy,scope:string,pause?:number,limit?:number) {
   const indices=source.branches.map((_,index)=>index);

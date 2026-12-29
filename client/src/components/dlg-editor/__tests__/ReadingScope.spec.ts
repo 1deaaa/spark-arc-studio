@@ -4,6 +4,7 @@ import {compileExcerpt} from '@/services/excerptScene';
 import {letterEdition,letterVersion,readerCopy,replyFormat} from '@/services/readingLetter';
 import PlayedLetter from '../../chat/PlayedLetter.vue';
 import type {GameTrial} from '@/services/gameTrial';
+import ThreadReader from '../ThreadReader.vue';
 import ReadingLetter from '../ReadingLetter.vue';
 
 vi.mock('vue-i18n',()=>({useI18n:()=>({t:(key:string)=>key,locale:{value:'zh-CN'}})}));
@@ -93,4 +94,28 @@ it('先停笔能揭晓后文，截稿时预览只到选定段落，缩稿后不�
     expect(preview()).toBeUndefined();
     expect(dialog.open).toBe(false);
   } finally {view.unmount();}
+});
+
+it('不连续摘录按寄出顺序收信，重复句也能准确回到第三处试改',async()=>{
+  const marks=['旧钥匙','未选段落','新钥匙'].map((matched,i)=>({key:'mark'+i,chapter:i,
+    hit:{path:'原文路径',display_path:'章'+i,revision:'a',offset:2,line:1,column:3,matched,before:'私人前文',after:''}}));
+  const quotes=[{position:1,role:'setup',quote:'旧钥匙',draft:'新钥匙'},{position:3,role:'payoff',quote:'新钥匙'}];
+  const view=mount(ThreadReader,{props:{active:true,marks,quotes}});
+  const copy=view.getComponent(ReadingLetter).props('passage')!;
+  expect(copy.lines).toEqual(['1 · 新钥匙','3 · 新钥匙']);
+  expect(JSON.stringify(copy)).not.toMatch(/setup|payoff|旧钥匙|原文路径|未选段落|私人前文/);
+  const version=await letterVersion(copy);
+  const press=(name:string)=>view.findAll('button').find(b=>b.text().startsWith(name))!.trigger('click');
+  await press('postDesk.answers');
+  await press('letter.paste');
+  await view.get('textarea[aria-label="letter.paste"]').setValue(JSON.stringify({
+    format:replyFormat,id:'c'.repeat(32),question:'记住了什么？',version,line:1,branch:null,before:'这句',after:'',
+  }));
+  await vi.waitFor(()=>expect(view.findAll('button').find(b=>b.text()==='letter.read')?.element.disabled).toBe(false));
+  await press('letter.read');
+  await view.get('button.quote').trigger('click');
+  expect(view.emitted('locate')).toEqual([['mark2']]);
+  await view.setProps({quotes:quotes.slice(0,1)});
+  expect(view.find('button.quote').exists()).toBe(false);
+  view.unmount();
 });

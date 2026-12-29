@@ -204,7 +204,7 @@ import LetterDecision from './LetterDecision.vue';
 import TrialStage from './TrialStage.vue';
 import type { PresentationPayload } from '@/services/presentationService';
 import type { ArcScene } from '@/services/arcParser';
-import { readerPosition, letterEdition, readingPath, type ReaderCopy, letterKeys, letterEditions, parseReply, printLetter, readerCopy } from '@/services/readingLetter';
+import { readingPassage, readerPosition, letterEdition, readingPath, type ReaderCopy, letterKeys, letterEditions, parseReply, printLetter, readerCopy } from '@/services/readingLetter';
 const ReadingLinks = defineAsyncComponent(() => import('./ReadingLinks.vue'));
 const LetterClues = defineAsyncComponent(() => import('./LetterClues.vue'));
 import ReplyMargins from './ReplyMargins.vue';
@@ -256,7 +256,7 @@ const original = computed<ReaderCopy|null>(() => {
     const {lines}=props.passage;
     if (!lines.length) return null;
     const branches=props.passage.branches;
-    const result:ReaderCopy={speaker:'',lines,branches,pause:branches.length ? lines.length : Math.min(pause.value ?? lines.length,lines.length)};
+    const result=readingPassage(lines,branches,pause.value);
     if (imprint.value.trim()) result.imprint=imprint.value.trim();
     return result;
   }

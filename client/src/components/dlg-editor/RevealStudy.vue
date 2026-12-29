@@ -1,5 +1,5 @@
 <template>
-  <section class="study">
+  <section class="study" ref="root">
     <header>
       <button type="button" :disabled="busy" @click="leave"><ChevronLeft :size="16" />{{ t('revealStudy.back') }}</button>
       <button type="button" v-if="marks.length && !thread" @click="download"><Download :size="15" />{{ t('revealStudy.download') }}</button>
@@ -74,16 +74,18 @@
         <summary>{{ t('threads.selectForReview') }}</summary>
         <small>{{ t('threads.private') }}</small>
         <ThreadLetter :local="sharing" :marks="marks" :choices="choices" :selected="selected"
-          :anchor="anchor" :disabled="busy || disabled" @draft="choices=$event" />
+          :anchor="anchor" :disabled="busy || disabled" @draft="choices=$event" @locate="locateReply" />
       </details>
       <p v-if="!thread">{{ t('revealStudy.note') }}</p>
-      <article v-for="{hit, key, index, effect} in shown" :key="key" :class="{ fixed: choices[key]?.locked }">
+      <article v-for="{hit, key, index, effect} in shown" :key="key" :class="{ fixed: choices[key]?.locked }"
+        :data-reading-position="thread ? index : undefined" :tabindex="thread ? -1 : undefined">
         <header>
           <small>{{ index + 1 }} · {{ hit.display_path }} · {{ t('reviewDesk.location', hit) }}</small>
           <button :disabled="busy || disabled" @click="emit('open', hit)"><BookOpen :size="14" />{{ t('novelSearch.open') }}</button>
         </header>
         <strong v-if="!thread">{{ t('revealStudy.' + effect) }}</strong>
         <template v-else>
+          <button v-if="replyKey===key" @click="backToReply">{{ t('threads.back') }}</button>
           <strong>{{ t(key===anchor ? 'notes.clue' : 'storyTime.payoff') }}</strong>
           <label v-if="sharing && !choices[key]?.locked" class="include">
             <input type="checkbox" v-model="selected" :value="key" />
@@ -168,6 +170,25 @@ const names=computed(()=>identity.value
   : new Map<string, typeof marks.value>());
 const lastExact=computed(()=>marks.value.map(m=>m.hit.matched).lastIndexOf(props.word));
 const observers=computed(()=>witnessPositions(marks.value,witnesses.value));
+const root=ref<HTMLElement>();
+const replyKey=ref('');
+let returnFocus:HTMLElement|undefined;
+function locateReply(key:string) {
+  const index=shown.value.find(row=>row.key===key)?.index;
+  if(index===undefined) return;
+  const article=root.value?.querySelector<HTMLElement>('[data-reading-position="'+index+'"]');
+  if(!article) return;
+  replyKey.value=key;
+  returnFocus=document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+  article.focus({preventScroll:true});
+  article.scrollIntoView({block:'center'});
+}
+function backToReply(){
+  const target=returnFocus?.isConnected ? returnFocus : root.value?.querySelector<HTMLElement>('.thread-brief summary');
+  target?.focus({preventScroll:true});
+  target?.scrollIntoView({block:'center'});
+  replyKey.value='';
+}
 const sharing=ref(false);
 const selected=ref<string[]>([]);
 const scope = computed(()=>thread.value ? t('threads.range',{n:marks.value.length}) : identity.value
@@ -278,6 +299,7 @@ function download() {
 </script>
 
 <style scoped>
+article[data-reading-position]:focus { outline:1px dashed var(--spark-revision-mark); outline-offset:3px; background:linear-gradient(110deg,var(--spark-revision-wash),transparent); }
 .thread-brief { padding:.7rem; background:linear-gradient(105deg,var(--spark-revision-wash),transparent); }
 .thread-brief summary { color:var(--spark-revision-mark); cursor:pointer; }
 .study .include { display:flex; gap:.5em; align-items:center; cursor:pointer; }

@@ -57,6 +57,9 @@ const jaJP = {
     reveal: '正体の判明',
   },
   threads: {
+    reader: '読者に感想と書き込みを依頼',
+    readerHint: '番号と選択文だけを送り、伏線は明かしません。同じ版の返信を読み込んで引用を選ぶと試案に戻れます。',
+    back: '感想に戻る',
     selectForReview: '抜粋を選んで試読・校閲',
     paper: '編集者や読者に渡す',
     proof: '原稿と試案を比較',

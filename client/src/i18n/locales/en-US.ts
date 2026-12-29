@@ -57,6 +57,9 @@ const enUS = {
     reveal: 'Identity reveal',
   },
   threads: {
+    reader: 'Invite readers to annotate',
+    readerHint: 'Only numbered excerpts are sent, without setup labels. Import a matching reply and select a passage to return to the draft.',
+    back: 'Back to feedback',
     selectForReview: 'Select passages for review',
     paper: 'Export for editors or readers',
     proof: 'Compare drafts',

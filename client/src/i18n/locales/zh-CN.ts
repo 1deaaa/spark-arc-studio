@@ -57,6 +57,9 @@ const zhCN = {
     reveal: '身份揭露',
   },
   threads: {
+    reader: '邀请读者圈句回信',
+    readerHint: '只寄出编号与所选试读句，不标出伏笔。导入同版回信后，点击引文回到对应试句。',
+    back: '回到读者意见',
     selectForReview: '选句试读与助手核对',
     paper: '导出给编辑或读者',
     proof: '原稿与试改对读',
