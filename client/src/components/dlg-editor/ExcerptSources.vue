@@ -7,6 +7,9 @@
       <p v-if="error">{{ t(error) }}</p>
       <template v-else-if="groups.length">
         <p>{{ t('sourceAudit.summary', { count: attention, total: groups.length }) }}</p>
+        <SourceAssets v-if="attention || item.shots?.some(s=>s.line===null) || item.cues?.some(c=>c.line===null)"
+          :item="item" :payload="payload" :lines="uncertainLines" :busy="busy"
+          @visit="(index, language) => emit('visit',index,language)" @detached="emit('detached',$event)" />
         <ExcerptEvidence :project="project" :source="source" :dialogue="dialogue" :busy="busy" @source="emit('source',$event)" />
         <div class="list">
           <article v-for="group in groups" :key="group.line ?? 'base'" :class="{ ok: group.confirmed }">
@@ -43,6 +46,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import SourceAssets from './SourceAssets.vue';
 import ExcerptEvidence from './ExcerptEvidence.vue';
 import { checkExcerptSources, type SourceCheck, type SavedExcerpt } from '@/services/excerptDrafts';
 import { describeShot, excerptRows } from '@/services/excerptScene';
@@ -51,7 +55,7 @@ import type { PresentationPayload } from '@/services/presentationService';
 import type { NovelHit } from '@/services/novelSearch';
 
 const props = defineProps<{ project: string; item: SavedExcerpt; current: number; busy: boolean; payload?: PresentationPayload }>();
-const emit = defineEmits<{ seek: [index: number]; source: [hit: NovelHit]; compare: [hit: NovelHit, line: number | null] }>();
+const emit = defineEmits<{ visit:[index:number,language?:string]; detached:[index:number]; seek: [index: number]; source: [hit: NovelHit]; compare: [hit: NovelHit, line: number | null] }>();
 const { t } = useI18n();
 const open = ref(false);
 const pending = ref(false);
@@ -88,6 +92,8 @@ const groups = computed(() => {
     rows: rows.filter(row => check.line === null ? !links[row.id] : row.id === check.line),
   })).sort((a, b) => Number(a.confirmed) - Number(b.confirmed));
 });
+const uncertainLines = computed(() => new Set(groups.value.flatMap(group =>
+  group.confirmed ? [] : group.rows.map(row => row.id))));
 const currentGroup = computed(() => groups.value.find(entry => entry.rows.some(row => row.index === props.current)));
 const dialogue = computed(() => currentGroup.value?.rows.find(row => row.index === props.current)?.text ?? '');
 const source = computed(() => currentGroup.value?.confirmed

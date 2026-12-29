@@ -1956,6 +1956,14 @@ const enUS = {
     annotation: "Author notes (spoilers)",
     search: "Search quotes",
   },
+  sourceAssets: {
+    title: "What remains in the adaptation?",
+    scope: "Only visuals and recording notes on lines with unconfirmed sources. Select a line for its frame or a language for its sheet. A missing source may still exist.",
+    unknown: "Asset list unavailable. Only explicit bindings can be checked, not default portraits.",
+    none: "No images, protected frames or recording notes found on these lines.",
+    separate: "Other items awaiting reconnection",
+    separateHint: "These items have no line binding. Their original passage is unknown. Inspect a shot before relinking it.",
+  },
   sourceAudit: {
     before: 'Before',
     after: 'After',

@@ -75,7 +75,8 @@
             </button>
             <ExcerptSources v-if="saved && projects.currentProject && !changed && !hasLineEdits && !recordingDirty" :key="saved.id + ':' + saved.version"
               :project="projects.currentProject" :item="saved" :payload="payload" :busy="busy" :current="currentLine"
-              @seek="stage?.showLine($event)" @source="returnToSource" @compare="compareCandidate" />
+              @seek="stage?.showLine($event)" @source="returnToSource" @compare="compareCandidate"
+              @visit="inspectLine" @detached="inspectDetached" />
             <details v-if="links.length">
               <summary>{{ t('excerpt.links') }} · {{ links.length }}</summary>
               <div v-for="([row, hit]) in links" :key="row" class="source-row">
@@ -210,6 +211,12 @@ const shots = ref<ExcerptShot[]>([]);
 const tab = ref(0);
 const checkedLines=ref<number[]>([]);
 watch(()=>saved.value?.id,()=>{checkedLines.value=[];},{flush:'sync'});
+async function inspectDetached(index:number) {
+  if (busy.value || recordingDirty.value || hasLineEdits.value || changed.value || shots.value[index]?.line !== null) return;
+  tab.value=1;
+  await nextTick();
+  trackEditor.value?.focusDetached(index);
+}
 async function inspectLine(index:number,language?:string) {
   if (busy.value || recordingDirty.value || hasLineEdits.value || changed.value) return;
   tab.value=1;
@@ -342,9 +349,8 @@ function compareSelection() {
 async function locateImage(item:SavedExcerpt,index:number,detached:number) {
   if (!library.value || candidate.value || !mayReplace()) return;
   load(item);
-  tab.value=1;
   await nextTick();
-  if (detached>=0) trackEditor.value?.focusDetached(detached);
+  if (detached>=0) await inspectDetached(detached);
   else await inspectLine(index);
 }
 
