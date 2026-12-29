@@ -162,6 +162,7 @@
                   <TrialStage :scenes="scenes" :payload="payload" :index="line"
                     :route="branch===null ? -1 : sourceBranch(branch)" :replacement="{ quote,text }" />
                 </template>
+                <template #revise="suggestion"><slot name="revise" v-bind="suggestion" /></template>
                 <template #origin="position"><slot name="origin" v-bind="position" /></template>
               </ReplyMargins>
             </article>

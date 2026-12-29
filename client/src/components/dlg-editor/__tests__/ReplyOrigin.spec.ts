@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { checkExcerptSources, type SavedExcerpt, type SourceCheck } from '@/services/excerptDrafts';
 import { type ReviewedReply } from '@/services/readingBatch';
 import {h} from 'vue';
-import {compileExcerpt} from '@/services/excerptScene';
+import {compileExcerpt,excerptRows,replyLineDraft} from '@/services/excerptScene';
 import TrialStage from '../TrialStage.vue';
 import ReplyOrigin from '../ReplyOrigin.vue';
 import ReplyMargins from '../ReplyMargins.vue';
@@ -60,6 +60,19 @@ it('候选、错句与晚到的旧版核对均不能打开原稿',async()=>{
   expect(view.text()).not.toContain('单句出处');
   expect(check.mock.calls.at(-1)?.[2].aborted).toBe(true);
   view.unmount();
+});
+
+it('建议只能暂存到核对过的未锁定单句，不能覆盖作者草稿或引入控制行',()=>{
+  const rows=excerptRows('第一句\n\n 第二句 ');
+  const draft=(text:string,locks:number[]=[],existing:Record<number,string>={})=>
+    replyLineDraft(rows,1,'第二句',text,locks,existing);
+  expect(draft('试改')).toEqual({row:{id:2,text:' 第二句 '},text:'试改'});
+  expect(draft('试改',[2])).toBeUndefined();
+  expect(draft('试改',[],{2:'手改'})).toBeUndefined();
+  expect(draft('甲\n乙')).toBeUndefined();
+  expect(draft('@next 另一场')).toBeUndefined();
+  expect(replyLineDraft(rows,0,'第二句','错位',[],{})).toBeUndefined();
+  expect(rows[1].text).toBe(' 第二句 ');
 });
 
 it('原镜试读按分支和前言定位，建议只作文本，不触发命令或改稿',async()=>{

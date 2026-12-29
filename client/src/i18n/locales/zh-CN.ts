@@ -1823,6 +1823,9 @@ const zhCN = {
     missing: "插画暂时打不开，仍可继续阅读。",
   },
   frameLock: {
+    tryDraft: '放入改句草稿',
+    keepDraft: '已保留你的改句草稿',
+    singleOnly: '只能带入与原句不同的单行对白，请检查换行或剧本指令。',
     rewrite: '只改这句台词',
     first: '先保存当前改编，再逐句改写。',
     detach: '这句会脱离原文同步，画面和其他句子的来源不变。',

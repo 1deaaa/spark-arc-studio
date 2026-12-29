@@ -25,6 +25,8 @@
           <p v-else class="test" :key="String(trying===i)">{{ trying===i ? path[note.at] : note.suggestion }}</p>
           <p v-if="note.at+1<path.length">{{ path[note.at+1] }}</p>
           <button @click="trying=trying===i ? null : i">{{ t(trying===i ? 'letter.trySuggestion' : 'letter.tryOriginal') }}</button>
+          <slot v-if="expanded.has(i) && trying!==i && !readonly && note.at>=lead && note.at<lead+copy.lines.length"
+            name="revise" :line="note.at-lead" :quote="path[note.at]" :suggestion="note.suggestion" />
         </details>
       </template>
     </article>

@@ -1823,6 +1823,9 @@ const enUS = {
     missing: "Image unavailable. You can continue reading.",
   },
   frameLock: {
+    tryDraft: 'Try in line editor',
+    keepDraft: 'Your draft has been kept',
+    singleOnly: 'Use a different single line of dialogue without script commands.',
     rewrite: 'Edit just this line',
     first: 'Save current changes first.',
     detach: 'This line will become independent. Visuals and other links stay intact.',

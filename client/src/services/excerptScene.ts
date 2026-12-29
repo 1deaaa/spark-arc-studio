@@ -184,6 +184,16 @@ export function excerptRows(text: string) {
   return text.split(/\r?\n/).flatMap((line, id) => line.trim() ? [{ id, text: line }] : []);
 }
 
+// 试读意见只能带到对应单句的编辑框。用现有编译器确认文字不会变成 ARC 控制结构。
+export function replyLineDraft(rows:ReturnType<typeof excerptRows>, index:number, quote:string,
+  suggestion:string, locked:readonly number[], drafts:Readonly<Record<number,string>>) {
+  const row=rows[index];
+  if (!row || row.text.trim()!==quote || locked.includes(row.id) || drafts[row.id]!==undefined) return;
+  const text=suggestion.trim();
+  if (!text || text===quote || /[\r\n]/.test(text) || !compileExcerpt('试读','旁白',text,[])) return;
+  return {row,text};
+}
+
 export interface ExcerptBranch {
   label: string;
   outcome: string;

@@ -29,7 +29,7 @@
       <section class="script">
         <StageTabs v-model="tab" excerpt :attention="shotWarning" />
         <button v-if="recordingDirty && tab!==1" class="pending-line" @click="tab=1">{{ t('recording.unsaved') }}</button>
-        <button v-if="hasLineEdits" class="pending-line" @click="visitPending">
+        <button v-if="hasLineEdits" class="pending-line" @click="visitPending()">
           {{ t('frameLock.draft',{n:Object.keys(lineEdits).length}) }}
         </button>
         <LineImpacts v-if="saved && checkedLines.length && !changed && tab<=1" saved :item="saved" :text="saved.text"
@@ -132,6 +132,13 @@
             <ReplyOrigin :project="projects.currentProject" :item="saved" :line="line" :quote="quote"
               :busy="busy" @source="returnToSource" />
           </template>
+          <template v-if="tab===3 && saved && !changed && !recordingDirty" #revise="{line,quote,suggestion}">
+            <small v-if="saved.locked_lines?.includes(rows[line]?.id)">{{ t('excerpt.lockHint') }}</small>
+            <small v-else-if="lineEdits[rows[line]?.id] != null">{{ t('frameLock.keepDraft') }}</small>
+            <button v-else type="button" :disabled="busy" @click="draftReply(line,quote,suggestion)">
+              {{ t('frameLock.tryDraft') }}
+            </button>
+          </template>
         </ReadingLetter>
         <div v-show="tab !== 3" class="save-row">
           <small v-if="tab === 0">{{ t('excerpt.hint') }}</small>
@@ -154,7 +161,7 @@ import ReplyOrigin from './ReplyOrigin.vue';
 import ExcerptSources from './ExcerptSources.vue';
 import ExcerptShots from './ExcerptShots.vue';
 import { fetchPresentationManifest, uploadPresentationBackground, type FrameFocus, type PresentationPayload } from '@/services/presentationService';
-import { compileExcerpt, excerptRows, type ExcerptShot, type ExcerptBranch } from '@/services/excerptScene';
+import { compileExcerpt, excerptRows, replyLineDraft, type ExcerptShot, type ExcerptBranch } from '@/services/excerptScene';
 import StageTabs from './StageTabs.vue';
 import ReadingLetter from './ReadingLetter.vue';
 import ExcerptStage from './ExcerptStage.vue';
@@ -233,12 +240,26 @@ async function inspectLine(index:number,language?:string) {
   if (language) recording.value?.inspectLanguage(language);
   else trackEditor.value?.focusFrame();
 }
-function visitPending() {
+function draftReply(line:number,quote:string,suggestion:string) {
+  if (!saved.value || busy.value || changed.value || recordingDirty.value) return;
+  const draft = replyLineDraft(rows.value,line,quote,suggestion,saved.value.locked_lines ?? [],lineEdits.value);
+  if (!draft) {
+    bus.emit('toast',{ type:'warning', message:t('frameLock.singleOnly') });
+    return;
+  }
+  editLine(draft.row,draft.text);
+  void visitPending(line);
+}
+
+async function visitPending(index = rows.value.findIndex(row=>lineEdits.value[row.id]!=null)) {
   tab.value = 1;
-  const index = rows.value.findIndex(row=>lineEdits.value[row.id]!=null);
-  if (index >= 0) stage.value?.showLine(index);
+  if (index < 0) return;
+  stage.value?.showLine(index);
+  await nextTick();
   const panel = dialog.value?.querySelector<HTMLDetailsElement>('.revise');
-  if (panel) panel.open = true;
+  if (!panel || currentLine.value!==index) return;
+  panel.open = true;
+  panel.querySelector('input')?.focus();
 }
 const shotWarning = computed(() => {
   const lines = new Map(rows.value.map(r => [r.id,r.text]));
