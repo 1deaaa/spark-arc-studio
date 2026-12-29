@@ -133,6 +133,9 @@
 
 .loader-content, .error-content, .end-content {
     text-align: center;
+}
+
+.loader-content, .end-icon {
     animation: float 3s ease-in-out infinite;
 }
 
@@ -151,7 +154,8 @@
 .btn-retry, .btn-restart {
     margin-top: 30px;
     padding: 10px 30px;
-    background: transparent;
+    border-radius: 12px 6px 14px 7px;
+    background: linear-gradient(110deg, var(--accent-glow), transparent);
     border: 1px solid var(--accent-color);
     color: var(--accent-color);
     font-family: var(--font-main);
@@ -174,7 +178,7 @@
 }
 
 .end-content p {
-    color: rgba(255,255,255,0.5);
+    color: color-mix(in srgb, var(--text-color) 84%, transparent);
     font-size: 1.2rem;
 }
 
@@ -255,6 +259,32 @@
 }
 
 /* --- 场景翻页按钮 --- */
+.read-ahead {
+    position: absolute;
+    z-index: 58;
+    top: calc(16px + var(--sat, 0px));
+    left: 68px;
+    max-width: calc(100% - 194px);
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    min-height: 40px;
+    padding: .35rem .65rem;
+    font: inherit;
+    font-size: .92rem;
+    color: var(--text-color);
+    background: linear-gradient(115deg, var(--accent-glow), transparent), var(--dialogue-bg);
+    border: 1px solid color-mix(in srgb, var(--accent-color) 38%, transparent);
+    border-radius: 12px 6px 14px 7px;
+    cursor: pointer;
+}
+.read-ahead svg { flex: none; color: var(--accent-color); }
+.read-ahead:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 3px; }
+@media (prefers-reduced-motion:no-preference) {
+    .player-container:not(.still) .read-ahead svg { transition: transform .18s ease-out; }
+    .player-container:not(.still) .read-ahead:hover svg { transform: translateX(3px); }
+}
+
 .scene-book-nav {
     position: absolute;
     top: calc(16px + var(--sat, 0px));

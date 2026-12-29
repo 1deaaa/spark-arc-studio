@@ -1603,6 +1603,8 @@ const jaJP = {
     here: "ここから試遊を続ける",
   },
   playerReading: {
+    skipRead: "既読 {n} 行をスキップ",
+    skipScope: "今回読み終えた台詞だけを送り、選択肢・動作・演出指定で止まります。",
     previousChapter: "前の章",
     nextChapter: "次の章",
     title: "読みやすさの設定",

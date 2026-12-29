@@ -1603,6 +1603,8 @@ const zhCN = {
     here: "从这一步继续试玩",
   },
   playerReading: {
+    skipRead: "跳过已读 {n} 句",
+    skipScope: "仅跳过本次打开后读完的连续台词，遇到选择、动作或演出提示停下。",
     previousChapter: "上一章",
     nextChapter: "下一章",
     title: "阅读偏好",

@@ -147,6 +147,39 @@ describe('播放器角色立绘绑定', () => {
   });
 });
 
+it('重玩时只跳过本次翻过的原节点，停在选择和演出，其他分支的同文仍须阅读', async()=>{
+  localStorage.clear();
+  mocks.routerReplace.mockResolvedValue(undefined);
+  const lines=()=>[{txt:'一'},{txt:'二'},{txt:'三',act:{shake:true}},{txt:'四'}];
+  const data={ ...playerData, stories:[{scene_name:'岔口',dlg:[
+    {txt:'序'},{txt:'幕'},{opt:[{optn:'上船',dia:lines()},{optn:'留下',dia:lines()}]},
+  ]}] };
+  const view=await mountPlayer('1',data);
+  const click=async()=>view.get('.game-stage').trigger('click');
+  const pass=async()=>{if(view.find('.cursor').exists()) await click();await click();};
+  try {
+    await click();
+    expect(view.find('.read-ahead').exists()).toBe(false);
+    await pass(); await pass();
+    await view.findAll('.choice-btn')[0].trigger('click');
+    await pass(); await pass(); await pass(); await pass();
+    await view.get('.btn-restart').trigger('click');
+    await click();
+    await view.get('.read-ahead').trigger('click');
+    expect(view.findAll('.choice-btn')).toHaveLength(2);
+    await view.findAll('.choice-btn')[0].trigger('click');
+    await view.get('.read-ahead').trigger('click');
+    expect(view.get('.text-content').text()).toBe('三');
+    expect(view.find('.read-ahead').exists()).toBe(false);
+    await pass(); await pass();
+    await view.get('.btn-restart').trigger('click');
+    await click();
+    await view.get('.read-ahead').trigger('click');
+    await view.findAll('.choice-btn')[1].trigger('click');
+    expect(view.find('.read-ahead').exists()).toBe(false);
+  } finally { view.unmount(); }
+});
+
 it('嵌套分支重开后停在原对白，不再触发动作，选项结束返回主线', async () => {
   localStorage.clear();
   mocks.routerReplace.mockResolvedValue(undefined);

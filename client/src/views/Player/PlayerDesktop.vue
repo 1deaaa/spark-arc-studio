@@ -58,6 +58,11 @@
           />
         </div>
 
+        <button v-if="readAhead" class="read-ahead" type="button" @click.stop="skipRead"
+          :title="t('playerReading.skipScope')" :aria-label="t('playerReading.skipRead',{ n:readAhead })">
+          <ChevronsRight :size="17" aria-hidden="true" />{{ t('playerReading.skipRead',{ n:readAhead }) }}
+        </button>
+
         <PlaytestCard v-if="playtest && currentDialogue && !showTitle && !isTyping" :key="playtest.snapshot"
           :snapshot="playtest" :stories="storyData" :point="feedbackPoint" :capture="trail.capture" :recording="recording"
           @record="setRecording" @jump="jumpToFeedback" />
@@ -178,6 +183,7 @@
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { ChevronsRight } from '@lucide/vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { fetchWithAuth } from '@/services/apiClient';
@@ -691,7 +697,10 @@ function persistScriptProgress() {
 }
 
 // Methods
+// 每次载入新的剧本都重新记。已访问场景、跳转目标和同文台词都不能代替读完这一句。
+let passedLines = new WeakSet<StoryDialogue>();
 async function loadGame() {
+  passedLines = new WeakSet();
   const sequence = ++loadSequence;
   setRecording(false);
   loading.value = true;
@@ -838,6 +847,34 @@ function skipTyping() {
   displayedText.value = node ? node.txt || '' : '';
 }
 
+const readAhead = computed(() => {
+  if (loading.value || gameEnded.value || showTitle.value || waitingForChoice.value ||
+      showThought.value || recording.value) return 0;
+  const branch = dialogueStack.value.at(-1);
+  const lines = branch?.list ?? currentScene.value?.dlg;
+  if (!lines) return 0;
+  const start = branch?.index ?? currentDialogueIndex.value;
+  let end = start;
+  // 只在当前层的连续对白内移动，最后一句留给读者翻页。进入下一节点仍走正常演出流程。
+  while (end < lines.length - 1) {
+    const row = lines[end];
+    if (!passedLines.has(row) || row.opt?.length || row.next || row.thought ||
+        [row.act, row.show, row.presentation].some(cue => cue && Object.keys(cue).length)) break;
+    end++;
+  }
+  return end - start;
+});
+
+function skipRead() {
+  const distance = readAhead.value;
+  if (!distance || error.value) return;
+  stageRef.value?.focus({preventScroll:true});
+  const branch = dialogueStack.value.at(-1);
+  if (branch) branch.index += distance;
+  else currentDialogueIndex.value += distance;
+  processCurrentNode();
+}
+
 function handleStageClick() {
   if (loading.value || error.value) return;
 
@@ -854,6 +891,7 @@ function handleStageClick() {
   }
 
   const node = currentDialogue.value;
+  if (node) passedLines.add(node);
   if (node && recording.value) trail.record(feedbackPoint.value, null);
   if (node && node.next) {
     jumpToScene(node.next);

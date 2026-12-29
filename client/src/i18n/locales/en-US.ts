@@ -1603,6 +1603,8 @@ const enUS = {
     here: "Resume from this step",
   },
   playerReading: {
+    skipRead: "Skip {n} read lines",
+    skipScope: "Only lines passed in this session. Stop at choices, actions or staging cues.",
     previousChapter: "Previous chapter",
     nextChapter: "Next chapter",
     title: "Reading preferences",

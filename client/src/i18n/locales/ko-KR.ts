@@ -1603,6 +1603,8 @@ const koKR = {
     here: "이 단계에서 이어서 플레이",
   },
   playerReading: {
+    skipRead: "읽은 {n}줄 건너뛰기",
+    skipScope: "이번에 읽은 대사만 넘기며 선택지, 동작, 연출 지시에서 멈춥니다.",
     previousChapter: "이전 장",
     nextChapter: "다음 장",
     title: "읽기 설정",
