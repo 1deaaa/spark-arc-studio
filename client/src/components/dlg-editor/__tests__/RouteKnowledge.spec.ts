@@ -100,7 +100,8 @@ it('对戏只保留当前已知信念，切换时点清空，不自动复制或�
     expect(content).toContain('还有一艘船');
     for (const word of ['未来','否认','作者知道','传闻','另一条线','待核实',note.basis]) expect(content).not.toContain(word);
     expect(writeText).not.toHaveBeenCalled();
-    await view.findAll('label input[type="checkbox"]').at(-1)!.setValue(true);
+    const reply=view.findAll('label').find(label=>label.text().includes('rolePlay.return'))!;
+    await reply.get('input[type="checkbox"]').setValue(true);
     await view.findAll('button').find(b=>b.text()==='rolePlay.copy')!.trigger('click');
     expect(writeText.mock.calls[0][0]).toBe('[乙]\nrolePlay.return');
     await view.get('.draft textarea').setValue('你真的想听吗？');

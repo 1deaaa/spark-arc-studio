@@ -44,6 +44,7 @@
 </template>
 
 <script setup lang="ts">
+import {shuffled} from '@/utils/shuffled';
 import {computed,ref,watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {UiButton,UiCard,UiModal} from '@/components/controls';
@@ -65,14 +66,7 @@ const revealed=ref(false);
 const pending=ref(false);
 const failed=ref(false);
 const stale=ref(false);
-const options=computed(()=>{
-  const rows=group.value?.options.slice() ?? [];
-  for (let i=rows.length-1;i>0;i--) {
-    const j=Math.floor(Math.random()*(i+1));
-    [rows[i],rows[j]]=[rows[j],rows[i]];
-  }
-  return rows;
-});
+const options=computed(()=>shuffled(group.value?.options ?? []));
 const choice=computed(()=>options.value[picked.value]);
 const replaceCount=computed(()=>props.chosen.reduce((n,item)=>{
   if (item.proposal.path!==choice.value?.item.proposal.path) return n;

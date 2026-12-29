@@ -37,6 +37,7 @@
           {{ t('rolePlay.alternative') }}
           <textarea rows="3" maxlength="512" v-model="edits[active]" :placeholder="script[active]?.text"/>
         </label>
+        <button v-if="undo?.index===active && edits[active]===undo.after" type="button" @click="undoChoice">{{ t('rolePlay.undo') }}</button>
         <small v-if="invalid" role="alert">{{ t('rolePlay.oneLine') }}</small>
         <button v-if="edits[active]" type="button" @click="edits[active]=''">{{ t('rolePlay.restore') }}</button>
         <details>
@@ -52,14 +53,7 @@
             <summary>{{ t('rolePlay.exchange') }}</summary>
             <p>{{ t('rolePlay.exchangeHint') }}</p>
             <button type="button" @click="saveBrief">{{ t('rolePlay.download') }}</button>
-            <textarea v-model="response" rows="2" maxlength="131072" :placeholder="t('rolePlay.paste')"
-              :aria-label="t('rolePlay.paste')" />
-            <small v-if="response && !candidate" role="alert">{{ t('rolePlay.mismatch') }}</small>
-            <template v-if="candidate">
-              <p>{{ turns[active]?.text }}</p>
-              <blockquote>{{ candidate }}</blockquote>
-              <button type="button" @click="adopt">{{ t('rolePlay.adopt') }}</button>
-            </template>
+            <LineAudition :request="payload" :lines="turns" :index="active" @adopt="adopt" />
           </details>
         </details>
       </details>
@@ -74,7 +68,8 @@ import {computed,ref,watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {Drama,Copy,ArrowLeftRight} from '@lucide/vue';
 import {downloadBlob} from '@/utils/downloadBlob';
-import {deliveries,lineCandidate,lineBrief,negotiate,tactics,type Role,type RoleCard} from '@/services/roleRehearsal';
+import LineAudition from './LineAudition.vue';
+import {deliveries,lineBrief,negotiate,tactics,type Role,type RoleCard} from '@/services/roleRehearsal';
 import {useBriefCopy} from '@/composables/useBriefCopy';
 
 const props=defineProps<{cards:RoleCard[]}>();
@@ -106,16 +101,18 @@ const turns=computed(()=>script.value.map((turn,i)=>({
 })));
 const payload=computed(()=>invalid.value?'':lineBrief(turns.value,active.value,tone.value));
 const request=computed(()=>payload.value ? t('rolePlay.task')+'\n'+payload.value : '');
-const response=ref('');
-const candidate=computed(()=>lineCandidate(response.value,payload.value));
-watch(payload,()=>{response.value='';});
+const undo=ref<{index:number;before:string;after:string}>();
+watch(script,()=>{undo.value=undefined;});
 function saveBrief(){
   if (payload.value) downloadBlob(new Blob([payload.value],{type:'application/json'}),'line.json');
 }
-function adopt(){
-  if (!candidate.value) return;
-  edits.value[active.value]=candidate.value;
-  response.value='';
+function adopt(text:string){
+  undo.value={index:active.value,before:edits.value[active.value]??'',after:text};
+  edits.value[active.value]=text;
+}
+function undoChoice(){
+  if (undo.value) edits.value[undo.value.index]=undo.value.before;
+  undo.value=undefined;
 }
 const {copy:copyRequest,copied:sent,manual:requestManual,selectText:selectRequest}=useBriefCopy(request);
 const brief=computed(()=>invalid.value?'':turns.value.filter((_,i)=>picked.value.includes(i))
@@ -127,7 +124,6 @@ const {copy,copied,manual,selectText}=useBriefCopy(brief);
 .rehearsal { padding:.8em; background:linear-gradient(135deg,var(--spark-revision-wash),transparent); line-height:1.7; overflow-wrap:anywhere; }
 .rewrite { margin:.7em 0; padding-inline-start:.6em; border-inline-start:1px dashed var(--spark-revision-rule); }
 summary { cursor:pointer; }
-blockquote { margin:.6em 0; padding:.65em 1em; color:var(--spark-text); background:var(--action-paper); border-inline-start:2px solid var(--spark-revision-mark); }
 .draft { display:block; }
 .rewrite textarea { display:block; box-sizing:border-box; margin:.4em 0; resize:vertical; }
 header,button,b { color:var(--spark-revision-mark); }
