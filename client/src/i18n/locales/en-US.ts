@@ -606,6 +606,11 @@ const enUS = {
     review: "{n} skipped passages need review",
   },
   castArt: {
+    independent: 'Use temporary aliases',
+    boundary: 'Copies only alias filenames and new descriptions. Check for names in your text. After leaving this panel, match returns manually.',
+    describe: 'Describe appearance, clothing, expression and style',
+    unfinished: 'Describe or deselect the remaining {count} characters.',
+    studyRules: 'Create standalone sprites from the descriptions below. Do not access, edit or publish the project. Report availability, provider and cost and wait for approval. One character per file, up to {limit} images. Preserve filenames.',
     scope: "Hand off",
     batch: "Batch {index}/{count} · Up to {limit} images",
     whole: "Combine all batches",

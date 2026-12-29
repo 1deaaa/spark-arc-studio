@@ -40,8 +40,8 @@
         </div>
 
         <SpriteBrief v-if="projectStore.currentProject && missingCharacterSprites.length" :key="projectStore.currentProject"
-          :project="projectStore.currentProject" :missing="missingCharacterSprites">
-          <SpriteIntake :project="projectStore.currentProject" :missing="missingCharacterSprites" @accepted="acceptSprite" />
+          :project="projectStore.currentProject" :missing="missingCharacterSprites" v-slot="{ aliases }">
+          <SpriteIntake :aliases="aliases" :project="projectStore.currentProject" :missing="missingCharacterSprites" @accepted="acceptSprite" />
         </SpriteBrief>
 
         <ui-text depth="3" class="project-style-tip">

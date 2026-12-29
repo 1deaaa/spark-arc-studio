@@ -606,6 +606,11 @@ const zhCN = {
     review: "{n} 处原句需要重新确认，本次跳过",
   },
   castArt: {
+    independent: '只用代号试画',
+    boundary: '只复制代号文件名和下面新写的描述。请检查描述中的人名。离开面板后，接收图片需手动选人。',
+    describe: '只写外观、服饰、神态和画风',
+    unfinished: '还有 {count} 人未写外观，可取消勾选。',
+    studyRules: '仅按下方描述独立试画立绘，不访问项目、不修改或发布。先说明能否生图、渠道和费用，等我确认再生成。每个文件名对应一张单人图，最多 {limit} 张，保留文件名。',
     scope: "本次交接",
     batch: "第 {index}/{count} 批 · 最多 {limit} 张",
     whole: "合并全部委托",

@@ -61,7 +61,7 @@ import {Images,Upload} from '@lucide/vue';
 import {useI18n} from 'vue-i18n';
 import {getPresentationErrorStatus,uploadPresentationSprite,type PresentationManifest} from '@/services/presentationService';
 
-const props=defineProps<{project:string; missing:{id:string;name:string}[]}>();
+const props=defineProps<{aliases?:ReadonlyMap<string,string>;project:string; missing:{id:string;name:string}[]}>();
 const emit=defineEmits<{accepted:[project:string,id:string,manifest:PresentationManifest]}>();
 const {t}=useI18n();
 type Candidate={file:File;src:string;id:string;ready:boolean;error:string;size?:string};
@@ -111,8 +111,9 @@ function choose(){
   }
   clear();
   items.value=files.map(file=>{
-    const match=/^sprite-([0-9]{1,20})-[0-9]+\.png$/i.exec(file.name);
-    const id=props.missing.find(r=>r.id===match?.[1])?.id ?? '';
+    const key=/^sprite-([0-9]{1,20}|s[a-f0-9]{12})-[0-9]+\.png$/i.exec(file.name)?.[1].toLowerCase();
+    const suggested=key?.startsWith('s') ? props.aliases?.get(key) : key;
+    const id=props.missing.find(r=>r.id===suggested)?.id ?? '';
     return {file,src:URL.createObjectURL(file),id,ready:false,error:''};
   });
 }

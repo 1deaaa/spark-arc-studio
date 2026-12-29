@@ -64,3 +64,38 @@ it('按候选数拆批，交回前一批后不把后面的角色挪到前面',as
   expect(ids()).toEqual(['2','3','4','5','6','7']);
   view.unmount();
 });
+
+it('独立立绘用代号交接，只复制新描述，切换项目清除对应表',async()=>{
+  const missing=[{id:'739',name:'旧名'},{id:'811',name:'另一人'}];
+  const view=mount(SpriteBrief,{
+    props:{project:'夜渡',missing},
+    global:{plugins:[createI18n({legacy:false,locale:'zh-CN',messages:{'zh-CN':zhCN}})]},
+  });
+  await view.get('button').trigger('click');
+  await view.get('select').setValue('2');
+  await view.get('textarea').setValue('私密要求');
+  await view.get('[aria-expanded]').trigger('click');
+  const preview=()=>view.get<HTMLTextAreaElement>('textarea[readonly]').element.value;
+  const standard=preview();
+  await view.get('.line input[type=checkbox]').setValue(true);
+  const fields=view.findAll('.studies textarea');
+  await fields[0].setValue('黑发');
+  expect(preview()).toBe('');
+  await fields[1].setValue('白发');
+  expect(preview()).not.toMatch(/夜渡|旧名|另一人|私密要求|characterIds/);
+  const entries=JSON.parse(preview().split('\n\n').at(-1)!);
+  expect(entries.map((e:{description:string})=>e.description)).toEqual(['黑发','白发']);
+  expect(entries[0].files[0]).toMatch(/^sprite-s[a-f0-9]{12}-01\.png$/);
+  expect(entries[0].files).toHaveLength(2);
+  expect(entries[0].files[0]).not.toBe(entries[1].files[0]);
+  await view.get('.line input[type=checkbox]').setValue(false);
+  expect(preview()).toBe(standard);
+  await view.get('.line input[type=checkbox]').setValue(true);
+  await view.setProps({missing:missing.slice(1)});
+  expect(preview()).toContain(entries[1].files[0]);
+  expect(preview()).not.toContain('黑发');
+  await view.setProps({project:'新作'});
+  await view.get('button').trigger('click');
+  expect(preview()).toBe('');
+  view.unmount();
+});

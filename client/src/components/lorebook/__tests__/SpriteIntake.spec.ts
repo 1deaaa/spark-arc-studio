@@ -37,3 +37,21 @@ it('只并排显示同一人物的候选，换选后仍需确认，上传的是�
   view.unmount();
   expect(release).toHaveBeenCalledTimes(3);
 });
+
+it('仅用本面板的代号建议角色，未知代号留空，不自动上传',async()=>{
+  vi.stubGlobal('URL',class extends URL {
+    static createObjectURL(file:File) {return 'blob:'+file.name;}
+    static revokeObjectURL=vi.fn();
+  });
+  const view=mount(SpriteIntake,{props:{project:'渡口',missing:[{id:'7',name:'灯'}],
+    aliases:new Map([['s123456789abc','7']])}});
+  const files=['s123456789abc','s000000000007'].map(n=>new File(['image'],'sprite-'+n+'-01.png',{type:'image/png'}));
+  const input=view.get('input');
+  Object.defineProperty(input.element,'files',{value:files});
+  await input.trigger('change');
+  expect(view.get<HTMLSelectElement>('select').element.value).toBe('7');
+  await view.findAll('.strip button')[1].trigger('click');
+  expect(view.get<HTMLSelectElement>('select').element.value).toBe('');
+  expect(view.emitted('accepted')).toBeUndefined();
+  view.unmount();
+});

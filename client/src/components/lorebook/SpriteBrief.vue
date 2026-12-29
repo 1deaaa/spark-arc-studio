@@ -3,7 +3,7 @@
     <summary>{{ t('castArt.title', {count:missing.length}) }}</summary>
     <p>{{ t('castArt.help') }}</p>
     <div class="line">
-      <input v-if="missing.length>6" v-model="search" type="search" :placeholder="t('views.characters.searchPlaceholder')"
+      <input v-if="missing.length>6 || search" v-model="search" type="search" :placeholder="t('views.characters.searchPlaceholder')"
         :aria-label="t('views.characters.searchPlaceholder')" />
       <button type="button" :disabled="!shown.length" @click="toggleAll">
         {{ t(allShown ? 'castArt.none' : 'castArt.all') }}
@@ -30,15 +30,30 @@
       </select>
     </label>
     <p v-if="(search || batches.length>1) && active.length">{{ active.map(row=>row.name).join(' · ') }}</p>
-    <textarea v-model="note" :placeholder="t('castArt.note')" :aria-label="t('castArt.note')" maxlength="1200" rows="2" />
+    <label class="line" v-if="chosen.length || independent">
+      <input type="checkbox" v-model="independent" />
+      {{ t('castArt.independent') }}
+    </label>
+    <template v-if="independent">
+      <p>{{ t('castArt.boundary') }}</p>
+      <div class="studies">
+        <label class="personal" v-for="person in studyRows" :key="person.id">
+          <span>{{ person.name }} · {{ person.study.code }}</span>
+          <textarea v-model="person.study.text"
+            :placeholder="t('castArt.describe')" maxlength="1200" rows="2" />
+        </label>
+      </div>
+      <small v-if="unfinished" role="status">{{ t('castArt.unfinished',{count:unfinished}) }}</small>
+    </template>
+    <textarea v-else v-model="note" :placeholder="t('castArt.note')" :aria-label="t('castArt.note')" maxlength="1200" rows="2" />
     <div class="line">
-      <button type="button" :disabled="!active.length" @click="copy">
+      <button type="button" :disabled="!brief" @click="copy">
         <Copy :size="15"/> {{ t(copied ? 'components.mcpConnectCard.copied' : 'handoffDesk.copy') }}
       </button>
       <button type="button" :aria-expanded="expanded" @click="expanded=!expanded">{{ t('handoffDesk.preview') }}</button>
     </div>
     <textarea v-if="expanded" readonly rows="7" :value="brief" @focus="selectText" :aria-label="t('handoffDesk.preview')" />
-    <ArtProof v-if="jobs.length" v-model:text-only="textOnly" :project="project" :jobs="jobs" :roles="active"
+    <ArtProof v-if="!independent && jobs.length" v-model:text-only="textOnly" :project="project" :jobs="jobs" :roles="active"
       v-slot="{ person }">
       <label class="personal" :key="person.id">
         {{ t('artProof.personal', { name:person.name, id:person.id }) }}
@@ -46,7 +61,7 @@
       </label>
     </ArtProof>
     <small v-if="manual" role="alert">{{ t('handoffDesk.manual') }}</small>
-    <slot />
+    <slot :aliases="aliases" />
   </details>
 </template>
 <script setup lang="ts">
@@ -99,6 +114,24 @@ function toggleAll(){
 const limit=computed(()=>chosen.value.length*copies.value);
 const textOnly = ref(false);
 const notes = ref<Record<string, string>>({});
+const independent = ref(false);
+// 代号只在本面板有效。切批时保留，角色更名、补入或切换项目时失效。
+const studies = ref(new Map<string, {code:string;text:string}>());
+const aliases = computed(() => new Map(Array.from(studies.value, ([id, study]) => [study.code,id])));
+watch([independent,active], ([enabled, people]) => {
+  if (!enabled) return;
+  for (const {id} of people) {
+    if (studies.value.has(id)) continue;
+    const bytes = crypto.getRandomValues(new Uint8Array(6));
+    const code = 's'+Array.from(bytes, n=>n.toString(16).padStart(2,'0')).join('');
+    studies.value.set(id, {code,text:''});
+  }
+});
+const studyRows = computed(()=>active.value.flatMap(({id,name})=>{
+  const study=studies.value.get(id);
+  return study ? [{id,name,study}] : [];
+}));
+const unfinished = computed(()=>active.value.filter(({id})=>!studies.value.get(id)?.text.trim()).length);
 watch(() => props.missing, (current, previous) => {
   const prior = new Map(previous.map(row=>[row.id,row.name]));
   selection.value = chosen.value.filter(row=>prior.get(row.id)===row.name).map(row => row.id);
@@ -108,10 +141,14 @@ watch(() => props.missing, (current, previous) => {
   if (!chosen.value.length) regroup();
   const names = new Map(current.map(row => [row.id, row.name]));
   for (const row of previous) {
-    if (names.get(row.id) !== row.name) delete notes.value[row.id];
+    if (names.get(row.id) !== row.name) {
+      delete notes.value[row.id];
+      studies.value.delete(row.id);
+    }
   }
 });
 watch(() => props.project, () => {
+  studies.value.clear();
   notes.value = {};
   selection.value = [];
   regroup();
@@ -124,6 +161,15 @@ const jobs = computed(() => active.value.map(({id,name}) => artRequest('characte
 const brief=computed(()=>{
   if(!active.value.length) return '';
   const limit=active.value.length*copies.value;
+  if (independent.value) {
+    if (unfinished.value) return '';
+    const entries = studyRows.value.map(({study}) => {
+      return { files: Array.from({length:copies.value}, (_,n)=>`sprite-${study.code}-0${n+1}.png`),
+        description: study.text.trim() };
+    });
+    const prompt = t('castArt.studyRules',{limit})+'\n\n'+JSON.stringify(entries,null,2);
+    return [t('handoffDesk.spriteFile'),prompt].join('\n\n');
+  }
   const header=batch.value>=0 && batches.value.length>1
     ? t('castArt.batch',{index:batch.value+1,count:batches.value.length,limit})+'\n' : '';
   const requirements=header+t('castArt.rules',{count:copies.value,limit});
@@ -138,6 +184,7 @@ button:disabled {opacity:.5;cursor:default;}
 button svg {display:inline;vertical-align:middle;}
 .line,.cast {display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;margin-block:6px;}
 .cast {max-height:28dvh;overflow:auto;overscroll-behavior:contain;background:linear-gradient(115deg,var(--spark-revision-wash),transparent);padding:6px;}
+.studies { max-height:38dvh; overflow:auto; overscroll-behavior:contain; }
 .personal { display:grid; gap:.3rem; margin-top:.55rem; }
 .cast label {display:flex;align-items:center;gap:6px;cursor:pointer;min-height:34px;min-width:0;}
 input[type=checkbox] {accent-color:var(--spark-revision-mark);}
