@@ -2200,6 +2200,12 @@ const enUS = {
     settle: 'Show item changes',
   },
   proposalTrial: {
+    before: 'Check dialogue before the gate',
+    timingHint: 'Players can get stuck at the first passage. Keep handovers, rewards and completion in the second. Edits affect only this preview and adoption.',
+    move: 'Move passage after the gate',
+    reset: 'Restore proposed text',
+    fill: 'Fill in both passages before trying or adopting.',
+    timingRequest: 'Players see outcome even when blocked or awaiting an event. Describe handovers, deductions, rewards and task completion only in an existing consequence.text.',
     letter: "Ask for one branch rewrite",
     scope: "Copies the goal above, selected branch text and rules. Excludes the main story, other branches, novel and project files.",
     pick: "Choose a branch",

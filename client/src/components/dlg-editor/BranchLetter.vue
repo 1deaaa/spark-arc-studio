@@ -39,7 +39,7 @@ const raw=ref('');
 const baseline=ref('');
 const failed=ref(false);
 const brief=computed(()=>baseline.value && props.branches[index.value]
-  ? branchLetter(props.branches[index.value],baseline.value,props.intent,t('proposalTrial.request')):'');
+  ? branchLetter(props.branches[index.value],baseline.value,props.intent,[t('proposalTrial.request'),t('proposalTrial.timingRequest')].join('\n')):'');
 const {copy,copied,manual,selectText,expanded}=useBriefCopy(brief);
 function toggle(event:Event){
   open.value=(event.target as HTMLDetailsElement).open;

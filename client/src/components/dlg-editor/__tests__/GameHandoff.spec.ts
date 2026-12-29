@@ -398,3 +398,34 @@ it('单分支委托不带主线和另一结局，粘贴只允许本次文字，�
   expect(panel.find('textarea').exists()).toBe(false);
   view.unmount();
 });
+
+it('放行前移动交票台词，填好新的即时回应才能试走，不覆写原分支',async()=>{
+  const branches=[{label:'上船',outcome:'她递出票。',consequence:{event:'靠岸',cost:'船票',owned:true,reward:'回信',text:'信到了。'}},
+    {label:'留下',outcome:'月亮升起来。'}];
+  const compileCandidate=(next:StageBranch[])=>compileExcerpt('岸','青','汽笛响了。',next);
+  const {arc,handoffRoutes:routes}=compileCandidate(branches)!;
+  const data={format:'sparkarc.proposal.v1',baseline:await gameBaseline(arc,routes,''),
+    changes:[{choice:'上船',label:'上船',outcome:'她交出船票。',reason:'交付'}]};
+  const view=mount(GameHandoff,{props:{arc,routes,branches,compileCandidate},
+    slots:{trial:'<template #trial="{draft}"><pre>{{draft.arc}}</pre></template>'}});
+  const picker=view.get('input[type=file]');
+  Object.defineProperty(picker.element,'files',{value:[{size:500,text:async()=>JSON.stringify(data)}]});
+  await picker.trigger('change');
+  await vi.waitFor(()=>expect(view.text()).toContain('交付'));
+  await view.get('.review input').setValue(true);
+  const panel=view.get('.timing');
+  expect(panel.text()).toContain('inventoryTrial.before');
+  expect(panel.text()).toContain('quest.waiting');
+  const adopt=view.findAll('button').find(b=>b.text()==='gameExport.adopt')!;
+  await panel.get('button').trigger('click');
+  expect(adopt.attributes('disabled')).toBeDefined();
+  expect(view.find('pre').exists()).toBe(false);
+  await panel.get('textarea').setValue('她往口袋里摸去。');
+  const expected={...branches[0],outcome:'她往口袋里摸去。',consequence:{...branches[0].consequence!,text:'她交出船票。\n信到了。'}};
+  expect(view.get('pre').text()).toBe(compileCandidate([expected,branches[1]])!.arc.trim());
+  expect(view.emitted('update:branches')).toBeUndefined();
+  await adopt.trigger('click');
+  expect(view.emitted('update:branches')).toEqual([[[expected,branches[1]]]]);
+  expect(branches[0].consequence?.text).toBe('信到了。');
+  view.unmount();
+});

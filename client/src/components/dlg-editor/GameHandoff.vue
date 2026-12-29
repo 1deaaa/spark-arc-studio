@@ -74,6 +74,8 @@
           <del>{{ row.before || '—' }}</del>
           <ins>{{ row.after || '—' }}</ins>
         </div>
+        <ProposalTiming v-if="selected.includes(item.index)" :branch="effective(item)"
+          v-model="timings[timingKey(item.index)]" />
       </article>
       <small v-if="selected.length && !candidate" role="alert">{{ t(noChange?'proposalTrial.noChange':'gameExport.invalidSelection') }}</small>
       <template v-if="candidate && playable">
@@ -175,6 +177,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {useBriefCopy} from '@/composables/useBriefCopy';
+import ProposalTiming, {type TimingEdit} from './ProposalTiming.vue';
 import BranchLetter from './BranchLetter.vue';
 import ReportLine from './ReportLine.vue';
 import HostRoutes from './HostRoutes.vue';
@@ -292,9 +295,21 @@ const proposals = ref<BranchProposal[]>([]);
 const selected = ref<number[]>([]);
 const rules=ref<number[]>([]);
 watch(selected, ids=>{rules.value=rules.value.filter(i=>ids.includes(i));},{flush:'sync'});
+const timings=ref<Record<string,TimingEdit|undefined>>({});
+watch(proposals,()=>{timings.value={};},{flush:'sync'});
+// 两种试走可能有不同的后续结构，各自保留作者手调的文案。
+function timingKey(index:number) {
+  return index + (rules.value.includes(index)?'-rules':'-text');
+}
+function effective(item:BranchProposal) {
+  return rules.value.includes(item.index) ? item.next : dialogueOnly(props.branches![item.index],item.next);
+}
 const edits=computed(()=>proposals.value.filter(item=>selected.value.includes(item.index)).map(item=>{
-  const old=props.branches![item.index];
-  return rules.value.includes(item.index) ? item : {...item,next:dialogueOnly(old,item.next)};
+  const base=effective(item);
+  const timing=timings.value[timingKey(item.index)];
+  if (!timing || !base.consequence) return {...item,next:base};
+  const next={...base,outcome:timing.outcome,consequence:{...base.consequence,text:timing.text}};
+  return {...item,next};
 }));
 const noChange=computed(()=>edits.value.some(item=>!differences(props.branches![item.index],item.next).length));
 const trialBranches=computed(()=>props.branches && edits.value.length && !noChange.value
