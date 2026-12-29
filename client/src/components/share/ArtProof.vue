@@ -33,7 +33,16 @@
           <span>{{ i + 1 }} · {{ t('artProof.' + ref.role) }}</span> <small>{{ ref.assetId }}</small>
         </li>
       </ol>
-      <p v-if="result.omittedReferences.length">{{ t('artProof.omitted') }} · {{ result.omittedReferences.join(' · ') }}</p>
+      <aside v-if="result.roleChanges?.length || result.omittedReferences.length" role="status">
+        <p v-for="change in result.roleChanges" :key="change.assetId">
+          {{ t('artProof.changedRole', { id:change.assetId, requested:t('artProof.' + change.requested), actual:t('artProof.' + change.actual) }) }}
+          <slot name="revise" :id="change.assetId" />
+        </p>
+        <p v-for="id in result.omittedReferences" :key="id">
+          {{ t('artProof.omitted') }} · {{ id }}
+          <slot name="revise" :id="id" />
+        </p>
+      </aside>
       <details>
         <summary>{{ t('artProof.full') }}</summary>
         <div class="prompt">{{ result.prompt }}</div>
@@ -130,6 +139,8 @@ async function check() {
 </script>
 
 <style scoped>
+aside { border-inline-start:2px solid var(--spark-revision-mark); padding:.4em .7em;
+  background:linear-gradient(100deg,var(--spark-revision-wash),transparent); overflow-wrap:anywhere; }
 .proof { min-width:0; margin:.5rem 0; overflow-wrap:anywhere; line-height:1.65; }
 summary, button { cursor:pointer; color:var(--spark-revision-mark); padding:.4rem 0; font:inherit; }
 summary svg { display:inline; vertical-align:middle; margin-inline-end:.35rem; }

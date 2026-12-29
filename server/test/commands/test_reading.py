@@ -108,6 +108,13 @@ def test_art_brief_uses_native_project_style_without_images_or_writes(api, tmp_p
     assert proof == contextvars.Context().run(mcp, "7", scene)
     assert all(word in proof["prompt"] for word in ("旧码头", "船已离岸", "只留一盏灯", "别回头", "我会回来"))
     assert "未授权的另一人" not in proof["prompt"]
+    assert "roleChanges" not in proof
+    collision = {**scene, "referenceAssets": [{"assetId": "ink", "role": "scene"}]}
+    changed = contextvars.Context().run(director_art, collision)
+    assert changed == contextvars.Context().run(mcp, "7", collision)
+    assert changed["references"] == [{"assetId": "ink", "role": "style"}]
+    assert changed["roleChanges"] == [{"assetId": "ink", "requested": "scene", "actual": "style"}]
+    assert not changed["omittedReferences"]
 
     def director_preview():
         set_agent_context("7", "demo")

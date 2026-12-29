@@ -22,12 +22,12 @@
         </template>
       </div>
     </details>
-    <details v-if="!textOnly && (choices.length || branchUncertain)" class="excerpts">
+    <details ref="picker" v-if="!textOnly && (choices.length || branchUncertain)" class="excerpts">
       <summary>{{ t('handoffDesk.scene.pictures') }} · {{ orderedPictures.length }}</summary>
       <small v-if="branchUncertain">{{ t('handoffDesk.scene.fork') }}</small>
       <small v-if="choices.length">{{ t('handoffDesk.scene.order') }}</small>
       <div class="pictures">
-        <button v-for="picture in choices" :key="picture.assetId" type="button"
+        <button v-for="picture in choices" :key="picture.assetId" :data-picture="picture.assetId" type="button"
           :aria-pressed="picked.includes(picture.assetId)"
           :disabled="!picked.includes(picture.assetId) && orderedPictures.length + (references?.length ?? 0) >= 10"
           @click="togglePicture(picture.assetId)">
@@ -44,7 +44,11 @@
       <button type="button" :aria-expanded="expanded" @click="expanded = !expanded">{{ t('handoffDesk.preview') }}</button>
     </div>
     <textarea v-if="expanded" rows="7" readonly :value="brief" @focus="selectText" :aria-label="t('handoffDesk.preview')" />
-    <ArtProof v-if="description" v-model:text-only="textOnly" :project="project" :jobs="[job]" />
+    <ArtProof v-if="description" v-model:text-only="textOnly" :project="project" :jobs="[job]">
+      <template #revise="{ id }">
+        <button v-if="picked.includes(id)" type="button" @click="revisit(id)">{{ t('artProof.revisit') }}</button>
+      </template>
+    </ArtProof>
     <small v-if="manual" role="alert">{{ t('handoffDesk.manual') }}</small>
   </details>
 </template>
@@ -83,6 +87,15 @@ const choices = computed(() => (props.pictures ?? []).filter(picture =>
   (picture.role !== 'character' || kind.value === 'scene_illustration') &&
   !props.references?.some(ref => ref.assetId === picture.assetId)));
 const picked = ref<string[]>([]);
+const picker = ref<HTMLDetailsElement>();
+function revisit(id:string) {
+  const panel = picker.value;
+  if (!panel) return;
+  panel.open = true;
+  const button = Array.from(panel.querySelectorAll<HTMLButtonElement>('button[data-picture]'))
+    .find(item => item.dataset.picture === id);
+  button?.focus();
+}
 const orderedPictures = computed(() => picked.value.flatMap(id => {
   const match = choices.value.find(item => item.assetId === id);
   return match ? [{ assetId:id, role:match.role }] : [];
@@ -126,6 +139,7 @@ watch(() => props.project, () => {
 .pictures button { display:grid; grid-template-rows:5.5em 1fr; gap:.25em; position:relative; padding:.35em;
   border:1px solid transparent; border-radius:.5em; text-align:start; min-width:0; overflow-wrap:anywhere; }
 .pictures img { width:100%; height:100%; object-fit:contain; }
+.pictures button:focus-visible { outline:2px solid var(--spark-revision-mark); outline-offset:2px; }
 .pictures button:hover,.pictures button[aria-pressed=true] { background:var(--spark-revision-wash); }
 .pictures button[aria-pressed=true] { border-color:var(--spark-revision-mark); }
 .pictures b { position:absolute; top:.25em; right:.25em; background:var(--spark-revision-paper);

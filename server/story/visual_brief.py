@@ -52,6 +52,12 @@ class BriefCharacter(BaseModel):
     hasProfile: bool
 
 
+class ReferenceRoleChange(BaseModel):
+    assetId: str
+    requested: ReferenceRole
+    actual: ReferenceRole
+
+
 class ArtBrief(BaseModel):
     characters: list[BriefCharacter]
     styleText: str
@@ -62,6 +68,7 @@ class ArtBrief(BaseModel):
     prompt: str
     references: list[ArtReference]
     omittedReferences: list[str]
+    roleChanges: list[ReferenceRoleChange] = Field(default_factory=list, exclude_if=lambda rows: not rows)
     imagesAttached: Literal[False] = False
     status: Literal["brief_only"] = "brief_only"
 
@@ -96,12 +103,16 @@ def prepare_art_brief(user_id: str, project_name: str, input: dict) -> ArtBrief:
         creative_prompt=request.prompt, context=request.model_dump(), references=references,
     )
     used = [ArtReference(assetId=row["assetId"], role=row["role"]) for row in references]
-    used_ids = {ref.assetId for ref in used}
+    used_roles = {ref.assetId: ref.role for ref in used}
     return ArtBrief(
         characters=[BriefCharacter(id=row["id"], name=row["name"], hasProfile=bool(row["profile"]))
                     for row in snapshot["characters"]],
         styleText=visual_style_text(snapshot["styleSeedPrompt"]),
         assetType=request.assetType, size=SPRITE_SIZE if request.assetType == "character_sprite" else LANDSCAPE_SIZE,
         formats=list(SUPPORTED_IMAGE_TYPES), maxBytes=MAX_IMAGE_BYTES, prompt=prompt, references=used,
-        omittedReferences=[key for key in requested if key not in used_ids],
+        omittedReferences=[key for key in requested if key not in used_roles],
+        roleChanges=[
+            ReferenceRoleChange(assetId=ref.assetId, requested=ref.role, actual=used_roles[ref.assetId])
+            for ref in request.referenceAssets if ref.assetId in used_roles and ref.role != used_roles[ref.assetId]
+        ],
     )

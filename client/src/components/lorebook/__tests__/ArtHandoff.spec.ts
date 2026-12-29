@@ -151,6 +151,24 @@ describe('人物立绘与外部绘图', () => {
     view.unmount();
   });
 
+  it('用途冲突可以回到对应参考图，取消勾选后旧核对失效', async () => {
+    const view = mount(ArtHandoff,{attachTo:document.body,props:{project:'夜渡',kinds:['background'] as const,
+      prompt:'河流', pictures:[{assetId:'ink',title:'墨',role:'scene',thumbnail:'/ink.png'}]}});
+    vi.mocked(previewArt).mockResolvedValueOnce({prompt:'河流',characters:[],styleText:'纸本',size:'1536x1024',
+      references:[{assetId:'ink',role:'style'}],omittedReferences:[],imagesAttached:false,status:'brief_only',
+      roleChanges:[{assetId:'ink',requested:'scene',actual:'style'}]});
+    const pick = view.get('.pictures button');
+    await pick.trigger('click');
+    await view.findAll('button').find(button=>button.text()==='artProof.check')!.trigger('click');
+    await flushPromises();
+    expect(view.text()).toContain('artProof.changedRole');
+    await view.get('aside button').trigger('click');
+    expect(document.activeElement).toBe(pick.element);
+    await pick.trigger('click');
+    expect(view.text()).not.toContain('artProof.changedRole');
+    view.unmount();
+  });
+
   it('场景委托只给整镜带入角色，不向空背景附带人物', async () => {
     const view = mount(ArtHandoff, { props: {project:'夜渡', kinds:['background','scene_illustration'] as const,
       prompt:' 雨夜 ', characterIds:['7','7']} });

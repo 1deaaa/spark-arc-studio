@@ -110,6 +110,7 @@ export interface ArtProof {
   characters: { id: string; name: string; hasProfile: boolean }[];
   references: PresentationReferenceDescriptor[];
   omittedReferences: string[];
+  roleChanges?: {assetId:string; requested:PresentationReferenceRole; actual:PresentationReferenceRole}[];
   imagesAttached: false;
   status: 'brief_only';
 }

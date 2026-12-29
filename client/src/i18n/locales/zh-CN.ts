@@ -637,6 +637,8 @@ const zhCN = {
     rules: "按下方清单逐人核对编号与姓名，每项单独准备。每人最多 {count} 张，共不超过 {limit} 张。先说明渠道和预计费用，无法估价请注明。等我确认后再生图。只补未完成项，按角色编号和候选号分文件交付。",
   },
   artProof: {
+    changedRole: '{id} 原选为「{requested}」，项目画风优先，实际按「{actual}」使用。',
+    revisit: '回到选图',
     package: "下载这张的绘图包",
     privateImages: "含完整提示词和 {count} 张原图，可能带有图片元数据。仅分享给可信的绘图助手。",
     privateText: "包含完整提示词，未附图片。请先核对其中的剧情和人物资料。",
