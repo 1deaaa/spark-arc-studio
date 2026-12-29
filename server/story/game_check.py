@@ -217,11 +217,8 @@ def inspect_package(package: GamePackage, manifest: Manifest, save: Save | None,
                     origins: CutReport | None = None, trace: BindingTrace | None = None) -> CheckReport:
     if origins and source is None:
         raise PackageError("检查重编来源还需提供 --source story.arc")
-    if package.format != ("sparkarc.game.v2" if package.rules else "sparkarc.game.v1") or package.revision != package.content_revision():
-        raise PackageError("剧情包格式或内容版本不符，请重新编译")
+    package.verify_identity()
     size = len(package.lines)
-    if not 0 <= package.entry < size:
-        raise PackageError("入口越界")
     entries = {rule.entry for rule in package.rules or []}
     rules = {rule.scene: rule for rule in package.rules or []}
     if package.rules and (

@@ -9,7 +9,7 @@ from story.route_check import Route, Scenario, check_route
 from .catalog import (
     GAME_BATCH, GAME_PROPOSAL, GAME_ARRIVALS, GAME_BOOKMARK, GAME_REPRODUCE, GAME_BUNDLE, GAME_HANDOFF, GAME_FEEDBACK, GAME_INIT, GAME_REPORT, GAME_SYNC, IDEA_BUILD, YARN_BUILD, INSTALL,
     ADAPTATION, BENCH, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, CHECK_SPRITES, SpriteCheckInput, SpriteCheckReport, SpriteCheckRow, RECEIVE_ART, GUIDE, AGENT_PROBE, AGENT_LINE, AGENT_THREAD, AGENT_LINK, GAME_BUILD, GAME_CHECK,
-    CheckRouteInput, ManuscriptInput, RECORDING_GUIDE, VOICE_BIND, REVIEW_CARD, ReadingCardInput, ReadingQuestions,
+    CheckRouteInput, ManuscriptInput, RECORDING_GUIDE, VOICE_BIND, VOICE_CHECK, REVIEW_CARD, ReadingCardInput, ReadingQuestions,
 )
 from .guides import read_guide
 from .bench import run_bench
@@ -162,6 +162,11 @@ def execute_local(command, args):
 
         result = verify_bookmark(args)
         return result.model_dump(), 0 if result.status == "verified" else 5
+    if command == VOICE_CHECK:
+        from .game_delivery import check_voices
+
+        report = check_voices(args)
+        return report.model_dump(mode="json"), 0 if report.complete else 5
     if command == VOICE_BIND:
         from story.game_voice import bind_voices
 

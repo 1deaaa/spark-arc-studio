@@ -271,3 +271,5 @@ if ($LASTEXITCODE -ne 0 -or $log -notcontains "SPARKARC_PACK_OK $hash" -or ($log
 ## 游戏配音
 
 收到 sparkarc.voice-map.v1 时先核对同版游戏包 revision。仅按 slots.at 定位，不能靠台词文字、显示行号或 step 猜游戏游标。key 是录制编号，需作者另行提供获准使用的音频。candidate 仅是候选，review、missing、unassigned 不自动接入。不要把音频路径或台词写回位置表。若收到作者明确提供的选段脚本与录制请求，使用 recording bind --input route.voice-request.json --json 复核。
+
+对作者明确提供的单语言目录执行 recording check --input route.voice-map.json --package story.json --clips voices --json。只考虑 data.files 中 matched 的候选；不要自行决定冲突文件。缺口保留静默和字幕。确认目标引擎能加载后再向作者报告播放情况，不能把通过文件属性检查当作解码成功。

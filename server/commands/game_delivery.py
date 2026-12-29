@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from story.game_bindings import BindingTrace, EventCoverage
 from story.game_package import PackageError, cursor_change
 from .catalog import (
-    BundleInput, BundleItem, BundleReport, BundleUnit, HandoffSource,
+    VoiceCheckInput, BundleInput, BundleItem, BundleReport, BundleUnit, HandoffSource,
     ArrivalInput, ArrivalReport, ProposalInput, ProposalReport, BookmarkInput, ReproduceInput, GameBatchInput, GameBatchItem, GameBatchRow, GameBatchReport, GameInitInput, GameInitReceipt, GameInput, GameCheckInput,
     HostObservation, GameReport, GameReportInput, ReplayChanges, IdeaBuildInput, YarnBuildInput, YarnReport, HandoffInput, FeedbackInput,
 )
@@ -761,3 +761,41 @@ def check_game(args: GameCheckInput):
         prior = _read_delivery(args.previous_manifest, Manifest) if args.previous_manifest else None
         report.bindings = trace.review(manifest=prior.actions if prior else None)
     return report
+
+
+def check_voices(args: VoiceCheckInput):
+    """只读取目录项与文件属性，不打开音频，不解码，不追踪链接。"""
+    import stat
+    from story.game_package import GamePackage
+    from story.game_voice import VoiceCheck, VoiceFile, check_voice_route
+
+    package = _parse_delivery(_delivery_text(args.package), GamePackage)
+    mapping = args.input
+    check_voice_route(package, mapping)
+    folder = Path(args.clips)
+    if not folder.is_dir() or folder.is_symlink() or folder.is_junction():
+        raise PackageError("请提供实际录音目录")
+    candidates = {str(slot.key): [] for slot in mapping.slots if slot.status == "candidate"}
+    for path in folder.iterdir():
+        key = path.stem.lower()
+        if key in candidates and path.suffix.lower() in {".wav", ".mp3", ".flac", ".m4a", ".ogg"}:
+            candidates[key].append(path)
+
+    files = []
+    for slot in mapping.slots:
+        name = None
+        state = slot.status
+        if state == "candidate":
+            matches = candidates[str(slot.key)]
+            if len(matches) != 1:
+                state = "ambiguous" if matches else "absent"
+            else:
+                path = matches[0]
+                info = path.lstat()
+                if not stat.S_ISREG(info.st_mode) or not info.st_size or info.st_nlink != 1 or path.is_junction():
+                    state = "unusable"
+                else:
+                    state, name = "matched", path.name
+        files.append(VoiceFile(at=slot.at, key=slot.key, state=state, filename=name))
+    return VoiceCheck(revision=package.revision, language=mapping.language,
+                      complete=all(row.state == "matched" for row in files), files=files)

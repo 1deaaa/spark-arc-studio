@@ -128,6 +128,12 @@ class GamePackage(PackageRecord):
     rules: list[SceneRule] | None = Field(default=None, exclude_if=lambda value: value is None)
     source_map: SourceMap | None = Field(default=None, exclude_if=lambda value: value is None)
 
+    def verify_identity(self) -> None:
+        if self.format != ("sparkarc.game.v2" if self.rules else "sparkarc.game.v1") or self.revision != self.content_revision():
+            raise PackageError("剧情包格式或内容版本不符，请重新编译")
+        if not 0 <= self.entry < len(self.lines):
+            raise PackageError("入口越界")
+
     def content_revision(self) -> str:
         # 原稿行号随排版和构思变化，不应让同一套游戏游标的存档失效。
         canonical = json.dumps(self.model_dump(exclude={"revision", "source_map"}), sort_keys=True, ensure_ascii=False)

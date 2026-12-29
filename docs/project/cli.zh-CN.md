@@ -776,3 +776,7 @@ python -m commands work impact --project 示例 --unit-id 稿件标识 --body-di
 作者可直接在选段演出下载位置表。离线开发助手也可在 server 运行 `python -m commands recording bind --input route.voice-request.json --json`。输入对象含 source（选段 ARC）、excerpt（UUID）、version（正整数）、language、path（成功路线的 initial 对象、choices 与 events 数组）和 rows（按游玩顺序，每行含 key、source、speaker、track、review、selected）。key 为录制 UUID 或 null。track 依次使用 main、choice:选项名、after:选项名。说话人留空对应旁白。只支持选段编译器的一次命名选择或线性开场，不支持循环。selected 只表示作者已选本地文件。
 
 输出 data 为 sparkarc.voice-map.v1。revision 对应游戏包内容版本。slots 中 at 是从零开始的游戏游标，step 是本条路线的访问顺序。candidate 仅代表候选，missing 未选择，unassigned 无编号，review 待复核。没有文件或版本证据时不可宣称可播放。
+
+### 检查开发者本地配音目录
+
+`python -m commands recording check --input route.voice-map.json --package story.json --clips voices --json`。每种语言单独使用一个授权目录，录音文件名为录制 UUID，扩展名可用 wav、ogg、mp3、m4a、flac。只核对顶层，不跟随文件链接，不打开音频。matched 仅确认该候选有唯一同名非空普通文件。absent 表示找不到，ambiguous 有多份，unusable 表示文件不可用。missing、review、unassigned 沿用位置表的未选、待复核和无编号状态，不自动配对。存在缺口时退出码 5，读取 data.files 查看结果。版本不符或路线断开时重新交付。静态检查不能证明引擎能解码声音或玩家已满足任务条件。

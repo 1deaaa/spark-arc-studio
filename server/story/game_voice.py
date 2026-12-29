@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, StrictBool
 
 from story.dialogue_cues import Language, Track
-from story.game_package import compile_package
+from story.game_package import GamePackage, PackageError, compile_package
 from story.game_runtime import TrialPath, replay_path
 
 
@@ -27,21 +27,27 @@ class VoiceRequest(BaseModel, extra="forbid"):
     rows: list[VoiceLine] = Field(min_length=1, max_length=768)
 
 
-class VoiceSlot(BaseModel):
-    at: int
-    step: int
+class VoiceSlot(BaseModel, extra="forbid"):
+    at: int = Field(ge=0, strict=True)
+    step: int = Field(ge=0, strict=True)
     phase: Literal["main", "choice", "after"]
     key: UUID | None
     status: Literal["candidate", "missing", "review", "unassigned"]
 
 
-class VoiceMap(BaseModel):
-    format: Literal["sparkarc.voice-map.v1"] = "sparkarc.voice-map.v1"
-    revision: str
+class VoiceMap(BaseModel, extra="forbid"):
+    format: Literal["sparkarc.voice-map.v1"]
+    revision: str = Field(pattern="^[0-9a-f]{64}$")
     excerpt: UUID
-    version: int
-    language: str
-    slots: list[VoiceSlot]
+    version: int = Field(ge=1, strict=True)
+    language: Language
+    slots: list[VoiceSlot] = Field(min_length=1, max_length=768)
+
+
+def _phase(package: GamePackage, at: int, branched: bool) -> Literal["main", "choice", "after"]:
+    if not branched:
+        return "main"
+    return "choice" if package.lines[at].scene == package.lines[package.entry].scene else "after"
 
 
 def bind_voices(request: VoiceRequest) -> VoiceMap:
@@ -62,11 +68,8 @@ def bind_voices(request: VoiceRequest) -> VoiceMap:
             raise ValueError("游标或录制编号重复")
         visited.add(visit.at)
         keys.add(row.key)
-        phase = "main"
-        track = "main"
-        if visit.choices:
-            phase = "choice" if line.scene == package.lines[package.entry].scene else "after"
-            track = phase + ":" + choices[0]
+        phase = _phase(package, visit.at, bool(visit.choices))
+        track = phase + ":" + choices[0] if visit.choices else "main"
         if track != row.track or line.text != row.source or line.speaker != (row.speaker or "旁白"):
             raise ValueError("选项、台词或说话人与录制版本不符")
         if row.key is None:
@@ -76,5 +79,48 @@ def bind_voices(request: VoiceRequest) -> VoiceMap:
         else:
             status = "candidate" if row.selected else "missing"
         slots.append(VoiceSlot(at=visit.at, step=step, phase=phase, key=row.key, status=status))
-    return VoiceMap(revision=receipt.revision, excerpt=request.excerpt, version=request.version,
+    return VoiceMap(format="sparkarc.voice-map.v1", revision=receipt.revision, excerpt=request.excerpt, version=request.version,
                     language=request.language, slots=slots)
+
+
+class VoiceFile(BaseModel):
+    at: int
+    key: UUID | None
+    state: Literal["matched", "absent", "ambiguous", "unusable", "missing", "review", "unassigned"]
+    filename: str | None = None
+
+
+class VoiceCheck(BaseModel):
+    revision: str
+    language: str
+    complete: bool
+    files: list[VoiceFile]
+
+
+def check_voice_route(package: GamePackage, mapping: VoiceMap) -> None:
+    """位置表只证明静态连线，不代替游戏逻辑对事件、任务和存档的验证。"""
+    package.verify_identity()
+    if mapping.revision != package.revision:
+        raise PackageError("配音位置表与游戏版本不同")
+    visited = set()
+    keys = set()
+    branched = False
+    if mapping.slots[0].at != package.entry:
+        raise PackageError("配音路线没有从开场开始")
+    for i, slot in enumerate(mapping.slots):
+        if slot.step != i or slot.at >= len(package.lines) or slot.at in visited:
+            raise PackageError("配音位置越界、重复或顺序错误")
+        if slot.phase != _phase(package, slot.at, branched):
+            raise PackageError("配音轨道与游戏位置不符")
+        if (slot.key is None) != (slot.status == "unassigned") or (slot.key is not None and slot.key in keys):
+            raise PackageError("录制编号缺失或重复")
+        visited.add(slot.at)
+        keys.add(slot.key)
+        line = package.lines[slot.at]
+        next_at = mapping.slots[i + 1].at if i + 1 < len(mapping.slots) else -1
+        if line.choices:
+            if branched or line.advance or next_at < 0 or sum(e.to == next_at for e in line.choices) != 1:
+                raise PackageError("配音路线的选项无法唯一确定")
+            branched = True
+        elif not line.advance or line.advance.to != next_at:
+            raise PackageError("配音路线断开或缺少结尾")

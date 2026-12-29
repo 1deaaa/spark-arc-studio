@@ -533,6 +533,40 @@ def test_voice_map_distinguishes_same_dialogue_on_two_routes(tmp_path, capsys):
     assert result["slots"][1]["at"] == pack.lines[pack.entry].choices[1].to
     assert result["slots"][1]["key"] == stay["key"]
     assert result["slots"][2]["status"] == "review"
+
+    from story.game_voice import VoiceMap, check_voice_route
+    package = tmp_path / "story.json"
+    package.write_text(pack.model_dump_json(), encoding="utf-8")
+    clips = tmp_path / "voices"
+    clips.mkdir()
+    (clips / "unrelated-private.mp3").write_bytes(b"ignored")
+    selected = clips / (stay["key"] + ".wav")
+    selected.write_bytes(b"file-presence-only")
+    (clips / (after["key"] + ".ogg")).write_bytes(b"pending")
+    opening = clips / (data["rows"][0]["key"] + ".mp3")
+    opening.touch()
+
+    def verify(mapping, code):
+        target.write_text(json.dumps(mapping), encoding="utf-8")
+        assert main(["recording", "check", "--input", str(target), "--package", str(package),
+                     "--clips", str(clips), "--json"]) == code
+        report = json.loads(capsys.readouterr().out)["data"]
+        assert "unrelated-private" not in str(report) and str(clips) not in str(report)
+        assert report["complete"] == (code == 0)
+        return [row["state"] for row in report["files"]]
+
+    assert verify(result, 5) == ["unusable", "matched", "review"]
+    selected.with_suffix(".ogg").write_bytes(b"second")
+    opening.unlink()
+    assert verify(result, 5) == ["absent", "ambiguous", "review"]
+    selected.with_suffix(".ogg").unlink()
+    opening.write_bytes(b"first")
+    approved = bind_voices(VoiceRequest(**{**data, "rows": [data["rows"][0], stay, after]}))
+    assert verify(approved.model_dump(mode="json"), 0) == ["matched"] * 3
+    with pytest.raises(ValueError):
+        check_voice_route(pack, VoiceMap(**{**result, "revision": "0" * 64}))
+    with pytest.raises(ValueError):
+        check_voice_route(pack, VoiceMap(**{**result, "slots": result["slots"][:2]}))
     for wrong in (home, {**stay, "source": "改了"}, {**stay, "key": after["key"]}):
         with pytest.raises(ValueError):
             bind_voices(VoiceRequest(**{**data, "rows": [data["rows"][0], wrong, after]}))
