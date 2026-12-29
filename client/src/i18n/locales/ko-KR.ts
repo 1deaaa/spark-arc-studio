@@ -2052,7 +2052,7 @@ const koKR = {
     read: '원고',
     wide: '가로',
     portrait: '세로',
-    sample: '{ratio} 구도 미리 보기 · 기본 글자 크기',
+    sample: '{ratio} 구도 미리 보기 · {scale}%',
     point: '초점 표시',
     covered: '대화창이 배경 초점을 가립니다. 구도나 대사 길이를 조정하세요.',
     scroll: '전체 대사를 보려면 스크롤해야 합니다.',

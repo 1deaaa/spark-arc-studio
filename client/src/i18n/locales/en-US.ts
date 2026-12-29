@@ -2052,7 +2052,7 @@ const enUS = {
     read: 'Text',
     wide: 'Wide',
     portrait: 'Portrait',
-    sample: '{ratio} preview · default text size',
+    sample: '{ratio} preview · {scale}%',
     point: 'Show focal point',
     covered: 'The dialogue covers the background focal point. Reframe the image or shorten the line.',
     scroll: 'Scroll to read the entire line.',

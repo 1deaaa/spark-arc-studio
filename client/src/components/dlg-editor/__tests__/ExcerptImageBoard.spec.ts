@@ -13,7 +13,8 @@ it('本机候选沿用同一条路线和台词，切换图片不改已有清单'
   const assets={day:{id:'day',type:'background',url:'/day.png'}};
   const preview=vi.fn((track:ExcerptShot[])=>compileExcerpt('夜','青','来信',
     [{label:'读信',outcome:'信里有雪。'}],undefined,track)?.scenes);
-  const rehearsal={current:preview(shots),preview,payload:{manifest:{assets}}};
+  const rehearsal={current:preview(shots),preview,payload:{manifest:{assets}},
+    captions:{main:[],branches:[[{translation:'Snow in the letter.',duration_ms:null}]]}};
   const view=mount(ImageTrial,{props:{rows,current:0,rehearsal,locks:[],original:excerptFrames(rows,shots),
     proposed:[{...shots[0],bg:'local'}],track:'bg',local:{id:'local',url:'blob:first'}}});
   expect(preview).toHaveBeenCalledTimes(1);
@@ -23,6 +24,10 @@ it('本机候选沿用同一条路线和台词，切换图片不改已有清单'
   await view.findAll('button').find(b=>b.text()==='读信')!.trigger('click');
   const changeFormat = (mode:string) => view.findAll('button').find(b=>b.text()==='imageTrial.'+mode)!.trigger('click');
   await changeFormat('portrait');
+  expect(view.text()).toContain('Snow in the letter.');
+  await view.get('select').setValue('150');
+  await view.get('input[type=checkbox]').setValue(false);
+  expect(view.text()).not.toContain('Snow in the letter.');
   expect(view.text()).toContain('信里有雪。');
   await view.setProps({local:{id:'local',url:'blob:second',focus:{x:0.2,y:0.6}}});
   expect(view.text()).toContain('信里有雪。');
@@ -30,6 +35,9 @@ it('本机候选沿用同一条路线和台词，切换图片不改已有清单'
   expect(preview).toHaveBeenCalledTimes(2);
   await view.findAll('button').find(b=>b.text()==='frameBoard.before')!.trigger('click');
   await changeFormat('wide');
+  expect((view.get('select').element as HTMLSelectElement).value).toBe('150');
+  await view.get('input[type=checkbox]').setValue(true);
+  expect(view.text()).toContain('Snow in the letter.');
   expect(view.text()).toContain('信里有雪。');
   expect(view.get('img').attributes('src')).toBe('/day.png');
   await changeFormat('read');

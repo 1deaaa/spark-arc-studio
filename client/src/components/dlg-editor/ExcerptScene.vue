@@ -589,6 +589,8 @@ function compileStage(track:ExcerptShot[]) {
 const draft = computed(() => compileStage(shots.value));
 const rehearsal = computed(() => ({
   current:draft.value?.scenes, payload:payload.value,
+  // 译文变化只刷新字幕，避免试演副本重新编译并跳回开场。
+  get captions() { return recording.value?.captions; },
   preview:(track:ExcerptShot[])=>compileStage(track)?.scenes,
 }));
 function download() {

@@ -2052,7 +2052,7 @@ const zhCN = {
     read: '读稿',
     wide: '横屏',
     portrait: '竖屏',
-    sample: '{ratio} 构图预览 · 默认字号',
+    sample: '{ratio} 构图预览 · {scale}%',
     point: '显示焦点',
     covered: '对白框盖住了背景焦点。可以调整构图或精简台词。',
     scroll: '这句需要滚动才能读完。',

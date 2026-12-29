@@ -1,6 +1,6 @@
 <template>
   <TrialViewport v-if="still?.format && still.format !== 'read' && line"
-    :format="still.format" :art="art" :speaker="line.chr === -1 ? t('excerpt.narrator') : line.speaker"
+    :format="still.format" :scale="still.scale ?? 100" :art="art" :speaker="line.chr === -1 ? t('excerpt.narrator') : line.speaker"
     :text="line.txt" :translation="caption?.translation" @broken="broken.add($event)" />
   <section v-else ref="stage" class="stage" :data-route="route" :class="{ split: comparing, illuminated, compact: !still && !expanded && line }">
     <button v-if="line && !still" class="peek" type="button" :aria-expanded="expanded" @click="togglePreview">
@@ -112,7 +112,7 @@ import type { PresentationPayload } from '@/services/presentationService';
 import type { ArcScene } from '@/services/arcParser';
 
 // 仅展开选段编译器生成的一次后续跳转。每次换路线都从同一份开场物品重新预演。
-const props = defineProps<{ scenes?: ArcScene[]; payload?: PresentationPayload; captions?:Captions; still?:{route:number;index:number;format?:'read'|'wide'|'portrait'} }>();
+const props = defineProps<{ scenes?: ArcScene[]; payload?: PresentationPayload; captions?:Captions; still?:{route:number;index:number;format?:'read'|'wide'|'portrait';scale?:number} }>();
 const emit = defineEmits<{ focusLine: [index: number]; focusDialogue:[index:number,branch:number|null] }>();
 const { t } = useI18n();
 const trunk = computed(() => props.scenes?.[0]?.dia ?? []);

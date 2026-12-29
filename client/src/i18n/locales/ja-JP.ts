@@ -2052,7 +2052,7 @@ const jaJP = {
     read: '原稿',
     wide: '横画面',
     portrait: '縦画面',
-    sample: '{ratio} 構図プレビュー · 標準文字サイズ',
+    sample: '{ratio} 構図プレビュー · {scale}%',
     point: '焦点を表示',
     covered: '台詞枠が背景の焦点に重なります。構図か台詞の長さを調整してください。',
     scroll: '全文を読むにはスクロールが必要です。',

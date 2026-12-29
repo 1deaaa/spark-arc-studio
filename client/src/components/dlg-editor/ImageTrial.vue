@@ -18,7 +18,18 @@
             {{ t('imageTrial.'+choice) }}
           </button>
         </div>
-        <ExcerptStage :scenes="after ? candidate : rehearsal.current" :payload="stagePayload" :still="{route,index,format}"/>
+        <div class="options" v-if="format!=='read' || rehearsal.captions">
+          <label v-if="format!=='read'">{{ t('playerReading.size') }}
+            <select v-model.number="scale">
+              <option v-for="size in sizes" :key="size" :value="size">{{ size }}%</option>
+            </select>
+          </label>
+          <label v-if="rehearsal.captions">
+            <input type="checkbox" v-model="subtitles" />{{ t('recording.translation') }}
+          </label>
+        </div>
+        <ExcerptStage :scenes="after ? candidate : rehearsal.current" :payload="stagePayload"
+          :captions="subtitles ? rehearsal.captions : undefined" :still="{route,index,format,scale}"/>
         <nav v-if="forks.length" class="controls" :aria-label="t('excerpt.choice')">
           <button type="button" :aria-pressed="route<0" @click="route=-1">{{ t('excerpt.opening') }}</button>
           <button v-for="(fork,i) in forks" :key="i" type="button" :aria-pressed="route===i"
@@ -48,10 +59,12 @@
 <script lang="ts">
 import type {ArcScene} from '@/services/arcParser';
 import type {FrameFocus,PresentationPayload} from '@/services/presentationService';
+import type {Captions} from '@/services/recordingSheet';
 import type {ExcerptShot} from '@/services/excerptScene';
 
 export interface ImageRehearsal {
   current?:ArcScene[];
+  captions?:Captions;
   preview:(track:ExcerptShot[])=>ArcScene[]|undefined;
   payload?:PresentationPayload;
 }
@@ -62,6 +75,7 @@ import {computed,ref,watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {BookOpen,Monitor,Smartphone,ArrowRight,ChevronLeft,ChevronRight,ScanEye} from '@lucide/vue';
 import {excerptForks,imageTrial,type excerptFrames,type excerptRows,type ShotKey} from '@/services/excerptScene';
+import {sizes} from '@/composables/useReadingOptions';
 import ExcerptStage from './ExcerptStage.vue';
 
 const props=defineProps<{
@@ -71,6 +85,8 @@ const props=defineProps<{
 }>();
 const {t}=useI18n();
 const formats = ['read','wide','portrait'] as const;
+const scale = ref(100);
+const subtitles = ref(true);
 const icons = {read:BookOpen,wide:Monitor,portrait:Smartphone};
 const format = ref<typeof formats[number]>('read');
 const opened=ref(false);
@@ -142,7 +158,12 @@ button:disabled {opacity:.45;cursor:default}
 .marks i {height:5px;background:var(--spark-revision-rule)}
 .marks .changed {background:var(--spark-revision-mark)}
 .marks .locked {background:repeating-linear-gradient(120deg,var(--spark-text-muted) 0 2px,transparent 2px 4px)}
-input {position:relative;width:100%;margin:0;cursor:pointer;accent-color:var(--spark-revision-mark)}
+.options {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.5em 1em;margin-block:.6em;font-size:14px}
+.options label {display:flex;align-items:center;gap:.45em;cursor:pointer}
+.options select {background:var(--spark-revision-paper);color:inherit;border:1px solid var(--spark-revision-rule);
+  font:inherit;border-radius:6px;padding:4px 8px;min-height:32px}
+.options input {accent-color:var(--spark-revision-mark);width:17px;height:17px}
+.strip input {position:relative;width:100%;margin:0;cursor:pointer;accent-color:var(--spark-revision-mark)}
 .marks+input {appearance:none;background:transparent;height:32px}
 .marks+input::-webkit-slider-thumb {appearance:none;height:18px;width:12px;border-radius:4px;background:var(--spark-revision-paper);border:2px solid var(--spark-revision-mark)}
 small {display:block;font-size:14px;color:var(--spark-text-muted);line-height:1.6}

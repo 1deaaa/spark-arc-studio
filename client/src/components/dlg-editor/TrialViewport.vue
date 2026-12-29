@@ -1,6 +1,6 @@
 <template>
   <section :aria-label="t('imageTrial.format')" class="proof">
-    <div class="screen" :class="format" ref="screen">
+    <div class="screen" :class="format" :style="{ '--preview-scale':scale/100 }" ref="screen">
       <img v-if="art.background" class="back" :src="art.background" :style="{objectPosition:art.position}"
         alt="" @error="emit('broken',art.background)" />
       <img v-if="art.sprite" class="actor" :class="art.actorPosition" :src="art.sprite"
@@ -16,7 +16,7 @@
         :style="{left:art.focus.x*100+'%',top:art.focus.y*100+'%'}" />
     </div>
     <div class="notes">
-      <span>{{ t('imageTrial.sample',{ ratio:format==='wide' ? '16∶9' : '9∶16' }) }}</span>
+      <span>{{ t('imageTrial.sample',{ ratio:format==='wide' ? '16∶9' : '9∶16',scale }) }}</span>
       <button v-if="art.focus && art.background" type="button" :aria-pressed="showPoint" @click="showPoint=!showPoint">
         <Crosshair :size="14" />{{ t('imageTrial.point') }}
       </button>
@@ -41,7 +41,7 @@ import { Crosshair } from '@lucide/vue';
 import type { FrameFocus } from '@/services/presentationService';
 
 const props = defineProps<{
-  format:'portrait'|'wide'; speaker?:string; text:string; translation?:string;
+  format:'portrait'|'wide'; scale:number; speaker?:string; text:string; translation?:string;
   art:{background:string; position:string; sprite:string; actorPosition:string; missing:string; focus?:FrameFocus};
 }>();
 const emit = defineEmits<{broken:[url:string]}>();
@@ -76,7 +76,7 @@ onMounted(() => {
 watch([() => props.text,() => props.translation], () => {
   if (copy.value) copy.value.scrollTop = 0;
 }, {flush:'post'});
-watch(() => [props.art,props.format,props.text,props.translation,props.speaker],measure,{flush:'post'});
+watch(() => [props.art,props.format,props.scale,props.text,props.translation,props.speaker],measure,{flush:'post'});
 onBeforeUnmount(() => observer?.disconnect());
 </script>
 
@@ -109,7 +109,7 @@ img { position:absolute; display:block; inset:0; width:100%; height:100%; object
 strong { display:block; font:600 2.22cqh/1.4 var(--spark-font); color:var(--spark-stage-blue);
   white-space:nowrap; text-overflow:ellipsis; overflow:hidden; margin-bottom:.45em; }
 .copy { overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; padding-right:2.78cqh;
-  min-height:3.56em; max-height:54cqh; white-space:pre-wrap; overflow-wrap:anywhere; font:2.667cqh/1.78 var(--spark-font); }
+  min-height:3.56em; max-height:54cqh; white-space:pre-wrap; overflow-wrap:anywhere; font:calc(2.667cqh * var(--preview-scale))/1.78 var(--spark-font); }
 .translation { border-top:1px dashed currentColor; margin-top:.5em; }
 i { position:absolute; width:14px; height:14px; border:2px solid white; border-radius:100%; transform:translate(-50%,-50%);
   box-shadow:0 0 0 2px var(--spark-stage-bg),inset 0 0 0 2px var(--spark-stage-bg); pointer-events:none; }
