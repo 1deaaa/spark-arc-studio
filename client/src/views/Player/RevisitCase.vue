@@ -4,6 +4,10 @@
     <template v-if="raw">
       <p>{{ t('revisit.privacy') }}</p>
       <p v-if="!canDigest">{{ t('revisit.noVisual') }}</p>
+      <label v-if="layout">
+        <input type="checkbox" v-model="includeLayout" :disabled="loading" />
+        {{ t('revisit.keepLayout', { format: t('imageTrial.' + layout.format), scale: layout.scale }) }}
+      </label>
       <button :disabled="loading" @click="save"><Download :size="15" />{{ t('revisit.download') }}</button>
     </template>
     <template v-else>
@@ -30,6 +34,10 @@
         </template>
       </PlaytestTrail>
       <p>{{ t('playtest.resume') }}</p>
+      <button v-if="result.layout" @click="emit('jump', jumpFromHistory(result.history,result.history.length-1), result.layout)">
+        <LocateFixed :size="15" />
+        {{ t('playtest.layoutJump', { format: t('imageTrial.' + result.layout.format), scale: result.layout.scale }) }}
+      </button>
       <button @click="emit('jump', jumpFromHistory(result.history,result.history.length-1))">
         <LocateFixed :size="15" />{{ t('revisit.end') }}
       </button>
@@ -43,23 +51,25 @@ import { Download, FolderOpen, LocateFixed } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import { downloadBlob } from '@/utils/downloadBlob';
 import { caseLimit, checkRevisit, exportRevisit } from '@/services/playtestRevisit';
-import { jumpFromHistory, type PlaytestJump, type PlaytestSnapshot } from '@/services/playtestCard';
+import { jumpFromHistory, type PlaytestLayout, type PlaytestJump, type PlaytestSnapshot } from '@/services/playtestCard';
 import type { StoryScene } from '@/utils/scriptProgress';
 import { encodeLineLocator } from '@/services/playtestLocator';
 import CopyLocator from './CopyLocator.vue';
 import PlaytestTrail from './PlaytestTrail.vue';
 
-const props = defineProps<{ snapshot: PlaytestSnapshot; stories: StoryScene[]; raw?: string }>();
-const emit = defineEmits<{ jump: [point: PlaytestJump] }>();
+const props = defineProps<{ snapshot: PlaytestSnapshot; stories: StoryScene[]; raw?: string; layout?: PlaytestLayout }>();
+const emit = defineEmits<{ jump: [point: PlaytestJump, layout?: PlaytestLayout] }>();
 const { t } = useI18n();
 const error = ref('');
 const result = shallowRef<Awaited<ReturnType<typeof checkRevisit>>>();
 const canDigest = !!globalThis.crypto?.subtle;
 const picker = ref<HTMLInputElement>();
+const includeLayout = ref(false);
 const loading = ref(false);
 let generation = 0;
 function reset() {
   generation++;
+  includeLayout.value = false;
   result.value = undefined;
   error.value = '';
   loading.value = false;
@@ -76,7 +86,7 @@ async function save() {
   loading.value = true;
   error.value = '';
   try {
-    const blob = await exportRevisit(props.snapshot, props.stories, props.raw || '');
+    const blob = await exportRevisit(props.snapshot, props.stories, props.raw || '', includeLayout.value);
     if (id !== generation) return;
     downloadBlob(blob, 'SparkArc.revisit.json');
   } catch {
@@ -112,7 +122,8 @@ async function read() {
 <style scoped>
 .case { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rule); }
 summary, button { cursor: pointer; color: var(--accent-secondary); }
-button, header { display: flex; gap: 8px; align-items: center; padding: 10px 0; }
+label { cursor: pointer; accent-color: var(--accent-secondary); }
+button, header, label { display: flex; gap: 8px; align-items: center; padding: 10px 0; }
 header { justify-content: space-between; }
 code { font-size: 12px; }
 p { color: var(--muted); }

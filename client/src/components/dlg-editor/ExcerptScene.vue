@@ -434,6 +434,7 @@ async function applyReview(request: Review) {
       saved.value = updated;
       text.value = updated.text;
       delete lineEdits.value[request.target];
+      if (!checkedLines.value.includes(request.target)) checkedLines.value.push(request.target);
       baseline.value = JSON.stringify({ ...JSON.parse(snapshot), text:updated.text });
       status.value = 'excerpt.saved';
       return;
@@ -521,6 +522,7 @@ async function save() {
   try {
     saved.value = await putExcerpt(project, previous?.id ?? requestId, previous?.version ?? 0, script.value,
       previous ? undefined : { path, revision, offset: offset.value, matched: source.value }, detach);
+    if (previous?.text !== saved.value.text) checkedLines.value = [];
     baseline.value = snapshot;
     status.value = 'excerpt.saved';
   } catch (error) {

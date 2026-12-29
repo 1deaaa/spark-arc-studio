@@ -110,7 +110,7 @@ export function jumpFromHistory(history:NonNullable<ReturnType<typeof replayTrai
 export type PlaytestLayout = { format:'wide'|'portrait'; scale:number };
 
 // 双向白名单，设备信息和额外字段不进入本地复现。
-function checkedLayout(value:unknown): PlaytestLayout {
+export function checkedLayout(value:unknown): PlaytestLayout {
   if (!value || typeof value !== 'object' || !('format' in value) || !('scale' in value) ||
     (value.format !== 'wide' && value.format !== 'portrait') ||
     typeof value.scale !== 'number' || !sizes.includes(value.scale)) throw new Error('invalid_layout');

@@ -1466,7 +1466,7 @@ const enUS = {
     invalid: "Could not replay this bookmark. Check the file and connection. Your place is unchanged.",
     saveFailed: "Could not export the bookmark. Retry over a secure connection.",
   },
-  lineImpact: { title:"Visuals and recordings · {n} lines", hint:"Only paired lines are shown. Inherited visuals stay in place. Check takes by language.", inherit:"Carried over · {names}", record:"Check takes · {names}" },
+  lineImpact: { title:"Visuals and recordings · {n} lines", hint:"Review paired or rewritten lines here. Inherited visuals stay in place. Check takes by language.", inherit:"Carried over · {names}", record:"Check takes · {names}" },
   trialFocus: { enter:"Focus", exit:"Exit focus", smaller:"Smaller text", larger:"Larger text" },
   trialTrail: {
     play: "Play",
@@ -1697,6 +1697,7 @@ const enUS = {
     keys: "Space or Enter to continue. Choose with 1–9.",
   },
   revisit: {
+    keepLayout: "Keep player layout · {format} {scale}%",
     save: "Keep this route for the next edition",
     open: "Retest an earlier route",
     privacy: "Private file with lines, route, issue type and visual cue fingerprints. No images or player comments. Keep it private.",

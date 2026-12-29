@@ -83,7 +83,7 @@
       </template>
       <p v-else-if="!importing" role="alert">{{ t('playtest.invalid') }}</p>
       <RevisitCase v-if="importing && snapshot.owner && (!raw || card?.history)" :snapshot="snapshot"
-        :stories="stories" :raw="raw" @jump="jump" />
+        :stories="stories" :raw="raw" :layout="card?.layout" @jump="jump" />
     </dialog>
   </div>
 </template>

@@ -1466,7 +1466,7 @@ const koKR = {
     invalid: "책갈피를 재현하지 못했습니다. 파일과 연결을 확인하세요. 현재 진행 상황은 그대로입니다.",
     saveFailed: "내보내지 못했습니다. 보안 연결에서 다시 시도하세요.",
   },
-  lineImpact: { title:"화면 및 녹음 · {n}줄", hint:"이번에 연결한 대사만 표시합니다. 이전 화면은 유지됩니다. 언어별로 녹음 정보를 확인하세요.", inherit:"이전 장면에서 유지 · {names}", record:"녹음 확인 필요 · {names}" },
+  lineImpact: { title:"화면 및 녹음 · {n}줄", hint:"연결하거나 수정한 대사 중 확인할 항목만 표시합니다. 이전 화면은 유지됩니다. 언어별로 녹음 정보를 확인하세요.", inherit:"이전 장면에서 유지 · {names}", record:"녹음 확인 필요 · {names}" },
   trialFocus: { enter:"집중 모드", exit:"집중 종료", smaller:"글자 작게", larger:"글자 크게" },
   trialTrail: {
     play: "플레이",
@@ -1697,6 +1697,7 @@ const koKR = {
     keys: "스페이스 또는 Enter로 진행하고 1~9로 선택하세요.",
   },
   revisit: {
+    keepLayout: "플레이어의 화면 설정 유지 · {format} {scale}%",
     save: "다음 버전에서 이 경로 확인",
     open: "이전 경로로 재검토",
     privacy: "개인 재검토 파일에 대사, 경로, 문제 유형과 화면 지시의 지문이 포함됩니다. 이미지와 독자 의견은 제외합니다. 비공개로 보관하세요.",

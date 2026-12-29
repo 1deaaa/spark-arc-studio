@@ -2,7 +2,7 @@ import type { StoryScene } from '@/utils/scriptProgress';
 import { exact, field } from './ideaFile';
 import { cueText, isHiddenImage } from './dialogueCues';
 import { textDigest } from '@/utils/textDigest';
-import { issueKinds, readCard, replayTrail, storyLocation, type PlaytestPoint, type PlaytestSnapshot } from './playtestCard';
+import { checkedLayout, issueKinds, readCard, replayTrail, storyLocation, type PlaytestPoint, type PlaytestSnapshot } from './playtestCard';
 
 export const caseLimit = 2 * 1024 * 1024;
 const legacy = 'sparkarc.revisit.v1';
@@ -44,13 +44,15 @@ function describeVisit(stories: StoryScene[], visit: Visit) {
   };
 }
 
-export async function exportRevisit(snapshot: PlaytestSnapshot, stories: StoryScene[], raw: string) {
+export async function exportRevisit(snapshot: PlaytestSnapshot, stories: StoryScene[], raw: string, includeLayout = false) {
   if (!snapshot.owner) throw new Error('owner');
   const card = readCard(raw, snapshot.snapshot, stories);
   if (!card || card === 'mismatch' || !card.history || !card.trail) throw new Error('card');
+  if (includeLayout && !card.layout) throw new Error('layout');
   const rows = card.history.map(visit => describeVisit(stories, visit));
   const visual = globalThis.crypto?.subtle ? await cueDigests(stories,card.history) : undefined;
-  const data = { format:visual ? format : legacy, snapshot: snapshot.snapshot, kind: card.kind, point: card.point, trail: card.trail, rows, visual };
+  const data = { format:visual ? format : legacy, snapshot: snapshot.snapshot, kind: card.kind, point: card.point, trail: card.trail, rows, visual,
+    ...(includeLayout ? { layout: card.layout } : {}) };
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   if (blob.size > caseLimit) throw new Error('size');
   return blob;
@@ -59,10 +61,12 @@ export async function exportRevisit(snapshot: PlaytestSnapshot, stories: StorySc
 export async function checkRevisit(snapshot: PlaytestSnapshot, stories: StoryScene[], raw: string) {
   if (!snapshot.owner || raw.length > caseLimit) throw new Error('invalid');
   const record: unknown = JSON.parse(raw);
-  if (!exact(record, ['format','snapshot','kind','point','trail','rows'],['visual']) ||
+  if (!exact(record, ['format','snapshot','kind','point','trail','rows'],['visual','layout']) ||
       (record.format !== format && record.format !== legacy) || (record.format===legacy && 'visual' in record)
       || !exact(record.trail, ['start','steps']) || !Array.isArray(record.trail.steps)
       || !Array.isArray(record.rows) || record.rows.length !== record.trail.steps.length + 1) throw new Error('invalid');
+  if ('layout' in record && !exact(record.layout, ['format','scale'])) throw new Error('invalid');
+  const layout = 'layout' in record ? checkedLayout(record.layout) : undefined;
   const kind = issueKinds.find(k => k === record.kind);
   if (!kind) throw new Error('invalid');
   const previous = field(record.snapshot, 128);
@@ -95,5 +99,5 @@ export async function checkRevisit(snapshot: PlaytestSnapshot, stories: StorySce
       });
     }
   }
-  return { history, kind, changes, previous, visuals };
+  return { history, kind, changes, previous, visuals, layout };
 }

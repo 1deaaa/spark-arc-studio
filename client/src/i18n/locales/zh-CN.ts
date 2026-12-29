@@ -1466,7 +1466,7 @@ const zhCN = {
     invalid: "无法复现这枚书签。请核对文件与连接，当前进度没变。",
     saveFailed: "书签未能导出，请在安全连接下重试。",
   },
-  lineImpact: { title:"画面与录制 · {n} 句", hint:"只列这次配对的台词。沿用画面仍会保留，录制资料请按语言核对。", inherit:"沿用前文的{names}", record:"录制待复核 · {names}" },
+  lineImpact: { title:"画面与录制 · {n} 句", hint:"这里只列出配对或改写后需要留意的台词。沿用画面仍会保留，录制资料请按语言核对。", inherit:"沿用前文的{names}", record:"录制待复核 · {names}" },
   trialFocus: { enter:"专注试演", exit:"退出专注", smaller:"缩小字号", larger:"放大字号" },
   trialTrail: {
     play: "试玩",
@@ -1697,6 +1697,7 @@ const zhCN = {
     keys: "空格或回车继续，数字 1–9 选择分支。",
   },
   revisit: {
+    keepLayout: "保留玩家排版 · {format} {scale}%",
     save: "把这条路线留给下一版",
     open: "用旧版路线复测",
     privacy: "私人复测稿包含沿途原句、路线、问题类型和画面指令指纹，不含玩家留言或图片。请留给自己。",
