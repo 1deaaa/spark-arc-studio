@@ -71,7 +71,7 @@
       </header>
       </template>
       <details v-else class="thread-brief" @toggle="sharing=($event.target as HTMLDetailsElement).open">
-        <summary>{{ t('threads.invite') }}</summary>
+        <summary>{{ t('threads.selectForReview') }}</summary>
         <small>{{ t('threads.private') }}</small>
         <ThreadLetter :local="sharing" :marks="marks" :choices="choices" :selected="selected"
           :anchor="anchor" :disabled="busy || disabled" @draft="choices=$event" />

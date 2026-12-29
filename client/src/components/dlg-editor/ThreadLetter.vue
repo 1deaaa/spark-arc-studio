@@ -1,6 +1,6 @@
 <template>
   <small v-if="quotes.some(row=>row.reference)">{{ t('threads.fixedSeed') }}</small>
-  <section v-if="quotes.some(row=>!row.reference)">
+  <section v-if="quotes.length">
     <strong>{{ t('lineLink.previewThread',{n:quotes.length}) }}</strong>
     <div class="preview">
       <div v-for="row in quotes" :key="row.position">
@@ -9,6 +9,15 @@
         <ins v-if="row.draft">{{ row.draft }}</ins>
       </div>
     </div>
+    <details>
+      <summary>{{ t('threads.paper') }}</summary>
+      <small>{{ t('threads.excerpt') }}</small>
+      <div class="paper-actions">
+        <UiButton size="small" :disabled="disabled" @click="saveProof(false)">{{ t('threads.proof') }}</UiButton>
+        <UiButton size="small" :disabled="disabled" @click="saveProof(true)">{{ t('threads.clean') }}</UiButton>
+      </div>
+    </details>
+    <template v-if="quotes.some(row=>!row.reference)">
     <div v-if="withinLimit" class="native">
       <UiButton v-if="!waiting" size="small" :disabled="disabled || external || !!reply.trim()" @click="review">
         {{ t('lineLink.native') }}
@@ -43,6 +52,7 @@
         {{ t('threads.apply',{n:picked.length}) }}
       </UiButton>
     </details>
+    </template>
     <div v-if="undo" role="status">
       <small>{{ t('threads.applied') }}</small>
       <UiButton size="small" :disabled="disabled" @click="restore">{{ t('threads.restore') }}</UiButton>
@@ -56,13 +66,15 @@ import {useI18n} from 'vue-i18n';
 import {UiButton} from '@/components/controls';
 import LocalLineLink from './LocalLineLink.vue';
 import ReadingBrief from './ReadingBrief.vue';
+import {downloadBlob} from '@/utils/downloadBlob';
+import {proofKeys,threadProof} from '@/services/threadProof';
 import {reviewThread} from '@/services/threadReview';
 import {newRequestId} from '@/utils/requestId';
 import {threadQuotes,threadSuggestions,type ReadingMark,type RevisionPlan} from '@/services/revealStudy';
 
 const props=defineProps<{marks:ReadingMark[];choices:RevisionPlan;selected:string[];anchor:string;disabled:boolean;local?:boolean}>();
 const emit=defineEmits<{draft:[plan:RevisionPlan]}>();
-const {t}=useI18n();
+const {t,locale}=useI18n();
 const reply=ref('');
 const panel=ref<HTMLDetailsElement>();
 const automatic=ref(false);
@@ -78,6 +90,13 @@ function clearReply(){
 }
 const picked=ref<number[]>([]);
 const quotes=computed(()=>threadQuotes(props.marks,props.choices,props.selected,props.anchor));
+function saveProof(clean:boolean) {
+  if(props.disabled || !quotes.value.length) return;
+  const words=Object.fromEntries(proofKeys.map(key=>[key,t('threads.'+key)])) as Record<typeof proofKeys[number],string>;
+  const color=getComputedStyle(document.body).getPropertyValue('--seed-primary').trim();
+  const html=threadProof(quotes.value,clean,words,locale.value,color);
+  downloadBlob(new Blob([html],{type:'text/html;charset=utf-8'}),clean?'SparkArc.read.html':'SparkArc.proof.html');
+}
 // 版本和原文位置仅用于本地识别同文异处，不带入外部委托。
 const request=ref('');
 watch(()=>JSON.stringify(quotes.value.map(row=>[props.marks[row.position-1].key,row])),()=>{
@@ -151,7 +170,7 @@ function restore(){
 </script>
 
 <style scoped>
-.native { margin-block:.7em; display:flex; gap:.4em; flex-wrap:wrap; align-items:center; }
+.paper-actions,.native { margin-block:.7em; display:flex; gap:.4em; flex-wrap:wrap; align-items:center; }
 .preview { max-height:24dvh; overflow:auto; line-height:1.65; }
 .preview > div { padding:.45em .2em; border-bottom:1px dashed var(--spark-revision-rule); }
 section { min-width:0; overflow-wrap:anywhere; }

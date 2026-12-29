@@ -1,0 +1,34 @@
+:root { color-scheme: light dark; }
+body {
+  --ink:#335d98;
+  --mark:color-mix(in oklab,var(--ink) 62%,CanvasText);
+  --rule:color-mix(in oklab,var(--mark) 21%,transparent);
+  --wash:color-mix(in oklab,var(--ink) 9%,transparent);
+  margin:0 auto; padding:clamp(20px,5vw,72px); max-width:62rem;
+  font:1.12rem/1.95 "LXGW WenKai","Kaiti SC",KaiTi,serif;
+  background:radial-gradient(ellipse 58% 18rem at 8% 0%,var(--wash),transparent),Canvas;
+  color:CanvasText; overflow-wrap:anywhere;
+}
+header { padding-block:1rem 2rem; }
+header small { letter-spacing:.22em; }
+h1 { font-size:clamp(1.55rem,5vw,2.3rem); font-weight:500; margin:0; }
+header p,small,h2 { font-size:.91rem; color:var(--mark); }
+p { margin:0; white-space:pre-wrap; }
+input { position:absolute; width:1px; height:1px; opacity:0; }
+label { display:inline-block; cursor:pointer; padding:.25em .85em; font-size:1rem; }
+input:checked + label { color:var(--mark); background:linear-gradient(175deg,transparent 35%,var(--wash)); border-bottom:2px solid currentColor; }
+input:focus-visible + label { outline:2px solid var(--mark); }
+article { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6em 2rem; border-top:1px solid var(--rule); padding:1.5em 0; }
+h2 { font-weight:500; margin:0; letter-spacing:.1em; }
+h2,.single,input:not(#both):checked ~ main section { grid-column:1/-1; }
+#original:checked ~ main .revised,#revised:checked ~ main .original { display:none; }
+section { padding:.4em .85em; }
+.revised { background:linear-gradient(112deg,var(--wash),transparent); border-inline-start:2px solid var(--rule); }
+.single { padding-inline:.85em; }
+@media(max-width:42rem) { article { grid-template-columns:minmax(0,1fr); } }
+@media print {
+  body { padding:0; font-size:12pt; background:white; color:black; }
+  input,label { display:none; }
+  article { break-inside:avoid; }
+  @page { margin:18mm; }
+}
