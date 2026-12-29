@@ -4,6 +4,7 @@ uvicorn~=0.48
 starlette~=1.2
 sse-starlette~=3.4
 httpx~=0.28
+websockets~=16.0
 python-multipart~=0.0.29
 Requests~=2.34
 wsproto~=1.3

@@ -257,6 +257,13 @@ async def _rewrite(path, folder, report):
 
 
 def rewrite_line(args: LineInput) -> LineReport:
+    try:
+        return asyncio.run(run_line(args))
+    except KeyboardInterrupt:
+        return LineReport(status="cancelled", request=args.input)
+
+
+async def run_line(args: LineInput) -> LineReport:
     report = LineReport(status="preview", request=args.input)
     if not args.run:
         return report
@@ -265,11 +272,11 @@ def rewrite_line(args: LineInput) -> LineReport:
         if not path:
             return LineReport(status="missing", request=args.input)
         with TemporaryDirectory(prefix="sparkarc-line-") as folder:
-            line = asyncio.run(_rewrite(path, folder, report))
+            line = await _rewrite(path, folder, report)
         return LineReport(status="completed", request=args.input, candidate=line)
     except TurnError as exc:
         status = str(exc)
-    except KeyboardInterrupt:
+    except asyncio.CancelledError:
         status = "cancelled"
     except (asyncio.TimeoutError, subprocess.TimeoutExpired):
         status = "timeout"

@@ -115,3 +115,7 @@ Agent 在独立包内可执行以下命令。需要 Node.js 24。
     python -I . game batch --input units.json --only 1,3-5 --plan --json
 
 最后一条仅适用于至少五项的清单。增量结果中的 unchanged 是按上次通过结果和本次文件内容复用，stopped 表示尚未开始。retry 给出本次仍需处理的序号。范围从 1 开始。不要使用他人发来的报告作为可信基线。发布前不带 --previous、--only、--plan 再执行一遍，检查退出码为 0、full 为真且 failed 为零。game bundle 会独立全检。
+
+## 本机排练
+
+在可信本机工作台的两人对戏中，使用「连接本机助手」。在本机交互终端执行 `python . agent connect --origin http://127.0.0.1:12346`，按浏览器地址栏调整来源。将临时码只输入自己的工作台。每次试写会由本机 CodeBuddy 执行并可能使用额度。未安装或远程访问时仍可用文件交接。

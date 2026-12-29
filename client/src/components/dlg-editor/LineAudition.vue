@@ -1,5 +1,7 @@
 <template>
   <section>
+    <LocalLineLink :request="request" :disabled="pool.length>=limit" @candidate="receive" />
+    <details v-if="$slots.default"><slot /></details>
     <label><input type="checkbox" v-model="manual" />{{ t('rolePlay.plain') }}</label>
     <textarea v-model="raw" rows="2" :maxlength="manual?512:131072"
       :placeholder="hint" :aria-label="hint" />
@@ -36,6 +38,7 @@
 import {computed,ref,watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {type SpokenLine,lineCandidate} from '@/services/roleRehearsal';
+import LocalLineLink from './LocalLineLink.vue';
 import {shuffled} from '@/utils/shuffled';
 
 const props=defineProps<{request:string;lines:SpokenLine[];index:number}>();
@@ -58,6 +61,10 @@ const pick=ref(-1);
 const revealed=ref(false);
 const duplicate=computed(()=>!!candidate.value && (candidate.value===props.lines[props.index]?.text ||
   pool.value.some(item=>item.text===candidate.value)));
+function receive(text:string){
+  if (pool.value.length>=limit || text===props.lines[props.index]?.text || pool.value.some(row=>row.text===text)) return;
+  pool.value.push({text,original:false,source:t('rolePlay.fromFile',{n:pool.value.length+1})});
+}
 function add(){
   if (!candidate.value || duplicate.value || pool.value.length>=limit) return;
   pool.value.push({text:candidate.value,original:false,

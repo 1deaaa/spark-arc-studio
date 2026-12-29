@@ -96,6 +96,16 @@ class InstallInput(Arguments):
 ProbeHost = Literal["codebuddy", "opencode", "opencode-desktop"]
 
 
+class AgentLinkInput(Arguments):
+    origin: str = Field(description="本机工作台来源，包含明确端口",
+                        pattern=r"^http://(?:localhost|127\.0\.0\.1):[1-9][0-9]{0,4}$")
+
+
+class LinkReport(Arguments):
+    status: Literal["closed", "expired", "cancelled", "unavailable"]
+    attempts: int = 0
+
+
 class PublicLine(Arguments):
     speaker: str = Field(min_length=1, max_length=128)
     text: str = Field(min_length=1, max_length=2048)
@@ -635,6 +645,9 @@ MANUSCRIPT = Command("novel.preview", "离线预览原稿的章节边界", Manus
 
 BENCH = Command("bench.run", "在临时目录与仓库虚构样例上运行确定性对照", BenchInput, False, BenchReport, local=True)
 
+AGENT_LINK = Command("agent.connect", "为指定本机工作台临时开放单句试写，需在工作台配对确认",
+                     AgentLinkInput, False, LinkReport, local=True, effect="launch",
+                     example_args=("--origin", "http://127.0.0.1:12346"))
 AGENT_LINE = Command("agent.line", "预览单句委托，加 --run 交给本机 CodeBuddy 试写，不写入作品",
                      LineInput, False, LineReport, local=True, effect="launch", input_limit=65536,
                      example_args=("--input", "line.json"))
@@ -703,7 +716,7 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
                  example_args=("--request-id", "draft-01"))
 
 COMMANDS = {cmd.name: cmd for cmd in (
-    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, AGENT_PROBE, AGENT_LINE, ADAPTATION,
+    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, AGENT_PROBE, AGENT_LINE, AGENT_LINK, ADAPTATION,
     INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_ARRIVALS, GAME_REPRODUCE, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

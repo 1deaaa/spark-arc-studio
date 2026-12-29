@@ -49,12 +49,11 @@
           <textarea readonly rows="6" :value="request" :aria-label="t('rolePlay.agent')" @focus="selectRequest"/>
           <button type="button" :disabled="!request" @click="copyRequest">{{ t(sent?'components.mcpConnectCard.copied':'rolePlay.copyRequest') }}</button>
           <small v-if="requestManual">{{ t('handoffDesk.manual') }}</small>
-          <details v-if="payload">
+          <LineAudition v-if="payload" :request="payload" :lines="turns" :index="active" @adopt="adopt">
             <summary>{{ t('rolePlay.exchange') }}</summary>
             <p>{{ t('rolePlay.exchangeHint') }}</p>
             <button type="button" @click="saveBrief">{{ t('rolePlay.download') }}</button>
-            <LineAudition :request="payload" :lines="turns" :index="active" @adopt="adopt" />
-          </details>
+          </LineAudition>
         </details>
       </details>
       <button type="button" :disabled="!brief" @click="copy"><Copy :size="14"/>{{ t(copied?'components.mcpConnectCard.copied':'rolePlay.copy') }}</button>

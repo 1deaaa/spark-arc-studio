@@ -15,7 +15,7 @@ it('同一委托下混排原句与不同来源，揭晓不自动改写，变更�
   const button=(key:string)=>view.findAll('button').find(item=>item.text()===key)!;
   await view.get('textarea').setValue(JSON.stringify({status:'completed',request:JSON.parse(request),candidate:'等一下。'}));
   await button('rolePlay.collect').trigger('click');
-  await view.get('input').setValue(true);
+  await view.get('input[type=checkbox]').setValue(true);
   await view.get('textarea').setValue('等一下。');
   expect(button('rolePlay.collect').attributes('disabled')).toBeDefined();
   await view.get('textarea').setValue('等！');
