@@ -73,7 +73,8 @@
       <details v-else class="thread-brief" @toggle="sharing=($event.target as HTMLDetailsElement).open">
         <summary>{{ t('threads.invite') }}</summary>
         <small>{{ t('threads.private') }}</small>
-        <ReadingBrief v-if="sharing && brief" :text="brief" :disabled="busy || disabled"/>
+        <ThreadLetter :marks="marks" :choices="choices" :selected="selected"
+          :anchor="anchor" :disabled="busy || disabled" @draft="choices=$event" />
       </details>
       <p v-if="!thread">{{ t('revealStudy.note') }}</p>
       <article v-for="{hit, key, index, effect} in shown" :key="key" :class="{ fixed: choices[key]?.locked }">
@@ -147,9 +148,9 @@ import { useI18n } from 'vue-i18n';
 import { BookOpen, ChevronLeft, Download, LockKeyhole, PenLine, Send } from '@lucide/vue';
 import { searchNovel, type NovelHit } from '@/services/novelSearch';
 import { aliasCandidates, termsForAlias, termsAtReveal, type newTerms } from '@/services/termSheet';
-import ReadingBrief from './ReadingBrief.vue';
+import ThreadLetter from './ThreadLetter.vue';
 import RevealWitnesses from './RevealWitnesses.vue';
-import { threadQuotes, knowledgeAt, knowledgeShifts, readingMarks, revealEffect, revisionGroups, witnessPositions } from '@/services/revealStudy';
+import { knowledgeAt, knowledgeShifts, readingMarks, revealEffect, revisionGroups, witnessPositions } from '@/services/revealStudy';
 import { proposeNovelEdits } from '@/services/changes';
 import { useStoryFileOptions } from '@/composables/useStoryFileOptions';
 import { downloadBlob } from '@/utils/downloadBlob';
@@ -169,10 +170,6 @@ const lastExact=computed(()=>marks.value.map(m=>m.hit.matched).lastIndexOf(props
 const observers=computed(()=>witnessPositions(marks.value,witnesses.value));
 const sharing=ref(false);
 const selected=ref<string[]>([]);
-const brief=computed(()=>{
-  const rows=threadQuotes(marks.value,choices.value,selected.value,anchor.value);
-  return rows.length ? t('threads.request')+'\n'+JSON.stringify(rows,null,2) : '';
-});
 const scope = computed(()=>thread.value ? t('threads.range',{n:marks.value.length}) : identity.value
   ? t('identityStudy.scope',{subject:identity.value.subject,n:marks.value.length})
   : t('revealStudy.scope',{count:marks.value.length,word:props.word}));

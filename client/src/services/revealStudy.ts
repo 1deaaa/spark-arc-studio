@@ -1,3 +1,4 @@
+import {exact,field} from './ideaFile';
 import type { ChangeItem } from './changes';
 import type { NovelHit, NovelPage, NovelNote, NoteLocation } from './novelSearch';
 import { chapterRanks } from '@/utils/novelContinuity';
@@ -117,8 +118,29 @@ export function threadQuotes(marks:ReadingMark[],choices:RevisionPlan,selected:s
     if(!picked.has(key) || choices[key]?.locked) return [];
     const draft=choices[key]?.replacement?.trim();
     return [{position:index+1,role:key===anchor?'setup':'payoff',quote:hit.matched,
+      ...(key===anchor && draft && draft!==hit.matched ? {reference:true} : {}),
       ...(draft && draft!==hit.matched ? {draft} : {})}];
   });
+}
+
+export type ThreadQuote = ReturnType<typeof threadQuotes>[number];
+
+export function threadSuggestions(text:string, request:string, quotes:ThreadQuote[]) {
+  if(!request || text.length>65536) throw Error('invalid_reply');
+  const reply:unknown=JSON.parse(text);
+  if(!exact(reply,['request','changes']) || reply.request!==request || !Array.isArray(reply.changes) ||
+    !reply.changes.length || reply.changes.length>quotes.length) throw Error('invalid_reply');
+  const sent=new Map(quotes.map(row=>[row.position,row]));
+  return reply.changes.map((row:unknown)=>{
+    if(!exact(row,['position','replacement','reason']) || typeof row.position!=='number') throw Error('invalid_change');
+    const source=sent.get(row.position);
+    if(!source || source.reference) throw Error('outside_request');
+    sent.delete(row.position);
+    const replacement=field(row.replacement,4096);
+    const before=source.draft??source.quote;
+    if(replacement===before || /[\r\n]/.test(replacement)) throw Error('invalid_replacement');
+    return {position:row.position,before,replacement,reason:field(row.reason,512)};
+  }).sort((a,b)=>a.position-b.position);
 }
 
 export function identityGroups(notes:NovelNote[]) {

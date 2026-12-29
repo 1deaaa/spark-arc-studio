@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import {aliasCandidates,termsForAlias} from '../termSheet';
 import type { NovelNote, StoryMoment } from '../novelSearch';
-import { threadQuotes, threadStudy, identityStudy, knowledgeShifts, knowledgeAt, witnessPositions, readingMarks, revealEffect, revisionGroups } from '../revealStudy';
+import { threadSuggestions, threadQuotes, threadStudy, identityStudy, knowledgeShifts, knowledgeAt, witnessPositions, readingMarks, revealEffect, revisionGroups } from '../revealStudy';
 
 function mention(path: string, offset: number, revision = 'a') {
   return { path, display_path: path, revision, offset, line: 1, column: offset + 1, before: '', after: '', matched: '阿晚' };
@@ -100,8 +100,21 @@ it('伏笔试改只交出勾选且未保护的引文，送审仍按原章与原�
   study.choices[a]={replacement:'铜钥匙'};
   study.choices[b]={locked:true,replacement:'门开了'};
   expect(threadQuotes(marks,study.choices,[b],a)).toEqual([]);
-  expect(threadQuotes(marks,study.choices,[b,a],a)).toEqual([{position:1,role:'setup',quote:'银钥匙',draft:'铜钥匙'}]);
+  expect(threadQuotes(marks,study.choices,[b,a],a)).toEqual([{position:1,role:'setup',quote:'银钥匙',reference:true,draft:'铜钥匙'}]);
   expect(revisionGroups(marks,study.choices)).toEqual([{path:'私有章',label:'私有章',base:'a',edits:[{offset:1,search:'银钥匙',replacement:'铜钥匙'}]}]);
   expect(threadStudy(seed,[{...seed,offset:2}],paths)).toBeUndefined();
   expect(threadStudy(seed,[last],paths.reverse())).toBeUndefined();
+});
+
+it('伏笔回填核对本次编号与选择范围，拒绝重复、附加操作和未变化的试改',()=>{
+  const quotes=[{position:2,role:'payoff',quote:'风停了',draft:'风小了'}];
+  const row={position:2,replacement:'叶子不动了',reason:'改成可见动作'};
+  const check=(changes:unknown[],request='now')=>threadSuggestions(JSON.stringify({request,changes}),'now',quotes);
+  expect(check([row])).toEqual([{...row,before:'风小了'}]);
+  expect(()=>check([row],'then')).toThrow();
+  expect(()=>threadSuggestions(JSON.stringify({request:'now',changes:[row]}),'now',
+    [{...quotes[0],reference:true}])).toThrow();
+  for(const changes of [[row,row],[{...row,position:1}],[{...row,action:'save'}],[{...row,replacement:'风小了'}]]) {
+    expect(()=>check(changes)).toThrow();
+  }
 });
