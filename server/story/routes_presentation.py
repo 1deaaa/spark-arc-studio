@@ -1,9 +1,11 @@
 import os
 import re
 from urllib.parse import quote
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from story.art_package import ArtPackageRequest, BriefChanged, build_art_package
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
@@ -480,6 +482,34 @@ def preview_art_brief(project_name: str, request: ArtRequest, user: dict = Depen
         return JSONResponse(status_code=400, content={"error": "请检查人物、项目画风和参考图"})
     except OSError:
         return JSONResponse(status_code=500, content={"error": "画面资料读取失败"})
+
+
+@presentation_router.post("/api/presentation/{project_name}/art-package/{mode}")
+def download_art_package(project_name: str, mode: Literal["preview", "download"],
+                         request: ArtPackageRequest, user: dict = Depends(get_current_user)):
+    user_id = str(user["user_id"])
+    project = normalize_project_name(project_name)
+    if not project:
+        return JSONResponse(status_code=400, content={"error": "缺少项目名称"})
+    try:
+        if error := _asset_project_error(user_id, project):
+            return error
+        output = build_art_package(user_id, project, request, preview=mode == "preview")
+        if mode == "preview":
+            return JSONResponse(content=output, headers={"Cache-Control": "private, no-store"})
+    except BriefChanged:
+        return JSONResponse(status_code=409, content={"error": "画面要求已变，请重新核对"})
+    except (LookupError, ValueError, OSError):
+        return JSONResponse(status_code=400, content={"error": "请核对项目资料和参考图文件"})
+
+    def chunks():
+        with output:
+            yield from iter(lambda: output.read(128 * 1024), b"")
+
+    return StreamingResponse(chunks(), media_type="application/zip", headers={
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": 'attachment; filename="SparkArc.art.zip"',
+    })
 
 
 @presentation_router.get("/api/presentation/image-models")

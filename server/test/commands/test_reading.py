@@ -121,6 +121,63 @@ def test_art_brief_uses_native_project_style_without_images_or_writes(api, tmp_p
     assert native == brief["prompt"]
 
 
+def test_art_package_requires_matching_brief_and_complete_local_images(api):
+    from io import BytesIO
+    from pathlib import Path
+    from zipfile import ZipFile
+    from PIL import Image
+    from core.utils import get_project_path
+    from story.presentation_manifest import save_manifest_to_root
+    from story.routes_presentation import get_current_user, presentation_router
+
+    root = Path(get_project_path("7", "demo"))
+    folder = root / "assets/presentation/references"
+    folder.mkdir(parents=True)
+    (root / "世界观.txt").write_text("渡口", encoding="utf8")
+    assets = {}
+    for number, name in enumerate(("ink", "face")):
+        path = folder / (name + ".png")
+        Image.new("RGB", (2, 2), (number, 0, 0)).save(path)
+        assets[name] = {"id": name, "type": "scene_reference", "path": path.relative_to(root).as_posix()}
+    save_manifest_to_root(str(root), {"assets": assets})
+    job = {"assetType": "background", "prompt": "雨", "referenceAssets": [
+        {"assetId": "face", "role": "scene"}, {"assetId": "ink", "role": "style"}]}
+    app = FastAPI()
+    app.include_router(presentation_router)
+    app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    with TestClient(app) as client:
+        def export(task):
+            brief = client.post("/api/presentation/demo/art-brief", json=task)
+            assert brief.status_code == 200
+            return {"job": task, "expected": brief.json()}
+
+        url = "/api/presentation/demo/art-package/download"
+        payload = export(job)
+        previews = client.post("/api/presentation/demo/art-package/preview", json=payload).json()
+        assert len(previews) == 2 and all(item["png"] for item in previews)
+        payload["digests"] = [item["digest"] for item in previews]
+        response = client.post(url, json=payload)
+        assert response.status_code == 200
+        with ZipFile(BytesIO(response.content)) as archive:
+            refs = json.loads(archive.read("brief.json"))["references"]
+            assert len(refs) == 2
+            for i, (ref, item) in enumerate(zip(refs, payload["expected"]["references"]), 1):
+                assert ref == {"file": f"references/{i:02d}.png", "role": item["role"]}
+                assert archive.read(ref["file"]) == (folder / (item["assetId"] + ".png")).read_bytes()
+            assert archive.read("prompt.txt").decode() == payload["expected"]["prompt"]
+        Image.new("RGB", (3, 2), "blue").save(folder / "ink.png")
+        assert client.post(url, json=payload).status_code == 409
+        (root / "世界观.txt").write_text("雪山", encoding="utf8")
+        assert client.post(url, json=payload).status_code == 409
+        (folder / "ink.png").unlink()
+        assert client.post(url, json={**export(job), "digests": payload["digests"]}).status_code == 400
+        plain = export({"assetType": "background", "prompt": "雨", "useReferences": False})
+        with ZipFile(BytesIO(client.post(url, json=plain).content)) as archive:
+            assert set(archive.namelist()) == {"brief.json", "prompt.txt"}
+        app.dependency_overrides[get_current_user] = lambda: {"user_id": "8"}
+        assert client.post(url, json=payload).status_code == 400
+
+
 def test_story_context_and_native_readers_share_project_evidence(api, tmp_path, capsys):
     from pathlib import Path
     from core.character_relations import RELATIONS_FILENAME

@@ -1,11 +1,13 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { previewArt, type ArtProof } from '@/services/presentationService';
+import { downloadBlob } from '@/utils/downloadBlob';
+import { fetchArtPackage, previewArt, type ArtProof } from '@/services/presentationService';
 import ArtHandoff from '@/components/share/ArtHandoff.vue';
 import ProfileSpriteProof from '../ProfileSpriteProof.vue';
 import { findImageReferences } from '@/services/sceneReferences';
 
-vi.mock('@/services/presentationService', () => ({ previewArt: vi.fn() }));
+vi.mock('@/utils/downloadBlob', () => ({downloadBlob:vi.fn()}));
+vi.mock('@/services/presentationService', () => ({ previewArt: vi.fn(), fetchArtPackage:vi.fn() }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key:string) => key }) }));
 vi.mock('@/services/sceneReferences', () => ({ findImageReferences: vi.fn() }));
 
@@ -53,8 +55,45 @@ describe('人物立绘与外部绘图', () => {
     await flushPromises();
     expect(view.text()).toContain('干笔飞白');
     expect(view.text()).not.toContain('旧风格');
+    const download = () => view.findAll('button').find(b => b.text() === 'artProof.package')!.trigger('click');
+    expect(fetchArtPackage).not.toHaveBeenCalled();
+    vi.mocked(fetchArtPackage).mockResolvedValueOnce(null);
+    await download();
+    await flushPromises();
+    expect(view.text()).toContain('artProof.changed');
+    expect(downloadBlob).not.toHaveBeenCalled();
+    const zip = new Blob(['example']);
+    vi.mocked(fetchArtPackage).mockResolvedValueOnce(zip);
+    await download();
+    await flushPromises();
+    expect(downloadBlob).toHaveBeenCalledWith(zip,'SparkArc.art.zip');
+    let deliver!: (file:Blob)=>void;
+    vi.mocked(fetchArtPackage).mockImplementationOnce(()=>new Promise(resolve=>{deliver=resolve;}));
+    await download();
     await view.setProps({project:'另外一部'});
+    deliver(zip);
+    await flushPromises();
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
     expect(view.text()).not.toContain('干笔飞白');
+    view.unmount();
+  });
+
+  it('有参考图时先显示缩略图，确认下载时沿用同序指纹',async()=>{
+    const view=mount(ArtHandoff,{props:{project:'夜渡',kinds:['background'] as const,prompt:'渡口'}});
+    vi.mocked(previewArt).mockResolvedValueOnce({prompt:'渡口',characters:[],styleText:'纸本',size:'1536x1024',
+      references:[{assetId:'ink',role:'style'}],omittedReferences:[],imagesAttached:false,status:'brief_only'});
+    const click=async(key:string)=>{
+      await view.findAll('button').find(button=>button.text()===key)!.trigger('click');
+      await flushPromises();
+    };
+    await click('artProof.check');
+    vi.mocked(fetchArtPackage).mockResolvedValueOnce([{digest:'image-version',png:'abcd'}]);
+    await click('artProof.sheet');
+    expect(view.get('img').attributes('src')).toBe('data:image/png;base64,abcd');
+    vi.mocked(fetchArtPackage).mockResolvedValueOnce(null);
+    await click('artProof.package');
+    expect(vi.mocked(fetchArtPackage).mock.lastCall?.[4]).toEqual(['image-version']);
+    expect(view.find('img').exists()).toBe(false);
     view.unmount();
   });
 

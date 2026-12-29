@@ -27,14 +27,25 @@
       </p>
       <p class="style">{{ result.styleText || t('artProof.noStyle') }}</p>
       <p v-if="result.references.length">{{ t('artProof.refs') }}</p>
-      <div v-for="ref in result.references" :key="ref.assetId">
-        {{ t('artProof.' + ref.role) }} · {{ ref.assetId }}
-      </div>
+      <ol v-if="result.references.length" :class="{sheet: thumbs.length}">
+        <li v-for="(ref,i) in result.references" :key="ref.assetId">
+          <img v-if="thumbs[i]" :src="'data:image/png;base64,' + thumbs[i].png" alt="" />
+          <span>{{ i + 1 }} · {{ t('artProof.' + ref.role) }}</span> <small>{{ ref.assetId }}</small>
+        </li>
+      </ol>
       <p v-if="result.omittedReferences.length">{{ t('artProof.omitted') }} · {{ result.omittedReferences.join(' · ') }}</p>
       <details>
         <summary>{{ t('artProof.full') }}</summary>
         <div class="prompt">{{ result.prompt }}</div>
       </details>
+      <div class="delivery">
+        <small>{{ t(result.references.length ? 'artProof.privateImages' : 'artProof.privateText', { count: result.references.length }) }}</small>
+        <button type="button" :disabled="pending" @click="download">
+          <component :is="needsPreview ? ScanEye : Download" :size="15" />
+          {{ t(pending ? 'excerpt.loading' : needsPreview ? 'artProof.sheet' : 'artProof.package') }}
+        </button>
+        <small v-if="packageError" role="alert">{{ t(packageError) }}</small>
+      </div>
     </section>
   </details>
 </template>
@@ -42,8 +53,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { ScanEye } from '@lucide/vue';
-import { previewArt, type ArtProof } from '@/services/presentationService';
+import { Download, ScanEye } from '@lucide/vue';
+import { downloadBlob } from '@/utils/downloadBlob';
+import { fetchArtPackage, previewArt, type ArtThumbnail, type ArtProof } from '@/services/presentationService';
 import type { ArtRequest } from '@/composables/useArtBrief';
 
 const props = defineProps<{ project: string; jobs: ArtRequest[]; roles?: {id:string;name:string}[] }>();
@@ -60,12 +72,17 @@ const job = computed(() => props.roles
 const result = shallowRef<ArtProof>();
 const pending = ref(false);
 const failed = ref(false);
+const thumbs = shallowRef<ArtThumbnail[]>([]);
+const needsPreview = computed(() => !!result.value?.references.length && !thumbs.value.length);
+const packageError = ref('');
 let request: AbortController | undefined;
 
 function reset() {
   request?.abort();
   request = undefined;
   result.value = undefined;
+  thumbs.value = [];
+  packageError.value = '';
   failed.value = pending.value = false;
 }
 function toggle(event: Event) {
@@ -73,6 +90,28 @@ function toggle(event: Event) {
 }
 watch([() => props.project, () => JSON.stringify(job.value)], reset, { flush: 'sync' });
 onBeforeUnmount(reset);
+
+async function download() {
+  if (pending.value || !result.value || !job.value) return;
+  const current = request = new AbortController();
+  pending.value = true;
+  packageError.value = '';
+  try {
+    const file = await fetchArtPackage(props.project, job.value, result.value, current.signal,
+      needsPreview.value ? undefined : thumbs.value.map(row => row.digest));
+    if (current.signal.aborted) return;
+    if (Array.isArray(file)) thumbs.value = file;
+    else if (file) downloadBlob(file, 'SparkArc.art.zip');
+    else {
+      thumbs.value = [];
+      packageError.value = 'artProof.changed';
+    }
+  } catch {
+    if (!current.signal.aborted) packageError.value = 'artProof.packageFailed';
+  } finally {
+    if (request === current) pending.value = false;
+  }
+}
 
 async function check() {
   if (!job.value || pending.value) return;
@@ -104,5 +143,13 @@ button { min-height:38px; }
 .row { margin-top:.35rem; }
 .style,.prompt { max-height:24dvh; overflow:auto; white-space:pre-wrap; }
 .style { max-height:7em; }
+ol { list-style:none; margin:.5em 0; padding:0; font-size:.92em; }
+li small { color:var(--spark-text-muted); }
+.sheet { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr)); gap:12px; }
+.sheet li { display:flex; flex-direction:column; max-width:180px; }
+.sheet img { width:100%; aspect-ratio:4/3; object-fit:contain; background:var(--spark-revision-paper); margin-bottom:5px; }
+.delivery { margin-block-start:.55rem; border-block-start:1px dashed var(--spark-revision-rule); padding-block-start:.55rem; }
+.delivery small { display:block; }
+.delivery button { display:inline-flex; gap:.45rem; align-items:center; }
 button:disabled { cursor:wait; opacity:.6; }
 </style>

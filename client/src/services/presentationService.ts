@@ -115,6 +115,27 @@ export interface ArtProof {
   status: 'brief_only';
 }
 
+export interface ArtThumbnail { digest: string; png: string }
+
+export async function fetchArtPackage(project: string, job: ArtworkInput, expected: ArtProof,
+  signal: AbortSignal, digests?: string[]): Promise<Blob | ArtThumbnail[] | null> {
+  const mode = digests ? 'download' : 'preview';
+  const response = await fetchWithAuth(`/api/presentation/${encodeURIComponent(project)}/art-package/${mode}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({job, expected, digests}), signal, redirect: 'error',
+  });
+  if (response.status === 409) return null;
+  if (response.ok && !digests) {
+    const rows: ArtThumbnail[] = await response.json();
+    if (!Array.isArray(rows) || rows.length !== expected.references.length) throw new Error('art_preview_incomplete');
+    return rows;
+  }
+  if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'application/zip') {
+    throw new Error('art_package_unavailable');
+  }
+  return response.blob();
+}
+
 export async function previewArt(project: string, input: ArtworkInput,
   signal: AbortSignal): Promise<ArtProof> {
   const response = await fetchWithAuth(`/api/presentation/${encodeURIComponent(project)}/art-brief`, {
