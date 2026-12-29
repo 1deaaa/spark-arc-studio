@@ -872,6 +872,10 @@ const enUS = {
     action: 'Pause writes and back up both databases, files and configuration together. Store the matching master key separately. Folder sizes can include databases and may overlap.',
   },
   imageCheck: {
+    checking: 'Checking version images…',
+    attention: 'Of {total} images, {restricted} are restricted, {unreviewed} unreviewed and {invalid} changed or missing. Consider cancelling to review them first.',
+    recorded: 'The author has marked all {total} images as checked.',
+    unavailable: 'Image checks unavailable. Consider cancelling to inspect this version.',
     title: 'Review images before sharing',
     count: '{n} of {total} need attention',
     scope: 'Includes every image accessible to this version’s player, even off the chosen path. Notes are private. Flags do not block sharing.',

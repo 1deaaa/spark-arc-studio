@@ -66,7 +66,10 @@ def test_owner_only_record_and_atomic_batch(owner):
     assert all(row["status"] == "unreviewed" for row in initial["images"])
     edit = dict(images={row["key"]:row["digest"] for row in initial["images"]},
                 revision=initial["revision"], state="confirmed", note="授权记录甲")
+    summary = URL + "/summary"
+    assert client.get(summary).json() == dict(total=2, restricted=0, unreviewed=2, invalid=0)
     user["user_id"] = "8"
+    assert client.get(summary).status_code == 404
     assert client.get(URL).status_code == client.put(URL, json=edit).status_code == 404
     user["user_id"] = "7"
     assert client.put(URL, json={**edit, "note":"   "}).status_code == 422
@@ -83,6 +86,7 @@ def test_owner_only_record_and_atomic_batch(owner):
     assert rows["day"]["status"] == "confirmed"
     assert rows["night"]["status"] == "changed" and not rows["night"]["note"]
     (root/"assets/presentation/backgrounds/day.png").unlink()
+    assert client.get(summary).json() == dict(total=2, restricted=0, unreviewed=0, invalid=2)
     assert "missing" in {row["status"] for row in client.get(URL).json()["images"]}
 
 
@@ -92,6 +96,11 @@ def test_invalid_seal_or_private_record_is_not_overwritten(owner):
     (root/"web_image_digests.json").write_text(json.dumps({asset:"0"*64}),encoding="utf8")
     changed = next(row for row in client.get(URL).json()["images"] if row["key"]=="day")
     assert changed["status"] == "changed" and changed["digest"] is None
+    current = client.get(URL).json()
+    night = next(row for row in current["images"] if row["key"] == "night")
+    assert client.put(URL, json=dict(images={"night": night["digest"]}, revision=current["revision"],
+                                     state="restricted", note="限内部使用")).status_code == 200
+    assert client.get(URL + "/summary").json() == dict(total=2, restricted=1, unreviewed=0, invalid=1)
     record = root/".image-permissions.json"
     record.write_text("invalid",encoding="utf8")
     assert client.get(URL).status_code == 422 and record.read_text() == "invalid"

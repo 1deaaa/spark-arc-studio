@@ -872,6 +872,10 @@ const zhCN = {
     action: '迁移前停写，同时备份两座数据库、业务文件和配套配置。主密钥请另行安全保管。目录大小可能包含数据库文件，不能直接相加。',
   },
   imageCheck: {
+    checking: '正在核对版本用图…',
+    attention: '本版共 {total} 张图，使用受限 {restricted} 张、未记录 {unreviewed} 张、已变化或缺失 {invalid} 张。建议先取消，在版本中核对用图。',
+    recorded: '本版 {total} 张图均有作者核实记录。',
+    unavailable: '无法核对本版用图，建议先取消并检查版本。',
     title: '发布前核对用图',
     count: '{total} 张中 {n} 张需关注',
     scope: '列出这个版本的播放器可访问的图片，包括分支中未必出现的素材。依据仅自己可见，标记不会自动阻止分享。',

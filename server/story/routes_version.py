@@ -302,6 +302,11 @@ def version_images(version_id: str, response: Response, user: dict = Depends(get
     return _version_images(version_id, user, response)
 
 
+@version_router.get("/api/versions/{version_id}/images/summary")
+def version_image_summary(version_id: str, response: Response, user: dict = Depends(get_current_user)):
+    return _version_images(version_id, user, response).summary()
+
+
 @version_router.put("/api/versions/{version_id}/images", response_model=Inventory)
 def record_version_images(version_id: str, data: Edit, response: Response, user: dict = Depends(get_current_user)):
     return _version_images(version_id, user, response, data)

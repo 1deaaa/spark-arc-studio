@@ -260,6 +260,7 @@ const projectStore = useProjectStore();
 
 const versions = ref<VersionListItem[]>([]);
 const loading = ref(false);
+const checkingImages = ref(false);
 const shareToggleVersionId = ref<string | null>(null);
 const showModal = ref(false);
 const submitting = ref(false);
@@ -304,6 +305,7 @@ const currentDisplayFormat = computed<ContentFormat>(() => {
 });
 
 const spinDescription = computed(() => {
+  if (checkingImages.value) return t('imageCheck.checking');
   if (shareToggleVersionId.value) {
     return publicShareReviewEffective.value
       ? t('components.versionManager.shareReviewLoading')
@@ -569,15 +571,17 @@ async function toggleShare(ver: VersionListItem, value: boolean) {
     return;
   }
 
-  if (value) {
-    const confirmed = await confirmPublicShareEnable();
-    if (!confirmed) return;
-  }
-
+  if (shareToggleVersionId.value) return;
   const oldVal = ver.is_shared;
-  ver.is_shared = value;
   shareToggleVersionId.value = ver.id;
   try {
+    if (value) {
+      checkingImages.value = true;
+      const notice = await imageReviewNotice(ver.id);
+      if (!await confirmPublicShareEnable(notice) || globalShareDisabled.value) return;
+      checkingImages.value = false;
+    }
+    ver.is_shared = value;
     const res = await fetchWithAuth(`/api/versions/${ver.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -606,15 +610,35 @@ async function toggleShare(ver: VersionListItem, value: boolean) {
     const errorMessage = e instanceof Error ? e.message : t('components.versionManager.shareUpdateFailed');
     message.error(errorMessage);
   } finally {
+    checkingImages.value = false;
     shareToggleVersionId.value = null;
   }
 }
 
-function confirmPublicShareEnable(): Promise<boolean> {
+async function imageReviewNotice(id: string): Promise<string> {
+  try {
+    const response = await fetchWithAuth(`/api/versions/${encodeURIComponent(id)}/images/summary`);
+    if (response.ok) {
+      const { total, restricted, unreviewed, invalid } = await response.json();
+      if ([total, restricted, unreviewed, invalid].every(n => Number.isSafeInteger(n) && n >= 0)
+          && restricted + unreviewed + invalid <= total) {
+        if (!total) return '';
+        return restricted + unreviewed + invalid
+          ? t('imageCheck.attention', { total, restricted, unreviewed, invalid })
+          : t('imageCheck.recorded', { total });
+      }
+    }
+  } catch {
+    // 核对结果不可用时明确提示，仍由作者决定是否分享。
+  }
+  return t('imageCheck.unavailable');
+}
+
+function confirmPublicShareEnable(notice: string): Promise<boolean> {
   return new Promise((resolve) => {
     dialog.warning({
       title: t('components.versionManager.publicShareEnableWarning.title'),
-      content: t('components.versionManager.publicShareEnableWarning.content'),
+      content: [notice, t('components.versionManager.publicShareEnableWarning.content')].filter(Boolean).join('\n\n'),
       positiveText: t('components.versionManager.publicShareEnableWarning.positive'),
       negativeText: t('components.versionManager.publicShareEnableWarning.negative'),
       onPositiveClick: () => resolve(true),

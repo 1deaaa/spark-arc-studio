@@ -56,9 +56,24 @@ class Image(BaseModel):
     note: str = ""
 
 
+class ReviewSummary(BaseModel):
+    total: int
+    restricted: int
+    unreviewed: int
+    invalid: int
+
+
 class Inventory(BaseModel):
     revision: str
     images: list[Image]
+
+    def summary(self) -> ReviewSummary:
+        return ReviewSummary(
+            total=len(self.images),
+            restricted=sum(item.status == "restricted" for item in self.images),
+            unreviewed=sum(item.status == "unreviewed" for item in self.images),
+            invalid=sum(item.status in ("missing", "changed") for item in self.images),
+        )
 
 
 def _read(path: Path) -> Ledger:
