@@ -7,13 +7,13 @@ from pydantic import TypeAdapter
 
 from story.route_check import Route, Scenario, check_route
 from .catalog import (
-    GAME_BATCH, GAME_BOOKMARK, GAME_BUNDLE, GAME_HANDOFF, GAME_FEEDBACK, GAME_INIT, GAME_REPORT, GAME_SYNC, IDEA_BUILD, YARN_BUILD, INSTALL,
+    GAME_BATCH, GAME_BOOKMARK, GAME_REPRODUCE, GAME_BUNDLE, GAME_HANDOFF, GAME_FEEDBACK, GAME_INIT, GAME_REPORT, GAME_SYNC, IDEA_BUILD, YARN_BUILD, INSTALL,
     ADAPTATION, BENCH, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, CHECK_SPRITES, SpriteCheckInput, SpriteCheckReport, SpriteCheckRow, RECEIVE_ART, GUIDE, GAME_BUILD, GAME_CHECK,
     CheckRouteInput, ManuscriptInput, RECORDING_GUIDE, REVIEW_CARD, ReadingCardInput, ReadingQuestions,
 )
 from .guides import read_guide
 from .bench import run_bench
-from .game_delivery import build_game, build_idea, bundle_game, check_game, check_batch, handoff_game, init_game, report_game
+from .game_delivery import build_game, build_idea, reproduce_trial, bundle_game, check_game, check_batch, handoff_game, init_game, report_game
 
 
 def run_route(args: CheckRouteInput):
@@ -132,8 +132,9 @@ def execute_local(command, args):
 
         report = build_yarn(args)
         return report.model_dump(), 5 if not report.delivery or report.delivery.check.issues else 0
-    if command in {IDEA_BUILD, GAME_HANDOFF}:
-        report = build_idea(args) if command == IDEA_BUILD else handoff_game(args)
+    writers = {IDEA_BUILD: build_idea, GAME_HANDOFF: handoff_game, GAME_REPRODUCE: reproduce_trial}
+    if command in writers:
+        report = writers[command](args)
         return report.model_dump(), 5 if report.check.issues else 0
     if command == GAME_SYNC:
         from .game_sync import sync_game

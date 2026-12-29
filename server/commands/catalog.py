@@ -379,6 +379,11 @@ class GameSyncReceipt(BaseModel):
     actions_removed: list[str] = Field(default_factory=list)
 
 
+class ReproduceInput(Arguments):
+    input: TrialCase = Field(description="作者提供的含稿复测包，最多 256 KiB")
+    output: str = Field(min_length=1, description="写入新交接单，保留复测时的停留状态")
+
+
 class BookmarkInput(Arguments):
     file: str | None = Field(default=None, min_length=1, description="普通书签须提供同版 ARC，含稿复测包省略")
     input: TrialBookmark | TrialCase = Field(discriminator="format", description="试玩书签或含稿复测包 JSON 文件或 -，最多 256 KiB")
@@ -604,6 +609,9 @@ GAME_INIT = Command("game.init", "校验并生成 Unity 与 Godot 接入样例",
                     local=True, effect="create_local_directory", example_args=("--output", "story-demo"))
 GAME_SYNC = Command("game.sync", "预览并按版本更新交付目录中的剧情和路线，保留宿主代码", GameSyncInput, False,
                     GameSyncReceipt, local=True, effect="update_local_files", example_args=("--directory", "story-demo"))
+GAME_REPRODUCE = Command("game.reproduce", "把已核对的试玩结算或停留点转成单条引擎回归路线",
+                         ReproduceInput, False, GameInitReceipt, local=True, effect="create_local_file",
+                         input_limit=256 * 1024, example_args=("--input", "SparkArc.trial.json", "--output", "replay.handoff.json"))
 GAME_BOOKMARK = Command("game.bookmark", "离线核对作者试玩书签，定位到当次访问和门槛，不运行引擎动作",
                         BookmarkInput, False, BookmarkReport, local=True, input_limit=256 * 1024,
                         example_args=("--file", "story.arc", "--input", "SparkArc.bookmark.json"))
@@ -626,6 +634,6 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION,
-    INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_CHECK,
+    INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_REPRODUCE, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

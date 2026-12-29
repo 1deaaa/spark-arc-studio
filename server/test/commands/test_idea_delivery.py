@@ -40,6 +40,37 @@ def test_private_trial_case_matches_two_file_bookmark(tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)["data"] == report
 
 
+def test_reproduce_case_preserves_observed_stop_for_engine_init(tmp_path, capsys):
+    from commands.__main__ import main
+
+    fixture = Path(__file__).resolve().parents[3] / "client/src/services/__tests__/trialBookmark.json"
+    sample = json.loads(fixture.read_bytes())
+    source = tmp_path / "night.trial.json"
+    output = tmp_path / "replay.handoff.json"
+    case = dict(format="sparkarc.trial.case.v1", source=sample["source"], mark=sample["mark"])
+    source.write_text(json.dumps(case), encoding="utf8")
+    args = ["game", "reproduce", "--input", str(source), "--output", str(output), "--json"]
+    assert main(args) == 0
+    capsys.readouterr()
+    handoff = json.loads(output.read_bytes())
+    assert handoff["reader_review"]["focus"]["line"] == 7
+    route, = handoff["files"]["routes.json"]
+    assert route["choices"] == ["等灯亮"] and route["stop"] == "event" and route["stop_scene"] == "河口"
+    assert route["events"] == [] and route["actions"] == [] and route["ending"] == "等她把灯点起来。"
+    assert main(["game", "init", "--handoff", str(output), "--output", str(tmp_path / "trial"), "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)["data"]["check"]
+    assert not report["issues"] and report["routes"][0]["stopped"] == "event"
+    assert main(["game", "sync", "--directory", str(tmp_path / "trial"), "--handoff", str(output), "--json"]) != 0
+    assert "复测" in capsys.readouterr().out
+    assert main(args) != 0
+    assert json.loads(output.read_bytes()) == handoff
+    case["mark"]["checkpoint"] = "0" * 64
+    source.write_text(json.dumps(case), encoding="utf8")
+    bad = tmp_path / "bad.json"
+    assert main([*args[:-2], str(bad), "--json"]) != 0
+    assert not bad.exists()
+
+
 def test_quest_handoff_includes_actual_stops_and_only_settles_once(tmp_path):
     sample = Path(__file__).resolve().parents[3] / "presenter/Portable/examples/ferry/SparkArc.idea.json"
     idea = json.loads(sample.read_bytes())

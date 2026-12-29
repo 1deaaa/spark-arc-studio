@@ -431,6 +431,8 @@ Windows PowerShell 7 可用 `$env:TEMP/sparkarc-baseline.json`。基线只从本
 
 作者也可展开「试玩书签 → 交给开发助手复测」，主动下载含稿复测包。它包含完整 ARC（含未读剧情）与书签，最多 256 KiB，仅交给可信接收者。在同一稿的「读入书签」可以打开，不能替换当前稿件。开发助手离线执行 `python -m commands game bookmark --input SparkArc.trial.json --json`，文件名换成作者提供的实际路径，不再传 --file。旧版 CLI 需升级，或请作者使用普通书签和同版 ARC。
 
+若书签已经停在结算或条件门槛，开发助手可以执行 `python -m commands game reproduce --input SparkArc.trial.json --output replay.handoff.json --json`。先核对稿件与记录，再将实测选择、开局、收到的信号、动作声明、标记和计数投影为一条验收路线。重名选择无法按名称还原时拒绝转换。半途书签不能预演未读剧情。复测单含全部 ARC，只用于新目录的 game init，不进入 game sync。它记录当前行为，不能证明设计本身正确。使用内置动作清单，项目自定义动作不兼容时须单独核对。
+
 作者在「试玩书签」下载的普通书签文件含初始物品、选项序号和事件名。经作者指定后才用 `python -m commands game bookmark --file story.arc --input SparkArc.bookmark.json --json` 离线核对，书签最多 256 KiB，也可从标准输入传入。原稿须与保存时完全相同，包括换行。此命令没有网络和模型调用，不开放服务端本地文件读取。
 
 核对成功返回 verified。line 为最后看到的原稿行，occurrence 为第几次经过，pending_line 为停在门槛时尚未进入的原稿行。行号从 1 开始，没发生的项为 null。last_action_line 仅表示经过了动作声明。退出码 5 表示原稿不一致（source_changed）或路线无法复现（path_changed）。校验值用于检查一致性，不能证明文件来源。实际引擎动作仍要在宿主中复测。

@@ -162,6 +162,8 @@
           <details v-if="trial">
             <summary>{{ t('trialMark.caseTitle') }}</summary>
             <small>{{ t('trialMark.caseScope') }}</small>
+            <small>{{ t(index===trial.visits.length && ['end','played','event','blocked','missing'].includes(trial.status)
+              ? 'trialMark.engineReady' : 'trialMark.pointOnly') }}</small>
             <button type="button" :disabled="busy || editing" @click="saveBookmark(true)">
               <Download :size="15"/>{{ t('trialMark.caseSave') }}
             </button>

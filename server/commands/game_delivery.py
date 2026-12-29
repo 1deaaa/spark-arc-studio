@@ -12,7 +12,7 @@ from story.game_bindings import BindingTrace, EventCoverage
 from story.game_package import PackageError, cursor_change
 from .catalog import (
     BundleInput, BundleItem, BundleReport, BundleUnit, HandoffSource,
-    BookmarkInput, GameBatchInput, GameBatchItem, GameBatchRow, GameBatchReport, GameInitInput, GameInitReceipt, GameInput, GameCheckInput,
+    BookmarkInput, ReproduceInput, GameBatchInput, GameBatchItem, GameBatchRow, GameBatchReport, GameInitInput, GameInitReceipt, GameInput, GameCheckInput,
     HostObservation, GameReport, GameReportInput, ReplayChanges, IdeaBuildInput, YarnBuildInput, YarnReport, HandoffInput, FeedbackInput,
 )
 from .guides import GAME_GUIDE, read_guide
@@ -230,7 +230,14 @@ def _compile_studio(payload: bytes, *, yarn: bool = False) -> dict:
 
 def _deliver_studio(output: str, brief: dict) -> GameInitReceipt:
     kit = Path(__file__).resolve().parents[2] / "presenter/Portable"
-    return _write_handoff(output, _compile_sources(kit, kit / "actions.json", brief))
+    compiled = _compile_sources(kit, kit / "actions.json", brief)
+    return _write_handoff(output, compiled, reader_review=brief.get("reader_review"))
+
+
+def reproduce_trial(args: ReproduceInput) -> GameInitReceipt:
+    from story.trial_bookmark import reproduce_case
+
+    return _deliver_studio(args.output, reproduce_case(args.input))
 
 
 def build_idea(args: IdeaBuildInput) -> GameInitReceipt:
@@ -288,11 +295,15 @@ def _author_notes(args: HandoffSource | FeedbackInput, package, receipt, routes,
     return {"id": review_id, "notes": notes}
 
 
-def _write_handoff(output, compiled, args: HandoffInput | None = None):
+def _write_handoff(output, compiled, args: HandoffInput | None = None, *, reader_review: dict | None = None):
     _, receipt, check, _, _ = compiled
     if check.issues:
         return GameInitReceipt(output=None, package=receipt, check=check, files=[])
-    _write_json(Path(output), make_handoff(compiled, args))
+    handoff = make_handoff(compiled, args)
+    if reader_review is not None:
+        # 保留复测标记，使工作台与 game sync 都能识别单路线交接单。
+        handoff["reader_review"] = reader_review
+    _write_json(Path(output), handoff)
     return GameInitReceipt(output=output, package=receipt, check=check, files=[output])
 
 

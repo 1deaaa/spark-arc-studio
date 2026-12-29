@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from story.game_package import PackageRecord, compile_package
+from story.game_package import PackageError, PackageRecord, compile_package
 from story.game_runtime import STEP_LIMIT, GameTrial, TrialPath, replay_path
 
 
@@ -69,7 +69,7 @@ def _matches(run: GameTrial, mark: TrialBookmark) -> bool:
     return hashlib.sha256(payload).hexdigest() == mark.checkpoint
 
 
-def check_bookmark(source: str, mark: TrialBookmark) -> BookmarkReport:
+def _replay_bookmark(source: str, mark: TrialBookmark) -> GameTrial | BookmarkReport:
     if hashlib.sha256(source.encode("utf8")).hexdigest() != mark.source:
         return BookmarkReport(status="source_changed")
     package, receipt = compile_package(source)
@@ -80,6 +80,62 @@ def check_bookmark(source: str, mark: TrialBookmark) -> BookmarkReport:
     if not _matches(run, mark):
         return BookmarkReport(status="path_changed")
 
+    return run
+
+
+def reproduce_case(case: TrialCase) -> dict:
+    """从可验证的结局或门槛提取回归基线，不为半途书签补走后面的剧情。"""
+    from story.game_check import GameRoute
+
+    mark = case.mark
+    run = _replay_bookmark(case.source, mark)
+    if isinstance(run, BookmarkReport):
+        raise PackageError("复测包与剧本或路线不一致，请重新导出")
+    ended = run.status == "end"
+    # 在最后一句存书签时可能还没走完最后的出口，只有确认走至终态才记录出口效果。
+    if mark.position != len(run.visits) or not (ended or run.status in {"played", "blocked", "missing", "event"}):
+        raise PackageError("请在试玩结算或条件停留处导出复测包，不自动补走后文")
+    choices = []
+    actions = []
+    for visit in run.visits:
+        line = run.package.lines[visit.at]
+        actions.extend(line.actions)
+        if line.choices:
+            edge = line.choices[mark.path.choices[visit.choices]]
+            if sum(other.label == edge.label for other in line.choices) != 1:
+                raise PackageError("同一处有重名选项，无法转换成按选项名验收的路线")
+            choices.append(edge.label)
+    route = GameRoute(
+        id="replay-" + mark.checkpoint[:12],
+        choices=choices, events=mark.path.events,
+        initial=[{"key": key, "value": value} for key, value in mark.path.initial.items()],
+        counters=[{"key": key, "value": value} for key, value in run.counters.items()],
+        marks=list(dict.fromkeys(v.mark for v in run.visits if v.mark)), actions=actions,
+        ending=run.package.lines[run.visits[-1].at].text if run.visits else "",
+        stop=None if ended else run.status,
+        stop_scene=run.package.lines[run.pending].scene if run.pending is not None else "",
+    )
+    review = {"routes": [route.id], "evidence": []}
+    if run.visits:
+        last = run.visits[-1]
+        review["focus"] = {
+            "route": route.id, "scene": run.package.lines[last.at].scene,
+            "line": run.package.source_map.locations[last.at].line,
+            "step": len(run.visits) - 1, "choices": last.choices, "events": last.events,
+        }
+    return {
+        "format": "sparkarc.handoff.v1",
+        "reader_review": review,
+        "intent": "仅复现一次试玩观察到的结果。请与作者另行确认设计预期，勿据此覆盖正式关卡。",
+        "files": {"story.arc": case.source, "routes.json": [route.model_dump(exclude_none=True)]},
+    }
+
+
+def check_bookmark(source: str, mark: TrialBookmark) -> BookmarkReport:
+    run = _replay_bookmark(source, mark)
+    if isinstance(run, BookmarkReport):
+        return run
+    package = run.package
     # 只投影走过的部分。命令输出不泄露未读剧情、动作参数、背包键值或玩家台词。
     reached = run.visits[:mark.position + 1]
     terminal = mark.position == len(run.visits)
