@@ -32,6 +32,21 @@ export interface GameReport {
   changes?: { saves?: 'same' | 'dialogue' | 'structure'; script: boolean; intent: boolean; updated: number[]; added: number[]; removed: number; first?: ReplayPoint[] };
 }
 
+// 仅按回执原顺序比较，不把未报告的步骤记作零次，也不合并同一行的重复访问。
+export function compareHostRecords(report: Pick<GameReport,'engines'|'host'>) {
+  const missing=report.engines.filter(engine=>!report.host?.[engine]?.length);
+  const {Unity=[],Godot=[]}=report.host??{};
+  const paired=!!(Unity.length && Godot.length);
+  const rows=Array.from({length:Math.max(Unity.length,Godot.length)},(_,at)=>{
+    const a=Unity[at], b=Godot[at];
+    const difference=!paired ? null : !a || !b ? 'short'
+      : a.line!==b.line || a.kind!==b.kind ? 'sequence'
+      : a.count!==b.count ? 'quantity' : null;
+    return {at,difference,Unity:a,Godot:b};
+  });
+  return {missing,paired,rows,first:rows.find(row=>row.difference)};
+}
+
 export function parseGameReport(text: string, arc?: string): GameReport {
   const value = JSON.parse(text);
   if (value?.format !== 'sparkarc.replay.v1' || typeof value.baseline !== 'string' ||

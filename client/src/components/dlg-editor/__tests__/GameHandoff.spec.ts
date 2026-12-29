@@ -3,13 +3,44 @@ import { expect, it, vi } from 'vitest';
 import { downloadBlob } from '@/utils/downloadBlob';
 import GameHandoff from '../GameHandoff.vue';
 import { eventEntrances } from '@/services/gamePackage';
-import { gameBaseline, parseGameReport } from '@/services/gameReport';
+import { compareHostRecords, gameBaseline, parseGameReport } from '@/services/gameReport';
 import { flushPromises } from '@vue/test-utils';
 import { parseProposals, proposedBranches } from '@/services/gameProposal';
 
 vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string,params:unknown) =>
   ['gameRecovery.task','gameRecovery.eventTask','gameExport.checkId'].includes(key) ? JSON.stringify(params) : key }) }));
+
+it('双端报告保留重复访问，指出顺序、数量或尾部差异，开发委托只带定位数据',async()=>{
+  const arc='渡船\n未公开的结局';
+  const routes=[{id:'A',choices:[],ending:'抵达'}];
+  const action={line:1,kind:'action' as const,count:1,private:'玩家资料'};
+  const state={line:2,kind:'state' as const,count:2};
+  const engines=['Unity','Godot'] as ('Unity'|'Godot')[];
+  const pair=(Godot:typeof state[]|typeof action[])=>compareHostRecords({engines,host:{Unity:[action,action],Godot}});
+  expect(pair([action]).first).toMatchObject({at:1,difference:'short'});
+  expect(pair([state]).first?.difference).toBe('sequence');
+  expect(pair([action,action]).first).toBeUndefined();
+  expect(compareHostRecords({engines,host:{Unity:[action]}}).missing).toEqual(['Godot']);
+  const baseline=await gameBaseline(arc,routes,'');
+  const result={format:'sparkarc.replay.v1',engines,routes:1,baseline,note:'私密备注',
+    host:{Unity:[action,state],Godot:[action,{...state,count:1,private:'玩家资料'}]}};
+  const view=mount(GameHandoff,{props:{arc,routes}});
+  const picker=view.get('input[type=file]');
+  Object.defineProperty(picker.element,'files',{value:[{size:512,text:async()=>JSON.stringify(result)}]});
+  await picker.trigger('change');
+  await vi.waitFor(()=>expect(view.text()).toContain('gameHost.quantity'));
+  const host=view.getComponent({name:'HostReceipt'});
+  expect(host.text()).toContain('未公开的结局');
+  expect(host.text()).not.toContain('gameHost.action');
+  const task=host.findAll('details').find(d=>d.text().includes('outcome.delegate') && d.get('summary').text()==='outcome.delegate')!;
+  (task.element as HTMLDetailsElement).open=true;
+  await task.trigger('toggle');
+  const text=host.get<HTMLTextAreaElement>('textarea').element.value;
+  expect(JSON.parse(text.split('\n\n').at(-1)!)).toMatchObject({baseline,position:2,Unity:{count:2},Godot:{count:1}});
+  expect(text).not.toMatch(/玩家资料|私密备注|未公开/);
+  view.unmount();
+});
 
 it('同版回执在本地定位缺测台词，补测委托只提供版本',async()=>{
   const arc='岸边\n船已靠岸';

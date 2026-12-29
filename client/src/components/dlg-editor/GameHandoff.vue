@@ -102,7 +102,7 @@
             <small v-if="manual" role="alert">{{ t('handoffDesk.manual') }}</small>
           </details>
         </div>
-        <HostReceipt v-if="report.host && arc" :host="report.host" v-slot="{ line }">
+        <HostReceipt v-if="arc" :report="report" v-slot="{ line }">
           <ReportLine :line="line" :lines="sourceLines"><slot name="locate" :line="line" /></ReportLine>
         </HostReceipt>
         <EventCoverage v-if="report.event_coverage && arc" :coverage="report.event_coverage"

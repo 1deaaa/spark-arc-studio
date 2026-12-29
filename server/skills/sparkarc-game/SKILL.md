@@ -212,6 +212,8 @@ unity build "<工程路径>" --target StandaloneWindows64 --execute-method Spark
 - Godot 在 verify.gd 后依次加 `-- save` 和 `-- restore`，每次独立启动。分别保存 godot-save.log 和 godot-read.log。
 - 确认每次成功退出。给 game report 的参数改成 `--unity-save-log unity-save.log --unity-log unity-read.log` 和 / 或 `--godot-save-log godot-save.log --godot-log godot-read.log`。不要把两个阶段合成一个日志，不提交 .sparkarc-replay.json。存档已存在、输入版本变化或核对失败时保留现场，在新工程重验。重开检查只覆盖生成的剧情适配器，不能宣称玩家背包、云档或整个游戏都验证过。
 
+作者交来双端宿主差异时，先核对 baseline、同一测试路线、初始状态、事件顺序和记录范围。position 表示从 1 开始的报告顺序，line 表示原稿行号。不要按行号重排，重复访问同一行要保留。空缺只表示没有记录，不是零次触发。action 和 state 计数相同也不能证明动作参数或物品值相同。核对差异前后各一次访问，说明是否由取样范围、顺序或实际结算引起，只回传经过验证的回执。
+
 如果作者关心奖励是否到账、机关是否真的响应，单独跑获准的宿主集成用例。钟城内置样例用 GuildHost.Run 或不带阶段参数的 guild_host.gd，确认完整成功后，将本次独立日志通过 `--unity-host-log` 或 `--godot-host-log` 加给同引擎的 game report。仅使用实际产生的 SparkArc.Host.v1 记录。拒写是样例故意触发的保护检查，说明重试结果。未接入的游戏省略该参数，不用回放推测到账，不向作者发送玩家数据。
 
 工作台交接时，Unity 在双横线前加 `--log-file <独立日志绝对路径>`。Godot 将本次标准输出保存为 UTF-8。每个引擎只取一次成功运行的新日志，不能拼接或自造摘要。运行 `game report --handoff SparkArc.handoff.json --unity-log unity.log --godot-log godot.log --note "玩家能看见的变化及剩余事项" --output SparkArc.replay.json --json`，删去未运行端的日志参数。将回执文件交还作者，可在原稿中点「查看回执」。若改动了作者剧本或预期路线，先交回修改建议并取得新版交接单，不篡改旧回执。日志和工作目录不随回执发送。
