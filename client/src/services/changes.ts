@@ -72,6 +72,12 @@ export type SpeakerLine = {
   scene_index:number; scene:string; ordinal:number; choices:string[]; search:string; replacement:string;
 };
 
+export function proposeWorldDraft(project:string, draft:{
+  base:string; offset:number; original:string; content:string; request_id:string;
+}) {
+  return request<ChangeItem>(project,'/world-draft',draft);
+}
+
 export function proposeProfileDraft(project: string, draft: {
   character_id: number; name: string; original: string; content: string; request_id: string;
 }) {

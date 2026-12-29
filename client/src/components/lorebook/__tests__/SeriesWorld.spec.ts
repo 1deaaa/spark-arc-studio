@@ -4,6 +4,7 @@ import {createI18n} from 'vue-i18n';
 import zhCN from '@/i18n/locales/zh-CN';
 import {parseWorldviewMarkdown} from '@/utils/worldviewMarkdown';
 import {fieldSuggestions,selectWorldFields,applySeriesWorld, exportSeriesWorld, parseSeriesWorld, worldDependencies} from '@/services/seriesWorld';
+import WorldDraft from '../WorldDraft.vue';
 import SeriesWorldDialog from '../SeriesWorldDialog.vue';
 import {useWorldDocument} from '../useWorldDocument';
 import {fetchWithAuth} from '@/services/apiClient';
@@ -81,6 +82,30 @@ it('离开项目时提交编辑时的快照，迟到的读取和旧流不写入�
   expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toMatchObject({projectName:'冬',content:'雪地'});
   expect(doc.worldview.value).toBe('新书');
   expect(doc.worldviewSaveStatus.value).toBe('saved');
+});
+
+it('只送审当前模块，跨表情符号和同句使用码点位置，冲突时保留试改',async()=>{
+  const fetch=vi.mocked(fetchWithAuth);
+  fetch.mockClear();
+  const prefix='# 🌧潮汐\n## 北岸\n封港\n## 南岸\n';
+  const source=prefix+'封港';
+  const view=mount(WorldDraft,{props:{source,section:parseWorldviewMarkdown(source).sections[1],base:'a'.repeat(64),project:'海'},
+    global:{plugins:[createI18n({legacy:false,locale:'zh-CN',messages:{'zh-CN':zhCN}})]}});
+  const dialog=view.get('dialog').element;
+  dialog.showModal=()=>{dialog.open=true;};
+  await view.get('button').trigger('click');
+  await view.get('textarea').setValue('开放');
+  expect(fetch).not.toHaveBeenCalled();
+  fetch.mockResolvedValueOnce(new Response(null,{status:409}));
+  await view.findAll('footer button').at(-1)!.trigger('click');
+  await flushPromises();
+  expect(fetch.mock.calls[0][0]).toContain('/world-draft');
+  expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject({
+    offset:Array.from(prefix).length,original:'封港',content:'开放',
+  });
+  expect(view.get('textarea').element.value).toBe('开放');
+  expect(view.get('[role=alert]').text()).toContain('原稿已变动');
+  view.unmount();
 });
 
 it('另一个入口采纳提案后不覆盖新世界观，核对后的草稿按新版本保存',async()=>{

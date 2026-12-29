@@ -22,7 +22,12 @@
           v-model="worldview"
           :save-status="worldviewSaveStatus"
           @input="onWorldviewInput"
-        />
+        >
+          <template #trial="{section}">
+            <WorldDraft v-if="projectStore.currentProject" :project="projectStore.currentProject"
+              :section="section" :source="worldview" :base="worldBase"/>
+          </template>
+        </WorldviewMarkdownEditor>
       </div>
 
       <!-- 角色设定 -->
@@ -262,6 +267,7 @@ import ProfileConflict from './ProfileConflict.vue';
 import { createProfileDraft } from './profileDraft';
 import CharacterAtlas from './CharacterAtlas.vue';
 import { downloadBlob } from '@/utils/downloadBlob';
+import WorldDraft from './WorldDraft.vue';
 import { useWorldDocument } from './useWorldDocument';
 import WorldviewMarkdownEditor from './WorldviewMarkdownEditor.vue';
 import bus from '../../eventBus';
@@ -311,7 +317,7 @@ const props = defineProps({
   }
 });
 
-const { worldview, conflict, resolveConflict, worldviewSaveStatus, loadWorldview, onWorldviewInput, leave, startStream, appendStream } =
+const { worldview, worldBase, conflict, resolveConflict, worldviewSaveStatus, loadWorldview, onWorldviewInput, leave, startStream, appendStream } =
   useWorldDocument(() => projectStore.currentProject, saveLorebookSnapshot);
 const { t } = useI18n();
 

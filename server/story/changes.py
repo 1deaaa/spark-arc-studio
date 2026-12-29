@@ -9,14 +9,14 @@ from graphlib import TopologicalSorter
 from pathlib import Path, PurePosixPath
 
 from core.character_store import commit_profile_text
-from story.review_source import MAX_PROFILE_REVIEW_BYTES, ReviewSource, profile_changes, profile_id, read_review_source
+from story.review_source import MAX_PROFILE_REVIEW_BYTES, ReviewSource, WORLDVIEW_TARGET, setting_changes, profile_id, read_review_source
 from core.json_state import json_state_lock, save_json_file_atomic
 from core.manuscript_lock import manuscript_lock
 from core.text_patch import PatchPlan, plan_patch
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from core.project_private import private_folder
 from story.change_impact import check_impact, find_change_targets, locate_dialogue_edits, replay_edit, speaker_edits
-from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, ProfileDialogueProposal, ProfileDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
+from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, ProfileDialogueProposal, ProfileDraft, WorldDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
 from story.file_naming import build_display_story_path, resolve_manuscript
 
 
@@ -231,6 +231,16 @@ class ChangeBook:
         key = key or "novel-" + _digest(proposal.model_dump(exclude_none=True))[:32]
         return self._propose(proposal, key, False, "author")
 
+    def propose_world_draft(self, data: WorldDraft):
+        """试改只发送所在模块，按整篇版本和原文位置核对后进入审批。"""
+        with self._locked_project():
+            snapshot = read_review_source(self.user, self.project, WORLDVIEW_TARGET).snapshot
+            if snapshot.revision != data.base or not snapshot.content.startswith(data.original, data.offset):
+                raise ChangeConflict("世界观版本或原句已变化")
+            edits = setting_changes(data.original, data.content, offset=data.offset)
+            proposal = Proposal(path=WORLDVIEW_TARGET, base=data.base, edits=edits)
+            return self._propose(proposal, "world-" + data.request_id, False, "author")
+
     def propose_profile_draft(self, data: ProfileDraft):
         """按作者打开时的人物内容核对。只生成待审记录，不保存角色。"""
         with self._locked_project():
@@ -239,7 +249,7 @@ class ChangeBook:
             if target.character_name != data.name or target.snapshot.content != data.original:
                 raise ChangeConflict("角色已变更")
             proposal = Proposal(path=path, base=target.snapshot.revision,
-                                edits=profile_changes(data.original, data.content))
+                                edits=setting_changes(data.original, data.content))
             return self._propose(proposal, "profile-" + data.request_id, False, "author")
 
     def propose_profile_dialogues(self, data: ProfileDialogueProposal):

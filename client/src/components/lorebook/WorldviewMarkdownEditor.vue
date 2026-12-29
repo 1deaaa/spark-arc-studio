@@ -97,6 +97,7 @@
                 @input="e => updateSectionTitle((e.target as HTMLInputElement).value)"
               />
               <span v-else class="section-title-hero-text">{{ t('components.lorebookEditor.legacySection') }}</span>
+              <slot name="trial" :section="activeSection" />
             </div>
             <p class="section-hint-text">
               <span class="hint-meta-dot" />
@@ -798,6 +799,7 @@ function removeSection() {
 }
 
 .section-title-hero-input {
+  min-width: 0;
   width: 100%;
   max-width: 480px;
   padding: 2px 0;

@@ -35,6 +35,36 @@ def test_preserve_arc_controls(draft, search, replacement):
     assert book.inbox()["total"] == 0
 
 
+def test_world_module_trial_anchors_duplicate_text_and_never_autosaves(draft):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from agents.project_content import write_worldview, load_worldview
+    from core.auth import get_current_user
+    from story.routes_changes import router
+
+    book, _, _ = draft
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_current_user] = lambda: {"user_id": "1"}
+    client = TestClient(app)
+    url = "/api/changes/故事/world-draft"
+    module = "- 夜间：封港\n- 白天：开放"
+    start = "# 🌧潮汐\n## 北岸\n" + module + "\n## 南岸\n"
+    raw = start + module
+    base = write_worldview("1", "故事", raw).revision
+    data = dict(original=module, content="- 夜间：开放\n- 白天：封港", offset=len(start),
+                request_id="a"*32, base=base)
+    assert client.post(url, json=dict(data, offset=len(start)-1)).status_code == 409
+    assert client.post(url, json=dict(data, content="另起一行")).status_code == 400
+    first = client.post(url, json=data).json()
+    assert first["source"] == "author" and first["status"] == "pending"
+    assert client.post(url, json=data).json() == first
+    assert load_worldview("1", "故事") == raw
+    book.decide(Decision(request_id=first["request_id"], digest=first["digest"], action="apply", selected=[0]))
+    assert load_worldview("1", "故事") == start + module.replace("封港", "开放")
+    assert client.post(url, json=dict(data, request_id="b"*32)).status_code == 409
+
+
 def test_world_review_versions_partial_undo_and_late_autosave(draft):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient

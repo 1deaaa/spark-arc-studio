@@ -10,7 +10,11 @@ export function useWorldDocument(current:()=>string|null|undefined, cache:()=>vo
   const worldviewSaveStatus = ref<'idle'|'dirty'|'saving'|'saved'|'error'>('idle');
   const unsaved = new Map<string,Draft>();
   type Version = {owner:Draft['owner'];revision:string};
-  const saved = new Map<string,Version>();
+  const saved = shallowReactive(new Map<string,Version>());
+  const worldBase=computed(()=>{
+    const version=saved.get(current() ?? '');
+    return version && version.owner===getUserId() && worldviewSaveStatus.value==='saved' ? version.revision : '';
+  });
   const conflicts = shallowReactive(new Map<string,Version & {content:string}>());
   const conflict = computed(()=>{
     const row=conflicts.get(current() ?? '');
@@ -143,5 +147,5 @@ export function useWorldDocument(current:()=>string|null|undefined, cache:()=>vo
     if (revision===streamRevision) worldview.value+=text;
   }
 
-  return {conflict,resolveConflict,appendStream,worldview,worldviewSaveStatus,loadWorldview,onWorldviewInput,leave,startStream};
+  return {worldBase,conflict,resolveConflict,appendStream,worldview,worldviewSaveStatus,loadWorldview,onWorldviewInput,leave,startStream};
 }

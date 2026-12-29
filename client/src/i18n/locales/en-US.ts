@@ -1390,6 +1390,15 @@ const enUS = {
     write: "Write the next scene",
     newLabel: "Scene {n}",
   },
+  worldTrial: {
+    open: "Try edits",
+    guide: "Draft without autosaving. Review and accept each changed line separately.",
+    send: "Review {n} lines",
+    stale: "The original changed. Download your draft and compare with the latest version.",
+    limit: "Keep the same line count and nonempty text. Change up to 32 lines with edits up to 4,096 characters each.",
+    retry: "Could not submit. Your draft is still here. Try again.",
+    discard: "Discard this unsubmitted draft?",
+  },
   witness: {
     afterReading: "After each passage · Original → Revision",
     neitherKnows: "Neither knows",

@@ -24,13 +24,12 @@ WORLDVIEW_TARGET = "setting:worldview"
 MAX_PROFILE_REVIEW_BYTES = 2 * 1024 * 1024
 
 
-def profile_changes(original: str, content: str) -> list[Edit]:
+def setting_changes(original: str, content: str, *, offset: int = 0) -> list[Edit]:
     """保留变动处所在的短语。年龄从十六岁到十七岁时，不把单字「六」送去全文核对。"""
     before, after = original.split("\n"), content.split("\n")
     if len(before) != len(after):
         raise ValueError("整行增删请直接保存")
     edits = []
-    offset = 0
     separators = "：:，,；;。！？!?\t"
     for old, new in zip(before, after, strict=True):
         if old != new:
