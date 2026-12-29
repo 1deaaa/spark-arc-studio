@@ -8,6 +8,23 @@
         <strong>{{ t('seriesWorld.title') }}</strong>
         <button type="button" :aria-label="t('seriesWorld.close')" @click="dialog?.close()"><X :size="18" /></button>
       </header>
+      <section v-if="plan" ref="preview" class="preview" tabindex="-1">
+        <h3>{{ t('seriesWorld.preview') }}</h3>
+        <p>{{ t('seriesWorld.reviewHint') }}</p>
+        <article v-for="change in plan.changes" :key="change.title">
+          <b>{{ change.title }}</b>
+          <template v-if="change.replaced.length">
+            <small>{{ t('seriesWorld.replaced',{n:change.replaced.length}) }}</small>
+            <pre><del>{{ change.replaced.join('\n') }}</del></pre>
+          </template>
+          <small>{{ t(change.added?'seriesWorld.new':'seriesWorld.result') }}</small>
+          <pre>{{ change.body }}</pre>
+        </article>
+      </section>
+      <div v-show="!plan">
+      <button v-if="undo && undo.result===source" type="button" :disabled="busy" @click="restore">
+        <Undo2 :size="16"/>{{ t('seriesWorld.restore') }}
+      </button>
       <nav>
         <button type="button" :aria-pressed="!incoming" @click="chooseLocal">{{ t('seriesWorld.take') }}</button>
         <button type="button" :aria-pressed="!!incoming" @click="picker?.click()">{{ t('seriesWorld.read') }}</button>
@@ -76,14 +93,16 @@
           </div>
         </details>
       </article>
+      </div>
       <aside v-if="missing.length">{{ t('seriesWorld.missing') }} · {{ missing.join('、') }}</aside>
 
       <footer>
         <p v-if="error" role="alert">{{ t('seriesWorld.bad') }}</p>
         <span>{{ t('seriesWorld.count',{n:selection.length}) }}</span>
-        <button type="button" :disabled="!ready" @click="finish">
+        <button v-if="plan" type="button" @click="cancelPlan">{{ t('seriesWorld.reselect') }}</button>
+        <button ref="primary" type="button" :disabled="!ready" @click="finish">
           <Download v-if="!incoming" :size="16"/><Check v-else :size="16"/>
-          {{ t(incoming?'seriesWorld.apply':'seriesWorld.download') }}
+          {{ t(!incoming?'seriesWorld.download':needsReview && !plan?'seriesWorld.preview':'seriesWorld.apply') }}
         </button>
       </footer>
     </div>
@@ -91,10 +110,10 @@
 </template>
 
 <script setup lang="ts">
-import {computed, ref, shallowRef, watch} from 'vue';
+import {computed, nextTick, ref, shallowRef, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {Check, Download, LibraryBig, X} from '@lucide/vue';
-import {compareEditions, selectWorldFields, applySeriesWorld, exportSeriesWorld, parseSeriesWorld, worldDependencies,
+import {Check, Undo2, Download, LibraryBig, X} from '@lucide/vue';
+import {compareEditions, selectWorldFields, previewSeriesWorld, exportSeriesWorld, parseSeriesWorld, worldDependencies,
   worldLimit, type SeriesWorld} from '@/services/seriesWorld';
 import type {WorldviewSection} from '@/utils/worldviewMarkdown';
 import SeriesShelf from './SeriesShelf.vue';
@@ -167,6 +186,24 @@ const snapshot = computed(()=>{
   try { return exportSeriesWorld(series.value,edition.value,selection.value); }
   catch { return ''; }
 });
+const preview=ref<HTMLElement>();
+const primary=ref<HTMLButtonElement>();
+const plan=shallowRef<ReturnType<typeof previewSeriesWorld>>();
+const undo=shallowRef<{source:string;result:string}>();
+const needsReview=computed(()=>rows.value.some((row,i)=>row.status==='changed' &&
+  (indices.value.includes(i) || partial.value[i]?.length)));
+watch(selection,()=>{plan.value=undefined;},{flush:'sync'});
+function cancelPlan(){
+  plan.value=undefined;
+  nextTick(()=>primary.value?.focus());
+}
+function restore(){
+  if(!undo.value || undo.value.result!==props.source || props.busy) return;
+  const original=undo.value.source;
+  undo.value=undefined;
+  emit('apply',original);
+  dialog.value?.close();
+}
 const brief = computed(()=>{
   if (!selection.value.length || incoming.value || !visible.value) return '';
   try {
@@ -231,7 +268,9 @@ function reset() {
   partial.value=[];
   indices.value=[];
 }
+watch(()=>props.project,()=>{undo.value=undefined;reset();dialog.value?.close();});
 watch(()=>props.source,()=>{
+  if(undo.value?.result!==props.source) undo.value=undefined;
   if (!visible.value) return;
   reset();
   dialog.value?.close();
@@ -258,8 +297,16 @@ async function readFile() {
 function finish() {
   if (!ready.value) return;
   try {
-    if (incoming.value) emit('apply',applySeriesWorld(props.source,selection.value));
-    else {
+    if (incoming.value) {
+      const next=plan.value ?? previewSeriesWorld(props.source,selection.value);
+      if (!plan.value && needsReview.value) {
+        plan.value=next;
+        nextTick(()=>preview.value?.focus());
+        return;
+      }
+      undo.value={source:props.source,result:next.result};
+      emit('apply',next.result);
+    } else {
       const data=exportSeriesWorld(series.value,edition.value,selection.value);
       downloadBlob(new Blob([data],{type:'application/json'}),'SparkArc.world.json');
     }
@@ -282,6 +329,11 @@ header strong {font-size:21px;font-weight:500}
 nav {margin-bottom:16px;flex-wrap:wrap}
 footer p {width:100%}
 footer {position:sticky;bottom:0;background:var(--spark-revision-paper);border-top:1px solid var(--spark-revision-rule)}
+.preview article {display:block}
+.preview b,.preview small {display:block;margin:6px 0}
+.preview del {text-decoration-color:var(--spark-revision-mark);color:var(--spark-text-muted)}
+.preview pre {padding:6px 10px;border-inline-start:2px solid var(--spark-revision-rule)}
+.preview pre:last-child {background:linear-gradient(105deg,var(--spark-revision-wash),transparent)}
 .baseline {display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px;background:linear-gradient(100deg,var(--spark-revision-wash),transparent);margin-bottom:10px}
 .baseline small {flex-basis:100%}
 .old {margin-top:8px;border-inline-start:2px solid var(--spark-revision-rule);padding-inline-start:10px}

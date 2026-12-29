@@ -176,6 +176,9 @@ it('系列升级只预选来稿独有改动，不带入冲突、遗漏、重名�
     expect(view.get('footer button').attributes('disabled')).toBeDefined();
     await view.findAll('.baseline button')[1].trigger('click');
     await view.get('footer button').trigger('click');
+    expect(view.emitted('apply')).toBeUndefined();
+    expect(view.get('.preview').text()).toContain('本书支线');
+    await view.findAll('footer button').at(-1)!.trigger('click');
     const result=view.emitted('apply')![0][0] as string;
     expect(result).toMatch(/本书支线\n- 始建：冬\n- 建材：\s*石\n- 名字：小桥\n- 别称：旧/);
     expect(result).toContain('## 码头\n秋');
@@ -258,5 +261,37 @@ it('固定本书参考后按需获取两版，上架顺序与选择不修改当�
     expect(view.text()).toContain('春 → 冬');
     expect(view.get('footer button').attributes('disabled')).toBeDefined();
     expect(view.emitted('apply')).toBeUndefined();
+  } finally {view.unmount();}
+});
+
+it('整条覆盖展示失去的旧备注，能返回调整并在没有后续改动时原样撤销',async()=>{
+  const source='前言\r\n## 渡口\r\n本书备注\r\n本书备注\r\n## 尾声\r\n保留';
+  const view=mount(SeriesWorldDialog,{props:{source,sections:parseWorldviewMarkdown(source).sections,active:0,busy:false},
+    global:{plugins:[createI18n({legacy:false,locale:'zh-CN',messages:{'zh-CN':zhCN}})]}});
+  const dialog=view.get('dialog').element as HTMLDialogElement;
+  dialog.showModal=()=>{dialog.open=true;};
+  dialog.close=()=>{dialog.open=false;};
+  try {
+    await view.get('button').trigger('click');
+    const picker=view.get('input[type=file]');
+    const incoming=exportSeriesWorld('江上','冬',[{title:'渡口',body:'本书备注\n新资料'}]);
+    Object.defineProperty(picker.element,'files',{value:[{size:incoming.length,text:async()=>incoming}]});
+    await picker.trigger('change');
+    await flushPromises();
+    await view.get('input[aria-label="渡口"]').setValue(true);
+    await view.get('footer button').trigger('click');
+    expect(view.get('.preview del').text()).toBe('本书备注');
+    expect(view.get('.preview').text()).not.toContain('尾声');
+    expect(view.emitted('apply')).toBeUndefined();
+    await view.get('footer button').trigger('click');
+    expect(view.find('.preview').exists()).toBe(false);
+    await view.get('footer button').trigger('click');
+    await view.findAll('footer button').at(-1)!.trigger('click');
+    const result=view.emitted('apply')![0][0] as string;
+    expect(result).toContain('新资料');
+    await view.setProps({source:result,sections:parseWorldviewMarkdown(result).sections});
+    await view.get('button').trigger('click');
+    await view.findAll('button').find(b=>b.text().includes('撤销上一次'))!.trigger('click');
+    expect(view.emitted('apply')![1]).toEqual([source]);
   } finally {view.unmount();}
 });

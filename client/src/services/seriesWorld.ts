@@ -147,3 +147,29 @@ export function applySeriesWorld(source:string, entries:WorldEntry[]) {
   const result = chunks.join('\n');
   return result + (extra.length && result ? newline+newline : '') + extra.join(newline+newline);
 }
+
+// 只标出不再原样保留的非空行。重复行按出现次数抵消，不把段落调序当成删除。
+function replacedLines(before:string, after:string) {
+  const remaining=new Map<string,number>();
+  for(const line of after.split('\n')) remaining.set(line,(remaining.get(line) ?? 0)+1);
+  return before.split('\n').filter(line=>{
+    if(!line.trim()) return false;
+    const count=remaining.get(line) ?? 0;
+    if(!count) return true;
+    remaining.set(line,count-1);
+    return false;
+  });
+}
+
+export function previewSeriesWorld(source:string, entries:WorldEntry[]) {
+  const result=applySeriesWorld(source,entries);
+  const original=compareWorld(parseWorldviewMarkdown(source).sections,entries);
+  const merged=compareWorld(parseWorldviewMarkdown(result).sections,entries);
+  const changes=original.map(({entry,local},i)=>{
+    const current=merged[i].local;
+    if(!current || current.body!==entry.body.trimEnd()) throw new Error('world_merge');
+    return {title:entry.title,body:current.body,added:!local,
+      replaced:local ? replacedLines(local.body,current.body) : []};
+  });
+  return {result,changes};
+}

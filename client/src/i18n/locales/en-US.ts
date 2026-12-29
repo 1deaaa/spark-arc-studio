@@ -1247,6 +1247,12 @@ const enUS = {
     failed: 'Shelf unavailable. Refresh and verify before retrying.',
   },
   seriesWorld: {
+    preview: 'Preview book changes',
+    reviewHint: 'Review each selected entry in full. Struck lines will change or be removed. Unselected entries stay intact.',
+    replaced: '{n} lines replaced or removed',
+    result: 'After applying',
+    reselect: 'Adjust selection',
+    restore: 'Undo last series import',
     compare: 'Compare with an older file',
     wrongBase: 'Choose a previous file from this series or leave comparison.',
     basis: 'Use the version this book started from. Select entries or fields changed only in the incoming file, then check them. Missing entries do not imply deletion.',
