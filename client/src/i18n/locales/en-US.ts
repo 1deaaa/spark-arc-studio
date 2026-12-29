@@ -606,6 +606,7 @@ const enUS = {
     review: "{n} skipped passages need review",
   },
   castArt: {
+    duplicateSlot: "Multiple versions of candidate {n}. A skip mark applies to all versions of this number.",
     gaps: "Checked {done} · {left} remaining",
     localMarks: "Mark existing candidate numbers for both modes. Local to this panel, no upload. Changes regroup from the first batch.",
     slot: "Candidate {n}",

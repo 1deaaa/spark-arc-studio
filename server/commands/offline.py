@@ -66,12 +66,18 @@ def read_questions(args: ReadingCardInput) -> ReadingQuestions:
 def check_sprites(args: SpriteCheckInput) -> SpriteCheckReport:
     from story.presentation_manifest import MAX_IMAGE_BYTES, PresentationAssetError, verify_sprite_png
 
+    if sum(bool(value) for value in (args.package, args.roles, args.files)) > 1:
+        raise ValueError("请只选 --files、--package 或 --roles 中的一种核对方式")
     requested = None
+    if args.files:
+        requested = args.files.split(",")
+        if (len(requested) > 16 or len(set(requested)) != len(requested)
+                or not all(re.fullmatch(r"sprite-([0-9]{1,20}|s[a-f0-9]{12})-0[1-4]\.png", name)
+                           for name in requested)):
+            raise ValueError("请提供最多 16 个不重复的委托文件名")
     if args.package:
         from story.art_package import receive_art_package
 
-        if args.roles:
-            raise ValueError("按补画包核对时请省略 --roles")
         requested = receive_art_package(args.package, None).brief.outputFiles
         if not requested:
             raise ValueError("绘图包没有候选清单，请改用 --roles 核对角色")
@@ -86,16 +92,16 @@ def check_sprites(args: SpriteCheckInput) -> SpriteCheckReport:
                 raise ValueError("每批最多 16 张")
     expected = list(dict.fromkeys(args.roles.split(","))) if args.roles else []
     if requested:
-        expected = [requested[0].split("-")[1]]
+        expected = list(dict.fromkeys(name.split("-")[1] for name in requested))
     rows = []
     for path in sorted(paths):
         row = SpriteCheckRow(file=path.name)
         rows.append(row)
-        match = re.fullmatch(r"sprite-([0-9]{1,20})-[0-9]+\.png", path.name, re.IGNORECASE | re.ASCII)
+        match = re.fullmatch(r"sprite-([0-9]{1,20}|s[a-f0-9]{12})-[0-9]+\.png", path.name, re.IGNORECASE | re.ASCII)
         if not match:
             row.error = "请按 sprite-角色编号-候选号.png 命名"
             continue
-        row.character = match[1]
+        row.character = match[1].lower()
         if requested and row.file not in requested:
             row.error = "不在本次补画清单中"
             continue

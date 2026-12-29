@@ -500,6 +500,8 @@ class RecutInput(Arguments):
 
 
 class SpriteCheckInput(Arguments):
+    files: str | None = Field(default=None, min_length=1, max_length=640,
+                              description="复制委托的候选文件名，用半角逗号分隔，支持代号。与 --roles、--package 互斥")
     package: str | None = Field(default=None, min_length=1, description="按立绘补画包逐张核对，不能同时指定角色列表")
     directory: str = Field(min_length=1, description="本机候选目录，只检查第一层的 sprite- 开头文件，最多 16 张")
     roles: str | None = Field(default=None, max_length=335, pattern=r"^[0-9]{1,20}(,[0-9]{1,20}){0,15}$",

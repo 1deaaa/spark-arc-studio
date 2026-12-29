@@ -143,6 +143,27 @@ def test_art_brief_uses_native_project_style_without_images_or_writes(api, tmp_p
     assert native == brief["prompt"]
 
 
+def test_sprite_study_exact_files(tmp_path, capsys):
+    from PIL import Image
+
+    first = "sprite-s0123456789ab-02.png"
+    other = "sprite-s111111111111-01.png"
+    image = Image.new("RGBA", (2, 3))
+    image.putpixel((0, 0), (0, 0, 255, 255))
+    image.save(tmp_path / first)
+    args = ["art", "sprites", "--directory", str(tmp_path), "--json", "--files"]
+    for bad in (first + "," + first, "../" + first, first.replace("02.png", "05.png")):
+        assert main(args + [bad]) == 2
+    assert main(args + [first, "--roles", "7"]) == 2
+    capsys.readouterr()
+    assert main(args + [first + "," + other]) == 5
+    result = json.loads(capsys.readouterr().out)["data"]
+    assert result["missing_files"] == [other] and result["missing"] == ["s111111111111"]
+    image.save(tmp_path / other)
+    assert main(args + [first + "," + other]) == 0
+    assert json.loads(capsys.readouterr().out)["data"]["ready"]
+
+
 def test_art_package_requires_matching_brief_and_complete_local_images(api, tmp_path, capsys):
     from io import BytesIO
     from pathlib import Path

@@ -44,6 +44,7 @@
               <option v-for="role in missing" :key="role.id" :value="role.id">{{ role.name }} · #{{ role.id }}</option>
             </select>
           </label>
+          <small v-if="duplicate" role="status">{{ t('castArt.duplicateSlot',{n:slotNumber}) }}</small>
           <button v-if="slotNumber && role && current.ready && !current.error" type="button" :disabled="pending"
             :aria-pressed="!!received?.get(role.id)?.has(slotNumber)"
             @click="emit('mark',role.id,slotNumber)">
@@ -81,6 +82,8 @@ const slotNumber=computed(()=>{
   const item=current.value;
   return item && item.suggested===item.id && item.slot>0 && item.slot<=(props.copies??0) ? item.slot : 0;
 });
+const duplicate=computed(()=>slotNumber.value>0 && items.value.some(item=>
+  item!==current.value && item.id===current.value?.id && item.suggested===item.id && item.slot===slotNumber.value));
 const tones=['paper','night','grid'] as const;
 const backdrop=ref<typeof tones[number]>('grid');
 const compare=ref(false);

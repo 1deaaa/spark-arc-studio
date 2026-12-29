@@ -205,3 +205,5 @@
 在立绘委托里勾选已核对的候选，展开「核对画面」选择一个人，确认画面要求、交付文件名和参考图后下载。每份包只包含所选人物这次要补的编号、绘图要求和已确认的参考。包内可能含私密剧情、角色编号和图片元数据。只发给获准使用这些资料的助手。更改勾选后请用新包替换旧包。只用代号试画时仍只交新描述。
 
 普通单图保留 sparkarc.art.v1。按角色补画用 sparkarc.art.v2，助手使用新版 CLI 的 art receive 核对委托，交回前以 art sprites --directory candidates --package sprite-0-02-04.art.zip --json 核对实际文件。替换包名。missing 表示未收到合格候选的角色，missing_files 表示尚无合格图片的具体候选，清单外的立绘也会单独报错。核对通过后仍由作者决定是否采用。
+
+代号试画只需提供新描述和代号文件名。助手在本地用 art sprites --directory candidates --files sprite-s0123456789ab-01.png,sprite-s0123456789ab-03.png --json 精确核对。只传本批文件名，不传人物表。与 --roles、--package 三选一。面板内同一个人同一候选号存在多个版本时可对照挑选，跳过标记对该编号所有版本生效。
