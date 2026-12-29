@@ -1,0 +1,99 @@
+"""公开版本也仅允许作者查看或更新图片授权依据。"""
+import asyncio
+import json
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from core import utils
+from core.models import ProjectVersion, User
+from story import presentation_manifest as pm, routes_version as versions
+from story.routes_share import _serve_snapshot_asset
+
+
+@pytest.fixture
+def owner(tmp_path, monkeypatch):
+    monkeypatch.setattr(utils, "USERDATA_ROOT", str(tmp_path / "userdata"))
+    monkeypatch.setattr(versions, "SHARES_DIR", str(tmp_path))
+    engine = create_engine("sqlite:///" + (tmp_path / "platform.db").as_posix())
+    User.__table__.create(engine)
+    ProjectVersion.__table__.create(engine)
+    session = sessionmaker(bind=engine)
+    monkeypatch.setattr(versions, "UserInfoSession", session)
+    snapshot = tmp_path / "ver_sample.db"
+    snapshot.touch()
+    with session() as db:
+        db.add(ProjectVersion(id="sample", version_name="样本", project_name="海港",
+                              user_id=7, snapshot_path=str(snapshot), is_shared=True))
+        db.commit()
+    root = Path(pm.snapshot_sidecar_dir(str(snapshot)))
+    manifest = pm.empty_manifest()
+    for key, kind, directory, target in [
+        ("day", "background", "backgrounds", "web"),
+        ("night", "scene_illustration", "illustrations", "web"),
+        ("game", "background", "backgrounds", "unity"),
+        ("guide", "style_reference", "references", "web"),
+    ]:
+        path = f"assets/presentation/{directory}/{key}.png"
+        (root/path).parent.mkdir(parents=True, exist_ok=True)
+        (root/path).write_bytes(key.encode())
+        manifest["assets"][key] = dict(id=key, path=path, type=kind, targets=[target],
+                                        source="ai", prompt="私人提示词")
+    pm.save_manifest_to_root(str(root), manifest)
+    app = FastAPI()
+    app.include_router(versions.version_router)
+    user = {"user_id": "7"}
+    app.dependency_overrides[versions.get_current_user] = lambda: user
+    try:
+        with TestClient(app) as client:
+            yield client, user, root, str(snapshot)
+    finally:
+        engine.dispose()
+
+
+URL = "/api/versions/sample/images"
+
+
+def test_owner_only_record_and_atomic_batch(owner):
+    client, user, root, snapshot = owner
+    initial = client.get(URL).json()
+    assert {row["key"] for row in initial["images"]} == {"day", "night"}
+    assert "私人提示词" not in str(initial)
+    assert all(row["status"] == "unreviewed" for row in initial["images"])
+    edit = dict(images={row["key"]:row["digest"] for row in initial["images"]},
+                revision=initial["revision"], state="confirmed", note="授权记录甲")
+    user["user_id"] = "8"
+    assert client.get(URL).status_code == client.put(URL, json=edit).status_code == 404
+    user["user_id"] = "7"
+    assert client.put(URL, json={**edit, "note":"   "}).status_code == 422
+    assert client.put(URL, json=edit).status_code == 200
+    assert client.put(URL, json=edit).status_code == 409
+    current = client.get(URL).json()
+    assert all(row["note"] == edit["note"] for row in current["images"])
+    assert edit["note"] not in str(pm.player_manifest(snapshot, include_digests=True))
+    assert _serve_snapshot_asset(snapshot, ".image-permissions.json").status_code == 404
+    edit.update(revision=current["revision"], state="restricted")
+    (root/"assets/presentation/illustrations/night.png").write_bytes(b"replacement")
+    assert client.put(URL, json=edit).status_code == 409
+    rows = {row["key"]:row for row in client.get(URL).json()["images"]}
+    assert rows["day"]["status"] == "confirmed"
+    assert rows["night"]["status"] == "changed" and not rows["night"]["note"]
+    (root/"assets/presentation/backgrounds/day.png").unlink()
+    assert "missing" in {row["status"] for row in client.get(URL).json()["images"]}
+
+
+def test_invalid_seal_or_private_record_is_not_overwritten(owner):
+    client, user, root, snapshot = owner
+    asset = "assets/presentation/backgrounds/day.png"
+    (root/"web_image_digests.json").write_text(json.dumps({asset:"0"*64}),encoding="utf8")
+    changed = next(row for row in client.get(URL).json()["images"] if row["key"]=="day")
+    assert changed["status"] == "changed" and changed["digest"] is None
+    record = root/".image-permissions.json"
+    record.write_text("invalid",encoding="utf8")
+    assert client.get(URL).status_code == 422 and record.read_text() == "invalid"
+    asyncio.run(versions.delete_version("sample", user))
+    assert not root.exists()

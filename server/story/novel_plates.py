@@ -39,15 +39,16 @@ def _heading(line: str) -> bool:
                              line, re.I))
 
 
-def _source(user: str, project: str, key: str) -> bytes:
-    asset = pm.web_manifest(pm.load_project_manifest(user, project))["assets"].get(key)
+def _source(user: str, project: str, key: str) -> tuple[bytes, str]:
+    manifest = pm.load_project_manifest(user, project)
+    asset = pm.web_manifest(manifest)["assets"].get(key)
     if not asset or asset["type"] not in ("scene_illustration", "background"):
         raise PlateError("插图需要重新选择")
     path = Path(pm.get_project_asset_path(user, project, asset["path"]))
     if path.resolve() != path.absolute() or not path.is_file() or path.stat().st_size > 25 * 1024 * 1024:
         raise PlateError("插图文件不可用")
     try:
-        return path.read_bytes()
+        return path.read_bytes(), pm.image_origin(manifest["assets"][key])
     except OSError as exc:
         raise PlateError("读取选图失败") from exc
 
@@ -61,7 +62,8 @@ def _version(text_hash: str, data: bytes) -> str:
 
 
 def find_plates(user: str, project: str, content: str, query: PlateQuery):
-    version = _version(_scope(user, project, content), _source(user, project, query.asset))
+    data, _ = _source(user, project, query.asset)
+    version = _version(_scope(user, project, content), data)
     matches = []
     title = ""
     for number, paragraph in enumerate(_paragraphs(content)):
@@ -107,17 +109,19 @@ def snapshot_plates(user: str, project: str, snapshot: str, content: str, plates
             raise PlateError("每段只能放一张插图")
         seen.add(plate.paragraph)
         paragraph = paragraphs[plate.paragraph]
-        data = _source(user, project, plate.asset)
+        data, origin = _source(user, project, plate.asset)
         if (plate.version != _version(text_hash, data) or _heading(paragraph)
                 or not paragraph.startswith(plate.quote, plate.offset)):
             raise PlateError("插图或原文变化，请重新核对")
         key = f"plate_{index}"
         path = f"{pm.ILLUSTRATION_DIR}/{key}.webp"
         _save_image(data, Path(pm.get_snapshot_asset_path(snapshot, path)))
-        manifest["assets"][key] = dict(id=key, path=path, type="scene_illustration", targets=["web"], mimeType="image/webp")
+        manifest["assets"][key] = dict(id=key, path=path, type="scene_illustration", targets=["web"],
+                                       mimeType="image/webp", source=origin)
         bindings.append(dict(paragraph=plate.paragraph, offset=plate.offset, quote=plate.quote, alt=plate.alt, id=key))
     manifest["runtime"]["web"]["plates"] = bindings
     pm.save_manifest_to_root(root, manifest)
+    pm.seal_web_images(snapshot)
 
 
 def reader_plates(snapshot: str, content: str):

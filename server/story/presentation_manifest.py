@@ -603,6 +603,50 @@ def get_snapshot_asset_path(snapshot_path: str, rel_path: str) -> str:
     return _safe_presentation_asset_path(_snapshot_sidecar_dir(snapshot_path), rel_path)
 
 
+def image_digest(path: str) -> str:
+    with open(path, "rb") as stream:
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: stream.read(262144), b""):
+            digest.update(chunk)
+        return digest.hexdigest()
+
+
+def snapshot_image_digests(snapshot: str, *, strict: bool = False) -> dict:
+    path = os.path.join(_snapshot_sidecar_dir(snapshot), _WEB_DIGESTS)
+    if strict and os.path.lexists(path):
+        if os.path.realpath(path) != os.path.abspath(path):
+            raise PresentationAssetError("封存记录不可读")
+        with open(path, encoding="utf-8") as stream:
+            values = json.load(stream)
+        if not isinstance(values, dict):
+            raise PresentationAssetError("封存记录不可读")
+        return values
+    return load_json_file(path, dict)
+
+
+def image_origin(asset: dict) -> str:
+    source = asset.get("source")
+    return source if source in ("upload", "ai") else "unknown"
+
+
+def seal_web_images(snapshot_path: str) -> None:
+    sidecar = _snapshot_sidecar_dir(snapshot_path)
+    # 只在封存时读取已复制的 Web 画面。独立存放，恢复原稿时不会带入过期摘要。
+    digests = {}
+    for asset in player_manifest(snapshot_path)["assets"].values():
+        rel = asset["path"]
+        if rel in digests:
+            continue
+        try:
+            path = get_snapshot_asset_path(snapshot_path, rel)
+            if os.path.isfile(path):
+                digests[rel] = image_digest(path)
+        except (OSError, PresentationAssetError):
+            continue
+    if digests:
+        save_json_file_atomic(os.path.join(sidecar, _WEB_DIGESTS), digests)
+
+
 def copy_presentation_snapshot(user_id: str, project_name: str, snapshot_path: str) -> Optional[str]:
     """把项目演出 manifest 与资产目录复制到快照 sidecar。"""
     with _MANIFEST_LOCK:
@@ -628,24 +672,7 @@ def copy_presentation_snapshot(user_id: str, project_name: str, snapshot_path: s
             os.makedirs(os.path.dirname(target_assets), exist_ok=True)
             shutil.copytree(source_assets, target_assets, dirs_exist_ok=True)
 
-        # 只在封存时读取已复制的 Web 画面。独立存放，恢复原稿时不会带入过期摘要。
-        digests = {}
-        for asset in player_manifest(snapshot_path)["assets"].values():
-            rel = asset["path"]
-            if rel in digests:
-                continue
-            try:
-                path = get_snapshot_asset_path(snapshot_path, rel)
-                if os.path.isfile(path):
-                    with open(path, "rb") as stream:
-                        digest = hashlib.sha256()
-                        for chunk in iter(lambda: stream.read(262144), b""):
-                            digest.update(chunk)
-                        digests[rel] = digest.hexdigest()
-            except (OSError, PresentationAssetError):
-                continue
-        if digests:
-            save_json_file_atomic(os.path.join(sidecar, _WEB_DIGESTS), digests)
+        seal_web_images(snapshot_path)
         return sidecar
 
 
@@ -739,7 +766,7 @@ def player_manifest(snapshot_path: str, *, include_digests: bool = False) -> dic
     """访客只需要播放器资源。生图参数、设计参考和作者在快照中的完整清单仍由原工程持有。"""
     manifest = web_manifest(load_snapshot_manifest(snapshot_path))
     if include_digests:
-        digests = load_json_file(os.path.join(_snapshot_sidecar_dir(snapshot_path), _WEB_DIGESTS), dict)
+        digests = snapshot_image_digests(snapshot_path)
         if isinstance(digests, dict):
             for asset in manifest["assets"].values():
                 value = digests.get(asset["path"])

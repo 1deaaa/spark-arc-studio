@@ -88,6 +88,7 @@
               {{ t('components.versionManager.publicShareDisabledOnItem') }}
             </ui-alert>
 
+            <VersionImages :version="ver.id" />
             <div class="version-actions">
               <div class="version-actions__primary">
                 <ui-button
@@ -201,6 +202,7 @@ import { BookOpen, Clapperboard, CloudDownload, Copy, Play, RefreshCw, Save, Squ
 import { fetchWithAuth } from '@/services/api';
 import { useMainlandComplianceLocale } from '@/i18n/compliance';
 import { useProjectStore } from '@/components/stores/projectStore';
+import VersionImages from './VersionImages.vue';
 import NovelPlatePicker from './NovelPlatePicker.vue';
 import SparkTag from '@/components/share/SparkTag.vue';
 import { useVersionRestore } from './useVersionRestore';

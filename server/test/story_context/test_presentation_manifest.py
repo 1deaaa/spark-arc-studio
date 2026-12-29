@@ -382,6 +382,10 @@ def test_novel_plates_repeated_quote_rejects_stale_content_and_freezes_only_sele
     assert reader["paragraph"] == 2 and reader["quote"] == "信到了"
     asset, = pm.player_manifest(snapshot)["assets"].values()
     assert asset["path"] == reader["path"] and "private" not in str(pm.load_snapshot_manifest(snapshot))
+    assert "source" not in asset and "fileDigest" not in asset
+    assert pm.load_snapshot_manifest(snapshot)["assets"]["plate_0"]["source"] == "upload"
+    assert pm.snapshot_image_digests(snapshot)[asset["path"]] == pm.image_digest(
+        pm.get_snapshot_asset_path(snapshot, reader["path"]))
     with Image.open(pm.get_snapshot_asset_path(snapshot, reader["path"])) as saved:
         assert saved.size == (8, 6) and "prompt" not in saved.info
     with pytest.raises(plates.PlateError):

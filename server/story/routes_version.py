@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from typing import Optional
+from contextlib import nullcontext
 from pathlib import Path
 import uuid
 import os
@@ -12,7 +13,9 @@ from datetime import datetime, timezone
 from core.auth import get_current_user
 from core.compliance_features import is_force_public_share_review_effective
 from core.models import UserInfoSession, ProjectVersion
-from core.utils import SHARES_DIR, get_project_path
+from core.utils import SHARES_DIR, get_project_path, safe_join
+from core.manuscript_lock import manuscript_lock
+from story.image_permissions import Edit, Inventory, ReviewConflict, review_images
 from core.system_settings import get_disable_public_share
 from story.public_share_review import (
     PublicShareReviewRejectedError,
@@ -275,6 +278,35 @@ async def create_preview_version(project_name: str, data: VersionPreviewCreate, 
         return JSONResponse(status_code=500, content={'error': f'创建试玩快照失败: {exc}'})
 
 
+def _version_images(version_id: str, user: dict, response: Response, edit: Edit | None = None):
+    response.headers["Cache-Control"] = "private, no-store"
+    with UserInfoSession() as session:
+        version = session.query(ProjectVersion).filter_by(id=version_id, user_id=int(user["user_id"])).first()
+        if not version or _is_preview_version(version.version_name):
+            raise HTTPException(404, "版本不存在")
+        snapshot = version.snapshot_path
+    try:
+        if not snapshot or os.path.abspath(snapshot) not in {
+            safe_join(SHARES_DIR, f"ver_{version_id}.{ext}") for ext in ("md", "db")
+        }:
+            raise ValueError("版本路径不匹配")
+        return review_images(snapshot, edit)
+    except ReviewConflict:
+        raise HTTPException(409, "图片或记录已变化，请重新核对") from None
+    except (OSError, ValueError, RecursionError):
+        raise HTTPException(422, "无法核对版本图片或授权记录") from None
+
+
+@version_router.get("/api/versions/{version_id}/images", response_model=Inventory)
+def version_images(version_id: str, response: Response, user: dict = Depends(get_current_user)):
+    return _version_images(version_id, user, response)
+
+
+@version_router.put("/api/versions/{version_id}/images", response_model=Inventory)
+def record_version_images(version_id: str, data: Edit, response: Response, user: dict = Depends(get_current_user)):
+    return _version_images(version_id, user, response, data)
+
+
 @version_router.put('/api/versions/{version_id}')
 async def update_version(version_id: str, data: VersionUpdate, user: dict = Depends(get_current_user)):
     """更新版本信息或分享状态"""
@@ -352,15 +384,15 @@ async def delete_version(version_id: str, user: dict = Depends(get_current_user)
             return JSONResponse(status_code=404, content={'error': '版本不存在'})
             
         snapshot_path = version.snapshot_path
-        session.delete(version)
-        session.commit()
-        
-        if snapshot_path and os.path.exists(snapshot_path):
-            try:
-                os.remove(snapshot_path)
-            except OSError:
-                pass
-        remove_presentation_snapshot(snapshot_path)
+        with manuscript_lock(snapshot_path, "review") if snapshot_path and Path(snapshot_path).parent.is_dir() else nullcontext():
+            session.delete(version)
+            session.commit()
+            if snapshot_path and os.path.exists(snapshot_path):
+                try:
+                    os.remove(snapshot_path)
+                except OSError:
+                    pass
+            remove_presentation_snapshot(snapshot_path)
         return {'success': True}
     except Exception as exc:
         session.rollback()
