@@ -3,7 +3,7 @@ from collections import Counter
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from story.idea_contract import Branch
 
@@ -163,3 +163,61 @@ def review_translations(cues: list[Cue], content: dict[str, str], speaker: str,
             "source": current, "speaker": who, "translation": edit.translation.strip(),
         })
     return list(saved.values())
+
+
+def _sheet_id(value: str) -> UUID:
+    if not isinstance(value, str) or str(UUID(value)) != value:
+        raise ValueError("请原样保留台词和改编编号")
+    return UUID(value)
+
+
+SheetId = Annotated[UUID, BeforeValidator(_sheet_id)]
+
+
+class TranslationLine(TranslationEdit):
+    key: SheetId
+    # 原始模板可能尚无译文。
+    translation: str = Field(max_length=2048)
+
+
+class TranslationSheet(BaseModel, extra="forbid"):
+    format: Literal["sparkarc.retake-translations.v1"]
+    excerpt: SheetId
+    version: int = Field(ge=1, strict=True)
+    lines: list[TranslationLine] = Field(min_length=1)
+
+
+class TranslationCheck(BaseModel):
+    valid: bool
+    wrong_version: bool
+    invalid_rows: list[int]
+    missing_rows: list[int]
+    unchanged_rows: list[int]
+
+
+def check_translations(template: TranslationSheet, returned: TranslationSheet) -> TranslationCheck:
+    """仅报告行号。允许调整交付顺序和分批交付，避免在日志里回显作品内容。"""
+    originals = {(row.key, row.language): (n, row) for n, row in enumerate(template.lines, 1)}
+    if len(originals) != len(template.lines):
+        raise ValueError("模板存在重复台词")
+    if (returned.excerpt, returned.version) != (template.excerpt, template.version):
+        return TranslationCheck(valid=False, wrong_version=True, invalid_rows=[], missing_rows=[], unchanged_rows=[])
+    invalid, unchanged = [], []
+    seen = set()
+    for n, row in enumerate(returned.lines, 1):
+        key = row.key, row.language
+        match = originals.get(key)
+        if not match or key in seen:
+            invalid.append(n)
+            continue
+        seen.add(key)
+        original = match[1]
+        text = row.translation.strip()
+        if ((row.track, row.source, row.speaker) != (original.track, original.source, original.speaker)
+                or not text or len(row.translation.encode("utf-16-le")) > 4096):
+            invalid.append(n)
+        elif text == original.translation.strip():
+            unchanged.append(n)
+    return TranslationCheck(valid=not invalid, wrong_version=False, invalid_rows=invalid,
+                            missing_rows=[n for key, (n, _) in originals.items() if key not in seen],
+                            unchanged_rows=unchanged)

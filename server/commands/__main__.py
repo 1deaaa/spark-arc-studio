@@ -81,16 +81,16 @@ def main(argv=None, *, transport=None) -> int:
 
     try:
         if "input" in command.arguments.model_fields and hasattr(options, "input"):
-            from pathlib import Path
+            from .offline import read_json_file
+
             limit = command.input_limit
             if options.input == "-":
                 raw = sys.stdin.buffer.read(limit + 1)
+                if len(raw) > limit:
+                    raise ValueError
+                options.input = json.loads(raw.decode("utf-8-sig"))
             else:
-                with Path(options.input).open("rb") as stream:
-                    raw = stream.read(limit + 1)
-            if len(raw) > limit:
-                raise ValueError
-            options.input = json.loads(raw.decode("utf-8-sig"))
+                options.input = read_json_file(options.input, limit)
         args = command.arguments.model_validate({
             k: vars(options)[k] for k in command.arguments.model_fields if k in vars(options)
         })

@@ -39,3 +39,5 @@
 ### 归还改稿译文
 
 收到 SparkArc.translations.json（sparkarc.retake-translations.v1）后，保留 format、excerpt、version 及 lines 内每行除 translation 外的全部字段。按 language 翻译当前 source，结合 speaker 和 track 区分说话人和选项。原 translation 可能对应旧稿。无法确定的行从返回副本移除并另行告知作者，不编造上下文。每句非空且至多 2048 字符，返回 UTF-8 JSON（最多 4 MiB），不添加解释字段或录制信息。没有可交付的行时说明原因。作者在原改编按原筛选检查后决定保存。
+
+交还前用 `recording translations --template SparkArc.translations.json --input returned.json --json` 对照原模板。wrong_version 时请作者提供同版模板。invalid_rows 指返回件的错误序号，unchanged_rows 提醒核对沿用旧译的理由，missing_rows 指原模板中未交的序号。序号从 1 开始。分批交付请说明范围。退出码 0 不代表作者已经采纳。

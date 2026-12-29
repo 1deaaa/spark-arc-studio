@@ -492,6 +492,14 @@ python -I . game bundle --input presenter/Portable/examples/bundle.json --output
 
 ## 自动化
 
+### 交付前对照译文模板
+
+```shell
+python -m commands recording translations --template SparkArc.translations.json --input returned.json --json
+```
+
+只在本地读两个文件，各限 4 MiB。返回件可从标准输入读取。错版或改编不符时 wrong_version 为真，不比较行。invalid_rows 标出返回件中重复、越界、改变原句等无效行。以上情况退出码 5。文件或字段结构不符退出码 2。允许换序、分批和沿用旧译。missing_rows 指模板中未交的行，unchanged_rows 指返回件里沿用原译的行，均从 1 开始按数组计数。退出码 0 仅表示与手头模板相符，不证明译文质量或在线版本仍有效。
+
 ### 查录制单里的演员和读音
 
 在 server 目录运行以下命令。输入是作者主动提供的单份 `sparkarc.recording.v1` 文件或多份录制单组成的 JSON 数组，合计不超过 4 MiB。可用 `-` 从标准输入读取。无需服务、Node.js 或模型。

@@ -62,6 +62,24 @@ def test_portable_distribution(tmp_path):
     assert "私人译文" not in json.dumps(guide, ensure_ascii=False)
     voices.write_text(json.dumps([sheet, sheet]), encoding="utf8")
     assert invoke(*lookup, code=2)["status"] == "error"
+    original = dict(key=line["key"], source=line["source"], speaker="阿晚", translation="私人译文",
+                    language="en", track="main")
+    form = dict(format="sparkarc.retake-translations.v1", excerpt=sheet["excerpt"], version=3,
+                lines=[original, dict(original, language="ja")])
+    (tmp_path / "form.json").write_text(json.dumps(form), encoding="utf8")
+    check = ("recording", "translations", "--template", "form.json", "--input", "reply.json", "--json")
+
+    def review(code, **changes):
+        (tmp_path / "reply.json").write_text(json.dumps(dict(form, **changes)), encoding="utf8")
+        result = invoke(*check, code=code)
+        assert "私人译文" not in json.dumps(result, ensure_ascii=False)
+        return result.get("data", result)
+
+    assert review(0, lines=[original]) == dict(valid=True, wrong_version=False, missing_rows=[2],
+                                              unchanged_rows=[1], invalid_rows=[])
+    assert review(5, version=2)["wrong_version"]
+    assert review(5, lines=[original, original, dict(original, language="ja", speaker="乙")])["invalid_rows"] == [2, 3]
+    assert review(2, lines=[dict(original, actor="乙")])["status"] == "error"
     card = tmp_path / "reading.json"
     card.write_text(json.dumps({"format": "sparkarc.reading-card.v1", "questions": ["cost", "voice"]}), encoding="utf8")
     result = invoke("review", "card", "--input", "reading.json", "--language", "ja-JP", "--json")["data"]

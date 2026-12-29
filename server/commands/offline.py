@@ -9,11 +9,19 @@ from story.route_check import Route, Scenario, check_route
 from .catalog import (
     GAME_BATCH, GAME_PROPOSAL, GAME_ARRIVALS, GAME_BOOKMARK, GAME_REPRODUCE, GAME_BUNDLE, GAME_HANDOFF, GAME_FEEDBACK, GAME_INIT, GAME_REPORT, GAME_SYNC, IDEA_BUILD, YARN_BUILD, INSTALL,
     ADAPTATION, BENCH, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, CHECK_SPRITES, SpriteCheckInput, SpriteCheckReport, SpriteCheckRow, RECEIVE_ART, GUIDE, AGENT_PROBE, AGENT_LINE, AGENT_THREAD, AGENT_LINK, GAME_BUILD, GAME_CHECK,
-    CheckRouteInput, ManuscriptInput, RECORDING_GUIDE, VOICE_BIND, VOICE_CHECK, VOICE_STAGE, REVIEW_CARD, ReadingCardInput, ReadingQuestions,
+    CheckRouteInput, ManuscriptInput, TRANSLATIONS, RECORDING_GUIDE, VOICE_BIND, VOICE_CHECK, VOICE_STAGE, REVIEW_CARD, ReadingCardInput, ReadingQuestions,
 )
 from .guides import read_guide
 from .bench import run_bench
 from .game_delivery import build_game, build_idea, reproduce_trial, bundle_game, check_game, check_batch, handoff_game, init_game, report_game
+
+
+def read_json_file(name: str, limit: int):
+    with Path(name).open("rb") as stream:
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError("输入文件过大")
+    return json.loads(raw.decode("utf-8-sig"))
 
 
 def run_route(args: CheckRouteInput):
@@ -175,6 +183,12 @@ def execute_local(command, args):
         from story.game_voice import bind_voices
 
         return bind_voices(args.input).model_dump(mode="json"), 0
+    if command == TRANSLATIONS:
+        from story.dialogue_cues import TranslationSheet, check_translations
+
+        template = TranslationSheet.model_validate(read_json_file(args.template, command.input_limit))
+        report = check_translations(template, args.input)
+        return report.model_dump(), 0 if report.valid else 5
     if command == RECORDING_GUIDE:
         from story.recording_guide import guide_from_sheets
 
