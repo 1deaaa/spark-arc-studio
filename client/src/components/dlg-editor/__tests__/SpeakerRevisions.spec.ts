@@ -96,3 +96,49 @@ it('同一组台词可对照两稿，逐句混选，稿件变化后拒绝送审'
     expect(send.mock.calls[0][1].lines.map((l:{replacement:string})=>l.replacement)).toEqual(['别走','等等']);
   } finally {view.unmount();vi.restoreAllMocks();}
 });
+
+const otherScripts=vi.hoisted(()=>({search:vi.fn(),file:vi.fn()}));
+vi.mock('@/services/novelSearch',()=>({searchManuscripts:otherScripts.search}));
+vi.mock('@/services/storyService',()=>({fetchStoryFile:otherScripts.file}));
+
+it('其他剧本按真实路径、身份和版本逐稿送审，不保存当前稿，错版不替换当前核对对象',async()=>{
+  scene.scriptData=parseArc('# 手头\n[甲]\n阿星，你好。');
+  scene.currentScene=scene.scriptData[0];
+  scene.flushStorySave.mockClear();
+  send.mockClear().mockResolvedValue({request_id:'other-review'});
+  const file={path:'甲/尾声.arc',display_path:'甲/尾声',unit_id:'b'.repeat(64),revision:'c'.repeat(64),
+    arc:{kind:'dialogue',speaker:'甲'}};
+  otherScripts.search.mockResolvedValueOnce({items:[file,file,{...file,path:'乙/尾声.arc',display_path:'乙/尾声'},
+    {...file,path:'开头.arc'},{...file,path:'未选.arc',arc:{kind:'dialogue',speaker:'乙'}}],skipped:[]});
+  otherScripts.file.mockResolvedValueOnce({...file,format:'arc',content:'# 在船上\n[甲]\n阿星回来。\n[乙]\n阿星在吗？'})
+    .mockResolvedValueOnce({...file,format:'arc',unit_id:'d'.repeat(64)});
+  const view=mount(SpeakerRevisions);
+  try {
+    const fold=view.get('details');
+    fold.element.open=true;
+    await fold.trigger('toggle');
+    await view.get('[aria-label="voiceEdit.from"]').setValue('阿星');
+    await view.get('[aria-label="terms.to"]').setValue('小星');
+    const press=(label:string)=>view.findAll('button').find(b=>b.text().includes(label))!.trigger('click');
+    await press('voiceEdit.other');
+    await flushPromises();
+    expect(view.text()).not.toContain('未选.arc');
+    await press('甲/尾声');
+    await flushPromises();
+    expect(view.findAll('.quote')).toHaveLength(1);
+    expect(view.text()).toContain('小星回来。');
+    await view.get('.quote input').setValue(true);
+    await view.get('button.action').trigger('click');
+    await flushPromises();
+    expect(scene.flushStorySave).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledWith('书',expect.objectContaining({path:file.path,unit_id:file.unit_id,base:file.revision,
+      lines:[expect.objectContaining({scene:'在船上',replacement:'小星回来。'})]}));
+    await press('乙/尾声');
+    await flushPromises();
+    expect(view.text()).toContain('reviewDesk.stale');
+    expect(view.text()).toContain('小星回来。');
+    await press('voiceEdit.back');
+    expect(view.text()).toContain('小星，你好。');
+    expect(view.find('button.action').exists()).toBe(false);
+  } finally {view.unmount();}
+});

@@ -13,7 +13,7 @@
             <option v-for="[name,n] in speakers" :key="name" :value="name">{{ name }} · {{ n }}</option>
           </select>
         </label>
-        <label v-if="scenes.length>1" class="row">
+        <label v-if="!other && scenes.length>1" class="row">
           <input v-model="all" type="checkbox"/>{{ t('voiceEdit.all') }}
         </label>
         <input v-if="polish" v-model="word" maxlength="128" :aria-label="t('voiceEdit.filter')" :placeholder="t('voiceEdit.filter')" />
@@ -22,6 +22,8 @@
           <ArrowRight :size="14"/>
           <input v-model="replacement" maxlength="128" :aria-label="t('terms.to')" :placeholder="t('terms.to')" />
         </div>
+        <SpeakerFiles v-if="speaker && !polish && word.trim()" :project="identity.projectName" :current="identity.filePath"
+          :word="word" :speaker="speaker" :target="other" :receipt="receipt" @pick="other=$event" />
         <template v-if="speaker && (polish || word.trim())">
           <small>{{ t('voiceEdit.total',{n:matches.length}) }}</small>
           <label v-for="row in shown" :key="row.key" class="row quote">
@@ -54,7 +56,8 @@ import {computed,defineAsyncComponent,nextTick,onBeforeUnmount,ref,shallowRef,wa
 import {useI18n} from 'vue-i18n';
 import {ArrowRight} from '@lucide/vue';
 import {useSceneStore} from '../stores/sceneStore';
-import {formatSpeakerMarker,type ArcDialogueNode} from '@/services/arcParser';
+import SpeakerFiles, { type SpeakerFile } from './SpeakerFiles.vue';
+import {formatSpeakerMarker,type ArcScene,type ArcDialogueNode} from '@/services/arcParser';
 import {proposeSpeakerEdits,type SpeakerLine} from '@/services/changes';
 import {newRequestId} from '@/utils/requestId';
 import {validDialogue,readingPassages,type PolishDraft,type ReadingLine} from '@/services/speakerPolish';
@@ -66,6 +69,7 @@ const store=useSceneStore();
 const {t}=useI18n();
 const opened=ref(false);
 const all=ref(false);
+const other=shallowRef<SpeakerFile>();
 const speaker=ref('');
 const word=ref('');
 const replacement=ref('');
@@ -80,11 +84,11 @@ const review=ref<InstanceType<ReviewPanel>>();
 const identity=computed(()=>store._currentStoryIdentity());
 const scenes=computed(()=>Array.isArray(store.scriptData)?store.scriptData:[]);
 const current=computed(()=>store.currentScene ? scenes.value.indexOf(store.currentScene) : -1);
-const lines=computed(()=>{
+function collectLines(source:ArcScene[],only?:number) {
   const result:ReadingLine[]=[];
   if (!opened.value && !draft.value) return result;
-  scenes.value.forEach((scene,scene_index)=>{
-    if (!all.value && current.value!==scene_index) return;
+  source.forEach((scene,scene_index)=>{
+    if (only!==undefined && only!==scene_index) return;
     let ordinal=0;
     function visit(nodes:ArcDialogueNode[],choices:string[]) {
       let startsPassage=true;
@@ -99,10 +103,12 @@ const lines=computed(()=>{
     visit(scene.dia,[]);
   });
   return result;
-});
+}
+const localLines=computed(()=>collectLines(scenes.value,all.value ? undefined : current.value));
+const lines=computed(()=>other.value ? collectLines(other.value.scenes) : localLines.value);
 const speakers=computed(()=>{
   const names=new Map<string,number>();
-  for (const row of lines.value) names.set(row.speaker,(names.get(row.speaker)??0)+1);
+  for (const row of localLines.value) names.set(row.speaker,(names.get(row.speaker)??0)+1);
   return names;
 });
 const ready=computed(()=>!!replacement.value.trim() && replacement.value!==word.value);
@@ -138,6 +144,9 @@ watch([()=>identity.value?.key,()=>store.currentScene],()=>{
   all.value=false;
   reset();
 },{flush:'sync'});
+watch([speaker,word,polish,opened,()=>identity.value?.key,()=>store.currentScene],()=>{
+  other.value=undefined;
+},{flush:'sync'});
 watch([matches,replacement,polish],()=>{if (!draft.value) reset();});
 watch(selected,()=>{requestId=receipt.value=error.value='';},{flush:'sync'});
 watch(speakers,names=>{
@@ -161,21 +170,22 @@ async function submit(suggestions?:SpeakerLine[]) {
   error.value='';
   busy.value=true;
   try {
-    const saved=await store.flushStorySave();
+    const file=other.value;
+    const base=file?.base ?? (await store.flushStorySave() ? store.replayRevision() : '');
     if (token!==serial) return;
-    const base=store.replayRevision();
-    if (!saved || !base) {error.value='novelSearch.unsaved';return;}
+    if (!base) {error.value='novelSearch.unsaved';return;}
     if (polish.value && !suggestions) {
       draft.value={id:newRequestId(),base,speaker:speaker.value,lines:chosen,
         passages:readingPassages(lines.value,chosen)};
       return;
     }
     if (suggestions && draft.value?.base!==base) {error.value='reviewDesk.stale';return;}
-    const body=JSON.stringify([base,chosen]);
+    const path=file?.path ?? item.filePath;
+    const body=JSON.stringify([path,file?.unit_id,base,chosen]);
     if (!requestId || requestBody!==body) requestId=newRequestId();
     requestBody=body;
     const proposal=await proposeSpeakerEdits(item.projectName,{
-      path:item.filePath,base,speaker:draft.value?.speaker??speaker.value,lines:chosen,request_id:requestId,
+      path,unit_id:file?.unit_id,base,speaker:draft.value?.speaker??speaker.value,lines:chosen,request_id:requestId,
     });
     if (token!==serial) return;
     receipt.value=proposal.request_id;
@@ -184,7 +194,7 @@ async function submit(suggestions?:SpeakerLine[]) {
   } catch (e) {
     if (token!==serial) return;
     const code=e instanceof Error?e.message:'';
-    error.value=code==='409'?'reviewDesk.stale':code==='400'||code==='422'?'routeReplay.invalidEdit':'reviewDesk.failed';
+    error.value=code==='409'||code==='404'?'reviewDesk.stale':code==='400'||code==='422'?'routeReplay.invalidEdit':'reviewDesk.failed';
   } finally {busy.value=false;}
 }
 </script>

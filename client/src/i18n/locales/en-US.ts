@@ -1307,6 +1307,13 @@ const enUS = {
     sprite: "Only explicitly placed sprites are compared and replaced. Automatic matches stay intact.",
   },
   voiceEdit: {
+    other: 'Find this speaker in other scripts',
+    again: 'Search other scripts again',
+    found: 'Found {n}, skipped {skipped}. Review saved scripts one at a time. Switching clears selections.',
+    sent: 'Submitted this round',
+    target: 'Reviewing {name}',
+    back: 'Back to current script',
+    moreFiles: 'More to check · Continue',
     read: "Read in context",
     readHint: "Only adjacent dialogue in this passage is shown. Stops at choices and jumps. Neighboring lines stay local.",
     before: "Show original",

@@ -102,6 +102,7 @@ class SpeakerEdits(BaseModel):
     path: str = Field(min_length=1, max_length=512)
     base: str = Field(pattern=r"^[a-f0-9]{64}$")
     speaker: str = Field(min_length=1, max_length=256)
+    unit_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     lines: list[DialogueSelection] = Field(min_length=1, max_length=32)
 
 

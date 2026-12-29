@@ -120,7 +120,7 @@ export function proposeSettingFollowup(project: string, data: SettingFollowup) {
 }
 
 export function proposeSpeakerEdits(project:string,data:{
-  request_id:string; path:string; base:string; speaker:string; lines:SpeakerLine[];
+  request_id:string; path:string; base:string; speaker:string; unit_id?:string; lines:SpeakerLine[];
 }) {
   return request<ChangeItem>(project,'/speaker-edits',data);
 }

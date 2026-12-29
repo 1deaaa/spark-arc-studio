@@ -472,7 +472,15 @@ def test_speaker_edits_are_author_only_and_revision_bound(api):
     api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "8"}
     assert api.post(url, json=payload).status_code == 409
     api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
-    item = api.post(url, json=payload).json()
+    from pathlib import Path
+    from core.text_revision import read_manuscript_snapshot
+    _, unit_id = read_manuscript_snapshot("7", "demo", path)
+    assert unit_id
+    assert api.post(url, json=dict(payload, unit_id=unit_id)).status_code == 404
+    assert api.post(url, json=payload).json()["status"] == "pending"
+    exact = dict(payload, path=Path(path).name, request_id="voice-2")
+    assert api.post(url, json=dict(exact, unit_id="0" * 64)).status_code == 404
+    item = api.post(url, json=dict(exact, unit_id=unit_id)).json()
     assert item["source"] == "author" and item["status"] == "pending"
     assert read_text_snapshot(path).revision == snapshot.revision
 

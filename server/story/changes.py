@@ -330,10 +330,13 @@ class ChangeBook:
             raise ValueError("改动与已采纳的设定不一致")
 
     def _dialogue_source(self, data: ReplayEdit | SpeakerEdits) -> str:
-        path = resolve_manuscript(self.user, self.project, data.path)
+        from story.work_inventory import read_inventory_source
+
+        identity = data.unit_id if isinstance(data, SpeakerEdits) else None
+        _, path, snapshot, _ = read_inventory_source(self.user, self.project, data.path, identity,
+                                                     exact=identity is not None)
         if not path.lower().endswith(".arc"):
             raise ValueError("仅支持剧本对白")
-        snapshot = read_text_snapshot(path)
         if snapshot.revision != data.base:
             raise ChangeConflict("原稿已变化")
         return snapshot.content
