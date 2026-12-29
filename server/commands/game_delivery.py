@@ -68,8 +68,12 @@ def _read_game_source(path: Path) -> str:
 
 
 def verify_bookmark(args: BookmarkInput):
-    from story.trial_bookmark import check_bookmark
+    from story.trial_bookmark import TrialCase, check_bookmark
 
+    if isinstance(args.input, TrialCase):
+        return check_bookmark(args.input.source, args.input.mark)
+    if not args.file:
+        raise PackageError("请同时提供普通书签对应的 ARC 稿件")
     return check_bookmark(_read_game_source(Path(args.file)), args.input)
 
 

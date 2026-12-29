@@ -151,7 +151,7 @@
           <small>{{ t('trialMark.note') }}</small>
           <small v-if="source!==draft.source">{{ t('trialMark.changed') }}</small>
           <div class="actions">
-            <button type="button" v-if="trial" :disabled="busy || editing" @click="saveBookmark">
+            <button type="button" v-if="trial" :disabled="busy || editing" @click="saveBookmark()">
               <Download :size="15"/>{{ t('trialMark.save') }}
             </button>
             <button type="button" :disabled="busy || editing" @click="picker?.click()">
@@ -159,6 +159,13 @@
             </button>
             <input ref="picker" type="file" hidden accept=".json,application/json" @change="resumeBookmark"/>
           </div>
+          <details v-if="trial">
+            <summary>{{ t('trialMark.caseTitle') }}</summary>
+            <small>{{ t('trialMark.caseScope') }}</small>
+            <button type="button" :disabled="busy || editing" @click="saveBookmark(true)">
+              <Download :size="15"/>{{ t('trialMark.caseSave') }}
+            </button>
+          </details>
           <small v-if="resumed" role="status">{{ t('trialMark.resumed') }}</small>
         </details>
         <small v-if="trial">{{ t('gameTrial.boundary') }}</small>
@@ -204,7 +211,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { AArrowDown, AArrowUp, Minimize2, Maximize2, Footprints, Mail, PackageOpen, Bookmark, BookOpen, ChevronLeft, ChevronRight, Download, PenLine, Play, RotateCcw } from '@lucide/vue';
-import { createBookmark, matchesBookmark, readBookmark } from '@/services/trialBookmark';
+import { bookmarkFile, createBookmark, matchesBookmark, readBookmark } from '@/services/trialBookmark';
 import { playTrial, trialPrefix, reviewName, trialMoments, trialPath, type ReviewLabels, type TrialEdit, type GameTrial,
   type ReviewDraft, type ReviewRoute, type TrialPath } from '@/services/gameTrial';
 import {questStates,questName} from '@/services/questRules';
@@ -365,17 +372,18 @@ function editText(at: number, option: number | undefined, original: string, text
 
 const picker=ref<HTMLInputElement>();
 const resumed=ref(false);
-async function saveBookmark() {
+async function saveBookmark(includeSource=false) {
   if (busy.value || editing.value || !trial.value) return;
   error.value='';
   busy.value=true;
   try {
-    const data=await createBookmark(source.value,trial.value,path.value,index.value);
+    const manuscript=source.value;
+    const data=await createBookmark(manuscript,trial.value,path.value,index.value);
     if (controller.signal.aborted) return;
-    downloadBlob(new Blob([JSON.stringify(data)],{type:'application/json'}),
-      'SparkArc-'+data.checkpoint.slice(0,8)+'.bookmark.json');
-  } catch {
-    error.value='trialMark.saveFailed';
+    downloadBlob(bookmarkFile(data,includeSource ? manuscript : undefined),
+      'SparkArc-'+data.checkpoint.slice(0,8)+(includeSource ? '.trial.json' : '.bookmark.json'));
+  } catch (reason) {
+    error.value=reason instanceof Error && reason.message==='bookmark_size' ? 'trialMark.tooLarge' : 'trialMark.saveFailed';
   } finally {busy.value=false;}
 }
 function resumeBookmark(event:Event) {

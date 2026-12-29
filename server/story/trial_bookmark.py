@@ -21,6 +21,13 @@ class TrialBookmark(PackageRecord):
     checkpoint: str = Field(pattern="^[a-f0-9]{64}$")
 
 
+class TrialCase(PackageRecord):
+    """作者明确交付的同一版 ARC 和私用书签，不携带本机路径。"""
+    format: Literal["sparkarc.trial.case.v1"]
+    source: str = Field(min_length=1, max_length=65536)
+    mark: TrialBookmark
+
+
 class BookmarkReport(PackageRecord):
     status: Literal["verified", "source_changed", "path_changed"]
     stage: str | None = None

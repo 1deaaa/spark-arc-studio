@@ -23,7 +23,7 @@ from core.text_revision import TextSnapshot
 from story.game_check import CheckReport, Issue
 from story.game_bindings import EventCoverage
 from story.game_package import CursorChange, PackageReceipt
-from story.trial_bookmark import BookmarkReport, TrialBookmark
+from story.trial_bookmark import BookmarkReport, TrialBookmark, TrialCase
 from story.game_review import FeedbackReport, ReplayPoint, ReviewPlan
 from story.idea_contract import IdeaFile, IdeaSequence
 from story.recording_guide import GuideQuery, RecordingSheet, VoiceGuide
@@ -380,8 +380,14 @@ class GameSyncReceipt(BaseModel):
 
 
 class BookmarkInput(Arguments):
-    file: str = Field(min_length=1, description="作者明确提供的同版 ARC 稿件")
-    input: TrialBookmark = Field(description="私用试玩书签 JSON 文件或 -，最多 256 KiB")
+    file: str | None = Field(default=None, min_length=1, description="普通书签须提供同版 ARC，含稿复测包省略")
+    input: TrialBookmark | TrialCase = Field(discriminator="format", description="试玩书签或含稿复测包 JSON 文件或 -，最多 256 KiB")
+
+    @model_validator(mode="after")
+    def check_source(self):
+        if isinstance(self.input, TrialBookmark) != (self.file is not None):
+            raise ValueError("普通书签须指定同版 ARC，含稿复测包不能再指定另一份剧本")
+        return self
 
 
 class GameInput(Arguments):

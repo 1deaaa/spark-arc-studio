@@ -6,7 +6,7 @@ import { fetchWithAuth } from '@/services/apiClient';
 import { reviewDraft, reviewName, trialMoments } from '@/services/gameTrial';
 import { gameBaseline, replayOutcomes } from '@/services/gameReport';
 import crossing from '@/services/__tests__/trialBookmark.json';
-import {createBookmark, readBookmark, matchesBookmark} from '@/services/trialBookmark';
+import {bookmarkFile, createBookmark, readBookmark, matchesBookmark} from '@/services/trialBookmark';
 import {playedPassage, decisionCopy, agentPrediction, decisionBrief} from '@/services/decisionReading';
 import type { GameTrial } from '@/services/gameTrial';
 import QuestComparison from '../../dlg-editor/QuestComparison.vue';
@@ -355,4 +355,17 @@ it('工作台与独立 CLI 共用同一枚停在点灯事件之前的书签',asy
   } as unknown as GameTrial;
   const mark=await createBookmark(crossing.source,trial,{choices:['等灯亮'],initial:{},events:[]},2);
   expect(mark).toEqual(crossing.mark);
+  const read = async (blob:Blob) => new Promise<string>((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onload=()=>resolve(String(reader.result));
+    reader.onerror=reject;
+    reader.readAsText(blob);
+  });
+  expect(JSON.parse(await read(bookmarkFile(mark)))).toEqual(mark);
+  const raw=await read(bookmarkFile(mark,crossing.source));
+  expect(JSON.parse(raw)).toEqual({format:'sparkarc.trial.case.v1',source:crossing.source,mark});
+  const file=Object.assign(new File([],'replay.trial.json'),{text:async()=>raw});
+  expect(await readBookmark(crossing.source,file)).toEqual(mark);
+  await expect(readBookmark('另一版',file)).rejects.toThrow('bookmark_source');
+  expect(()=>bookmarkFile(mark,'海'.repeat(100000))).toThrow('bookmark_size');
 });

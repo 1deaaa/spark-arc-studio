@@ -1466,6 +1466,10 @@ const enUS = {
     separate: "This chapter has an individual review. Check the original list first.",
   },
   trialMark: {
+    caseTitle: "Reproduce with a development assistant",
+    caseScope: "Includes the full current script, even unexplored branches, starting inventory, quest states, choices made and events triggered. Local download only. Check the contents before sharing.",
+    caseSave: "Download replay with full script",
+    tooLarge: "Over 256 KiB. Save the script and a regular bookmark separately.",
     title: "Playtest bookmark",
     note: "For your own use. The file includes starting items, choice numbers and past event names. Loading replays this draft without writing to game saves.",
     changed: "You edited the script during play. Save it separately. The bookmark contains no script.",

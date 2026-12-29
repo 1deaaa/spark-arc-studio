@@ -11,6 +11,35 @@ from story.game_runtime import TrialCases, TrialInput, trial_cases, trial_game
 from story.game_check import GameRoutes
 
 
+def test_private_trial_case_matches_two_file_bookmark(tmp_path, capsys):
+    from commands.__main__ import main
+
+    fixture = Path(__file__).resolve().parents[3] / "client/src/services/__tests__/trialBookmark.json"
+    sample = json.loads(fixture.read_bytes())
+    path = tmp_path / "night.trial.json"
+    case = dict(format="sparkarc.trial.case.v1", source=sample["source"], mark=sample["mark"])
+    path.write_text(json.dumps(case), encoding="utf8")
+    args = ["game", "bookmark", "--input", str(path), "--json"]
+    assert main(args) == 0
+    report = json.loads(capsys.readouterr().out)["data"]
+    assert report["status"] == "verified" and report["stage"] == "event"
+    assert report["pending_line"] == 15 and report["line"] == 7
+    assert "点灯" not in json.dumps(report, ensure_ascii=False)
+    assert main([*args, "--file", "other.arc"]) != 0
+    capsys.readouterr()
+    case["source"] += "\n"
+    path.write_text(json.dumps(case), encoding="utf8")
+    assert main(args) == 5
+    assert json.loads(capsys.readouterr().out)["data"]["status"] == "source_changed"
+    path.write_text(json.dumps(sample["mark"]), encoding="utf8")
+    assert main(args) != 0
+    capsys.readouterr()
+    draft = tmp_path / "night.arc"
+    draft.write_bytes(sample["source"].encode("utf8"))
+    assert main([*args, "--file", str(draft)]) == 0
+    assert json.loads(capsys.readouterr().out)["data"] == report
+
+
 def test_quest_handoff_includes_actual_stops_and_only_settles_once(tmp_path):
     sample = Path(__file__).resolve().parents[3] / "presenter/Portable/examples/ferry/SparkArc.idea.json"
     idea = json.loads(sample.read_bytes())

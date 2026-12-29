@@ -3,6 +3,7 @@ import {trialChoice, trialMoments, trialPrefix, type GameTrial, type TrialPath} 
 
 const format='sparkarc.trial.bookmark.v1';
 const maxBytes=256*1024;
+const caseFormat='sparkarc.trial.case.v1';
 
 export interface TrialBookmark {
   format:typeof format;
@@ -35,9 +36,18 @@ export async function createBookmark(source:string,trial:GameTrial,path:TrialPat
   return {format,source:await textDigest(source),position,path:prefix,checkpoint:await checkpoint(trial,position,prefix)};
 }
 
+export function bookmarkFile(mark:TrialBookmark, source?:string) {
+  const payload = source === undefined ? mark : {format:caseFormat,source,mark};
+  const blob = new Blob([JSON.stringify(payload)],{type:'application/json'});
+  if (blob.size > maxBytes) throw new Error('bookmark_size');
+  return blob;
+}
+
 export async function readBookmark(source:string,file:File):Promise<TrialBookmark> {
   if (file.size>maxBytes) throw new Error('bookmark_size');
-  const data=JSON.parse(await file.text());
+  const input=JSON.parse(await file.text());
+  if (input?.format===caseFormat && input.source!==source) throw new Error('bookmark_source');
+  const data=input?.format===caseFormat ? input.mark : input;
   const {initial,choices,events}=data?.path ?? {};
   const name=(s:unknown)=>typeof s==='string' && !!s.trim() && Array.from(s).length<=128;
   if (data?.format!==format || !Number.isInteger(data.position) || data.position<0 || data.position>4096 ||
