@@ -19,6 +19,21 @@
         <input v-model="edition" :placeholder="t('seriesWorld.edition')" :aria-label="t('seriesWorld.edition')" maxlength="160"/>
       </div>
       <p>{{ t(incoming?'seriesWorld.importHint':'seriesWorld.exportHint') }}</p>
+      <section v-if="incoming" class="baseline">
+        <input ref="basePicker" hidden type="file" accept=".json" @change="readBase"/>
+        <button type="button" :disabled="readingBase" @click="basePicker?.click()">
+          <LibraryBig :size="16"/> {{ t('seriesWorld.compare') }}
+        </button>
+        <small v-if="badBase" role="alert">{{ t('seriesWorld.wrongBase') }}</small>
+        <template v-if="base">
+          <b>{{ base.edition }} → {{ incoming.edition }}</b>
+          <small>{{ t('seriesWorld.basis') }}</small>
+          <button type="button" :disabled="!safeCount || !!selection.length || readingBase" @click="pickSafe">
+            {{ t('seriesWorld.pickSafe',{n:safeCount}) }}
+          </button>
+        </template>
+        <button v-if="base || badBase" type="button" @click="setBase()">{{ t('seriesWorld.clearBase') }}</button>
+      </section>
       <details class="propose">
         <summary>{{ t('seriesSuggest.title') }}</summary>
         <p>{{ t('seriesSuggest.hint') }}</p>
@@ -35,8 +50,13 @@
           :disabled="!!partial[i]?.length || row.status==='ambiguous' || (!!incoming && row.status==='same')"/>
         <details>
           <summary>{{ row.entry.title }}
-            <small v-if="incoming || row.status==='ambiguous'">{{ t('seriesWorld.'+row.status) }}</small>
+            <small v-if="row.origin"><span v-if="!row.local">{{ t('seriesWorld.new') }} · </span>{{ t('seriesWorld.'+row.origin) }}</small>
+            <small v-else-if="incoming || row.status==='ambiguous'">{{ t('seriesWorld.'+row.status) }}</small>
           </summary>
+          <details v-if="row.prior && row.origin" class="old">
+            <summary>{{ t('seriesWorld.prior') }} · {{ base?.edition }}</summary>
+            <pre>{{ row.prior.body }}</pre>
+          </details>
           <div :class="{pair:incoming && row.status==='changed'}">
             <div v-if="incoming && row.status==='changed'">
               <small>{{ t('seriesWorld.local') }}</small><pre>{{ row.local?.body }}</pre>
@@ -50,7 +70,7 @@
             <small>{{ t('seriesSuggest.select') }}</small>
             <label v-for="field in row.fields" :key="field.label">
               <input v-model="partial[i]" type="checkbox" :value="field.label"/>
-              <span>{{ field.label }} · {{ field.previous?.value || '—' }} → {{ field.value || '—' }}</span>
+              <span><small v-if="field.origin">{{ t('seriesWorld.'+field.origin) }} · {{ t('seriesWorld.prior') }} {{ field.baseline ?? '—' }}</small>{{ field.label }} · {{ field.previous?.value || '—' }} → {{ field.value || '—' }}</span>
             </label>
           </div>
         </details>
@@ -73,7 +93,7 @@
 import {computed, ref, shallowRef, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {Check, Download, LibraryBig, X} from '@lucide/vue';
-import {fieldSuggestions, selectWorldFields, applySeriesWorld, compareWorld, exportSeriesWorld, parseSeriesWorld, worldDependencies,
+import {compareEditions, selectWorldFields, applySeriesWorld, exportSeriesWorld, parseSeriesWorld, worldDependencies,
   worldLimit, type SeriesWorld} from '@/services/seriesWorld';
 import type {WorldviewSection} from '@/utils/worldviewMarkdown';
 import {downloadBlob} from '@/utils/downloadBlob';
@@ -88,14 +108,53 @@ const error = ref(false);
 const dialog = ref<HTMLDialogElement>();
 const picker = ref<HTMLInputElement>();
 const incoming = shallowRef<SeriesWorld>();
+const base = shallowRef<SeriesWorld>();
+const basePicker = ref<HTMLInputElement>();
+const badBase = ref(false);
+const readingBase = ref(false);
 const indices = ref<number[]>([]);
 const partial = ref<string[][]>([]);
 const reply = ref('');
 const copyState = ref('copy');
 let ticket = 0;
 const local = computed(()=>props.sections.filter(section=>!section.legacy));
-const rows = computed(()=>visible.value ? compareWorld(local.value,incoming.value?.entries ?? local.value)
-  .map(row=>({...row,fields:row.local && row.status==='changed' ? fieldSuggestions(row.local,row.entry) : []})) : []);
+const rows = computed(()=>visible.value ? compareEditions(local.value,incoming.value?.entries ?? local.value,base.value) : []);
+const safe = computed(()=>rows.value.map(row=>({
+  whole:row.origin==='upstream',
+  fields:row.origin==='diverged' ? row.fields.filter(f=>f.origin==='upstream').map(f=>f.label) : [],
+})));
+const safeCount = computed(()=>safe.value.filter(row=>row.whole || row.fields.length).length);
+function pickSafe() {
+  indices.value=safe.value.flatMap((row,i)=>row.whole ? [i] : []);
+  partial.value=safe.value.map(row=>[...row.fields]);
+}
+function setBase(value?:SeriesWorld) {
+  base.value=value;
+  badBase.value=false;
+  readingBase.value=false;
+  indices.value=[];
+  partial.value=rows.value.map(()=>[]);
+}
+watch(incoming,()=>setBase(),{flush:'sync'});
+async function readBase() {
+  const file=basePicker.value?.files?.[0];
+  if (!file || !basePicker.value || !incoming.value) return;
+  basePicker.value.value='';
+  const id=++ticket;
+  setBase();
+  readingBase.value=true;
+  try {
+    if(file.size>worldLimit) throw new Error('world_size');
+    const prior=parseSeriesWorld(await file.text());
+    if(id!==ticket || !dialog.value?.open) return;
+    if(prior.series!==incoming.value.series) throw new Error('wrong_series');
+    setBase(prior);
+  } catch {
+    if(id===ticket) badBase.value=true;
+  } finally {
+    if(id===ticket) readingBase.value=false;
+  }
+}
 const selection = computed(()=>rows.value.flatMap((row,i)=>{
   if (indices.value.includes(i)) return [row.entry];
   if (!row.local || !partial.value[i]?.length) return [];
@@ -133,7 +192,7 @@ function readReply() {
 const missing = computed(()=>worldDependencies(selection.value,[
   ...selection.value.map(entry=>entry.title),...(incoming.value ? local.value.map(entry=>entry.title) : []),
 ]));
-const ready = computed(()=>!!selection.value.length && (incoming.value ? !props.busy : !!(series.value.trim() && edition.value.trim())));
+const ready = computed(()=>!badBase.value && !readingBase.value && !!selection.value.length && (incoming.value ? !props.busy : !!(series.value.trim() && edition.value.trim())));
 
 function chooseLocal() {
   ticket++;
@@ -206,6 +265,10 @@ header strong {font-size:21px;font-weight:500}
 nav {margin-bottom:16px;flex-wrap:wrap}
 footer p {width:100%}
 footer {position:sticky;bottom:0;background:var(--spark-revision-paper);border-top:1px solid var(--spark-revision-rule)}
+.baseline {display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px;background:linear-gradient(100deg,var(--spark-revision-wash),transparent);margin-bottom:10px}
+.baseline small {flex-basis:100%}
+.old {margin-top:8px;border-inline-start:2px solid var(--spark-revision-rule);padding-inline-start:10px}
+.fields small {display:block;margin:0}
 .names,.pair {display:grid;grid-template-columns:2fr 1fr;gap:14px}
 .names input {min-width:0;color:inherit;font:inherit;padding:8px 0;border:none;border-bottom:1px solid var(--spark-revision-rule);background:none}
 article {display:grid;grid-template-columns:20px minmax(0,1fr);align-items:start;gap:8px;border-top:1px dashed var(--spark-revision-rule);padding:12px 0}

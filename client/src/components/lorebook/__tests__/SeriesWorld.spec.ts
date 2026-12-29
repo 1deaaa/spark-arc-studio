@@ -148,3 +148,37 @@ it('保存失败后保留草稿，重新编辑后才再次提交',async()=>{
   expect(doc.worldviewSaveStatus.value).toBe('saved');
   expect(doc.worldview.value).toBe('再编辑');
 });
+
+it('系列升级只预选来稿独有改动，不带入冲突、遗漏、重名和新条目',async()=>{
+  const source='## 南桥\n本书支线\n- 始建：冬\n- 建材：木\n- 名字：小桥\n- 别称：旧\n\n## 码头\n春';
+  const view=mount(SeriesWorldDialog,{props:{source,sections:parseWorldviewMarkdown(source).sections,active:0,busy:false},
+    global:{plugins:[createI18n({legacy:false,locale:'zh-CN',messages:{'zh-CN':zhCN}})]}});
+  const dialog=view.get('dialog').element as HTMLDialogElement;
+  dialog.showModal=()=>{dialog.open=true;};
+  dialog.close=()=>{dialog.open=false;};
+  const open=async(index:number,text:string)=>{
+    const picker=view.findAll('input[type=file]')[index];
+    Object.defineProperty(picker.element,'files',{configurable:true,value:[{size:text.length,text:async()=>text}]});
+    await picker.trigger('change');
+    await flushPromises();
+  };
+  const prior=[{title:'南桥',body:'正史\n- 始建：春\n- 建材：木\n- 名字：大桥\n- 别称：旧\n- 别称：重复'},
+    {title:'码头',body:'春'},{title:'遗址',body:'只在旧版'}];
+  try {
+    await view.get('button').trigger('click');
+    await open(0,exportSeriesWorld('江上','冬',[
+      {title:'南桥',body:'正史\n- 始建：夏\n- 建材：石\n- 名字：大桥\n- 别称：新'},
+      {title:'码头',body:'秋'},{title:'山边',body:'未对照'}]));
+    await open(1,exportSeriesWorld('同名异书','春',prior));
+    expect(view.get('footer button').attributes('disabled')).toBeDefined();
+    await open(1,exportSeriesWorld('江上','春',prior));
+    expect(view.emitted('apply')).toBeUndefined();
+    expect(view.get('footer button').attributes('disabled')).toBeDefined();
+    await view.findAll('.baseline button')[1].trigger('click');
+    await view.get('footer button').trigger('click');
+    const result=view.emitted('apply')![0][0] as string;
+    expect(result).toMatch(/本书支线\n- 始建：冬\n- 建材：\s*石\n- 名字：小桥\n- 别称：旧/);
+    expect(result).toContain('## 码头\n秋');
+    expect(result).not.toMatch(/山边|遗址/);
+  } finally {view.unmount();}
+});

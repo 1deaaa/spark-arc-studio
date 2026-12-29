@@ -73,14 +73,39 @@ function uniqueFields(body:string) {
   return fields;
 }
 
+// 快照可以只含一部分设定。没有旧条目时无法区分新增、漏选和改名。
+function originOf(local:string|undefined, incoming:string, prior?:string) {
+  if (prior===undefined) return 'unknown';
+  if (prior===local) return 'upstream';
+  if (prior===incoming) return 'localOnly';
+  return 'diverged';
+}
+
+export function compareEditions(sections:WorldviewSection[], entries:WorldEntry[], base?:SeriesWorld) {
+  const previous = new Map(base?.entries.map(row=>[row.title,row]));
+  return compareWorld(sections,entries).map(row=>{
+    const prior=previous.get(row.entry.title);
+    const origin=base && row.status!=='same' && row.status!=='ambiguous'
+      ? originOf(row.local?.body,row.entry.body,prior?.body) : undefined;
+    const fields=row.local && row.status==='changed' ? fieldSuggestions(row.local,row.entry,prior) : [];
+    return {...row, prior, origin, fields};
+  });
+}
+
 // 仅同名且结构一致的唯一字段可以更新，重复字段交给作者手动处理。
-export function fieldSuggestions(local:WorldEntry, entry:WorldEntry) {
+export function fieldSuggestions(local:WorldEntry, entry:WorldEntry, prior?:WorldEntry) {
   const existing = uniqueFields(local.body);
-  const changes: {label:string; value:string; previous?:WorldviewField}[] = [];
+  const old = prior && uniqueFields(prior.body);
+  const changes: {label:string; value:string; previous?:WorldviewField;
+    origin?:ReturnType<typeof originOf>; baseline?:string}[] = [];
   for (const [label,field] of uniqueFields(entry.body)) {
     const previous = existing.get(label);
     if (!label || !field || previous===null || previous?.value===field.value) continue;
-    changes.push({label,value:field.value,previous});
+    const change={label,value:field.value,previous};
+    if (old) {
+      const baseline=old.get(label)?.value;
+      changes.push({...change,baseline,origin:originOf(previous?.value,field.value,baseline)});
+    } else changes.push(change);
   }
   return changes;
 }
