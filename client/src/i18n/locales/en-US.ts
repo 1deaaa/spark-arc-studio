@@ -1665,6 +1665,12 @@ const enUS = {
     uncertain: "Unconfirmed",
   },
   retakes: {
+    book: 'Book-wide translation and retakes',
+    back: 'Back to retakes',
+    batch: 'Adaptations: {drafts} · Items to review: {n}',
+    every: 'All adaptations',
+    snapshot: 'Chapter positions reflect the saved source. Relink unmatched takes manually.',
+    cleared: 'No remaining items for this selection',
     title: 'Translation and retake list',
     preview: 'Check translations and takes before saving',
     refresh: 'Check current edits',

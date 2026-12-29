@@ -11,11 +11,16 @@
   <dialog ref="dialog" aria-labelledby="excerpt-title" @close="restore" @cancel="busy && $event.preventDefault()">
     <header>
       <h2 id="excerpt-title">{{ t(review ? 'excerpt.compare' : library ? 'excerpt.library' : 'excerpt.title') }}</h2>
+      <button v-if="fromRetakes && !library && !review" :disabled="busy || recordingDirty || changed || hasLineEdits"
+        @click="browse()">{{ t('retakes.back') }}</button>
       <button :disabled="busy" @click="dialog?.close()">{{ t('excerpt.back') }} ×</button>
     </header>
     <ExcerptReview v-if="review" :item="review" :payload="payload" :anchor="candidate" :suggested-line="suggestedLine" :busy="busy" :status="status"
       @cancel="cancelReview" @apply="applyReview" />
     <section v-else-if="library" class="library">
+      <BookRetakes v-if="!candidate && library.length" :items="library" :disabled="busy"
+        v-model:filter="retakeFilter" @locate="openRetake" />
+      <p v-if="library.length && status" role="alert">{{ t(status) }}</p>
       <ProjectImageUse v-if="!candidate && library.length && projects.currentProject" :project="projects.currentProject" @locate="locateImage"/>
       <p v-if="candidate && library.length">{{ t('excerpt.pick') }}</p>
       <p v-if="!library.length">{{ t(status || (busy ? 'excerpt.loading' : 'excerpt.empty')) }}</p>
@@ -202,6 +207,7 @@ import bus from '@/eventBus';
 import ProjectImageUse from './ProjectImageUse.vue';
 import StageComparison from './StageComparison.vue';
 import LineImpacts from './LineImpacts.vue';
+import BookRetakes from './BookRetakes.vue';
 import RetakeDesk from './RetakeDesk.vue';
 import RecordingDesk from './RecordingDesk.vue';
 import ExcerptReview from './ExcerptReview.vue';
@@ -224,6 +230,8 @@ let pendingBody: string | undefined;
 const scene = useSceneStore();
 const projects = useProjectStore();
 const library = ref<SavedExcerpt[] | null>(null);
+const retakeFilter = ref({ open:false, language:'', excerpt:'' });
+const fromRetakes = ref(false);
 const busy = ref(false);
 const status = ref('');
 const saved = ref<SavedExcerpt>();
@@ -420,6 +428,32 @@ async function locateImage(item:SavedExcerpt,index:number,detached:number) {
   else await inspectLine(index);
 }
 
+async function openRetake(item: SavedExcerpt, row: import('@/services/recordingSheet').Retake) {
+  const project = projects.currentProject;
+  if (!project || !library.value || candidate.value || !mayReplace()) return;
+  busy.value = true;
+  status.value = '';
+  const request = controller = new AbortController();
+  try {
+    const fresh = await listExcerpts(project, request.signal);
+    if (request.signal.aborted || projects.currentProject !== project || !dialog.value?.open) return;
+    const current = fresh.find(entry => entry.id === item.id);
+    if (!current || current.version !== item.version) {
+      library.value = fresh;
+      status.value = 'excerpt.reviewConflict';
+      return;
+    }
+    load(current);
+    fromRetakes.value = true;
+  } catch {
+    if (!request.signal.aborted) status.value = 'excerpt.failure';
+    return;
+  } finally {
+    busy.value = false;
+  }
+  await visitRetake(row);
+}
+
 function choose(item: SavedExcerpt) {
   if (!mayReplace()) return;
   if (!candidate.value) return load(item);
@@ -492,6 +526,7 @@ async function applyReview(request: Review) {
 
 async function browse(anchor?: Anchor) {
   if (busy.value || !projects.currentProject || (recordingDirty.value && !mayReplace())) return;
+  fromRetakes.value = false;
   candidate.value = anchor;
   library.value = [];
   status.value = '';
@@ -684,6 +719,8 @@ function returnToSource(hit?: NovelHit) {
 }
 
 function restore() {
+  fromRetakes.value = false;
+  retakeFilter.value = { open:false, language:'', excerpt:'' };
   release?.();
   if (review.value) cancelReview();
   candidate.value = undefined;
@@ -757,8 +794,8 @@ dialog::backdrop { background: color-mix(in srgb, var(--spark-stage-bg) 68%, tra
 header { border-bottom: 1px solid var(--spark-border); z-index: 2; position: sticky; top: 0; background: inherit; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
 h2 { font: 600 18px var(--spark-font); margin: 0; }
 .library { padding: 12px 20px 24px; }
-.library button { display: grid; width: 100%; text-align: left; gap: 6px; border-bottom: 1px solid var(--spark-revision-rule); }
-.library strong, .library small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.library > button { display: grid; width: 100%; text-align: left; gap: 6px; border-bottom: 1px solid var(--spark-revision-rule); }
+.library > button strong, .library > button small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .spread { display: grid; grid-template-columns: 1.3fr 1fr; }
 .script { display: flex; flex-direction: column; min-width: 0; gap: 12px; padding: 0 clamp(16px, 3vw, 32px) 20px; overflow-wrap: anywhere;
   box-sizing: border-box; max-height: 72dvh; overflow: auto; }

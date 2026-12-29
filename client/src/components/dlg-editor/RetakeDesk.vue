@@ -49,7 +49,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Download } from '@lucide/vue';
 import { previewRecordings, type SavedExcerpt, type ExcerptScript } from '@/services/excerptDrafts';
-import { recordingTrackTitle, retakePlan, type Retake } from '@/services/recordingSheet';
+import { recordingTrackTitle, retakeSheet, retakePlan, type Retake } from '@/services/recordingSheet';
 import { downloadBlob } from '@/utils/downloadBlob';
 
 const props = defineProps<{
@@ -116,8 +116,7 @@ watch(() => props.script.branches, reset, { deep:true });
 onBeforeUnmount(reset);
 function download() {
   if (!filtered.value.length) return;
-  const sheet = { format:'sparkarc.retakes.v1', excerpt:props.item.id, version:props.item.version,
-    preview:props.preview, language:language.value || null, track:part.value || null, rows:filtered.value };
+  const sheet = retakeSheet(props.item, filtered.value, props.preview, language.value, part.value);
   downloadBlob(new Blob([JSON.stringify(sheet, null, 2)], { type:'application/json' }), 'SparkArc.retakes.json');
 }
 </script>

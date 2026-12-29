@@ -1665,6 +1665,12 @@ const koKR = {
     uncertain: "확인 필요",
   },
   retakes: {
+    book: '작품 전체 번역 및 재녹음',
+    back: '재녹음 목록으로',
+    batch: '각색 {drafts}개 · 검토 {n}건',
+    every: '모든 각색',
+    snapshot: '장과 위치는 저장 시점 기준입니다. 연결이 끊긴 자료는 직접 다시 연결하세요.',
+    cleared: '선택한 각색의 검토 항목 없음',
     title: '번역 및 재녹음 목록',
     preview: '저장 전 번역 및 녹음 확인',
     refresh: '현재 수정본으로 다시 확인',

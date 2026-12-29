@@ -153,6 +153,12 @@ export function retakePlan(item: StageReference) {
   return { rows, kept, inactive };
 }
 
+export function retakeSheet(item: Pick<StageReference,'version'> & { id:string }, rows: Retake[],
+  preview: boolean, language: string, track: string) {
+  return { format:'sparkarc.retakes.v1', excerpt:item.id, version:item.version, preview,
+    language:language || null, track:track || null, rows };
+}
+
 function retakeRow(key: string, language: string, track: string, take: Take,
   index: number | null, source: string, speaker: string): Retake {
   return { key, language, track, index, source, speaker, previous:take.source,

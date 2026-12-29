@@ -1665,6 +1665,12 @@ const zhCN = {
     uncertain: "待核对",
   },
   retakes: {
+    book: '全书翻译与补录',
+    back: '返回补录清单',
+    batch: '{drafts} 份改编 · 待复核 {n} 项',
+    every: '全部改编',
+    snapshot: '章节和位置按保存时的原稿显示。未定位的旧资料需要手动重连。',
+    cleared: '所选改编已无待复核项',
     title: '翻译与补录清单',
     preview: '保存前检查翻译与录制',
     refresh: '按当前改稿重新核对',

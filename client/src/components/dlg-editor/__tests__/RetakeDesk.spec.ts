@@ -4,6 +4,7 @@ import type { SavedExcerpt } from '@/services/excerptDrafts';
 import { fetchWithAuth } from '@/services/apiClient';
 import { retakePlan, takeFields } from '@/services/recordingSheet';
 import { downloadBlob } from '@/utils/downloadBlob';
+import BookRetakes from '../BookRetakes.vue';
 import RetakeDesk from '../RetakeDesk.vue';
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
@@ -47,5 +48,21 @@ it('展开才核对改稿，筛选导出并在再次编辑后撤销旧结论', a
   await view.setProps({ script:{ ...script, text:'下一版' } });
   expect(view.findAll('article')).toHaveLength(0);
   expect(fetch).toHaveBeenCalledOnce();
+  view.unmount();
+});
+
+it('全书同名位置仍按改编身份定位，筛选后已清空不会扩大导出范围', async () => {
+  const other = { ...item, id:'other' };
+  const filter = { open:true, language:'ja', excerpt:other.id };
+  const view = mount(BookRetakes, { props:{ items:[item,other], disabled:false, filter } });
+  const rows = view.findAll('section button');
+  expect(rows).toHaveLength(1);
+  await rows[0].trigger('click');
+  expect(view.emitted('locate')?.[0]).toEqual([other,expect.objectContaining({ language:'ja',key:'a' })]);
+  await view.setProps({ items:[item] });
+  expect(view.findAll('section button')).toHaveLength(0);
+  expect(view.get('button').attributes('disabled')).toBeDefined();
+  await view.setProps({ filter:{ ...filter, excerpt:'' } });
+  expect(view.findAll('section button')).toHaveLength(1);
   view.unmount();
 });
