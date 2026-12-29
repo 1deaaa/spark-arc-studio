@@ -1,6 +1,9 @@
 import type { ArtworkInput, PresentationReferenceDescriptor } from '@/services/presentationService';
 import { useI18n } from 'vue-i18n';
 
+// 同一人物的候选放在一批，便于一次收回、并排比较。
+export const spriteIntakeLimit = 16;
+
 export const artKinds = ['background','character_sprite','scene_illustration','style_reference','scene_reference'] as const;
 export type ArtKind = typeof artKinds[number];
 

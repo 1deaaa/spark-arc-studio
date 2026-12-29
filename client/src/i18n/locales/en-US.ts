@@ -587,6 +587,9 @@ const enUS = {
     review: "{n} skipped passages need review",
   },
   castArt: {
+    scope: "Hand off",
+    batch: "Batch {index}/{count} · Up to {limit} images",
+    whole: "Combine all batches",
     paper: "Light",
     night: "Dark",
     grid: "Checkerboard",

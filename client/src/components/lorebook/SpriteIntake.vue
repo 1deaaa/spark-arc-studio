@@ -56,6 +56,7 @@
 </template>
 <script setup lang="ts">
 import {computed,onBeforeUnmount,ref,watch} from 'vue';
+import {spriteIntakeLimit} from '@/composables/useArtBrief';
 import {Images,Upload} from '@lucide/vue';
 import {useI18n} from 'vue-i18n';
 import {getPresentationErrorStatus,uploadPresentationSprite,type PresentationManifest} from '@/services/presentationService';
@@ -104,7 +105,7 @@ function choose(){
   if(!input?.files?.length || pending.value) return;
   const files=Array.from(input.files);
   input.value='';
-  if(files.length>16 || files.some(f=>f.type!=='image/png'||!f.size||f.size>25*1024*1024)){
+  if(files.length>spriteIntakeLimit || files.some(f=>f.type!=='image/png'||!f.size||f.size>25*1024*1024)){
     fileError.value=true;
     return;
   }

@@ -587,6 +587,9 @@ const koKR = {
     review: "다시 확인해야 할 문장 {n}곳은 제외했습니다",
   },
   castArt: {
+    scope: "의뢰 범위",
+    batch: "{index}/{count}차 · 최대 {limit}장",
+    whole: "모두 한 번에 의뢰",
     paper: "밝은 배경",
     night: "어두운 배경",
     grid: "투명 격자",

@@ -587,6 +587,9 @@ const jaJP = {
     review: "再確認が必要な {n} か所を除外しました",
   },
   castArt: {
+    scope: "依頼範囲",
+    batch: "第 {index}/{count} 組 · 最大 {limit} 枚",
+    whole: "すべてまとめて依頼",
     paper: "白地",
     night: "暗い背景",
     grid: "市松",

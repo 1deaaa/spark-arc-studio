@@ -587,6 +587,9 @@ const zhCN = {
     review: "{n} 处原句需要重新确认，本次跳过",
   },
   castArt: {
+    scope: "本次交接",
+    batch: "第 {index}/{count} 批 · 最多 {limit} 张",
+    whole: "合并全部委托",
     paper: "浅底",
     night: "深底",
     grid: "透明格",

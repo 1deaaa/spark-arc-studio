@@ -36,7 +36,31 @@ it('按筛选挑角色，数量按全部选中项计算，已有立绘的人不�
   expect(preview()).not.toContain('校徽在右侧');
   await view.setProps({missing:[{id:'7',name:'新人物'}]});
   expect(preview()).not.toContain('左手有痣');
+  expect(preview()).toBe('');
   await view.setProps({project:'别的项目'});
   expect(view.find('textarea[readonly]').exists() && !!preview()).toBe(false);
+  view.unmount();
+});
+
+it('按候选数拆批，交回前一批后不把后面的角色挪到前面',async()=>{
+  const missing=Array.from({length:8},(_,i)=>({id:String(i),name:'角色'+i}));
+  const view=mount(SpriteBrief,{
+    props:{project:'夜渡',missing},
+    global:{plugins:[createI18n({legacy:false,locale:'zh-CN',messages:{'zh-CN':zhCN}})]},
+  });
+  await view.get('button').trigger('click');
+  await view.get('select').setValue('3');
+  await view.get('[aria-expanded]').trigger('click');
+  const preview=()=>view.get<HTMLTextAreaElement>('textarea[readonly]').element.value;
+  const ids=()=>JSON.parse(preview().split('\n\n').at(-1)!).map((job:{characterIds:string[]})=>job.characterIds[0]);
+  expect(ids()).toEqual(['0','1','2','3','4']);
+  expect(preview()).toContain('15');
+  await view.findAll('select')[1].setValue('1');
+  expect(ids()).toEqual(['5','6','7']);
+  await view.setProps({missing:missing.slice(2)});
+  expect(ids()).toEqual(['5','6','7']);
+  expect(preview()).toContain('9');
+  await view.findAll('select')[1].setValue('-1');
+  expect(ids()).toEqual(['2','3','4','5','6','7']);
   view.unmount();
 });
