@@ -150,6 +150,13 @@
             </button>
           </template>
         </ReadingLetter>
+        <details v-if="recordingRisks.length" v-show="tab !== 3" class="recording-risk">
+          <summary>{{ t('recording.branchRisk',{n:recordingRisks.length}) }}</summary>
+          <small>{{ t('recording.reconnectHint') }}</small>
+          <p v-for="row in recordingRisks" :key="row.key">
+            <strong>{{ row.label }}</strong> · {{ row.languages.join(' / ') }}　{{ row.source }}
+          </p>
+        </details>
         <div v-show="tab !== 3" class="save-row">
           <small v-if="tab === 0">{{ t('excerpt.hint') }}</small>
           <span v-if="status" role="status">{{ t(status) }}</span>
@@ -165,6 +172,7 @@ import { computed, nextTick, ref, shallowRef, watch, onMounted, onBeforeUnmount 
 import { useI18n } from 'vue-i18n';
 import { Clapperboard } from '@lucide/vue';
 import PlayOpening from './PlayOpening.vue';
+import { branchRecordingRisks } from '@/services/recordingSheet';
 import type { BranchCompiler } from '@/services/gameProposal';
 import GamePackageExport from './GamePackageExport.vue';
 import BranchConsequences from './BranchConsequences.vue';
@@ -347,6 +355,7 @@ const script = computed(() => ({
   speaker: speaker.value, text: text.value, fork: fork.value, branches: branches.value,
 }));
 const changed = computed(() => !!source.value && JSON.stringify(script.value) !== baseline.value);
+const recordingRisks=computed(()=>saved.value ? branchRecordingRisks(saved.value,branches.value) : []);
 const unsavedDialogue=computed(()=>{
   const item=saved.value;
   return !!item && (item.text!==text.value || item.speaker!==speaker.value || item.fork!==fork.value ||
@@ -699,6 +708,9 @@ h2 { font: 600 18px var(--spark-font); margin: 0; }
 .task, .save-row { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; flex-shrink:0; }
 .source-tools[open] { display:grid; gap:10px; }
 .source-tools > button { margin:6px 4px 0 0; }
+.recording-risk { padding:8px 12px; background:var(--spark-revision-wash); overflow-wrap:anywhere; max-height:25dvh; overflow:auto; flex-shrink:0; }
+.recording-risk summary { cursor:pointer; color:var(--spark-revision-mark); }
+.recording-risk p { margin:6px 0; }
 .source-tools summary { color:var(--spark-revision-mark); }
 @media(prefers-reduced-motion:no-preference) {
   .task { animation:unfold .22s ease-out; }

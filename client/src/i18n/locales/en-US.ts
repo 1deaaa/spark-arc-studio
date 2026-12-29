@@ -802,6 +802,8 @@ const enUS = {
     none: 'No extra pauses suggested here.',
   },
   recording: {
+    branchRisk: "Recording notes for {n} branch lines will need reconnecting",
+    reconnectHint: "The choice or dialogue changed. Translations and voice notes stay saved but won’t play. Restore the original wording or reconnect them in the recording sheet after saving.",
     selectOld: "Select earlier recording",
     findSame: "Found {n} matching lines. Select to inspect. Confirming moves all languages.",
     noSame: "No exact match. Choose a track and line below before reconnecting all languages.",

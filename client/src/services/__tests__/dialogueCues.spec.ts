@@ -3,8 +3,8 @@ import { backgroundAt, incomingIllustration, updateCues } from '../dialogueCues'
 import { advanceFrame } from '../excerptScene';
 import { parseArc, serializeToArc, type ArcDialogueNode } from '../arcParser';
 import {untimedClips,readClipTime} from '../clipTimes';
-import { lineImpacts, voiceTargets,takeFields,localClips, stageCaptions, recordingRows,recordingSheet,returnedSheet,captionPlan,subtitleFile } from '../recordingSheet';
-import type { SavedExcerpt } from '../excerptDrafts';
+import { branchRecordingRisks, lineImpacts, voiceTargets,takeFields,localClips, stageCaptions, recordingRows,recordingSheet,returnedSheet,captionPlan,subtitleFile } from '../recordingSheet';
+import type { SavedExcerpt, StageReference } from '../excerptDrafts';
 
 it('分支回到本场才参与上文插图判断，换背景会结束插图',()=>{
   const line=(id:number, illustration?:string):ArcDialogueNode=>({id,txt:'夜',chr:-1,presentation:{illustration}});
@@ -132,4 +132,20 @@ it('批量计时保护已填、过期、切换分支或手动改过的录音',as
   const stop=new AbortController();
   stop.abort();
   expect(await readClipTime(file,stop.signal)).toBeNull();
+});
+
+it('录制资料按选项名和唯一原句保留，改名、重复和删除后果才提示重连',()=>{
+  const take={...takeFields(),source:'信到了。',speaker:''};
+  const first={label:'登船',outcome:'停。\n风。',consequence:{event:'靠岸',cost:'',reward:'',text:take.source}};
+  const other={label:'留下',outcome:'等。'};
+  const item:StageReference={version:1,speaker:'',text:'序',fork:false,branches:[first,other],cues:[
+    {track:'choice:登船',line:1,key:'a',takes:{ja:{...take,source:'风。'}}},
+    {track:'after:登船',line:0,key:'b',takes:{en:take,ja:take}},
+    {track:'choice:登船',line:null,key:'old',takes:{en:take}},
+  ]};
+  expect(branchRecordingRisks(item,[other,{...first,outcome:'风。\n停。'}])).toEqual([]);
+  expect(branchRecordingRisks(item,[{...first,outcome:'风。\n风。'},other]).map(r=>r.key)).toEqual(['a']);
+  expect(branchRecordingRisks(item,[{...first,label:'起航'},other]).map(r=>r.key)).toEqual(['a','b']);
+  expect(branchRecordingRisks(item,[{...first,consequence:undefined},other])).toEqual([
+    {key:'b',label:'登船',source:'信到了。',languages:['en','ja']}]);
 });

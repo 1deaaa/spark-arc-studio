@@ -34,6 +34,29 @@ export function recordingTracks(item:StageReference) {
   return tracks;
 }
 
+// 关闭分支只影响播放，保存仍按选项名保留轨道。只提示有录制资料、且原句无法唯一匹配的行。
+export function branchRecordingRisks(item:StageReference, branches:StageReference['branches']) {
+  const cues=item.cues?.filter(c=>c.line!==null && c.track && c.track!=='main' && Object.keys(c.takes).length);
+  if(!cues?.length) return [];
+  const next=new Map(recordingTracks({...item,fork:true,branches}).map(t=>[t.key,t.text]));
+  return recordingTracks({...item,fork:true}).flatMap(track=>{
+    const text=next.get(track.key);
+    if(track.branch===null || track.text===text) return [];
+    const lines=track.text.split('\n').map(s=>s.trim());
+    const updated=(text??'').split('\n').map(s=>s.trim());
+    if(lines.length===updated.length && lines.every((line,i)=>line===updated[i])) return [];
+    const counts=new Map<string,number>();
+    for(const line of [...lines,...updated]) counts.set(line,(counts.get(line)??0)+1);
+    const remaining=new Set(updated);
+    return cues.flatMap(cue=>{
+      if(cue.track!==track.key || cue.line===null) return [];
+      const source=lines[cue.line];
+      if(source && remaining.has(source) && counts.get(source)===2) return [];
+      return [{key:cue.key,label:track.label,source,languages:Object.keys(cue.takes)}];
+    });
+  });
+}
+
 function needsReview(take:Take,source:string,speaker:string) {
   return take.source!==source || take.speaker!==speaker;
 }
