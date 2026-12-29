@@ -134,7 +134,7 @@ import { BookOpen, ChevronLeft, Download, LockKeyhole, PenLine, Send } from '@lu
 import { searchNovel, type NovelHit } from '@/services/novelSearch';
 import { aliasCandidates, termsForAlias, termsAtReveal, type newTerms } from '@/services/termSheet';
 import RevealWitnesses from './RevealWitnesses.vue';
-import { knowledgeAt, readingMarks, revealEffect, revisionGroups, witnessPositions } from '@/services/revealStudy';
+import { knowledgeAt, knowledgeShifts, readingMarks, revealEffect, revisionGroups, witnessPositions } from '@/services/revealStudy';
 import { proposeNovelEdits } from '@/services/changes';
 import { useStoryFileOptions } from '@/composables/useStoryFileOptions';
 import { downloadBlob } from '@/utils/downloadBlob';
@@ -229,6 +229,17 @@ function download() {
   if (pages.value.at(-1)?.next_cursor) lines.push(t('revealStudy.more'));
   if (skipped.value.length) lines.push(t('revealStudy.skipped'), ...skipped.value);
   if (observers.value.length) lines.push(t('witness.guide'));
+  if (!lostAnchor.value) {
+    for (const {witness,at} of observers.value) {
+      const changes=knowledgeShifts(from.value,to.value,at);
+      if (!changes.length) continue;
+      lines.push('', (witness.name.trim() || t('witness.who'))+' · '+t('witness.afterReading'));
+      for (const {first,last,original,revised} of changes) {
+        lines.push((first===last ? String(first+1) : (first+1)+'–'+(last+1))+' · '+
+          t('witness.'+original)+' → '+t('witness.'+revised));
+      }
+    }
+  }
   for (const {index, hit, key, effect} of list.value) {
     const choice = choices.value[key];
     lines.push('', (index + 1) + ' · ' + hit.display_path + ' · ' + t('reviewDesk.location', hit),

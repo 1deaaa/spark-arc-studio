@@ -40,6 +40,8 @@
       </select>
       <button v-if="at!==undefined && marks[at]" type="button" class="evidence" :disabled="disabled"
         @click="emit('open',marks[at].hit)"><BookOpen :size="14"/>{{ t('witness.source') }} · {{ marks[at].hit.display_path }}</button>
+      <WitnessShift v-if="at!==undefined && from!==to" :marks="marks" :from="from" :to="to" :at="at"
+        :disabled="disabled" @open="emit('open',$event)" />
       <slot v-if="at!==undefined && marks[at]" name="after" :index="at" />
     </div>
     <button type="button" class="add" @click="add()"><Plus :size="16"/>{{ t('witness.add') }}</button>
@@ -49,6 +51,7 @@
 
 <script setup lang="ts">
 import { computed, toRefs } from 'vue';
+import WitnessShift from './WitnessShift.vue';
 import WitnessCast from './WitnessCast.vue';
 import { useI18n } from 'vue-i18n';
 import { ArrowRight, BookOpen, Plus, X } from '@lucide/vue';

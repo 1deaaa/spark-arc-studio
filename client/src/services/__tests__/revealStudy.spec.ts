@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import {aliasCandidates,termsForAlias} from '../termSheet';
 import type { NovelNote, StoryMoment } from '../novelSearch';
-import { identityStudy, knowledgeAt, witnessPositions, readingMarks, revealEffect, revisionGroups } from '../revealStudy';
+import { identityStudy, knowledgeShifts, knowledgeAt, witnessPositions, readingMarks, revealEffect, revisionGroups } from '../revealStudy';
 
 function mention(path: string, offset: number, revision = 'a') {
   return { path, display_path: path, revision, offset, line: 1, column: offset + 1, before: '', after: '', matched: '阿晚' };
@@ -20,6 +20,20 @@ it('推演以目录和码点排序，翻页重叠去重，不混入同名歧义�
   });
   expect(groups).toEqual([{ path: '甲', base: 'a', label: '甲', edits: [{ offset: 8, search: '阿晚', replacement: '笔友' }] }]);
 });
+it('按读完该处的状态比较两稿，在人物得知的那一句分段，反向试改可逆',()=>{
+  const forward=knowledgeShifts(4,1,2);
+  expect(forward).toEqual([
+    {first:1,last:1,original:'neitherKnows',revised:'readerOnly'},
+    {first:2,last:3,original:'personOnly',revised:'bothKnow'},
+  ]);
+  expect(knowledgeShifts(1,4,2)).toEqual(forward.map(row=>({...row,original:row.revised,revised:row.original})));
+  expect(knowledgeShifts(1,0,-1)[0].original).toBe('personOnly');
+  expect(knowledgeShifts(1,0,Infinity)[0].revised).toBe('readerOnly');
+  expect(knowledgeShifts(2,0,2)).toHaveLength(1);
+  expect(knowledgeShifts(2,0,undefined)).toEqual([]);
+  expect(knowledgeShifts(2,2,0)).toEqual([]);
+});
+
 it('提前与延后只改变中间读者前提，两个端点留给作者分别判断', () => {
   const effects = (from: number, to: number) => [0,1,2,3,4].map(i => revealEffect(i,from,to));
   expect(effects(3,1)).toEqual(['outside','new','knows','old','outside']);

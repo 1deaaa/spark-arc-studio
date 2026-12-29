@@ -1391,6 +1391,12 @@ const koKR = {
     newLabel: "{n}번째 장면",
   },
   witness: {
+    afterReading: "읽은 직후 · 원고 → 수정안",
+    neitherKnows: "둘 다 모름",
+    readerOnly: "독자만 앎",
+    personOnly: "인물만 앎",
+    bothKnow: "둘 다 앎",
+    scan: "{n}번째 구절 확인",
     cast: "인물 관계에서 찾기",
     loading: "인물 정보를 불러오는 중…",
     retry: "불러오지 못했습니다. 다시 시도",

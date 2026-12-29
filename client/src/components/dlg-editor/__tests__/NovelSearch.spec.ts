@@ -404,6 +404,26 @@ it('展开才读取人物，按编号选取直接关系，不从关系推测知�
   view.unmount();
 });
 
+it('揭晓前移后按不同知情状态逐处回看，不切换人物证据',async()=>{
+  const page={items:[0,1,2,3].map(offset=>({...hit,offset})),skipped:[],scanned:1,next_cursor:null};
+  const session=reactive(newStudy(page));
+  session.comparing=true;
+  const {marks}=readingMarks([page],[hit.display_path]);
+  session.witnesses.push({id:1,name:'阿澄',evidence:marks[1].key});
+  const view=mount(RevealWitnesses,{props:{project:'demo',session,marks,from:3,to:0,caption:String,disabled:false}});
+  const shift=view.get('.shift');
+  expect(shift.text()).toContain('witness.readerOnly');
+  expect(shift.text()).toContain('witness.personOnly');
+  await shift.findAll('button')[1].trigger('click');
+  await shift.get('input').setValue('2');
+  await shift.get('button.quote').trigger('click');
+  expect(view.emitted('open')?.[0]).toEqual([marks[2].hit]);
+  expect(session.witnesses[0].evidence).toBe(marks[1].key);
+  await view.setProps({to:3});
+  expect(view.find('.shift').exists()).toBe(false);
+  view.unmount();
+});
+
 it('移动读者的揭晓点，人物证据仍能独立回到原句',async()=>{
   const page={items:[hit,{...hit,offset:24,line:6}],skipped:[],scanned:1,next_cursor:null};
   const session=reactive(newStudy(page));

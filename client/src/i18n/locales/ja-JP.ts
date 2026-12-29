@@ -1391,6 +1391,12 @@ const jaJP = {
     newLabel: "第{n}幕",
   },
   witness: {
+    afterReading: "読み終えた時点 · 原稿 → 試案",
+    neitherKnows: "どちらも知らない",
+    readerOnly: "読者だけが知る",
+    personOnly: "人物だけが知る",
+    bothKnow: "両方が知る",
+    scan: "{n} 番目を確認",
     cast: "人物関係から探す",
     loading: "人物を読み込み中…",
     retry: "読み込めませんでした。再試行",

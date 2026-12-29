@@ -1391,6 +1391,12 @@ const enUS = {
     newLabel: "Scene {n}",
   },
   witness: {
+    afterReading: "After each passage · Original → Revision",
+    neitherKnows: "Neither knows",
+    readerOnly: "Only the reader knows",
+    personOnly: "Only the character knows",
+    bothKnow: "Both know",
+    scan: "Review passage {n}",
     cast: "Find people through relationships",
     loading: "Loading characters…",
     retry: "Could not load characters. Retry",

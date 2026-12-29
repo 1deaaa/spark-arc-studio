@@ -15,6 +15,21 @@ export function knowledgeAt(position:number, evidence:number|undefined) {
   return evidence<position ? 'knows' : 'unaware';
 }
 
+// 以读完每处原文为界。两版读者状态只在较早揭晓之后、较晚揭晓之前不同。
+// 中间若人物得知秘密，就从那一句起拆成另一段，不必逐句复制清单。
+export function knowledgeShifts(from:number,to:number,at:number|undefined) {
+  if (at===undefined || from===to) return [];
+  const start=Math.min(from,to);
+  const end=Math.max(from,to);
+  const boundaries=start<at && at<end ? [start,at,end] : [start,end];
+  return boundaries.slice(0,-1).map((first,i)=>{
+    const state=(reader:number)=>first>=reader
+      ? first>=at ? 'bothKnow' : 'readerOnly'
+      : first>=at ? 'personOnly' : 'neitherKnows';
+    return {first,last:boundaries[i+1]-1,original:state(from),revised:state(to)};
+  });
+}
+
 export function witnessPositions(marks:ReadingMark[], witnesses:Witness[]) {
   const indices=new Map(marks.map(({key},index)=>[key,index]));
   return witnesses.map(witness=>{

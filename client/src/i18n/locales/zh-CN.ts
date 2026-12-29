@@ -1391,6 +1391,12 @@ const zhCN = {
     newLabel: "第 {n} 幕",
   },
   witness: {
+    afterReading: "读完这些位置后 · 原稿 → 试改稿",
+    neitherKnows: "两人都不知情",
+    readerOnly: "只有读者知道",
+    personOnly: "只有人物知道",
+    bothKnow: "双方都知道",
+    scan: "回看第 {n} 处",
     cast: "从人物关系里找",
     loading: "正在读取人物档案…",
     retry: "没有读到档案，点此重试",
