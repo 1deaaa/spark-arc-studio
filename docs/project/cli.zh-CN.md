@@ -407,6 +407,8 @@ python -m commands work passage --project 恢复项目 --archive 恢复批次 --
 python -m commands adapt compare --input ../client/src/examples/fog-harbor/adaptation.json --json
 ```
 
+改编稿「核对出处与镜头 → 请助手复核台词」可直接下载 SparkArc.adaptation.json 作为输入。只包含作者选中的逐句绑定、原句和新版候选、当前台词及锁定状态。对照单没有镜头或录音基线，因此不能据此推断它们已经通过复核。命令输出是核对结果，网页接收的是[助手给作者的回信](../../server/skills/sparkarc/references/interactive.md)。
+
 [示例对照表](../../client/src/examples/fog-harbor/adaptation.json)演示一段原稿关联一条对白、一个手调镜头与一份锁定录音。输入由作者或工具明确提供，限制 2 MiB。用 `schema adapt.compare` 查看完整结构。
 
 - 每个来源提供唯一 source_id、上次接受的 source_base 和当前 source。删除后传 null。拆分或合并尚未核对时标记 ambiguous。

@@ -75,7 +75,7 @@
             </button>
             <ExcerptSources v-if="saved && projects.currentProject && !changed && !hasLineEdits && !recordingDirty" :key="saved.id + ':' + saved.version"
               :project="projects.currentProject" :item="saved" :payload="payload" :busy="busy" :current="currentLine"
-              @seek="stage?.showLine($event)" @source="returnToSource" @compare="compareCandidate" @relink="applyReview"
+              @seek="stage?.showLine($event)" @source="returnToSource" @compare="compareCandidate" @relink="applyReview" @draft="draftReply"
               @visit="inspectLine" @detached="inspectDetached" />
             <details v-if="links.length">
               <summary>{{ t('excerpt.links') }} · {{ links.length }}</summary>
