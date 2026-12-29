@@ -22,7 +22,7 @@
           <ArrowRight :size="14"/>
           <input v-model="replacement" maxlength="128" :aria-label="t('terms.to')" :placeholder="t('terms.to')" />
         </div>
-        <SpeakerFiles v-if="speaker && !polish && word.trim()" :project="identity.projectName" :current="identity.filePath"
+        <SpeakerFiles v-if="speaker && word.trim()" :project="identity.projectName" :current="identity.filePath"
           :word="word" :speaker="speaker" :target="other" :receipt="receipt" @pick="other=$event" />
         <template v-if="speaker && (polish || word.trim())">
           <small>{{ t('voiceEdit.total',{n:matches.length}) }}</small>
@@ -40,6 +40,7 @@
         </template>
       </fieldset>
       <small v-if="!draft">{{ t(polish?'voiceEdit.pick':'voiceEdit.hint') }}</small>
+      <b v-if="draft?.file">{{ t('voiceEdit.target',{ name:draft.file.name }) }}</b>
       <p v-if="error" role="alert">{{ t(error) }}</p>
       <button type="button" v-if="receipt" @click="openReview">{{ t('reviewDesk.title') }}</button>
       <SpeakerPolish v-else-if="draft" :project="identity.projectName" :draft="draft" :busy="busy"
@@ -64,7 +65,11 @@ import {validDialogue,readingPassages,type PolishDraft,type ReadingLine} from '@
 
 const SpeakerPolish=defineAsyncComponent(()=>import('./SpeakerPolish.vue'));
 const polish=ref(false);
-const draft=shallowRef<PolishDraft & {passages:ReturnType<typeof readingPassages>}>();
+// 润色可以跨越折叠和多次回复。送审目标必须随委托固化，不能回退到当前打开的同文剧本。
+const draft=shallowRef<PolishDraft & {
+  passages:ReturnType<typeof readingPassages>;
+  file?:Pick<SpeakerFile,'name'|'path'|'unit_id'|'base'>;
+}>();
 const store=useSceneStore();
 const {t}=useI18n();
 const opened=ref(false);
@@ -144,9 +149,10 @@ watch([()=>identity.value?.key,()=>store.currentScene],()=>{
   all.value=false;
   reset();
 },{flush:'sync'});
-watch([speaker,word,polish,opened,()=>identity.value?.key,()=>store.currentScene],()=>{
+watch([speaker,word,()=>identity.value?.key,()=>store.currentScene],()=>{
   other.value=undefined;
 },{flush:'sync'});
+watch(opened,open=>{if (!open && !draft.value) other.value=undefined;});
 watch([matches,replacement,polish],()=>{if (!draft.value) reset();});
 watch(selected,()=>{requestId=receipt.value=error.value='';},{flush:'sync'});
 watch(speakers,names=>{
@@ -170,12 +176,14 @@ async function submit(suggestions?:SpeakerLine[]) {
   error.value='';
   busy.value=true;
   try {
-    const file=other.value;
+    if (suggestions && !draft.value) return;
+    const file=suggestions ? draft.value?.file : other.value;
     const base=file?.base ?? (await store.flushStorySave() ? store.replayRevision() : '');
     if (token!==serial) return;
     if (!base) {error.value='novelSearch.unsaved';return;}
     if (polish.value && !suggestions) {
       draft.value={id:newRequestId(),base,speaker:speaker.value,lines:chosen,
+        file:file && {name:file.name,path:file.path,unit_id:file.unit_id,base:file.base},
         passages:readingPassages(lines.value,chosen)};
       return;
     }

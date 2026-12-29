@@ -142,3 +142,44 @@ it('其他剧本按真实路径、身份和版本逐稿送审，不保存当前�
     expect(view.find('button.action').exists()).toBe(false);
   } finally {view.unmount();}
 });
+
+it('跨稿润色只交出所选台词，折叠再打开后仍送回所选稿件',async()=>{
+  scene.scriptData=parseArc('# 开头\n[甲]\n等我');
+  scene.currentScene=scene.scriptData[0];
+  scene.flushStorySave.mockClear();
+  send.mockClear().mockResolvedValue({request_id:'other-polish'});
+  const file={path:'海港.arc',display_path:'海港',unit_id:'d'.repeat(64),revision:'a'.repeat(64)};
+  otherScripts.search.mockResolvedValueOnce({items:[{...file,arc:{kind:'dialogue',speaker:'甲'}}],skipped:[]});
+  otherScripts.file.mockResolvedValueOnce({...file,format:'arc',content:'# 开头\n[甲]\n等我\n[乙]\n只能在本机看'});
+  const view=mount(SpeakerRevisions);
+  try {
+    const fold=view.get('details');
+    const toggle=async(open:boolean)=>{
+      fold.element.open=open;
+      await fold.trigger('toggle');
+    };
+    const press=(label:string)=>view.findAll('button').find(b=>b.text()===label)!.trigger('click');
+    await toggle(true);
+    await view.get('[aria-label="voiceEdit.from"]').setValue('等我');
+    await press('voiceEdit.other');
+    await flushPromises();
+    await press('海港');
+    await flushPromises();
+    await press('voiceEdit.polish');
+    await view.get('.quote input').setValue(true);
+    await view.get('button.action').trigger('click');
+    await vi.waitFor(()=>expect(view.find('.polish').exists()).toBe(true));
+    const brief=(view.get('.polish textarea[readonly]').element as HTMLTextAreaElement).value;
+    expect(brief).not.toMatch(/海港|只能在本机看/);
+    const {id}=JSON.parse(brief.split('\n')[1]);
+    await toggle(false);
+    await toggle(true);
+    await view.findAll('.polish textarea').at(-1)!.setValue(JSON.stringify({id,edits:[{n:1,text:'等等我'}]}));
+    await view.findAll('.comparison input').at(-1)!.setValue(true);
+    expect(view.get('.reading').text()).toContain('只能在本机看');
+    await press('revealStudy.send');
+    await flushPromises();
+    expect(scene.flushStorySave).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledWith('书',expect.objectContaining({path:file.path,unit_id:file.unit_id,base:file.revision}));
+  } finally {view.unmount();}
+});
