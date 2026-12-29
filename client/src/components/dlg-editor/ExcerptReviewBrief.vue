@@ -35,6 +35,10 @@
             <p>{{ answer.reason }}</p>
             <template v-if="answer.suggestion">
               <ins>{{ answer.suggestion }}</ins>
+              <template v-if="answer.suggestion===answer.row.source">
+                <small>{{ t('lineBrief.preserve') }}</small>
+                <button type="button" :disabled="busy" @click="compare(answer.row)">{{ t('lineBrief.sync') }}</button>
+              </template>
               <label v-if="multiple">
                 <input type="checkbox" v-model="included" :value="answer.row.line" :disabled="busy" />
                 {{ t('lineBrief.include') }}
@@ -57,12 +61,18 @@ import { computed, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useBriefCopy } from '@/composables/useBriefCopy';
 import type { SavedExcerpt, SourceCheck } from '@/services/excerptDrafts';
-import { readReviewReply, reviewRows, reviewUnit, type ReviewUnit } from '@/services/excerptReviewBrief';
+import { readReviewReply, reviewRows, reviewUnit, type ReviewRow, type ReviewUnit } from '@/services/excerptReviewBrief';
+import type { NovelHit } from '@/services/novelSearch';
 import type { LineSuggestion } from '@/services/excerptScene';
 import { downloadBlob } from '@/utils/downloadBlob';
 
 const props=defineProps<{item:SavedExcerpt;checks:SourceCheck[];busy:boolean}>();
-const emit=defineEmits<{draft:[suggestions:LineSuggestion[]]}>();
+const emit=defineEmits<{draft:[suggestions:LineSuggestion[]];compare:[hit:NovelHit,line:number]}>();
+function compare(row:ReviewRow) {
+  const check=props.checks.find(check=>check.line===row.line);
+  if (!props.busy && !row.locked && check?.status==='candidate' && check.current?.matched===row.source)
+    emit('compare',check.current,row.line);
+}
 const {t}=useI18n();
 const rows=computed(()=>reviewRows(props.item,props.checks));
 const open=ref(false);

@@ -46,6 +46,12 @@ it('只送已绑定且作者勾选的一句，助手答复只在试用后送入�
   expect(view.emitted('draft')).toBeUndefined();
   await view.get('.reply button').trigger('click');
   expect(view.emitted('draft')).toEqual([[[{index:1,quote:'等我。',suggestion:'别等我了。'}]]]);
+  expect(view.text()).not.toContain('lineBrief.sync');
+  await view.get('textarea:not([readonly])').setValue(JSON.stringify([
+    {target:binding.target,reason:'已与原文一致',suggestion:'别等了。'}]));
+  await view.findAll('button').find(button=>button.text()==='lineBrief.sync')!.trigger('click');
+  expect(view.emitted('compare')).toEqual([[current,2]]);
+  expect(view.emitted('draft')).toHaveLength(1);
   view.unmount();
 });
 

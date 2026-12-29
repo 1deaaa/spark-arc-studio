@@ -11,7 +11,7 @@
           :item="item" :payload="payload" :lines="uncertainLines" :busy="busy"
           @visit="(index, language) => emit('visit',index,language)" @detached="emit('detached',$event)" />
         <ExcerptReviewBrief :item="item" :checks="sources" :busy="busy"
-          @draft="emit('draft',$event)" />
+          @draft="emit('draft',$event)" @compare="(hit,line)=>emit('compare',hit,line)" />
         <ExcerptEvidence :project="project" :source="source" :dialogue="dialogue" :busy="busy" @source="emit('source',$event)" />
         <div class="list">
           <article v-for="group in groups" :key="group.line ?? 'base'" :class="{ ok: group.confirmed }">
