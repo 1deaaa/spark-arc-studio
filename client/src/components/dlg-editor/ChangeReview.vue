@@ -135,11 +135,18 @@
           <ui-button v-if="item.impact?.kind === 'arc' && item.impact.dialogues.length" size="small"
             :disabled="busy" @click="compare(item, true)">{{ t('reviewDesk.retest') }}</ui-button>
           <ui-button size="small" :disabled="busy" @click="compare(item)">
-            {{ t(!comparison?.replay && comparison?.id === item.request_id ? 'reviewDesk.again' : 'reviewDesk.compare') }}
+            {{ t(!comparison?.replay && comparison?.id === item.request_id ? 'reviewDesk.again' : item.impact?.image_swap ? 'reviewDesk.readShots' : 'reviewDesk.compare') }}
           </ui-button>
           <template v-if="comparison?.id === item.request_id">
             <ChangeReplay v-if="comparison.replay && item.impact" :project="project" :base="item.proposal.base" :revision="item.revision"
               :comparison="comparison.data" :impact="comparison.data.impact ?? item.impact" />
+            <template v-else-if="comparison.data.images && !comparison.data.stale">
+              <ReviewShots :images="comparison.data.images" />
+              <details>
+                <summary>{{ t('relocation.versions') }}</summary>
+                <ChangeComparison :comparison="comparison.data" :path="item.proposal.path" />
+              </details>
+            </template>
             <template v-else-if="!item.impact?.image_swap && item.impact?.kind !== 'character' && comparison.data.stale && comparison.data.revision && comparison.data.status === 'pending'">
               <ChangeRelocation :key="comparison.data.revision + ':' + (comparison.data.selected?.[0] ?? 0)"
                 :initial-index="comparison.data.selected?.[0]" :item="item" :project="project"
@@ -210,6 +217,7 @@ import { batchLimit, dependencyStatus, restoreSelection, reviewBlockers, reviewI
 import WordingReview from './WordingReview.vue';
 import type {WordingOption} from '@/services/reviewSelection';
 import BlindReading from './BlindReading.vue';
+import ReviewShots from './ReviewShots.vue';
 import ReviewImages from './ReviewImages.vue';
 import ChangeReplay from './ChangeReplay.vue';
 import ChangeRelocation from './ChangeRelocation.vue';
@@ -305,9 +313,9 @@ function exceedsLimit(name: string) {
 
 // 改变勾选范围后收起旧复测，避免把前一次的路线当成当前选择。
 function followsSelection() {
-  return comparison.value?.replay || comparison.value?.data.impact?.image_swap;
+  return comparison.value?.replay || (comparison.value?.data.images && !comparison.value.data.stale);
 }
-watch(() => followsSelection() && comparison.value ? selection.value[comparison.value.id]?.join(',') : undefined,
+watch(() => followsSelection() && comparison.value ? (selection.value[comparison.value.id] ?? []).join(',') : undefined,
   (next, before) => {
     if (before !== undefined && next !== before && followsSelection()) comparison.value = undefined;
   });

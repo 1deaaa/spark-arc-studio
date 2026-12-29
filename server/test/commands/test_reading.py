@@ -1537,6 +1537,23 @@ def test_image_origins_distinguish_identical_bindings_at_a_merge(api):
     assert rows["天明"].visibility == "shown"
     assert rows["日出"].origins == [24]
 
+    from story.changes import ChangeBook
+    from story.change_contract import ImageDraft
+
+    new = upload_presentation_asset(**opts, asset_type="background")["id"]
+    book = ChangeBook("7", "demo")
+    item = book.propose_image_draft(ImageDraft(path=path.name, base=page.items[0].revision,
+                                              before=bg, after=new, lines=[8, 14], request_id="a"*32))
+    assert "再见" not in str(item)
+    args = item["request_id"], item["digest"]
+    both = book.compare(*args)["images"]
+    assert both["sources"] == {8: ["留"], 14: ["走"]}
+    shots = {shot["quote"]: shot for shot in both["shots"]}
+    assert shots["再见"]["conditional"] and shots["再见"]["sources"] == [14]
+    assert not shots["天明"]["conditional"] and shots["天明"]["sources"] == [8, 14]
+    one = book.compare(*args, selected=[0])["images"]["shots"]
+    assert [(s["quote"], s["sources"], s["conditional"]) for s in one] == [("天明", [8], True)]
+
 
 def test_image_layers_keep_branches_distinct_and_reset_on_scene_entry(api):
     from pathlib import Path

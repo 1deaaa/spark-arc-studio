@@ -38,6 +38,37 @@ it('大纲提案显示同名场景所属位置与改动范围',async()=>{
   view.unmount();
 });
 
+it('换图对照能区分汇合后的条件画面，改选时撤下旧范围', async()=>{
+  const image={id:'bg',type:'background',path:'bg/a.png',title:'天明'};
+  const impact={kind:'arc',lines:1,dialogues:[],image_swap:{before:image,after:{...image,id:'night'},
+    affected_lines:[8,14],affected_count:2,fingerprint:'one'}};
+  const entry={request_id:'swap',digest:'v',source:'author',status:'pending',impact,
+    proposal:{path:'夜.arc',base:'rev',edits:[{search:'@show bg:bg',replacement:'@show bg:night'}]}};
+  const shot={scene:'夜班',speaker:'青',quote:'等潮水',choices:[],line:8,sources:[8],conditional:false};
+  api.getInbox.mockResolvedValueOnce({items:[entry],total:1});
+  api.compareChange.mockResolvedValueOnce({impact,selected:[0],stale:false,status:'pending',
+    original:'雨',candidate:'夜',current:'雨',images:{sources:{8:['留在港口']},shots:[
+      shot,{...shot,line:14,quote:'天亮了',conditional:true}
+    ]}});
+  const view=mount(ChangeReview,{props:{project:'试读'}});
+  const click=async(key:string)=>{
+    await view.findAll('button').find(b=>b.text().includes(key))!.trigger('click');
+    await flushPromises();
+  };
+  await click('reviewDesk.title');
+  const box=view.get('[data-edit] input');
+  await box.setValue(true);
+  await click('reviewDesk.readShots');
+  expect(view.text()).toContain('等潮水');
+  await click('reviewDesk.onlyBranches');
+  expect(view.text()).not.toContain('等潮水');
+  expect(view.text()).toContain('天亮了');
+  expect(view.text()).toContain('留在港口');
+  await box.setValue(false);
+  expect(view.text()).not.toContain('天亮了');
+  view.unmount();
+});
+
 it('世界观改动在审批页独立标注，不混成小说正文',async()=>{
   const item={request_id:'world',digest:'world',status:'pending',source:'cli',
     proposal:{path:'setting:worldview',base:'v1',edits:[{search:'封港',replacement:'开放'}]},

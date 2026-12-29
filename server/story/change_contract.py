@@ -145,6 +145,22 @@ class ReviewImage(BaseModel):
     title: str
 
 
+class ReviewShot(BaseModel):
+    line: int
+    scene: str
+    speaker: str
+    quote: str
+    choices: list[str]
+    sources: list[int]
+    conditional: bool
+
+
+class ImageComparison(BaseModel):
+    # 只在作者对照时生成，避免把台词复制到提案、命令回执或收件箱。
+    sources: dict[int, list[str]] = Field(default_factory=dict)
+    shots: list[ReviewShot] = Field(default_factory=list)
+
+
 class ImageSwap(BaseModel):
     before: ReviewImage
     after: ReviewImage

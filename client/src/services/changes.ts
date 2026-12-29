@@ -166,7 +166,13 @@ export function relocateChange(project: string, item: ChangeItem, revision: stri
   return request<ChangeItem>(project, '/relocate', { request_id: item.request_id, digest: item.digest, revision, targets });
 }
 
+export type ImageComparison = {
+  sources: Record<number,string[]>;
+  shots: {line:number;scene:string;speaker:string;quote:string;choices:string[];sources:number[];conditional:boolean}[];
+};
+
 export type Comparison = {
+  images?: ImageComparison;
   revision?: string;
   display_path?: string;
   original: string;

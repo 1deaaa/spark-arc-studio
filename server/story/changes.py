@@ -16,7 +16,7 @@ from core.text_patch import PatchPlan, plan_patch
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from core.project_private import private_folder
 from story.change_impact import check_impact, outline_impact, find_change_targets, locate_dialogue_edits, replay_edit, speaker_edits
-from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, ProfileDialogueProposal, ProfileDraft, ImageDraft, OutlineDraft, WorldDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
+from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, ProfileDialogueProposal, ProfileDraft, ImageComparison, ImageDraft, OutlineDraft, WorldDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
 from story.file_naming import build_display_story_path, resolve_manuscript
 
 
@@ -38,7 +38,8 @@ def _selected_edits(proposal: Proposal, selected: list[int]) -> list[Edit]:
     return [proposal.edits[i] for i in sorted(selected)]
 
 
-def _candidate(user: str, project: str, target: ReviewSource, original: str, edits: list[Edit], *, replay: ReplayEdit | None = None) -> tuple[PatchPlan, ChangeImpact]:
+def _candidate(user: str, project: str, target: ReviewSource, original: str, edits: list[Edit], *,
+               replay: ReplayEdit | None = None, images: ImageComparison | None = None) -> tuple[PatchPlan, ChangeImpact]:
     for edit in edits:
         if edit.search == edit.replacement or any(c in edit.search + edit.replacement for c in "\r\n\0\v\f\x1c\x1d\x1e\x85\u2028\u2029"):
             raise ValueError("仅允许单行正文修改")
@@ -49,7 +50,7 @@ def _candidate(user: str, project: str, target: ReviewSource, original: str, edi
         return plan, outline_impact(original, plan.content)
     if target.storage.lower().endswith(".arc") and not replay and edits[0].search.lstrip().lower().startswith("@show "):
         from story.image_changes import image_impact
-        return plan, image_impact(user, project, original, plan.content, edits)
+        return plan, image_impact(user, project, original, plan.content, edits, images)
     impact = check_impact(target.storage, original, plan.content, replay=replay)
     if target.setting == "worldview":
         if not plan.content.strip() or len(plan.content.encode()) > MAX_PROFILE_REVIEW_BYTES:
@@ -635,12 +636,17 @@ class ChangeBook:
                 if item["status"] != "pending":
                     raise ChangeConflict("提案状态已变化，请重新核对")
                 edits = _selected_edits(proposal, selected)
-            plan, impact = _candidate(self.user, self.project, target, original, edits)
+            images = ImageComparison() if (item.get("impact") or {}).get("image_swap") else None
+            plan, impact = _candidate(self.user, self.project, target, original, edits, images=images)
             directory = PurePosixPath(proposal.path.replace("\\", "/")).parent
             display_path = target.character_name or build_display_story_path(
                 "" if directory == PurePosixPath(".") else str(directory), Path(target.storage).name)
             result = {"display_path": display_path, "original": original, "current": current.content, "candidate": plan.content,
                       "stale": stale, "status": item["status"]}
+            if images and impact.image_swap:
+                if impact.image_swap.fingerprint != item["impact"]["image_swap"]["fingerprint"]:
+                    raise ChangeConflict("演出素材已变化，请重新提交换图方案")
+                result["images"] = images.model_dump()
             if include_revision:
                 result["revision"] = current.revision
             if selected is not None:

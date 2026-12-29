@@ -6,7 +6,7 @@ from pathlib import Path
 
 from core.utils import get_project_path
 from story.arc_compatibility import inspect_arc
-from story.change_contract import ChangeImpact, Edit, ImageDraft, ImageSwap, ReviewImage
+from story.change_contract import ChangeImpact, Edit, ImageComparison, ImageDraft, ImageSwap, ReviewImage, ReviewShot
 from story.change_impact import _visible_changes
 from story.presentation_audit import _asset_index, _frame_references, _is_directive
 from story.presentation_manifest import empty_manifest, get_project_asset_path, load_manifest_from_root, web_manifest
@@ -83,7 +83,8 @@ def _binding(user, project, track, key, index, public):
     return asset, digest
 
 
-def image_impact(user: str, project: str, original: str, candidate: str, edits: list[Edit]) -> ChangeImpact:
+def image_impact(user: str, project: str, original: str, candidate: str, edits: list[Edit],
+                 images: ImageComparison | None = None) -> ChangeImpact:
     pairs = {_pair(edit) for edit in edits}
     if len(pairs) != 1:
         raise ValueError("一份提案只处理一对素材")
@@ -103,7 +104,7 @@ def image_impact(user: str, project: str, original: str, candidate: str, edits: 
         raise ValueError("仅可替换同一角色的显式立绘")
     fingerprint = hashlib.sha256(json.dumps([before, after], sort_keys=True).encode()).hexdigest()
 
-    def affected(content, key):
+    def affected(content, key, details: ImageComparison | None = None):
         parsed = inspect_arc(content, track_lines=True)
         if parsed.issue:
             raise ValueError("请先核对剧本结构")
@@ -113,14 +114,23 @@ def image_impact(user: str, project: str, original: str, candidate: str, edits: 
                 origins = row["shown_origins"]
                 if origins is None:
                     raise ValueError("分支过多，无法确认画面来源")
-                if lines.intersection(origins):
+                if details is not None and line in lines and row["kind"] == "explicit":
+                    details.sources[line] = row["choices"]
+                selected = lines.intersection(origins)
+                if selected:
                     visible.add(line)
-                    displayed_sources.update(lines.intersection(origins))
+                    displayed_sources.update(selected)
+                    if details is not None:
+                        details.shots.append(ReviewShot(
+                            line=line, scene=row["scene"], choices=row["choices"], speaker=row["speaker"],
+                            quote=row["quote"], sources=sorted(selected),
+                            conditional=row["visibility"] != "shown" or selected != set(row["origins"] or []),
+                        ))
         if displayed_sources != lines:
             raise ValueError("仅可替换实际显示的显式演出指令")
         return sorted(visible)
 
-    affected_lines = affected(original, old)
+    affected_lines = affected(original, old, images)
     if affected_lines != affected(candidate, new):
         raise ValueError("换图后演出范围不一致")
 
