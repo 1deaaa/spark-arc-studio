@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { downloadBlob } from '@/utils/downloadBlob';
 import { fetchArtPackage, previewArt, type ArtProof } from '@/services/presentationService';
+import { sceneArtReferences } from '@/utils/sceneArtReferences';
 import ArtHandoff from '@/components/share/ArtHandoff.vue';
 import ProfileSpriteProof from '../ProfileSpriteProof.vue';
 import { findImageReferences } from '@/services/sceneReferences';
@@ -10,6 +11,34 @@ vi.mock('@/utils/downloadBlob', () => ({downloadBlob:vi.fn()}));
 vi.mock('@/services/presentationService', () => ({ previewArt: vi.fn(), fetchArtPackage:vi.fn() }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key:string) => key }) }));
 vi.mock('@/services/sceneReferences', () => ({ findImageReferences: vi.fn() }));
+
+it('按作者的点选顺序交接清单键和用途，路径、图名和旧选择留在本地', async () => {
+  const pictures = sceneArtReferences({
+    rain:{id:'legacy',type:'background',title:'私有标题',path:'a.png'},
+    dusk:{id:'dusk',type:'scene_illustration',path:'b.png'},
+    girl:{id:'girl',type:'character_sprite',path:'c.png',characterId:'0'},
+  },{ background:'legacy',previous:'dusk',sprite:'girl',cast:['0'] },'渡口');
+  expect(pictures.map(p => p.assetId)).toEqual(['rain','dusk','girl']);
+  const view = mount(ArtHandoff, {props:{project:'渡口',kinds:['scene_illustration','background'] as const,
+    prompt:'风', pictures,scene:{nodeText:'夜里'}}});
+  await view.get('button[aria-expanded]').trigger('click');
+  const message = () => (view.get('textarea[readonly]').element as HTMLTextAreaElement).value;
+  expect(message()).not.toContain('referenceAssets');
+  const buttons = view.findAll('.pictures button');
+  await buttons[2].trigger('click');
+  await buttons[0].trigger('click');
+  expect(JSON.parse(message().slice(message().indexOf('{'))).referenceAssets).toEqual([
+    {assetId:'girl',role:'character'},{assetId:'rain',role:'scene'},
+  ]);
+  expect(message()).not.toMatch(/私有标题|\.png|legacy/);
+  await view.get('select').setValue('background');
+  expect(message()).not.toContain('referenceAssets');
+  expect(view.findAll('.pictures button')).toHaveLength(2);
+  await view.get('.pictures button').trigger('click');
+  await view.setProps({scene:{nodeText:'天亮'}});
+  expect(message()).not.toContain('referenceAssets');
+  view.unmount();
+});
 
 it('场景交接只使用勾选且改写过的片段，切换节点后取消旧核对', async () => {
   const scene = {sceneName:'渡口',sceneConception:'保密构思',nodeText:'原句'};

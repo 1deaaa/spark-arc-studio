@@ -204,6 +204,7 @@
               </div>
 
               <ArtHandoff :project="projectStore.currentProject" :prompt="illustrationPrompt" :scene="handoffScene"
+                :pictures="handoffPictures" :branch-uncertain="uncertainPicture"
                 :kinds="visualIllustrationEnabled ? ['background', 'scene_illustration'] : ['background']"
                 :character-ids="presentationCharacterIds" />
 
@@ -288,7 +289,8 @@ import {
 } from '@/services/presentationService';
 import { createStreamingTask, isAbortLikeError } from '@/utils/streamingRuntime';
 import { type ArcDialogueNode, type ArcScene } from '@/services/arcParser';
-import { updateCues, illustrationPromptChange, incomingIllustration, isHiddenImage, cueText as normalizePresentationValue,
+import { sceneArtReferences } from '@/utils/sceneArtReferences';
+import { backgroundAt, updateCues, illustrationPromptChange, incomingIllustration, isHiddenImage, cueText as normalizePresentationValue,
   type EditablePresentationKey, type EditablePresentationValue } from '@/services/dialogueCues';
 
 const { t } = useI18n();
@@ -370,6 +372,15 @@ const manifestAssets = computed<Record<string, PresentationAsset>>(() => {
 const resolveAsset = computed(() => indexPresentationAssets(manifestAssets.value));
 const characterNames = computed(() => Object.fromEntries(characterStore.list.map(c => [c.id, c.name || ''])));
 const currentBackgroundAsset = computed(() => resolveAsset.value(currentBackgroundId.value, 'background'));
+const backdrop = computed(() => currentDialogueNode.value
+  ? backgroundAt(sceneStore.currentScene?.dia ?? [], currentDialogueNode.value) : null);
+const uncertainPicture = computed(() => backdrop.value?.kind === 'varies' || incoming.value?.kind === 'varies');
+const handoffPictures = computed(() => sceneArtReferences(manifestAssets.value, {
+  background: backdrop.value?.kind === 'known' ? backdrop.value.id : '',
+  previous: incoming.value?.kind === 'known' ? incoming.value.id : '',
+  sprite: currentSpriteId.value,
+  cast: presentationCharacterIds.value,
+}, projectStore.currentProject || ''));
 const shelf = ref<HTMLDetailsElement>();
 const shelfOpen = ref(false);
 const candidate = ref('');

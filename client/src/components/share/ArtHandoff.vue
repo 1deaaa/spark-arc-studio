@@ -22,6 +22,21 @@
         </template>
       </div>
     </details>
+    <details v-if="!textOnly && (choices.length || branchUncertain)" class="excerpts">
+      <summary>{{ t('handoffDesk.scene.pictures') }} · {{ orderedPictures.length }}</summary>
+      <small v-if="branchUncertain">{{ t('handoffDesk.scene.fork') }}</small>
+      <small v-if="choices.length">{{ t('handoffDesk.scene.order') }}</small>
+      <div class="pictures">
+        <button v-for="picture in choices" :key="picture.assetId" type="button"
+          :aria-pressed="picked.includes(picture.assetId)"
+          :disabled="!picked.includes(picture.assetId) && orderedPictures.length + (references?.length ?? 0) >= 10"
+          @click="togglePicture(picture.assetId)">
+          <img loading="lazy" :src="picture.thumbnail" alt="" />
+          <span>{{ t('artProof.' + picture.role) }} · {{ picture.title }}</span>
+          <b v-if="picked.includes(picture.assetId)">{{ picked.indexOf(picture.assetId) + 1 }}</b>
+        </button>
+      </div>
+    </details>
     <div class="buttons">
       <button type="button" :disabled="!description" @click="copy"><Copy :size="14" />
         {{ t(copied ? 'components.mcpConnectCard.copied' : 'handoffDesk.copy') }}
@@ -39,6 +54,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Copy, Palette } from '@lucide/vue';
 import type { PresentationReferenceDescriptor } from '@/services/presentationService';
+import type { ScenePicture } from '@/utils/sceneArtReferences';
 import { useBriefCopy } from '@/composables/useBriefCopy';
 import ArtProof from './ArtProof.vue';
 import { artRequest, useArtBrief, type ArtKind } from '@/composables/useArtBrief';
@@ -49,6 +65,8 @@ const props = defineProps<{
   project?: string | null;
   kinds: readonly [ArtKind, ...ArtKind[]];
   prompt?: string;
+  pictures?: ScenePicture[];
+  branchUncertain?: boolean;
   scene?: Partial<Record<SceneField,string>>;
   characterIds?: string[];
   references?: PresentationReferenceDescriptor[];
@@ -61,11 +79,24 @@ const kind = computed(() => props.kinds.includes(selection.value) ? selection.va
 const description = computed(() => (props.prompt ?? draft.value).trim());
 const textOnly = ref(false);
 const ids = computed(() => ['character_sprite', 'scene_illustration'].includes(kind.value) ? props.characterIds : []);
+const choices = computed(() => (props.pictures ?? []).filter(picture =>
+  (picture.role !== 'character' || kind.value === 'scene_illustration') &&
+  !props.references?.some(ref => ref.assetId === picture.assetId)));
+const picked = ref<string[]>([]);
+const orderedPictures = computed(() => picked.value.flatMap(id => {
+  const match = choices.value.find(item => item.assetId === id);
+  return match ? [{ assetId:id, role:match.role }] : [];
+}));
+function togglePicture(id:string) {
+  picked.value = picked.value.includes(id) ? picked.value.filter(key => key !== id) : [...picked.value,id];
+}
+watch([kind, textOnly, () => JSON.stringify(choices.value)], () => { picked.value = []; }, {flush:'sync'});
 const available = computed(() => (Object.keys(limits) as SceneField[]).filter(key => props.scene?.[key]?.trim()));
 const selected = ref<SceneField[]>([]);
 const drafts = ref<Partial<Record<SceneField,string>>>({});
 // 切换作品或叙事节点后，不沿用上一次的原文授权。
 watch([() => props.project, () => props.scene], () => {
+  picked.value = [];
   selected.value = [];
   drafts.value = {};
   for (const key of available.value) {
@@ -73,7 +104,7 @@ watch([() => props.project, () => props.scene], () => {
   }
 }, { immediate:true, deep:true, flush:'sync' });
 const job = computed(() => {
-  const request = artRequest(kind.value, description.value, ids.value, props.references, textOnly.value);
+  const request = artRequest(kind.value, description.value, ids.value, [...(props.references ?? []), ...orderedPictures.value], textOnly.value);
   for (const key of selected.value) {
     const text = drafts.value[key]?.trim();
     if (text) request[key] = text;
@@ -91,6 +122,14 @@ watch(() => props.project, () => {
 </script>
 
 <style scoped>
+.pictures { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr)); gap:.5em; }
+.pictures button { display:grid; grid-template-rows:5.5em 1fr; gap:.25em; position:relative; padding:.35em;
+  border:1px solid transparent; border-radius:.5em; text-align:start; min-width:0; overflow-wrap:anywhere; }
+.pictures img { width:100%; height:100%; object-fit:contain; }
+.pictures button:hover,.pictures button[aria-pressed=true] { background:var(--spark-revision-wash); }
+.pictures button[aria-pressed=true] { border-color:var(--spark-revision-mark); }
+.pictures b { position:absolute; top:.25em; right:.25em; background:var(--spark-revision-paper);
+  min-width:1.7em; text-align:center; border-radius:50%; }
 .excerpts { padding:.45em 0; border-block:1px solid var(--spark-revision-rule); }
 .excerpts small { display:block; margin:.3em 0; }
 .excerpts label { display:flex; align-items:center; gap:.55em; cursor:pointer; color:var(--spark-text); padding:.3em 0; }

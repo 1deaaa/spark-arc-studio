@@ -22,19 +22,28 @@ export function illustrationChange(cue?:{bg?:unknown;illustration?:unknown}):str
 
 type Incoming = { kind:'known'; id:string } | { kind:'varies' };
 
-/** 只沿能回到本场的选项合并。遇到跳场的分支，不能把它的画面带到汇合处。 */
-export function incomingIllustration(lines:ArcDialogueNode[], target:ArcDialogueNode):Incoming|null {
+export function incomingIllustration(lines:ArcDialogueNode[], target:ArcDialogueNode) {
+  return artworkAt(lines, target, 'illustration');
+}
+
+export function backgroundAt(lines:ArcDialogueNode[], target:ArcDialogueNode) {
+  return artworkAt(lines, target, 'background');
+}
+
+/** 只沿能回到本场的选项合并。背景在当前句生效，前镜指当前插图替换之前的画面。 */
+function artworkAt(lines:ArcDialogueNode[], target:ArcDialogueNode, layer:'illustration'|'background'):Incoming|null {
   let result:Incoming|null=null;
   function visit(nodes:ArcDialogueNode[], initial:Incoming):Incoming|null {
     let state=initial;
     for (const node of nodes) {
       const cue=node.show ?? node.presentation;
-      if (cueText(cue?.bg)) state={kind:'known',id:''};
+      const bg=cueText(cue?.bg);
+      if (bg) state={kind:'known',id:layer==='background' && !isHiddenImage(bg) ? bg : ''};
       if (node===target) {
         result=state;
         return null;
       }
-      const change=illustrationChange(cue);
+      const change=layer==='illustration' ? illustrationChange(cue) : undefined;
       if (change!==undefined) state={kind:'known',id:change};
       if (!node.opt?.length) {
         if (node.next) return null;

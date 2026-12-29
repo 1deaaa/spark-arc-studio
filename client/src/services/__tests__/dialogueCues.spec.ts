@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest';
-import { incomingIllustration, updateCues } from '../dialogueCues';
+import { backgroundAt, incomingIllustration, updateCues } from '../dialogueCues';
 import { advanceFrame } from '../excerptScene';
 import { parseArc, serializeToArc, type ArcDialogueNode } from '../arcParser';
 import {untimedClips,readClipTime} from '../clipTimes';
@@ -13,9 +13,14 @@ it('分支回到本场才参与上文插图判断，换背景会结束插图',()
   const lines=[fork,end];
   expect(incomingIllustration(lines,right)).toEqual({kind:'known',id:'star'});
   expect(incomingIllustration(lines,end)).toEqual({kind:'varies'});
+  left.presentation={bg:'forest'};
+  expect(backgroundAt(lines,end)).toEqual({kind:'varies'});
+  expect(backgroundAt(lines,left)).toEqual({kind:'known',id:'forest'});
   left.next='另一场';
   expect(incomingIllustration(lines,end)).toEqual({kind:'known',id:'star'});
+  expect(backgroundAt(lines,end)).toEqual({kind:'known',id:''});
   end.presentation={bg:'night'};
+  expect(backgroundAt(lines,end)).toEqual({kind:'known',id:'night'});
   expect(incomingIllustration(lines,end)).toEqual({kind:'known',id:''});
 });
 

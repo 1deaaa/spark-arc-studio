@@ -666,6 +666,9 @@ const enUS = {
   handoffDesk: {
     art: "Artwork",
     scene: {
+      pictures: 'Pick references from this scene',
+      fork: 'The paths leading here show different images. Ambiguous references were skipped.',
+      order: 'Select in order and tap again to remove. Project style comes first. Check the final list in the art preview.',
       select: 'Attach scene excerpts',
       guide: 'Select only what is needed. Edits here leave the manuscript unchanged.',
       sceneName: 'Scene name',
