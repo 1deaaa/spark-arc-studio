@@ -81,7 +81,8 @@
 <script setup lang="ts">
 import WritingStart from './WritingStart.vue';
 import PenReturn from './PenReturn.vue';
-import { computed, ref, watch, onMounted, nextTick, onBeforeUnmount } from 'vue';
+import { linkedExcerpt } from './linkedExcerpt';
+import { computed, provide, ref, watch, onMounted, nextTick, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { UiButton, UiIcon, UiInput, UiPopover, UiTooltip } from '@/components/controls';
 import { ChevronLeft, ChevronRight, Clapperboard, NotebookPen } from '@lucide/vue';
@@ -109,6 +110,10 @@ async function focusChapter(path: string) {
 }
 
 const excerpts = ref<InstanceType<typeof ExcerptScene>>();
+provide(linkedExcerpt, async (project, use, host, signal) => {
+  if (!excerpts.value) return 'cancelled';
+  return excerpts.value.openLinked(project, use, host, signal);
+});
 const pen = ref<InstanceType<typeof PenReturn>>();
 const lookup = ref<InstanceType<typeof NovelSearch>>();
 const editorRef = ref<HTMLDivElement | null>(null);

@@ -1,10 +1,12 @@
 <template>
   <div class="impact">
-    <button type="button" :aria-expanded="open" @click="open = !open">
+    <div ref="host"></div>
+    <button ref="toggle" type="button" :aria-expanded="open" @click="open = !open">
       <GitBranch :size="15" /> {{ label('inspect') }}
       <ChevronDown :size="14" :class="{ turned: open }" />
     </button>
     <div v-if="open" class="sheet">
+      <p v-if="editError" role="alert">{{ label(editError) }}</p>
       <p v-if="failed" role="alert">{{ label('failed') }}</p>
       <p v-else-if="!report" role="status">{{ label('loading') }}</p>
       <p v-else-if="report.status === 'changed'">{{ label('changed') }}</p>
@@ -29,6 +31,9 @@
             <p v-else-if="!scripts" role="status">{{ label('loading') }}</p>
             <p v-else-if="!script || script.version !== use.version">{{ label('stale') }}</p>
             <div v-else class="script">
+              <button v-if="edit" type="button" :disabled="editing" @click="openEditor(use)">
+                <PenLine :size="14" /> {{ label('edit') }}
+              </button>
               <strong>{{ script.speaker }}</strong>
               <div v-for="(row, i) in script.text.split('\n')" :key="i" :class="{ linked: use.lines.includes(i + 1) }">
                 <small>{{ i + 1 }}</small> {{ row }}
@@ -47,9 +52,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue';
+import { linkedExcerpt, type LinkedUse } from './linkedExcerpt';
+import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { GitBranch, ChevronDown } from '@lucide/vue';
+import { PenLine, GitBranch, ChevronDown } from '@lucide/vue';
 import type { NovelHit } from '@/services/novelSearch';
 import { inspectImpact, listExcerpts, type PassageImpact, type SavedExcerpt } from '@/services/excerptDrafts';
 
@@ -64,7 +70,36 @@ const scripts = shallowRef<SavedExcerpt[]>();
 const selected = ref('');
 const script = computed(() => scripts.value?.find(row => row.id === selected.value));
 
-watch([open, () => props.project, () => props.hit], async ([visible, project, hit], _, cleanup) => {
+const toggle = ref<HTMLButtonElement>();
+const host = ref<HTMLElement>();
+const edit = inject(linkedExcerpt, null);
+const lifetime = new AbortController();
+onBeforeUnmount(() => lifetime.abort());
+const editing = ref(false);
+const editError = ref('');
+const reload = ref(0);
+
+async function openEditor(use: LinkedUse) {
+  if (!host.value || !edit || editing.value) return;
+  editing.value = true;
+  editError.value = '';
+  const previous = report.value;
+  try {
+    const result = await edit(props.project, use, host.value, lifetime.signal);
+    if (previous !== report.value || result === 'cancelled') return;
+    if (result === 'returned') {
+      reload.value++;
+      toggle.value?.focus({ preventScroll: true });
+    } else editError.value = 'stale';
+  } catch {
+    if (previous === report.value) editError.value = 'failed';
+  } finally {
+    editing.value = false;
+  }
+}
+
+watch([open, () => props.project, () => props.hit, reload], async ([visible, project, hit], _, cleanup) => {
+  editError.value = '';
   selected.value = '';
   scripts.value = undefined;
   report.value = undefined;

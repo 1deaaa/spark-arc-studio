@@ -57,6 +57,7 @@ const koKR = {
     reveal: '정체 공개',
   },
   adaptationImpact: {
+    edit: '각색 편집기 열기',
     inspect: '각색 영향 확인',
     failed: '확인할 수 없습니다. 닫았다가 다시 시도하세요.',
     loading: '출처 확인 중…',

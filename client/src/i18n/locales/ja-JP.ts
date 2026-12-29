@@ -57,6 +57,7 @@ const jaJP = {
     reveal: '正体の判明',
   },
   adaptationImpact: {
+    edit: '脚色を編集',
     inspect: '脚色への影響を確認',
     failed: '確認できません。閉じてから再度お試しください。',
     loading: '出典を確認中…',

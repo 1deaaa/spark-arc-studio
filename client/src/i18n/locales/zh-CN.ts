@@ -57,6 +57,7 @@ const zhCN = {
     reveal: '身份揭露',
   },
   adaptationImpact: {
+    edit: '打开改编编辑器',
     inspect: '检查改编影响',
     failed: '未能核对，请收起后重试。',
     loading: '正在核对来源…',

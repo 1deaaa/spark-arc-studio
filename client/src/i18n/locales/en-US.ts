@@ -57,6 +57,7 @@ const enUS = {
     reveal: 'Identity reveal',
   },
   adaptationImpact: {
+    edit: 'Open adaptation editor',
     inspect: 'Check adaptations',
     failed: 'Check failed. Close and reopen to retry.',
     loading: 'Checking sources…',

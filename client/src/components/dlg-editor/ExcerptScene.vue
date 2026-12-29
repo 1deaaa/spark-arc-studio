@@ -7,6 +7,7 @@
       <Clapperboard :size="17" />{{ t(selection && selection !== source ? 'excerpt.play' : 'excerpt.resume') }}
     </button>
   </div>
+  <Teleport :to="linkedHost ?? 'body'" :disabled="!linkedHost">
   <dialog ref="dialog" aria-labelledby="excerpt-title" @close="restore" @cancel="busy && $event.preventDefault()">
     <header>
       <h2 id="excerpt-title">{{ t(review ? 'excerpt.compare' : library ? 'excerpt.library' : 'excerpt.title') }}</h2>
@@ -165,9 +166,11 @@
       </section>
     </div>
   </dialog>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
+import type { OpenLinkedExcerpt } from './linkedExcerpt';
 import { computed, nextTick, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Clapperboard } from '@lucide/vue';
@@ -492,7 +495,49 @@ async function browse(anchor?: Anchor) {
     busy.value = false;
   }
 }
-defineExpose({ browse });
+// 放进试改弹层的焦点范围，保留试改输入、回信和阅读位置，不创建第二个改编编辑器。
+const linkedHost = shallowRef<HTMLElement>();
+let release: (() => void) | undefined;
+const openLinked: OpenLinkedExcerpt = async (project, use, host, signal) => {
+  if (project !== projects.currentProject || busy.value || dialog.value?.open || linkedHost.value) return 'cancelled';
+  busy.value = true;
+  const request = controller = new AbortController();
+  let item: SavedExcerpt | undefined;
+  try {
+    const records = await listExcerpts(project, request.signal);
+    item = records.find(row => row.id === use.excerpt);
+  } finally {
+    busy.value = false;
+  }
+  if (signal.aborted || !host.isConnected || project !== projects.currentProject || request.signal.aborted) return 'cancelled';
+  if (!item || item.version !== use.version) return 'stale';
+  const resume = saved.value?.id === item.id && saved.value.version === item.version && !library.value;
+  if (!resume && !mayReplace()) return 'cancelled';
+  linkedHost.value = host;
+  const closeLinked = () => {
+    dialog.value?.close();
+    release?.();
+  };
+  signal.addEventListener('abort', closeLinked, { once: true });
+  try {
+    await nextTick();
+    if (signal.aborted || !dialog.value || !host.isConnected) return 'cancelled';
+    if (!resume) load(item);
+    present();
+    const closed = new Promise<void>(resolve => { release = resolve; });
+    await nextTick();
+    const index = rows.value.findIndex(row => row.id + 1 === use.lines[0]);
+    if (index >= 0) stage.value?.showLine(index);
+    await closed;
+    return 'returned';
+  } finally {
+    signal.removeEventListener('abort', closeLinked);
+    linkedHost.value = undefined;
+    release = undefined;
+  }
+};
+onBeforeUnmount(() => release?.());
+defineExpose({ browse, openLinked });
 
 function syncSource(item: SavedExcerpt) {
   sourceRevision = item.hit.revision;
@@ -628,9 +673,10 @@ function returnToSource(hit?: NovelHit) {
 }
 
 function restore() {
+  release?.();
   if (review.value) cancelReview();
   candidate.value = undefined;
-  if (!props.frame) return;
+  if (linkedHost.value || !props.frame) return;
   if (range && props.editor?.contains(range.commonAncestorContainer) && !range.collapsed) {
     focusNovelRange(props.editor, props.frame, range, top);
   } else if (top !== undefined) {
