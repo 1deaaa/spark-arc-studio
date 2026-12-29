@@ -71,14 +71,14 @@ import { affectedLock, describeShot, shotTracks, type ExcerptShot, type ShotKey 
 import type {ImageRehearsal} from './ImageTrial.vue';
 import ExcerptImageBoard from './ExcerptImageBoard.vue';
 import { indexPresentationAssets, presentationAssetUrl } from '@/utils/playerPresentation';
-import type { PresentationPayload } from '@/services/presentationService';
+import type { FrameFocus, PresentationPayload } from '@/services/presentationService';
 
 const props = defineProps<{
   rehearsal?:ImageRehearsal;
   storedLocks:number[]; shots: ExcerptShot[]; rows: { id: number; text: string }[]; current: number;
   project?:string; busy: boolean; fork: boolean; payload?: PresentationPayload; error: boolean;
 }>();
-const emit = defineEmits<{ seek: [index: number]; change: [shots: ExcerptShot[]]; upload: [file: File, row: number, candidate: boolean] }>();
+const emit = defineEmits<{ seek: [index: number]; change: [shots: ExcerptShot[]]; upload: [file: File, row: number, candidate: boolean, focus?: FrameFocus] }>();
 const { t } = useI18n();
 const protectedFrames = defineModel<number[]>('protectedFrames',{required:true});
 const locks = computed(()=>[...new Set([...props.storedLocks,...protectedFrames.value])]);
@@ -101,8 +101,8 @@ function updateShots(shots:ExcerptShot[]) {
   emit('change',shots);
   return true;
 }
-function uploadCandidate(file: File) {
-  if (row.value && !props.busy) emit('upload', file, row.value.id, true);
+function uploadCandidate(file: File, focus?: FrameFocus) {
+  if (row.value && !props.busy) emit('upload', file, row.value.id, true, focus);
 }
 function pick() {
   const input = picker.value;

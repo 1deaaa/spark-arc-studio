@@ -490,11 +490,14 @@ def test_novel_excerpt_can_save_library_background_without_enabling_script_setti
     url = base + "/backgrounds/upload"
     assert client.post(url, files=files).status_code == 409
     assert client.put(base + "/settings", json={"visualIllustrationEnabled": True}).status_code == 409
-    response = client.post(url, files=files, data={"library": "true"})
+    for invalid in ({"focus_x": "0.7"}, {"focus_x": "-0.1", "focus_y": "1"}):
+        assert client.post(url, files=files, data={"library": "true", **invalid}).status_code == 400
+    response = client.post(url, files=files, data={"library": "true", "focus_x": "0.84", "focus_y": "0.5"})
     assert response.status_code == 200, response.text
     asset = response.json()["asset"]
     manifest = client.get(base).json()["manifest"]
     assert manifest["assets"][asset["id"]]["library"]
+    assert manifest["assets"][asset["id"]]["focus"] == {"x": 0.84, "y": 0.5}
     assert client.get(asset["url"]).content == image.getvalue()
 
     drafts = "/api/manuscript/demo/excerpts"

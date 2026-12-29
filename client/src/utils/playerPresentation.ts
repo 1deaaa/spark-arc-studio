@@ -1,4 +1,14 @@
-import type { PresentationAsset } from '@/services/presentationService';
+import type { FrameFocus, PresentationAsset } from '@/services/presentationService';
+
+export function frameFocus(point?: FrameFocus): FrameFocus {
+  return point && [point.x, point.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)
+    ? point : { x: 0.5, y: 0.5 };
+}
+
+export function framePosition(point?: FrameFocus) {
+  const { x, y } = frameFocus(point);
+  return (100 * x) + '% ' + (100 * y) + '%';
+}
 
 export function presentationAssetUrl(asset: PresentationAsset | undefined, base?: string) {
   if (!asset) return '';

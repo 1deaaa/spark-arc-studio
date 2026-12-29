@@ -66,7 +66,7 @@
                   <ExcerptStage :scenes="scenes" :payload="payload" :still="{route:branch,index:position}"/>
                 </template>
                 <FrameCrop v-if="!query && active.track!=='sprite' && active.url && !failedFiles.has(active.url)"
-                  compact :key="active.url" :src="active.url" :name="active.id"/>
+                  compact :focus="activeAsset?.focus" :key="active.url" :src="active.url" :name="active.id"/>
                 <button v-if="!query && !active.reference" type="button" class="locate" @click="locate">
                   <ScanEye :size="16"/>{{ t('imageUse.locate') }}
                 </button>
@@ -122,6 +122,8 @@ const selected=ref(0);
 const step=ref(0);
 const branch=ref(-1);
 const active=computed(()=>filtered.value[selected.value]);
+const activeAsset=computed(()=>active.value && indexPresentationAssets(payload.value?.manifest?.assets ?? {})
+  (active.value.id, shotTracks[active.value.track]));
 const scenes=computed(()=>{
   const version=active.value?.version;
   if (version) return compileExcerpt(t('excerpt.scene'),version.speaker,version.text,version.fork?version.branches:[],undefined,version.shots)?.scenes;

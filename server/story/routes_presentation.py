@@ -565,6 +565,8 @@ async def upload_presentation_background(
     file: UploadFile = File(...),
     title: str = Form(""),
     library: bool = Form(False),
+    focus_x: float | None = Form(None),
+    focus_y: float | None = Form(None),
     user: dict = Depends(get_current_user),
 ):
     """上传背景图并注册为 Web 播放器专用演出资产。"""
@@ -587,6 +589,8 @@ async def upload_presentation_background(
             title=title,
             source="upload",
             library=library,
+            focus_x=focus_x,
+            focus_y=focus_y,
         )
         return {
             "success": True,

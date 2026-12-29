@@ -22,8 +22,9 @@
         <p v-if="broken" role="alert">{{ t('frameBoard.localError') }}</p>
         <template v-else-if="size">
           <small>{{ active.file.name }} · {{ size }} · {{ (active.file.size / 1048576).toFixed(2) }} MiB</small>
-          <FrameCrop :src="active.src" :name="active.file.name" />
-          <button type="button" :disabled="busy" @click="emit('upload', active.file)">
+          <FrameCrop :src="active.src" :name="active.file.name" editable :focus="focuses.get(active.src)"
+            @focus-change="setFocus" />
+          <button type="button" :disabled="busy" @click="emit('upload', active.file, focuses.get(active.src))">
             <Upload :size="15" /> {{ t('frameBoard.upload') }}
           </button>
         </template>
@@ -36,13 +37,20 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Images, Upload } from '@lucide/vue';
+import type { FrameFocus } from '@/services/presentationService';
 import FrameCrop from './FrameCrop.vue';
 
 defineProps<{busy:boolean}>();
-const emit = defineEmits<{upload:[file:File]}>();
+const emit = defineEmits<{upload:[file:File, focus?:FrameFocus]}>();
 const {t} = useI18n();
 const picker = ref<HTMLInputElement>();
 const items = shallowRef<{file:File;src:string}[]>([]);
+const focuses = ref(new Map<string, FrameFocus>());
+function setFocus(point?:FrameFocus) {
+  if (!active.value) return;
+  if (point) focuses.value.set(active.value.src,point);
+  else focuses.value.delete(active.value.src);
+}
 const index = ref(0);
 const active = computed(() => items.value[index.value]);
 const size = ref('');
@@ -52,6 +60,7 @@ watch(active, () => { size.value=''; broken.value=false; }, {flush:'sync'});
 
 function clear() {
   for (const item of items.value) URL.revokeObjectURL(item.src);
+  focuses.value.clear();
   items.value=[];
   index.value=0;
   invalid.value=false;

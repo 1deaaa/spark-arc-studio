@@ -54,6 +54,27 @@ it('只更新本句之后未锁定的画面，整批回退沿用原挂点',async
   view.unmount();
 });
 
+it('固定构图点后原本被竖屏裁掉的线索重新出现，居中时可清除标记',async()=>{
+  const view=mount(FrameCrop,{props:{src:'/港.png',name:'邮筒',editable:true}});
+  try {
+    const panel=view.get('details');
+    panel.element.open=true;
+    await panel.trigger('toggle');
+    const image=view.get('img');
+    Object.defineProperties(image.element,{naturalWidth:{value:2496},naturalHeight:{value:1664}});
+    await image.trigger('load');
+    for(let i=0;i<17;i++)await view.get('button').trigger('keydown',{key:'ArrowRight'});
+    expect(view.get('figure b').text()).toBe('frameBoard.outside');
+    await view.get('details .pin').trigger('click');
+    const focus=view.emitted('focusChange')![0][0] as {x:number;y:number};
+    expect(focus.x).toBeCloseTo(.84);
+    await view.setProps({focus});
+    expect(view.get('figure b').text()).toBe('frameBoard.inside');
+    await view.get('.pinned button').trigger('click');
+    expect(view.emitted('focusChange')![1][0]).toBeUndefined();
+  } finally {view.unmount();}
+});
+
 it('按原图坐标判断三种居中裁切，收起后不显示旧的警告',async()=>{
   const view=mount(FrameCrop,{props:{src:'/海.png',name:'海',compact:true}});
   try {

@@ -81,6 +81,7 @@ def test_background_asset_manifest_snapshot_and_path_guard(monkeypatch, tmp_path
         filename="classroom.png",
         content_type="image/png",
         title="教室黄昏",
+        focus_x=0.0, focus_y=1.0,
     )
 
     manifest = pm.load_project_manifest("u1", "p1")
@@ -148,6 +149,9 @@ def test_background_asset_manifest_snapshot_and_path_guard(monkeypatch, tmp_path
     assert snapshot_manifest["assets"][sprite["id"]]["path"] == sprite["path"]
     assert snapshot_manifest["assets"][illustration["id"]]["path"] == illustration["path"]
     public = pm.player_manifest(str(snapshot_path))
+    assert public["assets"][asset["id"]]["focus"] == {"x": 0, "y": 1}
+    public["assets"][asset["id"]]["focus"] = {"x": True, "y": "1"}
+    assert "focus" not in pm.web_manifest(public)["assets"][asset["id"]]
     assert set(public["assets"]) == {asset["id"], sprite["id"], illustration["id"]}
     assert public["assets"][sprite["id"]]["characterId"] == "1"
     assert all("prompt" not in item for item in public["assets"].values())

@@ -31,7 +31,7 @@
             <div v-if="currentBackgroundId" class="background-preview-box">
               <img
                 v-if="currentBackgroundPreviewUrl && !backgroundPreviewFailed"
-                :src="currentBackgroundPreviewUrl"
+                :src="currentBackgroundPreviewUrl" :style="{objectPosition:framePosition(currentBackgroundAsset?.focus)}"
                 :alt="t('nodeEditor.presentation.background')"
                 @error="backgroundPreviewFailed = true"
               />
@@ -40,7 +40,7 @@
               </div>
             </div>
             <FrameCrop v-if="currentBackgroundPreviewUrl && !backgroundPreviewFailed" compact
-              :key="currentBackgroundPreviewUrl" :src="currentBackgroundPreviewUrl" :name="currentBackgroundId"/>
+              :key="currentBackgroundPreviewUrl" :src="currentBackgroundPreviewUrl" :name="currentBackgroundId" :focus="currentBackgroundAsset?.focus"/>
 
             <div class="action-button-row">
               <ui-button
@@ -266,7 +266,7 @@ import DialogueImages from './DialogueImages.vue';
 import IllustrationShelf from './IllustrationShelf.vue';
 import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { indexPresentationAssets, presentationAssetUrl } from '@/utils/playerPresentation';
+import { framePosition, indexPresentationAssets, presentationAssetUrl } from '@/utils/playerPresentation';
 import { UiCollapse, UiCollapseItem, UiSelect, UiInput, UiButton, UiIcon, UiText } from '@/components/controls';
 import { Eraser, Images, Sparkles, Upload } from '@lucide/vue';
 import bus from '@/eventBus';

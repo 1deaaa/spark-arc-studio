@@ -145,7 +145,7 @@ import GamePackageExport from './GamePackageExport.vue';
 import BranchConsequences from './BranchConsequences.vue';
 import ExcerptSources from './ExcerptSources.vue';
 import ExcerptShots from './ExcerptShots.vue';
-import { fetchPresentationManifest, uploadPresentationBackground, type PresentationPayload } from '@/services/presentationService';
+import { fetchPresentationManifest, uploadPresentationBackground, type FrameFocus, type PresentationPayload } from '@/services/presentationService';
 import { compileExcerpt, excerptRows, type ExcerptShot, type ExcerptBranch } from '@/services/excerptScene';
 import StageTabs from './StageTabs.vue';
 import ReadingLetter from './ReadingLetter.vue';
@@ -251,7 +251,7 @@ watch(() => projects.currentProject, () => {
   payload.value = undefined;
 });
 
-async function upload(file: File, row: number, candidate: boolean) {
+async function upload(file: File, row: number, candidate: boolean, focus?: FrameFocus) {
   const project = projects.currentProject;
   if (!project || busy.value) return;
   const editor = trackEditor.value;
@@ -259,7 +259,7 @@ async function upload(file: File, row: number, candidate: boolean) {
   busy.value = true;
   status.value = '';
   try {
-    const result = await uploadPresentationBackground(project, file, file.name, true);
+    const result = await uploadPresentationBackground(project, file, file.name, true, focus);
     if (!result.asset?.id) throw new Error();
     if (projects.currentProject !== project) return;
     bus.emit('presentation-manifest-updated', { projectName: project, manifest: result.manifest });

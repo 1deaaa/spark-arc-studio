@@ -35,15 +35,15 @@
         <p v-if="broken.has(candidate.id)" role="alert">{{ t('shots.missing') }}</p>
         <template v-else>
           <div class="wipe" :class="{portrait:track==='sprite'}">
-            <img v-if="original" :src="original" alt="" @error="failedOriginal = original" />
-            <img :src="url(candidate)" :style="{ clipPath: 'inset(0 0 0 ' + split + '%)' }"
+            <img v-if="original" :src="original" :style="{objectPosition:track==='sprite'?undefined:framePosition(priorAsset?.focus)}" alt="" @error="failedOriginal = original" />
+            <img :src="url(candidate)" :style="{ objectPosition:track==='sprite'?undefined:framePosition(candidate.focus), clipPath: 'inset(0 0 0 ' + split + '%)' }"
               :alt="candidate.title || candidate.id" :key="candidate.id" @load="measure(candidate.id,$event)" @error="broken.add(candidate.id)" />
             <i v-if="original" :style="{ left: split + '%' }"><ChevronsLeftRight :size="18" /></i>
             <span v-show="original">{{ t('frameBoard.before') }}</span><span>{{ t('frameBoard.after') }}</span>
             <input v-if="original" type="range" v-model.number="split" :aria-label="t('frameBoard.compare')" />
           </div>
           <p v-if="missingOriginal">{{ t('shots.missing') }} · {{ missingOriginal }}</p>
-          <FrameCrop v-if="track!=='sprite'" :key="url(candidate)" :src="url(candidate)" :name="candidate.title||candidate.id"/>
+          <FrameCrop v-if="track!=='sprite'" :key="url(candidate)" :src="url(candidate)" :name="candidate.title||candidate.id" :focus="candidate.focus"/>
           <p v-else>{{ t('shotSeries.sprite') }}</p>
           <details class="series" v-if="runs.length && priorId" :key="candidate.id+'-'+priorId">
             <summary>{{ t('shotSeries.title',{n:runs.length}) }}</summary>
@@ -108,7 +108,7 @@ import { ChevronsLeftRight, Images, Undo2, LockKeyhole, ScanEye } from '@lucide/
 import { useI18n } from 'vue-i18n';
 import { shotTracks, type ShotKey, affectedLock, excerptFrames, planExcerptImage, pictureRuns, replacePictures, exceedsShotBudget, type ExcerptShot } from '@/services/excerptScene';
 import type { PresentationAsset } from '@/services/presentationService';
-import { presentationAssetUrl } from '@/utils/playerPresentation';
+import { framePosition, presentationAssetUrl } from '@/utils/playerPresentation';
 
 const props = defineProps<{
   project?:string;
@@ -191,7 +191,8 @@ function allFrom(start:number) {
   selectedLines.value=props.rows.slice(start).filter(row=>linked.value.has(row.id) &&
     !protectedIds.value.has(row.id)).map(row=>row.id);
 }
-const original = computed(() => presentationAssetUrl(props.assets.find(a => a.id === priorId.value), props.base));
+const priorAsset = computed(() => props.assets.find(a => a.id === priorId.value));
+const original = computed(() => presentationAssetUrl(priorAsset.value, props.base));
 const missingOriginal = computed(() => (!original.value || failedOriginal.value === original.value) && priorId.value);
 watch(original, value => { split.value = value ? 40 : 0; }, { immediate: true });
 watch(() => props.assets, () => { dimensions.value={}; broken.value.clear(); failedOriginal.value = ''; });

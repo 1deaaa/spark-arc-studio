@@ -1,7 +1,7 @@
 <template>
   <section ref="stage" class="stage" :data-route="route" :class="{ split: comparing, illuminated, compact: !still && !expanded && line }">
     <button v-if="line && !still" class="peek" type="button" :aria-expanded="expanded" @click="togglePreview">
-      <img v-if="!expanded && art.background" :src="art.background" alt="" @error="broken.add(art.background)" />
+      <img v-if="!expanded && art.background" :src="art.background" :style="{objectPosition:art.position}" alt="" @error="broken.add(art.background)" />
       <HarborLight v-else-if="!expanded && lighting" :on="illuminated" />
       <Play v-else-if="!expanded" :size="17" />
       <span v-if="!expanded">{{ line.txt }}</span>
@@ -23,7 +23,7 @@
       </button>
     </div>
     <div v-if="art.background || art.sprite" class="art" aria-hidden="true">
-      <img v-if="art.background" :key="art.background" :src="art.background" alt="" @error="broken.add(art.background)" />
+      <img v-if="art.background" :key="art.background" :src="art.background" :style="{objectPosition:art.position}" alt="" @error="broken.add(art.background)" />
       <img v-if="art.sprite" class="actor" :key="art.sprite" :src="art.sprite" alt="" @error="broken.add(art.sprite)" />
     </div>
     <HarborLight v-else-if="lighting && !comparing" class="wide" :on="illuminated" />
@@ -103,7 +103,7 @@ import { readingDuration, type Captions } from '@/services/recordingSheet';
 import HarborLight from './HarborLight.vue';
 import ItemExchange from './ItemExchange.vue';
 import { ChevronDown, ChevronLeft, ChevronRight, Columns2, GitFork, RotateCcw, Play, Pause } from '@lucide/vue';
-import { indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
+import { framePosition, indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
 import type { PresentationPayload } from '@/services/presentationService';
 import type { ArcScene } from '@/services/arcParser';
 
@@ -158,6 +158,7 @@ const art = computed(() => {
   const image = lookup(illustration, 'scene_illustration');
   return {
     background: image || lookup(bg, 'background'),
+    position: framePosition(!image && typeof bg === 'string' ? resolve.value(bg,'background')?.focus : undefined),
     sprite: image ? '' : lookup(sprite, 'character_sprite'),
     missing: missing.join(' · '),
   };

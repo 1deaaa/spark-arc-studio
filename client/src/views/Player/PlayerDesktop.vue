@@ -189,7 +189,7 @@ import ZhOnlyTag from '@/components/player/shared/ZhOnlyTag.vue';
 import BookNavButton from '@/components/player/shared/BookNavButton.vue';
 import type { NavItem } from '@/components/player/shared/SceneNavPanel.vue';
 import { addVisitedIndex, filterItemsByVisited, normalizeVisitedIndexes } from '@/utils/playerProgress';
-import { isCssColorValue, indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
+import { framePosition, isCssColorValue, indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
 import { cueText, isHiddenImage, illustrationChange } from '@/services/dialogueCues';
 import ReadingOptions from './ReadingOptions.vue';
 import { useReadingOptions } from '@/composables/useReadingOptions';
@@ -283,7 +283,8 @@ const charMap = ref<Record<string, string>>({});
 const registry = ref<Record<string, unknown>>({});
 const presentationManifest = ref<PresentationManifest | null>(null);
 const presentationAssetBaseUrl = ref('');
-const activeBackgroundUrl = ref('');
+const backgroundKey = ref('');
+const backgroundAsset = computed(() => backgroundKey.value ? resolveAsset.value(backgroundKey.value, 'background') : undefined);
 const activeIllustrationUrl = ref('');
 const stageBackgroundColor = ref<string | null>(null);
 const activeSprite = ref<{
@@ -370,7 +371,7 @@ const currentChoices = computed(() => {
 });
 
 const currentCharacter = computed(() => activeIllustrationUrl.value ? null : activeSprite.value);
-const activeStageImageUrl = computed(() => activeIllustrationUrl.value || activeBackgroundUrl.value);
+const activeStageImageUrl = computed(() => activeIllustrationUrl.value || resolvePresentationAssetUrl(backgroundAsset.value));
 
 const { options, still, instant, reduced } = useReadingOptions();
 const textBox = ref<HTMLElement>();
@@ -387,7 +388,7 @@ watch(currentDialogue, () => {
 
 const presentationBackgroundImageStyle = computed<Record<string, string>>(() => {
   if (!activeStageImageUrl.value) return {} as Record<string, string>;
-  return { backgroundImage: `url("${activeStageImageUrl.value.replace(/"/g, '\\"')}")` };
+  return { backgroundPosition: framePosition(activeIllustrationUrl.value ? undefined : backgroundAsset.value?.focus), backgroundImage: `url("${activeStageImageUrl.value.replace(/"/g, '\\"')}")` };
 });
 
 function getManifestAssets(manifest: PresentationManifest | null): Record<string, PresentationAsset> {
@@ -402,7 +403,7 @@ function resolvePresentationAssetUrl(asset: PresentationAsset | undefined): stri
 }
 
 function resetPresentationBackground() {
-  activeBackgroundUrl.value = '';
+  backgroundKey.value = '';
   activeIllustrationUrl.value = '';
   stageBackgroundColor.value = null;
 }
@@ -418,11 +419,11 @@ function applyBackgroundValue(rawValue: unknown) {
   if (isCssColorValue(text)) {
     activeIllustrationUrl.value = '';
     stageBackgroundColor.value = text;
-    activeBackgroundUrl.value = '';
+    backgroundKey.value = '';
     return;
   }
   activeIllustrationUrl.value = '';
-  activeBackgroundUrl.value = resolvePresentationAssetUrl(resolveAsset.value(text, 'background'));
+  backgroundKey.value = text;
   stageBackgroundColor.value = null;
 }
 

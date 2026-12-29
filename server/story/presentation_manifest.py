@@ -425,6 +425,10 @@ def remove_presentation_asset(
         return True
 
 
+def _valid_focus(x: object, y: object) -> bool:
+    return all(type(value) in (int, float) and 0 <= value <= 1 for value in (x, y))
+
+
 def upload_background_asset(
     *,
     user_id: str,
@@ -436,8 +440,15 @@ def upload_background_asset(
     source: str = "upload",
     prompt: str = "",
     library: bool = False,
+    focus_x: float | None = None,
+    focus_y: float | None = None,
 ) -> dict[str, Any]:
-    """写入背景图资产，并注册到 manifest。"""
+    """写入背景及可选的相对构图点。原图保留完整像素。"""
+    metadata: dict[str, Any] = {"library": True} if library else {}
+    if focus_x is not None or focus_y is not None:
+        if not _valid_focus(focus_x, focus_y):
+            raise PresentationAssetError("背景构图点需同时提供横、纵坐标，范围为 0 到 1")
+        metadata["focus"] = {"x": focus_x, "y": focus_y}
     return upload_presentation_asset(
         user_id=user_id,
         project_name=project_name,
@@ -448,7 +459,7 @@ def upload_background_asset(
         title=title,
         source=source,
         prompt=prompt,
-        metadata={"library": True} if library else None,
+        metadata=metadata,
     )
 
 
@@ -671,6 +682,9 @@ def web_manifest(source: dict[str, Any]) -> dict[str, Any]:
             continue
         manifest["assets"][key] = {k: asset[k] for k in fields if k in asset and isinstance(asset[k], (str, int))}
         manifest["assets"][key]["path"] = rel_path
+        focus = asset.get("focus")
+        if kind == "background" and isinstance(focus, dict) and _valid_focus(focus.get("x"), focus.get("y")):
+            manifest["assets"][key]["focus"] = {"x": focus["x"], "y": focus["y"]}
     return manifest
 
 

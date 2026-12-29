@@ -1,7 +1,10 @@
 import { fetchWithAuth } from './apiClient';
 import { i18n } from '@/i18n';
 
+export type FrameFocus = { x:number; y:number };
+
 export type PresentationAsset = {
+  focus?: FrameFocus;
   id: string;
   type: 'background' | 'character_sprite' | 'style_reference' | 'scene_reference' | 'scene_illustration' | string;
   targets?: string[];
@@ -221,11 +224,15 @@ async function readPresentationError(response: Response): Promise<string> {
   return '';
 }
 
-export async function uploadPresentationBackground(projectName: string, file: File, title = '', library = false): Promise<PresentationUploadResult> {
+export async function uploadPresentationBackground(projectName: string, file: File, title = '', library = false, focus?: FrameFocus): Promise<PresentationUploadResult> {
   const form = new FormData();
   form.append('file', file);
   if (title) form.append('title', title);
   if (library) form.append('library', 'true');
+  if (focus) {
+    form.append('focus_x', String(focus.x));
+    form.append('focus_y', String(focus.y));
+  }
 
   const response = await fetchWithAuth(`/api/presentation/${encodeURIComponent(projectName)}/backgrounds/upload`, {
     method: 'POST',
