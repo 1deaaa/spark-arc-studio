@@ -660,6 +660,7 @@ const enUS = {
     rules: "Verify each ID and name. Prepare each item separately. Up to {count} images per character and {limit} total. State the provider and estimated cost or say if unknown. Wait for my confirmation before generation. Only fill gaps. Name files by character ID and candidate number.",
   },
   artProof: {
+    outputs: "Draw only these sprites and keep their numbers",
     changedRole: '{id} was selected for {requested}. The project style takes priority, so it will be used for {actual}.',
     revisit: 'Review selection',
     package: "Download art brief ZIP",

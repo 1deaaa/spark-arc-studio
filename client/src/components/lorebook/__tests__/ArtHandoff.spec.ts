@@ -4,6 +4,7 @@ import { downloadBlob } from '@/utils/downloadBlob';
 import { fetchArtPackage, previewArt, type ArtProof } from '@/services/presentationService';
 import { sceneArtReferences } from '@/utils/sceneArtReferences';
 import ArtHandoff from '@/components/share/ArtHandoff.vue';
+import SpriteBrief from '../SpriteBrief.vue';
 import ProfileSpriteProof from '../ProfileSpriteProof.vue';
 import { findImageReferences } from '@/services/sceneReferences';
 
@@ -150,6 +151,39 @@ describe('人物立绘与外部绘图', () => {
     await flushPromises();
     expect(downloadBlob).toHaveBeenCalledTimes(1);
     expect(view.text()).not.toContain('干笔飞白');
+    view.unmount();
+  });
+
+  it('立绘包只带当前人物尚缺的候选号，勾选变化取消旧下载',async()=>{
+    const view=mount(SpriteBrief,{props:{project:'夜渡',missing:[{id:'0',name:'灯'},{id:'2',name:'青'}]}});
+    await view.get('button').trigger('click');
+    await view.get('select').setValue('3');
+    const slots=view.findAll('button[aria-pressed]');
+    await slots[0].trigger('click');
+    vi.mocked(previewArt).mockResolvedValueOnce({prompt:'披肩',characters:[],styleText:'纸本',size:'1024x1536',
+      references:[],omittedReferences:[],imagesAttached:false,status:'brief_only'});
+    const click=async(key:string)=>{
+      await view.findAll('button').find(b=>b.text()===key)!.trigger('click');
+      await flushPromises();
+    };
+    await click('artProof.check');
+    expect(view.text()).toContain('sprite-0-02.png');
+    expect(view.text()).not.toContain('sprite-2-01.png');
+    const zip=new Blob(['zip']);
+    vi.mocked(fetchArtPackage).mockResolvedValueOnce(zip);
+    await click('artProof.package');
+    expect(vi.mocked(fetchArtPackage).mock.lastCall?.[5]).toEqual(['sprite-0-02.png','sprite-0-03.png']);
+    expect(downloadBlob).toHaveBeenLastCalledWith(zip,'sprite-0-02-03.art.zip');
+    let finish!: (file:Blob)=>void;
+    vi.mocked(fetchArtPackage).mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+    await click('artProof.package');
+    await slots[1].trigger('click');
+    expect(vi.mocked(fetchArtPackage).mock.lastCall?.[3].aborted).toBe(true);
+    vi.mocked(downloadBlob).mockClear();
+    const old=new Blob(['old']);
+    finish(old);
+    await flushPromises();
+    expect(downloadBlob).not.toHaveBeenCalled();
     view.unmount();
   });
 

@@ -82,7 +82,23 @@ def test_portable_distribution(tmp_path):
     candidates.mkdir()
     image = Image.new("RGBA", (2, 3))
     image.putpixel((0, 0), (0, 0, 255, 255))
+    with zipfile.ZipFile(tmp_path / "patch.zip", "w") as archive:
+        archive.writestr("brief.json", json.dumps({
+            "format": "sparkarc.art.v2", "assetType": "character_sprite", "size": "1024x1536",
+            "formats": ["image/png", "image/jpeg", "image/webp"], "maxBytes": 25 * 1024 * 1024,
+            "promptFile": "prompt.txt", "references": [], "outputFiles": ["sprite-7-02.png", "sprite-7-04.png"],
+        }))
+        archive.writestr("prompt.txt", "披肩")
+    patch = ("art", "sprites", "--directory", str(candidates), "--package", "patch.zip", "--json")
+    image.save(candidates / "sprite-7-02.png")
+    partial = invoke(*patch, code=5)["data"]
+    assert partial["missing"] == [] and partial["missing_files"] == ["sprite-7-04.png"]
+    image.save(candidates / "sprite-7-04.png")
+    assert invoke(*patch)["data"]["ready"]
     image.save(candidates / "sprite-7-01.png")
+    assert invoke(*patch, code=5)["data"]["candidates"][0]["error"]
+    (candidates / "sprite-7-02.png").unlink()
+    (candidates / "sprite-7-04.png").unlink()
     check = ("art", "sprites", "--directory", str(candidates), "--roles", "7,9", "--json")
     Image.new("RGB", (5, 3)).save(candidates / "sprite-9-02.png")
     result = invoke(*check, code=5)["data"]

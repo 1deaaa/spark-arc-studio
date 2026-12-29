@@ -500,6 +500,7 @@ class RecutInput(Arguments):
 
 
 class SpriteCheckInput(Arguments):
+    package: str | None = Field(default=None, min_length=1, description="按立绘补画包逐张核对，不能同时指定角色列表")
     directory: str = Field(min_length=1, description="本机候选目录，只检查第一层的 sprite- 开头文件，最多 16 张")
     roles: str | None = Field(default=None, max_length=335, pattern=r"^[0-9]{1,20}(,[0-9]{1,20}){0,15}$",
                               description="预期角色编号，用半角逗号分隔")
@@ -514,13 +515,14 @@ class SpriteCheckRow(BaseModel):
 
 
 class SpriteCheckReport(BaseModel):
+    missing_files: list[str] | None = Field(default=None, exclude_if=lambda value: value is None)
     candidates: list[SpriteCheckRow]
     missing: list[str]
     ready: bool
 
 
 class ReceiveArtInput(Arguments):
-    file: str = Field(min_length=1, description="作者交付的 SparkArc.art.zip")
+    file: str = Field(min_length=1, description="作者交付的 *.art.zip 绘图包")
     output: str | None = Field(default=None, min_length=1, description="可选的本机新目录，省略时仅核对，不落盘")
 
 

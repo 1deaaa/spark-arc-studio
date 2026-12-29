@@ -660,6 +660,7 @@ const zhCN = {
     rules: "按下方清单逐人核对编号与姓名，每项单独准备。每人最多 {count} 张，共不超过 {limit} 张。先说明渠道和预计费用，无法估价请注明。等我确认后再生图。只补未完成项，按角色编号和候选号分文件交付。",
   },
   artProof: {
+    outputs: "只补这些立绘，保留编号",
     changedRole: '{id} 原选为「{requested}」，项目画风优先，实际按「{actual}」使用。',
     revisit: '回到选图',
     package: "下载这张的绘图包",

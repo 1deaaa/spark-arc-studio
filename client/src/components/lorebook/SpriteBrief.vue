@@ -84,7 +84,7 @@
       <button type="button" :aria-expanded="expanded" @click="expanded=!expanded">{{ t('handoffDesk.preview') }}</button>
     </div>
     <textarea v-if="expanded" readonly rows="7" :value="brief" @focus="selectText" :aria-label="t('handoffDesk.preview')" />
-    <ArtProof v-if="!independent && jobs.length" v-model:text-only="textOnly" :project="project" :jobs="jobs" :roles="active"
+    <ArtProof v-if="!independent && jobs.length" v-model:text-only="textOnly" :project="project" :jobs="jobs" :roles="active" :outputs="outputs"
       v-slot="{ person }">
       <label class="personal" :key="person.id">
         {{ t('artProof.personal', { name:person.name, id:person.id }) }}
@@ -231,10 +231,13 @@ watch(() => props.project, () => {
 const jobs = computed(() => active.value.map(({id,name}) => artRequest('character_sprite',
   [t('castArt.role',{name}),note.value.trim(),notes.value[id]?.trim()].filter(Boolean).join('\n'),
   [id], [], textOnly.value)));
+function files(id:string,code:string){
+  return gaps(id).map(n=>`sprite-${code}-0${n}.png`);
+}
+const outputs=computed(()=>Object.fromEntries(active.value.map(({id})=>[id,files(id,id)])));
 const brief=computed(()=>{
   if(!active.value.length) return '';
   const limit=batchCount.value;
-  const files=(id:string,code:string)=>gaps(id).map(n=>`sprite-${code}-0${n}.png`);
   if (independent.value) {
     if (unfinished.value) return '';
     const entries = studyRows.value.map(({study,id}) => {
@@ -247,7 +250,7 @@ const brief=computed(()=>{
   const header=batch.value>=0 && batches.value.length>1
     ? t('castArt.batch',{index:batch.value+1,count:batches.value.length,limit})+'\n' : '';
   const requirements=header+t('castArt.rules',{count:copies.value,limit})+'\n'+t('castArt.exactFiles')+'\n'+
-    active.value.flatMap(({id})=>files(id,id)).join('\n');
+    active.value.flatMap(({id})=>outputs.value[id]).join('\n');
   return prepare(props.project,artRequest('character_sprite',requirements)) + '\n\n' + JSON.stringify(jobs.value,null,2);
 });
 const {expanded,copied,manual,copy,selectText}=useBriefCopy(brief);

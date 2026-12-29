@@ -66,6 +66,15 @@ def read_questions(args: ReadingCardInput) -> ReadingQuestions:
 def check_sprites(args: SpriteCheckInput) -> SpriteCheckReport:
     from story.presentation_manifest import MAX_IMAGE_BYTES, PresentationAssetError, verify_sprite_png
 
+    requested = None
+    if args.package:
+        from story.art_package import receive_art_package
+
+        if args.roles:
+            raise ValueError("按补画包核对时请省略 --roles")
+        requested = receive_art_package(args.package, None).brief.outputFiles
+        if not requested:
+            raise ValueError("绘图包没有候选清单，请改用 --roles 核对角色")
     root = Path(args.directory)
     if not root.is_dir() or root.is_symlink():
         raise ValueError("需要本地候选目录")
@@ -76,6 +85,8 @@ def check_sprites(args: SpriteCheckInput) -> SpriteCheckReport:
             if len(paths) > 16:
                 raise ValueError("每批最多 16 张")
     expected = list(dict.fromkeys(args.roles.split(","))) if args.roles else []
+    if requested:
+        expected = [requested[0].split("-")[1]]
     rows = []
     for path in sorted(paths):
         row = SpriteCheckRow(file=path.name)
@@ -85,6 +96,9 @@ def check_sprites(args: SpriteCheckInput) -> SpriteCheckReport:
             row.error = "请按 sprite-角色编号-候选号.png 命名"
             continue
         row.character = match[1]
+        if requested and row.file not in requested:
+            row.error = "不在本次补画清单中"
+            continue
         if expected and row.character not in expected:
             row.error = "不在委托的角色中"
             continue
@@ -99,8 +113,10 @@ def check_sprites(args: SpriteCheckInput) -> SpriteCheckReport:
             row.error = "文件无法读取"
     found = {row.character for row in rows if not row.error}
     missing = [role for role in expected if role not in found]
-    return SpriteCheckReport(candidates=rows, missing=missing,
-                             ready=bool(rows) and not missing and all(not row.error for row in rows))
+    valid = {row.file for row in rows if not row.error}
+    gaps = [name for name in requested if name not in valid] if requested else None
+    return SpriteCheckReport(candidates=rows, missing=missing, missing_files=gaps,
+                             ready=bool(valid) and not missing and not gaps and len(valid) == len(rows))
 
 
 def execute_local(command, args):

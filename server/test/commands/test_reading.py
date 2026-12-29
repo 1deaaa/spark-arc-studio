@@ -175,6 +175,20 @@ def test_art_package_requires_matching_brief_and_complete_local_images(api, tmp_
 
         url = "/api/presentation/demo/art-package/download"
         payload = export(job)
+        assert client.post(url, json={**payload, "outputFiles": ["sprite-0-02.png"]}).status_code == 400
+        (root / "chr/characters.json").write_text(json.dumps({"0": {"name": "灯"}}), encoding="utf8")
+        sprite = export({"assetType": "character_sprite", "prompt": "披肩", "characterIds": ["0"]})
+        files = ["sprite-0-02.png", "sprite-0-04.png"]
+        for invalid in ([], files * 2, ["sprite-1-01.png"], ["../sprite-0-01.png"], ["sprite-0-05.png"]):
+            assert client.post(url, json={**sprite, "outputFiles": invalid}).status_code in (400, 422)
+        patch = client.post(url, json={**sprite, "outputFiles": files})
+        assert patch.status_code == 200
+        repair = tmp_path / "sprite-0-02-04.art.zip"
+        repair.write_bytes(patch.content)
+        capsys.readouterr()
+        assert main(["art", "receive", "--file", str(repair), "--json"]) == 0
+        missing = json.loads(capsys.readouterr().out)["data"]["brief"]
+        assert missing["format"] == "sparkarc.art.v2" and missing["outputFiles"] == files
         previews = client.post("/api/presentation/demo/art-package/preview", json=payload).json()
         assert len(previews) == 2 and all(item["png"] for item in previews)
         payload["digests"] = [item["digest"] for item in previews]
@@ -187,6 +201,7 @@ def test_art_package_requires_matching_brief_and_complete_local_images(api, tmp_
         capsys.readouterr()
         assert main(command) == 0
         check = json.loads(capsys.readouterr().out)["data"]
+        assert "outputFiles" not in check["brief"] and check["brief"]["format"] == "sparkarc.art.v1"
         assert not check["extracted"] and "渡口" not in str(check)
         assert main(command + ["--output", str(target)]) == 0
         result = json.loads(capsys.readouterr().out)["data"]

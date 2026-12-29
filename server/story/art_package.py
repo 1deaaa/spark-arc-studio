@@ -5,10 +5,10 @@ import stat
 from io import BytesIO
 from pathlib import Path
 from tempfile import SpooledTemporaryFile, TemporaryDirectory
-from typing import Literal
+from typing import Annotated, Literal
 from zipfile import BadZipFile, ZipFile, ZIP_STORED
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from story.presentation_manifest import (
     MAX_IMAGE_BYTES, SUPPORTED_IMAGE_TYPES, detect_image_type, get_project_asset_path, load_manifest_from_root,
@@ -23,14 +23,32 @@ class PackedReference(BaseModel, extra="forbid", strict=True):
     role: ReferenceRole
 
 
+SpriteFiles = Annotated[
+    list[Annotated[str, Field(pattern=r"^sprite-[0-9]{1,20}-0[1-4]\.png$")]],
+    Field(min_length=1, max_length=4),
+]
+
+
 class ArtManifest(BaseModel, extra="forbid", strict=True):
-    format: Literal["sparkarc.art.v1"]
+    format: Literal["sparkarc.art.v1", "sparkarc.art.v2"]
+    outputFiles: SpriteFiles | None = Field(default=None, exclude_if=lambda value: value is None)
     assetType: AssetType
     size: str
     formats: list[str]
     maxBytes: int
     promptFile: Literal["prompt.txt"]
     references: list[PackedReference] = Field(max_length=10)
+
+    @model_validator(mode="after")
+    def check_outputs(self):
+        if (self.format == "sparkarc.art.v2") != bool(self.outputFiles):
+            raise ValueError("立绘交付清单与绘图包版本不符")
+        if self.outputFiles:
+            ids = {file.split("-")[1] for file in self.outputFiles}
+            if (self.assetType != "character_sprite" or len(ids) != 1
+                    or len(set(self.outputFiles)) != len(self.outputFiles)):
+                raise ValueError("只能指定同一角色的不重复立绘候选")
+        return self
 
 
 class ArtReceipt(BaseModel):
@@ -42,6 +60,7 @@ class ArtPackageRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     job: ArtRequest
     expected: ArtBrief
+    outputFiles: SpriteFiles | None = None
     digests: list[str] = Field(default_factory=list, max_length=10)
 
 
@@ -95,6 +114,9 @@ def build_art_package(user_id: str, project: str, request: ArtPackageRequest, *,
     brief = prepare_art_brief(user_id, project, request.job.model_dump())
     if brief != request.expected:
         raise BriefChanged()
+    if request.outputFiles and (brief.assetType != "character_sprite" or any(
+            file.split("-")[1] != request.job.characterIds[0] for file in request.outputFiles)):
+        raise ValueError("候选立绘与委托角色不符")
     images = _reference_files(user_id, project, brief)
     if preview:
         return [{"digest": digest, "png": _inspect_image(data, preview=True)} for _, data, digest in images]
@@ -113,7 +135,8 @@ def build_art_package(user_id: str, project: str, request: ArtPackageRequest, *,
                 archive.writestr(name, data)
                 refs.append({"file": name, "role": ref.role})
             metadata = ArtManifest.model_validate({
-                "format": "sparkarc.art.v1", "assetType": brief.assetType, "size": brief.size,
+                "format": "sparkarc.art.v2" if request.outputFiles else "sparkarc.art.v1",
+                "outputFiles": request.outputFiles, "assetType": brief.assetType, "size": brief.size,
                 "formats": brief.formats, "maxBytes": brief.maxBytes,
                 "promptFile": "prompt.txt", "references": refs,
             })

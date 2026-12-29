@@ -119,11 +119,11 @@ export interface ArtProof {
 export interface ArtThumbnail { digest: string; png: string }
 
 export async function fetchArtPackage(project: string, job: ArtworkInput, expected: ArtProof,
-  signal: AbortSignal, digests?: string[]): Promise<Blob | ArtThumbnail[] | null> {
+  signal: AbortSignal, digests?: string[], outputFiles?: string[]): Promise<Blob | ArtThumbnail[] | null> {
   const mode = digests ? 'download' : 'preview';
   const response = await fetchWithAuth(`/api/presentation/${encodeURIComponent(project)}/art-package/${mode}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({job, expected, digests}), signal, redirect: 'error',
+    body: JSON.stringify({job, expected, digests, outputFiles}), signal, redirect: 'error',
   });
   if (response.status === 409) return null;
   if (response.ok && !digests) {

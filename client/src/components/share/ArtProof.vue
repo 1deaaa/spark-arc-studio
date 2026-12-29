@@ -48,6 +48,7 @@
         <div class="prompt">{{ result.prompt }}</div>
       </details>
       <div class="delivery">
+        <small v-if="outputFiles?.length">{{ t('artProof.outputs') }} · {{ outputFiles.join(' · ') }}</small>
         <small>{{ t(result.references.length ? 'artProof.privateImages' : 'artProof.privateText', { count: result.references.length }) }}</small>
         <button type="button" :disabled="pending" @click="download">
           <component :is="needsPreview ? ScanEye : Download" :size="15" />
@@ -67,7 +68,7 @@ import { downloadBlob } from '@/utils/downloadBlob';
 import { fetchArtPackage, previewArt, type ArtThumbnail, type ArtProof } from '@/services/presentationService';
 import type { ArtRequest } from '@/composables/useArtBrief';
 
-const props = defineProps<{ project: string; jobs: ArtRequest[]; roles?: {id:string;name:string}[] }>();
+const props = defineProps<{ project: string; jobs: ArtRequest[]; roles?: {id:string;name:string}[]; outputs?: Record<string,string[]> }>();
 const textOnly = defineModel<boolean>('textOnly', { required: true });
 const { t } = useI18n();
 const selected = ref(props.roles?.[0]?.id);
@@ -78,6 +79,7 @@ const person = computed(() => props.roles?.find(row => row.id === selected.value
 const job = computed(() => props.roles
   ? props.jobs.find(item => item.characterIds?.[0] === selected.value)
   : props.jobs[0]);
+const outputFiles = computed(() => person.value ? props.outputs?.[person.value.id] : undefined);
 const result = shallowRef<ArtProof>();
 const pending = ref(false);
 const failed = ref(false);
@@ -97,7 +99,7 @@ function reset() {
 function toggle(event: Event) {
   if (!(event.target as HTMLDetailsElement).open) reset();
 }
-watch([() => props.project, () => JSON.stringify(job.value)], reset, { flush: 'sync' });
+watch([() => props.project, () => JSON.stringify([job.value, outputFiles.value])], reset, { flush: 'sync' });
 onBeforeUnmount(reset);
 
 async function download() {
@@ -107,10 +109,18 @@ async function download() {
   packageError.value = '';
   try {
     const file = await fetchArtPackage(props.project, job.value, result.value, current.signal,
-      needsPreview.value ? undefined : thumbs.value.map(row => row.digest));
+      needsPreview.value ? undefined : thumbs.value.map(row => row.digest), outputFiles.value);
     if (current.signal.aborted) return;
     if (Array.isArray(file)) thumbs.value = file;
-    else if (file) downloadBlob(file, 'SparkArc.art.zip');
+    else if (file) {
+      const name = outputFiles.value?.length
+        ? outputFiles.value.map((file, i) => {
+            const stem = file.replace(/\.png$/, '');
+            return i ? stem.split('-').at(-1) : stem;
+          }).join('-')
+        : 'SparkArc';
+      downloadBlob(file, name + '.art.zip');
+    }
     else {
       thumbs.value = [];
       packageError.value = 'artProof.changed';
