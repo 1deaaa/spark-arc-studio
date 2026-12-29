@@ -138,17 +138,79 @@ export function inspectReplay(scenes: ArcScene[], steps: ReplayStep[]) {
 // 只在本机保留路线结构。剪贴板和服务端仍接收原有 ReplayRecord。
 export type LocalReplay = ReplayRecord & { index: number; trace: string; retestedFrom?: string };
 
+export type StoredWalk = LocalReplay & { previous?: LocalReplay };
+
+export function selectReplayVersion(stored: StoredWalk | null, revision: string) {
+  const rollback = stored?.previous?.revision === revision && stored.revision !== revision;
+  const saved = rollback ? stored.previous : stored;
+  const other = stored && stored.revision !== revision ? stored : stored?.previous;
+  const backup = other?.trace && Array.isArray(other.steps)
+    ? {format:other.format,revision:other.revision,trace:other.trace,steps:other.steps,index:other.index,
+       retestedFrom:other.retestedFrom} : undefined;
+  return {saved, backup};
+}
+
+function routeStructure(scenes: ArcScene[], {cursor, node}: ReplayLine) {
+  return [
+    cursor, scenes[cursor.scene].scene, scenes[cursor.scene].dia.length,
+    node.speaker || node.chr, node.next ?? '', node.opt?.map(option => [option.optn, option.dia.length]) ?? [],
+  ] as const;
+}
+
 export function replayTrace(scenes: ArcScene[], run: NonNullable<ReturnType<typeof inspectReplay>>): string {
   const seen = new Map<string, number>();
-  const order = run.history.map(({ position: { cursor, node } }) => {
-    const signature = JSON.stringify([
-      cursor, scenes[cursor.scene].scene, scenes[cursor.scene].dia.length,
-      node.speaker || node.chr, node.next ?? '', node.opt?.map(option => [option.optn, option.dia.length]) ?? [],
-    ]);
+  const order = run.history.map(({position}) => {
+    const signature = JSON.stringify(routeStructure(scenes,position));
     if (!seen.has(signature)) seen.set(signature, seen.size);
     return seen.get(signature);
   });
   return JSON.stringify([run.position.kind, [...seen.keys()], order]);
+}
+
+// 只沿上次实际走过的路径比较。发生差异的那一步留给作者，不按旧序号猜新选项。
+export function replayDifference(scenes: ArcScene[], saved: LocalReplay) {
+  if (saved.format !== 'sparkarc.route.v1' || !Array.isArray(saved.steps) ||
+      saved.steps.length > maxReplaySteps || typeof saved.trace !== 'string') return null;
+  try {
+    const [end, signatures, order] = JSON.parse(saved.trace);
+    if (!Array.isArray(order) || !Array.isArray(signatures) || !['line','end'].includes(end) ||
+        order.length !== saved.steps.length + (end === 'line' ? 1 : 0)) return null;
+    let position = startReplay(scenes);
+    for (let at=0; at<order.length; at++) {
+      const key = order[at];
+      if (position.kind !== 'line' || !Number.isSafeInteger(key) || typeof signatures[key] !== 'string') return null;
+      const actual = routeStructure(scenes, position);
+      const step = saved.steps[at];
+      if (JSON.stringify(actual) !== signatures[key]) {
+        const old = JSON.parse(signatures[key]);
+        if (!Array.isArray(old) || old.length !== 6 || !Array.isArray(old[5])) return null;
+        const choice = step == null ? '' : old[5][step]?.[0];
+        const reason = old[1] !== actual[1] ? 'scene'
+          : old[2] !== actual[2] ? 'length'
+          : old[3] !== actual[3] ? 'speaker'
+          : old[4] !== actual[4] ? 'jump'
+          : 'options';
+        return {at, reason, scene:scenes[position.cursor.scene].scene,
+          choice:typeof choice === 'string' ? choice : '', path:saved.steps.slice(0,at)};
+      }
+      if (at === saved.steps.length) break;
+      if (step !== null && !Number.isSafeInteger(step)) return null;
+      const next = advanceReplay(scenes, position, step ?? undefined);
+      if (next.kind !== 'line') {
+        if (next.kind === 'end' && at === order.length-1 && end === 'end') return null;
+        return {at, reason:'stop', scene:scenes[position.cursor.scene].scene,
+          choice:step == null ? '' : position.node.opt?.[step]?.optn ?? '', path:saved.steps.slice(0,at)};
+      }
+      if (at === order.length-1 && end === 'end') {
+        return {at:at+1, reason:'continues', scene:scenes[next.cursor.scene].scene,
+          choice:'', path:[...saved.steps]};
+      }
+      position = next;
+    }
+  } catch {
+    // 旧版或损坏的本机记录仍走原来的失效提示。
+  }
+  return null;
 }
 
 export function replayRecordedPath(scenes: ArcScene[], saved: Partial<LocalReplay>) {

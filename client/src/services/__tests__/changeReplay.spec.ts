@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { inspectReplay, replayRecordedPath, replayTrace } from '../arcReplay';
+import { inspectReplay, replayRecordedPath, replayTrace, replayDifference } from '../arcReplay';
 import { parseArc } from '../arcParser';
 import { planChangeReplay } from '../changeReplay';
 
@@ -42,6 +42,19 @@ it('改稿预演按原路线重算回环，保留停留步数并拒绝已变更�
   expect(run.history[run.index].visit).toBe(2);
   expect(run.history.at(-1)?.position.node.txt).toBe('新台词');
   expect(replayRecordedPath(parseArc(candidate.replace('前进', '向前')), saved)).toBeNull();
+});
+
+it('只沿旧选择核对到首个变化，遇到坏记录或无结构改动时不猜位置',()=>{
+  const scenes=parseArc(original);
+  const steps=[0,null,1,null,null];
+  const saved={format:'sparkarc.route.v1' as const,revision:'base',index:1,steps,
+    trace:replayTrace(scenes,inspectReplay(scenes,steps)!)};
+  expect(replayDifference(parseArc(candidate),saved)).toBeNull();
+  expect(replayDifference(parseArc(original.replace('@next 终','@next 暗室')),saved))
+    .toMatchObject({at:3,scene:'序',reason:'jump',path:[0,null,1]});
+  expect(replayDifference(parseArc(original.replace('前进','上船')),saved))
+    .toMatchObject({at:0,reason:'options',choice:'回头',path:[]});
+  expect(replayDifference(scenes,{...saved,trace:'bad'})).toBeNull();
 });
 
 it('按位置进入重复台词的正确分支，跨场跳转，绕过自环，标记不可达台词', () => {

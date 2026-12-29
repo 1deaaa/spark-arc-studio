@@ -73,7 +73,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { advanceReplay, followReplay, maxReplaySteps, replayRecordedPath, type LocalReplay, type ReplayStep } from '@/services/arcReplay';
+import { advanceReplay, followReplay, maxReplaySteps, replayRecordedPath, selectReplayVersion, type StoredWalk, type ReplayStep } from '@/services/arcReplay';
 import { planChangeReplay } from '@/services/changeReplay';
 import { addressOf, noteKey, readNotes } from '@/services/routeKnowledge';
 import { loadCreativeCache, storyPersistKey, storyReplayKey } from '@/utils/creativeLocalCache';
@@ -86,9 +86,9 @@ const selected = ref(0);
 const target = computed(() => plan.value?.changes[selected.value]);
 const identity = computed(() => props.comparison.display_path && storyPersistKey(props.project, props.comparison.display_path));
 const baseline = computed(() => identity.value && props.base ? readNotes(identity.value, props.base) : []);
-const saved = computed(() => identity.value ? loadCreativeCache<LocalReplay>(storyReplayKey(identity.value)) : null);
+const saved = computed(() => identity.value ? loadCreativeCache<StoredWalk>(storyReplayKey(identity.value)) : null);
 const recording = computed(() => {
-  const record = saved.value;
+  const record = selectReplayVersion(saved.value,props.base).saved;
   if (!record || !plan.value || (record.revision !== props.base &&
       !(props.comparison.status === 'committed' && record.revision === props.revision))) return null;
   return replayRecordedPath(plan.value.scenes, record);

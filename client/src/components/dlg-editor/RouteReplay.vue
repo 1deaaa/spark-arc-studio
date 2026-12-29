@@ -4,6 +4,14 @@
     <ui-card v-if="run" class="replay" role="dialog" aria-modal="true" :title="t('routeReplay.title')" closable @close="visible = false">
       <ui-text v-if="notice" type="warning">{{ t(notice) }}</ui-text>
       <ui-button v-if="prior && !editing && !original" size="small" @click="retest">{{ t('routeReplay.retest') }}</ui-button>
+      <aside v-if="difference && !original" class="difference" role="status">
+        <strong>{{ t('routeReplay.drift.title',{ step:difference.at+1, scene:difference.scene }) }}</strong>
+        <div>{{ t('routeReplay.drift.'+difference.reason) }}</div>
+        <div v-if="difference.choice">{{ t('routeReplay.drift.was',{choice:difference.choice}) }}</div>
+        <ui-button size="small" secondary @click="preview(difference.path,difference.at)">
+          {{ t('routeReplay.drift.try') }}
+        </ui-button>
+      </aside>
       <ui-text v-if="refreshing" role="status">{{ t('routeReplay.refreshing') }}</ui-text>
       <template v-else-if="editing && current && identity">
         <ui-text depth="3">{{ current.node.speaker || current.node.chr }}</ui-text>
@@ -14,6 +22,7 @@
       </template>
       <ui-space v-else vertical>
         <ui-button v-if="original" secondary @click="returnToRecording">{{ t('survey.back') }}</ui-button>
+        <ui-button v-if="original && prior && revision" size="small" @click="adopt">{{ t('routeReplay.drift.adopt') }}</ui-button>
         <small v-if="original && revision">{{ t('routeReplay.temporary') }}</small>
         <RouteReadingHistory v-if="run.history.length" :history="run.history" :scenes="scenes" :index="index" @seek="seek"/>
         <ui-space v-if="branchStack.length" align="center">
@@ -107,7 +116,7 @@ import { UiButton, UiCard, UiInput, UiModal, UiSpace, UiText } from '@/component
 import { useI18n } from 'vue-i18n';
 import { useSceneStore } from '../stores/sceneStore';
 import { storyReplayKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
-import { recordedDialogueEnd, advanceReplay, inspectReplay, maxReplaySteps, replayIndex, replayTrace, restoreReplay, retestReplay, type LocalReplay, type ReplayStep, type ReplayRecord } from '@/services/arcReplay';
+import { selectReplayVersion, type StoredWalk, replayDifference, recordedDialogueEnd, advanceReplay, inspectReplay, maxReplaySteps, replayIndex, replayTrace, restoreReplay, retestReplay, type LocalReplay, type ReplayStep, type ReplayRecord } from '@/services/arcReplay';
 
 const emit = defineEmits<{ focus: [sceneIndex: number] }>();
 const { t } = useI18n();
@@ -117,11 +126,14 @@ const scenes = computed(() => Array.isArray(store.scriptData) ? store.scriptData
 const visible = ref(false);
 const revision = ref('');
 const prior = ref<LocalReplay | null>(null);
+const backup = ref<LocalReplay | undefined>();
 const previousVersion = ref('');
 const retestedFrom = ref('');
 const steps = ref<ReplayStep[]>([]);
 const index = ref(0);
 const notice = ref('');
+const difference = computed(() => prior.value && notice.value==='routeReplay.changed'
+  ? replayDifference(scenes.value,prior.value) : null);
 const failure = ref('');
 const raw = ref('');
 const importing = ref(false);
@@ -205,18 +217,34 @@ function returnToRecording() {
   steps.value = original.value.steps;
   focusStep(original.value.index);
   original.value = null;
-  notice.value = '';
+  notice.value = prior.value ? 'routeReplay.changed' : '';
 }
 
 function persist() {
-  if (original.value) return;
-  if (!revision.value || !run.value) return;
-  const local: LocalReplay = { ...record(), index: index.value, trace: trace.value,
-    retestedFrom: retestedFrom.value || undefined };
-  if (!saveCreativeCache(key.value, local)) notice.value = 'fogHarbor.unavailable';
+  if (original.value || !revision.value || !run.value) return false;
+  const local: StoredWalk = { ...record(), index: index.value, trace: trace.value,
+    retestedFrom: retestedFrom.value || undefined, previous:backup.value };
+  if (saveCreativeCache(key.value,local)) return true;
+  notice.value = 'fogHarbor.unavailable';
+  return false;
+}
+
+// 本机只多留一版，回到旧稿时按版本恢复，不把历史递归嵌套。
+function adopt() {
+  if (!original.value || !prior.value) return;
+  const start = original.value;
+  original.value = null;
+  if (!persist()) {
+    original.value = start;
+    return;
+  }
+  prior.value = null;
+  notice.value = 'routeReplay.drift.kept';
 }
 
 function replace(next: ReplayStep[], at = next.length, message = '', from = '') {
+  // 尚未复测通过时，手动试走与导入均不覆盖旧稿的唯一记录。
+  if (prior.value && !from && !original.value) original.value={steps:steps.value,index:index.value};
   if (!original.value) {
     prior.value = null;
     retestedFrom.value = from;
@@ -252,6 +280,7 @@ async function replayCommit(item: ChangeItem) {
     const replay = updated === item.revision && retestReplay(scenes.value, updated, saved);
     if (replay) {
       revision.value = updated;
+      backup.value = saved;
       replace(replay.steps, replay.index, 'routeReplay.retested', saved.revision);
     } else {
       revision.value = '';
@@ -270,7 +299,9 @@ function open() {
   raw.value = notice.value = '';
   importing.value = false;
   visible.value = true;
-  const saved = revision.value ? loadCreativeCache<LocalReplay>(key.value) : null;
+  const stored = revision.value ? loadCreativeCache<StoredWalk>(key.value) : null;
+  const {saved,backup:other} = selectReplayVersion(stored,revision.value);
+  backup.value = other;
   const loaded = restoreReplay(scenes.value, revision.value, saved);
   if (saved && !loaded) notice.value = 'fogHarbor.stale';
   prior.value = !loaded && saved?.trace && saved.revision !== revision.value ? saved : null;
@@ -335,6 +366,10 @@ function restore(text: string) {
 
 <style scoped>
 .replay { width: min(94vw, 680px); max-height: 88dvh; overflow: auto; overflow-wrap: anywhere; }
+.difference {margin:.6rem 0 1rem; padding:.8rem 1rem; line-height:1.7; border-inline-start:2px solid var(--spark-revision-mark);
+  background:linear-gradient(105deg,var(--spark-revision-wash),transparent); }
+.difference strong {color:var(--spark-revision-mark)}
+.difference div:last-of-type {margin-bottom:.55rem}
 .page {padding:16px clamp(12px,3vw,24px);background:linear-gradient(112deg,var(--spark-revision-wash),transparent 90%);border-radius:14px 3px 22px 7px}
 .page small {color:var(--action-ink)}
 .page:focus-visible {outline:2px solid var(--action-ink)}
