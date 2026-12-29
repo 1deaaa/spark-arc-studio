@@ -171,7 +171,7 @@ import HostReceipt from './HostReceipt.vue';
 import EventCoverage from './EventCoverage.vue';
 import { Check, Copy, FileCheck2, Play, Send } from '@lucide/vue';
 import { downloadBlob } from '@/utils/downloadBlob';
-import { gameBaseline, handoffOrigin, parseGameReport, replayOutcomes, type GameReport, type ReplayPoint } from '@/services/gameReport';
+import { gameBaseline, handoffOrigin, parseGameReport, replayOutcomes, type GameReport, type HostPoint, type ReplayPoint } from '@/services/gameReport';
 
 import type { ReadingDecision } from '@/services/readingDecision';
 import { questBlock } from '@/services/questRules';
@@ -184,7 +184,7 @@ const props = defineProps<{
   stopReasons?: string[]; labels?: ReviewLabels; canJump?: boolean; unit?: string; title?: string;
   original?: ReviewDraft; decision?:ReadingDecision;
 }>();
-const emit = defineEmits<{ 'update:branches': [StageBranch[]]; jump: [ReplayPoint] }>();
+const emit = defineEmits<{ 'update:branches': [StageBranch[]]; jump: [ReplayPoint | HostPoint]; host: [GameReport['host']] }>();
 const { t } = useI18n();
 const intent = defineModel<string>('intent', { default: '' });
 const retest = computed(() => !!props.decision || !!props.original?.retestOnly);
@@ -257,6 +257,7 @@ const missingChecks=computed(()=>reviewEngines.value
   .filter(engine=>evidence.value?.recovery?.[engine]!=='restart'));
 watch(report, () => { showAll.value=false; });
 watch(evidence, result => {
+  emit('host', result?.host);
   targets.value=result ? [...missingChecks.value] : [];
 });
 const brief=computed(()=>{

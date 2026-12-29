@@ -16,6 +16,8 @@ export interface HostSample {
   events: number;
 }
 
+export type HostPoint = ReplayPoint & HostSample;
+
 export interface HostObservation {
   samples?: HostSample[];
   line: number;

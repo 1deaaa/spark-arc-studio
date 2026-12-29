@@ -44,6 +44,41 @@ it('复测定位按实际访问次数校验选择与事件，不把私信发给�
   } finally {view.unmount();}
 });
 
+it('从游戏报告试走后对照离开台词时的状态，继续阅读即撤下记录',async()=>{
+  const arc='过门\n天明';
+  const routes=[{id:'a',choices:[],ending:'天明'}];
+  const draft=reviewDraft({format:'sparkarc.handoff.v1',files:{'story.arc':arc,'routes.json':routes},
+    review_labels:{counters:{tickets:'船票'}}});
+  const samples=[{route:0,step:0,choices:0,events:0}];
+  const report={format:'sparkarc.replay.v1',baseline:await gameBaseline(arc,routes,''),note:'',
+    engines:['Godot'],routes:1,host:{Godot:[{line:1,kind:'state',count:1,samples}]}};
+  vi.mocked(fetchWithAuth).mockImplementation(async()=>Response.json({
+    package:{lines:['过门','天明'].map(text=>({scene:'渡口',text,actions:[],choices:[]})),
+      source_map:{locations:[{line:1},{line:2}]}},
+    visits:[0,1].map(at=>({at,choices:0,events:0,counters:{tickets:1-at}})),status:'end',counters:{tickets:0},
+  }));
+  const view=mount(GameTrialDesk,{props:{draft}});
+  try{
+    const click=async(key:string)=>{
+      await view.findAll('button').find(b=>b.text().includes(key))!.trigger('click');
+      await flushPromises();
+    };
+    await click('gameTrial.start');
+    await click('trialTrail.deliver');
+    const picker=view.get('.handoff input[type=file]');
+    Object.defineProperty(picker.element,'files',{value:[{size:400,text:async()=>JSON.stringify(report)}]});
+    await picker.trigger('change');
+    await vi.waitFor(()=>expect(view.text()).toContain('gameHost.tryStep'));
+    await click('gameHost.tryStep');
+    const text=view.get('aside.host-note').text();
+    expect(text).toContain('Godot');
+    expect(text).toContain('船票');
+    expect(text).toContain('1 → 0');
+    await click('gameTrial.next');
+    expect(view.text()).not.toContain('gameHost.afterLine');
+  }finally{view.unmount();}
+});
+
 it('从回执按原稿行号选择重复经过的步骤，不重跑路线或误选同文台词', async () => {
   const arc = '回来了\n回来了';
   const routes = [{id:'a',choices:[]}];

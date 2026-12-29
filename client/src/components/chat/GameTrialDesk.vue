@@ -29,6 +29,22 @@
         <small class="speaker">{{ line.speaker }}</small>
         <small v-if="arrival" :title="arrival">{{ t('gameTrial.arrival', { event: nameOf('events', arrival) }) }}</small>
         <p>{{ line.text }}</p>
+        <aside v-if="hostNotes.length && !focused" class="host-note">
+          <strong>{{ t('gameHost.here') }}</strong>
+          <small v-for="note in hostNotes" :key="note.engine">
+            {{ note.engine }} · {{ note.entries.join(' / ') }}
+          </small>
+          <details v-if="afterLine">
+            <summary>{{ t('gameHost.afterLine') }}</summary>
+            <small v-if="line.choices.length && chosen!==undefined">{{ t('gameHost.follow',{choice:chosen}) }}</small>
+            <span v-for="change in afterLine.changes" :key="change.key">
+              {{ nameOf('counters',change.key) }} · {{ stock(moment.counters,change.key) }} → {{ stock(afterLine.counters,change.key) }}
+            </span>
+            <span v-if="afterLine.mark">{{ nameOf('marks',afterLine.mark) }}</span>
+            <small v-if="!afterLine.changes.length && !afterLine.mark">{{ t('gameHost.noEffect') }}</small>
+            <small>{{ t('gameHost.simulation') }}</small>
+          </details>
+        </aside>
         <small v-show="!focused" v-for="(action, i) in line.actions" :key="i" class="cue">
           {{ t('gameTrial.cue') }} · <span :title="action.name">{{ nameOf('actions', action.name) }}</span> {{ action.args.join(' · ') }}
         </small>
@@ -214,7 +230,7 @@
         <button @click="download"><Download :size="15" />{{ t('excerpt.download') }}</button>
         <GameHandoff v-if="routes.length" :arc="source" :routes="routes" :labels="draft.labels" v-model:intent="intent"
           :unit="draft.unit" :title="draft.title" :original="draft"
-          :can-jump="!!trial && !busy && !editing" @jump="jump">
+          :can-jump="!!trial && !busy && !editing" @jump="jump" @host="host=$event">
           <template #locate="{ line: sourceLine }">
             <template v-if="stepsByLine.has(sourceLine)">
               <button v-if="stepsByLine.get(sourceLine)?.length === 1" type="button"
@@ -237,7 +253,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { AArrowDown, AArrowUp, Minimize2, Maximize2, Footprints, Mail, PackageOpen, Bookmark, BookOpen, ChevronLeft, ChevronRight, Download, PenLine, Play, RotateCcw } from '@lucide/vue';
 import { bookmarkFile, createBookmark, matchesBookmark, readBookmark } from '@/services/trialBookmark';
@@ -255,7 +271,7 @@ import GameHandoff from '../dlg-editor/GameHandoff.vue';
 import StoryReview from './StoryReview.vue';
 import type {ReaderFocus} from '@/services/gameTrial';
 import type { ReviewNote } from '@/services/storyReview';
-import type { ReplayPoint } from '@/services/gameReport';
+import type { GameReport, HostPoint, ReplayPoint } from '@/services/gameReport';
 
 const props = defineProps<{ project?:string|null; draft: ReviewDraft; opening?:OpeningSession; linked?:boolean; focusRoute?:ReviewRoute; focusVisit?:number }>();
 const emit=defineEmits<{carry:[values:Stock]}>();
@@ -350,6 +366,18 @@ function stock(values: Record<string, number>, key: string) {
 }
 const moments = computed(() => trial.value ? trialMoments(trial.value) : []);
 const moment = computed(() => moments.value[index.value]);
+const afterLine = computed(() => moments.value[index.value+1]);
+const host=shallowRef<GameReport['host']>();
+const hostLine=ref<number>();
+watch([trial,index,editing,host,source,intent],()=>{ hostLine.value=undefined; },{flush:'sync'});
+const hostNotes=computed(()=>{
+  if (!hostLine.value || !host.value) return [];
+  return Object.entries(host.value).flatMap(([engine,records])=>{
+    const entries=records.filter(row=>row.line===hostLine.value)
+      .map(row=>t('gameHost.'+row.kind,{n:row.count}));
+    return entries.length ? [{engine,entries}] : [];
+  });
+});
 const previousScene = computed(() => {
   const prev = trial.value?.visits[index.value - 1];
   return prev && trial.value?.package.lines[prev.at].scene;
@@ -571,9 +599,14 @@ function seekVisit(at:number) {
   void focusStage();
 }
 
-function jump(note: ReviewNote | ReplayPoint | ReaderFocus) {
+async function jump(note: ReviewNote | ReplayPoint | HostPoint | ReaderFocus) {
   const route = typeof note.route === 'number' ? routes.value[note.route] : routes.value.find(item => item.id === note.route);
-  if (route) return run(trialPath(route), note.step, route.id, undefined, note);
+  if (!route) return;
+  const evidence=host.value;
+  const result=await run(trialPath(route), note.step, route.id, undefined, note);
+  if (result && evidence && host.value===evidence && 'kind' in note && 'choices' in note &&
+      index.value===note.step && trial.value===result && !editing.value) hostLine.value=note.line;
+  return result;
 }
 
 function start(route?: ReviewRoute) {
@@ -654,6 +687,9 @@ nav { width: 100%; }
 .speaker { font-size: 16px; color: var(--spark-revision-mark); letter-spacing: .08em; }
 .speaker::before { content: ''; display: inline-block; width: 22px; height: 4px; background: currentColor; margin: 0 9px 4px 0;
   clip-path: polygon(0 45%, 75% 0, 100% 50%, 30% 100%); }
+.host-note { display:grid; gap:.25rem; padding:.65em .85em; border-inline-start:2px solid var(--spark-revision-rule); background:linear-gradient(105deg,var(--spark-revision-wash),transparent); font-size:.9rem; overflow-wrap:anywhere; }
+.host-note summary { color:var(--spark-revision-mark); cursor:pointer; padding-block:.35rem; }
+.host-note details :is(small,span) { display:block; line-height:1.75; }
 .invitation, .moment { display: grid; gap: 14px; justify-items: start; min-width: 0; }
 .invitation p, .moment p { font-size: clamp(19px, 2vw, 24px); line-height: 1.8; white-space: pre-wrap; margin: 0; }
 .moment, .invitation { animation: page .26s ease-out; }
