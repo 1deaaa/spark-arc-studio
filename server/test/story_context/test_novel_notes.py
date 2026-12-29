@@ -783,6 +783,14 @@ def test_recording_keys_survive_rewrite_and_only_unambiguous_lines_move(author):
              dict(key=second["key"], translation="Stay.", actor="A")]
     saved = record(2, edits).json()
     assert record(2, edits).status_code == 409
+    preview = uri + "/recording-preview"
+    data = dict(version=3, speaker="青", text="别走。\n别走。\n下雨了。", fork=False, branches=script["branches"])
+    assert client.post(preview, json=data).json() == {first["key"]: 2, second["key"]: None}
+    assert client.get("/api/manuscript/demo/excerpts").json()["items"] == [saved]
+    assert client.post(preview, json=dict(data, version=2)).status_code == 409
+    owner["user_id"] = "8"
+    assert client.post(preview, json=data).status_code == 404
+    owner["user_id"] = "7"
     rewritten = client.put(uri, json=dict(version=3, action="rewrite", target=0, text="下雪了。")).json()
     assert rewritten["cues"] == saved["cues"]
     assert rewritten["cues"][0]["takes"]["en-us"]["source"] == "下雨了。"

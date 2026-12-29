@@ -158,6 +158,10 @@
             <strong>{{ row.label }}</strong> · {{ row.languages.join(' / ') }}　{{ row.source }}
           </p>
         </details>
+        <RetakeDesk v-if="tab !== 3 && saved && projects.currentProject && !hasLineEdits && !recordingDirty &&
+            saved.cues?.some(cue => Object.keys(cue.takes).length)" :key="saved.id + ':' + saved.version"
+          :item="saved" :project="projects.currentProject" :script="script" :preview="changed"
+          :disabled="busy" @visit="visitRetake" />
         <div v-show="tab !== 3" class="save-row">
           <small v-if="tab === 0">{{ t('excerpt.hint') }}</small>
           <span v-if="status" role="status">{{ t(status) }}</span>
@@ -198,6 +202,7 @@ import bus from '@/eventBus';
 import ProjectImageUse from './ProjectImageUse.vue';
 import StageComparison from './StageComparison.vue';
 import LineImpacts from './LineImpacts.vue';
+import RetakeDesk from './RetakeDesk.vue';
 import RecordingDesk from './RecordingDesk.vue';
 import ExcerptReview from './ExcerptReview.vue';
 import { listExcerpts, putExcerpt, excerptOffset, reviewExcerpt, type Anchor, type Review, type SavedExcerpt } from '@/services/excerptDrafts';
@@ -253,6 +258,12 @@ async function inspectDetached(index:number) {
   tab.value=1;
   await nextTick();
   trackEditor.value?.focusDetached(index);
+}
+async function visitRetake(row: import('@/services/recordingSheet').Retake) {
+  if (busy.value || changed.value || hasLineEdits.value || recordingDirty.value) return;
+  tab.value = 1;
+  await nextTick();
+  recording.value?.inspectRetake(row);
 }
 async function inspectLine(index:number,language?:string) {
   if (busy.value || recordingDirty.value || hasLineEdits.value || changed.value) return;

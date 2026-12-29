@@ -103,6 +103,21 @@ export async function listExcerpts(project: string, signal: AbortSignal): Promis
   return (await response.json()).items;
 }
 
+export async function previewRecordings(project: string, item: SavedExcerpt, script: ExcerptScript,
+  signal: AbortSignal): Promise<DialogueCue[]> {
+  const { text, speaker, fork, branches } = script;
+  const response = await fetchWithAuth(endpoint(project) + '/' + encodeURIComponent(item.id) + '/recording-preview', {
+    method:'POST', headers:{ 'Content-Type':'application/json' }, signal,
+    body:JSON.stringify({ version:item.version, text, speaker, fork, branches }),
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  const positions: Record<string, number | null> = await response.json();
+  return (item.cues ?? []).filter(cue => Object.keys(cue.takes).length).map(cue => {
+    if (!Object.hasOwn(positions, cue.key)) throw new Error('Incomplete cue preview');
+    return { ...cue, line: positions[cue.key] };
+  });
+}
+
 export async function findVoices(project:string,query:{language:string;speaker:string;term:string;offset:number},
   signal:AbortSignal):Promise<VoiceGuide> {
   const response=await fetchWithAuth(endpoint(project)+'/recording-guide',{

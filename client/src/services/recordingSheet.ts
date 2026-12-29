@@ -112,6 +112,54 @@ export function recordingReviews(item:StageReference) {
   }));
 }
 
+export function recordingTrackTitle(track: string, t: (key: string) => string) {
+  if (track === 'main') return t('recording.shared');
+  return track.slice(track.indexOf(':')+1) + ' · ' + t(track.startsWith('after:') ? 'recording.later' : 'recording.immediate');
+}
+
+export interface Retake {
+  key: string;
+  language: string;
+  track: string;
+  index: number | null;
+  speaker: string;
+  source: string;
+  previous: string;
+  previousSpeaker: string;
+  translation: string;
+  recording: boolean;
+}
+
+// 每种语言可能来自不同一版原句。录制资料不代表音频文件已交付。
+export function retakePlan(item: StageReference) {
+  const rows: Retake[] = [];
+  let kept = 0, inactive = 0;
+  const active = new Set(recordingTracks(item).map(track => track.key));
+  for (const cue of item.cues ?? []) {
+    const track = cue.track ?? 'main';
+    for (const [language, take] of Object.entries(cue.takes)) {
+      if (cue.line === null) {
+        rows.push(retakeRow(cue.key, language, track, take, null, '', ''));
+      } else if (!active.has(track)) inactive++;
+      else kept++;
+    }
+  }
+  for (const row of recordingReviews(item)) {
+    for (const { language, take } of row.takes) {
+      rows.push(retakeRow(row.key, language, row.track, take, row.index, row.source, row.speaker));
+      kept--;
+    }
+  }
+  return { rows, kept, inactive };
+}
+
+function retakeRow(key: string, language: string, track: string, take: Take,
+  index: number | null, source: string, speaker: string): Retake {
+  return { key, language, track, index, source, speaker, previous:take.source,
+    previousSpeaker:take.speaker, translation:take.translation,
+    recording: !!(take.actor || take.pronunciation || take.duration_ms != null) };
+}
+
 // 旧录制的各语言可能来自不同版本。按原句找候选，不能据同文推断同一位置。
 export function recordingTargets(item:StageReference,orphan:DialogueCue) {
   if (orphan.line!==null) return [];

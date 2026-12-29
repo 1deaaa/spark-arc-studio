@@ -32,7 +32,7 @@
         </div>
       </template>
     </details>
-    <details v-if="!blocked && orphans.length && !dirty" class="review-list detached"
+    <details ref="detachedList" v-if="!blocked && orphans.length && !dirty" class="review-list detached"
       @toggle="finding=($event.currentTarget as HTMLDetailsElement).open">
       <summary>{{ t('recording.orphan',{n:orphans.length}) }}</summary>
       <template v-if="finding && orphan">
@@ -192,7 +192,7 @@ import type { VoiceRoute } from '@/services/clipTimes';
 import LocalRecording from './LocalRecording.vue';
 import { downloadBlob } from '@/utils/downloadBlob';
 import type { SavedExcerpt } from '@/services/excerptDrafts';
-import { recordingRows,recordingSheet,validClipTime,captionPlan,type CaptionMode,returnedSheet,takeFields,languageTag,readingDuration,maxSheetBytes,
+import { recordingTrackTitle,recordingRows,recordingSheet,validClipTime,captionPlan,type CaptionMode,returnedSheet,takeFields,languageTag,readingDuration,maxSheetBytes,
   recordingTracks,recordingReviews,recordingTargets,stageCaptions,type VoiceReference,type RecordingRequest,type CueEdit,type TakeFields } from '@/services/recordingSheet';
 
 const props=defineProps<{draft?:VoiceSource;shots?:ExcerptShot[];project:string;item:SavedExcerpt;current:number;busy:boolean;blocked:boolean;visible:boolean}>();
@@ -212,9 +212,7 @@ const current=computed(()=>Math.max(0,Math.min(rows.value.length-1,track.value.b
 const suffix=computed(()=>track.value.branch===null?'':'-'+(track.value.branch+1)+'-'+track.value.phase);
 
 function title(key:string) {
-  if (key==='main') return t('recording.shared');
-  const label=key.slice(key.indexOf(':')+1);
-  return label+' · '+t(key.startsWith('after:')?'recording.later':'recording.immediate');
+  return recordingTrackTitle(key,t);
 }
 function seek(line:number) {
   localLine.value=line;
@@ -347,7 +345,20 @@ function inspectLanguage(language:string) {
   drawer.value.open=true;
   drawer.value.querySelector('summary')?.focus();
 }
-defineExpose({dirty,captions,focus,inspectLanguage,stopPace});
+const detachedList = ref<HTMLDetailsElement>();
+function inspectRetake(row: import('@/services/recordingSheet').Retake) {
+  if (!drawer.value || dirty.value || props.busy || props.blocked) return;
+  drawer.value.open = true;
+  if (row.index === null && detachedList.value) {
+    oldKey.value = row.key;
+    detachedList.value.open = true;
+    detachedList.value.querySelector('summary')?.focus();
+    return;
+  }
+  if (row.index !== null) visitReview(row.track, row.index, row.language);
+  drawer.value.querySelector('summary')?.focus();
+}
+defineExpose({dirty,captions,focus,inspectLanguage,inspectRetake,stopPace});
 function describe(fields:TakeFields) {
   return [fields.translation || '—',fields.actor,fields.pronunciation,fields.duration_ms ? fields.duration_ms/1000+' s':''].filter(Boolean).join(' · ');
 }

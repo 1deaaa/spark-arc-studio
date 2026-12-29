@@ -218,6 +218,20 @@ def _checked_excerpt(user: str, project: str, key: UUID, version: int) -> Excerp
     return item
 
 
+class RecordingPreview(Script):
+    version: int = Field(ge=1)
+
+
+def _saved_cues(item: Excerpt, script: Script) -> list[Cue]:
+    return align_cues(item.cues, tracks(item.text, item.branches), tracks(script.text, script.branches))
+
+
+def preview_recordings(user: str, project: str, key: UUID, script: RecordingPreview) -> dict[UUID, int | None]:
+    """预演整段保存的录制位置。仅返回已有编号与行号，逐句重写走自身的精确定位协议。"""
+    item = _checked_excerpt(user, project, key, script.version)
+    return {cue.key: cue.line for cue in _saved_cues(item, script) if cue.takes}
+
+
 def _origin(item: Excerpt, line: int | None) -> SearchHit:
     hit = item.hit if line is None else item.line_sources.get(line)
     if not hit or not hit.unit_id or not hit.body_digest:
@@ -388,8 +402,7 @@ def save_excerpt(user: str, project: str, key: UUID, data: ExcerptRequest) -> Ex
             previous_sources = old.line_sources
         return Excerpt(id=key, version=data.version + 1, hit=hit, locked_lines=sorted(locked),
                        reference=old.reference if old else None,
-                       cues=align_cues(old.cues, tracks(old.text, old.branches),
-                                       tracks(data.text, data.branches)) if old else [],
+                       cues=_saved_cues(old, data) if old else [],
                        shots=shots, previous_shots=previous_shots, locked_frames=sorted(protected),
                        line_sources=old.line_sources if old and old.text == data.text else {},
                        previous_sources=previous_sources, previous=previous,

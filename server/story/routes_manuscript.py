@@ -21,7 +21,7 @@ from story.game_runtime import (
 from story.workspace_check import WorkspaceCheck, check_workspace
 from story.sample import SamplePreview, SampleRequest, copy_sample, preview_sample
 from story.recording_guide import GuideQuery, VoiceGuide
-from story.novel_excerpts import inspect_passages, passage_impact, excerpt_voice_guide, Excerpt, Excerpts, ExcerptRequest, SourceCheck, SourceMatches, source_matches, check_sources, read_excerpts, save_excerpt
+from story.novel_excerpts import RecordingPreview, preview_recordings, inspect_passages, passage_impact, excerpt_voice_guide, Excerpt, Excerpts, ExcerptRequest, SourceCheck, SourceMatches, source_matches, check_sources, read_excerpts, save_excerpt
 from story.novel_notes import (
     Note, Notebook, NoteConflict, NoteLocation, NoteSelection, NoteWrite, locate_notes, read_notes, save_note,
 )
@@ -422,6 +422,20 @@ def recording_guide(project: str, query: GuideQuery, response: Response, user: d
         raise HTTPException(404, "未找到项目或录制资料异常") from None
     except OSError:
         raise HTTPException(500, "读取录制资料失败") from None
+
+
+@router.post("/api/manuscript/{project}/excerpts/{key}/recording-preview")
+def recording_preview(project: str, key: UUID, data: RecordingPreview, response: Response,
+                      user: dict = Depends(get_current_user)) -> dict[UUID, int | None]:
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return preview_recordings(str(user["user_id"]), project, key, data)
+    except NoteConflict:
+        raise HTTPException(409, "草稿已更新，请重新打开") from None
+    except (LookupError, ValueError):
+        raise HTTPException(404, "未找到改编草稿") from None
+    except OSError:
+        raise HTTPException(500, "无法核对录制资料") from None
 
 
 @router.get("/api/manuscript/{project}/excerpts/{key}/sources", response_model=list[SourceCheck])
