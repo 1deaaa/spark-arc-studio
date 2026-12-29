@@ -2434,6 +2434,9 @@ const jaJP = {
     remove: '参照を外す',
   },
   excerpt: {
+    pairSuggestions: '試せる変更 · {n}',
+    pairRule: '前後の文が一致し、旧稿のままの台詞だけを表示します。選んで試し、確認後に保存します。',
+    pairManual: '手動で対応済み',
     autoplay: '自動再生',
     pause: '一時停止',
     lockLines: '台詞をロック',

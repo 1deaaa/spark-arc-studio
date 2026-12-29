@@ -2434,6 +2434,9 @@ const enUS = {
     remove: 'Remove reference',
   },
   excerpt: {
+    pairSuggestions: 'Changes to rehearse · {n}',
+    pairRule: 'Only unchanged dialogue with matching context is listed. Select a line to rehearse, then confirm to save.',
+    pairManual: 'Manually paired',
     autoplay: 'Auto-play',
     pause: 'Pause',
     lockLines: 'Lock lines',

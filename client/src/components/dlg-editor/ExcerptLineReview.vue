@@ -8,6 +8,21 @@
       <ExcerptStage ref="stage" :payload="payload" :scenes="(before ? baseline : preview)?.scenes" />
     </div>
     <div class="panel">
+      <details v-if="suggestions.length" class="suggestions">
+        <summary>{{ t('excerpt.pairSuggestions',{n:suggestions.length}) }}</summary>
+        <p>{{ t('excerpt.pairRule') }}</p>
+        <div class="lines">
+          <button v-for="pair in suggestions" :key="pair.target" type="button"
+            :aria-pressed="assignments.get(pair.target)===pair.source"
+            :disabled="busy || manuallyPaired(pair.target,pair.source)" @click="tryPair(pair)">
+            <span>{{ pair.target+1 }}</span>
+            <div><del>{{ pair.from }}</del><ins>{{ pair.to }}</ins>
+              <small v-if="manuallyPaired(pair.target,pair.source)">{{ t('excerpt.pairManual') }}</small>
+            </div>
+            <Undo2 v-if="assignments.get(pair.target)===pair.source" :size="16" />
+          </button>
+        </div>
+      </details>
       <p>{{ t('excerpt.pairHint') }}</p>
       <h3>{{ t('excerpt.selected') }}</h3>
       <div class="lines">
@@ -51,6 +66,7 @@ import { useI18n } from 'vue-i18n';
 import { LockKeyhole, Undo2 } from '@lucide/vue';
 import type { Anchor, Review, SavedExcerpt } from '@/services/excerptDrafts';
 import type { PresentationPayload } from '@/services/presentationService';
+import { excerptPairs } from '@/services/excerptPairs';
 import { compileExcerpt, excerptRows } from '@/services/excerptScene';
 import LineImpacts from './LineImpacts.vue';
 import ExcerptStage from './ExcerptStage.vue';
@@ -65,6 +81,16 @@ const lines = computed(() => props.anchor.matched.split(/\r?\n/));
 const original = computed(() => props.item.text.split(/\r?\n/));
 const sources = computed(() => excerptRows(props.anchor.matched));
 const targets = computed(() => excerptRows(props.item.text));
+const suggestions = computed(() => props.suggestedLine == null ? excerptPairs(props.item,props.anchor) : []);
+function manuallyPaired(target:number, source:number) {
+  if (assignments.value.has(target)) return assignments.value.get(target)!==source;
+  return [...assignments.value.values()].includes(source);
+}
+function tryPair(pair:ReturnType<typeof excerptPairs>[number]){
+  if (manuallyPaired(pair.target,pair.source) || props.busy) return;
+  selected.value=pair.source;
+  void assign(pair.target,pair.at);
+}
 const result = computed(() => original.value.map((text, id) => {
   const source = assignments.value.get(id);
   return source == null ? text : lines.value[source];
@@ -110,6 +136,9 @@ function submit() {
 .switcher button { flex: 1; opacity: .67; transition: opacity .18s, box-shadow .18s; }
 .switcher button[aria-pressed=true] { color: var(--spark-stage-text); box-shadow: inset 0 -2px var(--spark-stage-blue); font-weight: 600; opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .switcher button { transition: none; } }
+.suggestions { margin-top: 12px; padding-block: 8px; border-block: 1px solid var(--spark-revision-rule); }
+.suggestions summary { cursor:pointer; color:var(--spark-revision-mark); }
+.suggestions small { font-size:13px; color:var(--spark-text); }
 .panel { min-width: 0; padding: 0 20px 16px; }
 h3 { font-size: 14px; margin: 18px 0 8px; }
 p { font-size: 13px; line-height: 1.6; color: var(--spark-text); margin: 12px 0; }

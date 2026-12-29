@@ -2434,6 +2434,9 @@ const zhCN = {
     remove: '移除引用',
   },
   excerpt: {
+    pairSuggestions: '可试演的改动 · {n}',
+    pairRule: '这里列出前后文能对上、台词仍与旧稿相同的单句。点选试演，确认后才保存。',
+    pairManual: '已手动配对',
     autoplay: '连播',
     pause: '暂停',
     lockLines: '锁定台词',

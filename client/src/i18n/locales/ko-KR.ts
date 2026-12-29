@@ -2434,6 +2434,9 @@ const koKR = {
     remove: '참조 제거',
   },
   excerpt: {
+    pairSuggestions: '미리 볼 변경 · {n}',
+    pairRule: '문맥이 맞고 원고와 같은 대사만 표시합니다. 선택해 미리 보고 확인 후 저장하세요.',
+    pairManual: '직접 연결됨',
     autoplay: '자동 재생',
     pause: '일시 정지',
     lockLines: '대사 잠금',
