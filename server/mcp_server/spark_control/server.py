@@ -137,7 +137,7 @@ def prepare_art_brief(project_name: str, input: ArtRequest) -> str:
 
 @mcp.tool(name=CONTEXT.mcp_name)
 def read_story_context(project_name: str, input: ContextQuery) -> str:
-    """按需批量核对项目资料。cast 查姓名与 ID，characters 按 ID 取档案，question 查故事记忆，assets 查 Web 素材。"""
+    """按需批量核对项目资料。cast 查姓名与 ID，characters 按 ID 取档案，question 查故事记忆，assets 查 Web 素材，missing_sprites 查缺立绘的角色。"""
     return _work_query(CONTEXT, project_name, input=input)
 
 

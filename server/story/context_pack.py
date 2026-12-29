@@ -21,6 +21,7 @@ class ContextQuery(BaseModel):
     characters: list[CharacterId] = Field(default_factory=list, max_length=20)
     cast: bool = False
     assets: bool = False
+    missing_sprites: bool = Field(default=False, description="只核对尚无立绘绑定的角色，独立分页")
     question: str | None = Field(default=None, min_length=1, max_length=1024)
     route: RouteContext | None = Field(default=None, description="单独核对录制路线的写前事实，不能夹带项目级资料")
     offset: int = Field(default=0, ge=0)
@@ -30,7 +31,7 @@ class ContextQuery(BaseModel):
     def validate_request(self):
         if self.question is not None and not self.question.strip():
             raise ValueError("请填写记忆查询问题")
-        project_data = any((self.documents, self.characters, self.cast, self.assets, self.question))
+        project_data = any((self.documents, self.characters, self.cast, self.assets, self.missing_sprites, self.question))
         if self.route and project_data:
             raise ValueError("路线事实与全项目资料需分开查询")
         if not self.route and not project_data:
@@ -67,6 +68,8 @@ class ContextPack(BaseModel):
     memory: str | None = None
     next_cast: int | None = None
     next_assets: int | None = None
+    missing_sprites: list[CastEntry] | None = None
+    next_missing_sprites: int | None = None
 
 
 def read_context(user_id: str, project_name: str, input: dict) -> ContextPack:
@@ -74,7 +77,7 @@ def read_context(user_id: str, project_name: str, input: dict) -> ContextPack:
     from core.character_store import existing_character_records
     from core.character_relations import format_relation_lines
     from core.utils import get_project_path
-    from story.presentation_manifest import load_manifest_from_root
+    from story.presentation_manifest import load_manifest_from_root, missing_sprite_roles
 
     query = ContextQuery.model_validate(input)
     pack = ContextPack()
@@ -87,10 +90,18 @@ def read_context(user_id: str, project_name: str, input: dict) -> ContextPack:
     }
     for key in query.documents:
         pack.documents[key] = readers[key](user_id, project_name)
-    if query.cast or query.characters:
+    assets = {}
+    if query.assets or query.missing_sprites:
+        assets = load_manifest_from_root(get_project_path(user_id, project_name), strict=True)["assets"]
+    if query.cast or query.characters or query.missing_sprites:
         records = existing_character_records(user_id, project_name)
+        ids = [cid for cid in records if int(cid) >= 0]
+        if query.missing_sprites:
+            gaps = missing_sprite_roles({cid: records[cid]["name"] for cid in ids}, assets)
+            pack.missing_sprites = [CastEntry(**row) for row in gaps[query.offset:end]]
+            if end < len(gaps):
+                pack.next_missing_sprites = end
         if query.cast:
-            ids = [cid for cid in records if int(cid) >= 0]
             pack.cast = [CastEntry(id=cid, name=records[cid]["name"]) for cid in ids[query.offset:end]]
             if end < len(ids):
                 pack.next_cast = end
@@ -106,7 +117,6 @@ def read_context(user_id: str, project_name: str, input: dict) -> ContextPack:
                 ))
     if query.assets:
         # 演出素材只交付绑定信息，排除原图路径、生图提示词和来源参数。
-        assets = load_manifest_from_root(get_project_path(user_id, project_name), strict=True)["assets"]
         for key in sorted(assets)[query.offset:end]:
             item = assets[key]
             if not isinstance(item, dict) or item.get("id", key) != key:

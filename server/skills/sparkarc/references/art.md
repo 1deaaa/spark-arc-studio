@@ -12,6 +12,8 @@
 
 ## 准备画面
 
+接手补画前，用 story context 或 MCP read_story_context 查询 `{"missing_sprites":true}`。以 next_missing_sprites 作为 offset 翻页。结果只表示清单缺少绑定，不能证明现有文件可解码、画质合格或适合人物。先收齐名单再行动，补图后从第一页重新核对。只取作者选中且编号和姓名仍相符的角色，不能把所有缺口当作授权。
+
 连接引火后用 story context 的 cast 和 assets 核对角色编号、素材 ID。读不到项目时用作者提供的片段和图片，注明未核对的设定。不要扫描服务端用户目录。接入工具时以实际 capabilities 为准。
 
 用 CLI `work art --project 作品名 --input 画面.json --json`，或统一 MCP 的 `control_prepare_art_brief(project_name, input)`。input 是下列对象。CLI 前缀按安装方式使用 sparkarc 或在 server 中用 python -m commands。此操作只准备要求，不会生成图片或修改项目。

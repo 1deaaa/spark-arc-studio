@@ -83,7 +83,7 @@ class ArtInput(Arguments):
 
 
 class ContextInput(Arguments):
-    input: ContextQuery = Field(description="资料请求 JSON 文件或 -，按需选择 documents、cast、characters、assets、question")
+    input: ContextQuery = Field(description="资料请求 JSON 文件或 -，按需选择 documents、cast、characters、assets、missing_sprites、question")
 
 
 class InstallInput(Arguments):

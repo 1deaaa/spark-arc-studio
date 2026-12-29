@@ -166,6 +166,28 @@ def test_story_context_and_native_readers_share_project_evidence(api, tmp_path, 
     page = cli("story", "context", "--input", str(query))
     assert page["assets"][0]["id"] == "tower" and "private" not in json.dumps(page)
     assert page["next_assets"] is None and not page["cast"] and not page["memory"]
+    assert page["missing_sprites"] is None
+
+    from mcp_server.spark_control.server import read_story_context
+    from story.context_pack import ContextQuery
+    from story.routes_presentation import _missing_character_sprites
+
+    def gaps(user):
+        current_user_id.set(user)
+        return json.loads(read_story_context("demo", ContextQuery(missing_sprites=True, limit=1)))
+
+    query.write_text('{"missing_sprites":true,"limit":1}', encoding="utf8")
+    first = cli("story", "context", "--input", str(query))
+    assert first == contextvars.Context().run(gaps, "7")
+    assert first["missing_sprites"] == _missing_character_sprites("7", "demo") == [{"id": "1", "name": "阿澄"}]
+    assert not first["assets"] and not first["characters"] and first["next_missing_sprites"] is None
+    other = Path(ensure_project_directory("8", "demo"))
+    (other / "chr/characters.json").write_text(json.dumps({"0": {"name": "灯", "content": ""}}), encoding="utf8")
+    assert contextvars.Context().run(gaps, "8")["missing_sprites"] == [{"id":"0","name":"灯"}]
+    save_manifest_to_root(str(root), {"assets": {}})
+    assert contextvars.Context().run(gaps, "7")["next_missing_sprites"] == 1
+    query.write_text('{"missing_sprites":true,"offset":1}', encoding="utf8")
+    assert cli("story", "context", "--input", str(query))["missing_sprites"] == [{"id":"2","name":"阿澄"}]
 
 
 def test_story_context_route_isolation_and_read_only(api):
@@ -186,6 +208,7 @@ def test_story_context_route_isolation_and_read_only(api):
     route["recording"]["writing_scope"] = "current"
     assert "看见邮戳" in call(route=route).json()["data"]["memory"]
     assert call(route=route, question="全项目").status_code == 400
+    assert call(route=route, missing_sprites=True).status_code == 400
     assert call(cast=True, user_id="8").status_code == 400
     path.write_text("# 开端\n[旁白]\n新版本", encoding="utf8")
     assert call(route=route).status_code == 400
