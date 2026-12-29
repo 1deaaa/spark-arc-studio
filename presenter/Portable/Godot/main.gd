@@ -13,6 +13,38 @@ var first_action: Button
 var scheduled: RefCounted
 var voice := AudioStreamPlayer.new()
 var heard: Dictionary = {}
+var captions: Dictionary = {}
+var caption_language := ""
+var original := false
+
+
+# 独立字幕不改变游标、配音或存档。文件无效时整份忽略。
+func _load_captions() -> void:
+	captions.clear()
+	original = false
+	if not FileAccess.file_exists("res://captions.json"):
+		return
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://captions.json"))
+	if not data is Dictionary or data.get("format") != "sparkarc.captions.v1" or data.get("revision") != game.slot.story.revision:
+		return
+	if not data.get("language") is String or data.language.strip_edges().is_empty():
+		return
+	if not data.get("lines") is Array or data.lines.size() > 1536:
+		return
+	var parsed := {}
+	for row in data.lines:
+		if not row is Dictionary or not row.get("text") is String or row.text.strip_edges().is_empty():
+			return
+		if typeof(row.get("at")) not in [TYPE_INT, TYPE_FLOAT] or row.at < 0 or row.at != int(row.at) or parsed.has(int(row.at)):
+			return
+		parsed[int(row.at)] = row.text
+	caption_language = data.language
+	captions = parsed
+
+
+func _toggle_original() -> void:
+	original = not original
+	_render()
 
 
 # 只在成功换句或恢复书签后切换声音，界面重绘和操作失败不重复播放。
@@ -118,6 +150,7 @@ func _start() -> void:
 	if not story.start(source):
 		_label("无法载入 story.json，请按示例说明编译剧情包。", 22)
 		return
+	_load_captions()
 	_render()
 
 
@@ -284,11 +317,14 @@ func _render(message: String = "") -> void:
 		_button("重新开始", _start)
 	else:
 		_label(line.scene + "    ·    " + line.speaker, 21)
-		_label(line.text, 26)
+		var at := int(game.slot.story.at)
+		_label(line.text if original else captions.get(at, line.text), 26)
 		if line.choices.is_empty():
 			_button("继续", _next.bind(-1))
 		for i in line.choices.size():
 			_button(line.choices[i].label, _next.bind(i))
+		if captions.has(at):
+			_button("查看字幕 · " + caption_language if original else "查看原文", _toggle_original)
 	# 翻页从首行读起，长稿不因默认焦点跳到末尾的选项。
 	scroll.scroll_vertical = 0
 	_focus_page(first_action, tools.get_child(0))

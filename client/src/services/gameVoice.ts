@@ -37,3 +37,30 @@ export async function bindVoices(request: ReturnType<typeof voiceRequest>, signa
   if (!res.ok) throw new Error(String(res.status));
   return res.json();
 }
+
+// 依靠已核对的游戏游标合并共用开场。字幕不依赖本机是否已选配音。
+export function gameCaptions(item: SavedExcerpt, language: string, reports: VoiceMap[]) {
+  const revision = reports[0]?.revision;
+  if (!revision || !/^[a-f0-9]{64}$/.test(revision)) return null;
+  const translations = new Map<string, string>();
+  for (const track of recordingTracks(item)) {
+    for (const row of recordingRows(item, language, track.key)) {
+      const text = row.take?.translation.trim();
+      if (row.key && text && !row.stale) translations.set(row.key, text);
+    }
+  }
+  const slots = new Map<number, string | null>();
+  for (const report of reports) {
+    if (report.revision !== revision || report.excerpt !== item.id ||
+        report.version !== item.version || report.language !== language) return null;
+    for (const { at, key } of report.slots) {
+      if (!Number.isSafeInteger(at) || at < 0 || (slots.has(at) && slots.get(at) !== key)) return null;
+      slots.set(at, key);
+    }
+  }
+  const lines = Array.from(slots).flatMap(([at, key]) => {
+    const text = key && translations.get(key);
+    return text ? [{ at, text }] : [];
+  }).sort((a, b) => a.at - b.at);
+  return { total: slots.size, file: { format: 'sparkarc.captions.v1', revision, language, lines } };
+}

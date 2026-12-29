@@ -537,6 +537,21 @@ def test_voice_map_distinguishes_same_dialogue_on_two_routes(tmp_path, capsys):
     from story.game_voice import VoiceMap, check_voice_route
     package = tmp_path / "story.json"
     package.write_text(pack.model_dump_json(), encoding="utf-8")
+    captions = tmp_path / "captions.json"
+    translated = {"at": result["slots"][1]["at"], "text": "Private caption"}
+
+    def inspect_captions(rows, code, revision=pack.revision):
+        captions.write_text(json.dumps(dict(format="sparkarc.captions.v1", revision=revision,
+                                            language="en", lines=rows)), encoding="utf8")
+        assert main(["recording", "captions", "--package", str(package), "--input", str(captions), "--json"]) == code
+        output = capsys.readouterr().out
+        assert "Private caption" not in output
+        return json.loads(output)
+
+    assert inspect_captions([translated], 0)["data"]["original"] == len(pack.lines) - 1
+    inspect_captions([translated], 2, "0" * 64)
+    inspect_captions([translated, translated], 2)
+    inspect_captions([dict(translated, at=len(pack.lines))], 2)
     clips = tmp_path / "voices"
     clips.mkdir()
     (clips / "unrelated-private.mp3").write_bytes(b"ignored")

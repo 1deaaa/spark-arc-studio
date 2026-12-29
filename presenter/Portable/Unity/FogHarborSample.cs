@@ -20,6 +20,42 @@ namespace SparkArc.Portable
         private SparkSession _runtime;
         private Campaign _game;
         private bool _loaded;
+        [System.Serializable] private sealed class CaptionLine { public int at; public string text; }
+        [System.Serializable] private sealed class Captions
+        {
+            public string format, revision, language;
+            public CaptionLine[] lines;
+        }
+        private readonly System.Collections.Generic.Dictionary<int, string> _captions = new();
+        private bool _original;
+        private string _captionLanguage;
+
+        // 字幕只影响阅读层。无字幕、错版和损坏均回到游戏包原文。
+        private void LoadCaptions()
+        {
+            _captions.Clear();
+            _original = false;
+            var file = Resources.Load<TextAsset>("captions");
+            if (file == null) return;
+            try
+            {
+                var data = JsonUtility.FromJson<Captions>(file.text);
+                if (data == null || data.format != "sparkarc.captions.v1" || data.revision != _game.slot.story.revision ||
+                    string.IsNullOrWhiteSpace(data.language) || data.lines == null || data.lines.Length > 1536) return;
+                foreach (var row in data.lines)
+                {
+                    if (row == null || row.at < 0 || string.IsNullOrWhiteSpace(row.text) || _captions.ContainsKey(row.at))
+                    {
+                        _captions.Clear();
+                        return;
+                    }
+                    _captions.Add(row.at, row.text);
+                }
+                _captionLanguage = data.language;
+            }
+            catch (System.ArgumentException) { _captions.Clear(); }
+        }
+
         private AudioSource _voice;
         private SparkSession.Slot _heard;
 
@@ -90,7 +126,11 @@ namespace SparkArc.Portable
             _game = new Campaign();
             _runtime = new SparkSession(Commit);
             _loaded = story != null && _runtime.Start(story.text);
-            if (_loaded) _bookmarks = new SampleBookmarks(story.text, Application.persistentDataPath);
+            if (_loaded)
+            {
+                _bookmarks = new SampleBookmarks(story.text, Application.persistentDataPath);
+                LoadCaptions();
+            }
         }
 
         private void Remember()
@@ -178,13 +218,16 @@ namespace SparkArc.Portable
             else
             {
                 page.Note(line.scene + "  ·  " + line.speaker);
-                page.Say(line.text);
+                bool translated = _captions.TryGetValue(_game.slot.story.at, out var caption);
+                page.Say(translated && !_original ? caption : line.text);
                 if (line.choices.Length == 0) page.Button("继续", () => _runtime.Advance());
                 for (var i = 0; i < line.choices.Length; i++)
                 {
                     int choice = i;
                     page.Button(line.choices[i].label, () => _runtime.Advance(choice));
                 }
+                if (translated) page.Button(_original ? "查看字幕 · " + _captionLanguage : "查看原文",
+                    () => _original = !_original);
             }
             page.Button("本机书签", () => _showBookmarks = true);
         }

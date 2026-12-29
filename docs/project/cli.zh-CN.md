@@ -794,3 +794,7 @@ python -m commands work impact --project 示例 --unit-id 稿件标识 --body-di
 `python -m commands recording stage --input route.voice-map.json --package story.json --clips voices --output voice-kit --json`。仅在作者允许复制录音后使用。输出目录必须不存在。只接受唯一匹配的 16 位 PCM WAV，单声道或双声道，8–96 kHz，每句 0.3–120 秒，音频数据合计上限 512 MiB。命令只复制录音数据并去除附加元数据，不改变原文件。输出 voice-kit/voices/游戏包版本/游标.wav。按[玩法样例](../../presenter/Portable/README.md#给样例绑定本地配音)导入。
 
 recording check 与 recording stage 也支持工作台「全部路线」导出的位置表数组（最多两条）。必须属于同一游戏版本、改编、保存版本和语言。开场按游戏游标去重。共享位置对应的录制编号或状态不一致时先统一作者侧版本，重新核对导出。
+
+### 检查游戏字幕
+
+`python -m commands recording captions --input captions.json --package story.json --json`。输入为工作台单独导出的 sparkarc.captions.v1，支持标准输入，最大 16 MiB。校验游戏版本、游标唯一性与范围、非空译文。输出 translated 和 original 分别为显示译文与沿用原文的游戏位置数，按整个包统计，包含未选路线。不输出正文，不校对语义。参见[双引擎字幕](../../presenter/Portable/README.md#给样例加入译文字幕)。

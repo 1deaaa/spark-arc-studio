@@ -5,7 +5,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
 import { rehearsalClips, voiceRoutes } from '@/services/clipTimes';
-import { voiceRequest } from '@/services/gameVoice';
+import { gameCaptions, voiceRequest, type VoiceMap } from '@/services/gameVoice';
 import type { SavedExcerpt } from '@/services/excerptDrafts';
 import { compileExcerpt } from '@/services/excerptScene';
 import { recordingRows } from '@/services/recordingSheet';
@@ -150,4 +150,26 @@ it('一次核对全部路线，单条失败时不下载不完整的位置表', a
   await view.get('select').setValue('0');
   expect(view.findAll('section')).toHaveLength(0);
   view.unmount();
+});
+
+it('字幕独立于配音交付，共用开场去重、跳过过期译文，拒绝混版或冲突的位置', () => {
+  const take = { source:'同一句', speaker:'', actor:'私人姓名', translation:'Hello', pronunciation:'秘密', duration_ms:null };
+  const item = { id:'x', version:1, text:'同一句', speaker:'', fork:true, branches:[
+    {label:'回家',outcome:'同一句'}, {label:'留',outcome:'同一句'},
+  ], cues:[
+    { key:'a',line:0,takes:{en:take} },
+    { key:'b',line:0,track:'choice:回家',takes:{en:{...take,source:'旧版',translation:'Old'}} },
+    { key:'c',line:0,track:'choice:留',takes:{en:{...take,translation:'Stay'}} },
+  ] } as unknown as SavedExcerpt;
+  const map = (at:number,key:string):VoiceMap => ({ format:'sparkarc.voice-map.v1', excerpt:'x', version:1,
+    revision:'a'.repeat(64), language:'en', slots:[
+      { at:0,step:0,phase:'main',key:'a',status:'missing' },
+      { at,step:1,phase:'choice',key,status:'missing' },
+    ] });
+  const report = gameCaptions(item,'en',[map(1,'b'),map(2,'c')]);
+  expect(report?.total).toBe(3);
+  expect(report?.file.lines).toEqual([{at:0,text:'Hello'},{at:2,text:'Stay'}]);
+  expect(JSON.stringify(report)).not.toMatch(/秘密|私人姓名|同一句|Old/);
+  expect(gameCaptions(item,'en',[map(1,'b'),map(1,'c')])).toBeNull();
+  expect(gameCaptions(item,'en',[{...map(1,'b'),version:2}])).toBeNull();
 });

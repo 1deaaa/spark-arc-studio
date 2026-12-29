@@ -25,6 +25,16 @@
           </li>
         </ol>
         </section>
+        <details v-if="captions" class="captions">
+          <summary>{{ t('voiceMap.captions', { language, n:captions.file.lines.length, total:captions.total }) }}</summary>
+          <small>{{ t('voiceMap.disclosure') }}</small>
+          <ol v-if="captions.file.lines.length">
+            <li v-for="line in captions.file.lines" :key="line.at">{{ line.text }}</li>
+          </ol>
+          <button type="button" :disabled="!captions.file.lines.length" @click="saveCaptions">
+            {{ t('voiceMap.share') }}
+          </button>
+        </details>
         <button type="button" @click="save">{{ t('voiceMap.save') }}</button>
         <small>{{ t('voiceMap.use') }}</small>
       </template>
@@ -36,7 +46,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { downloadBlob } from '@/utils/downloadBlob';
-import { bindVoices, voiceRequest, type VoiceMap, type VoiceSource } from '@/services/gameVoice';
+import { gameCaptions, bindVoices, voiceRequest, type VoiceMap, type VoiceSource } from '@/services/gameVoice';
 import type { SavedExcerpt } from '@/services/excerptDrafts';
 import type { LocalClip } from '@/services/recordingSheet';
 
@@ -74,6 +84,11 @@ async function inspect() {
     if (!controller.signal.aborted) loading.value = false;
   }
 }
+const captions = computed(() => reports.value && gameCaptions(props.item, props.language, reports.value));
+function saveCaptions() {
+  if (!captions.value?.file.lines.length) return;
+  downloadBlob(new Blob([JSON.stringify(captions.value.file)], { type: 'application/json' }), 'captions.json');
+}
 function save() {
   const entries = reports.value;
   if (!entries?.length) return;
@@ -85,6 +100,8 @@ function save() {
 </script>
 
 <style scoped>
+.captions { border-block:1px dashed var(--spark-revision-rule); margin-block:6px; }
+.captions li { white-space:pre-wrap; }
 summary { color:var(--spark-revision-mark); cursor:pointer; padding-block:8px; }
 small, label { display:block; line-height:1.65; margin-block:6px; }
 ol { max-height:24dvh; overflow:auto; line-height:1.7; overflow-wrap:anywhere; }

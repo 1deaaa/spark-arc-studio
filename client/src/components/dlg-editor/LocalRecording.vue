@@ -35,7 +35,6 @@
         </details>
       </div>
     </details>
-    <VoiceHandoff v-if="draft && expanded && visible" :draft="draft" :item="item" :language="language" :clips="clips" />
     <div v-if="canBatch" class="timing">
       <button v-if="!measurements && !scanning" type="button" @click="scan">{{ t('listen.measureAll',{n:untimed.length}) }}</button>
       <button v-if="scanning" type="button" @click="cancel">{{ t('common.cancel') }} · {{ progress }}/{{ untimed.length }}</button>
@@ -67,6 +66,7 @@
         @click="emit('timing',duration)">{{ t('listen.adopt',{n:duration/1000}) }}</button>
     </template>
   </details>
+  <VoiceHandoff v-if="draft && visible" :draft="draft" :item="item" :language="language" :clips="clips" />
 </template>
 
 <script setup lang="ts">

@@ -186,3 +186,7 @@ python -m commands game check --package new/story.json --previous-package old/st
 由开发助手执行 [生成引擎配音目录](../../docs/project/cli.zh-CN.md#生成引擎配音目录)，将生成的 voices 文件夹分别放在 Unity/Assets/Resources/ 和 Godot/ 下，目录结构为 voices/游戏包版本/游标.wav。使用原有 Unity 场景时确保只有一个启用的 AudioListener，新建样例场景会自动添加。Godot 编辑器需先导入 WAV，导出时将对应资源加入导出预设，默认资源名单不含后加的动态音频。
 
 两端只在成功切换游戏位置后尝试播放，等待、无资源、结尾时停止。缺少配音不影响推进。样例使用单语言，更新游戏包后必须重新核对版本和游标。未验证独立导出包的声音。
+
+### 给样例加入译文字幕
+
+由开发助手[核对字幕](../../docs/project/cli.zh-CN.md#检查游戏字幕)，将作者授权的 captions.json 放到 Unity/Assets/Resources/ 或 Godot/ 根目录。每次只挂载一个语种。按剧情版本和当前游标显示译文，错版或缺译时使用原文。可随时切换原文，选择、书签和配音仍跟随原来的剧情。此文件不翻译选项、场景名、说话人或菜单。Godot 导出预设已列入字幕文件，公开分发前请确认授权。

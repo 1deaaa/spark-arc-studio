@@ -763,13 +763,18 @@ def check_game(args: GameCheckInput):
     return report
 
 
+def read_story_package(name: str):
+    from story.game_package import GamePackage
+
+    return _parse_delivery(_delivery_text(name), GamePackage)
+
+
 def check_voices(args: VoiceCheckInput):
     """只读取目录项与文件属性，不打开音频，不解码，不追踪链接。"""
     import stat
-    from story.game_package import GamePackage
     from story.game_voice import VoiceCheck, VoiceFile, merged_voice_slots
 
-    package = _parse_delivery(_delivery_text(args.package), GamePackage)
+    package = read_story_package(args.package)
     maps = args.input if isinstance(args.input, list) else [args.input]
     slots = merged_voice_slots(package, maps)
     folder = Path(args.clips)

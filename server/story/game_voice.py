@@ -143,3 +143,36 @@ def merged_voice_slots(package: GamePackage, maps: list[VoiceMap]) -> list[Voice
                 raise PackageError(f"游戏游标 {slot.at} 的录制编号已用于另一处")
             by_cursor[slot.at] = slot
     return list(by_cursor.values())
+
+
+class CaptionLine(BaseModel, extra="forbid"):
+    at: int = Field(ge=0, strict=True)
+    text: str = Field(min_length=1, max_length=2048)
+
+
+class GameCaptions(BaseModel, extra="forbid"):
+    format: Literal["sparkarc.captions.v1"]
+    revision: str = Field(pattern="^[0-9a-f]{64}$")
+    language: Language
+    lines: list[CaptionLine] = Field(min_length=1, max_length=1536)
+
+
+class CaptionCheck(BaseModel):
+    revision: str
+    language: Language
+    translated: int
+    original: int
+
+
+def check_captions(package: GamePackage, captions: GameCaptions) -> CaptionCheck:
+    """允许只交付选定路线。没有字幕的游标由引擎继续显示原文。"""
+    package.verify_identity()
+    if captions.revision != package.revision:
+        raise PackageError("字幕与游戏版本不同")
+    seen = set()
+    for row in captions.lines:
+        if row.at >= len(package.lines) or row.at in seen or not row.text.strip():
+            raise PackageError(f"字幕位置 {row.at} 越界、重复或译文为空")
+        seen.add(row.at)
+    return CaptionCheck(revision=package.revision, language=captions.language,
+                        translated=len(seen), original=len(package.lines) - len(seen))
