@@ -1,7 +1,8 @@
 <template>
   <section>
     <LocalLineLink :request="request" :disabled="pool.length>=limit" @candidate="receive" />
-    <details v-if="$slots.default"><slot /></details>
+    <details>
+      <slot><summary>{{ t('rolePlay.exchange') }}</summary></slot>
     <label><input type="checkbox" v-model="manual" />{{ t('rolePlay.plain') }}</label>
     <textarea v-model="raw" rows="2" :maxlength="manual?512:131072"
       :placeholder="hint" :aria-label="hint" />
@@ -12,6 +13,9 @@
       <button type="button" :disabled="!candidate || duplicate || pool.length>=limit" @click="add">
         {{ t('rolePlay.collect',{n:pool.length,max:limit}) }}
       </button>
+    </div>
+    </details>
+    <div class="actions">
       <button v-if="pool.length" type="button" @click="open">{{ t('blindRead.open') }}</button>
       <button v-if="pool.length" type="button" @click="clear">{{ t('rolePlay.clear') }}</button>
     </div>
@@ -93,6 +97,7 @@ watch(()=>props.request,clear,{flush:'sync'});
 </script>
 
 <style scoped>
+summary { cursor:pointer; color:var(--spark-revision-mark); padding:.5em 0; }
 section { margin-top:.4em; overflow-wrap:anywhere; }
 textarea { width:100%; box-sizing:border-box; font:inherit; color:inherit; background:var(--spark-revision-wash);
   padding:.45em; border:1px solid var(--spark-revision-rule); resize:vertical; }

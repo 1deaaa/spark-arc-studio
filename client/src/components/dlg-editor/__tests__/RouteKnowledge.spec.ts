@@ -104,7 +104,11 @@ it('对戏只保留当前已知信念，切换时点清空，不自动复制或�
     await reply.get('input[type="checkbox"]').setValue(true);
     await view.findAll('button').find(b=>b.text()==='rolePlay.copy')!.trigger('click');
     expect(writeText.mock.calls[0][0]).toBe('[乙]\nrolePlay.return');
+    await click('rolePlay.rewrite');
     await view.get('.draft textarea').setValue('你真的想听吗？');
+    await click('rolePlay.agent');
+    expect(view.get('.excerpt').text()).toContain('你真的想听吗？');
+    expect(view.get('.excerpt').text()).not.toContain('还有一艘船');
     await click('rolePlay.copyRequest');
     expect(writeText.mock.calls[1][0]).toContain('你真的想听吗？');
     expect(writeText.mock.calls[1][0]).not.toContain('还有一艘船');

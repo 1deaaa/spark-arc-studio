@@ -21,41 +21,59 @@
         </fieldset>
       </div>
       <button type="button" @click="seats.reverse()"><ArrowLeftRight :size="14"/>{{ t('rolePlay.swap') }}</button>
-      <div aria-live="polite">
-        <label v-for="(turn,i) in turns" :key="i">
+      <div v-for="(turn,i) in turns" :key="i" class="line" :class="{selected:mode && active===i}">
+        <label>
           <input type="checkbox" v-model="picked" :value="i" />
           <span><b>{{ turn.speaker }}</b>　{{ turn.text }}</span>
         </label>
+        <div class="options">
+          <button type="button" :aria-expanded="mode==='edit' && active===i" @click="show(i,'edit')">
+            <PencilLine :size="14"/>{{ t('rolePlay.rewrite') }}
+          </button>
+          <button type="button" :aria-expanded="mode==='agent' && active===i" @click="show(i,'agent')">
+            <Drama :size="14"/>{{ t('rolePlay.agent') }}
+          </button>
+        </div>
       </div>
-      <details class="rewrite">
-        <summary>{{ t('rolePlay.rewrite') }}</summary>
-        <p>{{ t('rolePlay.scratch') }}</p>
-        <select v-model="active" :aria-label="t('rolePlay.line')">
-          <option v-for="(turn,i) in turns" :key="i" :value="i">{{ i+1 }} · {{ turn.speaker }}</option>
-        </select>
-        <label class="draft">
-          {{ t('rolePlay.alternative') }}
-          <textarea rows="3" maxlength="512" v-model="edits[active]" :placeholder="script[active]?.text"/>
-        </label>
+      <section v-if="mode" class="rewrite">
+        <header>
+          <strong>{{ active+1 }} · {{ turns[active]?.speaker }}</strong>
+          <button type="button" @click="mode=''">{{ t('playtest.close') }}</button>
+        </header>
+        <template v-if="mode==='edit'">
+          <label class="draft">
+            {{ t('rolePlay.alternative') }}
+            <textarea rows="3" maxlength="512" v-model="edits[active]" :placeholder="script[active]?.text"/>
+          </label>
+          <small>{{ t('rolePlay.scratch') }}</small>
+          <button v-if="edits[active]" type="button" @click="edits[active]=''">{{ t('rolePlay.restore') }}</button>
+        </template>
         <button v-if="undo?.index===active && edits[active]===undo.after" type="button" @click="undoChoice">{{ t('rolePlay.undo') }}</button>
         <small v-if="invalid" role="alert">{{ t('rolePlay.oneLine') }}</small>
-        <button v-if="edits[active]" type="button" @click="edits[active]=''">{{ t('rolePlay.restore') }}</button>
-        <details>
-          <summary>{{ t('rolePlay.agent') }}</summary>
+        <template v-else-if="mode==='agent'">
           <p>{{ t('rolePlay.privacy') }}</p>
-          <select v-model="tone" :aria-label="t('rolePlay.tone')">
-            <option v-for="key in deliveries" :key="key" :value="key">{{ t('rolePlay.'+key) }}</option>
-          </select>
-          <textarea readonly rows="6" :value="request" :aria-label="t('rolePlay.agent')" @focus="selectRequest"/>
+          <div class="excerpt">
+            <p v-for="(earlier,i) in turns.slice(0,active)" :key="i"><b>{{ earlier.speaker }}</b>　{{ earlier.text }}</p>
+            <strong>{{ turns[active]?.text }}</strong>
+          </div>
+          <div class="options">
+            <button v-for="key in deliveries" :key="key" type="button" :aria-pressed="tone===key" @click="tone=key">
+              {{ t('rolePlay.'+key) }}
+            </button>
+          </div>
           <button type="button" :disabled="!request" @click="copyRequest">{{ t(sent?'components.mcpConnectCard.copied':'rolePlay.copyRequest') }}</button>
-          <small v-if="requestManual">{{ t('handoffDesk.manual') }}</small>
           <LineAudition v-if="payload" :request="payload" :lines="turns" :index="active" @adopt="adopt">
             <summary>{{ t('rolePlay.exchange') }}</summary>
             <p>{{ t('rolePlay.exchangeHint') }}</p>
             <button type="button" @click="saveBrief">{{ t('rolePlay.download') }}</button>
           </LineAudition>
-        </details>
-      </details>
+          <details :open="requestManual">
+            <summary>{{ t('handoffDesk.preview') }}</summary>
+            <small v-if="requestManual">{{ t('handoffDesk.manual') }}</small>
+            <textarea readonly rows="6" :value="request" :aria-label="t('rolePlay.agent')" @focus="selectRequest"/>
+          </details>
+        </template>
+      </section>
       <button type="button" :disabled="!brief" @click="copy"><Copy :size="14"/>{{ t(copied?'components.mcpConnectCard.copied':'rolePlay.copy') }}</button>
       <textarea v-if="manual" readonly :value="brief" @focus="selectText" :aria-label="t('rolePlay.copy')" rows="4"/>
     </template>
@@ -65,7 +83,7 @@
 <script setup lang="ts">
 import {computed,ref,watch} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {Drama,Copy,ArrowLeftRight} from '@lucide/vue';
+import {Drama,Copy,ArrowLeftRight,PencilLine} from '@lucide/vue';
 import {downloadBlob} from '@/utils/downloadBlob';
 import LineAudition from './LineAudition.vue';
 import {deliveries,lineBrief,negotiate,tactics,type Role,type RoleCard} from '@/services/roleRehearsal';
@@ -91,9 +109,14 @@ const script=computed(()=>seats.value.length<2?[]:negotiate(seats.value[0],seats
   speaker:turn.speaker,text:t('rolePlay.'+turn.move,{fact:turn.fact??''}),
 })));
 const active=ref(0);
+const mode=ref<''|'edit'|'agent'>('');
+function show(index:number, next:'edit'|'agent'){
+  mode.value=active.value===index && mode.value===next?'':next;
+  active.value=index;
+}
 const edits=ref<string[]>([]);
 const tone=ref<typeof deliveries[number]>('restrained');
-watch(script,()=>{ active.value=0; edits.value=[]; picked.value=[]; });
+watch(script,()=>{ mode.value=''; active.value=0; edits.value=[]; picked.value=[]; });
 const invalid=computed(()=>edits.value.some(value=>value && /[\r\n]/.test(value.trim())));
 const turns=computed(()=>script.value.map((turn,i)=>({
   speaker:turn.speaker,text:edits.value[i]?.trim()||turn.text,
@@ -123,6 +146,15 @@ const {copy,copied,manual,selectText}=useBriefCopy(brief);
 .rehearsal { padding:.8em; background:linear-gradient(135deg,var(--spark-revision-wash),transparent); line-height:1.7; overflow-wrap:anywhere; }
 .rewrite { margin:.7em 0; padding-inline-start:.6em; border-inline-start:1px dashed var(--spark-revision-rule); }
 summary { cursor:pointer; }
+.line { padding:.45em .65em; border-bottom:1px dashed var(--spark-revision-rule); }
+.line.selected,.options button[aria-pressed=true],.options button[aria-expanded=true] { background:var(--action-paper); }
+.line label { border:0; }
+.options { display:flex; flex-wrap:wrap; gap:.4em; font-size:.9em; }
+.options button { padding:.4em .6em; border-radius:.4em; }
+.options button:hover,.options button[aria-pressed=true],.options button[aria-expanded=true] { box-shadow:inset 0 -1px var(--spark-revision-mark); }
+.rewrite header { justify-content:space-between; }
+.excerpt { padding:.6em; margin-block:.5em; background:var(--spark-revision-paper); }
+.excerpt p { font-size:.9em; color:var(--spark-text-muted); }
 .draft { display:block; }
 .rewrite textarea { display:block; box-sizing:border-box; margin:.4em 0; resize:vertical; }
 header,button,b { color:var(--spark-revision-mark); }
