@@ -1,5 +1,8 @@
 <template>
-  <section ref="stage" class="stage" :data-route="route" :class="{ split: comparing, illuminated, compact: !still && !expanded && line }">
+  <TrialViewport v-if="still?.format && still.format !== 'read' && line"
+    :format="still.format" :art="art" :speaker="line.chr === -1 ? t('excerpt.narrator') : line.speaker"
+    :text="line.txt" :translation="caption?.translation" @broken="broken.add($event)" />
+  <section v-else ref="stage" class="stage" :data-route="route" :class="{ split: comparing, illuminated, compact: !still && !expanded && line }">
     <button v-if="line && !still" class="peek" type="button" :aria-expanded="expanded" @click="togglePreview">
       <img v-if="!expanded && art.background" :src="art.background" :style="{objectPosition:art.position}" alt="" @error="broken.add(art.background)" />
       <HarborLight v-else-if="!expanded && lighting" :on="illuminated" />
@@ -100,15 +103,16 @@ import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { advanceFrame, excerptForks } from '@/services/excerptScene';
 import { readingDuration, type Captions } from '@/services/recordingSheet';
+import TrialViewport from './TrialViewport.vue';
 import HarborLight from './HarborLight.vue';
 import ItemExchange from './ItemExchange.vue';
 import { ChevronDown, ChevronLeft, ChevronRight, Columns2, GitFork, RotateCcw, Play, Pause } from '@lucide/vue';
-import { framePosition, indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
+import { normalizeSpritePosition, framePosition, indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
 import type { PresentationPayload } from '@/services/presentationService';
 import type { ArcScene } from '@/services/arcParser';
 
 // 仅展开选段编译器生成的一次后续跳转。每次换路线都从同一份开场物品重新预演。
-const props = defineProps<{ scenes?: ArcScene[]; payload?: PresentationPayload; captions?:Captions; still?:{route:number;index:number} }>();
+const props = defineProps<{ scenes?: ArcScene[]; payload?: PresentationPayload; captions?:Captions; still?:{route:number;index:number;format?:'read'|'wide'|'portrait'} }>();
 const emit = defineEmits<{ focusLine: [index: number]; focusDialogue:[index:number,branch:number|null] }>();
 const { t } = useI18n();
 const trunk = computed(() => props.scenes?.[0]?.dia ?? []);
@@ -156,9 +160,12 @@ const art = computed(() => {
   const sprite = (current?.show ?? current?.presentation)?.sprite ??
     resolveDefaultCharacterSprite(current, {}, assets.value)?.id;
   const image = lookup(illustration, 'scene_illustration');
+  const focus = !image && typeof bg === 'string' ? resolve.value(bg,'background')?.focus : undefined;
   return {
+    focus,
+    actorPosition: normalizeSpritePosition(typeof sprite === 'string' ? resolve.value(sprite,'character_sprite') : undefined),
     background: image || lookup(bg, 'background'),
-    position: framePosition(!image && typeof bg === 'string' ? resolve.value(bg,'background')?.focus : undefined),
+    position: framePosition(focus),
     sprite: image ? '' : lookup(sprite, 'character_sprite'),
     missing: missing.join(' · '),
   };

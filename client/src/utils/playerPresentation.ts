@@ -5,6 +5,11 @@ export function frameFocus(point?: FrameFocus): FrameFocus {
     ? point : { x: 0.5, y: 0.5 };
 }
 
+export function normalizeSpritePosition(asset: PresentationAsset | undefined): string {
+  const position = String(asset?.position || '').trim().toLowerCase();
+  return ['left', 'right'].includes(position) ? position : 'center';
+}
+
 export function framePosition(point?: FrameFocus) {
   const { x, y } = frameFocus(point);
   return (100 * x) + '% ' + (100 * y) + '%';

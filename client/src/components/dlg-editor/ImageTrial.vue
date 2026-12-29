@@ -11,7 +11,14 @@
             {{ t('imageTrial.jump',{n:changes.length}) }} <ArrowRight :size="14"/>
           </button>
         </div>
-        <ExcerptStage :scenes="after ? candidate : rehearsal.current" :payload="stagePayload" :still="{route,index}"/>
+        <div class="controls formats" role="group" :aria-label="t('imageTrial.format')">
+          <button v-for="choice in formats" :key="choice" type="button" :aria-pressed="format===choice"
+            @click="format=choice">
+            <component :is="icons[choice]" :size="15" aria-hidden="true" />
+            {{ t('imageTrial.'+choice) }}
+          </button>
+        </div>
+        <ExcerptStage :scenes="after ? candidate : rehearsal.current" :payload="stagePayload" :still="{route,index,format}"/>
         <nav v-if="forks.length" class="controls" :aria-label="t('excerpt.choice')">
           <button type="button" :aria-pressed="route<0" @click="route=-1">{{ t('excerpt.opening') }}</button>
           <button v-for="(fork,i) in forks" :key="i" type="button" :aria-pressed="route===i"
@@ -53,7 +60,7 @@ export interface ImageRehearsal {
 <script setup lang="ts">
 import {computed,ref,watch} from 'vue';
 import {useI18n} from 'vue-i18n';
-import {ArrowRight,ChevronLeft,ChevronRight,ScanEye} from '@lucide/vue';
+import {BookOpen,Monitor,Smartphone,ArrowRight,ChevronLeft,ChevronRight,ScanEye} from '@lucide/vue';
 import {excerptForks,imageTrial,type excerptFrames,type excerptRows,type ShotKey} from '@/services/excerptScene';
 import ExcerptStage from './ExcerptStage.vue';
 
@@ -63,6 +70,9 @@ const props=defineProps<{
   proposed:ExcerptShot[]; locks:number[]; track:ShotKey; current:number;
 }>();
 const {t}=useI18n();
+const formats = ['read','wide','portrait'] as const;
+const icons = {read:BookOpen,wide:Monitor,portrait:Smartphone};
+const format = ref<typeof formats[number]>('read');
 const opened=ref(false);
 const after=ref(true);
 // 切换候选和焦点只替换试演图层，保持当前路线和台词。
@@ -123,6 +133,8 @@ button {background:transparent;color:inherit;border:0;font:inherit;display:inlin
   padding:6px 9px;border-radius:6px;min-height:34px;cursor:pointer;overflow-wrap:anywhere}
 button[aria-pressed=true],button:enabled:hover {background:linear-gradient(105deg,var(--spark-revision-wash),transparent);color:var(--spark-revision-mark)}
 button:disabled {opacity:.45;cursor:default}
+.formats { justify-content:center; font-size:14px; }
+.formats button { flex:1 1 auto; justify-content:center; padding-inline:4px; }
 .skip {margin-inline-start:auto;font-size:14px}
 .transport {justify-content:center;font-size:14px}
 .strip {position:relative;flex:1;min-width:60px;display:grid;align-items:center}

@@ -207,7 +207,7 @@ import ZhOnlyTag from '@/components/player/shared/ZhOnlyTag.vue';
 import BookNavButton from '@/components/player/shared/BookNavButton.vue';
 import type { NavItem } from '@/components/player/shared/SceneNavPanel.vue';
 import { addVisitedIndex, filterItemsByVisited, normalizeVisitedIndexes } from '@/utils/playerProgress';
-import { framePosition, isCssColorValue, indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
+import { normalizeSpritePosition, framePosition, isCssColorValue, indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
 import { cueText, isHiddenImage, illustrationChange } from '@/services/dialogueCues';
 import ReadingOptions from './ReadingOptions.vue';
 import { useReadingOptions } from '@/composables/useReadingOptions';
@@ -470,11 +470,6 @@ function applySpriteValue(rawValue: unknown) {
     name: String(asset?.title || currentSpeakerName.value || ''),
     position: normalizeSpritePosition(asset),
   };
-}
-
-function normalizeSpritePosition(asset: PresentationAsset | undefined): string {
-  const position = String(asset?.position || '').trim().toLowerCase();
-  return ['left', 'right'].includes(position) ? position : 'center';
 }
 
 function applyDefaultSpriteForDialogue(dialogue: StoryDialogue) {
