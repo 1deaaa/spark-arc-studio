@@ -1496,6 +1496,48 @@ def test_default_sprite_uses_visible_dialogue_and_character_identity(api):
     assert uses(other) == [("explicit", 9, "笑")]
 
 
+def test_image_origins_distinguish_identical_bindings_at_a_merge(api):
+    from pathlib import Path
+    from core.utils import get_project_path
+    from story.presentation_audit import image_references
+    from story.presentation_manifest import upload_presentation_asset
+
+    opts = dict(user_id="7", project_name="demo", data=b"image", content_type="image/png")
+    bg = upload_presentation_asset(**opts, asset_type="background")["id"]
+    art = upload_presentation_asset(**opts, asset_type="scene_illustration")["id"]
+    path = Path(get_project_path("7", "demo")) / "stories" / "夜班.arc"
+    path.write_text(f"""# 夜班
+[旁白]
+抉择
+<choice>
+<opt text="留">
+[旁白]
+留在码头
+@show bg:{bg}
+@show illustration:{art}
+</opt>
+<opt text="走">
+[旁白]
+离开码头
+@show bg:{bg}
+</opt>
+</choice>
+[旁白]
+再见
+[旁白]
+天明
+@show illustration:clear
+[旁白]
+日出
+@show bg:{bg}""", encoding="utf8")
+    page = image_references("7", "demo", asset=bg, cursor="0:0", limit=100)
+    rows = {row.quote:row for row in page.items}
+    assert rows["再见"].origins == [8, 14] and rows["再见"].shown_origins == [14]
+    assert rows["天明"].origins == rows["天明"].shown_origins == [8, 14]
+    assert rows["天明"].visibility == "shown"
+    assert rows["日出"].origins == [24]
+
+
 def test_image_layers_keep_branches_distinct_and_reset_on_scene_entry(api):
     from pathlib import Path
     from core.character_store import upsert_character

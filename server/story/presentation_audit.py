@@ -82,6 +82,8 @@ class ImageReferenceInput(BaseModel, extra="forbid"):
 
 
 class ImageReference(BaseModel):
+    origins: list[int] | None = Field(default=None, description="这句可能沿用的同稿画面指令行，空列表表示没有指令，null 表示来源过多")
+    shown_origins: list[int] | None = Field(default=None, description="在至少一条到达路线中实际露出的来源行")
     kind: Literal["explicit", "automatic", "inherited"]
     visibility: Literal["shown", "covered", "conditional", "off_path", "unavailable"]
     speaker: str
@@ -144,7 +146,7 @@ def _cue_text(value):
 
 
 def _frame_references(scene, track, key, owner, index, web_index):
-    """只跟踪所查背景是否在场及插图遮挡情况，汇合处最多六种组合，不枚举路线。"""
+    """跟踪当前查询的素材来源与遮挡状态。汇合按指令行去重，不枚举路线。"""
     from story.arc_parser import format_speaker_marker
 
     result = []
@@ -163,18 +165,28 @@ def _frame_references(scene, track, key, owner, index, web_index):
             return found[0][0]
         return None
 
+    # 第三项为本素材最近一次有效指令。0 无来源，-1 表示汇合处超出展示预算。
+    def bounded(states):
+        if len(states) <= 64:
+            return states
+        return {(active, layer, -1 if origin else 0) for active, layer, origin in states}
+
     def visit(nodes, states, choices):
         for node in nodes:
             show = node.get("show") or node.get("presentation") or {}
+            binding = node.get("show_lines", {}).get(track)
             bg = _cue_text(show.get("bg"))
             if bg:
                 active = track == "bg" and matches(bg) and web_key(bg, "background") == key
-                states = {(active, None) for _ in states}
+                states = {(active, None, binding if active else 0)} if states else set()
             if "illustration" in show:
                 cue = _cue_text(show["illustration"])
                 art = None if _is_directive("illustration", cue) else web_key(cue, "scene_illustration")
                 layer = ("target" if art == key else "other") if art else None
-                states = {(background, layer) for background, _ in states}
+                if track == "illustration":
+                    states = {(False, layer, binding if layer == "target" else 0)} if states else set()
+                else:
+                    states = {(background, layer, origin) for background, _, origin in states}
 
             direct = matches(_cue_text(show.get(track)))
             automatic = (owner is not None and "sprite" not in show and _character_key(node.get("chr")) == owner
@@ -182,14 +194,16 @@ def _frame_references(scene, track, key, owner, index, web_index):
             if track == "sprite":
                 # 网页播放器逐句解析立绘。主动隐藏、旁白或另一位角色不会沿用上一句立绘。
                 present = automatic or (direct and web_key(_cue_text(show.get(track)), "character_sprite") == key)
-                uses = {(present, present and layer is None) for _, layer in states}
+                frames = {(present, present and layer is None, binding if direct and present else 0)
+                          for _, layer, _ in states}
             elif track == "bg":
-                uses = {(active, active and layer is None) for active, layer in states}
+                frames = {(active, active and layer is None, origin) for active, layer, origin in states}
             else:
-                uses = {(layer == "target", layer == "target") for _, layer in states}
+                frames = {(layer == "target", layer == "target", origin) for _, layer, origin in states}
+            uses = {(active, visible) for active, visible, _ in frames}
 
             if direct or automatic or any(active for active, _ in uses):
-                line = node.get("show_lines", {}).get(track) if direct else node.get("source_line")
+                line = binding if direct else node.get("source_line")
                 if not line:
                     raise ValueError("缺少原稿行号")
                 if not uses:
@@ -203,19 +217,24 @@ def _frame_references(scene, track, key, owner, index, web_index):
                 else:
                     visibility = "unavailable"
                 kind = "explicit" if direct else "automatic" if automatic else "inherited"
+                origins = {origin for _, _, origin in frames if origin}
+                shown = {origin for _, visible, origin in frames if visible and origin}
                 result.append((line, dict(kind=kind, visibility=visibility, choices=list(choices),
+                                          origins=None if -1 in origins else sorted(origins),
+                                          shown_origins=None if -1 in shown else sorted(shown),
                                           speaker=format_speaker_marker(node.get("chr"), node.get("speaker") or "")[1:-1],
                                           scene=scene["scene"], quote=(node.get("txt") or "")[:120])))
             if node.get("opt"):
                 merged = set()
                 for option in node["opt"]:
                     merged.update(visit(option["dia"], states, (*choices, option["optn"])))
+                    merged = bounded(merged)
                 states = merged
             elif node.get("next"):
                 states = set()
         return states
 
-    visit(scene["dia"], {(False, None)}, ())
+    visit(scene["dia"], {(False, None, 0)}, ())
     return result
 
 

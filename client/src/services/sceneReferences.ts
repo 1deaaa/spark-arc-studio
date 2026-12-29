@@ -1,7 +1,7 @@
 import { fetchWithAuth } from './apiClient';
 
 export type ImageReferencePage = {
-  items: { kind:'explicit'|'automatic'|'inherited';
+  items: { origins?:number[]|null; shown_origins?:number[]|null; kind:'explicit'|'automatic'|'inherited';
     visibility?:'shown'|'covered'|'conditional'|'off_path'|'unavailable';
     choices?:string[]; speaker?:string; path:string; display_path:string; scene:string; quote:string; line:number; revision:string }[];
   skipped: string[];

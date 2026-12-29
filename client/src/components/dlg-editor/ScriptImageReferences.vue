@@ -4,11 +4,23 @@
     <small>{{ t('imageUse.explicit') }}</small>
     <div v-if="rows.length" class="counts">
       <span>{{ t('imageUse.loadedShots',{count:rows.length}) }}</span>
-      <button v-if="attention.length" type="button" :aria-pressed="onlyAttention" @click="onlyAttention=!onlyAttention">
+      <button v-if="attention.length && !planning" type="button" :aria-pressed="onlyAttention" @click="onlyAttention=!onlyAttention">
         {{ t('imageUse.checkShots',{count:attention.length}) }}
       </button>
     </div>
-    <article v-for="row in onlyAttention ? attention : rows" :key="row.path + ':' + row.line">
+    <div v-if="canPlan" class="preview">
+      <button type="button" :aria-pressed="planning" @click="togglePlan">{{ t('imageUse.plan') }}</button>
+      <template v-if="planning">
+        <small>{{ t('imageUse.planHint') }}</small>
+        <small v-if="cursor || skipped.size || uncertain" role="status">{{ t('imageUse.incomplete') }}</small>
+        <p aria-live="polite">{{ t('imageUse.countPlan',counts) }}</p>
+        <button v-if="selected.size" type="button" :aria-pressed="onlyChanged" @click="onlyChanged=!onlyChanged">
+          {{ t('imageUse.showAffected') }}
+        </button>
+        <button v-if="selected.size" type="button" @click="clear">{{ t('imageUse.resetPlan') }}</button>
+      </template>
+    </div>
+    <article v-for="{row,effect} in displayed" :key="JSON.stringify([row.path,row.revision,row.line])" :data-effect="effect">
       <small>{{ row.display_path }} · {{ t('gameExport.arcLine',{n:row.line}) }}</small>
       <div class="route">
         <b>{{ row.scene }}</b>
@@ -19,6 +31,17 @@
         <span>{{ t('imageUse.' + (row.kind === 'explicit' || !row.kind ? 'visible' : row.kind)) }}</span>
         <em v-if="row.visibility && row.visibility !== 'shown'">{{ t('imageUse.' + row.visibility) }}</em>
       </small>
+      <template v-if="planning">
+        <label v-if="selectable(row)">
+          <input type="checkbox" :checked="selected.has(key(row,row.line))" @change="toggleSource(row)"/>
+          {{ t('imageUse.tryHere') }}
+        </label>
+        <small v-else-if="row.origins?.length">{{ t('imageUse.origins',{lines:row.origins.join(' · ')}) }}</small>
+        <strong v-if="effect">{{ t('imageUse.'+effect) }}</strong>
+        <button v-if="effect && effect!=='unknown' && row.kind==='inherited'" type="button" @click="exclude(row)">
+          {{ t('imageUse.exclude') }}
+        </button>
+      </template>
     </article>
     <details v-if="skipped.size">
       <summary>{{ t('imageUse.skipped',{count:skipped.size}) }}</summary>
@@ -41,6 +64,48 @@ const { t } = useI18n();
 const rows = shallowRef<ImageReferencePage['items']>([]);
 const onlyAttention = ref(false);
 const attention = computed(() => rows.value.filter(row => row.visibility && row.visibility !== 'shown'));
+type Shot=ImageReferencePage['items'][number];
+const planning=ref(false);
+const onlyChanged=ref(false);
+const selected=ref(new Set<string>());
+const key=(row:Shot,line:number)=>JSON.stringify([row.path,row.revision,line]);
+const selectable=(row:Shot)=>row.kind==='explicit' && row.origins?.includes(row.line);
+const canPlan=computed(()=>rows.value.some(selectable));
+const uncertain=computed(()=>rows.value.some(row=>row.origins===null));
+function clear(){
+  onlyChanged.value=false;
+  selected.value.clear();
+}
+function togglePlan(){
+  planning.value=!planning.value;
+  onlyAttention.value=false;
+  clear();
+}
+function toggleSource(row:Shot){
+  const id=key(row,row.line);
+  if (!selected.value.delete(id)) selected.value.add(id);
+  if (!selected.value.size) onlyChanged.value=false;
+}
+function exclude(row:Shot){
+  for (const line of row.origins ?? []) selected.value.delete(key(row,line));
+  if (!selected.value.size) onlyChanged.value=false;
+}
+function impact(row:Shot){
+  if (!planning.value || !selected.value.size) return;
+  if (row.origins===null) return 'unknown';
+  const chosen=(line:number)=>selected.value.has(key(row,line));
+  if (!row.origins?.some(chosen)) return;
+  if (!row.shown_origins?.some(chosen)) return 'behind';
+  return row.visibility==='shown' && row.origins.every(chosen) ? 'always' : 'sometimes';
+}
+const preview=computed(()=>rows.value.map(row=>({row,effect:impact(row)})));
+const counts=computed(()=>{
+  const total={selected:selected.value.size,always:0,sometimes:0,behind:0};
+  for (const {effect} of preview.value) if (effect && effect!=='unknown') total[effect]++;
+  return total;
+});
+const displayed=computed(()=>preview.value.filter(({row,effect})=>
+  (!onlyAttention.value || (row.visibility && row.visibility!=='shown')) && (!onlyChanged.value || effect)));
 const skipped = ref(new Set<string>());
 const cursor = ref<string|null>('0:0');
 const busy = ref(false);
@@ -59,8 +124,17 @@ async function load() {
   try {
     const page = await findImageReferences(props.project, props.asset, cursor.value, signal);
     if (signal.aborted) return;
-    rows.value = rows.value.concat(page.items);
+    // 翻页之间若同一稿件已更新，旧页的指令行不可套用到新版本。
+    const versions=new Map(rows.value.map(row=>[row.path,row.revision]));
+    for (const row of page.items) {
+      if (versions.has(row.path) && versions.get(row.path)!==row.revision) skipped.value.add(row.path);
+    }
     for (const path of page.skipped) skipped.value.add(path);
+    if (skipped.value.size) {
+      for (const row of rows.value) if (skipped.value.has(row.path)) selected.value.delete(key(row,row.line));
+      if (!selected.value.size) onlyChanged.value=false;
+    }
+    rows.value=rows.value.concat(page.items).filter(row=>!skipped.value.has(row.path));
     cursor.value = page.next_cursor;
   } catch {
     if (!signal.aborted) failed.value = true;
@@ -75,6 +149,14 @@ details { margin-block:.75em; line-height:1.65; overflow-wrap:anywhere; }
 summary,button { cursor:pointer; color:var(--spark-revision-mark); padding:.42em 0; }
 small { display:block; color:var(--spark-text-muted); }
 article { margin-top:.5em; padding:.45em .8em; background:linear-gradient(100deg,var(--spark-revision-wash),transparent); }
+.preview {margin-block:.6em;padding-block:.25em;border-block:1px dashed var(--spark-revision-rule)}
+.preview button,article button {margin-inline-end:1em}
+.preview [aria-pressed=true] {text-decoration:underline;text-underline-offset:4px}
+article label {display:flex;align-items:center;gap:6px;cursor:pointer}
+article input {accent-color:var(--spark-revision-mark)}
+article strong {display:block;font-weight:500;color:var(--spark-revision-mark)}
+article[data-effect] {border-inline-start:2px solid var(--spark-revision-mark)}
+article[data-effect=sometimes],article[data-effect=behind] {border-inline-start-style:dashed}
 .counts,.route,.binding { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; }
 .counts { justify-content:space-between; font-size:.9em; margin-top:.6em; }
 .counts button[aria-pressed=true] { text-decoration:underline; text-underline-offset:4px; }

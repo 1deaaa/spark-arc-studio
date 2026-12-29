@@ -29,6 +29,25 @@ it('展开才核对剧本，翻页保留已查台词和无法核对的稿件',as
   view.unmount();
 });
 
+it('相同画面在两路汇合时，试换一条和两条有不同影响，保留汇合处会撤掉来源',async()=>{
+  const items=[3,6,9].map(line=>({path:'海.arc',revision:'v',scene:'码头',line,quote:String(line),
+    kind:line===9?'inherited':'explicit',visibility:'shown',origins:line===9?[3,6]:[line],shown_origins:line===9?[3,6]:[line]}));
+  vi.mocked(fetchWithAuth).mockResolvedValueOnce(Response.json({items,skipped:[],next_cursor:null}));
+  const view=mount(ScriptImageReferences,{props:{project:'书',asset:'rain',expanded:true}});
+  await flushPromises();
+  await view.findAll('button').find(button=>button.text()==='imageUse.plan')!.trigger('click');
+  const checks=view.findAll('input');
+  await checks[0].setValue(true);
+  const merge=view.findAll('article')[2];
+  expect(merge.text()).toContain('imageUse.sometimes');
+  await checks[1].setValue(true);
+  expect(merge.text()).toContain('imageUse.always');
+  await merge.get('button').trigger('click');
+  expect(checks.every(box=>!box.element.checked)).toBe(true);
+  expect(vi.mocked(fetchWithAuth)).toHaveBeenCalledTimes(1);
+  view.unmount();
+});
+
 it('显示分支来源和遮挡，按需只看需要核对的镜头', async () => {
   vi.mocked(fetchWithAuth).mockResolvedValueOnce(Response.json({items:[
     {path:'夜.arc',line:3,scene:'渡口',quote:'信背面',kind:'inherited',choices:['留'],speaker:'青',visibility:'covered'},
