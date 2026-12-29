@@ -597,6 +597,8 @@ const zhCN = {
       style_reference: "画风参考",
       scene_reference: "地点参考",
     },
+    spriteFile: "优先 1024×1536 透明 PNG，全身入画，脚底留边，检查发丝与衣摆。",
+    landscapeFile: "优先 1536×1024 横图，PNG、WebP 或 JPEG，单张不超过 25 MiB，给对白留白，避免把界面画进图中。",
     artTask: "为引火作品 {project} 制作{label}（{kind}）候选。检查本会话能否生图、带参考图、交付文件。读取 sparkarc 的 references/art.md 或 skill read --topic art。已连接时用 work art 或 control_prepare_art_brief 对齐项目画风。素材 ID 不含图片。只在授权工作区交付，不改作品或发布。能力不足时指导我在引火「设置 → AI 平台与模型管理」配置生图模型与协议，密钥只填设置页。未经同意不切换到付费 API。",
     title: "交给外部 Agent",
     boundary: "在引火里配置原生专家。用 Codex 等外部工具时，复制这一次的委托，模型和会话由外部应用管理。",
@@ -1374,6 +1376,7 @@ const zhCN = {
     noTake: "此语言还没有录制资料",
   },
   imageUse: {
+    profileShots: "对照立绘与台词 · {count} 张",
     scripts: "查看独立剧本中的用图",
     explicit: "按已保存剧本逐场推演网页画面。立绘逐句选择，插图会遮住立绘和背景。未检查文件下载、场景可达性或发布版。",
     inherited: "沿用画面",
@@ -1888,6 +1891,10 @@ const zhCN = {
     stop: "触及保护帧，仅供预览",
   },
   frameBoard: {
+    localPick: "本机选图对照",
+    localClear: "清空预览",
+    localHint: "图片只在本机预览。上传选中的一张后，再决定是否用到当前台词。",
+    localError: "每次选 1–6 张可打开的 PNG、JPEG 或 WebP，每张最多 25 MiB。",
     checkPoint: "这个细节会被裁掉吗？",
     checkHint: "点原图标记一处，或用方向键微调、回车居中。仅检查居中裁切，不改变作品。",
     inside: "框内",

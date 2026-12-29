@@ -597,6 +597,8 @@ const jaJP = {
       style_reference: "画風の参考",
       scene_reference: "場所の参考",
     },
+    spriteFile: "推奨は透明 PNG、1024×1536。全身を収め、足元に余白を残し、髪と裾の輪郭を確認。",
+    landscapeFile: "横長 1536×1024 推奨。PNG、WebP、JPEG で各 25 MiB 以内。台詞の余白を確保し UI は描かない。",
     artTask: "引火の作品 {project} の{label}（{kind}）候補を作成。画像生成・参考画像入力・ファイル納品が可能か確認。sparkarc の references/art.md または skill read --topic art を読み、接続済みなら work art または control_prepare_art_brief で画風を確認。ID に画像は含まれません。許可された作業場所にのみ納品し、作品の変更・公開はしないでください。機能不足なら引火の設定 → AI プラットフォームとモデル管理で画像生成モデルとプロトコルの設定を案内。キーは設定画面のみ。無断で有料 API に切り替えないでください。",
     title: "外部エージェントに依頼",
     boundary: "内蔵の専門家は引火で設定します。Codex などには今回の依頼をコピーします。モデルとセッションは外部アプリが管理します。",
@@ -1374,6 +1376,7 @@ const jaJP = {
     noTake: "この言語の収録情報なし",
   },
   imageUse: {
+    profileShots: "立ち絵と台詞を照合 · {count} 枚",
     scripts: "独立した台本での使用箇所",
     explicit: "保存済みの台本からシーンごとに推定します。立ち絵は台詞ごとに選び、挿絵は立ち絵と背景を隠します。読込、到達可否、公開版は未確認です。",
     inherited: "前から継続",
@@ -1888,6 +1891,10 @@ const jaJP = {
     stop: "保護されたコマに影響 · プレビューのみ",
   },
   frameBoard: {
+    localPick: "端末の画像を比較",
+    localClear: "プレビューを消去",
+    localHint: "端末内だけで確認できます。候補を1枚アップロードしてから、現在の台詞に使うか決めてください。",
+    localError: "読み込める PNG、JPEG、WebP を1～6枚選択してください。各25 MiBまで。",
     checkPoint: "この部分は切れる？",
     checkHint: "原画をタップして位置を選びます。矢印キーで微調整、Enter で中央に戻ります。中央トリミングの確認のみで、作品は変更しません。",
     inside: "枠内",

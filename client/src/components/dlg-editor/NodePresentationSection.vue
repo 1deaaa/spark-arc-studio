@@ -203,6 +203,10 @@
                 />
               </div>
 
+              <ArtHandoff :project="projectStore.currentProject" :prompt="illustrationPrompt"
+                :kinds="visualIllustrationEnabled ? ['background', 'scene_illustration'] : ['background']"
+                :character-ids="presentationCharacterIds" />
+
               <!-- 生图模型选择 -->
               <div class="presentation-field-group">
                 <div class="field-label-row">
@@ -256,6 +260,7 @@
 </template>
 
 <script setup lang="ts">
+import ArtHandoff from '@/components/share/ArtHandoff.vue';
 import FrameCrop from './FrameCrop.vue';
 import DialogueImages from './DialogueImages.vue';
 import IllustrationShelf from './IllustrationShelf.vue';

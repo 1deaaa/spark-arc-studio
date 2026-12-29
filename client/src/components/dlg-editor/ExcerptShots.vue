@@ -28,8 +28,8 @@
     </p>
     <ExcerptImageBoard v-if="row" :rehearsal="rehearsal" :project="project" ref="board" :rows="rows" :current="current" :shots="shots" :busy="busy"
       :locks="locks" :fork="fork" :assets="images" @seek="emit('seek',$event)" :base="payload?.assetBaseUrl" @change="applyBoard">
-      <button class="upload" :disabled="busy" @click="candidatePicker?.click()">{{ t('frameBoard.upload') }}</button>
-      <input ref="candidatePicker" hidden type="file" accept="image/png,image/jpeg,image/webp" @change="pick(true)" />
+      <ArtHandoff :project="project" :kinds="['background']" />
+      <LocalFrameProof v-if="project" :key="project" :busy="busy" @upload="uploadCandidate" />
     </ExcerptImageBoard>
     <p v-if="dangling.length" class="warning">{{ t('shots.missing') }} · {{ dangling.join(' · ') }}</p>
     <details v-if="row">
@@ -46,7 +46,7 @@
           </select>
         </label>
       </div>
-      <input ref="picker" hidden type="file" accept="image/png,image/jpeg,image/webp" @change="pick(false)" />
+      <input ref="picker" hidden type="file" accept="image/png,image/jpeg,image/webp" @change="pick" />
       <button v-if="row" class="upload" :disabled="busy || (!shot && shots.length >= 128)" @click="picker?.click()">{{ t('shots.upload') }}</button>
     </details>
     <p v-if="error" role="alert">{{ t('shots.failed') }}</p>
@@ -62,6 +62,8 @@
 </template>
 
 <script setup lang="ts">
+import LocalFrameProof from './LocalFrameProof.vue';
+import ArtHandoff from '@/components/share/ArtHandoff.vue';
 import { LockKeyhole } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -90,7 +92,6 @@ function toggleLock() {
 }
 const picker = ref<HTMLInputElement>();
 const board = ref<InstanceType<typeof ExcerptImageBoard>>();
-const candidatePicker = ref<HTMLInputElement>();
 function applyBoard(shots: ExcerptShot[]) {
   if (updateShots(shots)) emit('seek', props.current);
 }
@@ -100,11 +101,14 @@ function updateShots(shots:ExcerptShot[]) {
   emit('change',shots);
   return true;
 }
-function pick(candidate: boolean) {
-  const input = candidate ? candidatePicker.value : picker.value;
+function uploadCandidate(file: File) {
+  if (row.value && !props.busy) emit('upload', file, row.value.id, true);
+}
+function pick() {
+  const input = picker.value;
   const file = input?.files?.[0];
   if (input) input.value = '';
-  if (file && row.value && !props.busy) emit('upload', file, row.value.id, candidate);
+  if (file && row.value && !props.busy) emit('upload', file, row.value.id, false);
 }
 const tracks = Object.keys(shotTracks) as ShotKey[];
 const assets = computed(() => props.payload?.manifest?.assets ?? {});

@@ -38,7 +38,7 @@ function normalizeText(value: unknown): string {
   return String(value ?? '').trim();
 }
 
-export function normalizeCharacterKey(value: unknown): string {
+function normalizeCharacterKey(value: unknown): string {
   const text = normalizeText(value);
   if (/^-?\d+$/.test(text)) return String(Number(text));
   return text;
@@ -105,6 +105,18 @@ function compareNewest(
   );
   if (createdAtOrder !== 0) return createdAtOrder;
   return right.key.localeCompare(left.key);
+}
+
+/** 人物页同时列出旧库按姓名绑定的素材。网页默认立绘仍只按解析出的角色编号选择。 */
+export function characterSpriteVersions(assets: Record<string, PresentationAsset>, character: {id: number|string; name: string}) {
+  const keys = new Set([normalizeCharacterKey(character.id)].filter(Boolean));
+  const name = normalizeText(character.name);
+  // 数字姓名与另一位角色的编号冲突时，优先按编号归属。
+  if (name && !/^-?\d+$/.test(name)) keys.add(name);
+  return Object.entries(assets)
+    .filter(([, asset]) => asset?.type === 'character_sprite' && keys.has(normalizeCharacterKey(asset.characterId)))
+    .map(([key, asset]) => ({ key, asset }))
+    .sort(compareNewest);
 }
 
 /** 选择指定角色最新的基础立绘；存在 default 时不让表情变体抢占默认位。 */

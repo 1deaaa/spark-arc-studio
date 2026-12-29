@@ -597,6 +597,8 @@ const enUS = {
       style_reference: "Style reference",
       scene_reference: "Location reference",
     },
+    spriteFile: "Prefer a transparent 1024×1536 PNG. Keep the full figure in frame with space below the feet. Check hair and hem edges.",
+    landscapeFile: "Prefer 1536×1024 landscape PNG, WebP or JPEG, up to 25 MiB per file. Leave space for dialogue and omit UI.",
     artTask: "Prepare {label} ({kind}) candidates for SparkArc project {project}. Check generation, reference input and file delivery in this session. Read sparkarc references/art.md or skill read --topic art. If connected, use work art or control_prepare_art_brief to match the project style. IDs do not include images. Deliver only to the authorized workspace. Do not edit or publish the project. If capabilities are missing, guide me through image model and protocol setup in SparkArc Settings → AI platforms and models. Keys belong only in settings. Ask before switching to a paid API.",
     title: "Hand off to an external agent",
     boundary: "Configure native specialists in SparkArc. For Codex or another app, copy a single brief. The external app manages the model and session.",
@@ -1374,6 +1376,7 @@ const enUS = {
     noTake: "No take for this language",
   },
   imageUse: {
+    profileShots: "Compare portraits and lines · {count}",
     scripts: "Check usage in scripts",
     explicit: "Web preview by scene in saved scripts. Sprites are chosen per line. Illustrations cover sprites and backgrounds. File loading, scene reachability and releases are not checked.",
     inherited: "Carried over",
@@ -1888,6 +1891,10 @@ const enUS = {
     stop: "Protected frame · preview only",
   },
   frameBoard: {
+    localPick: "Compare local images",
+    localClear: "Clear previews",
+    localHint: "Preview stays on this device. Upload one candidate, then decide whether to use it on the current line.",
+    localError: "Choose 1–6 readable PNG, JPEG or WebP images, up to 25 MiB each.",
     checkPoint: "Will this detail be cropped?",
     checkHint: "Pick a point in the original. Arrow keys adjust it, Enter centers it. This checks centered crops only and leaves the work unchanged.",
     inside: "Inside",

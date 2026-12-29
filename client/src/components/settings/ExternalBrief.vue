@@ -46,6 +46,7 @@ import { BookOpen,Copy,Gamepad2,GitFork,Palette,PenLine } from '@lucide/vue';
 import { UiButton } from '@/components/controls';
 import { useProjectStore } from '@/components/stores/projectStore';
 import { getReviewActivity, type ReviewActivity } from '@/services/changes';
+import { artKinds, useArtBrief } from '@/composables/useArtBrief';
 import {useBriefCopy} from '@/composables/useBriefCopy';
 import ReadingCard from '@/components/share/ReadingCard.vue';
 import ChangeReview from '@/components/dlg-editor/ChangeReview.vue';
@@ -59,7 +60,7 @@ const icons = {novel:BookOpen,interactive:GitFork,edit:PenLine,art:Palette,game:
 const task=ref<Task>(project.value ? 'novel' : 'game');
 const offline=computed(()=>task.value==='game');
 const requests=reactive<Record<Task,string>>({novel:'',interactive:'',edit:'',art:'',game:''});
-const artKinds=['background','character_sprite','scene_illustration','style_reference','scene_reference'] as const;
+const prepareArt = useArtBrief();
 const artKind=ref<typeof artKinds[number]>('background');
 const review=ref<InstanceType<typeof ChangeReview>>();
 const activity=ref<ReviewActivity>();
@@ -93,11 +94,7 @@ watch([project,task,()=>review.value?.visible,refreshCount],async ([name,topic,o
 },{immediate:true});
 const brief=computed(()=>{
   if (task.value==='art') {
-    const kind=artKind.value;
-    return [
-      t('handoffDesk.artTask',{project:JSON.stringify(project.value),kind,label:t('handoffDesk.kinds.'+kind)}),
-      t('handoffDesk.request'),requests.art.trim(),
-    ].join('\n\n');
+    return prepareArt(project.value || '',artKind.value,requests.art);
   }
   const topic=task.value==='edit'?'workflow':task.value;
   const access=offline.value ? t('handoffDesk.localOnly') :

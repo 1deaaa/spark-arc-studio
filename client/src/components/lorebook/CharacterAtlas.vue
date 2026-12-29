@@ -221,6 +221,7 @@
             :placeholder="t('views.characters.profilePlaceholder')"
           />
         </label>
+        <slot v-if="isScriptMode && activeCharacter && profileVisible" name="portraits" :character="activeCharacter" />
         <div v-if="canReview" class="review-branch">
           <span>{{ t('reviewDesk.draftHint') }}</span>
           <ui-button size="small" :disabled="savingProfile" @click="reviewDraft">{{ t('reviewDesk.reviewDraft') }}</ui-button>
@@ -1075,7 +1076,6 @@ function confirmDelete() {
 function openSprite() {
   if (!activeCharacter.value) return;
   emit('sprite', activeCharacter.value);
-  profileVisible.value = false;
 }
 
 function openCreateModal() {
@@ -1188,7 +1188,7 @@ onBeforeUnmount(() => viewportResizeObserver?.disconnect());
 .profile-form [role=alert] { color: var(--spark-revision-cut); }
 .profile-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .profile-footer > div { display: flex; justify-content: flex-end; gap: 8px; }
-:global(.profile-modal.ui-card) { width: min(720px, calc(100vw - 28px)); border-radius: 8px; }
+:global(.profile-modal.ui-card) { max-height: 90dvh; overflow-y: auto; width: min(720px, calc(100vw - 28px)); border-radius: 8px; }
 .relation-modal :global(.ui-card-content) { padding-top: 4px; }
 .relation-form { display: grid; gap: 16px; }
 .relation-form label { display: grid; gap: 7px; color: var(--spark-text); font-weight: 600; }

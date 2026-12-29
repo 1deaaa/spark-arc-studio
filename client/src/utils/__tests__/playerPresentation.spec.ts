@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  characterSpriteVersions,
   indexPresentationAssets,
   resolveDialogueCharacterId,
   resolveDefaultCharacterSprite,
@@ -7,6 +8,19 @@ import {
 } from '../playerPresentation';
 
 describe('播放器角色立绘解析', () => {
+  it('人物草稿可查看旧姓名立绘，数字姓名不抢占其他角色的图片', () => {
+    const sprite = { id: 'old', type: 'character_sprite', characterId: '01', createdAt: '2026-07-01' };
+    const assets = {
+      byId: sprite,
+      portrait: { ...sprite, id: 'new', characterId: '程遥', createdAt: '2026-07-02' },
+      other: { ...sprite, id: 'other', characterId: '2' },
+      scene: { ...sprite, type: 'background' },
+    };
+    expect(characterSpriteVersions(assets, { id: 1, name: '程遥' }).map(item => item.key)).toEqual(['portrait', 'byId']);
+    expect(characterSpriteVersions(assets, { id: 1, name: '2' }).map(item => item.key)).toEqual(['byId']);
+    expect(selectDefaultCharacterSprite(assets, '1')?.asset).toBe(sprite);
+  });
+
   it('只接受唯一且类型相符的资源，标题相同不构成匹配', () => {
     const night = { id: 'night', type: 'background', title: '夜' };
     const sunset = { ...night, id: 'sunset' };

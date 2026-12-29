@@ -93,6 +93,8 @@
           :maxlength="900"
         />
 
+        <ArtHandoff :project="projectStore.currentProject" :kinds="['style_reference']" :prompt="styleReferencePrompt"
+          :references="selectedProjectStyleReferenceIds.map(assetId => ({ assetId, role: 'style' as const }))" />
         <ui-space justify="end" :size="8" wrap>
           <ui-button secondary :loading="styleReferenceUploading" @click="triggerStyleReferenceUpload">
             <template #icon>
@@ -140,6 +142,7 @@
             :maxlength="900"
           />
 
+          <ArtHandoff :project="projectStore.currentProject" :kinds="['background']" :prompt="backgroundLibraryPrompt" />
           <ui-space justify="end" :size="8" wrap>
             <ui-button secondary :loading="backgroundLibraryUploading" @click="triggerBackgroundLibraryUpload">
               <template #icon><ui-icon :component="Upload" /></template>
@@ -178,6 +181,7 @@
 </template>
 
 <script setup lang="ts">
+import ArtHandoff from '@/components/share/ArtHandoff.vue';
 import { defineAsyncComponent, computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { UiButton, UiCard, UiIcon, UiSelect, UiSpace, UiSwitch, UiText } from '@/components/controls';

@@ -34,7 +34,12 @@
         @create-relation="createAtlasRelation"
         @update-relation="updateAtlasRelation"
         @delete-relation="deleteAtlasRelation"
-      />
+      >
+        <template #portraits="{ character }">
+          <ProfileSpriteProof v-if="projectStore.currentProject" :key="JSON.stringify([projectStore.currentProject, character.id])"
+            :project="projectStore.currentProject" :character="character" :assets="manifestAssets" />
+        </template>
+      </CharacterAtlas>
 
       <div v-else-if="showCharacters" class="lorebook-card-wrap character-wrap">
         <GlobalLoading scope="world" target="characters" variant="card" />
@@ -196,6 +201,8 @@
           :placeholder="t('components.lorebookEditor.spritePromptPlaceholder')"
         />
 
+        <ArtHandoff :project="projectStore.currentProject" :kinds="['character_sprite']"
+          :prompt="characterSpritePrompt" :references="characterSpriteReferences()" :character-ids="[String(activeSpriteCharacter.id)]" />
         <ui-space justify="end" :size="8" wrap>
           <ui-button secondary :loading="characterSpriteUploading" @click="triggerCharacterSpriteUpload">
             <template #icon>
@@ -230,13 +237,15 @@
 </template>
 
 <script setup lang="ts">
+import ArtHandoff from '@/components/share/ArtHandoff.vue';
 import { ref, shallowReactive, onMounted, onBeforeUnmount, computed, nextTick, onActivated, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { UiCard, UiInput, UiButton, UiIcon, UiSpace, UiPopconfirm, UiModal, UiSelect, UiText, UiTag, UiTooltip } from '@/components/controls';
 import { ImagePlus, Plus, Scissors, Sparkles, SquarePen, Trash, Upload } from '@lucide/vue';
 import StudioSeamlessTextarea from '../editors/StudioSeamlessTextarea.vue';
-import { normalizeCharacterKey } from '@/utils/playerPresentation';
+import { characterSpriteVersions, presentationAssetUrl as assetUrl } from '@/utils/playerPresentation';
+import ProfileSpriteProof from './ProfileSpriteProof.vue';
 import ProjectImageUse from '../dlg-editor/ProjectImageUse.vue';
 import { ProfileChanged, type ProfileBase } from '@/services/storyService';
 import ProfileConflict from './ProfileConflict.vue';
@@ -328,17 +337,8 @@ const manifestAssets = computed<Record<string, PresentationAsset>>(() => {
   return assets && typeof assets === 'object' ? assets : {};
 });
 
-const activeCharacterSpriteAssets = computed(() => {
-  const characterKeys = new Set(
-    [activeSpriteCharacter.value?.name, activeSpriteCharacter.value?.id]
-      .filter(value => value !== undefined && value !== null && String(value).trim())
-      .map(normalizeCharacterKey),
-  );
-  if (characterKeys.size === 0) return [];
-  return Object.values(manifestAssets.value)
-    .filter(asset => asset.type === 'character_sprite' && characterKeys.has(normalizeCharacterKey(asset.characterId)))
-    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-});
+const activeCharacterSpriteAssets = computed(() => activeSpriteCharacter.value
+  ? characterSpriteVersions(manifestAssets.value, activeSpriteCharacter.value).map(row => row.asset) : []);
 
 const availableImageModels = computed(() => imageModels.value.filter(model => model.api_key_set !== false));
 
@@ -521,23 +521,28 @@ async function loadPresentationImageModels() {
   }
 }
 
+let manifestRequest = 0;
 async function loadPresentationManifest() {
-  if (!projectStore.currentProject || !isScriptMode.value) {
+  const request = ++manifestRequest;
+  const project = projectStore.currentProject;
+  if (!project || !isScriptMode.value) {
     presentationManifest.value = null;
     return;
   }
   try {
-    const result = await fetchPresentationManifest(projectStore.currentProject);
+    const result = await fetchPresentationManifest(project);
+    if (request !== manifestRequest || project !== projectStore.currentProject) return;
     presentationManifest.value = result.manifest || null;
     spriteChromaKey.value = result.settings?.visualIllustration?.sprite_chroma_key || '#00FF00';
     spriteMattingMode.value = result.settings?.visualIllustration?.sprite_matting || 'chroma_key';
   } catch {
-    presentationManifest.value = null;
+    if (request === manifestRequest) presentationManifest.value = null;
   }
 }
 
-function updatePresentationManifest(manifest: PresentationManifest | undefined | null) {
-  if (manifest) {
+function updatePresentationManifest(project: string, manifest: PresentationManifest | undefined | null) {
+  if (manifest && project === projectStore.currentProject) {
+    manifestRequest++;
     presentationManifest.value = manifest;
     bus.emit('presentation-manifest-updated', { projectName: projectStore.currentProject });
   }
@@ -557,8 +562,6 @@ function openCharacterSpriteModal(ch) {
 }
 
 function characterSpriteReferences() {
-  const model = selectedImageModel.value;
-  if (!imageModelSupportsReference(model)) return [];
   const result: PresentationReferenceDescriptor[] = [];
   const latestSprite = activeCharacterSpriteAssets.value[0];
   if (latestSprite?.id) {
@@ -568,10 +571,8 @@ function characterSpriteReferences() {
 }
 
 function presentationAssetUrl(asset: PresentationAsset) {
-  if (asset.url) return asset.url;
-  const projectName = encodeURIComponent(projectStore.currentProject || '');
-  const path = String(asset.path || '').replace(/\\/g, '/').split('/').filter(Boolean).map(encodeURIComponent).join('/');
-  return projectName && path ? `/api/presentation/${projectName}/assets/${path}` : '';
+  const project = projectStore.currentProject;
+  return project ? assetUrl(asset, '/api/presentation/' + encodeURIComponent(project) + '/assets') : '';
 }
 
 function isSpriteMatted(asset: PresentationAsset): boolean {
@@ -610,6 +611,8 @@ async function matteAndUploadSprite(asset: PresentationAsset) {
 }
 
 async function matteExistingSprite(asset: PresentationAsset) {
+  const project = projectStore.currentProject;
+  if (!project) return;
   if (isSpriteMatted(asset)) {
     bus.emit('toast', { type: 'info', message: t('components.lorebookEditor.mattingAlreadyComplete') });
     return;
@@ -617,7 +620,7 @@ async function matteExistingSprite(asset: PresentationAsset) {
   mattingAssetId.value = asset.id;
   try {
     const result = await matteAndUploadSprite(asset);
-    updatePresentationManifest(result.manifest);
+    updatePresentationManifest(project, result.manifest);
     bus.emit('toast', { type: 'success', message: t('components.lorebookEditor.matteSuccess') });
   } catch (error: unknown) {
     bus.emit('toast', { type: 'error', message: presentationErrorMessage(error, t('components.lorebookEditor.matteFailed')) });
@@ -638,15 +641,16 @@ async function onCharacterSpriteFileChange(event: Event) {
   const input = event.target as HTMLInputElement | null;
   const file = input?.files?.[0];
   if (input) input.value = '';
-  if (!file || !projectStore.currentProject || !activeSpriteCharacter.value) return;
+  const project = projectStore.currentProject;
+  if (!file || !project || !activeSpriteCharacter.value) return;
   characterSpriteUploading.value = true;
   try {
-    const result = await uploadPresentationSprite(projectStore.currentProject, file, {
+    const result = await uploadPresentationSprite(project, file, {
       title: `${activeSpriteCharacter.value.name || activeSpriteCharacter.value.id}-${file.name}`,
       characterId: characterAssetKey(activeSpriteCharacter.value),
       expression: 'default',
     });
-    updatePresentationManifest(result.manifest);
+    updatePresentationManifest(project, result.manifest);
     bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.spriteUploadSuccess') });
   } catch (error: unknown) {
     bus.emit('toast', { type: 'error', message: presentationErrorMessage(error, t('nodeEditor.presentation.spriteUploadFailed')) });
@@ -656,7 +660,9 @@ async function onCharacterSpriteFileChange(event: Event) {
 }
 
 async function generateCharacterSpriteByAI() {
-  if (!projectStore.currentProject || !activeSpriteCharacter.value) {
+  const project = projectStore.currentProject;
+  const character = activeSpriteCharacter.value;
+  if (!project || !character) {
     bus.emit('toast', { type: 'warning', message: t('nodeEditor.presentation.projectRequired') });
     return;
   }
@@ -679,7 +685,7 @@ async function generateCharacterSpriteByAI() {
   });
   try {
     task.throwIfAborted();
-    const result = await generatePresentationSprite(projectStore.currentProject, {
+    const result = await generatePresentationSprite(project, {
       prompt: characterSpritePrompt.value.trim(),
       title: activeSpriteCharacter.value.name || t('components.lorebookEditor.characterN', { n: activeSpriteCharacter.value.id }),
       characterId: characterAssetKey(activeSpriteCharacter.value),
@@ -687,24 +693,26 @@ async function generateCharacterSpriteByAI() {
       size: '1024x1536',
       platformId: Number(model.platform_id),
       modelId: Number(model.model_id),
-      referenceAssets: characterSpriteReferences(),
+      referenceAssets: imageModelSupportsReference(model) ? characterSpriteReferences() : [],
       context: {
         characterIds: [String(activeSpriteCharacter.value.id)],
       },
     }, task.signal);
     task.throwIfAborted();
-    updatePresentationManifest(result.manifest);
+    updatePresentationManifest(project, result.manifest);
+    if (project !== projectStore.currentProject || character !== activeSpriteCharacter.value) return;
     if (result.asset?.id) {
       try {
         mattingAssetId.value = result.asset.id;
         const transparentResult = await matteAndUploadSprite(result.asset);
-        updatePresentationManifest(transparentResult.manifest);
+        updatePresentationManifest(project, transparentResult.manifest);
       } catch (error: unknown) {
         bus.emit('toast', { type: 'warning', message: presentationErrorMessage(error, t('components.lorebookEditor.autoMatteFailed')) });
       } finally {
         mattingAssetId.value = '';
       }
     }
+    if (project !== projectStore.currentProject || character !== activeSpriteCharacter.value) return;
     characterSpritePrompt.value = '';
     bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.spriteGenerateSuccess') });
   } catch (error: unknown) {
@@ -956,6 +964,11 @@ onMounted(() => {
 
 watch(() => projectStore.currentProject, (nextProject, prevProject) => {
   if (nextProject === prevProject) return;
+  manifestRequest++;
+  presentationManifest.value = null;
+  characterSpriteModalVisible.value = false;
+  activeSpriteCharacter.value = null;
+  characterSpritePrompt.value = '';
   flushProfiles();
   leave();
   characters.value = [];
@@ -1038,6 +1051,7 @@ function onPresentationManifestUpdated(payload?: unknown) {
     ? (payload as { manifest?: unknown }).manifest
     : null;
   if (manifest && typeof manifest === 'object') {
+    manifestRequest++;
     presentationManifest.value = manifest as PresentationManifest;
     return;
   }

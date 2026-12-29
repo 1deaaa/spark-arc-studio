@@ -597,6 +597,8 @@ const koKR = {
       style_reference: "화풍 참고",
       scene_reference: "장소 참고",
     },
+    spriteFile: "1024×1536 투명 PNG를 권장합니다. 전신을 담고 발밑에 여백을 남기며 머리카락과 옷자락을 확인하세요.",
+    landscapeFile: "가로 1536×1024 권장. PNG, WebP 또는 JPEG로 한 장당 25 MiB 이하. 대사 공간을 두고 UI는 그리지 마세요.",
     artTask: "SparkArc 작품 {project}의 {label}({kind}) 후보를 만들어 주세요. 현재 세션의 이미지 생성, 참고 이미지 입력, 파일 전달 기능을 확인하세요. sparkarc references/art.md 또는 skill read --topic art를 읽고 연결된 경우 work art 또는 control_prepare_art_brief로 화풍을 확인하세요. ID에는 이미지가 없습니다. 허용된 작업 공간에만 전달하고 작품을 수정하거나 게시하지 마세요. 기능이 부족하면 SparkArc 설정 → AI 플랫폼 및 모델 관리에서 이미지 모델과 프로토콜 설정을 안내하세요. 키는 설정에서만 입력하며 허락 없이 유료 API로 전환하지 마세요.",
     title: "외부 에이전트에 맡기기",
     boundary: "내장 전문가는 SparkArc에서 설정합니다. Codex 등에는 이번 의뢰만 복사하세요. 모델과 세션은 외부 앱이 관리합니다.",
@@ -1374,6 +1376,7 @@ const koKR = {
     noTake: "이 언어의 녹음 정보 없음",
   },
   imageUse: {
+    profileShots: "인물 이미지와 대사 비교 · {count}장",
     scripts: "별도 대본에서 사용된 곳 확인",
     explicit: "저장된 대본의 장면별 웹 연출을 추정합니다. 인물 이미지는 대사마다 선택되며 삽화가 배경과 인물을 가립니다. 파일 로드, 장면 도달 여부, 배포본은 확인하지 않습니다.",
     inherited: "이전 화면 유지",
@@ -1888,6 +1891,10 @@ const koKR = {
     stop: "보호한 장면에 영향 · 미리보기 전용",
   },
   frameBoard: {
+    localPick: "기기 이미지 비교",
+    localClear: "미리 보기 지우기",
+    localHint: "이 기기에서만 미리 봅니다. 한 장을 올린 뒤 현재 대사에 쓸지 결정하세요.",
+    localError: "열 수 있는 PNG, JPEG, WebP 이미지를 1~6장 선택하세요. 한 장당 최대 25 MiB입니다.",
     checkPoint: "이 부분이 잘릴까요?",
     checkHint: "원본을 눌러 위치를 잡고 방향키로 조절하세요. Enter로 중앙에 놓습니다. 가운데 자르기만 확인하며 작품을 변경하지 않습니다.",
     inside: "안쪽",

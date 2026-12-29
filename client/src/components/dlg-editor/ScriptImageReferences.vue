@@ -1,5 +1,5 @@
 <template>
-  <details @toggle="toggle">
+  <details :open="expanded" @toggle="toggle">
     <summary><slot>{{ t('imageUse.scripts') }}</slot></summary>
     <small>{{ t('imageUse.explicit') }}</small>
     <div v-if="rows.length" class="counts">
@@ -33,10 +33,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { findImageReferences, type ImageReferencePage } from '@/services/sceneReferences';
-const props = defineProps<{ project:string; asset:string }>();
+const props = defineProps<{ project:string; asset:string; expanded?:boolean }>();
 const { t } = useI18n();
 const rows = shallowRef<ImageReferencePage['items']>([]);
 const onlyAttention = ref(false);
@@ -46,6 +46,7 @@ const cursor = ref<string|null>('0:0');
 const busy = ref(false);
 const failed = ref(false);
 const controller = new AbortController();
+onMounted(() => { if (props.expanded) void load(); });
 onBeforeUnmount(() => controller.abort());
 function toggle(event:Event) {
   if ((event.target as HTMLDetailsElement).open && cursor.value === '0:0') void load();

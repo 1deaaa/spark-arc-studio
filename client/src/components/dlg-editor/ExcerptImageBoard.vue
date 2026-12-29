@@ -94,8 +94,8 @@
           </template>
         </template>
       </template>
-      <slot />
     </template>
+    <div v-show="opened"><slot /></div>
   </section>
 </template>
 
