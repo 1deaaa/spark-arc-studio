@@ -10,6 +10,23 @@
   <NovelThreads v-else-if="mode === 'reader'" :project="project" :chapter="chapter" :notes="notes"
     :paths="paths" :cut="cut" :disabled="disabled" @open="emit('open',$event)" />
   <template v-else-if="mode === 'book'">
+    <details v-if="reviews.length">
+      <summary>{{ t('threads.review') }} · {{ reviews.length }}</summary>
+      <article v-for="{ target, seed, issue } in reviews" :key="target.id">
+        <small>{{ t('threads.' + issue) }}</small>
+        <button v-if="seed" :disabled="disabled" @click="emit('open',seed.hit)">
+          <small>{{ seed.hit.display_path }} · {{ t('reviewDesk.location',seed.hit) }}</small>
+          <span>{{ seed.hit.before }}<mark>{{ seed.hit.matched }}</mark>{{ seed.hit.after }}</span>
+        </button>
+        <button :disabled="disabled" @click="emit('open',target.hit)">
+          <small>{{ t('storyTime.payoff') }} · {{ target.hit.display_path }}</small>
+          <span>{{ target.hit.before }}<mark>{{ target.hit.matched }}</mark>{{ target.hit.after }}</span>
+        </button>
+        <button v-if="!studying" class="repair" :disabled="disabled" @click="emit('annotate',target)">
+          <PenLine :size="14" /> {{ t('threads.repair') }}
+        </button>
+      </article>
+    </details>
     <NovelIdentity :project="project" :notes="inOrder" :paths="paths" :disabled="disabled" :can-edit="!studying"
       @edit="emit('annotate',$event)" @open="emit('open',$event)" @study="emit('study',$event)" />
     <NovelRhythm :book="book" :here="summary.here"
@@ -74,7 +91,7 @@ import NovelThreads from './NovelThreads.vue';
 import NovelIdentity from './NovelIdentity.vue';
 import type { newStudy } from '@/services/revealStudy';
 import NovelRhythm from './NovelRhythm.vue';
-import { novelContinuity, orderedNotes, storyOrder, type ReaderCut } from '@/utils/novelContinuity';
+import { novelContinuity, orderedNotes, threadReviews, storyOrder, type ReaderCut } from '@/utils/novelContinuity';
 import { useFileStore } from '../stores/fileStore';
 
 const props = defineProps<{ project: string; chapter: string | null; disabled: boolean; studying?:boolean; startReader?:boolean; cut?: ReaderCut }>();
@@ -89,6 +106,7 @@ const views = ['here','book','reader'] as const;
 const mode = ref<typeof views[number]>(props.startReader ? 'reader' : 'here');
 const paths = computed(() => flatOptions.value.map(option => option.value));
 const book = computed(() => orderedNotes(notes.value, paths.value, files.pathsByUnit));
+const reviews = computed(() => threadReviews(notes.value, book.value));
 const inOrder = computed(()=>book.value.ordered.map(row=>row.note));
 const summary = computed(() => novelContinuity(notes.value, paths.value, props.chapter, files.pathsByUnit,
   mode.value === 'reader' ? props.cut : undefined));
@@ -134,6 +152,7 @@ nav button { font:inherit; padding:11px 4px; place-items:center; text-align:cent
 nav button[aria-pressed=true] { color:var(--spark-revision-mark); box-shadow:inset 0 -2px; font-weight:600; }
 h3,summary { font-size:1em; margin:16px 0 5px; }
 summary { cursor:pointer; color:var(--spark-revision-mark); }
+.repair { display:flex; align-items:center; color:var(--spark-revision-mark); }
 .annotate { margin-block:18px; display:flex; align-items:center; justify-content:center; border:1px solid var(--action-edge);
   color:var(--action-ink); background:var(--action-paper); font:inherit; border-radius:6px; }
 mark { background:var(--spark-revision-wash); color:var(--spark-revision-mark); }

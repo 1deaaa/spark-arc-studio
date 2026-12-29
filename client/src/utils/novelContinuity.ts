@@ -40,6 +40,26 @@ export function earlier(seed:NovelNote, payoff:NovelNote, book:ReturnType<typeof
     seed.hit.offset+Array.from(seed.hit.matched).length<=payoff.hit.offset));
 }
 
+// 读者只看有效呼应。作者可在全书视图分别处理版本变化、改序和无法定位的关联。
+function linkIssue(seed: NovelNote | undefined, target: NovelNote, book: ReturnType<typeof orderedNotes>) {
+  const link = target.moment?.payoff_for;
+  if (!link || !seed || !isThread(seed)) return 'missing';
+  if (!earlier(seed, target, book)) return 'sequence';
+  if (seed.version !== link.version) return 'changed';
+}
+
+export function threadReviews(notes: NovelNote[], book: ReturnType<typeof orderedNotes>) {
+  const located = new Map(book.ordered.map(({ note }) => [note.id, note]));
+  return notes.flatMap(note => {
+    const link = note.moment?.payoff_for;
+    if (!link || note.moment?.aspect !== 'payoff') return [];
+    const target = located.get(note.id);
+    const seed = located.get(link.id);
+    const issue = target ? linkIssue(seed, target, book) : 'missing';
+    return issue ? [{ target: target ?? note, seed, issue }] : [];
+  });
+}
+
 // 只接受当前阅读范围内明确关联的较早原句。全书“已解决”没有发生位置，不能替读者提前关闭。
 export function readerThreads(book:ReturnType<typeof orderedNotes>,cut?:ReaderCut) {
   const notes=readThrough(book,cut);
@@ -50,7 +70,7 @@ export function readerThreads(book:ReturnType<typeof orderedNotes>,cut?:ReaderCu
     const link=note.moment?.payoff_for;
     if(!link || note.moment?.aspect!=='payoff' || pairs.has(link.id)) continue;
     const seed=seeds.get(link.id);
-    if(seed?.version===link.version && earlier(seed,note,book)) pairs.set(link.id,note.hit);
+    if(!linkIssue(seed,note,book)) pairs.set(link.id,note.hit);
   }
   return [...seeds.values()].map(note=>({hit:note.hit,payoff:pairs.get(note.id)}));
 }

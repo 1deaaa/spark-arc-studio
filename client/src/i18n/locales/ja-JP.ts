@@ -57,6 +57,12 @@ const jaJP = {
     reveal: '正体の判明',
   },
   threads: {
+    review: '要確認の回収箇所',
+    missing: '伏線の種類変更、削除または章が不明です',
+    sequence: '回収が伏線より後にありません',
+    changed: '伏線のメモが更新されました',
+    repair: 'リンクを編集',
+    relink: '下の新版に切り替える',
     skipped: '原文を確認できない {count} 件を除きました。',
     open: '伏線を振り返る',
     link: 'どの伏線を回収しましたか？',

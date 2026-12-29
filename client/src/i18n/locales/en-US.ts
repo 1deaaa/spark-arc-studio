@@ -57,6 +57,12 @@ const enUS = {
     reveal: 'Identity reveal',
   },
   threads: {
+    review: 'Payoffs to check',
+    missing: 'Clue removed, reclassified or unlocated',
+    sequence: 'Payoff no longer follows the clue',
+    changed: 'Clue annotation changed',
+    repair: 'Edit link',
+    relink: 'Use the updated clue below',
     skipped: 'Could not verify {count} passages. They are excluded.',
     open: 'Revisit clues',
     link: 'Which clue does this pay off?',

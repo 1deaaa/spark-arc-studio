@@ -57,6 +57,12 @@ const koKR = {
     reveal: '정체 공개',
   },
   threads: {
+    review: '확인할 회수 대목',
+    missing: '복선이 삭제되거나 종류가 바뀌었거나 위치를 찾지 못함',
+    sequence: '회수가 복선보다 뒤에 있지 않음',
+    changed: '복선 표시가 수정됨',
+    repair: '연결 수정',
+    relink: '아래 최신 표시 사용',
     skipped: '확인할 수 없는 원문 {count}건을 제외했습니다.',
     open: '복선 돌아보기',
     link: '어떤 복선이 회수됐나요?',

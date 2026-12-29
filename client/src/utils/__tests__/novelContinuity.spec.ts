@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { NovelNote } from '@/services/novelSearch';
 import { copyNote, itinerary } from '../storyJourney';
-import { readerThreads, viewpointMap, novelContinuity, storyOrder, orderedNotes, rhythmWindows } from '../novelContinuity';
+import { threadReviews, readerThreads, viewpointMap, novelContinuity, storyOrder, orderedNotes, rhythmWindows } from '../novelContinuity';
 
 it('只在读到明确关联的兑现原句后收束，改序和标记版本变化不沿用旧结论', () => {
   const seed = appearance('前',0,'灯');
@@ -19,7 +19,13 @@ it('只在读到明确关联的兑现原句后收束，改序和标记版本变�
   expect(read(3)[0].payoff).toMatchObject({ matched:'亮了', before:'🌧', after:'' });
   expect(JSON.stringify(read(3))).not.toMatch(/下一句|作者秘密|resolved/);
   expect(readerThreads(orderedNotes([seed,payoff],['中','前','后'],new Map([['u','中']]),'后'))[0].payoff).toBeUndefined();
+  const inspect = (paths:string[]) => threadReviews([seed,payoff],
+    orderedNotes([seed,payoff],paths,new Map([['u','中']])));
+  expect(inspect(['前','中'])).toEqual([]);
+  expect(inspect(['中','前'])[0].issue).toBe('sequence');
+  expect(inspect(['中'])[0].issue).toBe('missing');
   seed.version++;
+  expect(inspect(['前','中'])[0].issue).toBe('changed');
   expect(read(3)[0].payoff).toBeUndefined();
 });
 

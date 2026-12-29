@@ -57,6 +57,12 @@ const zhCN = {
     reveal: '身份揭露',
   },
   threads: {
+    review: '待核对的呼应',
+    missing: '原标记不再是伏笔，或章节无法定位',
+    sequence: '兑现已不在伏笔之后',
+    changed: '伏笔标记有新版',
+    repair: '修改关联',
+    relink: '改用下方新版标记',
     skipped: '有 {count} 处原句无法核实，未计入。',
     open: '回看伏笔',
     link: '这句兑现了哪条伏笔？',

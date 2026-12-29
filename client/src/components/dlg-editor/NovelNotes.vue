@@ -33,6 +33,9 @@
         <small>{{ t('threads.link') }}</small>
         <ui-select filterable clearable :disabled="saving || loading" :options="seeds"
           :placeholder="t('threads.link')" :value="linked?.value ?? null" @update:value="linkPayoff" />
+        <ui-button v-if="updatedSeed && !loading" :disabled="saving" size="small"
+          @click="linkPayoff(updatedSeed.value)">{{ t('threads.relink') }}</ui-button>
+        <small v-if="updatedSeed && !loading">{{ updatedSeed.label }}</small>
         <ui-button v-if="draft.moment.payoff_for && !linked && !loading" :disabled="saving" size="small"
           @click="linkPayoff(null)">{{ t('threads.unlink') }}</ui-button>
       </template>
@@ -106,6 +109,10 @@ const seeds = computed(() => {
   return book.ordered.flatMap(({ note }) => note.id !== target.id && isThread(note) && earlier(note,end,book)
     ? [{ value: note.id, version: note.version,
       label: [note.hit.display_path, t('reviewDesk.location', note.hit), note.hit.matched, note.text].join(' · ') }] : []);
+});
+const updatedSeed = computed(() => {
+  const link = draft.value?.moment?.payoff_for;
+  return seeds.value.find(row => row.value === link?.id && row.version !== link.version);
 });
 const linked = computed(() => {
   const link = draft.value?.moment?.payoff_for;
