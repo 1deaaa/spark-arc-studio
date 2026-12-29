@@ -5,6 +5,49 @@ export function matchesClip(clip:LocalClip,row:Rows[number],track:string) {
   return clip.track===track && clip.source===row.source && clip.speaker===row.speaker;
 }
 
+export function rehearsalClips(rows: Rows, track: string, clips: Map<string, LocalClip>) {
+  return rows.map(row => {
+    const take = row.key && clips.get(row.key);
+    return take && !row.stale && matchesClip(take, row, track) ? take.file : undefined;
+  });
+}
+
+// 用录音的结束事件换句。切换分支时旧播放器迟到的事件不能推进新路线。
+export function playLocalTake(file: File, advance: () => void, failed: () => void) {
+  const player = new Audio();
+  const url = URL.createObjectURL(file);
+  let active = true;
+  function stop() {
+    if (!active) return;
+    active = false;
+    clearTimeout(timer);
+    player.onended = player.onerror = player.onloadedmetadata = null;
+    player.pause();
+    player.removeAttribute('src');
+    URL.revokeObjectURL(url);
+  }
+  function fail() {
+    if (!active) return;
+    stop();
+    failed();
+  }
+  let timer = setTimeout(fail, 10000);
+  player.onloadedmetadata = () => {
+    if (!validClipTime(Math.round(player.duration * 1000))) return fail();
+    clearTimeout(timer);
+    timer = setTimeout(fail, Math.ceil(player.duration * 1000) + 10000);
+  };
+  player.onended = () => {
+    if (!active) return;
+    stop();
+    advance();
+  };
+  player.onerror = fail;
+  player.src = url;
+  player.play().catch(fail);
+  return stop;
+}
+
 export function untimedClips(rows:Rows,track:string,clips:Map<string,LocalClip>,edits:Record<string,TakeFields>) {
   return rows.flatMap((row,index)=>{
     const key=row.key;

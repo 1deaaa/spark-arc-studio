@@ -1665,6 +1665,10 @@ const enUS = {
     uncertain: "Unconfirmed",
   },
   listen: {
+    stage: 'Play from here · {n}/{total} voiced',
+    stageHint: 'Lines advance when audio ends. Missing or unverified takes use silent caption timing. Stops at choices and events.',
+    voiced: 'Local voice',
+    playError: 'Playback stopped. Check this recording and browser playback permissions.',
     measureAll: "Measure missing timings locally · {n} lines",
     review: "Skipped {n} unreadable or out-of-range recordings. Only blank timings are filled. Cancel before saving to discard.",
     fill: "Fill selected timings · {n} lines",

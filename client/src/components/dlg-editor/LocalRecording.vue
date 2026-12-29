@@ -9,6 +9,12 @@
       <input ref="many" type="file" hidden multiple :accept="extensions" @change="pick($event,false)" />
     </div>
     <small v-if="result" role="status">{{ t('listen.result',result) }}</small>
+    <div v-if="available" class="timing">
+      <button type="button" :disabled="scanning" @click="rehearse">
+        <Headphones :size="15"/>{{ t('listen.stage',{ n: available, total: takes.length }) }}
+      </button>
+      <small>{{ t('listen.stageHint') }}</small>
+    </div>
     <div v-if="canBatch" class="timing">
       <button v-if="!measurements && !scanning" type="button" @click="scan">{{ t('listen.measureAll',{n:untimed.length}) }}</button>
       <button v-if="scanning" type="button" @click="cancel">{{ t('common.cancel') }} · {{ progress }}/{{ untimed.length }}</button>
@@ -33,7 +39,7 @@
         <button type="button" @click="remove">{{ t('listen.forget') }}</button>
       </div>
       <small v-if="stale" role="alert">{{ t('listen.changed') }}</small>
-      <audio ref="audio" v-if="src" :key="src" controls preload="metadata" :src="src" @loadedmetadata="measure"
+      <audio ref="audio" v-if="src" :key="src" controls preload="metadata" @play="emit('stop')" :src="src" @loadedmetadata="measure"
         @error="failed=true" :aria-label="clip.file.name" />
       <small v-if="failed" role="alert">{{ t('listen.failed') }}</small>
       <button type="button" v-else-if="duration && !stale" :disabled="duration===timing"
@@ -46,11 +52,11 @@
 import {computed,ref,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue';
 import {Headphones} from '@lucide/vue';
 import {useI18n} from 'vue-i18n';
-import {matchesClip,readClipTime,untimedClips} from '@/services/clipTimes';
+import {rehearsalClips,matchesClip,readClipTime,untimedClips} from '@/services/clipTimes';
 import {localClips,validClipTime,type TakeFields,type LocalClip,type recordingRows} from '@/services/recordingSheet';
 
 const props=defineProps<{rows:ReturnType<typeof recordingRows>;current:number;track:string;changes:Record<string,TakeFields>;timing:number|null;visible:boolean}>();
-const emit=defineEmits<{timing:[ms:number]; fill:[updates:{index:number;ms:number}[]]}>();
+const emit=defineEmits<{rehearse:[takes:(File|undefined)[]]; stop:[]; timing:[ms:number]; fill:[updates:{index:number;ms:number}[]]}>();
 const {t}=useI18n();
 const extensions='.wav,.mp3,.ogg,.m4a,.flac';
 const one=ref<HTMLInputElement>(), many=ref<HTMLInputElement>();
@@ -64,6 +70,13 @@ const clip=computed(()=>row.value?.key && clips.value.get(row.value.key) || unde
 const count=computed(()=>props.rows.filter(r=>r.key && clips.value.has(r.key)).length);
 const stale=computed(()=>!!clip.value && !matchesClip(clip.value,row.value,props.track));
 const untimed=computed(()=>untimedClips(props.rows,props.track,clips.value,props.changes));
+const takes=computed(()=>rehearsalClips(props.rows,props.track,clips.value).slice(props.current));
+const available=computed(()=>takes.value.filter(Boolean).length);
+function rehearse() {
+  audio.value?.pause();
+  emit('rehearse',takes.value);
+}
+watch([clips,expanded],()=>emit('stop'));
 const canBatch=computed(()=>count.value>1 && untimed.value.length>0);
 const scanning=ref(false);
 const progress=ref(0);

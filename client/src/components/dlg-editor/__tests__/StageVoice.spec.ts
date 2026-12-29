@@ -1,0 +1,73 @@
+import { mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
+import { afterEach, expect, it, vi } from 'vitest';
+import { rehearsalClips } from '@/services/clipTimes';
+import { compileExcerpt } from '@/services/excerptScene';
+import { recordingRows } from '@/services/recordingSheet';
+import ExcerptStage from '../ExcerptStage.vue';
+
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+it('按原句、说话人和分支匹配，保留无录音行的位置', () => {
+  const rows = recordingRows({ text: '雨停了\n开门', version: 1, speaker: '澄', fork: false, branches: [],
+    cues: [{ key: 'a', line: 1, takes: {} }] }, 'zh-cn');
+  const file = new File(['voice'], 'a.wav');
+  const take = { source: '开门', speaker: '澄', track: 'main', file };
+  const clips = new Map([['a', take]]);
+  expect(rehearsalClips(rows, 'main', clips)).toEqual([undefined, file]);
+  expect(rehearsalClips(rows, 'choice:留下', clips)[1]).toBeUndefined();
+  for (const patch of [{ speaker: '沐' }, { source: '关门' }, { stale: true }]) {
+    expect(rehearsalClips([{ ...rows[1], ...patch }], 'main', clips)[0]).toBeUndefined();
+  }
+});
+
+it('声音结束才换句，换路线后旧事件无效，听排停止即释放本地地址', async () => {
+  vi.useFakeTimers();
+  const revoke = vi.fn();
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = vi.fn(() => 'blob:test');
+    static revokeObjectURL = revoke;
+  });
+  const players: FakeAudio[] = [];
+  class FakeAudio {
+    constructor() { players.push(this); }
+    play = vi.fn(async () => {});
+    pause = vi.fn();
+    removeAttribute = vi.fn();
+    onended?: () => void;
+    onerror?: () => void;
+  }
+  vi.stubGlobal('Audio', FakeAudio);
+  const file = new File(['voice'], 'a.wav');
+  const scenes = compileExcerpt('渡口', '澄', '雨停了\n开门', [
+    { label: '留下', outcome: '等到天亮' }, { label: '离开', outcome: '末班船' },
+  ])!.scenes;
+  const view = mount(ExcerptStage, { props: { scenes } });
+  view.vm.rehearse(0, 1, null, [file, file]);
+  await nextTick();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(view.text()).toContain('雨停了');
+  players[0].onended!();
+  await nextTick();
+  expect(view.text()).toContain('开门');
+  const late = players[1].onended!;
+  view.vm.rehearse(0, 0, 1, [file]);
+  await nextTick();
+  expect(players[1].pause).toHaveBeenCalled();
+  late();
+  await nextTick();
+  expect(view.text()).toContain('末班船');
+  expect(players[2].pause).not.toHaveBeenCalled();
+  players[2].onerror!();
+  await nextTick();
+  expect(view.text()).toContain('listen.playError');
+  expect(revoke).toHaveBeenCalledTimes(3);
+  view.vm.rehearse(0, 1, null, [file, file]);
+  await nextTick();
+  view.unmount();
+  expect(revoke).toHaveBeenCalledTimes(4);
+});

@@ -16,7 +16,7 @@
         <RotateCcw :size="16" />
       </button>
       <span v-if="!comparing">{{ route < 0 ? t('excerpt.opening') : letter(route) }}　{{ index + 1 }} / {{ track.length }}</span>
-      <button v-if="!comparing && track.length > 1" class="play" :aria-pressed="playing"
+      <button v-if="!comparing && (track.length > 1 || playing)" class="play" :aria-pressed="playing"
         :disabled="!playing && (index + 1 >= track.length || !!waiting)" @click="playing ? pause() : playing=true">
         <Pause v-if="playing" :size="14" /><Play v-else :size="14" />
         {{ t(playing ? 'excerpt.pause' : 'excerpt.autoplay') }}
@@ -72,7 +72,9 @@
       </template>
       <template v-else>
         <div class="dialogue" aria-live="polite" aria-atomic="true">
-          <div v-if="playing" :key="index" class="pace" aria-hidden="true" :style="{ animationDuration: delay + 'ms' }"></div>
+          <small v-if="take && playing">{{ t('listen.voiced') }}</small>
+          <small v-else-if="audioFailed" role="alert">{{ t('listen.playError') }}</small>
+          <div v-else-if="playing" :key="index" class="pace" aria-hidden="true" :style="{ animationDuration: delay + 'ms' }"></div>
           <strong>{{ line.chr === -1 ? t('excerpt.narrator') : line.speaker }}</strong>
           <p :key="route + ':' + index">{{ spoken }}</p>
           <div v-if="caption?.translation" class="subtitle" :key="'caption:'+route+':'+index">{{ caption.translation }}</div>
@@ -99,7 +101,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { playLocalTake } from '@/services/clipTimes';
+import { computed, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { excerptForks } from '@/services/excerptScene';
 import { readingDuration, type Captions } from '@/services/recordingSheet';
@@ -159,7 +162,12 @@ function togglePreview() {
 // 仅为本地默读预演估算停留时间，不改写演出文件或配音时长。
 const caption = computed(()=>route.value<0 ? props.captions?.main[index.value] : props.captions?.branches[route.value]?.[index.value]);
 const delay = computed(()=>caption.value?.duration_ms ?? readingDuration(line.value?.txt ?? ''));
-const rehearsal=ref<{end:number}>();
+const rehearsal=shallowRef<{start:number;end:number;takes?:(File|undefined)[]}>();
+const audioFailed=ref(false);
+const take=computed(()=>{
+  const run=rehearsal.value;
+  return run?.takes?.[index.value-run.start];
+});
 function pause() {
   playing.value=false;
   if (rehearsal.value) {
@@ -175,19 +183,30 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', pause);
   stage.value?.closest('dialog')?.removeEventListener('close', pause);
 });
-watch([comparing, () => props.scenes], pause);
+watch(comparing, active => { if (active) pause(); });
+watch(() => props.scenes, pause);
 watch([playing, index, delay, rehearsal], ([active], _, cleanup) => {
   if (!active) return;
-  if (!line.value || waiting.value || (!rehearsal.value && index.value + 1 >= track.value.length)) return pause();
-  const timer = window.setTimeout(() => {
-    if (index.value >= (rehearsal.value?.end ?? track.value.length-1)) pause();
+  audioFailed.value=false;
+  if (!line.value || (!rehearsal.value && (waiting.value || index.value + 1 >= track.value.length))) return pause();
+  const advance = () => {
+    if (waiting.value || index.value >= (rehearsal.value?.end ?? track.value.length-1)) pause();
     else index.value++;
-  }, delay.value);
+  };
+  if (take.value) {
+    cleanup(playLocalTake(take.value, advance, () => {
+      pause();
+      audioFailed.value=true;
+    }));
+    return;
+  }
+  const timer = window.setTimeout(advance, delay.value);
   cleanup(() => window.clearTimeout(timer));
 });
 
 function go(branch: number, at: number) {
   pause();
+  audioFailed.value=false;
   settled.value = false;
   comparing.value = false;
   route.value = branch;
@@ -195,14 +214,14 @@ function go(branch: number, at: number) {
 }
 
 defineExpose({
-  rehearse(start:number,end:number,branch:number|null) {
+  rehearse(start:number,end:number,branch:number|null,takes?:(File|undefined)[]) {
     const lines=branch===null?trunk.value:forks.value[branch]?.dia;
     if (!lines?.[start] || !lines[end] || end<start) return;
     expanded.value=true;
     // 从同一句切换版本时，旧预演的停止事件不能清掉新节奏。
     rehearsal.value=undefined;
     go(branch??-1,start);
-    rehearsal.value={end};
+    rehearsal.value={start,end,takes};
     playing.value=true;
     stage.value?.scrollIntoView?.({block:'nearest'});
   },

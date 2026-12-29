@@ -111,6 +111,7 @@
             :project="project" :language="language" :current="current" :rows="rows" :changes="changes"
             @apply="applyVoices" />
           <LocalRecording :key="JSON.stringify([project,item.id,language])" :changes="changes" @fill="fillTimes" :rows="rows" :current="current" :track="track.key"
+            @rehearse="previewPace(current, [], $event)" @stop="stopPace"
             :visible="visible && opened" :timing="fields.duration_ms" @timing="update({duration_ms:$event})" />
           <label v-if="active.stale" class="review-line">
             <input type="checkbox" v-model="reviewed" :value="active.key" />
@@ -193,7 +194,7 @@ import { recordingRows,recordingSheet,validClipTime,captionPlan,type CaptionMode
   recordingTracks,recordingReviews,recordingTargets,stageCaptions,type VoiceReference,type RecordingRequest,type CueEdit,type TakeFields } from '@/services/recordingSheet';
 
 const props=defineProps<{shots?:ExcerptShot[];project:string;item:SavedExcerpt;current:number;busy:boolean;blocked:boolean;visible:boolean}>();
-const emit=defineEmits<{rehearse:[start:number,end:number,branch:number|null];stopPace:[];seek:[index:number,branch:number|null];save:[request:RecordingRequest]}>();
+const emit=defineEmits<{rehearse:[start:number,end:number,branch:number|null,takes?:(File|undefined)[]];stopPace:[];seek:[index:number,branch:number|null];save:[request:RecordingRequest]}>();
 const { t,locale }=useI18n();
 const opened=ref(false);
 const tag=ref(locale.value.startsWith('en')?'zh-CN':'en-US');
@@ -309,7 +310,7 @@ function stopPace() {
   preview.value=undefined;
   emit('stopPace');
 }
-function previewPace(at:number,points:PacePoint[]) {
+function previewPace(at:number,points:PacePoint[],takes?:(File|undefined)[]) {
   if (!opened.value || props.busy || props.blocked || incoming.value || invalidTime.value) return;
   const overlay={...changes.value};
   for (const {index,ms} of points) {
@@ -319,7 +320,7 @@ function previewPace(at:number,points:PacePoint[]) {
   preview.value=overlay;
   localLine.value=at;
   const part=track.value;
-  emit('rehearse',part.start+at,part.start+rows.value.length-1,part.branch);
+  emit('rehearse',part.start+at,part.start+rows.value.length-1,part.branch,takes);
 }
 watch([opened,()=>props.visible,()=>props.blocked,track,language,incoming,invalidTime],stopPace);
 watch(changes,stopPace,{deep:true});
