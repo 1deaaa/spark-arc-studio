@@ -134,3 +134,33 @@ it('按完整角色折算单价与上限，代号试画共用分批，费用不�
   expect(jobs()[0].description).toBe('黑发');
   view.unmount();
 });
+
+it('已核对的序号在普通和代号补画中都跳过，按剩余张数计费并可撤销',async()=>{
+  const missing=[{id:'71',name:'旧友'},{id:'92',name:'旅人'}];
+  const view=mount(SpriteBrief,{
+    props:{project:'港口',missing},
+    global:{plugins:[createI18n({legacy:false,locale:'zh-CN',messages:{'zh-CN':zhCN}})]},
+  });
+  await view.get('button').trigger('click');
+  await view.get('select').setValue('3');
+  await view.get('[aria-expanded]').trigger('click');
+  const preview=()=>view.get<HTMLTextAreaElement>('textarea[readonly]').element.value;
+  const slots=view.findAll('.receipts button');
+  for(const i of [0,1,2,3,5]) await slots[i].trigger('click');
+  await view.get('.budget input').setValue('1');
+  expect(preview()).toContain('sprite-92-02.png');
+  expect(preview()).not.toMatch(/旧友|sprite-92-01|sprite-92-03/);
+  await view.get('.line input[type=checkbox]').setValue(true);
+  await view.get('.studies textarea').setValue('黑发');
+  const entries=JSON.parse(preview().split('\n\n').at(-1)!);
+  expect(entries[0].files).toEqual([expect.stringMatching(/^sprite-s[a-f0-9]{12}-02\.png$/)]);
+  expect(preview()).not.toMatch(/旧友|旅人|港口/);
+  await slots[4].trigger('click');
+  expect(preview()).toBe('');
+  await slots[5].trigger('click');
+  expect(preview()).toContain('-03.png');
+  await view.setProps({missing:[{id:'92',name:'新人物'}]});
+  await view.get('.cast input').setValue(true);
+  expect(view.findAll('.receipts [aria-pressed=true]')).toHaveLength(0);
+  view.unmount();
+});

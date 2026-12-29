@@ -6,17 +6,16 @@ function amount(text:string) {
   return value>0 ? value : null;
 }
 
-export function spriteBudget(cap:string, unit:string, spend:string, copies:number) {
+export function spriteBudget(cap:string, unit:string, spend:string) {
   const count=cap.trim();
   const maximum=count ? (/^[1-9]\d{0,3}$/.test(count)?Number(count):0) : Infinity;
   const price=amount(unit);
   const budget=amount(spend);
   if (!maximum || (unit.trim() && !price) || (spend.trim() && (!budget || !price))) {
-    return {error:'badBudget',roles:0,price:null} as const;
+    return {error:'badBudget',allowance:0,price:null} as const;
   }
   const allowance=Math.min(maximum,price && budget ? Math.floor(budget/price) : Infinity);
-  const roles=Math.floor(allowance/copies);
-  return {error:roles ? null : 'tooSmall',roles,price} as const;
+  return {error:null,allowance,price} as const;
 }
 
 export function estimateCost(price:number,count:number) {

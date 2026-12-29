@@ -44,6 +44,11 @@
               <option v-for="role in missing" :key="role.id" :value="role.id">{{ role.name }} · #{{ role.id }}</option>
             </select>
           </label>
+          <button v-if="slotNumber && role && current.ready && !current.error" type="button" :disabled="pending"
+            :aria-pressed="!!received?.get(role.id)?.has(slotNumber)"
+            @click="emit('mark',role.id,slotNumber)">
+            {{ t(received?.get(role.id)?.has(slotNumber)?'castArt.unmark':'castArt.mark',{n:slotNumber}) }}
+          </button>
           <p v-if="role">{{ t('castArt.default',{name:role.name}) }}</p>
           <button type="button" :disabled="pending || !role?.name.trim() || !current.ready" @click="submit">
             <Upload :size="15"/> {{ t(pending ? 'castArt.saving' : 'castArt.use') }}
@@ -61,10 +66,10 @@ import {Images,Upload} from '@lucide/vue';
 import {useI18n} from 'vue-i18n';
 import {getPresentationErrorStatus,uploadPresentationSprite,type PresentationManifest} from '@/services/presentationService';
 
-const props=defineProps<{aliases?:ReadonlyMap<string,string>;project:string; missing:{id:string;name:string}[]}>();
-const emit=defineEmits<{accepted:[project:string,id:string,manifest:PresentationManifest]}>();
+const props=defineProps<{copies?:number;received?:ReadonlyMap<string,ReadonlySet<number>>;aliases?:ReadonlyMap<string,string>;project:string; missing:{id:string;name:string}[]}>();
+const emit=defineEmits<{mark:[id:string,n:number];accepted:[project:string,id:string,manifest:PresentationManifest]}>();
 const {t}=useI18n();
-type Candidate={file:File;src:string;id:string;ready:boolean;error:string;size?:string};
+type Candidate={suggested:string;slot:number;file:File;src:string;id:string;ready:boolean;error:string;size?:string};
 const picker=ref<HTMLInputElement>();
 const items=ref<Candidate[]>([]);
 const index=ref(0);
@@ -72,6 +77,10 @@ const fileError=ref(false);
 const pending=ref(false);
 const current=computed(()=>items.value[index.value]);
 const role=computed(()=>props.missing.find(r=>r.id===current.value?.id));
+const slotNumber=computed(()=>{
+  const item=current.value;
+  return item && item.suggested===item.id && item.slot>0 && item.slot<=(props.copies??0) ? item.slot : 0;
+});
 const tones=['paper','night','grid'] as const;
 const backdrop=ref<typeof tones[number]>('grid');
 const compare=ref(false);
@@ -111,10 +120,11 @@ function choose(){
   }
   clear();
   items.value=files.map(file=>{
-    const key=/^sprite-([0-9]{1,20}|s[a-f0-9]{12})-[0-9]+\.png$/i.exec(file.name)?.[1].toLowerCase();
+    const match=/^sprite-([0-9]{1,20}|s[a-f0-9]{12})-([0-9]+)\.png$/i.exec(file.name);
+    const key=match?.[1].toLowerCase();
     const suggested=key?.startsWith('s') ? props.aliases?.get(key) : key;
     const id=props.missing.find(r=>r.id===suggested)?.id ?? '';
-    return {file,src:URL.createObjectURL(file),id,ready:false,error:''};
+    return {file,src:URL.createObjectURL(file),id,suggested:id,slot:Number(match?.[2]??0),ready:false,error:''};
   });
 }
 function loaded(event:Event){

@@ -55,3 +55,26 @@ it('仅用本面板的代号建议角色，未知代号留空，不自动上传'
   expect(view.emitted('accepted')).toBeUndefined();
   view.unmount();
 });
+
+it('收图只建议匹配，已载入且作者认可对应角色后才可标记候选号',async()=>{
+  vi.stubGlobal('URL',class extends URL {
+    static createObjectURL(file:File) {return 'blob:'+file.name;}
+    static revokeObjectURL=vi.fn();
+  });
+  const view=mount(SpriteIntake,{props:{project:'渡口',copies:3,missing:[{id:'7',name:'灯'},{id:'8',name:'雨'}]}});
+  const files=[new File(['image'],'sprite-7-02.png',{type:'image/png'})];
+  const input=view.get('input');
+  Object.defineProperty(input.element,'files',{value:files});
+  await input.trigger('change');
+  const mark=()=>view.findAll('button').find(button=>button.text()==='castArt.mark');
+  expect(mark()).toBeUndefined();
+  await view.get('figure img').trigger('load');
+  expect(view.emitted('mark')).toBeUndefined();
+  await view.get('select').setValue('8');
+  expect(mark()).toBeUndefined();
+  await view.get('select').setValue('7');
+  await mark()!.trigger('click');
+  expect(view.emitted('mark')).toEqual([['7',2]]);
+  expect(view.emitted('accepted')).toBeUndefined();
+  view.unmount();
+});

@@ -606,6 +606,12 @@ const enUS = {
     review: "{n} skipped passages need review",
   },
   castArt: {
+    gaps: "Checked {done} · {left} remaining",
+    localMarks: "Mark existing candidate numbers for both modes. Local to this panel, no upload. Changes regroup from the first batch.",
+    slot: "Candidate {n}",
+    mark: "Skip existing candidate {n}",
+    unmark: "Undo skip for candidate {n}",
+    exactFiles: "Produce only the listed files. Keep the numbers. Check existing files before proceeding and never overwrite them.",
     budget: "Plan this batch",
     cost: "About {amount} this batch",
     ceiling: "Up to {n} images",

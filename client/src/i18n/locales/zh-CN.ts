@@ -606,6 +606,12 @@ const zhCN = {
     review: "{n} 处原句需要重新确认，本次跳过",
   },
   castArt: {
+    gaps: "已核对 {done} 张 · 还需 {left} 张",
+    localMarks: "勾选本机已有的候选号，两个委托模式共用。仅本面板记住，不上传。调整标记会从首批重新分组。",
+    slot: "候选 {n}",
+    mark: "已有第 {n} 张，补画时跳过",
+    unmark: "撤销第 {n} 张的跳过标记",
+    exactFiles: "只补下列文件，保留原编号。若文件已存在，先核对，不覆盖。",
     budget: "控制本批用量",
     cost: "本批约 {amount}",
     ceiling: "最多 {n} 张",
