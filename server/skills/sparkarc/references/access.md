@@ -49,6 +49,6 @@
 
 核对人物改动的影响时，在作者允许的阅读范围内分别查原设定的关键短语、新设定与姓名。允许查完整作品时用 work search 的 all 范围。按章节列出原句、说话人或时间线索，区分同名、回忆和不同路线。文字相同不等于矛盾。仅提交人物提案不会修改正文，勿把全文命中当作批量替换授权。
 
-作者按项目和入口临时授权。先核对当前入口可用命令，权限不足时停止改稿，不切换入口绕过限制。使用 CLI 时，使用 change inspect 获取正文与 revision，按 change.propose 的 schema 组织 edits，先用 change propose --dry-run 预览。确认符合用户意图后再提交待审提案。保留 request_id，用 change status 查询采纳结果。使用 MCP 时，传 project_name 和 path 获取基线。提交参数含 project_name 和 request，request 内放 request_id、dry_run 和 input 对象。input 含 path、base（刚读到的 revision）、edits（每项有 search 和 replacement）。先将 dry_run 设为 true，确认预览后再设为 false。超时用 project_name 与 request_id 查询。只有 committed 才报告已写入，核对 selected 中从零开始的条目。冲突后重新比较，禁止强制覆盖。
+作者按项目和入口临时授权。先核对当前入口可用命令，权限不足时停止改稿，不切换入口绕过限制。使用 CLI 时，使用 change inspect 获取正文、revision 与 review_scope。将 review_scope 原样放进提案 JSON，后续读取与查状态带 --review-scope。项目标识冲突时保留草稿，先核对目标，不可去掉标识后重试。旧版未返回该字段时，说明缺少跨项目保护并核对作品，按 change.propose 的 schema 组织 edits，先用 change propose --dry-run 预览。确认符合用户意图后再提交待审提案。保留 request_id，用 change status 查询采纳结果。使用 MCP 时，传 project_name 和 path 获取基线。提交参数含 project_name 和 request，request 内放 request_id、dry_run 和 input 对象。input 含 path、base（刚读到的 revision）、review_scope（同次读取的项目审阅标识）、edits（每项有 search 和 replacement）。先将 dry_run 设为 true，确认预览后再设为 false。超时用 project_name、review_scope 与 request_id 查询。只有 committed 才报告已写入，核对 selected 中从零开始的条目。冲突后重新比较，禁止强制覆盖。
 
 发布前先查看 problem。按相对路径、场景和行号核对第一处错误，修订后重查。向作者列出 ignored_visuals 中被跳过的旧演出。此检查不触发模型、发布或游戏运行。

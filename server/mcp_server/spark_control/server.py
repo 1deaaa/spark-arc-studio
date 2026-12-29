@@ -226,21 +226,21 @@ def workspace_capabilities(project_name: str) -> str:
 
 
 @mcp.tool(name=INSPECT.mcp_name)
-def inspect_change_base(project_name: str, path: str) -> str:
-    """作者临时授权后按稿件路径或 character:数字编号 读取改稿基线和版本，可能含构思。仅在用户要求改稿时调用。"""
-    return _work_query(INSPECT, project_name, path=path)
+def inspect_change_base(project_name: str, path: str, review_scope: str | None = None) -> str:
+    """作者临时授权后按稿件路径或 character:数字编号 读取改稿基线和版本，可能含构思。仅在用户要求改稿时调用。保留 review_scope，后续请求原样带回。"""
+    return _work_query(INSPECT, project_name, path=path, review_scope=review_scope)
 
 
 @mcp.tool(name=PROPOSE.mcp_name)
 def propose_change(project_name: str, request: ProposeInput) -> str:
-    """作者临时授权后提出待审改稿。request.input 为提案对象，dry_run=true 仅预览，提交不会修改正文。"""
+    """作者临时授权后提出待审改稿。request.input 携带读取时的 review_scope 和提案正文，dry_run=true 仅预览，提交不会修改正文。"""
     return _work_query(PROPOSE, project_name, **request.model_dump())
 
 
 @mcp.tool(name=STATUS.mcp_name)
-def get_change_status(project_name: str, request_id: str) -> str:
-    """按请求编号查询提案，仅 committed 表示作者已采纳，须核对 selected 和实际正文。"""
-    return _work_query(STATUS, project_name, request_id=request_id)
+def get_change_status(project_name: str, request_id: str, review_scope: str | None = None) -> str:
+    """带回 review_scope 按请求编号查询提案，仅 committed 表示作者已采纳，须核对 selected 和实际正文。"""
+    return _work_query(STATUS, project_name, request_id=request_id, review_scope=review_scope)
 
 
 def _work_query(command, project_name, **args):

@@ -15,8 +15,9 @@ from core.manuscript_lock import manuscript_lock
 from core.text_patch import PatchPlan, plan_patch
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from core.project_private import private_folder
+from core.utils import project_instance_key
 from story.change_impact import check_impact, outline_impact, find_change_targets, locate_dialogue_edits, replay_edit, speaker_edits
-from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, ProfileDialogueProposal, ProfileDraft, ImageComparison, ImageDraft, OutlineDraft, WorldDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
+from story.change_contract import ChangeImpact, REQUEST, ExternalProposal, BatchDecision, Channel, Decision, Edit, ProfileDialogueProposal, ProfileDraft, ImageComparison, ImageDraft, OutlineDraft, WorldDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
 from story.file_naming import build_display_story_path, resolve_manuscript
 
 
@@ -182,13 +183,19 @@ class ChangeBook:
         with self._locked_project():
             if not self._enabled(channel):
                 raise PermissionError("项目未授权")
+            draft = ExternalProposal.model_validate(args["input"]) if operation == "propose" else None
+            scope = project_instance_key(self.user, self.project)
+            expected = draft.review_scope if draft else args.get("review_scope")
+            if expected is not None and expected != scope:
+                raise ChangeConflict("改稿所属项目已变化，请核对作品后重新读取")
             if operation == "inspect":
                 snapshot = read_review_source(self.user, self.project, args["path"]).snapshot
-                return vars(snapshot)
+                return {**vars(snapshot), "review_scope": scope}
             if operation == "status":
                 return self._load(args["request_id"])
-            if operation == "propose":
-                proposal = Proposal.model_validate(args["input"])
+            if draft:
+                # 项目校验先于回执复用；校验字段不改变旧提案摘要及跨入口幂等语义。
+                proposal = Proposal.model_validate(draft.model_dump(exclude={"review_scope"}))
                 return self._propose(proposal, args["request_id"], args["dry_run"], channel)
             raise ValueError("无效操作")
 

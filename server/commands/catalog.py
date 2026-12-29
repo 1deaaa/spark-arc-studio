@@ -18,8 +18,7 @@ from story.arc_replay import Recording, ReplayReport
 from story.route_check import Report
 from story.novel_archive import ArchiveReport
 from story.manuscript import Preview, RecutPlan, RecutReport
-from story.change_contract import REQUEST, ChangeReceipt, Proposal
-from core.text_revision import TextSnapshot
+from story.change_contract import REQUEST, ChangeReceipt, ExternalProposal, ReviewScope, ReviewSnapshot
 from story.game_check import CheckReport, Issue
 from story.game_bindings import EventCoverage, HostSample
 from story.game_package import CursorChange, PackageReceipt
@@ -121,12 +120,20 @@ class ReplayInput(InspectInput, InventoryInput):
     limit: int = Field(default=50, ge=1, le=200, description="每页回放位置数，最多 200")
 
 
-class StatusInput(Arguments):
+class ReviewInspectInput(InspectInput):
+    review_scope: ReviewScope = None
+
+
+class RequestIdInput(Arguments):
     request_id: str = Field(pattern=REQUEST, description="项目内唯一请求编号")
 
 
-class ProposeInput(StatusInput):
-    input: Proposal = Field(description="包含 path、base 和 edits 的对象，CLI 传 JSON 文件路径或 - 从标准输入读取")
+class StatusInput(RequestIdInput):
+    review_scope: ReviewScope = None
+
+
+class ProposeInput(RequestIdInput):
+    input: ExternalProposal = Field(description="包含 path、base、review_scope 和 edits 的对象，CLI 传 JSON 文件路径或 - 从标准输入读取")
     dry_run: bool = Field(default=False, description="预览且不保存提案")
 
 
@@ -626,7 +633,7 @@ GAME_CHECK = Command("game.check", "核对剧情包、游戏动作清单、存�
                      example_args=("--package", "fog.json", "--manifest", "presenter/Portable/actions.json",
                                    "--routes", "client/src/examples/fog-harbor/routes.json"))
 
-INSPECT = Command("change.inspect", "读取授权的稿件、大纲 setting:outline、世界观 setting:worldview 或角色设定 character:数字编号 与基线版本", InspectInput, True, TextSnapshot, mcp_name="inspect_change_base",
+INSPECT = Command("change.inspect", "读取授权的稿件、大纲 setting:outline、世界观 setting:worldview 或角色设定 character:数字编号 与基线版本", ReviewInspectInput, True, ReviewSnapshot, mcp_name="inspect_change_base",
                   example_args=("--path", "正文.arc"))
 PROPOSE = Command("change.propose", "提交精确替换提案，等待作者审阅", ProposeInput, True,
                   ChangeReceipt, effect="proposal", mcp_name="propose_change",

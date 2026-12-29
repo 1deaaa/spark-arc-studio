@@ -261,7 +261,8 @@ def test_world_review_versions_partial_undo_and_late_autosave(draft):
     source = client.get(api + "/故事/世界观.txt").json()
     assert source["revision"] == saved["revision"] and source["content"] == raw
     path = "setting:worldview"
-    assert book.external("inspect", path=path) == source
+    from core.utils import project_instance_key
+    assert book.external("inspect", path=path) == {**source, "review_scope": project_instance_key("1", "故事")}
     for bad in ("setting:世界观.txt", "setting:worldview/../角色", "世界观.txt"):
         with pytest.raises((LookupError, ValueError, FileNotFoundError)):
             book.external("inspect", path=bad)
@@ -686,6 +687,34 @@ def test_author_can_shorten_and_revoke_project_access_without_losing_suggestions
             book.external("status", channel=channel, request_id="old")
     assert book.inbox()["items"][0]["status"] == "pending"
     assert book.activity(include_grants=True)["grant_ends"] == {}
+
+
+def test_review_scope_guards_identical_drafts_and_request_retries(draft):
+    from agents.structure_artifacts import save_project_outline
+
+    first, _, _ = draft
+    ensure_project_directory("1", "另一部作品")
+    for name in ("故事", "另一部作品"):
+        save_project_outline("1", name, "## 夜航\n### 港口\n天亮了。")
+    other = changes.ChangeBook("1", "另一部作品")
+    other.authorize(True)
+    path = "setting:outline"
+    before = first.external("inspect", path=path)
+    twin = other.external("inspect", path=path)
+    proposal = dict(path=path, base=before["revision"], edits=[dict(search="天亮了。", replacement="落雨了。")])
+    assert before["revision"] == twin["revision"] and before["review_scope"] != twin["review_scope"]
+    scoped = dict(proposal, review_scope=before["review_scope"])
+    for dry_run in (True, False):
+        with pytest.raises(changes.ChangeConflict):
+            other.external("propose", request_id="cross", input=scoped, dry_run=dry_run)
+    assert other.inbox()["total"] == 0
+    old = other.external("propose", request_id="cross", input=proposal, dry_run=False)
+    with pytest.raises(changes.ChangeConflict):
+        other.external("propose", request_id="cross", input=scoped, dry_run=False)
+    with pytest.raises(changes.ChangeConflict):
+        other.external("status", request_id="cross", review_scope=before["review_scope"])
+    retry = dict(proposal, review_scope=twin["review_scope"])
+    assert other.external("propose", request_id="cross", input=retry, dry_run=False) == old
 
 
 def test_each_grant_expires_independently(draft, monkeypatch):

@@ -686,7 +686,7 @@ python -m commands skill install --host codex --directory ../game --apply --json
 python -m commands change inspect --project 示例 --path 开端.arc --json
 python -m commands change propose --project 示例 --request-id draft-01 --input edits.json --dry-run --json
 python -m commands change propose --project 示例 --request-id draft-01 --input edits.json --json
-python -m commands change status --project 示例 --request-id draft-01 --json
+python -m commands change status --project 示例 --request-id draft-01 --review-scope 读取时返回的标识 --json
 ```
 
 作者也可以从人物图谱打开已有角色，修改设定后点「送审并查正文」。同一次最多修改 32 个原有行，改名、整行增删或大段重写请直接保存。送审不改原稿，不需要为外部 Agent 开通任何权限。
@@ -703,10 +703,10 @@ python -m commands change status --project 示例 --request-id draft-01 --json
 
 剧本检索新增可选 arc 定位信息。kind 为 intro、option 或 dialogue，scene_index 与 ordinal 从零开始，后者只用于对白，按场景内分支的原稿顺序计数。choices 记录所在的选项路径，命中选项本身时包含该选项。speaker 为对白的说话人标记。start 和 length 以可见正文的 Unicode 码点计量，不能用作原文件偏移。剧本摘录限制在命中段内，避免把互斥分支拼成连续对白。
 
-edits.json 形如以下内容。base 使用 inspect 返回的 revision。也可用 `--input -` 从标准输入读取。提案包含原文片段，勿提交到代码仓库。
+edits.json 形如以下内容。base 使用 inspect 返回的 revision，review_scope 使用同次返回的项目审阅标识。后续 inspect、status 可传 `--review-scope`，MCP 调用直接传 `review_scope`，提交时放在 `request.input`。它不能代替授权。切换作品、重建同名项目或改名后，先确认目标并重新读取，不能删除该字段重试。为兼容旧客户端，省略时仍执行授权和原稿版本检查，但同文大纲不能单靠内容版本区分项目。也可用 `--input -` 从标准输入读取。提案包含原文片段，勿提交到代码仓库。
 
 ```json
-{"path":"开端.arc","base":"填入版本","edits":[{"search":"雾很大","replacement":"港灯只剩一个光点"}]}
+{"path":"开端.arc","base":"填入版本","review_scope":"填入同次返回的项目审阅标识","edits":[{"search":"雾很大","replacement":"港灯只剩一个光点"}]}
 ```
 
 每份提案针对一个文件，每项替换限于一行，范围不得重叠，ARC 控制行受保护。默认 search 必须唯一。重复台词可在对应 edit 中提供 offset，按 inspect 返回的 content 从 0 起计 Unicode 码点。指定位置必须精确匹配原文。比如正文为 `🌧好好`，最后一个“好”的 offset 是 2。预览与新提案的 locations 按 edits 原顺序给出基线行列，均从 1 开始。旧记录可能缺少此字段。

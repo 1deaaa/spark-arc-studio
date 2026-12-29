@@ -1161,7 +1161,10 @@ def test_review_permissions_and_retries_across_transports(api, capsys):
                 "edits": [{"search": "海边", "replacement": "山里"}]}}
             assert (await call("propose_change", request=preview_role))["impact"]["kind"] == "character"
             assert cli("change.propose", **preview_role).json()["data"]["status"] == "preview"
-            proposal = {"path": path, "base": base["revision"],
+            scope = base["review_scope"]
+            assert cli("change.inspect", path=path, review_scope="0"*64).status_code == 409
+            assert (await call("inspect_change_base", path=path, review_scope="0"*64))["error"] == "conflict"
+            proposal = {"path": path, "base": base["revision"], "review_scope": scope,
                         "edits": [{"search": "样例正文", "replacement": "新正文"}]}
             request = {"request_id": "cross", "input": proposal}
             preview = await call("propose_change", request={**request, "dry_run": True})
@@ -1177,7 +1180,8 @@ def test_review_permissions_and_retries_across_transports(api, capsys):
             assert api.post(url + "/decision", json=decision).status_code == 404
             api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
             assert api.post(url + "/decision", json=decision).is_success
-            assert (await call("get_change_status", request_id="cross"))["status"] == "committed"
+            assert (await call("get_change_status", request_id="cross", review_scope=scope))["status"] == "committed"
+            assert cli("change.status", request_id="cross", review_scope="0"*64).status_code == 409
             current = await call("inspect_change_base", path=path)
             assert "新正文 7" in current["content"]
 

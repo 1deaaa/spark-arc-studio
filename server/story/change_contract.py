@@ -25,6 +25,22 @@ class Proposal(BaseModel):
     )
 
 
+ReviewScope = Annotated[str | None, Field(
+    pattern=r"^[a-f0-9]{64}$", exclude_if=lambda value: value is None,
+    description="从 change.inspect 原样带回 review_scope，防止同名同文的稿件送错项目。不能代替授权。",
+)]
+
+
+class ReviewSnapshot(BaseModel):
+    content: str
+    revision: str
+    review_scope: ReviewScope = None
+
+
+class ExternalProposal(Proposal):
+    review_scope: ReviewScope = None
+
+
 class ProfileDraft(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     character_id: int = Field(ge=0, le=999999999999999999)
