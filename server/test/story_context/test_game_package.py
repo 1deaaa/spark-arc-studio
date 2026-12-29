@@ -91,6 +91,19 @@ def test_changed_moment_includes_final_settlement():
     assert [p.model_dump() for p in points] == [{"route": 0, "step": 4, "line": 0, "kind": "state"}]
 
 
+def test_find_dialogue_uses_visits_not_pending_or_same_text():
+    from story.game_runtime import LineQuery, routes_to_line
+
+    source = ('# 岸边\n[甲]\n等我。\n@next 船上\n'
+              '# 船上\n@meta conditions:{"var":"票","op":">","value":0}\n[乙]\n等我。')
+    request = LineQuery(source=source, at=1, paths=[{}, {"initial": {"票": 1}}, {"choices": ["不存在"]}])
+    result = routes_to_line(request)
+    assert result.invalid == [2]
+    assert [item.model_dump() for item in result.arrivals] == [
+        {"route": 1, "step": 1, "line": 8, "choices": 0, "events": 0},
+    ]
+
+
 def test_trial_suggests_verified_starting_stock_only():
     from story.game_runtime import TrialInput, trial_game
 

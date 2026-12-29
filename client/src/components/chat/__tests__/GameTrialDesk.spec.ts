@@ -10,10 +10,41 @@ import {bookmarkFile, createBookmark, readBookmark, matchesBookmark} from '@/ser
 import {playedPassage, decisionCopy, agentPrediction, decisionBrief} from '@/services/decisionReading';
 import type { GameTrial } from '@/services/gameTrial';
 import QuestComparison from '../../dlg-editor/QuestComparison.vue';
+import TrialDialogue from '../TrialDialogue.vue';
 import GameTrialDesk from '../GameTrialDesk.vue';
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock('@/services/apiClient', () => ({ fetchWithAuth: vi.fn() }));
+
+it('同句按角色选定实际落点，隐藏之后的选择，改稿时清除走法',async()=>{
+  const send=vi.mocked(fetchWithAuth);
+  send.mockReset().mockResolvedValueOnce(Response.json({
+    arrivals:[{route:0,line:8,step:2,choices:1,events:0}],invalid:[1],
+  }));
+  const trial={package:{
+    lines:['甲','乙'].map(speaker=>({scene:'岸',speaker,text:'等我。',choices:[],actions:[]})),
+    source_map:{locations:[{line:3},{line:8}]},
+  }} satisfies Pick<GameTrial,'package'>;
+  const view=mount(TrialDialogue,{props:{trial,source:'旧稿',disabled:false,displayScene:name=>name,
+    routes:[{id:'boat',choices:['上船','未来选项']},{id:'lost',choices:[]}]}});
+  try {
+    const details=view.get('details');
+    (details.element as HTMLDetailsElement).open=true;
+    await details.trigger('toggle');
+    await view.get('input').setValue('乙');
+    expect(send).not.toHaveBeenCalled();
+    await view.get('section button').trigger('click');
+    await flushPromises();
+    expect(JSON.parse(String(send.mock.calls[0][1]?.body)).at).toBe(1);
+    expect(view.text()).toContain('上船');
+    expect(view.text()).not.toContain('未来选项');
+    expect(view.text()).toContain('findLine.invalid');
+    await view.get('.paths button').trigger('click');
+    expect(view.emitted('jump')?.[0][0]).toEqual({route:'boat',line:8,scene:'岸',step:2,choices:1,events:0});
+    await view.setProps({source:'新稿'});
+    expect(view.text()).not.toContain('上船');
+  } finally { view.unmount(); send.mockReset(); }
+});
 
 it('复测定位按实际访问次数校验选择与事件，不把私信发给试玩服务',async()=>{
   const focus={route:'a',scene:'码头',line:2,step:1,choices:1,events:1};

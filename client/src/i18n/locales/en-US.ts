@@ -1537,6 +1537,17 @@ const enUS = {
   },
   lineImpact: { title:"Visuals and recordings · {n} lines", hint:"Review paired or rewritten lines here. Inherited visuals stay in place. Check takes by language.", inherit:"Carried over · {names}", record:"Check takes · {names}" },
   trialFocus: { enter:"Focus", exit:"Exit focus", smaller:"Smaller text", larger:"Larger text" },
+  findLine: {
+    title: 'Find paths to a line',
+    hint: 'Dialogue, speaker or scene',
+    absent: 'No matching lines in this script',
+    checking: 'Replaying available routes…',
+    arrivals: '{n} routes. Choose one to play from the first visit.',
+    none: 'No supplied route reached this line. Other paths may exist.',
+    invalid: '{n} other routes could not be replayed',
+    step: 'Step {n}',
+    direct: 'No earlier choices',
+  },
   trialTrail: {
     play: "Play",
     read: "Readers",

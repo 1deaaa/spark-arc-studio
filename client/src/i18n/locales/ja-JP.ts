@@ -1537,6 +1537,17 @@ const jaJP = {
   },
   lineImpact: { title:"画面と収録 · {n} 行", hint:"対応付けや書き換え後に確認が必要な台詞を表示します。引き継いだ画面は残ります。言語別に収録内容を確認してください。", inherit:"前から引き継ぐ画面 · {names}", record:"収録を確認 · {names}" },
   trialFocus: { enter:"集中モード", exit:"集中を終了", smaller:"文字を小さく", larger:"文字を大きく" },
+  findLine: {
+    title: '台詞からルートを探す',
+    hint: '台詞、話者、シーン',
+    absent: '一致する台詞がありません',
+    checking: 'ルートを再生中…',
+    arrivals: '{n} 通り。選ぶと最初に到達した位置を開きます',
+    none: '用意したルートでは到達しません。他の経路があるかもしれません',
+    invalid: 'ほかに再現できないルートが {n} 件あります',
+    step: '{n} 番目',
+    direct: 'ここまで選択なし',
+  },
   trialTrail: {
     play: "試遊",
     read: "試読",

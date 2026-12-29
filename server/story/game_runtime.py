@@ -74,6 +74,23 @@ class TrialCases(PackageRecord):
     paths: list[TrialPath] = Field(min_length=1, max_length=12)
 
 
+class LineQuery(TrialCases):
+    at: int = Field(ge=0)
+
+
+class LineArrival(PackageRecord):
+    route: int
+    step: int
+    line: int
+    choices: int
+    events: int
+
+
+class LineRoutes(PackageRecord):
+    arrivals: list[LineArrival] = Field(default_factory=list)
+    invalid: list[int] = Field(default_factory=list)
+
+
 class Visit(PackageRecord):
     at: int
     choices: int
@@ -147,6 +164,28 @@ class TrialOutcome(PackageRecord):
     text: str | None
     counters: dict[str, int]
     actions: int
+
+
+def routes_to_line(request: LineQuery) -> LineRoutes:
+    """只记各条样例路线首次进入的对白，条件未满足的等待位置不算到达。"""
+    package, receipt = compile_package(request.source)
+    if request.at >= len(package.lines):
+        raise PackageError("试演位置不在本稿中")
+    results = LineRoutes()
+    for index, path in enumerate(request.paths):
+        try:
+            run = replay_path(package, receipt, path)
+        except PackageError:
+            results.invalid.append(index)
+            continue
+        for step, visit in enumerate(run.visits):
+            if visit.at == request.at:
+                results.arrivals.append(LineArrival(
+                    route=index, step=step, line=package.source_map.locations[visit.at].line,
+                    choices=visit.choices, events=visit.events,
+                ))
+                break
+    return results
 
 
 def trial_cases(request: TrialCases) -> list[TrialOutcome]:

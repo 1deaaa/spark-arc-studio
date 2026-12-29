@@ -14,7 +14,9 @@ from story.idea_drafts import IdeaBook, IdeaDraft, IdeaWrite, read_ideas, save_i
 from story.changes import ChangeConflict
 from story.term_sheet import TermPlan, TermSelection, list_terms, recheck_sheet, save_term, term_batch, term_review
 from story.game_package import GamePackage, PackageError, PackageReceipt, compile_package
-from story.game_runtime import GameTrial, TrialCases, TrialInput, TrialOutcome, trial_cases, trial_game
+from story.game_runtime import (
+    GameTrial, LineQuery, LineRoutes, TrialCases, TrialInput, TrialOutcome, routes_to_line, trial_cases, trial_game,
+)
 from story.workspace_check import WorkspaceCheck, check_workspace
 from story.sample import SamplePreview, SampleRequest, copy_sample, preview_sample
 from story.recording_guide import GuideQuery, VoiceGuide
@@ -57,6 +59,15 @@ def preview_game_trial(data: TrialInput, response: Response, user: dict = Depend
         return trial_game(data)
     except (ValueError, RecursionError):
         raise HTTPException(422, "请核对剧本、初值、选择与事件顺序") from None
+
+
+@router.post("/api/manuscript/game-trial/arrivals", response_model=LineRoutes)
+def preview_line_routes(data: LineQuery, response: Response, user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return routes_to_line(data)
+    except (ValueError, RecursionError):
+        raise HTTPException(422, "请核对剧本、对白位置与试演路线") from None
 
 
 @router.post("/api/manuscript/game-trial/cases", response_model=list[TrialOutcome])

@@ -201,6 +201,25 @@ export async function playTrial(source: string, path: TrialPath, signal: AbortSi
   return res.json();
 }
 
+export async function findArrivals(source:string, routes:ReviewRoute[], at:number, scene:string, signal:AbortSignal) {
+  const points:ReaderFocus[] = [];
+  let invalid = 0;
+  // 每批沿用试算的路线数上限。切换句子时停止后续请求。
+  for (let offset=0; offset<routes.length; offset+=12) {
+    signal.throwIfAborted();
+    const batch = routes.slice(offset,offset+12);
+    const res = await fetchWithAuth('/api/manuscript/game-trial/arrivals',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ source, at, paths:batch.map(trialPath) }), signal,
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    const data:{ arrivals:(Omit<ReaderFocus,'route'|'scene'> & {route:number})[]; invalid:number[] } = await res.json();
+    invalid += data.invalid.length;
+    for (const point of data.arrivals) points.push({...point, scene, route:batch[point.route].id});
+  }
+  return { points, invalid };
+}
+
 type TrialOutcome = Pick<GameTrial,'status'|'key'|'counters'> & {
   pending_scene:string|null; text:string|null; actions:number;
 };

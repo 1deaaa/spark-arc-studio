@@ -1537,6 +1537,17 @@ const zhCN = {
   },
   lineImpact: { title:"画面与录制 · {n} 句", hint:"这里只列出配对或改写后需要留意的台词。沿用画面仍会保留，录制资料请按语言核对。", inherit:"沿用前文的{names}", record:"录制待复核 · {names}" },
   trialFocus: { enter:"专注试演", exit:"退出专注", smaller:"缩小字号", larger:"放大字号" },
+  findLine: {
+    title: '凭对白找走法',
+    hint: '输入台词、人物或场景',
+    absent: '这份剧本里没有匹配的句子',
+    checking: '正在试走已有路线…',
+    arrivals: '有 {n} 条走法，点选后停在首次到达处',
+    none: '已有路线没有走到这里，其他走法仍有可能',
+    invalid: '另有 {n} 条路线无法复现',
+    step: '第 {n} 句',
+    direct: '此前无需选择',
+  },
   trialTrail: {
     play: "试玩",
     read: "试读",

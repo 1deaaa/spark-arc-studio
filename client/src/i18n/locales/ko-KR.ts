@@ -1537,6 +1537,17 @@ const koKR = {
   },
   lineImpact: { title:"화면 및 녹음 · {n}줄", hint:"연결하거나 수정한 대사 중 확인할 항목만 표시합니다. 이전 화면은 유지됩니다. 언어별로 녹음 정보를 확인하세요.", inherit:"이전 장면에서 유지 · {names}", record:"녹음 확인 필요 · {names}" },
   trialFocus: { enter:"집중 모드", exit:"집중 종료", smaller:"글자 작게", larger:"글자 크게" },
+  findLine: {
+    title: '대사로 경로 찾기',
+    hint: '대사, 화자 또는 장면',
+    absent: '일치하는 대사가 없습니다',
+    checking: '기존 경로 재생 중…',
+    arrivals: '경로 {n}개. 선택하면 처음 도달한 곳으로 이동합니다.',
+    none: '기존 경로로는 도달하지 않았습니다. 다른 길이 있을 수 있습니다.',
+    invalid: '다른 경로 {n}개를 재현할 수 없습니다',
+    step: '{n}번째',
+    direct: '이전 선택 없음',
+  },
   trialTrail: {
     play: "플레이",
     read: "시독",

@@ -146,6 +146,8 @@
             :disabled="busy || editing" @seek="seekVisit"/>
           <StoryReview v-if="draft.review" v-model:index="reviewIndex" :draft="draft" :review="draft.review" :busy="busy || editing"
             :stale="source !== draft.source || intent !== draft.intent" @jump="jump" />
+          <TrialDialogue v-if="routes.length" :trial="trial" :source="source" :routes="routes"
+            :display-scene="displayScene" :disabled="busy || editing" @jump="jump"/>
           <details v-if="routes.length">
             <summary>{{ t('gameTrial.routes') }} · {{ routes.length }}</summary>
             <div class="routes">
@@ -262,6 +264,7 @@ import { counterChanges, playTrial, trialPrefix, reviewName, trialMoments, trial
 import {questStates,questName} from '@/services/questRules';
 import type {OpeningSession,Stock} from '@/services/playOpening';
 import TrialLandscape from './TrialLandscape.vue';
+import TrialDialogue from './TrialDialogue.vue';
 import TrialTrail from './TrialTrail.vue';
 import PlayedLetter from './PlayedLetter.vue';
 import DecisionReading from './DecisionReading.vue';
