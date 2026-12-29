@@ -223,6 +223,27 @@ def test_story_moment_survives_old_clients_and_requires_explicit_clear(author):
     assert client.put(url, json={**data, "version": 2, "moment": None}).json()["moment"] is None
     assert client.put(url, json={**data, "version": 3, "moment": {"order": 1.5}}).status_code == 422
 
+def test_payoff_links_are_private_versioned_and_survive_legacy_edits(author):
+    client, owner, data, _ = author
+    clue, payoff = str(uuid4()), str(uuid4())
+    link = dict(id=clue, version=1)
+    first = {**data, "anchor": {**data["anchor"], "offset": data["anchor"]["offset"] - 3}}
+    assert client.put(f"{URL}/{clue}", json=first).status_code == 200
+    target = f"{URL}/{payoff}"
+    mark = {**data, "kind":"comment", "moment":dict(aspect="payoff", payoff_for=link)}
+    owner["user_id"] = "8"
+    assert client.put(target, json=mark).status_code == 409
+    owner["user_id"] = "7"
+    assert client.put(f"{URL}/{clue}", json={**mark, "version":1}).status_code == 422
+    assert client.put(target, json=mark).json()["moment"]["payoff_for"] == link
+    old = {**mark, "version":1, "moment":dict(aspect="payoff")}
+    assert client.put(target, json=old).json()["moment"]["payoff_for"] == link
+    assert client.put(f"{URL}/{clue}", json={**first, "version":1}).status_code == 200
+    assert client.put(f"{URL}/{uuid4()}", json=mark).status_code == 409
+    clear = {**mark, "version":2, "moment":dict(aspect="payoff", payoff_for=None)}
+    assert "payoff_for" not in client.put(target, json=clear).json()["moment"]
+
+
 def test_journey_compatibility_and_time_validation(author):
     client, _, data, _ = author
     key = str(uuid4())

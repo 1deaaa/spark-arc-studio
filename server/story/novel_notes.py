@@ -55,9 +55,15 @@ class StoryJourney(BaseModel):
         return self
 
 
+class VersionedItem(BaseModel):
+    id: UUID
+    version: int = Field(ge=1)
+
+
 class StoryMoment(BaseModel):
     """叙事时间和主体均由作者指定，不从章节编号或称呼推断。"""
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    payoff_for: VersionedItem | None = Field(default=None, exclude_if=lambda value: value is None)
     journey: StoryJourney | None = Field(default=None, exclude_if=lambda value: value is None)
     order: int | None = Field(default=None, strict=True, ge=-1000000, le=1000000)
     strand: str = Field(default="", max_length=80)
@@ -77,11 +83,6 @@ class NoteFields(BaseModel):
 class NoteWrite(NoteFields):
     version: int = Field(ge=0)
     anchor: Anchor | None = None
-
-
-class VersionedItem(BaseModel):
-    id: UUID
-    version: int = Field(ge=1)
 
 
 class LinkedItem(VersionedItem):
@@ -212,6 +213,20 @@ def save_note(user: str, project: str, key: UUID, data: NoteWrite) -> Note:
         moment = old.moment if old and "moment" not in data.model_fields_set else data.moment
         if moment and old and old.moment and "journey" not in moment.model_fields_set:
             moment = moment.model_copy(update={"journey": old.moment.journey})
+        # 兑现只指向作者指定的伏笔版本，跨章节顺序在阅读时按当前目录判断。
+        if moment and moment.aspect == "payoff" and old and old.moment and "payoff_for" not in moment.model_fields_set:
+            moment = moment.model_copy(update={"payoff_for": old.moment.payoff_for})
+        if moment and moment.payoff_for:
+            link = moment.payoff_for
+            if moment.aspect != "payoff" or link.id == key:
+                raise ValueError("兑现需要关联另一条伏笔")
+            if not old or not old.moment or old.moment.payoff_for != link:
+                source = next((row for row in read_notes(user, project).items if row.id == link.id), None)
+                if not source or source.version != link.version:
+                    raise NoteConflict
+                aspect = source.moment.aspect if source.moment else None
+                if aspect == "payoff" or (source.kind != "clue" and aspect != "promise"):
+                    raise ValueError("请选择伏笔或承诺")
         if moment and moment.journey and moment.journey.from_note == key:
             raise ValueError("不能从同一处出发")
         return Note(moment=moment, id=key, version=data.version + 1, hit=hit, text=data.text,

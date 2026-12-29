@@ -13,7 +13,7 @@
     @after-leave="focusMatch">
     <ui-drawer-content :title="t('notes.overview')" closable>
       <p v-if="error" role="alert">{{ t(error) }}</p>
-      <NovelContinuity v-if="project && overview" :key="project" :project="project"
+      <NovelContinuity v-if="project && overview" :start-reader="startReader" :key="project" :project="project"
         :cut="readerCut"
         :chapter="scene.currentFilePath" :disabled="opening" :studying="!!study || !!terms" @open="openHit" @annotate="startNotes" @study="startIdentityStudy" />
     </ui-drawer-content>
@@ -222,7 +222,15 @@ async function startNotes(note?: NovelNote) {
   }
 }
 
-function showLookup(isOverview: boolean) {
+const startReader = ref(false);
+function openThreads(caret: NovelSelection) {
+  capture();
+  if (!pendingBookmark) return;
+  pendingBookmark.selection = caret;
+  showLookup(true, true);
+}
+function showLookup(isOverview: boolean, reader = false) {
+  startReader.value = reader;
   if (!pendingBookmark || pendingBookmark.path !== scene.currentFilePath) capture();
   boundary.value = undefined;
   limited.value = false;
@@ -388,7 +396,7 @@ async function openHit(original: NovelHit, fromExcerpt = false) {
   }
 }
 
-defineExpose({ openSource: (hit: NovelHit) => openHit(hit, true) });
+defineExpose({ openThreads, openSource: (hit: NovelHit) => openHit(hit, true) });
 
 function focusMatch() {
   if (visible.value || overview.value) return;

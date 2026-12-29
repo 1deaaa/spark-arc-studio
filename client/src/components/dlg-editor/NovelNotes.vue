@@ -29,6 +29,13 @@
     <template v-if="draft.moment">
       <ui-select v-model:value="draft.moment.aspect" :disabled="saving"
         :options="storyAspects.map(value => ({ value, label: t(`storyTime.${value}`) }))" />
+      <template v-if="draft.moment.aspect === 'payoff'">
+        <small>{{ t('threads.link') }}</small>
+        <ui-select filterable clearable :disabled="saving || loading" :options="seeds"
+          :placeholder="t('threads.link')" :value="linked?.value ?? null" @update:value="linkPayoff" />
+        <ui-button v-if="draft.moment.payoff_for && !linked && !loading" :disabled="saving" size="small"
+          @click="linkPayoff(null)">{{ t('threads.unlink') }}</ui-button>
+      </template>
       <ui-input v-model:value="draft.moment.subject" :maxlength="80" :disabled="saving" :placeholder="t('storyTime.subject')" />
       <details v-if="identities.length">
         <summary>{{ t('identityStudy.reuse') }}</summary>
@@ -68,7 +75,9 @@ import { newRequestId } from '@/utils/requestId';
 import { readNotes, storyAspects, writeNote, type NovelHit, type NovelNote, type NoteKind } from '@/services/novelSearch';
 import StoryJourneyForm from './StoryJourneyForm.vue';
 import { copyNote, invalidJourney } from '@/utils/storyJourney';
-import { currentChapter } from '@/utils/novelContinuity';
+import { getUserId } from '@/services/apiClient';
+import { useStoryFileOptions } from '@/composables/useStoryFileOptions';
+import { currentChapter, earlier, isThread, orderedNotes } from '@/utils/novelContinuity';
 import { useFileStore } from '../stores/fileStore';
 
 const props = defineProps<{ project: string; chapter: string | null; disabled: boolean }>();
@@ -84,6 +93,31 @@ const pending = ref(false);
 const notes = ref<NovelNote[]>([]);
 const files = useFileStore();
 const draft = ref<NovelNote>();
+const { flatOptions } = useStoryFileOptions(() => '');
+const seeds = computed(() => {
+  const target = draft.value;
+  const tree = files.confirmedTree;
+  if (target?.moment?.aspect !== 'payoff' || files.recovery || tree?.format !== 'novel' ||
+      tree.project !== props.project || tree.owner !== getUserId()) return [];
+  const path = currentChapter(target.hit, files.pathsByUnit);
+  if (!path) return [];
+  const end = { ...target, hit: { ...target.hit, display_path: path } };
+  const book = orderedNotes(notes.value, flatOptions.value.map(row => row.value), files.pathsByUnit, path);
+  return book.ordered.flatMap(({ note }) => note.id !== target.id && isThread(note) && earlier(note,end,book)
+    ? [{ value: note.id, version: note.version,
+      label: [note.hit.display_path, t('reviewDesk.location', note.hit), note.hit.matched, note.text].join(' · ') }] : []);
+});
+const linked = computed(() => {
+  const link = draft.value?.moment?.payoff_for;
+  return seeds.value.find(row => row.value === link?.id && row.version === link.version);
+});
+function linkPayoff(id: string | null) {
+  const seed = seeds.value.find(row => row.value === id);
+  if (draft.value?.moment) draft.value.moment.payoff_for = seed ? { id: seed.value, version: seed.version } : null;
+}
+watch(() => draft.value?.moment?.aspect, aspect => {
+  if (aspect !== 'payoff' && draft.value?.moment?.payoff_for) linkPayoff(null);
+});
 const error = ref('');
 const labels = computed<Record<NoteKind, string>>(() => ({
   character: t('notes.character'), clue: t('notes.clue'), comment: t('notes.comment'),

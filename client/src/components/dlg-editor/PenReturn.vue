@@ -5,6 +5,7 @@
       <span>{{ t('novelSearch.penReturn') }}</span>
       <q dir="auto">{{ mark.quote }}</q>
     </button>
+    <button type="button" class="threads" @click="emit('threads',mark.caret)">{{ t('threads.open') }}</button>
     <button type="button" :aria-label="t('common.close')" @click="mark = null"><X :size="15"/></button>
   </div>
 </template>
@@ -15,9 +16,10 @@ import { Feather, X } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import { useFileStore } from '@/components/stores/fileStore';
 import { getUserId } from '@/services/apiClient';
-import { focusNovelRange, novelRangeOffsets, restoreNovelSelection } from '@/services/novelSearch';
+import { type NovelSelection, focusNovelRange, novelRangeOffsets, restoreNovelSelection } from '@/services/novelSearch';
 import { penKey, readPen, rememberWriting, savePen } from '@/utils/novelResume';
 
+const emit = defineEmits<{ threads: [caret: NovelSelection] }>();
 const props = defineProps<{
   project: string; path: string; body: string; editor: HTMLElement | null; frame: HTMLElement | null;
 }>();
@@ -88,6 +90,7 @@ defineExpose({ capture });
   background:linear-gradient(103deg,var(--spark-revision-wash),transparent); border-radius:45% 8% 36% 5% / 10% 35% 12% 30%; }
 button { color:var(--spark-revision-mark); display:flex; min-width:0; align-items:center; gap:.55em;
   cursor:pointer; font:inherit; font-size:.92em; padding:.4em; }
+.threads { flex:none; max-width:35%; }
 button:first-child { flex:1; flex-wrap:wrap; }
 q { color:var(--spark-text-muted); overflow-wrap:anywhere; text-align:start; }
 button:hover q { color:inherit; }

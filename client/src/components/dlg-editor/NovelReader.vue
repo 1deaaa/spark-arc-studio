@@ -49,7 +49,7 @@
 {{ t('components.novelEditor.placeholderLine2') }}
           </div>
           <WritingStart v-show="!sceneStore.currentFilePath" @opened="focusChapter" />
-          <PenReturn v-if="sceneStore.currentFilePath" ref="pen" :project="projects.currentProject"
+          <PenReturn v-if="sceneStore.currentFilePath" ref="pen" @threads="lookup?.openThreads($event)" :project="projects.currentProject"
             :path="sceneStore.currentFilePath" :body="localContent" :editor="editorRef" :frame="frameRef"/>
           <div
             v-show="sceneStore.currentFilePath"

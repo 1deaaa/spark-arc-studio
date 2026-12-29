@@ -5,6 +5,10 @@ export type CheckedNotes = { notes:NovelNote[]; skipped:number };
 
 export async function checkedStoryNotes(project:string, signal:AbortSignal):Promise<CheckedNotes> {
   const marked=(await readNotes(project,signal)).filter(row=>row.kind!=='comment' || row.moment);
+  return verifyNotes(project,marked,signal);
+}
+
+export async function verifyNotes(project:string,marked:NovelNote[],signal:AbortSignal):Promise<CheckedNotes> {
   if (!marked.length) return {notes:[],skipped:0};
   const locations=await locateNotes(project,marked,signal);
   const verified=new Map(locations.filter(row=>row.status==='intact'||row.status==='verified')

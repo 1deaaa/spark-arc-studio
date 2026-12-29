@@ -173,6 +173,7 @@ export type StoryJourney = {
   reported: boolean;
 };
 export type StoryMoment = {
+  payoff_for?: {id:string; version:number} | null;
   journey?: StoryJourney | null;
   order: number | null;
   strand: string;

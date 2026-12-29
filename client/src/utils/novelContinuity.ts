@@ -5,15 +5,16 @@ type Appearance = { current: NovelNote; previous?: NovelNote };
 export type ReaderCut = { unit: string; revision: string; body: string; at: number };
 
 // 本章摘录必须从已读部分重新取，标注时留存的上下文可能含有下一句的答案。
-function chapterEvidence(hits: NovelHit[], cut: ReaderCut) {
+function chapterEvidence(notes: NovelNote[], cut: ReaderCut) {
   const read = Array.from(cut.body).slice(0, cut.at);
-  return hits.flatMap(hit => {
+  return notes.flatMap(note => {
+    const hit=note.hit;
     if (hit.unit_id !== cut.unit || hit.revision !== cut.revision || !hit.matched ||
         !Number.isSafeInteger(hit.offset) || hit.offset < 0) return [];
     const end = hit.offset + Array.from(hit.matched).length;
     if (end > read.length || read.slice(hit.offset, end).join('') !== hit.matched) return [];
-    return [{ ...hit, before: read.slice(Math.max(0, hit.offset - 24), hit.offset).join(''),
-      after: read.slice(end, end + 24).join('') }];
+    return [{ ...note,hit:{ ...hit, before: read.slice(Math.max(0, hit.offset - 24), hit.offset).join(''),
+      after: read.slice(end, end + 24).join('') }}];
   });
 }
 
@@ -26,6 +27,40 @@ export function chapterRanks(paths: string[]) {
   const rank = new Map<string, number>();
   for (const [index, path] of paths.entries()) rank.set(path, rank.has(path) ? -1 : index);
   return rank;
+}
+
+export function isThread(note:NovelNote) {
+  return note.moment?.aspect!=='payoff' && (note.kind==='clue' || note.moment?.aspect==='promise');
+}
+
+export function earlier(seed:NovelNote, payoff:NovelNote, book:ReturnType<typeof orderedNotes>) {
+  const from=book.rank.get(seed.hit.display_path)??-1;
+  const to=book.rank.get(payoff.hit.display_path)??-1;
+  return from>=0 && (from<to || (from===to &&
+    seed.hit.offset+Array.from(seed.hit.matched).length<=payoff.hit.offset));
+}
+
+// 只接受当前阅读范围内明确关联的较早原句。全书“已解决”没有发生位置，不能替读者提前关闭。
+export function readerThreads(book:ReturnType<typeof orderedNotes>,cut?:ReaderCut) {
+  const notes=readThrough(book,cut);
+  const seeds=new Map<string,NovelNote>();
+  const pairs=new Map<string,NovelHit>();
+  for(const note of notes){
+    if(isThread(note)) seeds.set(note.id,note);
+    const link=note.moment?.payoff_for;
+    if(!link || note.moment?.aspect!=='payoff' || pairs.has(link.id)) continue;
+    const seed=seeds.get(link.id);
+    if(seed?.version===link.version && earlier(seed,note,book)) pairs.set(link.id,note.hit);
+  }
+  return [...seeds.values()].map(note=>({hit:note.hit,payoff:pairs.get(note.id)}));
+}
+
+export function readThrough(book:ReturnType<typeof orderedNotes>,cut?:ReaderCut) {
+  const read=book.ordered.filter(row=>row.index<book.here).map(row=>row.note);
+  if(cut && Number.isSafeInteger(cut.at) && cut.at>0){
+    read.push(...chapterEvidence(book.ordered.filter(row=>row.index===book.here).map(row=>row.note),cut));
+  }
+  return read;
 }
 
 // 先统一目录和码点顺序。默认只向当前章节提供截至此处的标注，全书视图由作者单独打开。
@@ -51,18 +86,14 @@ export function novelContinuity(notes: NovelNote[], paths: string[], chapter: st
   const previous = new Map<string, NovelNote>();
   const clues: NovelNote[] = [];
   for (const { index, note } of ordered) {
-    if (note.kind === 'comment' || (note.kind === 'clue' && note.resolved)) continue;
+    if (note.kind === 'comment' || (note.kind === 'clue' && (note.resolved || !isThread(note)))) continue;
     const identity = note.moment?.subject ? 'subject:' + note.moment.subject : 'name:' + note.text;
     if (note.kind === 'clue') clues.push(note);
     else if (index < here) previous.set(identity, note);
     else if (!cast.has(identity)) cast.set(identity, { current: note, previous: previous.get(identity) });
   }
   // 读者只看已读章节的原文证据，不携带作者注释、处理状态或身份揭露。
-  const evidence = ordered.filter(({ index }) => index < here).map(({ note }) => note.hit);
-  if (cut && Number.isSafeInteger(cut.at) && cut.at > 0) {
-    const current = ordered.filter(({ index }) => index === here).map(({ note }) => note.hit);
-    evidence.push(...chapterEvidence(current, cut));
-  }
+  const evidence = readThrough({ordered,skipped,here,rank},cut).map(note=>note.hit);
   const timeline = ordered.map(({ note }) => note).filter((note): note is TimedNote => !!note.moment);
   return { available: here >= 0, here, rank, evidence, timeline, cast: [...cast.values()], clues, skipped };
 }
@@ -105,7 +136,7 @@ function inLayer(note: NovelNote, layer: RhythmLayer) {
   const aspect = note.moment?.aspect;
   switch (layer) {
     case 'cast': return note.kind === 'character';
-    case 'promise': return (note.kind === 'clue' || aspect === 'promise') && !note.resolved && aspect !== 'payoff';
+    case 'promise': return isThread(note) && !note.resolved;
     case 'reveal': return aspect === 'reveal' || aspect === 'payoff';
     case 'all': return note.kind !== 'comment' || !!aspect;
     default: return aspect === layer;

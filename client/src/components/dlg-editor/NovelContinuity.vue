@@ -7,17 +7,8 @@
   <p v-if="failed" role="alert">{{ t('notes.failed') }}</p>
   <ui-spin v-else-if="loading" />
   <p v-else-if="!summary.available" role="alert">{{ t('novelSearch.stale') }}</p>
-  <section v-else-if="mode === 'reader'">
-    <small>{{ t(cut ? 'storyTime.cursorScope' : 'storyTime.scope') }}</small>
-    <p v-if="!summary.evidence.length">{{ t('bookRhythm.empty') }}</p>
-    <h3>{{ t('storyTime.evidence') }} · {{ summary.evidence.length }}</h3>
-    <article v-for="(hit, i) in summary.evidence" :key="i">
-      <button :disabled="disabled" @click="emit('open', hit)">
-        <small>{{ hit.display_path }} · {{ t('reviewDesk.location', hit) }}</small>
-        <span>{{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}</span>
-      </button>
-    </article>
-  </section>
+  <NovelThreads v-else-if="mode === 'reader'" :project="project" :chapter="chapter" :notes="notes"
+    :paths="paths" :cut="cut" :disabled="disabled" @open="emit('open',$event)" />
   <template v-else-if="mode === 'book'">
     <NovelIdentity :project="project" :notes="inOrder" :paths="paths" :disabled="disabled" :can-edit="!studying"
       @edit="emit('annotate',$event)" @open="emit('open',$event)" @study="emit('study',$event)" />
@@ -79,13 +70,14 @@ import { UiCheckbox, UiSelect, UiSpace, UiSpin } from '@/components/controls';
 import { useStoryFileOptions } from '@/composables/useStoryFileOptions';
 import { readNotes, type NovelNote, type NovelHit } from '@/services/novelSearch';
 import { PenLine } from '@lucide/vue';
+import NovelThreads from './NovelThreads.vue';
 import NovelIdentity from './NovelIdentity.vue';
 import type { newStudy } from '@/services/revealStudy';
 import NovelRhythm from './NovelRhythm.vue';
 import { novelContinuity, orderedNotes, storyOrder, type ReaderCut } from '@/utils/novelContinuity';
 import { useFileStore } from '../stores/fileStore';
 
-const props = defineProps<{ project: string; chapter: string | null; disabled: boolean; studying?:boolean; cut?: ReaderCut }>();
+const props = defineProps<{ project: string; chapter: string | null; disabled: boolean; studying?:boolean; startReader?:boolean; cut?: ReaderCut }>();
 const emit = defineEmits<{ study:[session:ReturnType<typeof newStudy>]; open: [hit: NovelHit]; annotate:[note?:NovelNote] }>();
 const { t } = useI18n();
 const { flatOptions } = useStoryFileOptions(() => '');
@@ -94,7 +86,7 @@ const loading = ref(true);
 const failed = ref(false);
 const files = useFileStore();
 const views = ['here','book','reader'] as const;
-const mode = ref<typeof views[number]>('here');
+const mode = ref<typeof views[number]>(props.startReader ? 'reader' : 'here');
 const paths = computed(() => flatOptions.value.map(option => option.value));
 const book = computed(() => orderedNotes(notes.value, paths.value, files.pathsByUnit));
 const inOrder = computed(()=>book.value.ordered.map(row=>row.note));
