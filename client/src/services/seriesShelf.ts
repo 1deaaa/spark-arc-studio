@@ -22,3 +22,16 @@ export async function readEdition(id:string) {
 export async function withdrawWorld(id:string):Promise<Edition[]> {
   return (await request(root+'/'+encodeURIComponent(id), {method:'DELETE'})).json();
 }
+
+export interface BookCatalog {
+  scope:string;
+  pinned:string|null;
+  editions:Edition[];
+  updates:string[];
+}
+
+export async function bookCatalog(project:string, change?:{scope:string;pinned:string|null;target:string|null}):Promise<BookCatalog> {
+  const path=root+'/books/'+encodeURIComponent(project);
+  const options=change ? {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(change)} : {};
+  return (await request(path,options)).json();
+}

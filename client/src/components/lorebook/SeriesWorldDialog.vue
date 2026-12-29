@@ -19,7 +19,7 @@
         <input v-model="edition" :placeholder="t('seriesWorld.edition')" :aria-label="t('seriesWorld.edition')" maxlength="160"/>
       </div>
       <p>{{ t(incoming?'seriesWorld.importHint':'seriesWorld.exportHint') }}</p>
-      <SeriesShelf :epoch="ticket" :snapshot="snapshot" :count="selection.length" :incoming="incoming" @read="fromShelf"/>
+      <SeriesShelf :project="project" :epoch="ticket" :snapshot="snapshot" :count="selection.length" :incoming="incoming" @read="fromShelf"/>
       <section v-if="incoming" class="baseline">
         <input ref="basePicker" hidden type="file" accept=".json" @change="readBase"/>
         <button type="button" :disabled="readingBase" @click="basePicker?.click()">
@@ -100,7 +100,7 @@ import type {WorldviewSection} from '@/utils/worldviewMarkdown';
 import SeriesShelf from './SeriesShelf.vue';
 import {downloadBlob} from '@/utils/downloadBlob';
 
-const props = defineProps<{source:string;sections:WorldviewSection[];active:number;busy:boolean}>();
+const props = defineProps<{project?:string;source:string;sections:WorldviewSection[];active:number;busy:boolean}>();
 const emit = defineEmits<{apply:[value:string]}>();
 const {t} = useI18n();
 const series = ref('');
@@ -181,11 +181,15 @@ async function copyBrief() {
     copyState.value='copied';
   } catch {copyState.value='manual';}
 }
-function fromShelf(world:SeriesWorld,asBase:boolean) {
+function fromShelf(world:SeriesWorld,asBase:boolean,previous?:SeriesWorld) {
   ticket.value++;
   error.value=false;
-  if (!asBase) review(world);
-  else if (incoming.value?.series===world.series) setBase(world);
+  if (asBase) {
+    if (incoming.value?.series===world.series) setBase(world);
+    return;
+  }
+  review(world);
+  if (previous?.series===world.series) setBase(previous);
 }
 function review(world:SeriesWorld) {
   incoming.value=world;

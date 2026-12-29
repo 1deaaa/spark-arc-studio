@@ -16,7 +16,7 @@
           <span class="save-state-dot" />
           <span class="save-state-text">{{ saveStatusLabel }}</span>
         </div>
-        <SeriesWorldDialog :source="modelValue" :sections="visibleSections" :active="activeSectionIndex"
+        <SeriesWorldDialog :project="project" :source="modelValue" :sections="visibleSections" :active="activeSectionIndex"
           :busy="saveStatus==='saving'" @apply="emitValue" />
         <ui-dropdown :options="templateOptions" trigger="click" @select="addTemplateSection">
           <ui-button size="small" type="primary" class="add-module-btn">
@@ -329,6 +329,7 @@ const DEFAULT_RAIL_WIDTH = 220;
 
 const props = withDefaults(defineProps<{
   modelValue?: string;
+  project?: string;
   saveStatus?: SaveStatus;
 }>(), {
   modelValue: '',

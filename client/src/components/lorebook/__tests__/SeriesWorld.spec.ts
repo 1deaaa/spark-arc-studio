@@ -228,3 +228,35 @@ it('私人书架按需加载，仅发送选中设定，取阅和撤下不写入�
     expect(view.emitted('apply')).toBeUndefined();
   } finally {view.unmount();}
 });
+
+it('固定本书参考后按需获取两版，上架顺序与选择不修改当前设定',async()=>{
+  const source='## 渡口\n旧桥';
+  const fetch=vi.mocked(fetchWithAuth).mockReset();
+  const entries=[{id:'winter',series:'江上',edition:'冬',count:2},{id:'spring',series:'江上',edition:'春',count:1}];
+  const catalog={scope:'a'.repeat(64),pinned:null,editions:entries,updates:[]};
+  fetch.mockResolvedValueOnce(Response.json(catalog));
+  const view=mount(SeriesWorldDialog,{props:{project:'续集',source,sections:parseWorldviewMarkdown(source).sections,
+    active:0,busy:false},global:{plugins:[createI18n({legacy:false,locale:'zh-CN',messages:{'zh-CN':zhCN}})]}});
+  const dialog=view.get('dialog').element as HTMLDialogElement;
+  dialog.showModal=()=>{dialog.open=true;};
+  try {
+    await view.get('button').trigger('click');
+    const shelf=view.get<HTMLDetailsElement>('details.shelf');
+    shelf.element.open=true;
+    await shelf.trigger('toggle');
+    await flushPromises();
+    expect(fetch.mock.calls[0][0]).toBe('/api/series-shelf/books/'+encodeURIComponent('续集'));
+    fetch.mockResolvedValueOnce(Response.json({...catalog,pinned:'spring',updates:['winter']}));
+    await view.findAll('button').filter(b=>b.text()==='设为本书参考')[1].trigger('click');
+    await flushPromises();
+    expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toEqual({scope:catalog.scope,pinned:null,target:'spring'});
+    expect(fetch).toHaveBeenCalledTimes(2);
+    fetch.mockResolvedValueOnce(new Response(exportSeriesWorld('江上','春',[{title:'渡口',body:'旧桥'}])))
+      .mockResolvedValueOnce(new Response(raw));
+    await view.get('.reference button').trigger('click');
+    await flushPromises();
+    expect(view.text()).toContain('春 → 冬');
+    expect(view.get('footer button').attributes('disabled')).toBeDefined();
+    expect(view.emitted('apply')).toBeUndefined();
+  } finally {view.unmount();}
+});

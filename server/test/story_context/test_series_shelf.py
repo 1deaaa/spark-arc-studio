@@ -56,3 +56,35 @@ def test_shelf_rejects_extra_content_and_preserves_corruption(shelf):
     path.write_bytes(b"{")
     assert client.post(ROOT, json=WORLD).status_code == 503
     assert path.read_bytes() == b"{"
+
+
+def test_series_reference_is_per_project_and_does_not_follow_recreated_project(shelf, tmp_path):
+    client, owner = shelf
+    root = tmp_path / "uid_7" / "projects"
+    for name in ("one", "two"):
+        (root / name).mkdir(parents=True)
+    url = ROOT + "/books/one"
+    old = client.post(ROOT, json=WORLD).json()[0]["id"]
+    first = client.get(url).json()
+    pin = dict(scope=first["scope"], pinned=None, target=old)
+    assert client.put(url, json=pin).json()["pinned"] == old
+    assert client.put(url, json=pin).status_code == 412
+    assert client.get(ROOT + "/books/two").json()["pinned"] is None
+    new = client.post(ROOT, json=dict(WORLD, edition="冬")).json()[0]["id"]
+    client.post(ROOT, json=dict(WORLD, series="另一部"))
+    status = client.get(url).json()
+    assert status["updates"] == [new] and status["pinned"] == old
+    assert client.put(url, json=dict(pin, pinned=old, target=None)).json()["pinned"] is None
+    assert client.put(url, json=pin).json()["pinned"] == old
+    owner["user_id"] = "8"
+    assert client.get(url).status_code == 404
+    owner["user_id"] = "7"
+    (root / "one").rename(root / "archived")
+    (root / "one").mkdir()
+    assert client.get(url).json()["pinned"] is None
+    assert client.put(url, json=pin).status_code == 412
+    fresh = client.get(url).json()["scope"]
+    assert client.put(url, json=dict(pin, scope=fresh)).json()["updates"] == [new]
+    assert client.delete(ROOT + "/" + old).status_code == 200
+    assert client.get(url).json()["pinned"] is None
+    assert client.put(url, json=dict(pin, scope=fresh)).status_code == 404

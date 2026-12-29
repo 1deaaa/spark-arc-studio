@@ -19,6 +19,7 @@
         </details>
         <WorldviewMarkdownEditor
           :key="projectStore.currentProject || undefined"
+          :project="projectStore.currentProject || undefined"
           v-model="worldview"
           :save-status="worldviewSaveStatus"
           @input="onWorldviewInput"
