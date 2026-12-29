@@ -28,10 +28,18 @@
             <button v-if="filtered.length>limit" type="button" @click="limit+=pageSize">{{ t('playtest.moreLines') }}</button>
           </template>
         </details>
+        <details v-if="locator.speaker && locator.text.trim()" :key="'move:'+raw"
+          @toggle="searchMoved=($event.currentTarget as HTMLDetailsElement).open">
+          <summary>{{ t('playtest.findMoved') }}</summary>
+          <template v-if="searchMoved">
+            <small role="status">{{ t('playtest.movedScope',{count:moved.length}) }}</small>
+          </template>
+        </details>
       </template>
-      <template v-else>
-        <small role="status">{{ t('playtest.confirmHit', { count: hits.length }) }}</small>
-        <button v-for="hit in hits" :key="hit.path.join('.')" type="button" @click="select(hit)">
+      <small v-else role="status">{{ t('playtest.confirmHit', { count: hits.length }) }}</small>
+      <template v-if="hits.length || movedPage.length">
+        <button v-for="hit in hits.length ? hits : movedPage" :key="hit.path.join('.')" type="button" @click="select(hit)">
+          <strong v-if="!hits.length">{{ [hit.scene.scene,...hit.choices].join(' → ') }}</strong>
           <small>{{ hit.path.join(' › ') }} · {{ hit.node.speaker || hit.node.chr }}</small>
           <small v-if="hit.before">… {{ hit.before }}</small>
           <strong>{{ hit.node.txt }}</strong>
@@ -39,6 +47,7 @@
           <small v-if="hit.after">{{ hit.after }} …</small>
           <span>{{ t(hit.option ? 'playtest.openOption' : 'playtest.openLine') }} →</span>
         </button>
+        <button v-if="moved.length>moveLimit" type="button" @click="moveLimit+=pageSize">{{ t('playtest.moreLines') }}</button>
       </template>
     </template>
     <p v-else-if="raw" role="alert">{{ t('playtest.invalidLocator') }}</p>
@@ -50,7 +59,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useSceneStore } from '@/components/stores/sceneStore';
 import { compareDialogue } from '@/services/storyComparison';
-import { compareInDraft, parseLocator, locateInDraft, locatorLimit } from '@/services/playtestLocator';
+import { compareInDraft, relocatedLines, parseLocator, locateInDraft, locatorLimit } from '@/services/playtestLocator';
 
 const { t } = useI18n();
 const emit = defineEmits<{ located: [] }>();
@@ -64,7 +73,12 @@ const pageSize=6;
 const limit=ref(pageSize);
 const query=ref('');
 const compare=ref(false);
-watch(raw,()=>{ compare.value=false; query.value=''; limit.value=pageSize; });
+const searchMoved=ref(false);
+const moveLimit=ref(pageSize);
+const moved=computed(()=>searchMoved.value && !hits.value.length && locator.value && Array.isArray(store.scriptData)
+  ? relocatedLines(store.scriptData,locator.value) : []);
+const movedPage=computed(()=>moved.value.slice(0,moveLimit.value));
+watch(raw,()=>{ searchMoved.value=false; moveLimit.value=pageSize; compare.value=false; query.value=''; limit.value=pageSize; });
 watch(query,()=>{ limit.value=pageSize; });
 const alternatives=computed(()=>compare.value && !hits.value.length && locator.value && Array.isArray(store.scriptData)
   ? compareInDraft(store.scriptData,locator.value) : []);
@@ -76,7 +90,7 @@ const visible=computed(()=>filtered.value.slice(0,limit.value).map(hit=>({
   hit, diff:compareDialogue(locator.value?.text ?? '',hit.node.txt),
 })));
 function select(hit: typeof hits.value[number]) {
-  if (!hits.value.includes(hit) && !visible.value.some(row=>row.hit===hit)) return;
+  if (!hits.value.includes(hit) && !movedPage.value.includes(hit) && !visible.value.some(row=>row.hit===hit)) return;
   store.selectScene(hit.scene);
   if (hit.option) store.selectOption(hit.option, hit.node);
   else store.selectDialogue(hit.node, hit.parent);

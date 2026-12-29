@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { encodeCard, readCard } from '../playtestCard';
-import { compareInDraft, encodeLocator, locateInDraft, parseLocator } from '../playtestLocator';
+import { relocatedLines, compareInDraft, encodeLocator, locateInDraft, parseLocator } from '../playtestLocator';
 
 const text = '雪'.repeat(185) + '停了';
 const line = { id: 1, txt: text, chr: '南星' };
@@ -26,6 +26,17 @@ it('按分支和完整台词找回重排后的原句，不误选同前缀或另�
   expect(hits[0].parent).toBe(parent);
   expect(hits[0].path).toEqual([2, 2, 1, 2]);
   expect(locator.note).toBe('信从哪来');
+});
+
+it('异地原句只放宽路径，保留同句异支和异幕证据，不混入改句或其他角色',()=>{
+  const locator=parseLocator(reference())!;
+  const other={...scene,scene:'夜船',dia:[line,{...line,chr:'北辰'},{...line,txt:text+'。'},fork]};
+  const hits=relocatedLines([scene,other],locator);
+  expect(hits.map(hit=>[hit.scene.scene,hit.choices])).toEqual([
+    ['码头',['离开']],['夜船',[]],['夜船',['离开']],['夜船',['拆信']],
+  ]);
+  expect(relocatedLines([other],{...locator,options:['走']})).toEqual([]);
+  expect(relocatedLines([other],{...locator,speaker:''})).toEqual([]);
 });
 
 it('改句对照排除同名场景中的其他选项和其他说话人',()=>{

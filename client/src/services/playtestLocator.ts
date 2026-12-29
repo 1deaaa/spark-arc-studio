@@ -52,38 +52,49 @@ export function parseLocator(raw: string) {
 type Locator = NonNullable<ReturnType<typeof parseLocator>>;
 
 export function locateInDraft<T extends ArcScene>(scenes: T[], locator: Locator) {
-  return findLines(scenes, locator, text => text === locator.text);
+  return findLines(scenes, locator, 'exact');
 }
 
 /** 仅在作者选择对照时放宽台词文本。不能退回快照坐标，也不能猜测改名后的选项。 */
 export function compareInDraft<T extends ArcScene>(scenes:T[], locator:Locator) {
   if (!locator.speaker) return [];
-  return findLines(scenes, locator, text => text !== locator.text);
+  return findLines(scenes, locator, 'revised');
 }
 
-function findLines<T extends ArcScene>(scenes: T[], locator: Locator, matches:(text:string)=>boolean) {
+/** 跨场查找只放宽位置。重复台词全部保留，由作者根据新路线和上下文决定。 */
+export function relocatedLines<T extends ArcScene>(scenes:T[], locator:Locator) {
+  if (!locator.speaker || !locator.text.trim()) return [];
+  return findLines(scenes,locator,'moved');
+}
+
+function findLines<T extends ArcScene>(scenes: T[], locator: Locator, mode:'exact'|'revised'|'moved') {
   const hits: { scene: T; node: ArcDialogueNode; parent: ArcOptionNode | null;
-    option?: ArcOptionNode; path: number[]; before?: string; after?: string }[] = [];
+    option?: ArcOptionNode; choices:string[]; path: number[]; before?: string; after?: string }[] = [];
   for (const [index, scene] of scenes.entries()) {
-    if (scene.scene !== locator.scene) continue;
-    function visit(lines: ArcDialogueNode[], parent: ArcOptionNode | null, path: number[], depth: number) {
+    const sameScene = scene.scene === locator.scene;
+    if (!sameScene && mode!=='moved') continue;
+    function visit(lines: ArcDialogueNode[], parent: ArcOptionNode | null, path: number[], choices:string[]) {
+      const depth=choices.length;
+      const sameRoute=sameScene && depth===locator.choices.length && choices.every((label,i)=>label===locator.choices[i]);
       for (const [i, node] of lines.entries()) {
         const options = node.opt ?? [];
-        if (depth < locator.choices.length) {
+        if (mode==='moved' || depth < locator.choices.length) {
           options.forEach((option, j) => {
-            if ((option.optn || '#' + (j + 1)) === locator.choices[depth])
-              visit(option.dia, option, [...path, i + 1, j + 1], depth + 1);
+            const label=option.optn || '#' + (j + 1);
+            if (mode==='moved' || label===locator.choices[depth])
+              visit(option.dia, option, [...path, i + 1, j + 1], [...choices,label]);
           });
-          continue;
         }
-        if (!matches(node.txt) || (locator.speaker && node.speaker !== locator.speaker &&
+        if (mode==='moved' ? sameRoute : !sameRoute) continue;
+        const sameText=node.txt===locator.text;
+        if ((mode==='revised' ? sameText : !sameText) || (locator.speaker && node.speaker !== locator.speaker &&
             String(node.chr) !== locator.speaker) || options.length !== locator.options.length ||
             options.some((option, j) => option.optn !== locator.options[j])) continue;
-        hits.push({ scene, node, parent, option: locator.via === undefined ? undefined : options[locator.via], path: [...path, i + 1],
+        hits.push({ scene, node, parent, choices, option: locator.via === undefined ? undefined : options[locator.via], path: [...path, i + 1],
           before: lines[i - 1]?.txt.slice(-56), after: lines[i + 1]?.txt.slice(0, 56) });
       }
     }
-    visit(scene.dia, null, [index + 1], 0);
+    visit(scene.dia, null, [index + 1], []);
   }
   return hits;
 }
