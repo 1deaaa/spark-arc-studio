@@ -11,7 +11,7 @@
     :paths="paths" :cut="cut" :disabled="disabled" @open="emit('open',$event)" />
   <template v-else-if="mode === 'book'">
     <ThreadTrail v-if="groups.length" v-model:active="activeThread" :project="project" :paths="paths"
-      :groups="groups" :disabled="disabled" :can-edit="!studying" @open="emit('open',$event)" @edit="emit('annotate',$event)" />
+      :groups="groups" @study="emit('study',$event)" :disabled="disabled" :can-edit="!studying" @open="emit('open',$event)" @edit="emit('annotate',$event)" />
     <details v-if="reviews.length">
       <summary>{{ t('threads.review') }} · {{ reviews.length }}</summary>
       <article v-for="{ target, seed, issue } in reviews" :key="target.id">

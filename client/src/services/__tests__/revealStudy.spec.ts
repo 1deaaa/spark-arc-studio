@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import {aliasCandidates,termsForAlias} from '../termSheet';
 import type { NovelNote, StoryMoment } from '../novelSearch';
-import { identityStudy, knowledgeShifts, knowledgeAt, witnessPositions, readingMarks, revealEffect, revisionGroups } from '../revealStudy';
+import { threadQuotes, threadStudy, identityStudy, knowledgeShifts, knowledgeAt, witnessPositions, readingMarks, revealEffect, revisionGroups } from '../revealStudy';
 
 function mention(path: string, offset: number, revision = 'a') {
   return { path, display_path: path, revision, offset, line: 1, column: offset + 1, before: '', after: '', matched: '阿晚' };
@@ -88,4 +88,20 @@ it('只按核对过的主体和别名进入改口，跨人物相互覆盖的片�
   expect(terms.pages[0].items.map(hit=>hit.offset)).toEqual([16,40]);
   expect(terms.pages[0].next_cursor).toBeNull();
   expect(aliasCandidates(session.identity!,marks.slice(4),session.choices).get('陆先生')?.map(row=>row.hit.offset)).toEqual([40]);
+});
+
+it('伏笔试改只交出勾选且未保护的引文，送审仍按原章与原版本分组',()=>{
+  const seed={...mention('私有章',1),matched:'银钥匙',after:'未选的秘密'};
+  const last={...mention('结局',2,'b'),matched:'锁开了'};
+  const paths=['私有章','结局'];
+  const study=threadStudy(seed,[last],paths)!;
+  const {marks}=readingMarks(study.pages,paths);
+  const [a,b]=marks.map(m=>m.key);
+  study.choices[a]={replacement:'铜钥匙'};
+  study.choices[b]={locked:true,replacement:'门开了'};
+  expect(threadQuotes(marks,study.choices,[b],a)).toEqual([]);
+  expect(threadQuotes(marks,study.choices,[b,a],a)).toEqual([{position:1,role:'setup',quote:'银钥匙',draft:'铜钥匙'}]);
+  expect(revisionGroups(marks,study.choices)).toEqual([{path:'私有章',label:'私有章',base:'a',edits:[{offset:1,search:'银钥匙',replacement:'铜钥匙'}]}]);
+  expect(threadStudy(seed,[{...seed,offset:2}],paths)).toBeUndefined();
+  expect(threadStudy(seed,[last],paths.reverse())).toBeUndefined();
 });

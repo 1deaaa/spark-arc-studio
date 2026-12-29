@@ -2,7 +2,7 @@
   <section class="study">
     <header>
       <button type="button" :disabled="busy" @click="leave"><ChevronLeft :size="16" />{{ t('revealStudy.back') }}</button>
-      <button type="button" v-if="marks.length" @click="download"><Download :size="15" />{{ t('revealStudy.download') }}</button>
+      <button type="button" v-if="marks.length && !thread" @click="download"><Download :size="15" />{{ t('revealStudy.download') }}</button>
     </header>
     <p>{{ scope }}</p>
     <template v-if="identity">
@@ -20,6 +20,7 @@
     <p v-if="loadError" role="alert">{{ t('novelSearch.error') }}</p>
     <p v-if="marks.length < 2 || lostAnchor">{{ t(lostAnchor ? 'novelSearch.changed' : 'revealStudy.few') }}</p>
     <template v-else>
+      <template v-if="!thread">
       <div class="dial">
         <p>{{ t('revealStudy.help') }}</p>
         <input v-model="intent" maxlength="160" :aria-label="t('revealStudy.kind')" :placeholder="t('revealStudy.kind')" />
@@ -68,13 +69,26 @@
         <strong aria-live="polite">{{ t('revealStudy.count', { count: Math.abs(from - to) + 1 }) }}</strong>
         <button @click="all = !all">{{ t(all ? 'revealStudy.affected' : 'revealStudy.full') }}</button>
       </header>
-      <p>{{ t('revealStudy.note') }}</p>
+      </template>
+      <details v-else class="thread-brief" @toggle="sharing=($event.target as HTMLDetailsElement).open">
+        <summary>{{ t('threads.invite') }}</summary>
+        <small>{{ t('threads.private') }}</small>
+        <ReadingBrief v-if="sharing && brief" :text="brief" :disabled="busy || disabled"/>
+      </details>
+      <p v-if="!thread">{{ t('revealStudy.note') }}</p>
       <article v-for="{hit, key, index, effect} in shown" :key="key" :class="{ fixed: choices[key]?.locked }">
         <header>
           <small>{{ index + 1 }} · {{ hit.display_path }} · {{ t('reviewDesk.location', hit) }}</small>
           <button :disabled="busy || disabled" @click="emit('open', hit)"><BookOpen :size="14" />{{ t('novelSearch.open') }}</button>
         </header>
-        <strong>{{ t('revealStudy.' + effect) }}</strong>
+        <strong v-if="!thread">{{ t('revealStudy.' + effect) }}</strong>
+        <template v-else>
+          <strong>{{ t(key===anchor ? 'notes.clue' : 'storyTime.payoff') }}</strong>
+          <label v-if="sharing && !choices[key]?.locked" class="include">
+            <input type="checkbox" v-model="selected" :value="key" />
+            {{ t('threads.choose',{n:index+1}) }}
+          </label>
+        </template>
         <div class="perspectives" v-if="comparing && observers.length">
           <span>{{ t('witness.reader') }} · {{ t('witness.'+knowledgeAt(index,to)) }}</span>
           <span v-for="{witness,at} of observers" :key="witness.id">
@@ -133,8 +147,9 @@ import { useI18n } from 'vue-i18n';
 import { BookOpen, ChevronLeft, Download, LockKeyhole, PenLine, Send } from '@lucide/vue';
 import { searchNovel, type NovelHit } from '@/services/novelSearch';
 import { aliasCandidates, termsForAlias, termsAtReveal, type newTerms } from '@/services/termSheet';
+import ReadingBrief from './ReadingBrief.vue';
 import RevealWitnesses from './RevealWitnesses.vue';
-import { knowledgeAt, knowledgeShifts, readingMarks, revealEffect, revisionGroups, witnessPositions } from '@/services/revealStudy';
+import { threadQuotes, knowledgeAt, knowledgeShifts, readingMarks, revealEffect, revisionGroups, witnessPositions } from '@/services/revealStudy';
 import { proposeNovelEdits } from '@/services/changes';
 import { useStoryFileOptions } from '@/composables/useStoryFileOptions';
 import { downloadBlob } from '@/utils/downloadBlob';
@@ -143,7 +158,7 @@ const props = defineProps<{ project: string; session: ReturnType<typeof import('
 const emit = defineEmits<{ terms:[value:ReturnType<typeof newTerms>]; back: []; open: [hit: NovelHit]; review: [id: string] }>();
 const { t } = useI18n();
 const { flatOptions } = useStoryFileOptions(() => '');
-const { identity, comparing, witnesses, pages, choices, intent, all, anchor, target, receipts } = toRefs(props.session);
+const { thread, identity, comparing, witnesses, pages, choices, intent, all, anchor, target, receipts } = toRefs(props.session);
 const summary = computed(() => readingMarks(pages.value, flatOptions.value.map(x => x.value)));
 const marks = computed(() => summary.value.marks);
 const laterOnly=ref(false);
@@ -152,7 +167,13 @@ const names=computed(()=>identity.value
   : new Map<string, typeof marks.value>());
 const lastExact=computed(()=>marks.value.map(m=>m.hit.matched).lastIndexOf(props.word));
 const observers=computed(()=>witnessPositions(marks.value,witnesses.value));
-const scope = computed(()=>identity.value
+const sharing=ref(false);
+const selected=ref<string[]>([]);
+const brief=computed(()=>{
+  const rows=threadQuotes(marks.value,choices.value,selected.value,anchor.value);
+  return rows.length ? t('threads.request')+'\n'+JSON.stringify(rows,null,2) : '';
+});
+const scope = computed(()=>thread.value ? t('threads.range',{n:marks.value.length}) : identity.value
   ? t('identityStudy.scope',{subject:identity.value.subject,n:marks.value.length})
   : t('revealStudy.scope',{count:marks.value.length,word:props.word}));
 const skipped = computed(() => summary.value.skipped);
@@ -165,7 +186,8 @@ onBeforeUnmount(() => controller.abort());
 
 const from = computed(() => Math.max(0, anchor.value ? marks.value.findIndex(x => x.key === anchor.value) : marks.value.length - 1));
 const to = computed(() => Math.max(0, marks.value.findIndex(x => x.key === target.value)));
-const lostAnchor = computed(() => [anchor.value, target.value].some(key => key && !marks.value.some(m => m.key === key)));
+const lostAnchor = computed(() => (thread.value && (from.value!==0 || marks.value.length!==pages.value[0].items.length)) ||
+  [anchor.value, target.value].some(key => key && !marks.value.some(m => m.key === key)));
 const pos = (n: number) => (n / (marks.value.length - 1) * 100) + '%';
 const head = (s: string) => [...s].slice(0, 22).join('');
 const tail = (s: string) => [...s].slice(-22).join('');
@@ -214,7 +236,7 @@ async function submit(group: Group) {
   error.value = '';
   try {
     const {path, base, edits} = group;
-    const result = await proposeNovelEdits(props.project, { path, base, edits, group: t('revealStudy.title') });
+    const result = await proposeNovelEdits(props.project, { path, base, edits, group: t(thread.value?'threads.rewrite':'revealStudy.title') });
     receipts.value[fingerprint(group)] = result;
   } catch (e) {
     error.value = e instanceof Error && e.message === '409' ? 'reviewDesk.stale' : 'revealStudy.failed';
@@ -259,6 +281,10 @@ function download() {
 </script>
 
 <style scoped>
+.thread-brief { padding:.7rem; background:linear-gradient(105deg,var(--spark-revision-wash),transparent); }
+.thread-brief summary { color:var(--spark-revision-mark); cursor:pointer; }
+.study .include { display:flex; gap:.5em; align-items:center; cursor:pointer; }
+.study .include input[type="checkbox"] { width:1.1rem; height:1.1rem; accent-color:var(--spark-revision-mark); }
 .study { color: var(--spark-revision-ink); font: inherit; line-height: 1.6; overflow-wrap: anywhere; }
 header, button, .tools, footer div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 header, footer div { justify-content: space-between; }

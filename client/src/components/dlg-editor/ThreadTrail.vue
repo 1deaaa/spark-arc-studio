@@ -9,6 +9,10 @@
       <UiSpin v-else-if="!trail" />
       <template v-else>
         <small>{{ t('threads.linked',{n:trail.rows.length}) }}</small>
+        <button v-if="canEdit && study" class="edit" :disabled="disabled" @click="emit('study',study)">
+          <PenLine :size="15" /> {{ t('threads.try',{n:study.pages[0].items.length-1}) }}
+        </button>
+        <small v-else-if="canEdit">{{ t('threads.repairFirst') }}</small>
         <article v-for="(row,i) in rows" :key="row.note.id" :class="{origin:!i}">
           <small>{{ t(i ? 'storyTime.payoff':'notes.clue') }} · {{ row.note.hit.display_path }}</small>
           <button v-if="row.current" :disabled="disabled" @click="emit('open',row.note.hit)">
@@ -34,12 +38,13 @@ import {useI18n} from 'vue-i18n';
 import {PenLine} from '@lucide/vue';
 import {UiSelect, UiSpin} from '@/components/controls';
 import {useFileStore} from '../stores/fileStore';
+import {threadStudy} from '@/services/revealStudy';
 import {verifyNotes} from '@/services/excerptEvidence';
 import type {NovelHit, NovelNote} from '@/services/novelSearch';
 import {threadTrail, type threadGroups} from '@/utils/novelContinuity';
 
 const props=defineProps<{project:string; groups:ReturnType<typeof threadGroups>; paths:string[]; disabled:boolean; canEdit:boolean}>();
-const emit=defineEmits<{open:[hit:NovelHit];edit:[note:NovelNote]}>();
+const emit=defineEmits<{open:[hit:NovelHit];edit:[note:NovelNote];study:[session:NonNullable<ReturnType<typeof threadStudy>>]}>();
 const active=defineModel<string>('active',{required:true});
 const {t}=useI18n();
 const files=useFileStore();
@@ -70,6 +75,8 @@ watch(selected,async(group,_,onCleanup)=>{
 },{immediate:true});
 const trail=computed(()=>selected.value && checked.value &&
   threadTrail(selected.value,checked.value,props.paths,files.pathsByUnit));
+const study=computed(()=>trail.value?.seed && threadStudy(trail.value.seed.hit,
+  trail.value.rows.filter(row=>row.current && !row.issue).map(row=>row.note.hit),props.paths));
 const rows=computed(()=>{
   if(!trail.value || !selected.value) return [];
   return [{note:trail.value.seed??selected.value.seed,current:!!trail.value.seed,issue:undefined},...trail.value.rows];

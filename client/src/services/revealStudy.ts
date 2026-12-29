@@ -48,7 +48,7 @@ function markKey(hit:NovelHit) {
 
 // 在当前写作台内返回原文、再打开查找时沿用推演，不跨项目缓存作者的原句。
 export function newStudy(first: NovelPage,identity?:IdentityStudy) {
-  return { identity, pages: [first], choices: {} as RevisionPlan, intent: '', all: false,
+  return { identity, thread:false, pages: [first], choices: {} as RevisionPlan, intent: '', all: false,
     comparing:false, witnesses:[] as Witness[], checkpoint:'', anchor: '', target: '', receipts: {} as Record<string, ChangeItem> };
 }
 
@@ -93,6 +93,32 @@ export function revisionGroups(marks: ReadingMark[], choices: RevisionPlan) {
     groups.set(hit.path, row);
   }
   return [...groups.values()];
+}
+
+// 只有作者明确关联且已核对的原句才能进入试改。不把跳章、重叠选区当作独立修改。
+export function threadStudy(seed:NovelHit, linked:NovelHit[], paths:string[]) {
+  const page:NovelPage={items:[seed,...linked],skipped:[],scanned:0,next_cursor:null};
+  const {marks,skipped}=readingMarks([page],paths);
+  if(skipped.length || marks.length<2 || marks.length!==page.items.length || marks[0].key!==markKey(seed)) return;
+  for(let i=1;i<marks.length;i++) {
+    const prev=marks[i-1].hit, hit=marks[i].hit;
+    if(prev.path===hit.path && prev.offset+[...prev.matched].length>hit.offset) return;
+  }
+  const session=newStudy(page);
+  session.thread=true;
+  session.all=true;
+  session.anchor=session.target=marks[0].key;
+  return session;
+}
+
+export function threadQuotes(marks:ReadingMark[],choices:RevisionPlan,selected:string[],anchor:string) {
+  const picked=new Set(selected);
+  return marks.flatMap(({key,hit},index)=>{
+    if(!picked.has(key) || choices[key]?.locked) return [];
+    const draft=choices[key]?.replacement?.trim();
+    return [{position:index+1,role:key===anchor?'setup':'payoff',quote:hit.matched,
+      ...(draft && draft!==hit.matched ? {draft} : {})}];
+  });
 }
 
 export function identityGroups(notes:NovelNote[]) {

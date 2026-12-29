@@ -15,12 +15,12 @@
       <p v-if="error" role="alert">{{ t(error) }}</p>
       <NovelContinuity v-if="project && overview" v-model:active-thread="activeThread" :start-reader="startReader" :key="project" :project="project"
         :cut="readerCut"
-        :chapter="scene.currentFilePath" :disabled="opening" :studying="!!study || !!terms" @open="openHit" @annotate="startNotes" @study="startIdentityStudy" />
+        :chapter="scene.currentFilePath" :disabled="opening" :studying="!!study || !!terms" @open="openHit" @annotate="startNotes" @study="startStudy" />
     </ui-drawer-content>
   </ui-drawer>
   <ui-modal :show="visible" @update:show="show => { if (!editing && !opening && !working) visible = show; }"
     :auto-focus="false" @after-leave="focusMatch">
-    <ui-card v-show="!review?.visible" class="lookup" :title="t(terms ? 'terms.title' : study ? 'revealStudy.title' : 'novelSearch.open')" role="dialog" aria-modal="true">
+    <ui-card v-show="!review?.visible" class="lookup" :title="t(terms ? 'terms.title' : study?.thread ? 'threads.rewrite' : study ? 'revealStudy.title' : 'novelSearch.open')" role="dialog" aria-modal="true">
       <TermDesk v-if="terms && project" :key="terms.key" ref="termView" :project="project" :session="terms" :disabled="opening"
         :reviewing="!!review?.visible" @back="leaveTerms" @follow="terms=$event" @review="openReview" @open="openHit" />
       <RevealStudy v-else-if="study && project" @terms="terms=$event" ref="studyView" :project="project" :session="study" :word="query"
@@ -198,7 +198,7 @@ function capture() {
     selection: novelSelection(props.editor, scene.scriptData) };
 }
 
-function startIdentityStudy(session:ReturnType<typeof newStudy>) {
+function startStudy(session:ReturnType<typeof newStudy>) {
   if (study.value || terms.value || !overview.value) return;
   study.value = session;
   overview.value = false;
