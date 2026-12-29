@@ -144,6 +144,8 @@ def test_portable_distribution(tmp_path):
     assert (demo / "skills/sparkarc-game/references/art.md").read_text(encoding="utf8") == (
         target / "sparkarc/references/art.md").read_text(encoding="utf8")
     assert (demo / "Unity/Assets/SparkArcPortable/SparkSession.cs").is_file()
+    assert (demo / "Unity/Assets/SparkArcPortable/Editor/SampleScene.cs").is_file()
+    assert not (demo / "Unity/Assets/SparkArcPreview.unity").exists()
     assert (demo / "Godot/spark_session.gd").is_file()
     for name in ("GuildHost.cs", "guild_host.gd"):
         assert (root / "presenter/Portable/examples/clocktown" / name).is_file()

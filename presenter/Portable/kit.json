@@ -11,5 +11,6 @@
   "Unity/SparkSession.cs": "Unity/Assets/SparkArcPortable/SparkSession.cs",
   "Unity/SparkStory.cs": "Unity/Assets/SparkArcPortable/SparkStory.cs",
   "Unity/FogHarborSample.cs": "Unity/Assets/SparkArcPortable/FogHarborSample.cs",
+  "Unity/Editor/SampleScene.cs": "Unity/Assets/SparkArcPortable/Editor/SampleScene.cs",
   "Unity/Editor/FogHarborVerification.cs": "Unity/Assets/SparkArcPortable/Editor/FogHarborVerification.cs"
 }

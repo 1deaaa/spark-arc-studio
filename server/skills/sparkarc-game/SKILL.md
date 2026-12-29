@@ -190,6 +190,10 @@ dialogue 设为 null 表示跟随小说。没有分支时 fork 设为 false，�
 
 v2 先检查 Pending 或 pending，等待时不要把空台词判成结束。用 SetCounter 或 set_counter 同步计数器，用 Resume 或 resume 提交事件。检查事件前存档、错误事件、恢复后的正确事件。routes.json 的 events 写事件序列，counters 写全部最终计数器，例如 `[{"key":"tickets","value":0}]`。只支持整数比较与一层 all，效果使用 set、add、unset。不要把复杂布尔逻辑静默删掉。战斗判定、经济与联网状态由宿主掌握。
 
+给作者准备 Unity 试玩时，在全新的独立 Unity 工程导入生成的 Unity/Assets，保留 Assets/story.json 与 Editor 子目录。用项目指定的编辑器运行 `unity run <工程路径> -- -nographics -executeMethod SparkArc.Portable.SampleScene.Create`，或在编辑器内先保存或关闭未命名场景，再用菜单 SparkArc → Create Playable Scene。检查退出码和日志中的 `SparkArc.Scene.v1 Unity Assets/SparkArcPreview.unity`。这是场景落盘后重新打开核对播放器、相机和剧情资源的记录，不代表路线回放、正式动作或独立玩家已验证。给作者场景位置和打开后按 Play 的说明。
+
+遇到已有同名场景或 .meta 时停止创建，不删除、不覆盖。只在可信演练工程里使用。确认场景已关闭后可把 Create 换成 Verify 单独核对已有场景。工作室项目只按原有接入约定绑定宿主，勿自行加入构建列表。剧情包同步后要重新验证场景和路线。
+
 本机有 Unity CLI 时先看 `unity run --help`，用项目指定的编辑器，避免自动安装、升级或打开用户正在编辑的项目。在已导入资源的独立测试工程中执行 `unity run <工程路径> -- -nographics -executeMethod SparkArc.Portable.FogHarborVerification.Run`。Godot 使用 `godot --headless --path <Godot目录> --script verify.gd`。核对每条路线的动作次数，离线验证不能代替实际回调。
 
 如果作者关心关掉游戏后能否接着演，对当前交接单的全部路线做一次重开验证。使用全新、可写的隔离工程，工程目录和日志不对外发送。测试档只存剧情样例的进度，不读取玩家存档。

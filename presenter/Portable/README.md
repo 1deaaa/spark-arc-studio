@@ -51,7 +51,9 @@ source_revision 是去掉 UTF-8 BOM 后原稿的 SHA-256，包含原始换行和
 | 环境 | 两份文件的位置 | 启动办法 |
 |---|---|---|
 | Godot 标准版 | 复制本目录下的 Godot 文件夹到独立工程，两份 JSON 放在 project.godot 旁边 | 用 Godot 打开工程并运行主场景，或在该目录运行 godot --path . |
-| Unity | 把 Unity 目录下的文件连同 Editor 子目录复制到空工程 Assets/SparkArcPortable，两份 JSON 放在 Assets 根目录 | 在场景空物体上挂载 FogHarborSample，拖入 story.json，可选绑定 Light，按 Play |
+| Unity | 把 Unity 目录下的文件连同 Editor 子目录复制到空工程 Assets/SparkArcPortable，两份 JSON 放在 Assets 根目录 | 先保存或关闭未命名场景，选 SparkArc → Create Playable Scene，打开 Assets/SparkArcPreview.unity，按 Play。手工接入时可在空物体挂载 FogHarborSample，拖入 story.json，可选绑定 Light |
+
+Unity 自动建场景使用已导入的 Assets/story.json，保存后重新打开核对。目标或同名 .meta 已存在会拒绝创建。核对已有演练场景时先关闭该场景，再选 SparkArc → Verify Playable Scene。两者均不修改构建列表。仅在可信的独立工程中使用。
 
 Godot 侧使用标准 GDScript。样例附带 Windows x86_64 导出预设，包含 story.json、主场景和四个运行脚本。自有工程请合并必要资源，保留自己的预设。Unity 使用 TextAsset、JsonUtility 和 IMGUI。使用精简工程时启用 com.unity.modules.jsonserialize 和 com.unity.modules.imgui。该示例不依赖原有 SQLite SDK。中文显示需要有相应字形的字体。
 
