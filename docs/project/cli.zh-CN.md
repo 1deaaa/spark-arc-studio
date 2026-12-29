@@ -765,4 +765,4 @@ preview 不创建记录。pending 待作者选择确认，committed 表示写入
 python -m commands work impact --project 示例 --unit-id 稿件标识 --body-digest 可见正文摘要 --offset 0 --length 4 --json
 ```
 
-MCP 对应 inspect_novel_impact。offset 从零开始，返回的行号和选项号从一开始。changed 或找不到原稿时重新检索。unchecked 是无法核实的同稿来源数。uses 中 whole 表示整段取材，lines 和 locked 标示逐行关联，rules 只列出名称与选区相交的已保存分支规则。结果不包含对白正文，不扫描引擎工程，不授权批量替换。
+原生导演和控制 MCP 使用 inspect_novel_impact，统一 MCP 使用 control_inspect_novel_impact。原生导演的项目由会话提供。offset 从零开始，返回的行号和选项号从一开始。changed 或找不到原稿时重新检索。unchecked 是无法核实的同稿来源数。uses 中 whole 表示整段取材，lines 和 locked 标示逐行关联，rules 只列出名称与选区相交的已保存分支规则。结果不包含对白正文，不扫描引擎工程，不授权批量替换。

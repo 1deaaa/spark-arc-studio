@@ -2009,6 +2009,25 @@ def test_impact_matches_only_overlapping_saved_sources(api, capsys):
                  "--body-digest", hit["body_digest"], "--offset", str(query["offset"]), "--length", "1",
                  "--json"], transport=httpx.MockTransport(dispatch)) == 0
     assert json.loads(capsys.readouterr().out)["data"] == data == contextvars.Context().run(inspect, "7")
+
+    def director():
+        from agents.agent_tools import get_tools_for_agent
+        from core.request_context import set_agent_context
+        from commands.catalog import PASSAGE_IMPACT, SEARCH
+        set_agent_context("7", "demo")
+        tools = {tool.name: tool for tool in get_tools_for_agent("agent_director", "7")}
+        pair = ("search_manuscripts", "inspect_novel_impact")
+        assert not set(pair).intersection(tool.name for tool in get_tools_for_agent("agent_critic", "7"))
+        assert tools[pair[0]].args_schema is SEARCH.arguments
+        assert tools[pair[1]].args_schema is PASSAGE_IMPACT.arguments
+        before = [tools[name].tool_call_schema.model_json_schema() for name in pair]
+        found = json.loads(tools[pair[0]].invoke({"query": "银", "scope": "novel", "limit": 1}))["items"][0]
+        args = {key: found[key] for key in ("unit_id", "body_digest", "offset")}
+        result = json.loads(tools[pair[1]].invoke(dict(**args, length=len(found["matched"]))))
+        assert before == [tools[name].tool_call_schema.model_json_schema() for name in pair]
+        return result
+
+    assert contextvars.Context().run(director) == data
     assert "error" in contextvars.Context().run(inspect, "8")
     assert not api.post(endpoint, json={**query, "offset": hit["offset"] + 9}).json()["uses"]
     assert not api.post(endpoint, json={**query, "offset": hit["offset"] + 1}).json()["uses"][0]["rules"]

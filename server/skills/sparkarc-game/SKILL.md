@@ -266,4 +266,4 @@ if ($LASTEXITCODE -ne 0 -or $log -notcontains "SPARKARC_PACK_OK $hash" -or ($log
 
 ## 小说试改与分支衔接
 
-改道具、任务或事件前，从 work search 的小说结果取稿件身份、正文摘要、起始码点和命中码点数，调用 work impact --project 示例 --unit-id 稿件标识 --body-digest 正文摘要 --offset 0 --length 4 --json 或 inspect_novel_impact。按改编版本、对白行与选项号告诉作者哪里需要复核。保留锁定行。changed 时重新定位，unchecked 大于零时说明还有未核实的来源。规则名按字面匹配，不能据此断言游戏工程已同步或直接改名。
+改道具、任务或事件前，从 work search 的小说结果取稿件身份、正文摘要、起始码点和命中码点数，调用 work impact --project 示例 --unit-id 稿件标识 --body-digest 正文摘要 --offset 0 --length 4 --json 或统一 MCP 的 control_inspect_novel_impact（独立控制服务为 inspect_novel_impact）。按改编版本、对白行与选项号告诉作者哪里需要复核。保留锁定行。changed 时重新定位，unchecked 大于零时说明还有未核实的来源。规则名按字面匹配，不能据此断言游戏工程已同步或直接改名。

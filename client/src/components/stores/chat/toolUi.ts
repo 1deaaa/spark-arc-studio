@@ -37,6 +37,8 @@ export const TOOL_PRESENTATION_KEY_MAP: Record<string, string> = {
   patch_script: 'patchScript',
   preview_art_brief: 'previewArtBrief',
   preview_sprite_brief: 'previewSpriteBrief',
+  search_manuscripts: 'searchManuscripts',
+  inspect_novel_impact: 'inspectNovelImpact',
   list_missing_sprites: 'listMissingSprites',
   list_chapters: 'listChapters',
   read_chapter_scene: 'readChapterScene',

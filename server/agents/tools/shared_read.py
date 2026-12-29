@@ -2,7 +2,7 @@
 
 from langchain.tools import tool
 
-from commands.catalog import ART, CONTEXT, CHAPTERS, OUTLINE, SCENE, Command, ReadChapterOutlineRawInput, ReadChapterSceneInput
+from commands.catalog import ART, CONTEXT, SEARCH, PASSAGE_IMPACT, CHAPTERS, OUTLINE, SCENE, Command, ReadChapterOutlineRawInput, ReadChapterSceneInput
 from commands.reading import execute
 from story.visual_brief import ArtRequest
 from .common import ToolExecutionContext
@@ -14,6 +14,23 @@ def _read(command: Command, **args) -> str:
         return str(execute(command, user_id, project_name, args))
     except (LookupError, ValueError) as exc:
         return str(exc)
+
+
+def _query_json(command: Command, args: dict) -> str:
+    user_id, project_name = ToolExecutionContext.get_context()
+    return execute(command, user_id, project_name, args).model_dump_json()
+
+
+@tool(args_schema=SEARCH.arguments)
+def search_manuscripts(**args) -> str:
+    """检索项目可见正文。查小说改编前选 scope=novel，按 next_cursor 续查并报告 skipped。命中位置以 Unicode 码点计。"""
+    return _query_json(SEARCH, args)
+
+
+@tool(args_schema=PASSAGE_IMPACT.arguments)
+def inspect_novel_impact(**args) -> str:
+    """用 search_manuscripts 的小说命中身份、摘要、offset 和 matched 的码点数 length 查已存改编和分支规则。changed 时重新检索；unchecked 是未核实来源数。不能据此断言引擎工程已同步。"""
+    return _query_json(PASSAGE_IMPACT, args)
 
 
 @tool

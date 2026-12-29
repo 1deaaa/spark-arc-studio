@@ -51,7 +51,7 @@ from agents.tools.scriptwriter import (
     read_worldview,
 )
 from agents.tools.search import replace_from_search, search_project, semantic_search
-from agents.tools.shared_read import list_chapters, list_missing_sprites, preview_art_brief, preview_sprite_brief, read_chapter_outline_raw, read_chapter_scene
+from agents.tools.shared_read import inspect_novel_impact, search_manuscripts, list_chapters, list_missing_sprites, preview_art_brief, preview_sprite_brief, read_chapter_outline_raw, read_chapter_scene
 from agents.tools.skill_packs import read_skill, read_skill_reference, search_skills
 from agents.tools.showrunner import (
     patch_beat_sheet,
@@ -148,6 +148,7 @@ SCRIPTWRITER_BASE_TOOLS = [
 ]
 SHARED_READ_TOOLS = [list_chapters, read_chapter_scene, read_chapter_outline_raw]
 REVIEW_TOOLS = [find_review_text, submit_manuscript_review]
+ADAPTATION_READ_TOOLS = [search_manuscripts, inspect_novel_impact]
 DIRECTOR_BASE_TOOLS = SHARED_READ_TOOLS + [
     *REVIEW_TOOLS,
     delegate_task,
@@ -169,6 +170,7 @@ DIRECTOR_BASE_TOOLS = SHARED_READ_TOOLS + [
     list_missing_sprites,
     preview_sprite_brief,
     preview_art_brief,
+    *ADAPTATION_READ_TOOLS,
 ]
 CRITIC_BASE_TOOLS = SHARED_READ_TOOLS + OPTIONAL_RESEARCH_TOOLS
 
@@ -254,6 +256,7 @@ ALL_TOOLS = (
     + SCRIPTWRITER_TOOLS
     + REVIEW_TOOLS
     + SHARED_READ_TOOLS
+    + ADAPTATION_READ_TOOLS
     + [
         list_missing_sprites,
         preview_sprite_brief,
