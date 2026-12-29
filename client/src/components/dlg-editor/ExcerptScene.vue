@@ -125,7 +125,7 @@
           <GamePackageExport v-model:intent="intent" :key="saved?.id ?? requestId" :arc="draft?.arc" :routes="draft?.handoffRoutes"
             :branches="fork ? branches : undefined" @update:branches="branches = $event" />
         </div>
-        <ReadingLetter :inert="recordingDirty" :active="tab === 3" :key="saved?.id ?? requestId" :project="projects.currentProject || undefined" :chapter="saved?.hit.display_path ?? scene.currentFilePath ?? undefined" :scenes="draft?.scenes" :arc="draft?.arc" :routes="draft?.routes"
+        <ReadingLetter :payload="payload" :inert="recordingDirty" :active="tab === 3" :key="saved?.id ?? requestId" :project="projects.currentProject || undefined" :chapter="saved?.hit.display_path ?? scene.currentFilePath ?? undefined" :scenes="draft?.scenes" :arc="draft?.arc" :routes="draft?.routes"
           :branches="fork ? branches : undefined" @update:branches="branches = $event" @locate="(line,branch)=>stage?.followReply(line,branch)" @line="stage?.followReply($event, null)" @branch="stage?.followReply(0, $event)">
           <template v-if="tab===3 && saved && projects.currentProject && !changed && !hasLineEdits && !recordingDirty"
             #origin="{ line, quote }">

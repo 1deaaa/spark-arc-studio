@@ -17,10 +17,12 @@
       <p v-if="note.comment">{{ note.comment }}</p>
       <template v-if="note.suggestion">
         <p class="suggestion">{{ t('letter.proposal') }}　{{ note.suggestion }}</p>
-        <details>
+        <details @toggle="toggleContext(i,$event)">
           <summary>{{ t('letter.inContext') }}</summary>
           <p v-if="note.at">{{ path[note.at-1] }}</p>
-          <p class="test" :key="String(trying===i)">{{ trying===i ? path[note.at] : note.suggestion }}</p>
+          <slot v-if="expanded.has(i) && !readonly && note.at>=lead && $slots.stage" name="stage"
+            v-bind="position(note.at)" :quote="path[note.at]" :text="trying===i ? path[note.at] : note.suggestion" />
+          <p v-else class="test" :key="String(trying===i)">{{ trying===i ? path[note.at] : note.suggestion }}</p>
           <p v-if="note.at+1<path.length">{{ path[note.at+1] }}</p>
           <button @click="trying=trying===i ? null : i">{{ t(trying===i ? 'letter.trySuggestion' : 'letter.tryOriginal') }}</button>
         </details>
@@ -42,10 +44,19 @@ const lead = computed(()=>props.copy.lead?.length ?? 0);
 const path = computed(()=>readingPath(props.copy,props.reply.branch));
 const trying = ref<number|null>(null);
 const done = (i:number)=>props.reply.resolved?.includes(i) ?? false;
-function jump(at:number) {
+const expanded = ref(new Set<number>());
+function toggleContext(index:number,event:Event) {
+  if ((event.target as HTMLDetailsElement).open) expanded.value.add(index);
+  else expanded.value.delete(index);
+}
+function position(at:number) {
   const line = at - lead.value;
-  if (line < props.copy.lines.length) emit('locate',line,null);
-  else emit('locate',line-props.copy.lines.length,props.reply.branch);
+  return line < props.copy.lines.length
+    ? {line,branch:null} : {line:line-props.copy.lines.length,branch:props.reply.branch};
+}
+function jump(at:number) {
+  const {line,branch} = position(at);
+  emit('locate',line,branch);
 }
 </script>
 <style scoped>

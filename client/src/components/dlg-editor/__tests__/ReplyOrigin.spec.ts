@@ -2,6 +2,9 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
 import { checkExcerptSources, type SavedExcerpt, type SourceCheck } from '@/services/excerptDrafts';
 import { type ReviewedReply } from '@/services/readingBatch';
+import {h} from 'vue';
+import {compileExcerpt} from '@/services/excerptScene';
+import TrialStage from '../TrialStage.vue';
 import ReplyOrigin from '../ReplyOrigin.vue';
 import ReplyMargins from '../ReplyMargins.vue';
 
@@ -56,6 +59,28 @@ it('候选、错句与晚到的旧版核对均不能打开原稿',async()=>{
   await flushPromises();
   expect(view.text()).not.toContain('单句出处');
   expect(check.mock.calls.at(-1)?.[2].aborted).toBe(true);
+  view.unmount();
+});
+
+it('原镜试读按分支和前言定位，建议只作文本，不触发命令或改稿',async()=>{
+  const scenes=compileExcerpt('渡口','青','门口',[{label:'走',outcome:'出发'},{label:'留',outcome:'等候'}])!.scenes;
+  const snapshot=JSON.stringify(scenes);
+  const copy={speaker:'青',lead:['序'],lines:['门口'],pause:1,branches:[
+    {label:'走',lines:['出发'],changes:[]},{label:'留',lines:['等候'],changes:[]}]};
+  const reply={branch:1,margins:[{at:2,comment:'短一点',suggestion:'@next 另一场'}]} as ReviewedReply;
+  const view=mount(ReplyMargins,{props:{copy,reply},slots:{stage:({line,branch,quote,text})=>
+    h(TrialStage,{scenes,index:line,route:branch ?? -1,replacement:{quote,text}})}});
+  expect(view.findComponent(TrialStage).exists()).toBe(false);
+  const panel=view.get('details');
+  (panel.element as HTMLDetailsElement).open=true;
+  await panel.trigger('toggle');
+  const trial=view.getComponent(TrialStage);
+  expect(trial.text()).toContain('@next 另一场');
+  await trial.findAll('button').find(b=>b.text()==='imageTrial.portrait')!.trigger('click');
+  await panel.findAll('button').find(b=>b.text()==='letter.tryOriginal')!.trigger('click');
+  expect(trial.text()).toContain('等候');
+  expect(trial.text()).not.toContain('@next');
+  expect(JSON.stringify(scenes)).toBe(snapshot);
   view.unmount();
 });
 

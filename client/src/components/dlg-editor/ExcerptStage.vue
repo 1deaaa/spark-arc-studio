@@ -1,7 +1,7 @@
 <template>
   <TrialViewport v-if="still?.format && still.format !== 'read' && line"
     :format="still.format" :scale="still.scale ?? 100" :art="art" :speaker="line.chr === -1 ? t('excerpt.narrator') : line.speaker"
-    :text="line.txt" :translation="caption?.translation" @broken="broken.add($event)" />
+    :text="spoken" :translation="caption?.translation" @broken="broken.add($event)" />
   <section v-else ref="stage" class="stage" :data-route="route" :class="{ split: comparing, illuminated, compact: !still && !expanded && line }">
     <button v-if="line && !still" class="peek" type="button" :aria-expanded="expanded" @click="togglePreview">
       <img v-if="!expanded && art.background" :src="art.background" :style="{objectPosition:art.position}" alt="" @error="broken.add(art.background)" />
@@ -74,7 +74,7 @@
         <div class="dialogue" aria-live="polite" aria-atomic="true">
           <div v-if="playing" :key="index" class="pace" aria-hidden="true" :style="{ animationDuration: delay + 'ms' }"></div>
           <strong>{{ line.chr === -1 ? t('excerpt.narrator') : line.speaker }}</strong>
-          <p :key="route + ':' + index">{{ line.txt }}</p>
+          <p :key="route + ':' + index">{{ spoken }}</p>
           <div v-if="caption?.translation" class="subtitle" :key="'caption:'+route+':'+index">{{ caption.translation }}</div>
           <ItemExchange v-if="settled && forks[route]" :changes="forks[route].changes" />
         </div>
@@ -112,7 +112,7 @@ import type { PresentationPayload } from '@/services/presentationService';
 import type { ArcScene } from '@/services/arcParser';
 
 // 仅展开选段编译器生成的一次后续跳转。每次换路线都从同一份开场物品重新预演。
-const props = defineProps<{ scenes?: ArcScene[]; payload?: PresentationPayload; captions?:Captions; still?:{route:number;index:number;format?:'read'|'wide'|'portrait';scale?:number} }>();
+const props = defineProps<{ scenes?: ArcScene[]; payload?: PresentationPayload; captions?:Captions; still?:{route:number;index:number;format?:'read'|'wide'|'portrait';scale?:number;replacement?:{quote:string;text:string}} }>();
 const emit = defineEmits<{ focusLine: [index: number]; focusDialogue:[index:number,branch:number|null] }>();
 const { t } = useI18n();
 const trunk = computed(() => props.scenes?.[0]?.dia ?? []);
@@ -127,6 +127,12 @@ const waiting = computed(() => {
 });
 const track = computed(() => forks.value[route.value]?.dia ?? trunk.value);
 const line = computed(() => track.value[index.value]);
+// 试读建议仅替换这一句的显示文字，绝不交给 ARC 解析器或写入演出稿。
+const spoken = computed(() => {
+  const quote = line.value?.txt ?? '';
+  const replacement = props.still?.replacement;
+  return replacement && replacement.quote === quote ? replacement.text : quote;
+});
 const cues = computed(() => forks.value.map(fork => fork.dia.findIndex(node => node.act?.light === 'main')));
 const lighting = computed(() => cues.value.some(at => at >= 0));
 const illuminated = computed(() => {

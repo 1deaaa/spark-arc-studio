@@ -158,6 +158,10 @@
               <p v-if="reply.after"><b>{{ t('letter.after') }}</b>　{{ reply.after }}</p>
               <ReplyMargins :copy="copy" :reply="reply" :pending-only="pendingOnly" @toggle="toggle(reply,$event)"
                 @locate="(line,branch)=>emit('locate',line,branch===null ? null : sourceBranch(branch))">
+                <template v-if="scenes && !passage" #stage="{ line, branch, quote, text }">
+                  <TrialStage :scenes="scenes" :payload="payload" :index="line"
+                    :route="branch===null ? -1 : sourceBranch(branch)" :replacement="{ quote,text }" />
+                </template>
                 <template #origin="position"><slot name="origin" v-bind="position" /></template>
               </ReplyMargins>
             </article>
@@ -195,6 +199,8 @@ import { ArrowUpRight, Bookmark, BookOpen, Download, GitFork, Inbox, X, Eclipse 
 import type { StageBranch } from '@/services/excerptScene';
 import type { LetterRoute } from '@/services/readingDecision';
 import LetterDecision from './LetterDecision.vue';
+import TrialStage from './TrialStage.vue';
+import type { PresentationPayload } from '@/services/presentationService';
 import type { ArcScene } from '@/services/arcParser';
 import { readerPosition, letterEdition, readingPath, type ReaderCopy, letterKeys, letterEditions, parseReply, printLetter, readerCopy } from '@/services/readingLetter';
 const ReadingLinks = defineAsyncComponent(() => import('./ReadingLinks.vue'));
@@ -206,7 +212,7 @@ import ReadingProof from './ReadingProof.vue';
 import ReadingCompare from './ReadingCompare.vue';
 import { downloadBlob } from '@/utils/downloadBlob';
 
-const props = defineProps<{ active:boolean; positions?:ReadingPositions; passage?:ReaderCopy; scenes?: ArcScene[]; project?:string; chapter?:string; arc?:string; routes?: readonly LetterRoute[]; branches?:StageBranch[] }>();
+const props = defineProps<{ active:boolean; payload?:PresentationPayload; positions?:ReadingPositions; passage?:ReaderCopy; scenes?: ArcScene[]; project?:string; chapter?:string; arc?:string; routes?: readonly LetterRoute[]; branches?:StageBranch[] }>();
 const emit = defineEmits<{ locate:[line:number,branch:number|null]; line:[index:number]; branch:[index:number]; 'update:branches':[items:StageBranch[]] }>();
 const { t, locale } = useI18n();
 const panes = ['compose','answers','compare'] as const;
