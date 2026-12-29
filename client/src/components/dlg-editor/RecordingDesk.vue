@@ -110,7 +110,7 @@
           <VoiceLookup v-if="project && visible && opened" :key="JSON.stringify([project,item.version,track.key,language])"
             :project="project" :language="language" :current="current" :rows="rows" :changes="changes"
             @apply="applyVoices" />
-          <LocalRecording :item="item" :language="language" @route="previewRoute" :key="JSON.stringify([project,item.id,language])" :changes="changes" @fill="fillTimes" :rows="rows" :current="current" :track="track.key"
+          <LocalRecording :draft="!dirty ? draft : undefined" :item="item" :language="language" @route="previewRoute" :key="JSON.stringify([project,item.id,language])" :changes="changes" @fill="fillTimes" :rows="rows" :current="current" :track="track.key"
             @rehearse="previewPace(current, [], $event)" @stop="stopPace"
             :visible="visible && opened" :timing="fields.duration_ms" @timing="update({duration_ms:$event})" />
           <label v-if="active.stale" class="review-line">
@@ -187,6 +187,7 @@ import PaceStudy from './PaceStudy.vue';
 import {pacePlan,type PacePoint} from '@/services/rehearsalPace';
 import type {ExcerptShot} from '@/services/excerptScene';
 import VoiceLookup from './VoiceLookup.vue';
+import type { VoiceSource } from '@/services/gameVoice';
 import type { VoiceRoute } from '@/services/clipTimes';
 import LocalRecording from './LocalRecording.vue';
 import { downloadBlob } from '@/utils/downloadBlob';
@@ -194,7 +195,7 @@ import type { SavedExcerpt } from '@/services/excerptDrafts';
 import { recordingRows,recordingSheet,validClipTime,captionPlan,type CaptionMode,returnedSheet,takeFields,languageTag,readingDuration,maxSheetBytes,
   recordingTracks,recordingReviews,recordingTargets,stageCaptions,type VoiceReference,type RecordingRequest,type CueEdit,type TakeFields } from '@/services/recordingSheet';
 
-const props=defineProps<{shots?:ExcerptShot[];project:string;item:SavedExcerpt;current:number;busy:boolean;blocked:boolean;visible:boolean}>();
+const props=defineProps<{draft?:VoiceSource;shots?:ExcerptShot[];project:string;item:SavedExcerpt;current:number;busy:boolean;blocked:boolean;visible:boolean}>();
 const emit=defineEmits<{route:[plan:VoiceRoute];rehearse:[start:number,end:number,branch:number|null,takes?:(File|undefined)[]];stopPace:[];seek:[index:number,branch:number|null];save:[request:RecordingRequest]}>();
 const { t,locale }=useI18n();
 const opened=ref(false);

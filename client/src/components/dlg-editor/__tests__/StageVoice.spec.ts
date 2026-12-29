@@ -2,6 +2,8 @@ import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
 import { rehearsalClips, voiceRoutes } from '@/services/clipTimes';
+import { voiceRequest } from '@/services/gameVoice';
+import type { SavedExcerpt } from '@/services/excerptDrafts';
 import { compileExcerpt } from '@/services/excerptScene';
 import { recordingRows } from '@/services/recordingSheet';
 import ExcerptStage from '../ExcerptStage.vue';
@@ -100,4 +102,20 @@ it('连听走指定路线，事件确认前不会越过门槛或串入另一选�
   await vi.advanceTimersByTimeAsync(10000);
   expect(view.emitted('rehearsed')).toHaveLength(1);
   view.unmount();
+});
+
+it('游戏配音委托仅关联选中路线，不发送音频、文件名和演员资料', () => {
+  const item = { id: 'demo', version: 1, text: '到站', speaker: '', fork: true,
+    branches: [{ label: '回家', outcome: '好' }, { label: '留下', outcome: '好' }],
+    cues: [{ line: 0, key: 'b', track: 'choice:留下', takes: { zh: {
+      source: '好', speaker: '', actor: '私人姓名', translation: '', pronunciation: '', duration_ms: null,
+    } } }],
+  } as unknown as SavedExcerpt;
+  const file = new File(['voice'], 'secret.wav');
+  const result = voiceRequest('arc', { id: '2', choices: ['留下'] }, item, 'zh',
+    new Map([['b', { file, source: '好', speaker: '', track: 'choice:留下' }]]));
+  expect(result.rows).toEqual([
+    { key:null, track:'main', source:'到站', speaker:'', review:false, selected:false },
+    { key:'b', track:'choice:留下', source:'好', speaker:'', review:false, selected:true },
+  ]);
 });

@@ -770,3 +770,9 @@ python -m commands work impact --project 示例 --unit-id 稿件标识 --body-di
 ### 整页核对改编
 
 `python -m commands work impacts --project 示例 --input 选段引用.json --json` 读取 1 至 50 个选段引用组成的 JSON 数组，每项仅含 unit_id、body_digest、offset、length。统一 MCP 为 control_inspect_novel_impacts(project_name, passages)，传入同一数组。items 与输入逐项对应，除单段报告外还可能返回字符串 unavailable（身份不可用）或 invalid（范围超界）。按稿件去重 unchecked，按 excerpt 去重改编。覆盖范围仅限传入的选段。
+
+### 将录制位置绑定到游戏游标
+
+作者可直接在选段演出下载位置表。离线开发助手也可在 server 运行 `python -m commands recording bind --input route.voice-request.json --json`。输入对象含 source（选段 ARC）、excerpt（UUID）、version（正整数）、language、path（成功路线的 initial 对象、choices 与 events 数组）和 rows（按游玩顺序，每行含 key、source、speaker、track、review、selected）。key 为录制 UUID 或 null。track 依次使用 main、choice:选项名、after:选项名。说话人留空对应旁白。只支持选段编译器的一次命名选择或线性开场，不支持循环。selected 只表示作者已选本地文件。
+
+输出 data 为 sparkarc.voice-map.v1。revision 对应游戏包内容版本。slots 中 at 是从零开始的游戏游标，step 是本条路线的访问顺序。candidate 仅代表候选，missing 未选择，unassigned 无编号，review 待复核。没有文件或版本证据时不可宣称可播放。

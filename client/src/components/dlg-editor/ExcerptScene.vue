@@ -105,7 +105,7 @@
             :fork="fork" :rehearsal="rehearsal" ref="trackEditor" @upload="upload" :current="currentLine" :rows="rows" :shots="shots" :payload="payload" :error="assetError"
             :busy="busy" @change="shots = $event" @seek="stage?.showLine($event)">
             <template #default="{row}">
-              <RecordingDesk :project="projects.currentProject || ''" v-if="saved" ref="recording" :key="saved.id" :item="saved" :current="currentLine"
+              <RecordingDesk :draft="!changed && draft ? draft : undefined" :project="projects.currentProject || ''" v-if="saved" ref="recording" :key="saved.id" :item="saved" :current="currentLine"
                 :busy="busy" :visible="tab===1" :blocked="hasLineEdits || unsavedDialogue" :shots="shots"
                 @route="stage?.rehearseRoute($event)" @rehearse="(start,end,branch,takes)=>stage?.rehearse(start,end,branch,takes)" @stop-pace="stage?.stopPace()"
                 @seek="(line,branch)=>stage?.followReply(line,branch)" @save="applyReview" />

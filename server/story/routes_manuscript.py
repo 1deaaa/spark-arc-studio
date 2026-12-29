@@ -13,6 +13,7 @@ from core.utils import bind_project_instance, project_instance_key
 from story.idea_drafts import IdeaBook, IdeaDraft, IdeaWrite, read_ideas, save_idea
 from story.changes import ChangeConflict
 from story.term_sheet import TermPlan, TermSelection, list_terms, recheck_sheet, save_term, term_batch, term_review
+from story.game_voice import VoiceMap, VoiceRequest, bind_voices
 from story.game_package import GamePackage, PackageError, PackageReceipt, compile_package
 from story.game_runtime import (
     GameTrial, LineQuery, LineRoutes, TrialCases, TrialInput, TrialOutcome, routes_to_line, trial_cases, trial_game,
@@ -37,6 +38,15 @@ router = APIRouter()
 class GamePreview(BaseModel):
     package: GamePackage
     receipt: PackageReceipt
+
+
+@router.post("/api/manuscript/game-voices", response_model=VoiceMap)
+def game_voices(data: VoiceRequest, response: Response, user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return bind_voices(data)
+    except (ValueError, RecursionError):
+        raise HTTPException(422, "请核对选段版本、路线和录制编号") from None
 
 
 @router.post("/api/manuscript/game-package", response_model=GamePreview)

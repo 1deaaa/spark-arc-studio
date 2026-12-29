@@ -35,6 +35,7 @@
         </details>
       </div>
     </details>
+    <VoiceHandoff v-if="draft && expanded && visible" :draft="draft" :item="item" :language="language" :clips="clips" />
     <div v-if="canBatch" class="timing">
       <button v-if="!measurements && !scanning" type="button" @click="scan">{{ t('listen.measureAll',{n:untimed.length}) }}</button>
       <button v-if="scanning" type="button" @click="cancel">{{ t('common.cancel') }} · {{ progress }}/{{ untimed.length }}</button>
@@ -72,11 +73,13 @@
 import {computed,ref,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue';
 import {Headphones} from '@lucide/vue';
 import {useI18n} from 'vue-i18n';
-import type { StageReference } from '@/services/excerptDrafts';
+import VoiceHandoff from './VoiceHandoff.vue';
+import type { VoiceSource } from '@/services/gameVoice';
+import type { SavedExcerpt } from '@/services/excerptDrafts';
 import {voiceRoutes,type VoiceRoute,rehearsalClips,matchesClip,readClipTime,untimedClips} from '@/services/clipTimes';
 import {localClips,validClipTime,type TakeFields,type LocalClip,type recordingRows} from '@/services/recordingSheet';
 
-const props=defineProps<{item:StageReference;language:string;rows:ReturnType<typeof recordingRows>;current:number;track:string;changes:Record<string,TakeFields>;timing:number|null;visible:boolean}>();
+const props=defineProps<{item:SavedExcerpt;draft?:VoiceSource;language:string;rows:ReturnType<typeof recordingRows>;current:number;track:string;changes:Record<string,TakeFields>;timing:number|null;visible:boolean}>();
 const emit=defineEmits<{route:[plan:VoiceRoute];rehearse:[takes:(File|undefined)[]]; stop:[]; timing:[ms:number]; fill:[updates:{index:number;ms:number}[]]}>();
 const {t}=useI18n();
 const extensions='.wav,.mp3,.ogg,.m4a,.flac';

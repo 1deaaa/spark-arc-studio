@@ -479,3 +479,62 @@ def test_save_preview_never_accepts_or_mutates_a_stale_slot(tmp_path, capsys):
     slot.write_text(json.dumps({**saved, "at": -1}), encoding="utf8")
     original = slot.read_bytes()
     assert check(source.replace("过了这道门", "踏过门槛"), 5)["recommendation"] == "blocked"
+
+
+def test_voice_map_distinguishes_same_dialogue_on_two_routes(tmp_path, capsys):
+    from uuid import uuid4
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from core.auth import get_current_user
+    from story.game_voice import VoiceRequest, bind_voices
+    from story.routes_manuscript import router
+
+    source = """# 车站
+[旁白]
+车来了。
+<choice>
+  <opt text="回家">
+    [旁白]
+    好。
+  </opt>
+  <opt text="留下">
+    [旁白]
+    好。
+    @next 后来
+  </opt>
+</choice>
+
+# 后来
+@meta trigger_event:汽笛
+[旁白]
+信到了。
+"""
+    def line(track, source):
+        return dict(track=track, source=source, key=str(uuid4()), speaker="", review=False, selected=True)
+
+    home = line("choice:回家", "好。")
+    stay = line("choice:留下", "好。")
+    after = line("after:留下", "信到了。")
+    data = dict(source=source, excerpt=str(uuid4()), version=1, language="zh-CN",
+                path=dict(choices=["留下"], events=["汽笛"]),
+                rows=[line("main", "车来了。"), stay, {**after, "review": True}])
+    target = tmp_path / "voice.json"
+    target.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["recording", "bind", "--input", str(target), "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)["data"]
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    with TestClient(app) as client:
+        assert client.post("/api/manuscript/game-voices", json=data).json() == result
+    assert "好。" not in str(result)
+    pack, _ = compile_package(source)
+    assert result["revision"] == pack.revision
+    assert result["slots"][1]["at"] == pack.lines[pack.entry].choices[1].to
+    assert result["slots"][1]["key"] == stay["key"]
+    assert result["slots"][2]["status"] == "review"
+    for wrong in (home, {**stay, "source": "改了"}, {**stay, "key": after["key"]}):
+        with pytest.raises(ValueError):
+            bind_voices(VoiceRequest(**{**data, "rows": [data["rows"][0], wrong, after]}))
+    with pytest.raises(ValueError):
+        bind_voices(VoiceRequest(**{**data, "path": {"choices": ["留下"]}}))

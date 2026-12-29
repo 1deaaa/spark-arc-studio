@@ -26,6 +26,7 @@ from story.trial_bookmark import BookmarkReport, TrialBookmark, TrialCase, Trial
 from story.game_review import FeedbackReport, ReaderFocus, ReplayPoint, ReviewPlan
 from story.thread_revision import ThreadBrief
 from story.idea_contract import IdeaFile, IdeaSequence
+from story.game_voice import VoiceMap, VoiceRequest
 from story.recording_guide import GuideQuery, RecordingSheet, VoiceGuide
 from story.context_pack import ContextQuery, ContextPack
 from story.art_package import ArtReceipt
@@ -320,6 +321,10 @@ class ReadingCardInput(Arguments):
 class ReadingQuestions(BaseModel):
     questions: dict[str, str]
     evidence: str
+
+
+class VoiceBindInput(Arguments):
+    input: VoiceRequest = Field(description="选段 ARC、路线与录制位置 JSON 文件或 -")
 
 
 class RecordingGuideInput(GuideQuery, Arguments):
@@ -718,6 +723,9 @@ YARN_BUILD = Command("yarn.build", "从单文件 Yarn 对白、选择和跳转�
 REVIEW_CARD = Command("review.card", "按工作台的语言展开审稿笺，不读作品、不调用模型", ReadingCardInput,
                       False, ReadingQuestions, local=True, input_limit=2048,
                       example_args=("--input", "SparkArc.reading-card.json", "--language", "zh-CN"))
+VOICE_BIND = Command("recording.bind", "把选段录制编号核对到游戏包实际访问的位置，不读取音频",
+                     VoiceBindInput, False, VoiceMap, local=True, input_limit=4 * 1024 * 1024,
+                     example_args=("--input", "route.voice-request.json"))
 RECORDING_GUIDE = Command("recording.guide", "从给定录制单查同一语言的演员、读音与语气，跳过待复核行",
                           RecordingGuideInput, False, VoiceGuide, local=True, input_limit=4 * 1024 * 1024,
                           example_args=("--input", "part.recording.json", "--language", "zh-CN", "--term", "重楼"))
@@ -759,6 +767,6 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, AGENT_PROBE, AGENT_LINE, AGENT_THREAD, AGENT_LINK, ADAPTATION,
-    INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_PROPOSAL, GAME_ARRIVALS, GAME_REPRODUCE, GAME_CHECK,
+    INSTALL, REVIEW_CARD, RECORDING_GUIDE, VOICE_BIND, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_PROPOSAL, GAME_ARRIVALS, GAME_REPRODUCE, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, PASSAGE_IMPACT, IMPACTS, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}
