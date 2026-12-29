@@ -21,9 +21,12 @@ class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     state: Literal["confirmed", "restricted", "unreviewed"]
     note: str = Field(max_length=500)
+    credit: str = Field(default="", max_length=500)
 
     @model_validator(mode="after")
     def require_basis(self):
+        if self.state != "confirmed" and self.credit:
+            raise ValueError("仅已核实的图片能附带署名")
         if self.state != "unreviewed" and not self.note.strip():
             raise ValueError("请记录授权依据或限制")
         if self.state == "unreviewed" and self.note:
@@ -54,6 +57,7 @@ class Image(BaseModel):
     digest: str | None
     status: Literal["unreviewed", "confirmed", "restricted", "changed", "missing"]
     note: str = ""
+    credit: str = ""
 
 
 class ReviewSummary(BaseModel):
@@ -101,7 +105,7 @@ def _image(root: str, key: str, asset: dict, original: dict, sealed: dict, ledge
     if prior is None:
         image.status = "unreviewed"
     elif prior.digest == digest:
-        image.status, image.note = prior.state, prior.note
+        image.status, image.note, image.credit = prior.state, prior.note, prior.credit
     else:
         image.status = "changed"
     return image
@@ -133,8 +137,13 @@ def review_images(snapshot: str, edit: Edit | None = None) -> Inventory:
                     raise ReviewConflict()
                 if edit.state == "unreviewed":
                     ledger.items.pop(image.key, None)
+                    image.credit = ""
                 else:
-                    ledger.items[image.key] = Record(state=edit.state, note=edit.note.strip(), digest=image.digest)
+                    # 未编辑署名时保留同图原值。换图、撤销和改为受限都不能沿用旧署名。
+                    if "credit" in edit.model_fields_set or edit.state != "confirmed":
+                        image.credit = edit.credit.strip()
+                    ledger.items[image.key] = Record(state=edit.state, note=edit.note.strip(),
+                                                     credit=image.credit, digest=image.digest)
                 image.status, image.note = edit.state, edit.note.strip()
             ledger.revision = uuid.uuid4().hex
             save_json_file_atomic(str(path), ledger.model_dump())

@@ -106,3 +106,23 @@ def test_invalid_seal_or_private_record_is_not_overwritten(owner):
     assert client.get(URL).status_code == 422 and record.read_text() == "invalid"
     asyncio.run(versions.delete_version("sample", user))
     assert not root.exists()
+
+def test_credits_are_explicit_private_and_bound_to_the_verified_image(owner):
+    client, _, root, snapshot = owner
+    inventory = client.get(URL).json()
+    edit = dict(images={row["key"]:row["digest"] for row in inventory["images"]},
+                revision=inventory["revision"], state="confirmed", note="私人合同", credit="岸边 · 许云")
+    assert client.put(URL, json={**edit, "state":"restricted"}).status_code == 422
+    assert client.put(URL, json=edit).status_code == 200
+    assert edit["credit"] not in str(pm.player_manifest(snapshot, include_digests=True))
+    current = client.get(URL).json()
+    credit = edit.pop("credit")
+    edit.update(revision=current["revision"], note="修订依据")
+    assert all(row["credit"] == credit for row in client.put(URL, json=edit).json()["images"])
+    (root/"assets/presentation/illustrations/night.png").write_bytes(b"new")
+    current = client.get(URL).json()
+    assert {row["key"]:row["credit"] for row in current["images"]} == {"night":"", "day":credit}
+    edit["images"].pop("night")
+    edit.update(revision=current["revision"], state="restricted")
+    assert client.put(URL, json=edit).json()["images"][0]["credit"] == ""
+    assert all(not row["credit"] for row in client.get(URL).json()["images"])

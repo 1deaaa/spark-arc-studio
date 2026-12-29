@@ -1,6 +1,8 @@
 import {flushPromises,mount} from '@vue/test-utils';
 import {expect,it,vi} from 'vitest';
 import {fetchWithAuth} from '@/services/api';
+import {downloadBlob} from '@/utils/downloadBlob';
+vi.mock('@/utils/downloadBlob',()=>({downloadBlob:vi.fn()}));
 import VersionImages from '../VersionImages.vue';
 
 vi.mock('vue-i18n',()=>({useI18n:()=>({t:(key:string)=>key})}));
@@ -43,4 +45,26 @@ it('按需列出版本图片，勾选后只保存这些文件，不沿用过期�
   expect(save().attributes('disabled')).toBeDefined();
   expect(view.get('textarea').element.value).toBe('内部使用');
   view.unmount();
+});
+
+it('署名只含已核实的独立字段，下载前重查，变化时先让作者重新预览',async()=>{
+  const item={key:'a',digest:'one',path:'private.png',title:'内部文件名',status:'confirmed',note:'秘密',credit:'海港 · 小林'};
+  const report={revision:'one',images:[item,{...item,key:'b'},{...item,key:'c',status:'restricted',credit:'内部'}]};
+  const changed={revision:'two',images:[{...item,credit:'海港 · 小林与小树'}]};
+  vi.mocked(fetchWithAuth).mockResolvedValueOnce(Response.json(report))
+    .mockResolvedValueOnce(Response.json(changed)).mockResolvedValueOnce(Response.json(changed));
+  const view=mount(VersionImages,{props:{version:'demo'}});
+  (view.get('details').element as HTMLDetailsElement).open=true;
+  await view.get('details').trigger('toggle');
+  await flushPromises();
+  expect(view.get('.credits pre').text()).toBe(item.credit);
+  await view.get('.credits button').trigger('click');
+  await flushPromises();
+  expect(downloadBlob).not.toHaveBeenCalled();
+  expect(view.text()).toContain('imageCheck.creditChanged');
+  await view.get('.credits button').trigger('click');
+  await flushPromises();
+  const [file,name]=vi.mocked(downloadBlob).mock.calls[0];
+  expect(name).toBe('SparkArc.credits.txt');
+  expect(file.size).toBe(new TextEncoder().encode(changed.images[0].credit).length);
 });
