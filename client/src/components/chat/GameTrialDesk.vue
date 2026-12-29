@@ -52,6 +52,26 @@
       </div>
       <div v-else class="moment" aria-live="polite" :style="focused ? {fontSize:size+'px'} : undefined">
         <p>{{ t('gameTrial.' + trial.status) }}</p>
+        <details v-if="comparison && waiting && !focused" class="signal-review">
+          <summary>{{ t('trialMark.pairTitle',{event:nameOf('events',waiting.trial.key)}) }}</summary>
+          <div class="echoes">
+            <button type="button" :disabled="busy" @click="returnToWait">
+              <small><RotateCcw :size="14"/> {{ t('signalReview.wait') }}</small>
+              <span>{{ comparison.before || t('signalReview.beforeFirst') }}</span>
+            </button>
+            <button type="button" :disabled="busy" @click="seekVisit(comparison.step)">
+              <small><BookOpen :size="14"/> {{ t('signalReview.arrived') }}</small>
+              <span>{{ comparison.after }}</span>
+            </button>
+          </div>
+          <small>{{ t('signalReview.scope') }}</small>
+          <div v-for="change in comparison.changes" :key="change.key" class="signal-delta">
+            <span>{{ nameOf('counters',change.key) }}</span>
+            <b>{{ stock(waiting.trial.counters,change.key) }} → {{ stock(trial.counters,change.key) }}</b>
+          </div>
+          <small v-if="!comparison.changes.length">{{ t('signalReview.same') }}</small>
+          <small v-if="comparison.actions">{{ t('signalReview.actions',{n:comparison.actions}) }}</small>
+        </details>
         <button v-if="trial.status === 'event'" class="primary" :disabled="busy" @click="signal">
           {{ t('consequence.simulate', { event: nameOf('events', trial.key) }) }}
         </button>
@@ -221,7 +241,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 
 import { useI18n } from 'vue-i18n';
 import { AArrowDown, AArrowUp, Minimize2, Maximize2, Footprints, Mail, PackageOpen, Bookmark, BookOpen, ChevronLeft, ChevronRight, Download, PenLine, Play, RotateCcw } from '@lucide/vue';
 import { bookmarkFile, createBookmark, matchesBookmark, readBookmark } from '@/services/trialBookmark';
-import { playTrial, trialPrefix, reviewName, trialMoments, trialPath, type ReviewLabels, type TrialEdit, type GameTrial,
+import { counterChanges, playTrial, trialPrefix, reviewName, trialMoments, trialPath, type ReviewLabels, type TrialEdit, type GameTrial,
   type ReviewDraft, type ReviewRoute, type TrialPath } from '@/services/gameTrial';
 import {questStates,questName} from '@/services/questRules';
 import type {OpeningSession,Stock} from '@/services/playOpening';
@@ -381,9 +401,30 @@ function editText(at: number, option: number | undefined, original: string, text
 
 const picker=ref<HTMLInputElement>();
 const resumed=ref(false);
-const waiting = shallowRef<{trial:GameTrial;path:TrialPath}>();
+const waiting = shallowRef<{trial:GameTrial;path:TrialPath;route:string}>();
 const atSettlement = computed(() => trial.value && index.value===trial.value.visits.length &&
   ['end','played','event','blocked','missing'].includes(trial.value.status));
+// 只到结算时对照，提前翻页不泄露尚未读到的变化。
+const comparison = computed(() => {
+  if (!atSettlement.value || !waiting.value || !trial.value) return;
+  const before = waiting.value.trial;
+  const step = before.visits.length;
+  const {visits, package: {lines}, counters} = trial.value;
+  if (!visits[step] || visits[step].at !== before.pending) return;
+  return {
+    step,
+    before: step ? lines[visits[step-1].at].text : undefined,
+    after: lines[visits[step].at].text,
+    changes: counterChanges(before.counters,counters),
+    actions: visits.slice(step).reduce((sum,visit) => sum + lines[visit.at].actions.length, 0),
+  };
+});
+async function returnToWait() {
+  const prior = waiting.value;
+  if (prior && !busy.value && !editing.value && await run(prior.path, prior.trial.visits.length, prior.route)) {
+    await focusStage();
+  }
+}
 async function saveBookmark(kind:'mark'|'case'|'pair'='mark') {
   if (busy.value || editing.value || !trial.value) return;
   error.value='';
@@ -551,7 +592,7 @@ function choose(choice: number) {
 
 async function signal() {
   if (trial.value?.status !== 'event' || busy.value) return;
-  const before = {trial:trial.value, path:path.value};
+  const before = {trial:trial.value, path:path.value, route:selected.value};
   const result = await run({ ...path.value, events: [...path.value.events, trial.value.key] }, index.value);
   // 只保留手动触发前的真实停留点。重新开局、改选和读档都会清除对照。
   if (result && result === trial.value && result.visits[before.trial.visits.length]?.at === before.trial.pending) {
@@ -647,6 +688,14 @@ button:enabled:hover, button[aria-pressed=true] { background: var(--spark-revisi
 .leaf {animation:page .2s ease-out}
 .guide {font-size:15px;line-height:1.7;color:var(--spark-text-muted)}
 @media (prefers-reduced-motion: reduce) {.leaf {animation:none}.modes button,.modes button::after {transition:none}}
+.signal-review {width:100%;min-width:0;font-size:1rem;overflow-wrap:anywhere}
+.signal-review summary {cursor:pointer;color:var(--action-ink);padding:6px 0}
+.echoes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12em),1fr));gap:10px;margin:6px 0 10px}
+.echoes button {display:grid;align-content:start;justify-items:start;gap:6px;min-width:0;text-align:start;padding:10px 12px;background:linear-gradient(120deg,var(--spark-revision-wash),transparent);border-inline-start:1px solid var(--spark-revision-rule)}
+.echoes span {overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.65;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.echoes small {display:flex;align-items:center;gap:5px;color:var(--action-ink)}
+.signal-review>small {display:block;margin-block:6px}
+.signal-delta {display:flex;gap:6px 12px;flex-wrap:wrap;justify-content:space-between;padding-block:5px;border-bottom:1px solid var(--spark-revision-rule)}
 .event-pair {margin-top:10px;padding:10px 12px;overflow-wrap:anywhere;border-inline-start:2px solid var(--spark-revision-rule);background:linear-gradient(110deg,var(--spark-revision-wash),transparent)}
 .bookmarks summary {color:var(--spark-revision-mark)}
 .bookmarks summary svg {display:inline;vertical-align:-2px}

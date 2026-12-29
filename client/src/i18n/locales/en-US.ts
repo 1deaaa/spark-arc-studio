@@ -1465,6 +1465,14 @@ const enUS = {
     kept: "This chapter stays as written.",
     separate: "This chapter has an individual review. Check the original list first.",
   },
+  signalReview: {
+    wait: "Return to the wait",
+    beforeFirst: "Before the first line",
+    arrived: "Read the first line after arrival",
+    scope: "Net changes from the wait to this stop, in rehearsal only.",
+    same: "No net change in quests or items.",
+    actions: "Passed {n} action cues. No game actions ran.",
+  },
   trialMark: {
     pairTitle: "Before and after “{event}”",
     pairHint: "Includes the full script and both checkpoints. Reopens at the waiting point.",

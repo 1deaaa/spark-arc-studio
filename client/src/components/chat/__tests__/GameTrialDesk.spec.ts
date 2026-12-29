@@ -281,15 +281,25 @@ it('连演从选中路线实跑到门铃前，保留此前的选择与到场信�
   expect(view.get('.moment').text()).toContain('consequence.simulate');
   expect(view.text()).not.toContain('trialMark.pairSave');
   vi.mocked(fetchWithAuth).mockResolvedValueOnce(Response.json({...snapshot,status:'end',key:'',pending:null,
-    visits:[...snapshot.visits,{at:1,choices:2,events:2}]}));
+    counters:{旧地址:0,新地址:1}, visits:[...snapshot.visits,{at:1,choices:2,events:2}]}));
   await view.get('.moment button').trigger('click');
   await flushPromises();
   expect(view.text()).not.toContain('trialMark.pairSave');
+  expect(view.text()).not.toContain('signalReview.wait');
   await view.findAll('nav button').find(button=>button.text()==='gameTrial.next')!.trigger('click');
   expect(view.text()).toContain('trialMark.pairSave');
   vi.mocked(fetchWithAuth).mockResolvedValueOnce(Response.json(snapshot));
-  await view.findAll('button').find(button=>button.text()==='gameTrial.free')!.trigger('click');
+  const pair = view.get('.signal-review');
+  expect(pair.text()).toContain('先核对。');
+  expect(pair.text()).toContain('开门。');
+  expect(pair.text()).toContain('旧地址1 → 0');
+  expect(pair.text()).toContain('新地址sandbox.unset → 1');
+  await pair.get('button').trigger('click');
   await flushPromises();
+  expect(JSON.parse(String(vi.mocked(fetchWithAuth).mock.calls.at(-1)![1]?.body))).toEqual({
+    source:'两幕',choices:route.choices,events:['到家'],initial:{收据:1},
+  });
+  expect(view.get('.moment').text()).toContain('consequence.simulate');
   expect(view.text()).not.toContain('trialMark.pairSave');
   view.unmount();
 });

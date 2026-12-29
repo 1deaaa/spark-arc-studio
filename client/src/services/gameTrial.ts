@@ -142,20 +142,23 @@ export function reviewDraft(value: unknown): ReviewDraft {
     review: 'review' in value ? parseReview(value.review, routes) : undefined };
 }
 
+export function counterChanges(before: Record<string, number>, after: Record<string, number>) {
+  const changes: { key: string; from: number | undefined; to: number | undefined }[] = [];
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const from = Object.hasOwn(before, key) ? before[key] : undefined;
+    const to = Object.hasOwn(after, key) ? after[key] : undefined;
+    if (from !== to) changes.push({ key, from, to });
+  }
+  return changes;
+}
+
 /** 第 i 句的结算要在离开后才可见。末句之后即使停在门槛上也有最终快照。 */
 export function trialMoments(trial: Pick<GameTrial, 'visits' | 'counters'>) {
   let current: Record<string, number> = {};
   return [...trial.visits.map(v => v.counters), trial.counters].map((snapshot, i) => {
     const before = current;
     if (snapshot) current = snapshot;
-    const changes: { key: string; from: number | undefined; to: number | undefined }[] = [];
-    if (i && snapshot) {
-      for (const key of new Set([...Object.keys(before), ...Object.keys(current)])) {
-        const from = Object.hasOwn(before, key) ? before[key] : undefined;
-        const to = Object.hasOwn(current, key) ? current[key] : undefined;
-        if (from !== to) changes.push({ key, from, to });
-      }
-    }
+    const changes = i && snapshot ? counterChanges(before, current) : [];
     return { counters: current, changes, mark: trial.visits[i - 1]?.mark };
   });
 }

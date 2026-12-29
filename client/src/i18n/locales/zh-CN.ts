@@ -1465,6 +1465,14 @@ const zhCN = {
     kept: "这一章全部保留。",
     separate: "这章已有单独送审的记录，请先回原清单核对。",
   },
+  signalReview: {
+    wait: "回到等待处",
+    beforeFirst: "尚未出现第一句",
+    arrived: "重读到场第一句",
+    scope: "从等待到本次停留的净变化，只影响试演。",
+    same: "任务和物品数量没有净变化。",
+    actions: "经过 {n} 条动作提示，未执行游戏动作。",
+  },
   trialMark: {
     pairTitle: "「{event}」发生前后",
     pairHint: "含完整剧本和两个落点。重新读入时从等待处开始。",
