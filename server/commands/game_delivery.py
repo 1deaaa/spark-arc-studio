@@ -12,7 +12,7 @@ from story.game_bindings import BindingTrace, EventCoverage
 from story.game_package import PackageError, cursor_change
 from .catalog import (
     BundleInput, BundleItem, BundleReport, BundleUnit, HandoffSource,
-    ArrivalInput, ArrivalReport, BookmarkInput, ReproduceInput, GameBatchInput, GameBatchItem, GameBatchRow, GameBatchReport, GameInitInput, GameInitReceipt, GameInput, GameCheckInput,
+    ArrivalInput, ArrivalReport, ProposalInput, ProposalReport, BookmarkInput, ReproduceInput, GameBatchInput, GameBatchItem, GameBatchRow, GameBatchReport, GameInitInput, GameInitReceipt, GameInput, GameCheckInput,
     HostObservation, GameReport, GameReportInput, ReplayChanges, IdeaBuildInput, YarnBuildInput, YarnReport, HandoffInput, FeedbackInput,
 )
 from .guides import GAME_GUIDE, read_guide
@@ -165,6 +165,37 @@ def _handoff_content(brief: dict):
     return arc, content.get("routes.json"), intent
 
 
+def check_proposal(args: ProposalInput) -> ProposalReport:
+    """复用工作台解析器，只转交允许的选项和改稿，不把读者来信或原作交给子进程。"""
+    from story.game_check import GameRoutes
+
+    brief = read_handoff(args.handoff)
+    arc, rows, intent = _handoff_content(brief)
+    validate_handoff_baseline(brief, arc, rows, intent.strip())
+    baseline = brief.get("baseline")
+    if not baseline:
+        raise PackageError("请作者重新导出带版本的交接单")
+    routes = _parse_delivery(route_text(rows), GameRoutes).root
+    choices = list(dict.fromkeys(route.choices[0] for route in routes if route.choices))
+    if not choices:
+        raise PackageError("交接单没有可改写的选项，请提供文字建议")
+    path = Path(args.proposal)
+    if not path.is_file():
+        raise PackageError("未找到分支改稿文件")
+    with path.open("rb") as handle:
+        raw = handle.read(32769)
+    if len(raw) > 32768:
+        raise PackageError("分支改稿超过 32 KiB")
+    try:
+        proposal = json.loads(raw.decode("utf-8-sig"))
+    except (ValueError, RecursionError) as exc:
+        raise PackageError("请提交 UTF-8 JSON 改稿文件") from exc
+    if not isinstance(proposal, dict) or proposal.get("baseline") != baseline:
+        raise PackageError("改稿与交接版本不符，请从本次交接单重新改写")
+    payload = json.dumps({"choices": choices, "proposal": proposal}).encode()
+    return ProposalReport(baseline=baseline, **_compile_studio(payload, mode="proposal"))
+
+
 def locate_arrivals(args: ArrivalInput) -> ArrivalReport:
     """仅返回复测位置，不导出原句、回信或角色资料。"""
     from story.game_check import GameRoutes
@@ -229,7 +260,7 @@ def _compile_text(arc: str, answers: str, actions: str, intent: str, *,
     return package, receipt, report, files, intent
 
 
-def _compile_studio(payload: bytes, *, yarn: bool = False) -> dict:
+def _compile_studio(payload: bytes, *, mode: str = "idea") -> dict:
     """终端和 Web 复用同一转换器，仅将正文作为标准输入。"""
     import os
     import subprocess
@@ -244,15 +275,19 @@ def _compile_studio(payload: bytes, *, yarn: bool = False) -> dict:
         raise PackageError("请检查 Node.js 24 和随包发布的试演编译器")
     try:
         result = subprocess.run(
-            [node, str(script), "yarn" if yarn else "idea"], cwd=script.parent, input=payload,
+            [node, str(script), mode], cwd=script.parent, input=payload,
             env={k: v for k, v in os.environ.items() if k.upper() in {"SYSTEMROOT", "WINDIR", "LANG"}},
             capture_output=True, timeout=15,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise PackageError("试演编译器启动失败或超时，请检查 Node.js 24") from exc
+    if mode == "proposal" and result.returncode == 4:
+        raise PackageError("选项重复或超出范围，请逐字复制本次路线的 choices 首项，每项仅提交一次")
     if result.returncode == 3:
         raise PackageError("有幕次无法到达或所有路线都停在结局前，请核对连演的开局和入口")
     if result.returncode == 2:
+        if mode == "proposal":
+            raise PackageError("请检查改稿字段，每个 choice 必须是本次路线的首个选项且只能出现一次")
         raise PackageError("作品无法试演，请核对场景名、台词、选项和后续内容")
     if result.returncode:
         raise PackageError("试演编译器不可用，请核对 Node.js 24 和终端发行包")
@@ -299,7 +334,7 @@ def build_yarn(args: YarnBuildInput) -> YarnReport:
         data = handle.read(256 * 1024 + 1)
     if len(data) > 256 * 1024:
         raise PackageError("Yarn 文件超过 256 KiB")
-    result = _compile_studio(data.decode("utf-8-sig").encode(), yarn=True)
+    result = _compile_studio(data.decode("utf-8-sig").encode(), mode="yarn")
     receipt = _deliver_studio(args.output, result["brief"]) if result["brief"] else None
     return YarnReport(notes=result["notes"], delivery=receipt)
 

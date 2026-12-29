@@ -443,6 +443,8 @@ Windows PowerShell 7 可用 `$env:TEMP/sparkarc-baseline.json`。基线只从本
 
 开发助手可用 `python -m commands game reproduce --input SparkArc.pair.json --output paired.handoff.json --json`。如果作者分别交付两份含稿复测包，使用 `python -m commands game reproduce --input waiting.trial.json --after arrived.trial.json --output paired.handoff.json --json`。每个输入上限 256 KiB。两份记录必须同稿、同开局、同选择，且只多收到当前等待的一个信号。两条均需独立核对通过，确认第二条经过原等待点才输出。用 game init 在新目录试跑，game report 的 event_coverage 会列出双向覆盖数。不能用这些记录证明正式游戏已经接入信号。
 
+交回分支改稿前可用 `python -m commands game proposal --handoff SparkArc.handoff.json --proposal SparkArc.proposal.json --json`。需要 Node.js 24，与灵感编译使用同一套终端运行环境。只读检查交接单自身版本、改稿版本、路线首选项范围、重复提交和字段格式。改稿限 32 KiB。结果只含版本、条数和检查范围，full_consequences 包括删除和完整填写后续，不能据此推断玩法真的改变。交接单不含完整编辑状态，是否有可替换的后续、文字是否变化、合并后能否试走仍由工作台核对。不会写入项目或代替作者确认。
+
 要核对试演台上某句对白的已有走法，使用 `python -m commands game arrivals --handoff story.handoff.json --line 8 --json`。若作者点了「复制给开发助手的定位单」，务必原样附带其中的 `--baseline`。它核对剧本、路线和意图，定位单本身不含原稿和私信，作者需另行提供对应的交接单。行号从 1 开始，取自同版「凭对白找走法」中的对白行。结果只含剧本版本、检查的路线数、首次抵达位置 points 和无法重放的 invalid_routes。每条位置包含路线编号、场景、原稿行、从零开始的访问序号 step、此前已消耗的选择和事件数。只查询交接单里已有路线，不搜索其他组合，不运行宿主动作，不核验结局预期。没有命中也可能有其他走法。退出码 5 表示有路线无法重放，保留有效结果。剧本或路线有变动须重新定位。
 
 作者在「试玩书签」下载的普通书签文件含初始物品、选项序号和事件名。经作者指定后才用 `python -m commands game bookmark --file story.arc --input SparkArc.bookmark.json --json` 离线核对，书签最多 256 KiB，也可从标准输入传入。原稿须与保存时完全相同，包括换行。此命令没有网络和模型调用，不开放服务端本地文件读取。

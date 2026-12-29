@@ -49,7 +49,7 @@ def _members() -> dict[str, bytes]:
     paths["scripts/verify_game.py"] = "scripts/verify_game.py"
     result["client/package.json"] = b'{"type":"module"}'
     for leaf in ("scripts/compile-idea.mjs", "src/services/ideaFile.ts", "src/services/ideaSequence.ts",
-                 "src/services/yarnBridge.ts", "src/services/excerptScene.ts",
+                 "src/services/gameProposal.ts", "src/services/yarnBridge.ts", "src/services/excerptScene.ts",
                  "src/services/questRules.ts", "src/services/dialogueCues.ts",
                  "src/services/characterIdentity.ts", "src/services/arcParser.ts"):
         paths[f"client/{leaf}"] = f"client/{leaf}"

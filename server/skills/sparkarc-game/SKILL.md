@@ -179,6 +179,8 @@ dialogue 设为 null 表示跟随小说。没有分支时 fork 设为 false，�
 }
 ```
 
+拿到完整交接单时，交回前用 `python -m commands game proposal --handoff SparkArc.handoff.json --proposal SparkArc.proposal.json --json` 只读预检。若版本不符，重新对照当前原稿改写，不要只替换版本号。若提示范围问题，只保留本次 routes.json 中各条路线的首个选项。full_consequences 统计显式删除或完整给出后续的条数，优先检查是否误改玩法。通过后仍需作者试读，不能声称已经采纳、可通关或完成引擎验证。只有单选项委托时不要索取整份原稿。
+
 没有后续时 consequence 为 null，这也会移除旧后续。有后续时 text 必填，event、cost、reward 无值写空字符串。名称各最多 48 字且避免换行和 <>@#，label 最多 128 字，reason 最多 512 字，outcome 与 text 各最多 2048 字。文件不超过 32 KiB。保持未改字段原意。若有任务，保留 quest 的 name、step、requires、excludes 以及物品来源 owned。作者在「查看回执或改稿」逐项勾选。默认仅更新文字；结构和玩法需另行确认。支持改编与灵感的交付页可先试走再采纳，采纳后重新导出并实测引擎。没有 baseline 或需要修改主线时提供文字建议，等作者更新交接单后复测。
 
 ## 接到已有游戏的存档

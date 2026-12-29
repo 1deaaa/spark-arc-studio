@@ -417,9 +417,8 @@ async function readDocument(file:Pick<File,'size'|'text'>,append:boolean,textOnl
       if (file.size > 32768) throw new Error('size');
       if (digest !== data.baseline) warning.value = 'gameExport.staleProposal';
       else {
-        const changes = parseProposals(data, props.branches, textOnlyIndex);
-        if (retest.value && changes.some(change=>!props.routes?.some(route=>
-          (route as ReviewRoute)?.choices?.[0]===props.branches?.[change.index].label.trim()))) throw new Error('outside_route');
+        const scope = retest.value ? (props.routes ?? []).map(route=>(route as ReviewRoute)?.choices?.[0]) : undefined;
+        const changes = parseProposals(data, props.branches, textOnlyIndex,scope);
         if (changes.some(item => !differences(props.branches![item.index], item.next).length)) throw new Error('empty');
         replaceReports([]);
         selected.value = [];

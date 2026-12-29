@@ -1,5 +1,6 @@
 // 独立终端直接使用工作台的编译器。只接受标准输入中的数据，不加载工程提供的代码。
 import { readFileSync } from 'node:fs';
+import { readBranchChanges } from '../src/services/gameProposal.ts';
 import { parseIdeaFile } from '../src/services/ideaFile.ts';
 
 import { compileSequence, parseSequence, sequenceFormat } from '../src/services/ideaSequence.ts';
@@ -19,7 +20,11 @@ try {
     }));
   } else {
     const value=JSON.parse(raw);
-    if (value?.format===sequenceFormat) {
+    if (process.argv[2]==='proposal') {
+      const changes=readBranchChanges(value.proposal,value.choices);
+      process.stdout.write(JSON.stringify({changes:changes.length,
+        full_consequences:changes.filter(({consequence:c})=>c===null || (c && 'event' in c)).length}));
+    } else if (value?.format===sequenceFormat) {
       const file=parseSequence(value);
       const {arc,routes,deliverable}=compileSequence(file);
       if (!deliverable) process.exitCode=3;
@@ -29,6 +34,6 @@ try {
       process.stdout.write(JSON.stringify(handoff(compiled.arc,compiled.handoffRoutes,content.intent.trim())));
     }
   }
-} catch {
-  process.exitCode = 2;
+} catch (error) {
+  process.exitCode = process.argv[2]==='proposal' && error.message==='unknown_choice' ? 4 : 2;
 }

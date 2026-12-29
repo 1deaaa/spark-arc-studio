@@ -442,6 +442,19 @@ class ReproduceInput(Arguments):
     output: str = Field(min_length=1, description="写入新交接单，保留复测时的停留状态")
 
 
+class ProposalInput(Arguments):
+    handoff: str = Field(min_length=1, description="原始工作台交接单")
+    proposal: str = Field(min_length=1, description="待交回的分支改稿文件")
+
+
+class ProposalReport(BaseModel):
+    baseline: str
+    changes: int
+    full_consequences: int
+    scope: Literal["version_choices_fields"] = "version_choices_fields"
+    needs_author_preview: Literal[True] = True
+
+
 class ArrivalInput(Arguments):
     baseline: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", description="作者定位单中的交接版本")
     handoff: str = Field(min_length=1, description="作者提供的同版交接单文件")
@@ -697,6 +710,9 @@ GAME_SYNC = Command("game.sync", "预览并按版本更新交付目录中的剧�
 GAME_REPRODUCE = Command("game.reproduce", "把试玩结算、停留或事件前后两条记录转成引擎复测路线",
                          ReproduceInput, False, GameInitReceipt, local=True, effect="create_local_file",
                          input_limit=256 * 1024, example_args=("--input", "SparkArc.trial.json", "--output", "replay.handoff.json"))
+GAME_PROPOSAL = Command("game.proposal", "只读预检分支改稿版本、选项范围和字段，仍需作者试读",
+                        ProposalInput, False, ProposalReport, local=True,
+                        example_args=("--handoff", "SparkArc.handoff.json", "--proposal", "SparkArc.proposal.json"))
 GAME_ARRIVALS = Command("game.arrivals", "从同版交接单查找实际到达指定对白行的路线与首次访问位置",
                         ArrivalInput, False, ArrivalReport, local=True,
                         example_args=("--handoff", "story.handoff.json", "--line", "8"))
@@ -722,6 +738,6 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, AGENT_PROBE, AGENT_LINE, AGENT_LINK, ADAPTATION,
-    INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_ARRIVALS, GAME_REPRODUCE, GAME_CHECK,
+    INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_PROPOSAL, GAME_ARRIVALS, GAME_REPRODUCE, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

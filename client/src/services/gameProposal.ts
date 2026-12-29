@@ -1,7 +1,7 @@
-import { compileExcerpt, type CompiledExcerpt, type StageBranch } from './excerptScene';
-import { questBlock } from './questRules';
+import { compileExcerpt, type CompiledExcerpt, type StageBranch } from './excerptScene.ts';
+import { questBlock } from './questRules.ts';
 import type { ReviewRoute } from './gameTrial';
-import { exact, field, readConsequence } from './ideaFile';
+import { exact, field, readConsequence } from './ideaFile.ts';
 
 export type BranchCompiler = (branches:StageBranch[])=>CompiledExcerpt|null;
 
@@ -12,30 +12,40 @@ export interface BranchProposal {
 }
 
 // 仅接收作者能在页面直接审阅的字段。保留原分支的动作和其他宿主信息。
-export function parseProposals(value: unknown, branches: StageBranch[], textOnlyIndex?:number): BranchProposal[] {
+export function readBranchChanges(value: unknown, choices: string[], textOnlyIndex?:number) {
   if (!exact(value, ['format', 'baseline', 'changes']) || value.format !== 'sparkarc.proposal.v1' ||
-      !Array.isArray(value.changes) || !value.changes.length || value.changes.length > branches.length) {
+      !Array.isArray(value.changes) || !value.changes.length || value.changes.length > choices.length) {
     throw new Error('invalid_proposal');
   }
   const seen = new Set<number>();
   return value.changes.map((change: unknown) => {
     if (!exact(change, ['choice', 'reason', 'label', 'outcome'], ['consequence'])) throw new Error('invalid_change');
-    const index = branches.findIndex(branch => branch.label.trim() === change.choice);
+    const index = choices.findIndex(choice => choice === change.choice);
     if (index < 0 || seen.has(index)) throw new Error('unknown_choice');
     seen.add(index);
     if (textOnlyIndex !== undefined && (index!==textOnlyIndex ||
         (Object.hasOwn(change,'consequence') && !exact(change.consequence,['text'])))) {
       throw new Error('outside_text_request');
     }
-    const next = { ...branches[index], label: field(change.label, 128), outcome: field(change.outcome, 2048) };
     const c = change.consequence;
+    const consequence = c == null ? c : exact(c,['text']) ? {text:field(c.text,2048)} : readConsequence(c);
+    return {index, reason:field(change.reason,512), label:field(change.label,128),
+      outcome:field(change.outcome,2048), consequence};
+  });
+}
+
+export function parseProposals(value: unknown, branches: StageBranch[], textOnlyIndex?:number, scope?:string[]): BranchProposal[] {
+  const choices=branches.map(branch=>branch.label.trim());
+  return readBranchChanges(value,choices,textOnlyIndex).map(({index,reason,label,outcome,consequence:c})=>{
+    if(scope && !scope.includes(choices[index])) throw new Error('outside_route');
+    const next = {...branches[index],label,outcome};
     // 文字委托省略后续时沿用整条规则，只改后续台词也不必重写任务与物品。
     if (c === null) delete next.consequence;
-    else if (exact(c,['text'])) {
+    else if (c && !('event' in c)) {
       if (!next.consequence) throw new Error('missing_consequence');
-      next.consequence={...next.consequence,text:field(c.text,2048)};
-    } else if (c !== undefined) next.consequence = readConsequence(c);
-    return { index, next, reason: field(change.reason, 512) };
+      next.consequence={...next.consequence,text:c.text};
+    } else if (c !== undefined) next.consequence = c;
+    return { index, next, reason };
   });
 }
 

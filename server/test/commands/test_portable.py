@@ -131,6 +131,20 @@ def test_portable_distribution(tmp_path):
     arrivals = invoke("game", "arrivals", "--handoff", "ferry.json", "--line", str(first), "--json")["data"]
     assert {point["route"] for point in arrivals["points"]} == set(routes)
     assert arrivals["source_revision"] == package.source_map.source_revision
+    draft_change = {"choice": handoff["files"]["routes.json"][0]["choices"][0],
+                    "label": "登船", "reason": "不提前交付", "outcome": "她想起口袋里的船票。", "consequence": {"text": "潮水来了。"}}
+    proposal = {"format": "sparkarc.proposal.v1", "baseline": handoff["baseline"], "changes": [draft_change]}
+    check = ("game", "proposal", "--handoff", "ferry.json", "--proposal", "edit.json", "--json")
+    edit = tmp_path / "edit.json"
+    edit.write_text(json.dumps(proposal), encoding="utf8")
+    checked = invoke(*check)["data"]
+    assert checked["changes"] == 1 and not checked["full_consequences"] and checked["needs_author_preview"]
+    assert draft_change["outcome"] not in str(checked)
+    for invalid in (dict(proposal, baseline="0"*64), dict(proposal, changes=[dict(draft_change, choice="别的选项")]),
+                    dict(proposal, changes=[dict(draft_change, actions=[])]), dict(proposal, changes=[draft_change]*2)):
+        edit.write_text(json.dumps(invalid), encoding="utf8")
+        assert invoke(*check, code=2)["status"] == "error"
+    assert json.loads((tmp_path / "ferry.json").read_bytes()) == handoff
     example = idea.parent
     review = ("game", "handoff", "--source", str(example), "--input", str(example / "review.json"),
               "--context", str(example / "context.json"), "--novel", str(example / "novel.md"), "--json")
