@@ -259,7 +259,20 @@ def test_story_context_and_native_readers_share_project_evidence(api, tmp_path, 
 
         text = cli(group, "read", *(["--character-name", "阿澄"] if group == "character" else []))
         assert text == contextvars.Context().run(native)
-        assert ("笔友" if group == "character" else "灯塔") in text
+        if group != "character":
+            assert "灯塔" in text
+            continue
+        assert "同名" in text and "1" in text and "2" in text
+        assert "守灯人" not in text and "收信人" not in text
+        for cid, role in (("1", "守灯人"), ("2", "收信人")):
+            selected = cli(group, "read", "--character-name", "阿澄", "--character-id", cid)
+            def by_id():
+                current_user_id.set("7")
+                return invoke_langchain_tool(tool, "demo", {"character_name": "阿澄", "character_id": cid})
+            assert selected == contextvars.Context().run(by_id)
+            assert role in selected and "笔友" in selected and "阿澄（1） → 阿澄（2）" in selected
+        wrong = cli(group, "read", "--character-name", "其他人", "--character-id", "1")
+        assert "不匹配" in wrong and "守灯人" not in wrong
 
     query = tmp_path / "query.json"
     query.write_text(json.dumps({"cast": True, "assets": True, "characters": ["2", "9"],

@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from core.utils import get_project_path
 from agents import reading_service
+from commands.catalog import CharacterInput as ReadCharacterInput
 from agents.story_terminology import get_story_terminology
 
 from .common import ToolExecutionContext, _apply_patch
@@ -78,10 +79,6 @@ class CreateChapterInput(BaseModel):
 class PatchScriptInput(BaseModel):
     search_text: str = Field(description="需要被替换的剧本片段。必须逐字复制 read_chapter_scene 返回的‘已落盘剧本’代码块内部连续原文，不得包含代码围栏、文件标题或解释文字；优先选择可唯一定位的 1-3 句。传入空字符串可将 replace_text 追加到文件末尾")
     replace_text: str = Field(description="修改后的新文本片段")
-
-
-class ReadCharacterInput(BaseModel):
-    character_name: str = Field(description="要查阅的角色名字，例如'张三'")
 
 
 class OrganizeScenesToChapterInput(BaseModel):
@@ -379,12 +376,12 @@ def read_worldview() -> str:
 
 
 @tool(args_schema=ReadCharacterInput)
-def read_character(character_name: str) -> str:
+def read_character(character_name: str, character_id: str | None = None) -> str:
     """读取角色设定。
 
-    先按姓名反查稳定 ID，再通过统一门面读取角色正文。
+    同名时先核对候选编号，再带原姓名和编号读取。
     """
-    return reading_service.read_character(*ToolExecutionContext.get_context(), character_name)
+    return reading_service.read_character(*ToolExecutionContext.get_context(), character_name, character_id)
 
 
 @tool

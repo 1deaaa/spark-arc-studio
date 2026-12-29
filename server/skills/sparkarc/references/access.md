@@ -27,6 +27,8 @@
 
 旧控制服务使用不带 control_ 的名称。按 next_offset 翻页，使用 items 中的 path 精确定位。小说与剧本可能同名，不能凭名称推断改编关系。章节索引从 0 开始。先核对大纲与实际章节是否一致，勿把规划稿当成已保存正文。
 
+同名时只返回候选编号。用 `character read --character-name 阿澄 --character-id 2` 或 `control_read_character` 的 `character_name` 和 `character_id` 核对档案。编号只在当前项目内有效，换项目须重查。不要按顺序猜角色。旧版没有编号参数时，用 `story context` 的 `characters` 按编号查询。
+
 场景改名前检查原名和新名的引用。按 next_cursor 翻页，检查 skipped 和每份文件的 revision。local_titles 表示同稿重名数量，0 或多个都需要作者核对。跨稿同名不等于存在跳转绑定。
 
 查前文用 `python -m commands work search --project 示例 --query 灯塔 --scope novel --json` 或 control_search_manuscripts。核对 skipped，沿 next_cursor 翻页。剧本命中看 arc.kind。intro 是场景引言，option 是选择文字，dialogue 才是对白。按 arc.scene、choices、speaker 回到对应场景核对路线和听众。同一场景中的不同分支不代表角色同时听见。可见正文坐标不能直接用作原文件改稿偏移。

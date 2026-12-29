@@ -78,6 +78,9 @@ def format_relation_lines(character_id: str | int, records: dict[str, dict[str, 
         target_name = str(records.get(target_id_item, {}).get("name") or "").strip()
         if not source_name or not target_name:
             continue
+        if source_name == target_name and source_id != target_id_item:
+            source_name += f"（{source_id}）"
+            target_name += f"（{target_id_item}）"
         note = f"；备注：{item['note']}" if item.get("note") else ""
         lines.append(f"- {source_name} → {target_name}：{item['relation']}{note}")
     return lines

@@ -11,7 +11,7 @@ from agents.agent_utils import load_prompt, build_length_hint_str, SparkAgentExe
 from agents.prompt_layout import build_prompt_messages
 
 from core.request_context import current_user_id, get_current_project_name, resolve_project_name
-from core.character_store import replace_regular_characters, upsert_regular_characters
+from core.character_store import CharacterSelectionError, replace_regular_characters, upsert_regular_characters
 from core.utils import (
     get_project_worldview_path,
     ensure_project_worldview_and_character_settings,
@@ -342,7 +342,10 @@ class WorldviewAgent(SparkBaseAgent, SparkAgentExecutor):
             return "角色覆盖失败：overwrite_content 格式不正确。请使用 JSON characters 列表、XML <character><name>角色名</name><content>角色设定</content></character>，或“角色名 + 空行 + 角色内容”并用 --- 分隔多个角色。"
 
         if append:
-            created, updated = upsert_regular_characters(user_id, project_name, parsed_characters)
+            try:
+                created, updated = upsert_regular_characters(user_id, project_name, parsed_characters)
+            except CharacterSelectionError as exc:
+                return f"角色增量写入失败，本批未保存：{exc}"
             return f"已增量写入本批角色设定：新增 {created} 个，更新 {updated} 个；其他已有角色保持不变。"
         created = replace_regular_characters(user_id, project_name, parsed_characters)
         return f"已使用工具参数中的完整文本覆盖角色设定，共写入 {created} 个角色。"
@@ -374,11 +377,7 @@ def get_character_info(character_name: str) -> str:
 
     复用统一角色读取门面，不在工具侧直接解析存储文件。
     """
-    from story.project_files import (
-        load_character_content,
-        lookup_character_id_by_name,
-    )
-    from core.character_relations import read_character_relation_lines
+    from agents.reading_service import read_character
 
     user_id = current_user_id.get()
     project_name = get_current_project_name()
@@ -386,15 +385,7 @@ def get_character_info(character_name: str) -> str:
         return "错误：无法获取用户或项目上下文。"
 
     try:
-        char_id = lookup_character_id_by_name(user_id, project_name, character_name)
-        if not char_id:
-            return f"未找到名为 '{character_name}' 的角色。"
-
-        content = load_character_content(user_id, project_name, char_id)
-        relation_lines = read_character_relation_lines(user_id, project_name, char_id)
-        if relation_lines:
-            content = f"{content}\n\n【作者确认关系】\n{chr(10).join(relation_lines)}"
-        return content
+        return read_character(user_id, project_name, character_name)
     except Exception as exc:  # pragma: no cover - 调试日志
         print(f"Failed to fetch character '{character_name}': {exc}")
         return f"Failed to fetch character '{character_name}' 信息时发生错误。"

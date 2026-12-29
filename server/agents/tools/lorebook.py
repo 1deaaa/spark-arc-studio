@@ -5,7 +5,7 @@ import os
 from langchain.tools import tool
 from pydantic import BaseModel, Field
 
-from core.character_store import upsert_character
+from core.character_store import CharacterSelectionError, update_profile_by_name
 from core.utils import get_project_path
 
 from .common import ToolExecutionContext, _apply_patch
@@ -21,11 +21,14 @@ class RewriteAllCharactersInput(BaseModel):
 
 
 class UpdateCharacterInput(BaseModel):
+    character_id: str | None = Field(default=None, description="同名时必须提供已核对的角色编号")
     character_name: str = Field(description="要修改的角色名称")
     overwrite_content: str = Field(description="该角色的完整覆盖文本。调用后将直接覆盖该角色内容")
 
 
 class CreateCharacterRelationInput(BaseModel):
+    source_id: str | None = Field(default=None, description="同名时提供起点角色编号")
+    target_id: str | None = Field(default=None, description="同名时提供终点角色编号")
     source_character: str = Field(description="关系起点角色的准确名称，必须是已落盘角色")
     target_character: str = Field(description="关系终点角色的准确名称，必须是已落盘角色")
     relation: str = Field(description="简短、稳定的关系名称，例如‘师徒’‘竞争对手’‘互相利用’")
@@ -78,27 +81,17 @@ def rewrite_all_characters(overwrite_content: str, append: bool = True) -> str:
 
 
 @tool(args_schema=UpdateCharacterInput)
-def update_character(character_name: str, overwrite_content: str) -> str:
+def update_character(character_name: str, overwrite_content: str, character_id: str | None = None) -> str:
     """覆盖单个角色设定。"""
-    from story.project_files import lookup_character_id_by_name
-
     user_id, project_name = ToolExecutionContext.get_context()
-    char_id = lookup_character_id_by_name(user_id, project_name, character_name)
-    if not char_id:
-        return f"未找到名为 '{character_name}' 的角色。"
-
     content = (overwrite_content or "").strip()
     if not content:
-        return f"修改角色 '{character_name}' 失败：overwrite_content 为空。"
+        return "修改角色失败：overwrite_content 为空。"
 
-    upsert_character(
-        user_id,
-        project_name,
-        char_id,
-        name=character_name,
-        content=content,
-    )
-
+    try:
+        update_profile_by_name(user_id, project_name, character_name, content, character_id)
+    except CharacterSelectionError as exc:
+        return f"修改角色失败：{exc}"
     return f"已成功修改角色 '{character_name}' 的设定。"
 
 
@@ -108,14 +101,19 @@ def create_character_relation(
     target_character: str,
     relation: str,
     note: str = "",
+    source_id: str | None = None,
+    target_id: str | None = None,
 ) -> str:
     """为两个已存在角色创建作者确认关系。"""
     from core.character_relations import create_character_relation as persist_relation
     from story.project_files import lookup_character_id_by_name
 
     user_id, project_name = ToolExecutionContext.get_context()
-    source_id = lookup_character_id_by_name(user_id, project_name, source_character)
-    target_id = lookup_character_id_by_name(user_id, project_name, target_character)
+    try:
+        source_id = lookup_character_id_by_name(user_id, project_name, source_character, source_id)
+        target_id = lookup_character_id_by_name(user_id, project_name, target_character, target_id)
+    except CharacterSelectionError as exc:
+        return f"创建角色关系失败：{exc}"
     if not source_id:
         return f"创建角色关系失败：未找到起点角色‘{source_character}’。请先落盘角色设定。"
     if not target_id:

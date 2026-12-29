@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from core.utils import get_project_path, get_project_beats_path, get_project_synopsis_path, get_project_worldview_path
-from core.character_store import existing_character_records
+from core.character_store import CharacterSelectionError, existing_character_records, select_character_id
 from core.character_relations import format_relation_lines, read_character_relations, RELATIONS_FILENAME
 from agents.project_content import load_worldview
 from core.project_settings import get_project_story_tags
@@ -45,13 +45,16 @@ def confirmed_relations(user_id: str, project_name: str):
     return read_character_relations(user_id, project_name)
 
 
-def read_character(user_id: str, project_name: str, character_name: str) -> str:
+def read_character(user_id: str, project_name: str, character_name: str, character_id: str | None = None) -> str:
     records = existing_character_records(user_id, project_name)
-    for cid, record in records.items():
-        if record["name"] == character_name.strip():
-            lines = format_relation_lines(cid, records, confirmed_relations(user_id, project_name))
-            return record["content"] + ("\n\n【作者确认关系】\n" + "\n".join(lines) if lines else "")
-    return f"未找到名为 '{character_name}' 的角色档案。"
+    try:
+        cid = select_character_id({key: row["name"] for key, row in records.items()}, character_name, character_id)
+    except CharacterSelectionError as exc:
+        return str(exc)
+    if not cid:
+        return f"未找到名为 '{character_name}' 的角色档案。"
+    lines = format_relation_lines(cid, records, confirmed_relations(user_id, project_name))
+    return records[cid]["content"] + ("\n\n【作者确认关系】\n" + "\n".join(lines) if lines else "")
 
 
 def _project_story_terms(user_id: str, project_name: str) -> dict[str, str]:

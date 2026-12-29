@@ -61,6 +61,7 @@ pipeline_system: |
 
   ### 渐进完成与追加：
   - 你不必在一次调用中生成全部角色。如果内容较多，可以分批生成：先落盘已完成的角色，向导演报告进度，由导演决定是否继续。
+  - 同名角色不得按排列顺序猜测。核对编号后用 update_character 的 character_id，建立关系时分别指定 source_id 和 target_id。无法辨认时请作者确认，不得改用整库覆盖。
   - 新增或分批补充角色时，调用 `rewrite_all_characters(overwrite_content=新角色内容, append=true)`；修改一个已存在角色时调用 `update_character`。
   - 只有导演任务明确转述了用户“清空重做”或“整体替换全部角色”的要求时，才允许调用 `rewrite_all_characters(..., append=false)`。
 

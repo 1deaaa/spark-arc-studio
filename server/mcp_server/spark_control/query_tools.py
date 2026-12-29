@@ -79,19 +79,20 @@ def register_query_tools(mcp) -> None:
         return invoke_langchain_tool("read_worldview", project_name, {})
 
     @mcp.tool()
-    def read_character(project_name: str, character_name: str) -> str:
+    def read_character(project_name: str, character_name: str, character_id: str | None = None) -> str:
         """读取指定角色的设定档案。
 
         Args:
             project_name: 目标项目名称
             character_name: 要查阅的角色名字，例如"张三"
+            character_id: 同名时指定候选编号，须与姓名匹配
         Returns:
             角色设定文本
         """
         return invoke_langchain_tool(
             "read_character",
             project_name,
-            {"character_name": character_name},
+            {"character_name": character_name, "character_id": character_id},
         )
 
     @mcp.tool()

@@ -627,6 +627,8 @@ python -m commands game sync --directory demo --handoff 新版.json --apply --pl
 
 先用 workspace capabilities 核对目标实例的能力。终端可单读 worldview read、synopsis read、beats read、character read --character-name 阿澄。关联多项资料时，用 `python -m commands story context --project 示例 --input 资料.json --json`，或通过统一 MCP 的 control_read_story_context 传入 project_name 和 input。
 
+同名时只返回候选编号。用 `character read --character-name 阿澄 --character-id 2` 或 `control_read_character` 的 `character_name` 和 `character_id` 核对档案。编号只在当前项目内有效，换项目须重查。不要按顺序猜角色。旧版没有编号参数时，用 `story context` 的 `characters` 按编号查询。
+
 ```json
 {"documents":["worldview","synopsis","beats","outline"],"cast":true,"assets":true,"limit":50}
 ```

@@ -76,7 +76,8 @@ class ReadChapterOutlineRawInput(Arguments):
 
 
 class CharacterInput(Arguments):
-    character_name: str = Field(min_length=1, max_length=256, description="完整角色名。同名时用 story context 按 ID 核对")
+    character_name: str = Field(min_length=1, max_length=256, description="完整角色名")
+    character_id: str | None = Field(default=None, pattern=r"^-?[0-9]{1,20}$", description="同名时传入已核对的角色编号，须与姓名匹配")
 
 
 class ArtInput(Arguments):

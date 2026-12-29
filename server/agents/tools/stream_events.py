@@ -279,6 +279,26 @@ def normalize_tool_name(raw_tool_name: str = "") -> str:
     return aliases.get(key, normalized)
 
 
+_DOMAIN_FAILURE_PREFIXES = {
+    "prepare_script_creation": ("PreWrite 失败",),
+    "create_or_rewrite_script": ("创建/重写剧本失败",),
+    "create_chapter": ("创建章节失败",),
+    "organize_scenes_to_chapter": ("整理失败",),
+    "rename_chapter": ("重命名章节失败",),
+    "rename_scene": ("重命名场景失败",),
+    "reorder_chapters": ("重排章节失败",),
+    "reorder_scenes": ("重排场景失败",),
+    "batch_rename_chapters": ("批量重命名章节失败", "批量结构更新失败"),
+    "batch_rename_scenes": ("批量重命名场景失败", "批量结构更新失败"),
+    "batch_update_story_metadata": ("批量更新故事元数据失败", "批量结构更新失败"),
+    "batch_update_story_structure": ("批量结构更新失败",),
+    "update_character": ("修改角色失败",),
+    "rewrite_all_characters": ("角色增量写入失败", "角色覆盖失败"),
+    "create_character_relation": ("创建角色关系失败",),
+    "work_tracker": ("任务板更新失败", "读取任务板失败"),
+}
+
+
 def is_tool_result_failure(tool_name: str, result: Any) -> bool:
     """识别工具以文本返回的可恢复失败，避免把降级结果误标为成功。"""
     if not isinstance(result, str):
@@ -289,23 +309,7 @@ def is_tool_result_failure(tool_name: str, result: Any) -> bool:
     if "执行失败" in result:
         return True
     stripped = result.strip()
-    domain_failure_prefixes = {
-        "prepare_script_creation": ("PreWrite 失败",),
-        "create_or_rewrite_script": ("创建/重写剧本失败",),
-        "create_chapter": ("创建章节失败",),
-        "organize_scenes_to_chapter": ("整理失败",),
-        "rename_chapter": ("重命名章节失败",),
-        "rename_scene": ("重命名场景失败",),
-        "reorder_chapters": ("重排章节失败",),
-        "reorder_scenes": ("重排场景失败",),
-        "batch_rename_chapters": ("批量重命名章节失败", "批量结构更新失败"),
-        "batch_rename_scenes": ("批量重命名场景失败", "批量结构更新失败"),
-        "batch_update_story_metadata": ("批量更新故事元数据失败", "批量结构更新失败"),
-        "batch_update_story_structure": ("批量结构更新失败",),
-        "create_character_relation": ("创建角色关系失败",),
-        "work_tracker": ("任务板更新失败", "读取任务板失败"),
-    }
-    if stripped.startswith(domain_failure_prefixes.get(normalized, ())):
+    if stripped.startswith(_DOMAIN_FAILURE_PREFIXES.get(normalized, ())):
         return True
     if normalized == "web_search":
         return result.startswith((
@@ -328,12 +332,7 @@ def get_tool_result_failure_message(tool_name: str, result: Any) -> str:
         if text.startswith(("联网搜索当前不可用", "联网搜索暂时不可用")):
             return "联网搜索上游暂不可用，AI 将基于失败状态继续回应"
         return "联网搜索未能完成，AI 将基于失败状态继续回应"
-    if text.strip().startswith((
-        "PreWrite 失败", "创建/重写剧本失败", "创建章节失败", "整理失败",
-        "重命名章节失败", "重命名场景失败", "重排章节失败", "重排场景失败",
-        "批量重命名章节失败", "批量重命名场景失败", "批量更新故事元数据失败",
-        "批量结构更新失败", "创建角色关系失败", "任务板更新失败", "读取任务板失败",
-    )):
+    if text.strip().startswith(_DOMAIN_FAILURE_PREFIXES.get(normalized, ())):
         return text.strip().splitlines()[0][:200]
     if normalized == "work_tracker" and "operations[" in text:
         return text.strip().splitlines()[0][:200]

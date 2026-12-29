@@ -261,6 +261,37 @@ def write_character_records(user_id: str, project_name: str, records: dict[str, 
         _write_records_to_path(store_path, next_records)
 
 
+class CharacterSelectionError(ValueError):
+    """调用者需要核对角色身份后重试。"""
+
+
+def select_character_id(names: dict[str, str], name: str, character_id: str | None = None) -> str:
+    target = name.strip()
+    if character_id is not None:
+        if names.get(character_id) != target:
+            raise CharacterSelectionError("角色编号与姓名不匹配，请核对当前项目的人物表。")
+        return character_id
+    matches = [cid for cid, value in names.items() if value == target]
+    return _unique_match(target, matches)
+
+
+def _unique_match(target: str, matches: list[str]) -> str:
+    if len(matches) > 1:
+        raise CharacterSelectionError(f"「{target}」存在同名角色，候选编号为 {'、'.join(matches)}。请先核对角色编号。")
+    return matches[0] if matches else ""
+
+
+def update_profile_by_name(user_id: str, project: str, name: str, content: str, character_id: str | None) -> None:
+    # 同一把锁内核对姓名与写入，避免查找后角色已改名或被删除。
+    with _STORE_LOCK:
+        records = existing_character_records(user_id, project)
+        cid = select_character_id({key: row["name"] for key, row in records.items()}, name, character_id)
+        if not cid or int(cid) < 0:
+            raise CharacterSelectionError("未找到可修改的普通角色。")
+        records[cid]["content"] = content
+        write_character_records(user_id, project, records)
+
+
 def upsert_character(user_id: str, project_name: str, character_id: int | str, *, name: str, content: str) -> None:
     cid = str(int(character_id))
     with _STORE_LOCK:
@@ -293,21 +324,23 @@ def upsert_regular_characters(user_id: str, project_name: str, characters: list[
     """按角色名原子更新一批普通角色，并为新角色分配稳定 ID。"""
     with _STORE_LOCK:
         records = read_character_records(user_id, project_name)
-        name_to_id = {
-            str(record.get("name") or "").strip(): character_id
-            for character_id, record in records.items()
-            if int(character_id) >= 0
-        }
+        candidates: dict[str, list[str]] = {}
+        for cid, row in records.items():
+            if int(cid) >= 0:
+                candidates.setdefault(row["name"], []).append(cid)
+        seen = set()
         next_id = next_character_id(records)
         created = 0
         updated = 0
         for name, content in characters:
             normalized_name = str(name).strip()
-            character_id = name_to_id.get(normalized_name)
-            if character_id is None:
+            if normalized_name in seen:
+                raise CharacterSelectionError(f"本批多次提供了「{normalized_name}」，请分开核对。")
+            seen.add(normalized_name)
+            character_id = _unique_match(normalized_name, candidates.get(normalized_name, []))
+            if not character_id:
                 character_id = str(next_id)
                 next_id += 1
-                name_to_id[normalized_name] = character_id
                 created += 1
             else:
                 updated += 1

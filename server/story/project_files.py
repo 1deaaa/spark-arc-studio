@@ -16,6 +16,7 @@ from core.character_store import (
     get_character_store_path,
     load_character_id_name_map as _load_character_id_name_map,
     read_character_records,
+    select_character_id,
 )
 from core.utils import (
     get_project_path,
@@ -121,16 +122,10 @@ def lookup_character_id_by_name(
     user_id: str,
     project_name: str,
     character_name: str,
+    character_id: str | None = None,
 ) -> str:
-    """根据角色名反查 ID。找不到时返回空字符串。"""
-    target = (character_name or "").strip()
-    if not target:
-        return ""
-    name_map = load_character_id_name_map(user_id, project_name)
-    for cid, name in name_map.items():
-        if name == target:
-            return cid
-    return ""
+    """未找到返回空字符串，同名未指定编号或编号错配时拒绝猜测。"""
+    return select_character_id(load_character_id_name_map(user_id, project_name), character_name, character_id)
 
 
 def load_character_content(user_id: str, project_name: str, character_id: str) -> str:
