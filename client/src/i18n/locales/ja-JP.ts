@@ -3093,6 +3093,13 @@ const jaJP = {
     import: "再現情報の読込",
   },
   lineLink: {
+    native: '内蔵の校閲担当に依頼',
+    nativeHint: '上の選択箇所のみ送信し、校閲モデルの利用枠を使います。採用する文は自分で選べます。',
+    nativePending: '伏線と回収を確認中…',
+    stopWaiting: '待機を終了',
+    nativeStopped: '受信を停止しました。モデルは動作中の可能性があります。',
+    nativeSetup: '校閲モデルの設定を確認してください。',
+    nativeFailed: '有効な回答がありません。モデルを確認するか、選択箇所を減らしてください。',
     threadRun: '選択した原文を送る',
     threadInstruction: 'この端末で引火 CLI の agent connect --purpose thread --origin {origin} を起動し、対話端末だけにコードを表示してください。チャットへの転記や原文の送信はしないでください。',
     threadDone: '返答を受信しました。下で確認してください。',

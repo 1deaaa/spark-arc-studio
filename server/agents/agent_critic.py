@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional
 
 from llm.agen_matchbox import matchbox
 from llm.agen_matchbox.reasoning_compat import extract_visible_text_from_plain_text
+from story.thread_revision import THREAD_POLICY, ThreadBrief, ThreadReply
 from agents.agent_utils import load_prompt
 from agents.agent_style.utils import format_style_profile_for_prompt
 from agents.context_budget import prepare_specialized_prompt_messages_with_budget
@@ -194,15 +195,22 @@ class CriticAgent(SparkBaseAgent):
             "evidence": evidence,
         }
 
-    def _invoke_prompt_json(self, prompts: Dict[str, Any]) -> Dict[str, Any]:
-        messages = prepare_specialized_prompt_messages_with_budget(
+    def review_thread(self, brief: ThreadBrief) -> ThreadReply:
+        """仅核对作者交来的选句，保持系统协议稳定，不加载项目材料或绑定工具。"""
+        result = self._invoke_prompt_json({"system": THREAD_POLICY, "user": brief.model_dump_json()},
+                                          require_complete=True)
+        return ThreadReply.model_validate(result).checked(brief)
+
+    def _invoke_prompt_json(self, prompts: Dict[str, Any], *, require_complete=False) -> Dict[str, Any]:
+        budget = prepare_specialized_prompt_messages_with_budget(
             agent_id=getattr(self, "agent_id", "agent_critic"),
             system_prompt=prompts["system"],
             user_prompt=prompts["user"],
             llm_client=self.llm,
-        ).messages
-
-        response = self.llm.invoke(messages)
+        )
+        if require_complete and (budget.compacted or budget.messages[-1].content != prompts["user"]):
+            raise ValueError("选句超出模型预算，不能截断委托")
+        response = self.llm.invoke(budget.messages)
         raw_content = response.content if isinstance(response.content, str) else str(response.content)
         content = self._clean_json_block(
             extract_visible_text_from_plain_text(raw_content)

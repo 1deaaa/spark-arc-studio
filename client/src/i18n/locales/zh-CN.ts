@@ -3093,6 +3093,13 @@ const zhCN = {
     import: "导入复现信息",
   },
   lineLink: {
+    native: '请内置审稿人核对',
+    nativeHint: '只发送上方选句，使用审稿模型额度。建议需你勾选。',
+    nativePending: '正在核对伏笔与兑现…',
+    stopWaiting: '停止等待',
+    nativeStopped: '已停止接收回稿。模型可能仍在运行。',
+    nativeSetup: '请检查审稿模型的配置。',
+    nativeFailed: '未收到可核对的回稿，请检查模型或减少选句。',
     threadRun: '发送所选原句',
     threadInstruction: '请在我的电脑上启动引火 CLI 的 agent connect --purpose thread --origin {origin}，在本机交互终端显示配对码。不要把码发到聊天中，也不要代我发送选句。',
     threadDone: '已收到回稿，请在下方核对。',

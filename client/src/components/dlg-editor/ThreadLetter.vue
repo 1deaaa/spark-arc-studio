@@ -9,17 +9,24 @@
         <ins v-if="row.draft">{{ row.draft }}</ins>
       </div>
     </div>
+    <div v-if="withinLimit" class="native">
+      <UiButton v-if="!waiting" size="small" :disabled="disabled || external || !!reply.trim()" @click="review">
+        {{ t('lineLink.native') }}
+      </UiButton>
+      <UiButton v-else size="small" @click="stop">{{ t('lineLink.stopWaiting') }}</UiButton>
+      <small role="status">{{ t('lineLink.'+(waiting?'nativePending':notice || 'nativeHint')) }}</small>
+    </div>
     <details>
       <summary>{{ t('lineLink.manualThread') }}</summary>
       <ReadingBrief :text="letter" :disabled="disabled"/>
     </details>
     <LocalLineLink v-if="local && withinLimit" purpose="thread" :request="payload"
-      :disabled="disabled || !!reply.trim()" @candidate="receive" />
+      :disabled="disabled || !!waiting || !!reply.trim()" @running="external=$event" @candidate="receive" />
     <small v-else-if="local && !withinLimit">{{ t('lineLink.limit') }}</small>
     <details ref="panel">
       <summary>{{ t('threads.receive') }}</summary>
       <UiButton v-if="automatic" size="small" @click="clearReply">{{ t('lineLink.discard') }}</UiButton>
-      <textarea v-else v-model="reply" rows="3" maxlength="65536" :disabled="disabled"
+      <textarea v-else v-model="reply" rows="3" maxlength="65536" :disabled="disabled || !!waiting || external"
         :aria-label="t('threads.receive')" :placeholder="t('threads.paste')"/>
       <small v-if="reply.trim() && !parsed" role="alert">{{ t('threads.invalid') }}</small>
       <small v-else-if="parsed && !suggestions.length" role="status">{{ t('lineLink.unchanged') }}</small>
@@ -44,11 +51,12 @@
 </template>
 
 <script setup lang="ts">
-import {computed,ref,shallowRef,watch} from 'vue';
+import {computed,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {UiButton} from '@/components/controls';
 import LocalLineLink from './LocalLineLink.vue';
 import ReadingBrief from './ReadingBrief.vue';
+import {reviewThread} from '@/services/threadReview';
 import {newRequestId} from '@/utils/requestId';
 import {threadQuotes,threadSuggestions,type ReadingMark,type RevisionPlan} from '@/services/revealStudy';
 
@@ -76,6 +84,35 @@ watch(()=>JSON.stringify(quotes.value.map(row=>[props.marks[row.position-1].key,
   request.value=quotes.value.length ? newRequestId() : '';
 },{immediate:true});
 const payload=computed(()=>JSON.stringify({request:request.value,passages:quotes.value}));
+const external=ref(false);
+const waiting=shallowRef<AbortController>();
+const notice=ref('');
+function stop(){
+  if(!waiting.value) return;
+  waiting.value.abort();
+  waiting.value=undefined;
+  notice.value='nativeStopped';
+}
+watch(payload,()=>{notice.value='';stop();},{flush:'sync'});
+watch(()=>props.local,active=>{if(!active){stop();external.value=false;}});
+onBeforeUnmount(stop);
+async function review(){
+  if(props.disabled || external.value || waiting.value || reply.value.trim() || !withinLimit.value) return;
+  const controller=new AbortController();
+  waiting.value=controller;
+  notice.value='';
+  try {
+    const result=await reviewThread(payload.value,controller.signal);
+    if(controller.signal.aborted) return;
+    if(props.disabled) {notice.value='nativeStopped';return;}
+    receive(result);
+  } catch(error) {
+    if(!controller.signal.aborted) notice.value=error instanceof Error && error.message==='503'
+      ? 'nativeSetup':'nativeFailed';
+  } finally {
+    if(waiting.value===controller) waiting.value=undefined;
+  }
+}
 const withinLimit=computed(()=>quotes.value.length<=32 && new TextEncoder().encode(payload.value).length<=65536);
 const letter=computed(()=>[
   t('threads.request'),t('threads.replySpec'),
@@ -114,6 +151,7 @@ function restore(){
 </script>
 
 <style scoped>
+.native { margin-block:.7em; display:flex; gap:.4em; flex-wrap:wrap; align-items:center; }
 .preview { max-height:24dvh; overflow:auto; line-height:1.65; }
 .preview > div { padding:.45em .2em; border-bottom:1px dashed var(--spark-revision-rule); }
 section { min-width:0; overflow-wrap:anywhere; }

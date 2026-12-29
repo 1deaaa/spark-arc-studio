@@ -24,6 +24,7 @@ from story.game_bindings import EventCoverage, HostSample
 from story.game_package import CursorChange, PackageReceipt
 from story.trial_bookmark import BookmarkReport, TrialBookmark, TrialCase, TrialPair
 from story.game_review import FeedbackReport, ReaderFocus, ReplayPoint, ReviewPlan
+from story.thread_revision import ThreadBrief
 from story.idea_contract import IdeaFile, IdeaSequence
 from story.recording_guide import GuideQuery, RecordingSheet, VoiceGuide
 from story.context_pack import ContextQuery, ContextPack
@@ -122,29 +123,6 @@ class LineBrief(Arguments):
 class LineInput(Arguments):
     input: LineBrief = Field(description="排练导出的单句委托 JSON 或 -")
     run: bool = Field(default=False, description="允许使用本机 CodeBuddy 登录状态和额度执行一次，否则只预览")
-
-
-class ThreadPassage(Arguments, strict=True):
-    position: int = Field(ge=1, le=1000)
-    role: Literal["setup", "payoff"]
-    quote: str = Field(min_length=1, max_length=4096)
-    draft: str | None = Field(default=None, min_length=1, max_length=4096, exclude_if=lambda v: v is None)
-    reference: bool = Field(default=False, exclude_if=lambda v: not v)
-
-
-class ThreadBrief(Arguments, strict=True):
-    request: str = Field(pattern=r"^[0-9a-f]{32}$")
-    passages: list[ThreadPassage] = Field(min_length=1, max_length=32)
-
-    @model_validator(mode="after")
-    def check_selection(self):
-        positions = [row.position for row in self.passages]
-        if positions != sorted(set(positions)) or all(row.reference for row in self.passages):
-            raise ValueError("请选择不重复且可试改的原句")
-        for row in self.passages:
-            if (row.position == 1) != (row.role == "setup") or row.reference != (row.role == "setup" and bool(row.draft)):
-                raise ValueError("已试改的伏笔必须作为只读参考")
-        return self
 
 
 class ThreadInput(Arguments):

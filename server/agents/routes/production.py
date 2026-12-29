@@ -45,6 +45,7 @@ from core.utils import (
     ensure_project_characters_directory,
 )
 
+from story.thread_revision import ThreadBrief, ThreadReply
 from agents import ScriptwriterAgent, CriticAgent
 from agents.agent_style.utils import load_project_style_profile
 from agents.context_budget import prepare_specialized_prompt_messages_with_budget
@@ -349,6 +350,20 @@ def _ensure_generated_output_is_persistable(
 
     if not str(generated_text or "").strip() or not isinstance(final_nodes, list) or not final_nodes:
         raise RuntimeError(f"ScriptWriter 未生成可解析的 ARC {label}，原文件未修改。")
+
+
+@production_router.post("/api/ai/critic/thread", response_model=ThreadReply)
+def review_thread(data: ThreadBrief, user: dict = Depends(get_current_user)):
+    """以当前用户的审稿模型生成候选，不读取或写入项目。"""
+    try:
+        critic = CriticAgent(str(user["user_id"]))
+    except Exception:
+        return JSONResponse(status_code=503, content={"error": "critic_unavailable"})
+    try:
+        return critic.review_thread(data)
+    except Exception:
+        # 上游错误和校验详情可能包含作者原文，不在响应中转发。
+        return JSONResponse(status_code=502, content={"error": "thread_review_failed"})
 
 
 @production_router.post("/api/ai/critic")

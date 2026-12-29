@@ -3093,6 +3093,13 @@ const enUS = {
     import: "Import replay",
   },
   lineLink: {
+    native: 'Ask the built-in reviewer',
+    nativeHint: 'Only the passages above are sent. Uses your review model quota. You choose what to keep.',
+    nativePending: 'Checking setup and payoffs…',
+    stopWaiting: 'Stop waiting',
+    nativeStopped: 'No longer waiting. The model may still be running.',
+    nativeSetup: 'Check your review model settings.',
+    nativeFailed: 'No valid response. Check the model or select fewer passages.',
     threadRun: 'Send selected passages',
     threadInstruction: 'Start SparkArc CLI agent connect --purpose thread --origin {origin} locally. Display the code only in an interactive local terminal. Do not send it in chat or submit any passages.',
     threadDone: 'Reply received. Review it below.',

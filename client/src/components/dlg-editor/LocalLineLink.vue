@@ -30,7 +30,7 @@ import {linkPort,linkProof} from '@/services/localLineLink';
 import {lineCandidate} from '@/services/roleRehearsal';
 
 const props=defineProps<{request:string;disabled:boolean;purpose?:'thread'}>();
-const emit=defineEmits<{candidate:[text:string]}>();
+const emit=defineEmits<{candidate:[text:string];running:[busy:boolean]}>();
 const {t}=useI18n();
 const origin=window.location.origin;
 const available=/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin) && !!globalThis.crypto?.subtle;
@@ -126,6 +126,7 @@ function cancel(){
   notice.value='stopping';
   if (socket?.readyState===1) socket.send('cancel');
 }
+watch(running,value=>emit('running',value),{flush:'sync'});
 watch(()=>props.request,cancel,{flush:'sync'});
 onBeforeUnmount(()=>disconnect());
 </script>

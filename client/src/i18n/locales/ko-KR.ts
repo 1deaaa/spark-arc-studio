@@ -3093,6 +3093,13 @@ const koKR = {
     import: "재현 정보 가져오기",
   },
   lineLink: {
+    native: '내장 검토자에게 요청',
+    nativeHint: '위에서 선택한 문장만 보내며 검토 모델 사용량이 차감됩니다. 반영할 문장은 직접 고르세요.',
+    nativePending: '복선과 회수 확인 중…',
+    stopWaiting: '대기 중단',
+    nativeStopped: '응답 수신을 중단했습니다. 모델은 계속 실행 중일 수 있습니다.',
+    nativeSetup: '검토 모델 설정을 확인하세요.',
+    nativeFailed: '유효한 응답이 없습니다. 모델을 확인하거나 선택한 문장을 줄이세요.',
     threadRun: '선택한 문장 보내기',
     threadInstruction: '이 컴퓨터에서 SparkArc CLI agent connect --purpose thread --origin {origin} 명령을 실행하고 대화형 터미널에만 코드를 표시하세요. 채팅에 코드를 쓰거나 문장을 대신 전송하지 마세요.',
     threadDone: '응답을 받았습니다. 아래에서 검토하세요.',
