@@ -116,15 +116,18 @@ export class ProjectPackageError extends Error {
   }
 }
 
-async function uploadPackage<T>(file: File, preview?: ImportPreview): Promise<T> {
+export type RestoreCheck = { files:number; identities:number; indexed:boolean; bytes:number };
+
+async function uploadPackage<T>(file: File, preview?: ImportPreview, rehearse = false): Promise<T> {
   const form = new FormData();
   form.append('file', file);
   if (preview) {
     form.append('digest', preview.digest);
     form.append('expected_name', preview.name);
-  } else {
-    form.append('preview', 'true');
   }
+  // 旧服务端不认识演练参数，仍必须停在预览，不能误创建项目。
+  if (!preview || rehearse) form.append('preview', 'true');
+  if (rehearse) form.append('rehearse', 'true');
   const response = await fetchWithAuth('/api/project/import', { method: 'POST', body: form });
   if (!response.ok) {
     const code = response.status;
@@ -135,6 +138,15 @@ async function uploadPackage<T>(file: File, preview?: ImportPreview): Promise<T>
 
 export function previewProjectFromSpark(file: File) {
   return uploadPackage<ImportPreview>(file);
+}
+
+export async function rehearseProjectCopy(file: File, preview: ImportPreview) {
+  const { rehearsal } = await uploadPackage<{rehearsal?:RestoreCheck}>(file, preview, true);
+  if (!rehearsal || rehearsal.bytes !== preview.bytes || rehearsal.indexed !== preview.indexed ||
+      rehearsal.files !== Object.values(preview.counts).reduce((total,n)=>total+n,0)) {
+    throw new ProjectPackageError('failed');
+  }
+  return rehearsal;
 }
 
 export function importProjectFromSpark(file: File, preview: ImportPreview) {

@@ -78,8 +78,10 @@ def _members(archive: ZipFile, root: Path):
             yield info
 
 
-def inspect_author(archive: ZipFile, root: Path, *, extract=False):
+def inspect_author(archive: ZipFile, root: Path, *, extract=False, readback=False):
     """预览不创建目录。正式导入用同一套路径规则，边写暂存区边核对完整性。"""
+    if readback and not extract:
+        raise ValueError("读回核对需要独立暂存目录")
     members = list(_members(archive, root))
     index = None
     if not any(not m.is_dir() for m in members):
@@ -108,6 +110,10 @@ def inspect_author(archive: ZipFile, root: Path, *, extract=False):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 with path.open("xb") as out:
                     digest = _digest(source, out)
+                if readback:
+                    with path.open("rb") as restored:
+                        if _digest(restored) != digest:
+                            raise ValueError("暂存副本与作品包内容不一致")
             else:
                 digest = _digest(source)
         if index and index.files[name] != digest:
@@ -196,6 +202,22 @@ class ProjectExport:
         archive.writestr(PACKAGE, payload)
         # 导出和导入遵守相同限制，避免生成当前客户端无法恢复的作品包。
         list(_members(archive, Path(self.root)))
+
+
+def rehearse_copy(archive: ZipFile, user: str, target: str) -> dict:
+    """在与正式导入相同的文件系统试恢复，不发布目录、不注册项目或写入数据库。"""
+    from tempfile import TemporaryDirectory
+    from core.utils import get_user_projects_root
+
+    parent = Path(get_user_projects_root(user))
+    parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=parent, prefix=".spark-import-") as folder:
+        stage = Path(folder)
+        details = inspect_author(archive, stage, extract=True, readback=True)
+        copy = ProjectCopy(stage)
+        copy.prepare(user, target)
+        return {"files": sum(details["counts"].values()), "identities": len(copy.files),
+                "indexed": details["indexed"], "bytes": details["bytes"]}
 
 
 class ProjectCopy:

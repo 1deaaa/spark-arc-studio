@@ -3,14 +3,14 @@ import { expect, it, vi } from 'vitest';
 import ProjectTransfer from '../ProjectTransfer.vue';
 
 const api = vi.hoisted(() => ({
-  preview: vi.fn(), create: vi.fn(), select: vi.fn(), load: vi.fn(),
+  rehearse: vi.fn(), preview: vi.fn(), create: vi.fn(), select: vi.fn(), load: vi.fn(),
 }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock('@/components/stores/projectStore', () => ({
   useProjectStore: () => ({ loadProjects: api.load, setCurrentProject: api.select }),
 }));
 vi.mock('@/services/projectService', () => ({
-  previewProjectFromSpark: api.preview, importProjectFromSpark: api.create,
+  rehearseProjectCopy: api.rehearse, previewProjectFromSpark: api.preview, importProjectFromSpark: api.create,
   ProjectPackageError: class extends Error {},
 }));
 vi.mock('@/components/controls', () => ({
@@ -31,11 +31,18 @@ it('核对旧工程和重名提示，取消不创建，确认后只打开新项�
   await flushPromises();
   expect(view.text()).toContain('workCopy.legacy');
   expect(view.text()).toContain('workCopy.conflict');
-  await view.findAll('button')[0].trigger('click');
+  api.rehearse.mockResolvedValue({files:1,identities:0,indexed:false,bytes:5});
+  await view.get('details button').trigger('click');
+  await flushPromises();
+  expect(api.rehearse).toHaveBeenCalledWith(file, plan);
+  expect(view.text()).toContain('workCopy.verified');
+  expect(api.select).not.toHaveBeenCalled();
+  await view.findAll('footer button')[0].trigger('click');
   expect(api.create).not.toHaveBeenCalled();
   await picker.trigger('change');
   await flushPromises();
-  await view.findAll('button')[1].trigger('click');
+  expect(view.text()).not.toContain('workCopy.verified');
+  await view.findAll('footer button')[1].trigger('click');
   await flushPromises();
   expect(api.create).toHaveBeenCalledWith(file, plan);
   expect(api.select).toHaveBeenCalledWith(plan.name);

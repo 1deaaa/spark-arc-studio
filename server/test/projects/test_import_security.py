@@ -164,6 +164,22 @@ def test_import_ignores_graph_cache_but_preserves_attachments(monkeypatch, tmp_p
     assert (root / ".attachments" / "0123456789abcdef" / "full.txt").read_text(encoding="utf-8") == "附件正文"
 
 
+def test_failed_rehearsal_cleans_staging_and_never_publishes(monkeypatch, tmp_path):
+    monkeypatch.setattr(utils, "USERDATA_ROOT", str(tmp_path))
+    user = {"user_id": "8"}
+    upload = _upload("试读.spark", {"stories/一.md": "旧稿"})
+    preview = asyncio.run(routes_project.import_project(upload, user, preview=True))
+    upload.file.seek(0)
+    def fail(self, user_id, name):
+        assert (self.stage / "stories/一.md").read_text(encoding="utf8") == "旧稿"
+        raise ValueError("内部路径")
+    monkeypatch.setattr(routes_project.ProjectCopy, "prepare", fail)
+    result = asyncio.run(routes_project.import_project(
+        upload, user, preview=True, rehearse=True, digest=preview["digest"], expected_name=preview["name"]))
+    assert result.status_code == 400 and "内部路径" not in result.body.decode()
+    assert not os.listdir(utils.get_user_projects_root("8"))
+
+
 def test_author_preview_is_read_only_and_rechecks_name_and_bytes(monkeypatch, tmp_path):
     from pathlib import Path
     monkeypatch.setattr(utils, "USERDATA_ROOT", str(tmp_path))
@@ -186,8 +202,15 @@ def test_author_preview_is_read_only_and_rechecks_name_and_bytes(monkeypatch, tm
     assert info["counts"]["chapters"] == info["counts"]["media"] == 1
     assert info["unknown"] == [".mytype"]
     assert not (tmp_path / "uid_2").exists()
+    assert submit(rehearse=True).status_code == 400
+    assert submit(rehearse=True, preview=True, digest="0" * 64, expected_name="副本").status_code == 409
+    rehearsal = submit(rehearse=True, preview=True, digest=info["digest"], expected_name=info["name"])
+    assert rehearsal["rehearsal"] == {"files": sum(info["counts"].values()), "bytes": info["bytes"],
+                                       "identities": 1, "indexed": True}
+    assert not os.listdir(utils.get_user_projects_root("2"))
     assert submit(digest="0" * 64, expected_name="副本").status_code == 409
     other = Path(utils.ensure_project_directory("2", "副本"))
+    assert submit(rehearse=True, preview=True, digest=info["digest"], expected_name="副本").status_code == 409
     assert submit(digest=info["digest"], expected_name="副本").status_code == 409
     assert list(other.parent.iterdir()) == [other]
     updated = submit(preview=True)

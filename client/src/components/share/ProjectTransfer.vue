@@ -20,12 +20,20 @@
         <p v-if="review.unknown_count" class="caution">
           {{ t('workCopy.unknown', { n: review.unknown_count }) }} · {{ review.unknown.join('、') }}
         </p>
+        <details class="restore">
+          <summary>{{ t('workCopy.rehearse') }}</summary>
+          <p>{{ t('workCopy.coverage') }}</p>
+          <p v-if="report" role="status">{{ t('workCopy.verified',{files:report.files,identities:report.identities}) }}</p>
+          <UiButton v-else quaternary :disabled="busy" @click="rehearse">
+            {{ t(checking?'workCopy.testing':'workCopy.rehearse') }}
+          </UiButton>
+        </details>
       </template>
       <p v-else-if="busy" role="status">{{ t('workCopy.checking') }}</p>
       <p v-if="error" role="alert" class="caution">{{ error }}</p>
       <footer>
         <UiButton quaternary :disabled="busy" @click="dismiss">{{ t('common.cancel') }}</UiButton>
-        <UiButton v-if="project || review" secondary type="primary" :loading="busy" @click="confirm">
+        <UiButton v-if="project || review" secondary type="primary" :disabled="checking" :loading="busy && !checking" @click="confirm">
           {{ t(project ? 'workCopy.download' : 'workCopy.create') }}
         </UiButton>
         <UiButton v-else-if="error" secondary @click="choose">{{ t('workCopy.choose') }}</UiButton>
@@ -42,7 +50,7 @@ import { useProjectStore } from '@/components/stores/projectStore';
 import bus from '@/eventBus';
 import {
   exportProjectAsSpark, importProjectFromSpark, previewProjectFromSpark,
-  ProjectPackageError, type ImportPreview,
+  ProjectPackageError, type ImportPreview, rehearseProjectCopy, type RestoreCheck,
 } from '@/services/projectService';
 
 const { t } = useI18n();
@@ -54,6 +62,22 @@ const busy = ref(false);
 const file = shallowRef<File>();
 const review = shallowRef<ImportPreview>();
 const error = ref('');
+const report = shallowRef<RestoreCheck>();
+const checking = ref(false);
+
+async function rehearse() {
+  if (!file.value || !review.value || busy.value) return;
+  busy.value = checking.value = true;
+  error.value = '';
+  try {
+    report.value = await rehearseProjectCopy(file.value, review.value);
+  } catch (reason) {
+    if (reason instanceof ProjectPackageError && reason.reason === 'changed') showError(reason);
+    else error.value = t('workCopy.testFailed');
+  } finally {
+    busy.value = checking.value = false;
+  }
+}
 const size = computed(() => {
   const bytes = review.value?.bytes ?? 0;
   return bytes < 1024 ? bytes + ' B' : bytes < 1048576
@@ -63,6 +87,7 @@ const size = computed(() => {
 function dismiss() {
   if (busy.value) return;
   open.value = false;
+  report.value = undefined;
   project.value = error.value = '';
   file.value = review.value = undefined;
 }
@@ -145,5 +170,7 @@ p { line-height:1.65; margin:8px 0; }
 dl { display:grid; grid-template-columns:1fr auto; gap:6px 16px; padding:14px; background:linear-gradient(115deg,var(--spark-revision-wash),transparent); border-block:1px solid var(--spark-revision-rule); }
 dd { text-align:end; font-variant-numeric:tabular-nums; margin:0; }
 .caution { border-inline-start:2px solid var(--spark-revision-mark); padding-inline-start:10px; }
+.restore { border-block-start:1px dashed var(--spark-revision-rule); padding-block:.6em; }
+.restore summary { cursor:pointer; color:var(--spark-revision-mark); }
 footer { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; margin-top:18px; }
 </style>

@@ -815,6 +815,11 @@ const enUS = {
     tied: "Tie resolved by order",
   },
   workCopy: {
+    rehearse: 'Test restore without creating a project',
+    coverage: 'Files are extracted and read back in a temporary server folder. Manuscript identities are checked before cleanup. Media playback, style loading and index rebuilds are excluded.',
+    testing: 'Testing restore…',
+    verified: 'Read back {files} files and verified {identities} manuscript identities. The temporary copy was removed.',
+    testFailed: 'Restore check failed. Check the package, server version and available space.',
     export: "Export author project",
     preview: "Review before importing",
     private: "The project can include private notes, attachments and style material. Keep it private. Use reader sharing for feedback.",

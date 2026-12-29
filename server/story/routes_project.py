@@ -35,7 +35,7 @@ from core.models import UserInfoSession, ProjectVersion, Share
 from agents.chat_manager import ChatManager
 from agents.routes.chat_task import purge_project_tasks
 from agents.project_background_builds import cancel_project_background_builds
-from story.project_transfer import MAX_UPLOAD, ProjectCopy, ProjectExport, destination, inspect_author
+from story.project_transfer import MAX_UPLOAD, ProjectCopy, ProjectExport, destination, inspect_author, rehearse_copy
 
 project_router = APIRouter()
 
@@ -491,6 +491,19 @@ def _review_import(user_id: str, clean_name: str, raw: bytes):
             "digest": hashlib.sha256(raw).hexdigest()}
 
 
+def _rehearse_import(user_id: str, clean_name: str, raw: bytes, expected_name: str):
+    proposed, _, _ = destination(user_id, clean_name)
+    if proposed != expected_name:
+        return _stale_import()
+    with _archive(raw) as archive:
+        return {"rehearsal": rehearse_copy(archive, user_id, proposed)}
+
+
+def _stale_import():
+    return JSONResponse(status_code=409, content={"success": False, "code": "changed",
+                                                 "message": "文件或目标名已变化，请重新预览"})
+
+
 def _extract_copy(raw: bytes, tmp_dir: str):
     with _archive(raw) as archive:
         _safe_extract_project_zip(archive, tmp_dir)
@@ -510,7 +523,8 @@ def _import_error():
 async def import_project(file: UploadFile = File(...), user: dict = Depends(get_current_user),
                          preview: Annotated[bool, Form()] = False,
                          digest: Annotated[str | None, Form()] = None,
-                         expected_name: Annotated[str | None, Form()] = None):
+                         expected_name: Annotated[str | None, Form()] = None,
+                         rehearse: Annotated[bool, Form()] = False):
     """新客户端先预览，提交时再次核对文件与目标名。保留旧版直接新建的调用方式。"""
     user_id = str(user["user_id"])
     upload_name = file.filename or "imported_project"
@@ -527,19 +541,21 @@ async def import_project(file: UploadFile = File(...), user: dict = Depends(get_
         return JSONResponse(status_code=413, content={"success": False, "message": "作品包超过容量限制"})
     if len(raw) <= _SPARK_XOR_KEY_LEN:
         return _import_error()
+    if rehearse and not preview:
+        return _import_error()
     if preview:
         try:
+            if rehearse:
+                if not expected_name or digest != hashlib.sha256(raw).hexdigest():
+                    return _stale_import()
+                return await run_in_threadpool(_rehearse_import, user_id, clean_name, raw, expected_name)
             return await run_in_threadpool(_review_import, user_id, clean_name, raw)
         except _INVALID_ARCHIVE:
             return _import_error()
 
-    def stale():
-        return JSONResponse(status_code=409, content={"success": False, "code": "changed",
-                                                     "message": "文件或目标名已变化，请重新预览"})
-
     if (digest is not None or expected_name is not None) and (
             not expected_name or digest != hashlib.sha256(raw).hexdigest()):
-        return stale()
+        return _stale_import()
 
     projects_root = get_user_projects_root(user_id)
     os.makedirs(projects_root, exist_ok=True)
@@ -558,7 +574,7 @@ async def import_project(file: UploadFile = File(...), user: dict = Depends(get_
         while True:
             final_name, target_path, suffix = destination(user_id, clean_name, suffix)
             if expected_name is not None and expected_name != final_name:
-                return stale()
+                return _stale_import()
             try:
                 project_copy.prepare(user_id, final_name)
             except (LookupError, ValueError, RecursionError):
