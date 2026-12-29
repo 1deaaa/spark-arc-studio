@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
 import type { SavedExcerpt } from '@/services/excerptDrafts';
-import { excerptPairs } from '@/services/excerptPairs';
+import { excerptPairs, syncedExcerptLines } from '@/services/excerptPairs';
 import ExcerptLineReview from '../ExcerptLineReview.vue';
 
 vi.mock('vue-i18n',()=>({useI18n:()=>({t:(key:string)=>key})}));
@@ -37,5 +37,24 @@ it('可先撤回试演，再单独确认同步，提交原文和台词各自的�
   expect(view.emitted('apply')).toBeUndefined();
   await view.get('.submit').trigger('click');
   expect(view.emitted('apply')).toEqual([[{action:'lines',anchor,pairs:[{source:1,target:2}]}]]);
+  view.unmount();
+});
+
+it('重复句按稿件、版本和实际码点位置识别，收起后仍提交真正的行号',async()=>{
+  const selected={...anchor,offset:10,matched:'🌧\r\n\r\n等我\r\n等我\r\n改句'};
+  const link={...hit,revision:'2',matched:'等我',offset:19};
+  const draft={...item,text:'等我\n\n等我\n手改',line_sources:{0:link,2:{...link,revision:'1'},3:link}};
+  const result=syncedExcerptLines(draft,selected);
+  expect([...result.sources]).toEqual([[3,[0]]]);
+  expect(syncedExcerptLines(draft,{...selected,unit_id:'另一章'}).targets.size).toBe(0);
+  const view=mount(ExcerptLineReview,{props:{item:draft,anchor:selected,busy:false}});
+  await view.get('input[type=checkbox]').setValue(true);
+  const [source,target]=view.findAll('.lines');
+  expect(source.findAll('button')).toHaveLength(3);
+  expect(target.findAll('button')).toHaveLength(2);
+  await source.findAll('button')[2].trigger('click');
+  await target.findAll('button')[1].trigger('click');
+  await view.get('.submit').trigger('click');
+  expect(view.emitted('apply')).toEqual([[{action:'lines',anchor:selected,pairs:[{source:4,target:3}]}]]);
   view.unmount();
 });

@@ -2434,6 +2434,10 @@ const jaJP = {
     remove: '参照を外す',
   },
   excerpt: {
+    syncedLines: '同期済み {n} 行',
+    hideSynced: '同期済みの行を隠す',
+    syncedTarget: '台詞 {n} に同期済み',
+    syncedSource: '原文 {n} から同期済み',
     pairSuggestions: '試せる変更 · {n}',
     pairRule: '前後の文が一致し、旧稿のままの台詞だけを表示します。選んで試し、確認後に保存します。',
     pairManual: '手動で対応済み',

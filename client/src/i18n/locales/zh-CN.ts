@@ -2434,6 +2434,10 @@ const zhCN = {
     remove: '移除引用',
   },
   excerpt: {
+    syncedLines: '已同步 {n} 句',
+    hideSynced: '收起已同步的句子',
+    syncedTarget: '已同步到台词 {n}',
+    syncedSource: '已同步原文 {n}',
     pairSuggestions: '可试演的改动 · {n}',
     pairRule: '这里列出前后文能对上、台词仍与旧稿相同的单句。点选试演，确认后才保存。',
     pairManual: '已手动配对',

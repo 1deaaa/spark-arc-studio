@@ -24,24 +24,32 @@
         </div>
       </details>
       <p>{{ t('excerpt.pairHint') }}</p>
+      <label v-if="synced.targets.size" class="sync-toggle">
+        <input type="checkbox" v-model="hideSynced" :disabled="busy" />
+        {{ t('excerpt.hideSynced') }} · {{ t('excerpt.syncedLines',{n:synced.targets.size}) }}
+      </label>
       <h3>{{ t('excerpt.selected') }}</h3>
       <div class="lines">
-        <button v-for="row in sources" :key="row.id" :disabled="busy" :aria-pressed="selected === row.id"
+        <button v-for="row in visibleSources" :key="row.id" :disabled="busy" :aria-pressed="selected === row.id"
           @click="selected = row.id">
-          <span>{{ row.id + 1 }}</span>{{ row.text }}
+          <span>{{ row.id + 1 }}</span><div>{{ row.text }}
+            <small v-if="synced.sources.has(row.id)">{{ t('excerpt.syncedTarget',{n:synced.sources.get(row.id)!.map(i=>i+1).join(' / ')}) }}</small>
+          </div>
         </button>
       </div>
       <h3>{{ t('excerpt.current') }} · {{ t('excerpt.paired', { count: assignments.size }) }}</h3>
       <div class="lines">
-        <button v-for="(row, at) in targets" :key="row.id" :disabled="busy || selected == null || item.locked_lines?.includes(row.id)"
-          :aria-pressed="assignments.has(row.id)" @click="assign(row.id, at)">
+        <button v-for="row in visibleTargets" :key="row.id" :disabled="busy || selected == null || item.locked_lines?.includes(row.id)"
+          :aria-pressed="assignments.has(row.id)" @click="assign(row.id, row.at)">
           <span>{{ row.id + 1 }}</span>
           <div>
             <template v-if="assignments.has(row.id)">
               <del>{{ row.text }}</del>
               <ins>{{ lines[assignments.get(row.id)!] }}</ins>
             </template>
-            <template v-else>{{ row.text }}</template>
+            <template v-else>{{ row.text }}
+              <small v-if="synced.targets.has(row.id)">{{ t('excerpt.syncedSource',{n:synced.targets.get(row.id)!+1}) }}</small>
+            </template>
           </div>
           <LockKeyhole v-if="item.locked_lines?.includes(row.id)" :aria-label="t('excerpt.lockLines')" :size="16" />
           <Undo2 v-else-if="assignments.get(row.id) === selected" :size="16" />
@@ -61,12 +69,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { LockKeyhole, Undo2 } from '@lucide/vue';
 import type { Anchor, Review, SavedExcerpt } from '@/services/excerptDrafts';
 import type { PresentationPayload } from '@/services/presentationService';
-import { excerptPairs } from '@/services/excerptPairs';
+import { excerptPairs, syncedExcerptLines } from '@/services/excerptPairs';
 import { compileExcerpt, excerptRows } from '@/services/excerptScene';
 import LineImpacts from './LineImpacts.vue';
 import ExcerptStage from './ExcerptStage.vue';
@@ -80,7 +88,16 @@ const assignments = ref(new Map<number, number>());
 const lines = computed(() => props.anchor.matched.split(/\r?\n/));
 const original = computed(() => props.item.text.split(/\r?\n/));
 const sources = computed(() => excerptRows(props.anchor.matched));
-const targets = computed(() => excerptRows(props.item.text));
+const targets = computed(() => excerptRows(props.item.text).map((row,at)=>({...row,at})));
+const synced = computed(()=>syncedExcerptLines(props.item,props.anchor));
+const hideSynced = ref(false);
+const visibleSources = computed(()=>hideSynced.value
+  ? sources.value.filter(row=>!synced.value.sources.has(row.id)) : sources.value);
+const visibleTargets = computed(()=>hideSynced.value
+  ? targets.value.filter(row=>!synced.value.targets.has(row.id) || assignments.value.has(row.id)) : targets.value);
+watch(hideSynced, hidden=>{
+  if(hidden && selected.value!=null && synced.value.sources.has(selected.value)) selected.value=undefined;
+});
 const suggestions = computed(() => props.suggestedLine == null ? excerptPairs(props.item,props.anchor) : []);
 function manuallyPaired(target:number, source:number) {
   if (assignments.value.has(target)) return assignments.value.get(target)!==source;
@@ -107,7 +124,7 @@ const preview = computed(() => valid.value ? render(result.value) : null);
 
 onMounted(() => {
   const target = props.suggestedLine;
-  if (target == null || sources.value.length !== 1 || props.item.locked_lines?.includes(target)) return;
+  if (target == null || synced.value.targets.has(target) || sources.value.length !== 1 || props.item.locked_lines?.includes(target)) return;
   const at = targets.value.findIndex(row => row.id === target);
   if (at < 0) return;
   selected.value = sources.value[0].id;
@@ -136,6 +153,9 @@ function submit() {
 .switcher button { flex: 1; opacity: .67; transition: opacity .18s, box-shadow .18s; }
 .switcher button[aria-pressed=true] { color: var(--spark-stage-text); box-shadow: inset 0 -2px var(--spark-stage-blue); font-weight: 600; opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .switcher button { transition: none; } }
+.sync-toggle { display:flex; align-items:center; gap:8px; font-size:14px; cursor:pointer; }
+.sync-toggle input { accent-color:var(--spark-revision-mark); }
+.lines small { display:block; color:var(--spark-revision-mark); font-size:13px; }
 .suggestions { margin-top: 12px; padding-block: 8px; border-block: 1px solid var(--spark-revision-rule); }
 .suggestions summary { cursor:pointer; color:var(--spark-revision-mark); }
 .suggestions small { font-size:13px; color:var(--spark-text); }

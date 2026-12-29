@@ -2434,6 +2434,10 @@ const enUS = {
     remove: 'Remove reference',
   },
   excerpt: {
+    syncedLines: '{n} lines synced',
+    hideSynced: 'Hide synced lines',
+    syncedTarget: 'Synced to dialogue {n}',
+    syncedSource: 'Synced from source {n}',
     pairSuggestions: 'Changes to rehearse · {n}',
     pairRule: 'Only unchanged dialogue with matching context is listed. Select a line to rehearse, then confirm to save.',
     pairManual: 'Manually paired',

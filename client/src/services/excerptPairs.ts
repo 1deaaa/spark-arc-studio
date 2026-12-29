@@ -41,3 +41,28 @@ export function excerptPairs(item: SavedExcerpt, anchor: Anchor) {
     return [{ target, source: replacement.id, at, from: text, to: replacement.text }];
   });
 }
+
+// 服务端用 Unicode 码点定位。保留空行及原换行宽度，避免同文或表情导致误判。
+export function syncedExcerptLines(item: SavedExcerpt, anchor: Anchor) {
+  const targets = new Map<number,number>();
+  const sources = new Map<number,number[]>();
+  if (!anchor.unit_id || !item.line_sources) return {targets,sources};
+  const offsets = new Map<number,number>();
+  let offset = anchor.offset;
+  anchor.matched.split('\n').forEach((line,id)=>{
+    if (line.trim()) offsets.set(offset,id);
+    offset += Array.from(line).length + 1;
+  });
+  const lines = anchor.matched.split(/\r?\n/);
+  for (const row of excerptRows(item.text)) {
+    const link=item.line_sources[row.id];
+    if (!link || link.unit_id!==anchor.unit_id || link.revision!==anchor.revision) continue;
+    const id=offsets.get(link.offset);
+    if (id==null || link.matched!==lines[id] || row.text!==link.matched) continue;
+    targets.set(row.id,id);
+    const linked=sources.get(id) ?? [];
+    linked.push(row.id);
+    sources.set(id,linked);
+  }
+  return {targets,sources};
+}

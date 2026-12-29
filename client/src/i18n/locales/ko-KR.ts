@@ -2434,6 +2434,10 @@ const koKR = {
     remove: '참조 제거',
   },
   excerpt: {
+    syncedLines: '동기화한 대사 {n}개',
+    hideSynced: '동기화한 대사 숨기기',
+    syncedTarget: '대사 {n}에 동기화됨',
+    syncedSource: '원문 {n}에서 동기화됨',
     pairSuggestions: '미리 볼 변경 · {n}',
     pairRule: '문맥이 맞고 원고와 같은 대사만 표시합니다. 선택해 미리 보고 확인 후 저장하세요.',
     pairManual: '직접 연결됨',
