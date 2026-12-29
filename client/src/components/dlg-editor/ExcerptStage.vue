@@ -16,6 +16,7 @@
         <RotateCcw :size="16" />
       </button>
       <span v-if="!comparing">{{ route < 0 ? t('excerpt.opening') : letter(route) }}　{{ index + 1 }} / {{ track.length }}</span>
+      <small v-if="rehearsal?.plan">{{ rehearsal.plan.label }}</small>
       <button v-if="!comparing && (track.length > 1 || playing)" class="play" :aria-pressed="playing"
         :disabled="!playing && (index + 1 >= track.length || !!waiting)" @click="playing ? pause() : playing=true">
         <Pause v-if="playing" :size="14" /><Play v-else :size="14" />
@@ -72,7 +73,8 @@
       </template>
       <template v-else>
         <div class="dialogue" aria-live="polite" aria-atomic="true">
-          <small v-if="take && playing">{{ t('listen.voiced') }}</small>
+          <small v-if="held">{{ t('listen.wait') }}</small>
+          <small v-else-if="take && playing">{{ t('listen.voiced') }}</small>
           <small v-else-if="audioFailed" role="alert">{{ t('listen.playError') }}</small>
           <div v-else-if="playing" :key="index" class="pace" aria-hidden="true" :style="{ animationDuration: delay + 'ms' }"></div>
           <strong>{{ line.chr === -1 ? t('excerpt.narrator') : line.speaker }}</strong>
@@ -83,7 +85,7 @@
         <div v-if="!still" class="controls">
           <button v-if="route >= 0" @click="go(-1, trunk.length - 1)"><GitFork :size="16" />{{ t('excerpt.toChoice') }}</button>
           <button v-if="index" :aria-label="t('excerpt.previousLine')" @click="go(route, index - 1)"><ChevronLeft :size="18" /></button>
-          <button v-if="waiting" class="next" @click="go(route, index + 1)">
+          <button v-if="waiting" class="next" :disabled="!!rehearsal?.plan && !held" @click="continueEvent">
             {{ t('consequence.simulate', { event: waiting }) }}<ChevronRight :size="17" />
           </button>
           <button v-else-if="index + 1 < track.length" class="next" @click="go(route, index + 1)">
@@ -101,7 +103,7 @@
 </template>
 
 <script setup lang="ts">
-import { playLocalTake } from '@/services/clipTimes';
+import { playLocalTake, type VoiceRoute } from '@/services/clipTimes';
 import { computed, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { excerptForks } from '@/services/excerptScene';
@@ -162,13 +164,20 @@ function togglePreview() {
 // 仅为本地默读预演估算停留时间，不改写演出文件或配音时长。
 const caption = computed(()=>route.value<0 ? props.captions?.main[index.value] : props.captions?.branches[route.value]?.[index.value]);
 const delay = computed(()=>caption.value?.duration_ms ?? readingDuration(line.value?.txt ?? ''));
-const rehearsal=shallowRef<{start:number;end:number;takes?:(File|undefined)[]}>();
+const rehearsal=shallowRef<{start:number;end:number;takes?:(File|undefined)[];plan?:VoiceRoute}>();
+const held=ref(false);
+function continueEvent() {
+  if (!held.value) return go(route.value, index.value+1);
+  held.value=false;
+  index.value++;
+}
 const audioFailed=ref(false);
 const take=computed(()=>{
   const run=rehearsal.value;
   return run?.takes?.[index.value-run.start];
 });
 function pause() {
+  held.value=false;
   playing.value=false;
   if (rehearsal.value) {
     rehearsal.value=undefined;
@@ -186,10 +195,21 @@ onBeforeUnmount(() => {
 watch(comparing, active => { if (active) pause(); });
 watch(() => props.scenes, pause);
 watch([playing, index, delay, rehearsal], ([active], _, cleanup) => {
-  if (!active) return;
+  if (!active || held.value) return;
   audioFailed.value=false;
   if (!line.value || (!rehearsal.value && (waiting.value || index.value + 1 >= track.value.length))) return pause();
   const advance = () => {
+    const plan=rehearsal.value?.plan;
+    if (plan && route.value < 0 && index.value+1 === trunk.value.length) {
+      route.value=plan.branch;
+      index.value=0;
+      rehearsal.value={start:0,end:plan.fork.length-1,takes:plan.fork,plan};
+      return;
+    }
+    if (plan && waiting.value) {
+      held.value=true;
+      return;
+    }
     if (waiting.value || index.value >= (rehearsal.value?.end ?? track.value.length-1)) pause();
     else index.value++;
   };
@@ -214,6 +234,21 @@ function go(branch: number, at: number) {
 }
 
 defineExpose({
+  rehearseRoute(plan:VoiceRoute) {
+    const fork=forks.value[plan.branch];
+    if (!fork || fork.optn !== plan.label || !plan.main.length || !plan.fork.length ||
+        plan.main.length !== trunk.value.length || plan.fork.length !== fork.dia.length) {
+      pause();
+      emit('rehearsed');
+      return;
+    }
+    expanded.value=true;
+    rehearsal.value=undefined;
+    go(-1,0);
+    rehearsal.value={start:0,end:plan.main.length-1,takes:plan.main,plan};
+    playing.value=true;
+    stage.value?.scrollIntoView?.({block:'nearest'});
+  },
   rehearse(start:number,end:number,branch:number|null,takes?:(File|undefined)[]) {
     const lines=branch===null?trunk.value:forks.value[branch]?.dia;
     if (!lines?.[start] || !lines[end] || end<start) return;

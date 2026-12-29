@@ -107,7 +107,7 @@
             <template #default="{row}">
               <RecordingDesk :project="projects.currentProject || ''" v-if="saved" ref="recording" :key="saved.id" :item="saved" :current="currentLine"
                 :busy="busy" :visible="tab===1" :blocked="hasLineEdits || unsavedDialogue" :shots="shots"
-                @rehearse="(start,end,branch,takes)=>stage?.rehearse(start,end,branch,takes)" @stop-pace="stage?.stopPace()"
+                @route="stage?.rehearseRoute($event)" @rehearse="(start,end,branch,takes)=>stage?.rehearse(start,end,branch,takes)" @stop-pace="stage?.stopPace()"
                 @seek="(line,branch)=>stage?.followReply(line,branch)" @save="applyReview" />
               <details v-if="saved && !recordingDirty" class="revise">
                 <summary>{{ t('frameLock.rewrite') }}</summary>

@@ -1,4 +1,5 @@
-import {validClipTime,type LocalClip,type TakeFields,type recordingRows} from './recordingSheet';
+import type { StageReference } from './excerptDrafts';
+import {validClipTime,type LocalClip,type TakeFields,recordingRows,recordingTracks} from './recordingSheet';
 
 type Rows=ReturnType<typeof recordingRows>;
 export function matchesClip(clip:LocalClip,row:Rows[number],track:string) {
@@ -9,6 +10,38 @@ export function rehearsalClips(rows: Rows, track: string, clips: Map<string, Loc
   return rows.map(row => {
     const take = row.key && clips.get(row.key);
     return take && !row.stale && matchesClip(take, row, track) ? take.file : undefined;
+  });
+}
+
+export type VoiceRoute = {
+  label: string;
+  branch: number;
+  main: (File | undefined)[];
+  fork: (File | undefined)[];
+};
+
+export function voiceRoutes(item: StageReference, language: string, clips: Map<string, LocalClip>) {
+  const parts = recordingTracks(item);
+  const tracks = parts.map(part => {
+    const rows = recordingRows(item, language, part.key);
+    const files = rehearsalClips(rows, part.key, clips);
+    const gaps = rows.flatMap((row, index) => {
+      if (files[index]) return [];
+      const stale = row.stale || !!(row.key && clips.has(row.key));
+      return [{ phase: part.phase, index, stale, source: row.source }];
+    });
+    return { part, files, gaps };
+  });
+  return tracks.flatMap(({ part }) => {
+    if (part.phase !== 'choice' || part.branch === null) return [];
+    const path = tracks.filter(t => t.part.branch === null || t.part.branch === part.branch);
+    const route: VoiceRoute = {
+      label: part.label, branch: part.branch, main: path[0].files,
+      fork: path.slice(1).flatMap(t => t.files),
+    };
+    const gaps = path.flatMap(t => t.gaps);
+    const total = route.main.length + route.fork.length;
+    return [{ route, gaps, total, voiced: total - gaps.length }];
   });
 }
 

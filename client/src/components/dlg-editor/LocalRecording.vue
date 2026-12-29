@@ -15,6 +15,26 @@
       </button>
       <small>{{ t('listen.stageHint') }}</small>
     </div>
+    <details v-if="routes.length" class="route">
+      <summary>{{ t('listen.route') }}</summary>
+      <small>{{ t('listen.routeHint') }}</small>
+      <div v-for="item in routes" :key="item.route.label">
+        <button type="button" :disabled="scanning || !item.voiced" @click="playRoute(item.route)">
+          <Headphones :size="15"/>
+          {{ item.route.label }} · {{ item.voiced }}/{{ item.total }}
+        </button>
+        <details v-if="item.gaps.length">
+          <summary>{{ t('listen.gaps',{ n:item.gaps.length }) }}</summary>
+          <ol class="takes">
+            <li v-for="gap in item.gaps" :key="gap.phase+gap.index">
+              {{ t(gap.stale ? 'listen.reviewTake' : 'listen.silent') }} ·
+              {{ t(gap.phase==='main'?'recording.shared':gap.phase==='choice'?'recording.immediate':'recording.later') }}
+              {{ gap.index+1 }} · {{ gap.source }}
+            </li>
+          </ol>
+        </details>
+      </div>
+    </details>
     <div v-if="canBatch" class="timing">
       <button v-if="!measurements && !scanning" type="button" @click="scan">{{ t('listen.measureAll',{n:untimed.length}) }}</button>
       <button v-if="scanning" type="button" @click="cancel">{{ t('common.cancel') }} · {{ progress }}/{{ untimed.length }}</button>
@@ -52,11 +72,12 @@
 import {computed,ref,shallowRef,watch,onMounted,onBeforeUnmount} from 'vue';
 import {Headphones} from '@lucide/vue';
 import {useI18n} from 'vue-i18n';
-import {rehearsalClips,matchesClip,readClipTime,untimedClips} from '@/services/clipTimes';
+import type { StageReference } from '@/services/excerptDrafts';
+import {voiceRoutes,type VoiceRoute,rehearsalClips,matchesClip,readClipTime,untimedClips} from '@/services/clipTimes';
 import {localClips,validClipTime,type TakeFields,type LocalClip,type recordingRows} from '@/services/recordingSheet';
 
-const props=defineProps<{rows:ReturnType<typeof recordingRows>;current:number;track:string;changes:Record<string,TakeFields>;timing:number|null;visible:boolean}>();
-const emit=defineEmits<{rehearse:[takes:(File|undefined)[]]; stop:[]; timing:[ms:number]; fill:[updates:{index:number;ms:number}[]]}>();
+const props=defineProps<{item:StageReference;language:string;rows:ReturnType<typeof recordingRows>;current:number;track:string;changes:Record<string,TakeFields>;timing:number|null;visible:boolean}>();
+const emit=defineEmits<{route:[plan:VoiceRoute];rehearse:[takes:(File|undefined)[]]; stop:[]; timing:[ms:number]; fill:[updates:{index:number;ms:number}[]]}>();
 const {t}=useI18n();
 const extensions='.wav,.mp3,.ogg,.m4a,.flac';
 const one=ref<HTMLInputElement>(), many=ref<HTMLInputElement>();
@@ -70,6 +91,12 @@ const clip=computed(()=>row.value?.key && clips.value.get(row.value.key) || unde
 const count=computed(()=>props.rows.filter(r=>r.key && clips.value.has(r.key)).length);
 const stale=computed(()=>!!clip.value && !matchesClip(clip.value,row.value,props.track));
 const untimed=computed(()=>untimedClips(props.rows,props.track,clips.value,props.changes));
+const routes=computed(()=>expanded.value && props.visible && clips.value.size
+  ? voiceRoutes(props.item,props.language,clips.value) : []);
+function playRoute(plan:VoiceRoute) {
+  audio.value?.pause();
+  emit('route',plan);
+}
 const takes=computed(()=>rehearsalClips(props.rows,props.track,clips.value).slice(props.current));
 const available=computed(()=>takes.value.filter(Boolean).length);
 function rehearse() {

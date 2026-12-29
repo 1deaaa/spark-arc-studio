@@ -1665,6 +1665,12 @@ const zhCN = {
     uncertain: "待核对",
   },
   listen: {
+    route: '按路线听排',
+    routeHint: '从开场走到指定选项。遇到事件会等待你确认，物品变化仅作预演。',
+    gaps: '查看 {n} 句静默台词',
+    reviewTake: '待核对',
+    silent: '未配音',
+    wait: '等待你触发事件',
     stage: '从这句听排 · {n}/{total} 句有录音',
     stageHint: '本段按录音结束换句，缺少或待核对的录音按字幕时长默读。遇到选择或事件会停下。',
     voiced: '本机配音',

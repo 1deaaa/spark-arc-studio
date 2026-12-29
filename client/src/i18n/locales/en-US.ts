@@ -1665,6 +1665,12 @@ const enUS = {
     uncertain: "Unconfirmed",
   },
   listen: {
+    route: 'Listen by route',
+    routeHint: 'Play from the opening through a chosen option. Confirm events manually. Item changes are previews only.',
+    gaps: 'Review {n} silent lines',
+    reviewTake: 'Check take',
+    silent: 'Unvoiced',
+    wait: 'Waiting for you to trigger the event',
     stage: 'Play from here · {n}/{total} voiced',
     stageHint: 'Lines advance when audio ends. Missing or unverified takes use silent caption timing. Stops at choices and events.',
     voiced: 'Local voice',

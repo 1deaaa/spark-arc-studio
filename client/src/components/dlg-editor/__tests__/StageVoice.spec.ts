@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
-import { rehearsalClips } from '@/services/clipTimes';
+import { rehearsalClips, voiceRoutes } from '@/services/clipTimes';
 import { compileExcerpt } from '@/services/excerptScene';
 import { recordingRows } from '@/services/recordingSheet';
 import ExcerptStage from '../ExcerptStage.vue';
@@ -70,4 +70,34 @@ it('声音结束才换句，换路线后旧事件无效，听排停止即释放�
   await nextTick();
   view.unmount();
   expect(revoke).toHaveBeenCalledTimes(4);
+});
+
+it('连听走指定路线，事件确认前不会越过门槛或串入另一选项', async () => {
+  vi.useFakeTimers();
+  const branches = [
+    { label: '留下', outcome: '看日出' },
+    { label: '离开', outcome: '走向渡口', consequence: { cost: '', reward: '信', event: '汽笛', text: '收到来信' } },
+  ];
+  const item = { version: 1, speaker: '', text: '天亮之前', fork: true, branches,
+    cues: [{ key: 'stay', track: 'choice:留下', line: 0, takes: {} }] };
+  const file = new File(['voice'], 'stay.wav');
+  const plans = voiceRoutes(item, 'zh-cn', new Map([['stay', {
+    speaker: '', source: '看日出', track: 'choice:留下', file,
+  }]]));
+  expect(plans[0].voiced).toBe(1);
+  expect(plans[1].voiced).toBe(0);
+  expect(plans[1].gaps.map(gap => gap.phase)).toEqual(['main', 'choice', 'after']);
+  const scenes = compileExcerpt('渡口', '', item.text, branches)!.scenes;
+  const view = mount(ExcerptStage, { props: { scenes } });
+  view.vm.rehearseRoute(plans[1].route);
+  await nextTick();
+  await vi.advanceTimersByTimeAsync(30000);
+  expect(view.text()).toContain('走向渡口');
+  expect(view.text()).toContain('listen.wait');
+  expect(view.text()).not.toContain('收到来信');
+  await view.get('.next').trigger('click');
+  expect(view.text()).toContain('收到来信');
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(view.emitted('rehearsed')).toHaveLength(1);
+  view.unmount();
 });

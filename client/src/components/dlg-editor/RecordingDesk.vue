@@ -110,7 +110,7 @@
           <VoiceLookup v-if="project && visible && opened" :key="JSON.stringify([project,item.version,track.key,language])"
             :project="project" :language="language" :current="current" :rows="rows" :changes="changes"
             @apply="applyVoices" />
-          <LocalRecording :key="JSON.stringify([project,item.id,language])" :changes="changes" @fill="fillTimes" :rows="rows" :current="current" :track="track.key"
+          <LocalRecording :item="item" :language="language" @route="previewRoute" :key="JSON.stringify([project,item.id,language])" :changes="changes" @fill="fillTimes" :rows="rows" :current="current" :track="track.key"
             @rehearse="previewPace(current, [], $event)" @stop="stopPace"
             :visible="visible && opened" :timing="fields.duration_ms" @timing="update({duration_ms:$event})" />
           <label v-if="active.stale" class="review-line">
@@ -187,6 +187,7 @@ import PaceStudy from './PaceStudy.vue';
 import {pacePlan,type PacePoint} from '@/services/rehearsalPace';
 import type {ExcerptShot} from '@/services/excerptScene';
 import VoiceLookup from './VoiceLookup.vue';
+import type { VoiceRoute } from '@/services/clipTimes';
 import LocalRecording from './LocalRecording.vue';
 import { downloadBlob } from '@/utils/downloadBlob';
 import type { SavedExcerpt } from '@/services/excerptDrafts';
@@ -194,7 +195,7 @@ import { recordingRows,recordingSheet,validClipTime,captionPlan,type CaptionMode
   recordingTracks,recordingReviews,recordingTargets,stageCaptions,type VoiceReference,type RecordingRequest,type CueEdit,type TakeFields } from '@/services/recordingSheet';
 
 const props=defineProps<{shots?:ExcerptShot[];project:string;item:SavedExcerpt;current:number;busy:boolean;blocked:boolean;visible:boolean}>();
-const emit=defineEmits<{rehearse:[start:number,end:number,branch:number|null,takes?:(File|undefined)[]];stopPace:[];seek:[index:number,branch:number|null];save:[request:RecordingRequest]}>();
+const emit=defineEmits<{route:[plan:VoiceRoute];rehearse:[start:number,end:number,branch:number|null,takes?:(File|undefined)[]];stopPace:[];seek:[index:number,branch:number|null];save:[request:RecordingRequest]}>();
 const { t,locale }=useI18n();
 const opened=ref(false);
 const tag=ref(locale.value.startsWith('en')?'zh-CN':'en-US');
@@ -225,7 +226,7 @@ function switchTrack(key:string,index=0) {
   seek(index);
 }
 function focus(line:number,branch:number|null) {
-  if (!opened.value || props.blocked || dirty.value || props.busy) return;
+  if (followingRoute.value || !opened.value || props.blocked || dirty.value || props.busy) return;
   const part=[...tracks.value].reverse().find(t=>t.branch===branch && t.start<=line);
   if (!part) return;
   selectedPart.value=part.key;
@@ -305,13 +306,22 @@ const invalidTime=computed(()=>Object.values(changes.value).some(row=>row.durati
 const tooFast=computed(()=>seconds.value!=='' && Number(seconds.value)<suggested.value);
 const timingPlan=computed(()=>pacePlan(rows.value,changes.value,props.shots??props.item.shots??[],track.value.phase));
 const preview=shallowRef<Record<string,TakeFields>>();
+const followingRoute=ref(false);
+function previewRoute(plan:VoiceRoute) {
+  if (!opened.value || props.busy || props.blocked || incoming.value || invalidTime.value) return;
+  followingRoute.value=true;
+  preview.value={...changes.value};
+  emit('route',plan);
+}
 function stopPace() {
+  followingRoute.value=false;
   if (!preview.value) return;
   preview.value=undefined;
   emit('stopPace');
 }
 function previewPace(at:number,points:PacePoint[],takes?:(File|undefined)[]) {
   if (!opened.value || props.busy || props.blocked || incoming.value || invalidTime.value) return;
+  followingRoute.value=false;
   const overlay={...changes.value};
   for (const {index,ms} of points) {
     const row=rows.value[index];
@@ -320,7 +330,9 @@ function previewPace(at:number,points:PacePoint[],takes?:(File|undefined)[]) {
   preview.value=overlay;
   localLine.value=at;
   const part=track.value;
-  emit('rehearse',part.start+at,part.start+rows.value.length-1,part.branch,takes);
+  const span=[part.start+at,part.start+rows.value.length-1,part.branch] as const;
+  if (takes) emit('rehearse',...span,takes);
+  else emit('rehearse',...span);
 }
 watch([opened,()=>props.visible,()=>props.blocked,track,language,incoming,invalidTime],stopPace);
 watch(changes,stopPace,{deep:true});
