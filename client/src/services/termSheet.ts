@@ -95,14 +95,29 @@ export function markedTerms(marks:ReadingMark[], choices:Record<string,Decision>
 export function recheckTerms(sheet:Sheet,current:ReadingMark[]) {
   const byPosition=new Map(sheet.marks.map(mark=>[JSON.stringify([mark.path,mark.revision,mark.offset]),mark]));
   const verified=new Set<TermMark>();
-  const rows=current.filter(row=>row.hit.matched===sheet.word).map(row=>{
+  // 分页查询只能看见当页的移位候选。按去重并排除版本冲突后的实际命中重新核对。
+  const matches=current.filter(row=>row.hit.matched===sheet.word);
+  const counts=new Map<string,number>();
+  for (const {hit} of matches) {
+    const key=hit.sentence_key;
+    if (key) counts.set(key,(counts.get(key)??0)+1);
+  }
+  const rows=matches.map(row=>{
     const {path,revision,offset,unit_id}=row.hit;
     const mark=byPosition.get(JSON.stringify([path,revision,offset]));
-    if (!mark || (mark.unit_id && mark.unit_id!==unit_id)) return {...row,status:'unchecked' as const};
+    if (!mark || (mark.unit_id && mark.unit_id!==unit_id)) {
+      const key=row.hit.sentence_key;
+      if (key && (counts.get(key)??0)>1 && row.hit.comparison==='relocated') {
+        const hit={...row.hit,comparison:'repeated' as const};
+        delete hit.previous_chapter;
+        return {...row,hit,status:'unchecked' as const};
+      }
+      return {...row,status:'unchecked' as const};
+    }
     verified.add(mark);
     return {...row,status:mark.keep?'kept' as const:'planned' as const};
   });
-  return {rows,unverified:sheet.marks.filter(mark=>mark.keep && !verified.has(mark))};
+  return {rows,counts,unverified:sheet.marks.filter(mark=>mark.keep && !verified.has(mark))};
 }
 
 export function termChapters(marks:TermMark[]) {

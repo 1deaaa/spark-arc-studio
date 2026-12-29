@@ -1227,6 +1227,10 @@ const zhCN = {
     hint: "同名说话人会一起列出。勾选后会替换该句中所有匹配文字，每批最多 32 句。送审后由你决定是否采用。",
   },
   termAudit: {
+    compareGroup: '同句对读 · 已读到 {n} 处',
+    onlyHere: '只用这一处新建清单',
+    exitGroup: '返回全部待核对项',
+    readOnlyGroup: '仅供参照 · 已有决定或不在范围内 {n} 处',
     relocated: "可能跨章移位",
     source: "原句曾在 {path}，现已不在该章。请核对是否搬动。",
     movement: "跨章提示只核对清单记录的来源与当前读取的章节，其他章仍可能有同句。",

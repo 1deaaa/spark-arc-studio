@@ -1227,6 +1227,10 @@ const enUS = {
     hint: "Speakers with identical names appear together. All matches in a selected line will change. Submit up to 32 lines for review, then decide what to apply.",
   },
   termAudit: {
+    compareGroup: 'Compare sentence · {n} matches loaded',
+    onlyHere: 'Start a list with this occurrence only',
+    exitGroup: 'Back to all pending matches',
+    readOnlyGroup: 'Reference only · {n} decided or outside the range',
     relocated: "Possible chapter move",
     source: "Previously in {path}, now absent there. Check whether it moved.",
     movement: "Move hints compare recorded sources with the chapters read. Other chapters may contain the same line.",

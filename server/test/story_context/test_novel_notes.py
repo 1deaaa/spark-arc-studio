@@ -609,6 +609,12 @@ def test_term_recheck_finds_original_chapter_without_inheriting_its_decision(aut
     moved, = check()
     assert moved["comparison"] == "relocated" and moved["previous_chapter"] == hit.path
     assert "keep" not in moved and "signatures" not in moved
+    target.write_text(sentence + "灯塔熄了。" * 19 + sentence, encoding="utf8")
+    first = client.get(url + "/recheck", headers=headers).json()
+    assert first["next_cursor"]
+    last = client.get(url + "/recheck", headers=headers, params={"cursor": first["next_cursor"]}).json()
+    assert first["items"][0]["sentence_key"] == moved["sentence_key"] == last["items"][0]["sentence_key"]
+    assert first["items"][1]["sentence_key"] != moved["sentence_key"]
     target.write_text(sentence * 2, encoding="utf8")
     assert [row["comparison"] for row in check()] == ["repeated", "repeated"]
     target.write_text(sentence, encoding="utf8")

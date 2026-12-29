@@ -26,12 +26,23 @@
       <template v-else>
         <p role="status">{{ t('termAudit.count',{n:pending.length,total:report.rows.length}) }}</p>
         <template v-if="pending.length">
-          <div v-if="groups.length>1" class="filters">
+          <div v-if="!focus && groups.length>1" class="filters">
             <button type="button" :aria-pressed="!filter" @click="filter=''">{{ t('termAudit.all') }}</button>
             <button v-for="[kind,n] in groups" :key="kind" type="button" :aria-pressed="filter===kind" @click="filter=kind">
               {{ t('termAudit.'+kind) }} · {{ n }}
             </button>
           </div>
+          <template v-if="focus">
+            <button type="button" class="follow" @click="focus=''">{{ t('termAudit.exitGroup') }}</button>
+            <details v-if="references.length">
+              <summary>{{ t('termAudit.readOnlyGroup',{n:references.length}) }}</summary>
+              <button v-for="{hit,key,status} in references" :key="key" type="button" class="quote"
+                :disabled="disabled" @click="emit('open',hit)">
+                <small>{{ t('termAudit.'+status) }} · {{ hit.display_path }} · {{ hit.line }}:{{ hit.column }}</small>
+                {{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}
+              </button>
+            </details>
+          </template>
           <details>
             <summary>{{ t('termAudit.basis') }}</summary>
             <p>{{ t('termAudit.evidence') }} {{ t('termAudit.movement') }}</p>
@@ -40,11 +51,19 @@
         <button v-if="shown.length" type="button" class="follow" :disabled="disabled" @click="emit('follow',shown.map(row=>row.hit))">
           {{ t('termAudit.follow',{n:shown.length}) }}
         </button>
-        <button v-for="{hit,key} in shown" :key="key" type="button" class="quote" :disabled="disabled" @click="emit('open',hit)">
-          <small><b>{{ t('termAudit.'+(hit.comparison ?? 'unchecked')) }}</b>　{{ hit.display_path }} · {{ hit.line }}:{{ hit.column }}</small>
-          <small v-if="hit.previous_chapter">{{ t('termAudit.source',{path:hit.previous_chapter}) }}</small>
-          {{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}
-        </button>
+        <article v-for="{hit,key} in shown" :key="key">
+          <button type="button" class="quote" :disabled="disabled" @click="emit('open',hit)">
+            <small><b>{{ t('termAudit.'+(hit.comparison ?? 'unchecked')) }}</b>　{{ hit.display_path }} · {{ hit.line }}:{{ hit.column }}</small>
+            <small v-if="hit.previous_chapter">{{ t('termAudit.source',{path:hit.previous_chapter}) }}</small>
+            {{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}
+          </button>
+          <div v-if="hit.sentence_key && (report.counts.get(hit.sentence_key)??0)>1" class="filters">
+            <button v-if="!focus" type="button" @click="focus=hit.sentence_key;filter=''">
+              {{ t('termAudit.compareGroup',{n:report.counts.get(hit.sentence_key)}) }}
+            </button>
+            <button type="button" :disabled="disabled" @click="emit('follow',[hit])">{{ t('termAudit.onlyHere') }}</button>
+          </div>
+        </article>
         <button v-if="visible.length>limit" type="button" @click="limit+=30">{{ t('terms.show') }}</button>
       </template>
     </template>
@@ -85,7 +104,15 @@ const groups=computed(()=>{
   }
   return [...totals.entries()];
 });
-const visible=computed(()=>(pending.value??[]).filter(({hit})=>!filter.value || (hit.comparison??'unchecked')===filter.value));
+const focus=ref('');
+const visible=computed(()=>(pending.value??[]).filter(({hit})=>focus.value
+  ? hit.sentence_key===focus.value
+  : !filter.value || (hit.comparison??'unchecked')===filter.value));
+const references=computed(()=>{
+  const eligible=new Set(visible.value.map(row=>row.key));
+  return report.value.rows.filter(row=>row.hit.sentence_key===focus.value && !eligible.has(row.key));
+});
+watch([()=>bounds.value.from,()=>bounds.value.to,()=>props.sheet.id,()=>props.pages[0]],()=>{focus.value='';});
 const shown=computed(()=>visible.value.slice(0,limit.value));
 watch(()=>props.sheet.id,()=>{bounds.value={from:'',to:''};filter.value='';});
 watch(groups,items=>{if (items.length<2 || !items.some(([key])=>key===filter.value)) filter.value='';});

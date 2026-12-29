@@ -155,6 +155,11 @@ def scan_history(user: str, project: str, word: str, history: dict[str, ChapterE
     changes = {path: _compare(history[path].signatures, chapter.signatures) for path, chapter in fresh.items() if path in history}
     others = _other_chapters(user, project, word, history, fresh)
     for row in result["items"]:
+        # 只返回当前命中的句子标识，供作者跨页对照。旧章证据必须仍对应同一版原稿。
+        evidence = fresh.get(row["path"]) or history.get(row["path"])
+        if evidence and evidence.unit_id == row["unit_id"] and evidence.revision == row["revision"]:
+            if signature := evidence.signatures.get(row["offset"]):
+                row["sentence_key"] = signature
         if match := others.get((row["path"], row["offset"])):
             row["comparison"], source = match
             if source:

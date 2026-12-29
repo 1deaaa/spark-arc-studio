@@ -283,6 +283,29 @@ it('查到光标前，跨行表情只计一个码点，交接请求不夹带后�
   }
 });
 
+it('翻页后同句不再提示唯一移位，可只带一处续审且不改旧命中',async()=>{
+  const sheet={id:'sheet',version:1,word:'灯塔',replacement:'高塔',marks:[{...hit,keep:true,role:'plain' as const}]};
+  const one={...hit,path:'晨.md',display_path:'晨.md',revision:'new',comparison:'relocated' as const,
+    sentence_key:'same',previous_chapter:hit.path};
+  const two={...one,path:'晚.md',display_path:'晚.md',before:'海边'};
+  const first={items:[one,{...one,offset:44,sentence_key:'different'}],scanned:1,skipped:[],next_cursor:'1:0'};
+  const view=mount(TermRecheck,{props:{paths:['晨.md','晚.md'],pages:[first],sheet,disabled:false}});
+  expect(view.text()).toContain('termAudit.source');
+  await view.setProps({pages:[first,{...first,items:[two],next_cursor:null}]});
+  const action=(key:string)=>view.findAll('button').filter(button=>button.text().includes('termAudit.'+key));
+  await action('compareGroup')[0].trigger('click');
+  expect(view.findAll('button.quote')).toHaveLength(2);
+  expect(view.text()).not.toContain('termAudit.source');
+  await action('onlyHere')[1].trigger('click');
+  const [hits]=view.emitted('follow')![0] as [typeof two[]];
+  expect(hits).toHaveLength(1);
+  expect(hits[0]).toMatchObject({path:'晚.md',comparison:'repeated'});
+  expect(hits[0]).not.toHaveProperty('previous_chapter');
+  expect(one.comparison).toBe('relocated');
+  expect(two.previous_chapter).toBe(hit.path);
+  view.unmount();
+});
+
 it('跨章移位给出旧章线索，点选后只回到当前稿',async()=>{
   const sheet={id:'sheet',version:1,word:'灯塔',replacement:'高塔',marks:[{...hit,keep:true,role:'plain' as const}]};
   const moved={...hit,path:'晨.md',display_path:'晨.md',revision:'new',comparison:'relocated' as const,previous_chapter:hit.path};
