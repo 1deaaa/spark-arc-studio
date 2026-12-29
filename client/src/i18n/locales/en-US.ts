@@ -2199,6 +2199,12 @@ const enUS = {
     simulate: 'Simulate “{event}”',
     settle: 'Show item changes',
   },
+  proposalTrial: {
+    allow: 'Also apply changes to gameplay and follow-up structure',
+    keep: 'Keeping original',
+    noChange: 'A selected branch changes only gameplay. Confirm its rule changes or deselect that branch.',
+    hint: 'Play the selection without changing the work or real inventory.',
+  },
   gameExport: {
     eventCount: "Story entrances waiting for game signals: {n}",
     eventBoundary: "Rehearsals can simulate signals. In the game, connect each real event before its lines can appear.",

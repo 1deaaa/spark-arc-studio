@@ -63,13 +63,21 @@
           <strong>{{ branches[item.index].label }}</strong>
         </label>
         <p>{{ item.reason }}</p>
+        <label v-if="changesGameplay(branches[item.index],item.next)" class="context rules">
+          <input type="checkbox" v-model="rules" :value="item.index" :disabled="!selected.includes(item.index)" />
+          {{ t('proposalTrial.allow') }}
+        </label>
         <div class="diff" v-for="row in differences(branches[item.index], item.next)" :key="row.key">
-          <small>{{ t(row.key) }}</small>
+          <small>{{ t(row.key) }} <em v-if="!rules.includes(item.index) && row.rule">{{ t('proposalTrial.keep') }}</em></small>
           <del>{{ row.before || '—' }}</del>
           <ins>{{ row.after || '—' }}</ins>
         </div>
       </article>
-      <small v-if="selected.length && !candidate" role="alert">{{ t('gameExport.invalidSelection') }}</small>
+      <small v-if="selected.length && !candidate" role="alert">{{ t(noChange?'proposalTrial.noChange':'gameExport.invalidSelection') }}</small>
+      <template v-if="candidate && playable">
+        <small>{{ t('proposalTrial.hint') }}</small>
+        <slot name="trial" :branches="candidate" :draft="playable" />
+      </template>
       <button type="button" :disabled="!candidate" @click="adopt">{{ t('gameExport.adopt', { count: selected.length }) }}</button>
       <button type="button" @click="proposals = []">{{ t('gameExport.dismiss') }}</button>
     </section>
@@ -177,9 +185,10 @@ import type { ReadingDecision } from '@/services/readingDecision';
 import { questBlock } from '@/services/questRules';
 import type { StageBranch } from '@/services/excerptScene';
 import { trialPath, type ReviewRoute, type ReviewDraft, type ReviewLabels } from '@/services/gameTrial';
-import { parseProposals, proposedBranches, type BranchProposal } from '@/services/gameProposal';
+import { changesGameplay, dialogueOnly, parseProposals, proposedBranches, type BranchCompiler, type BranchProposal } from '@/services/gameProposal';
 
 const props = defineProps<{
+  compileCandidate?:BranchCompiler;
   arc?: string; idea?: string; novel?: string; routes?: readonly unknown[]; branches?: StageBranch[];
   stopReasons?: string[]; labels?: ReviewLabels; canJump?: boolean; unit?: string; title?: string;
   original?: ReviewDraft; decision?:ReadingDecision;
@@ -278,8 +287,17 @@ const displayed = computed(() => showAll.value ? outcomes.value : focusRows.valu
 const warning = ref('');
 const proposals = ref<BranchProposal[]>([]);
 const selected = ref<number[]>([]);
-const candidate = computed(() => props.branches && selected.value.length && proposals.value.length
-  ? proposedBranches(props.branches, proposals.value, selected.value) : null);
+const rules=ref<number[]>([]);
+watch(selected, ids=>{rules.value=rules.value.filter(i=>ids.includes(i));},{flush:'sync'});
+const edits=computed(()=>proposals.value.filter(item=>selected.value.includes(item.index)).map(item=>{
+  const old=props.branches![item.index];
+  return rules.value.includes(item.index) ? item : {...item,next:dialogueOnly(old,item.next)};
+}));
+const noChange=computed(()=>edits.value.some(item=>!differences(props.branches![item.index],item.next).length));
+const trialBranches=computed(()=>props.branches && edits.value.length && !noChange.value
+  ? proposedBranches(props.branches,edits.value,selected.value) : null);
+const playable=computed(()=>trialBranches.value && props.compileCandidate?.(trialBranches.value));
+const candidate=computed(()=>props.compileCandidate && !playable.value ? null : trialBranches.value);
 
 function describeStop(item: ReturnType<typeof replayOutcomes>[number]) {
   const reason = props.stopReasons?.[item.index];
@@ -310,7 +328,10 @@ function differences(a: StageBranch, b: StageBranch) {
       key: 'consequence.' + ['wait', 'after', 'cost', 'reward'][i],
       before: a.consequence?.[name], after: b.consequence?.[name],
     })),
-  ].filter(row => (row.before || '') !== (row.after || ''));
+  ].filter(row => (row.before || '') !== (row.after || '')).map(row=>({
+    ...row, rule:row.key!=='excerpt.choice' && row.key!=='excerpt.outcome' &&
+      (row.key!=='consequence.after' || !a.consequence || !b.consequence),
+  }));
 }
 
 function adopt() {
@@ -443,6 +464,8 @@ async function deliver() {
 .review article { border-inline-start: 2px solid var(--action-edge, currentColor); padding: 8px 14px; margin-block: 10px; }
 .review p { margin: 4px 0 10px; }
 .diff { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 5px 14px; margin-block: 6px; white-space: pre-wrap; }
+.rules { color:var(--spark-revision-mark); }
+.diff em { font-style:normal; margin-inline-start:6px; color:var(--spark-revision-mark); }
 .diff small { grid-column: 1 / -1; }
 .diff del { opacity: .72; }
 .diff ins { text-decoration: none; background: linear-gradient(100deg, color-mix(in srgb, currentColor 10%, transparent), transparent); }

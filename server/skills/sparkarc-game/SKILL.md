@@ -161,7 +161,7 @@ dialogue 设为 null 表示跟随小说。没有分支时 fork 设为 false，�
 
 ## 把分支改稿交还作者
 
-若交接单含 baseline 且作者需要改动现有选择，另交付 UTF-8 文件 SparkArc.proposal.json。复制原 baseline 和对应的 choices 首项，不改交接单。每个原选项最多一条，只提交确有变化的分支，写完整的新分支。不要附加动作、路径、脚本、原著或其他字段。
+若交接单含 baseline 且作者需要改动现有选择，另交付 UTF-8 文件 SparkArc.proposal.json。复制原 baseline 和对应的 choices 首项，不改交接单。每个原选项最多一条，只提交确有变化的分支。只改文字时，choice、reason、label、outcome 必填。不改后续则省略 consequence；仅改已有后续台词时可只传 `consequence: {"text":"新的后续台词"}`。这两种简写需要新版网页，旧版请保留完整字段。只有作者要求改动玩法时才建议新增、删除后续或修改触发、物品、任务。不要附加动作、路径、脚本、原著或其他字段。
 
 ```json
 {
@@ -177,7 +177,7 @@ dialogue 设为 null 表示跟随小说。没有分支时 fork 设为 false，�
 }
 ```
 
-没有后续时 consequence 为 null，这也会移除旧后续。有后续时 text 必填，event、cost、reward 无值写空字符串。名称各最多 48 字且避免换行和 <>@#，label 最多 128 字，reason 最多 512 字，outcome 与 text 各最多 2048 字。文件不超过 32 KiB。保持未改字段原意。作者在「查看回执或改稿」逐项勾选，采纳后重新试玩与交接。没有 baseline 或需要修改主线时提供文字建议，等作者更新交接单后复测。
+没有后续时 consequence 为 null，这也会移除旧后续。有后续时 text 必填，event、cost、reward 无值写空字符串。名称各最多 48 字且避免换行和 <>@#，label 最多 128 字，reason 最多 512 字，outcome 与 text 各最多 2048 字。文件不超过 32 KiB。保持未改字段原意。若有任务，保留 quest 的 name、step、requires、excludes 以及物品来源 owned。作者在「查看回执或改稿」逐项勾选。默认仅更新文字；结构和玩法需另行确认。支持改编与灵感的交付页可先试走再采纳，采纳后重新导出并实测引擎。没有 baseline 或需要修改主线时提供文字建议，等作者更新交接单后复测。
 
 ## 接到已有游戏的存档
 

@@ -99,7 +99,7 @@
             <button v-if="current.sample && content.fork && content.branches.every(b => !b.consequence)"
               class="primary" @click="tryQuest">{{ t('questExample.demo') }}</button>
             <BranchConsequences ref="consequences" :draft="compiled" :novel="content.novel" :dialogue="dialogue" @preview="stage?.followReply(0, $event)" v-if="content.fork" v-model="content.branches" lighting :key="playback" />
-            <GamePackageExport v-model:intent="content.intent" :key="playback" :arc="compiled?.arc" :routes="compiled?.handoffRoutes"
+            <GamePackageExport :compile-candidate="next=>compileIdea({...content,branches:next},content.scene ?? '')" v-model:intent="content.intent" :key="playback" :arc="compiled?.arc" :routes="compiled?.handoffRoutes"
               :branches="content.fork ? content.branches : undefined" @update:branches="content.branches = $event" :idea="content.seed" :novel="content.novel" />
           </div>
           <details v-show="tab !== 3">

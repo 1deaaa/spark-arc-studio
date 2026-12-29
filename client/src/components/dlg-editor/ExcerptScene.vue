@@ -132,7 +132,7 @@
           </label>
           <small v-if="links.length">{{ t('excerpt.mixed') }}</small>
           <button :disabled="!draft" @click="download">{{ t('excerpt.download') }}</button>
-          <GamePackageExport v-model:intent="intent" :key="saved?.id ?? requestId" :arc="draft?.arc" :routes="draft?.handoffRoutes"
+          <GamePackageExport :compile-candidate="next=>compileStage(shots,text,next)" v-model:intent="intent" :key="saved?.id ?? requestId" :arc="draft?.arc" :routes="draft?.handoffRoutes"
             :branches="fork ? branches : undefined" @update:branches="branches = $event" />
         </div>
         <ReadingLetter :payload="payload" :inert="recordingDirty" :active="tab === 3" :key="saved?.id ?? requestId" :project="projects.currentProject || undefined" :chapter="saved?.hit.display_path ?? scene.currentFilePath ?? undefined" :scenes="draft?.scenes" :arc="draft?.arc" :routes="draft?.routes"
@@ -632,8 +632,8 @@ const links = computed(() => Object.entries(saved.value?.line_sources ?? {}));
 const reference = computed(() => saved.value && !links.value.length ? passageReference(saved.value.hit) : null);
 const attachSource = ref(false);
 watch(reference, () => { attachSource.value = false; });
-function compileStage(track:ExcerptShot[],dialogue=text.value) {
-  return compileExcerpt(t('excerpt.scene'), speaker.value, dialogue, fork.value ? branches.value : [],
+function compileStage(track:ExcerptShot[],dialogue=text.value,choices=branches.value) {
+  return compileExcerpt(t('excerpt.scene'), speaker.value, dialogue, fork.value ? choices : [],
     attachSource.value ? reference.value ?? undefined : undefined, track);
 }
 const draft = computed(() => compileStage(shots.value));

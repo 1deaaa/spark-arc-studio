@@ -2199,6 +2199,12 @@ const zhCN = {
     simulate: '模拟「{event}」',
     settle: '看看得失',
   },
+  proposalTrial: {
+    allow: '同时采用这条分支的玩法和后续结构变化',
+    keep: '保留原设定',
+    noChange: '有选中的分支只改了玩法。请单独确认玩法变化，或取消勾选这条分支。',
+    hint: '试走勾选后的版本。不会写回作品或结算真实背包。',
+  },
   gameExport: {
     eventCount: "有 {n} 处剧情要等游戏信号",
     eventBoundary: "试演可以模拟信号。游戏里需要接入真实事件，收到信号后才会出现对应台词。",

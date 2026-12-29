@@ -5,6 +5,7 @@ import GameHandoff from '../GameHandoff.vue';
 import { eventEntrances } from '@/services/gamePackage';
 import { compareHostRecords, gameBaseline, parseGameReport } from '@/services/gameReport';
 import { flushPromises } from '@vue/test-utils';
+import { compileExcerpt, type StageBranch } from '@/services/excerptScene';
 import { parseProposals, proposedBranches } from '@/services/gameProposal';
 
 vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
@@ -226,6 +227,7 @@ it('只采纳选中的分支，保留灯光绑定，拒绝旧稿、重名和额�
   await vi.waitFor(() => expect(view.text()).toContain('让玩家看到变化'));
   expect(view.emitted('update:branches')).toBeUndefined();
   await view.get('input[type=checkbox]').setValue(true);
+  await view.get('.rules input').setValue(true);
   await view.findAll('button').find(b => b.text() === 'gameExport.adopt')!.trigger('click');
   expect(view.emitted('update:branches')).toEqual([[[
     { ...branches[0], outcome: '有光。', consequence: data.changes[0].consequence }, branches[1],
@@ -323,5 +325,42 @@ it('双端委托只收到一端的重启回执，补验默认只选未交付的�
   const task=(view.get('textarea[readonly]').element as HTMLTextAreaElement).value;
   expect(task).toContain('Unity');
   expect(task).not.toContain('Godot');
+  view.unmount();
+});
+
+it('采纳前按原主线试走，助手漏传任务字段时默认保留规则，撤选后不沿用上次授权',async()=>{
+  const quest={name:'寄信',step:'complete' as const,requires:'见面',excludes:''};
+  const consequence={cost:'票',owned:true,event:'靠岸',reward:'回信',quest,text:'旧信'};
+  const branches=[{label:'进门',outcome:'有光',lightMain:true,consequence},{label:'离开',outcome:'天黑'}];
+  const compileCandidate=(next:StageBranch[])=>compileExcerpt('灯','青','原主线',next);
+  const original=compileCandidate(branches)!;
+  const routes=original.handoffRoutes;
+  const data={format:'sparkarc.proposal.v1',baseline:await gameBaseline(original.arc,routes,''),
+    changes:[{choice:'进门',label:'敲门',outcome:'有光',reason:'试试',
+      consequence:{cost:'',event:'',reward:'',text:'新信'}}]};
+  const view=mount(GameHandoff,{props:{arc:original.arc,routes,branches,compileCandidate},
+    slots:{trial:'<template #trial="{draft}"><pre>{{draft.arc}}</pre></template>'}});
+  const picker=view.get('input[type=file]');
+  Object.defineProperty(picker.element,'files',{value:[{size:600,text:async()=>JSON.stringify(data)}]});
+  await picker.trigger('change');
+  await vi.waitFor(()=>expect(view.text()).toContain('试试'));
+  const select=view.get('.review label input');
+  await select.setValue(true);
+  const expected={...branches[0],label:'敲门',consequence:{...consequence,text:'新信'}};
+  expect(view.get('pre').text()).toBe(compileCandidate([expected,branches[1]])!.arc.trim());
+  await view.get('.rules input').setValue(true);
+  expect(view.get('pre').text()).not.toContain('靠岸');
+  await select.setValue(false);
+  expect(view.find('pre').exists()).toBe(false);
+  await select.setValue(true);
+  expect(view.emitted('update:branches')).toBeUndefined();
+  await view.findAll('button').find(b=>b.text()==='gameExport.adopt')!.trigger('click');
+  expect(view.emitted('update:branches')).toEqual([[[expected,branches[1]]]]);
+  expect(branches[0].consequence?.text).toBe('旧信');
+  const change={choice:'进门',label:'敲门',outcome:'有光',reason:'文字'};
+  const short=(value:unknown)=>parseProposals({...data,changes:[value]},branches)[0].next;
+  expect(short(change).consequence).toEqual(consequence);
+  expect(short({...change,consequence:{text:'新信'}})).toEqual(expected);
+  expect(()=>short({...change,choice:'离开',consequence:{text:'插入'}})).toThrow();
   view.unmount();
 });
