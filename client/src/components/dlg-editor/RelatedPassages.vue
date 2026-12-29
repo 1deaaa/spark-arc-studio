@@ -23,9 +23,10 @@
       <p v-if="error" role="alert">{{ t(error) }}</p>
       <template v-if="page">
         <small role="status">{{ t('novelSearch.count', { scanned: page.scanned, found: page.items.length }) }}</small>
-        <details v-if="page.skipped.length">
-          <summary>{{ t('novelSearch.skipped') }} · {{ page.skipped.length }}</summary>
-          <div v-for="name in page.skipped" :key="name">{{ name }}</div>
+        <small v-if="page.next_cursor && !page.items.length">{{ t('novelSearch.continueHint') }}</small>
+        <details v-if="skipped.length">
+          <summary>{{ t('novelSearch.skippedThrough') }} · {{ skipped.length }}</summary>
+          <div v-for="name in skipped" :key="name">{{ name }}</div>
         </details>
         <div v-for="[path, hits] in groups" :key="path" class="chapter">
           <header>
@@ -70,6 +71,7 @@ import { useI18n } from 'vue-i18n';
 import { BookOpenText, ChevronDown } from '@lucide/vue';
 import { UiButton } from '@/components/controls';
 import type { ChangeItem, SettingFollowup } from '@/services/changes';
+import { useSearchPages } from './useSearchPages';
 import { searchManuscripts, type ManuscriptHit, type ManuscriptPage } from '@/services/novelSearch';
 
 const props = defineProps<{ item: ChangeItem; project: string; writer?: boolean; disabled?: boolean;
@@ -137,8 +139,7 @@ const opening = ref(false);
 const query = ref('');
 const change=computed(()=>phrase.value?.search===query.value ? phrase.value : edits.value[index.value]);
 const valid = computed(() => !!query.value.trim() && Array.from(query.value).length <= 128);
-const page = shallowRef<ManuscriptPage>();
-const history = ref<string[]>([]);
+const { page, history, skipped, resetPages, pageCursor, accept } = useSearchPages<ManuscriptPage>();
 const error = ref('');
 const files = shallowRef<ReturnType<typeof import('@/components/stores/fileStore').useFileStore>>();
 const format = computed(() => files.value?.activeFormatFilter);
@@ -151,14 +152,12 @@ const groups = computed(() => {
   return result;
 });
 let controller: AbortController | undefined;
-let cursor = '0:0';
 onBeforeUnmount(() => controller?.abort());
 
 function reset() {
   controller?.abort();
   trial.value = undefined;
-  page.value = undefined;
-  history.value = [];
+  resetPages();
   error.value = '';
   loading.value = opening.value = false;
 }
@@ -177,7 +176,7 @@ function pick(word: string) {
 
 async function find(direction: 'first' | 'previous' | 'next') {
   if (!valid.value || opening.value || loading.value || trial.value) return;
-  const next = direction === 'first' ? '0:0' : direction === 'next' ? page.value?.next_cursor : history.value.at(-1);
+  const next = pageCursor(direction);
   if (!next) return;
   controller?.abort();
   const { signal } = controller = new AbortController();
@@ -186,11 +185,7 @@ async function find(direction: 'first' | 'previous' | 'next') {
   try {
     const result = await searchManuscripts(props.project, query.value, next, signal, { scope: 'all' });
     if (signal.aborted) return;
-    if (direction === 'next') history.value.push(cursor);
-    else if (direction === 'previous') history.value.pop();
-    else history.value = [];
-    cursor = next;
-    page.value = result;
+    accept(direction, next, result);
     if (props.writer && !files.value && result.items.length) {
       const { useFileStore } = await import('@/components/stores/fileStore');
       if (!signal.aborted) files.value = useFileStore();

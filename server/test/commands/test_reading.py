@@ -595,6 +595,52 @@ def test_search_shows_only_the_matching_arc_branch(api, capsys):
     assert end["arc"]["scene"] == "次日" and end["arc"]["ordinal"] == 0
 
 
+def test_search_crosses_empty_windows_without_losing_skips_or_next_cursor(api, capsys):
+    from pathlib import Path
+    from core.auth import get_current_user
+    from core.utils import get_project_path
+    from mcp_server.spark_control.server import search_manuscripts
+    from story.routes_files import files_router
+    from story.work_inventory import inventory
+
+    stories = Path(get_project_path("7", "demo")) / "stories"
+    for number in range(105):
+        (stories / f"远行{number:03}.md").write_text("海风", encoding="utf8")
+    ordered = inventory("7", "demo", offset=0, limit=110).items
+    (stories / ordered[3].path).write_bytes(b"\xff")
+    for n in (55, 102):
+        (stories / ordered[n].path).write_text("旧灯塔", encoding="utf8")
+
+    api.app.include_router(files_router)
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    query = {"query": "旧灯塔", "scope": "novel"}
+    def search(**args):
+        return api.post("/api/story-search/demo", json={**query, **args}).json()
+
+    first = search()
+    assert not first["items"] and first["next_cursor"] == "50:0"
+    found = search(windows=3)
+    assert found["next_cursor"] == "100:0" and found["skipped"] == [ordered[3].path]
+    assert [hit["path"] for hit in found["items"]] == [ordered[55].path]
+    assert search(windows=3, cursor=found["next_cursor"])["items"][0]["path"] == ordered[102].path
+    hit = found["items"][0]
+    cutoff = f"{hit['unit_id']}:{hit['revision']}:0"
+    bounded = search(windows=3, before=cutoff)
+    assert not bounded["items"] and not bounded["next_cursor"]
+
+    def mcp():
+        current_user_id.set("7")
+        return json.loads(search_manuscripts("demo", windows=3, **query))
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    assert main(["work", "search", "--project", "demo", "--query", "旧灯塔", "--scope", "novel",
+                 "--windows", "3", "--json"], transport=httpx.MockTransport(dispatch)) == 0
+    assert found == json.loads(capsys.readouterr().out)["data"] == contextvars.Context().run(mcp)
+
+
 def test_search_pages_literal_visible_body_across_cli_and_mcp(api, capsys):
     from pathlib import Path
     from core.utils import get_project_path

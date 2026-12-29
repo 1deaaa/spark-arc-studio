@@ -201,9 +201,9 @@ def list_scene_references(project_name: str, scene: str, cursor: str = "0:0", li
 
 @mcp.tool(name=SEARCH.mcp_name)
 def search_manuscripts(project_name: str, query: str, scope: str = "all", cursor: str = "0:0",
-                       limit: int = 20, before: str | None = None) -> str:
-    """检索可见正文，跨页核对 skipped。novel 可传 before 为 unit_id:revision:正文码点位置，仅查此前。"""
-    return _work_query(SEARCH, project_name, query=query, scope=scope, cursor=cursor, limit=limit, before=before)
+                       limit: int = 20, before: str | None = None, windows: int = 1) -> str:
+    """检索可见正文，windows 为 1 至 3，可跨空页，核对 skipped 与 next_cursor。novel 可传 before 为 unit_id:revision:正文码点位置，仅查此前。"""
+    return _work_query(SEARCH, project_name, query=query, scope=scope, cursor=cursor, limit=limit, before=before, windows=windows)
 
 
 @mcp.tool(name=SUMMARY.mcp_name)

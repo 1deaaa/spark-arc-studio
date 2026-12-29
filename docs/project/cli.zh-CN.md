@@ -165,7 +165,7 @@ python -m commands work references --project 示例 --scene 塔门 --json
 
 小说编辑器的「查前文」、命令 work.search 与统一 MCP 的 control_search_manuscripts 共用可见正文检索。使用单行字面短语，不区分大小写。scope 可取 novel、arc 或 all。小说查正文，剧本查引言、对白与选项，包含互斥分支。搜索命中不等于角色在某条路线中已经获知该信息。
 
-每页检查最多 50 份清单文件，另由 limit 限制命中数。若 next_cursor 有值，将其原样传给 `--cursor`，保持查询与范围不变。空页也可能有后续。skipped 列出本页未能检查的稿件，例如编码损坏或超过 2 MiB。搜索不加载模型，不创建向量索引。修改作品后从头查询。
+每个窗口检查最多 50 份清单文件，另由 limit 限制命中数。命令和 MCP 默认查一个窗口。稀疏线索可用 `--windows 3`（MCP 参数 windows 取 1 至 3）连续跨空窗，在首个有命中的窗口结束时返回。写作台默认用三个窗口，并累计展示到当前页为止未能读取的稿件。若 next_cursor 有值，将其原样传给 `--cursor`，保持查询与范围不变。空页也可能有后续。skipped 列出本页未能检查的稿件，例如编码损坏或超过 2 MiB。搜索不加载模型，不创建向量索引。修改作品后从头查询。
 
 line、column 标识解析后可见文本中的行和列，从 1 开始。before、matched 和 after 是原句片段，可能含未发布内容。编辑器跳转会核对版本并选中原句。改稿时重新用 change.inspect 核对原始文件，禁止直接把可见文本坐标当作补丁偏移。
 

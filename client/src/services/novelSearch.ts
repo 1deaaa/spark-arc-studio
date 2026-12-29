@@ -57,7 +57,7 @@ export async function searchManuscripts(project: string, query: string, cursor: 
   options: { scope: 'novel'; before?: string } | { scope: 'all' | 'arc' }): Promise<ManuscriptPage> {
   const res = await fetchWithAuth('/api/story-search/' + encodeURIComponent(project), {
     method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, cursor, ...options }),
+    body: JSON.stringify({ query, cursor, windows: 3, ...options }),
   });
   if (!res.ok) throw new Error(String(res.status));
   return res.json();

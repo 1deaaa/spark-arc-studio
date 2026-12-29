@@ -16,6 +16,7 @@ class SearchInput(BaseModel):
                                description="仅限 novel，截止稿件的 unit_id:revision:正文码点位置，不含该位置")
     scope: Literal["all", "novel", "arc"] = Field(default="all", description="仅查小说 novel、剧本 arc 或全部 all")
     cursor: str = Field(default="0:0", pattern=r"^[0-9]{1,9}:[0-9]{1,9}$", description="上页返回的 next_cursor")
+    windows: int = Field(default=1, ge=1, le=3, description="遇到空页时连续检查的窗口数上限，每窗最多 50 份")
     limit: int = Field(default=20, ge=1, le=50, description="最多返回的命中数量")
 
 
@@ -87,7 +88,7 @@ def _arc_context(hit: SearchHit, passage: ArcPassage, start: int) -> None:
 
 
 def search_manuscripts(user_id: str, project: str, *, query: str, scope: str, cursor: str, limit: int,
-                       before: str | None = None) -> SearchPage:
+                       before: str | None = None, windows: int = 1) -> SearchPage:
     from agents.text_search import compile_search_pattern, escape_search_literal, search_first_match
     from core.text_revision import read_manuscript_snapshot
     from story.file_naming import resolve_manuscript
@@ -99,7 +100,9 @@ def search_manuscripts(user_id: str, project: str, *, query: str, scope: str, cu
     if before is not None and (scope != "novel" or not before):
         raise ValueError("阅读截止位置只适用于小说")
     through, version, position = before.split(":") if before else (None, None, None)
-    batch, end = inventory_window(user_id, project, offset=offset, limit=50, through=through)
+    # 只盘点一次清单，遇到有结果的窗口仍按原来的边界分页。
+    window_size = 50
+    batch, end = inventory_window(user_id, project, offset=offset, limit=window_size * windows, through=through)
     boundary = None
     if end:
         if end.format != "novel":
@@ -112,6 +115,9 @@ def search_manuscripts(user_id: str, project: str, *, query: str, scope: str, cu
         boundary = snapshot, visible[:int(position)], text_digest(visible)
     page = SearchPage()
     for index, item in enumerate(batch.items, offset):
+        if page.items and (index - offset) % window_size == 0:
+            page.next_cursor = f"{index}:0"
+            return page
         if scope != "all" and scope != item.format:
             continue
         try:

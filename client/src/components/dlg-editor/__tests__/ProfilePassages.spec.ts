@@ -18,22 +18,22 @@ const item: ChangeItem = {
     { search: '十六岁', replacement: '十七岁' }, { search: '海边', replacement: '山里' },
   ] },
 };
-function page(word: string, next: string | null = null) {
+function page(word: string, next: string | null = null, skipped = ['风.md']) {
   const hit = { format: 'novel', matched: word, path: '海.__spark__.md', display_path: '海.md',
     before: '她才', after: '。', offset: 2, unit_id: 'one', revision: 'v1' };
   return { ok: true, json: async () => ({ items: [hit, { ...hit, offset: 90 },
     { ...hit, path: '夜.arc', display_path: '夜', format: 'arc',
-      arc: { scene: '渡口', speaker: '青', choices: ['离开', '折返'], kind: 'dialogue', scene_index: 0, ordinal: 2, start: 0, length: 6 } }], scanned: 2, skipped: ['风.md'], next_cursor: next }) };
+      arc: { scene: '渡口', speaker: '青', choices: ['离开', '折返'], kind: 'dialogue', scene_index: 0, ordinal: 2, start: 0, length: 6 } }], scanned: 2, skipped, next_cursor: next }) };
 }
 
 it('按需查小说和剧本，合并同章上下文，按当前编辑格式和稳定身份打开', async () => {
-  api.send.mockReset().mockResolvedValueOnce(page('十六岁', '2:9')).mockResolvedValueOnce(page('十六岁'));
+  api.send.mockReset().mockResolvedValueOnce(page('十六岁', '2:9')).mockResolvedValueOnce(page('十六岁', null, []));
   const view = mount(ProfilePassages, { props: { project: '城', item, writer: true } });
   const button = (key: string) => view.findAll('button').find(b => b.text().includes(key))!;
   expect(api.send).not.toHaveBeenCalled();
   await button('checkPassages').trigger('click');
   await flushPromises();
-  expect(JSON.parse(api.send.mock.calls[0][1].body)).toEqual({ query: '十六岁', scope: 'all', cursor: '0:0' });
+  expect(JSON.parse(api.send.mock.calls[0][1].body)).toEqual({ query: '十六岁', scope: 'all', cursor: '0:0', windows: 3 });
   expect(view.text()).toContain('她才十六岁。');
   expect(view.text()).toContain('风.md');
   expect(view.text()).toMatch(/渡口.*离开.*折返.*青/);
@@ -42,6 +42,7 @@ it('按需查小说和剧本，合并同章上下文，按当前编辑格式和�
   await button('novelSearch.more').trigger('click');
   await flushPromises();
   expect(JSON.parse(api.send.mock.calls[1][1].body).cursor).toBe('2:9');
+  expect(view.text()).toContain('风.md');
   api.open.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
   await button('openCurrent').trigger('click');
   await flushPromises();

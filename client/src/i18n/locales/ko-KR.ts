@@ -2342,6 +2342,8 @@ const koKR = {
     scene: '발췌',
   },
   novelSearch: {
+    continueHint: '남은 원고가 있습니다. 다음 일치 항목을 계속 찾으세요.',
+    skippedThrough: '지금까지 읽지 못한 원고',
     lastWritten: "마지막으로 쓴 장",
     lastOpened: "마지막으로 연 장",
     penReturn: "마지막으로 쓰던 곳으로",

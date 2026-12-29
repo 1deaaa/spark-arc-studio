@@ -2342,6 +2342,8 @@ const jaJP = {
     scene: '抜粋',
   },
   novelSearch: {
+    continueHint: '続きの原稿があります。次の一致箇所を検索できます。',
+    skippedThrough: 'ここまでで読み取れなかった原稿',
     lastWritten: "最後に書いた章",
     lastOpened: "最後に開いた章",
     penReturn: "書きかけの箇所へ",

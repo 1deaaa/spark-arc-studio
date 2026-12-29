@@ -2342,6 +2342,8 @@ const enUS = {
     scene: 'Excerpt',
   },
   novelSearch: {
+    continueHint: 'More manuscripts remain. Continue to find the next match.',
+    skippedThrough: 'Unreadable manuscripts so far',
     lastWritten: "Last edited",
     lastOpened: "Last opened",
     penReturn: "Resume writing here",

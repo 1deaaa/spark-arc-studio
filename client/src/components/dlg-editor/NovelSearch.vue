@@ -69,7 +69,11 @@
         </div>
         <template v-if="page">
           <p aria-live="polite">{{ t('novelSearch.count', { scanned: page.scanned, found: page.items.length }) }}</p>
-          <p v-if="page.skipped.length">{{ t('novelSearch.skipped') }} {{ page.skipped.join(' · ') }}</p>
+          <small v-if="page.next_cursor && !page.items.length">{{ t('novelSearch.continueHint') }}</small>
+          <details v-if="skipped.length">
+            <summary>{{ t('novelSearch.skippedThrough') }} · {{ skipped.length }}</summary>
+            <p>{{ skipped.join(' · ') }}</p>
+          </details>
           <section v-for="(hit, index) in page.items" :key="index" class="result">
             <button type="button" class="hit"
               :disabled="opening || busy" @click="mode === 'pick' ? notes?.select(hit) : openHit(hit)">
@@ -109,6 +113,7 @@ import NovelNotes from './NovelNotes.vue';
 import { useProjectStore } from '../stores/projectStore';
 import { useSceneStore } from '../stores/sceneStore';
 import { useFileStore } from '../stores/fileStore';
+import { useSearchPages } from './useSearchPages';
 import { focusNovelRange, locateNovelHit, novelBodyOffset, novelSelection, restoreNovelSelection, resolveNovelHit, type NovelSelection, searchNovel, type NovelHit, type NovelNote, type NovelPage } from '@/services/novelSearch';
 import { readingEvidence } from '@/services/readingEvidence';
 import bus from '@/eventBus';
@@ -148,9 +153,7 @@ const searching = computed(() => mode.value === 'search' || mode.value === 'pick
 const editing = computed(() => mode.value === 'edit' || mode.value === 'pick');
 const query = ref('');
 const error = ref('');
-const page = ref<NovelPage>();
-const cursor = ref('0:0');
-const history = ref<string[]>([]);
+const { page, history, skipped, resetPages, pageCursor, accept } = useSearchPages<NovelPage>();
 const opening = ref(false);
 const busy = ref(false);
 let controller: AbortController | undefined;
@@ -279,10 +282,8 @@ async function returnToDraft() {
 function reset() {
   controller?.abort();
   busy.value = false;
-  history.value = [];
-  page.value = undefined;
+  resetPages();
   error.value = '';
-  cursor.value = '0:0';
 }
 watch([query, limited], reset);
 watch(visible, show => { if (!show && !study.value && !terms.value) { reset(); mode.value = 'search'; } });
@@ -302,8 +303,7 @@ onBeforeUnmount(() => { disposed = true; reset(); });
 
 async function search(direction: 'previous' | 'next' | 'first' = 'first') {
   if (!project.value || !query.value.trim() || busy.value || opening.value) return;
-  const next = direction === 'next' ? page.value?.next_cursor :
-    direction === 'previous' ? history.value.at(-1) : '0:0';
+  const next = pageCursor(direction);
   if (!next) return;
   controller = new AbortController();
   const { signal } = controller;
@@ -319,11 +319,7 @@ async function search(direction: 'previous' | 'next' | 'first' = 'first') {
     }
     const result = await searchNovel(project.value, query.value, next, signal, bound?.token);
     if (signal.aborted) return;
-    if (direction === 'next') history.value.push(cursor.value);
-    else if (direction === 'previous') history.value.pop();
-    else history.value = [];
-    cursor.value = next;
-    page.value = result;
+    accept(direction, next, result);
   } catch {
     if (!signal.aborted) {
       if (limited.value) page.value = undefined;

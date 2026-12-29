@@ -2342,6 +2342,8 @@ const zhCN = {
     scene: '选段',
   },
   novelSearch: {
+    continueHint: '后面还有稿件，继续查找下一处。',
+    skippedThrough: '查到这里，以下稿件未能读取',
     lastWritten: "上次动笔",
     lastOpened: "上次打开",
     penReturn: "回到停笔处",
