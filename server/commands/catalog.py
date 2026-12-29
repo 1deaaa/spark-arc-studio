@@ -415,6 +415,26 @@ class RecutInput(Arguments):
     input: RecutPlan = Field(description="重编方案 JSON 文件或 -，包含有序稿件身份 units 和可选 starts、order")
 
 
+class SpriteCheckInput(Arguments):
+    directory: str = Field(min_length=1, description="本机候选目录，只检查第一层的 sprite- 开头文件，最多 16 张")
+    roles: str | None = Field(default=None, max_length=335, pattern=r"^[0-9]{1,20}(,[0-9]{1,20}){0,15}$",
+                              description="预期角色编号，用半角逗号分隔")
+
+
+class SpriteCheckRow(BaseModel):
+    file: str
+    character: str | None = None
+    width: int | None = None
+    height: int | None = None
+    error: str | None = None
+
+
+class SpriteCheckReport(BaseModel):
+    candidates: list[SpriteCheckRow]
+    missing: list[str]
+    ready: bool
+
+
 class ReceiveArtInput(Arguments):
     file: str = Field(min_length=1, description="作者交付的 SparkArc.art.zip")
     output: str | None = Field(default=None, min_length=1, description="可选的本机新目录，省略时仅核对，不落盘")
@@ -508,6 +528,9 @@ SYNOPSIS = Command("synopsis.read", "读取故事梗概", Arguments, True, str, 
 BEATS = Command("beats.read", "读取故事节拍表", Arguments, True, str, mcp_name="read_beat_sheet")
 CHARACTER = Command("character.read", "按姓名读取角色档案和作者确认关系", CharacterInput, True, str,
                     mcp_name="read_character", example_args=("--character-name", "阿澄"))
+CHECK_SPRITES = Command("art.sprites", "离线核对候选立绘的命名、缺角、格式、透明度和尺寸，不上传",
+                        SpriteCheckInput, False, SpriteCheckReport, local=True,
+                        example_args=("--directory", "candidates", "--roles", "7,9"))
 RECEIVE_ART = Command("art.receive", "离线核对单张绘图包，按需取出原图与提示词，不生图、不上传",
                       ReceiveArtInput, False, ArtReceipt, local=True, effect="create_local_file",
                       example_args=("--file", "SparkArc.art.zip", "--output", "art-input"))
@@ -595,7 +618,7 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
                  example_args=("--request-id", "draft-01"))
 
 COMMANDS = {cmd.name: cmd for cmd in (
-    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION,
+    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION,
     INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

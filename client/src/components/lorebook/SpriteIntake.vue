@@ -13,10 +13,31 @@
           <span>{{ item.file.name }}</span>
         </button>
       </div>
-      <div v-if="current" :key="current.src" class="proof">
-        <img :src="current.src" :alt="current.file.name" @load="loaded" @error="fail"/>
+      <div class="tools">
+        <button v-for="tone in tones" :key="tone" type="button" :aria-pressed="backdrop===tone"
+          @click="backdrop=tone">{{ t('castArt.'+tone) }}</button>
+        <button v-if="alternates.length" type="button" :aria-pressed="compare" @click="compare=!compare">
+          {{ t('castArt.compare') }}
+        </button>
+      </div>
+      <div v-if="current" :key="current.src" class="proof" :class="{paired:peer}">
+        <figure :data-tone="backdrop">
+          <img :src="current.src" :alt="current.file.name" @load="loaded" @error="fail"/>
+          <figcaption v-if="peer">{{ t('castArt.selected') }} · {{ current.file.name }}</figcaption>
+        </figure>
+        <figure v-if="peer" :data-tone="backdrop">
+          <img :src="peer.src" :alt="peer.file.name"/>
+          <figcaption>
+            <button type="button" :disabled="pending" @click="swap">{{ t('castArt.swap') }} · {{ peer.file.name }}</button>
+          </figcaption>
+        </figure>
         <div>
-          <small>{{ current.file.name }}</small>
+          <small>{{ current.file.name }} <span v-if="current.size">· {{ current.size }}</span></small>
+          <label v-if="peer && alternates.length>1">{{ t('castArt.compareWith') }}
+            <select v-model="peerUrl">
+              <option v-for="item in alternates" :key="item.src" :value="item.src">{{ item.file.name }}</option>
+            </select>
+          </label>
           <label>{{ t('castArt.match') }}
             <select v-model="current.id" :disabled="pending">
               <option value="">{{ t('castArt.pick') }}</option>
@@ -42,7 +63,7 @@ import {getPresentationErrorStatus,uploadPresentationSprite,type PresentationMan
 const props=defineProps<{project:string; missing:{id:string;name:string}[]}>();
 const emit=defineEmits<{accepted:[project:string,id:string,manifest:PresentationManifest]}>();
 const {t}=useI18n();
-type Candidate={file:File;src:string;id:string;ready:boolean;error:string};
+type Candidate={file:File;src:string;id:string;ready:boolean;error:string;size?:string};
 const picker=ref<HTMLInputElement>();
 const items=ref<Candidate[]>([]);
 const index=ref(0);
@@ -50,7 +71,21 @@ const fileError=ref(false);
 const pending=ref(false);
 const current=computed(()=>items.value[index.value]);
 const role=computed(()=>props.missing.find(r=>r.id===current.value?.id));
+const tones=['paper','night','grid'] as const;
+const backdrop=ref<typeof tones[number]>('grid');
+const compare=ref(false);
+const peerUrl=ref('');
+const alternates=computed(()=>role.value ? items.value.filter(item=>item!==current.value && item.id===role.value?.id && !item.error) : []);
+const peer=computed(()=>compare.value ? alternates.value.find(item=>item.src===peerUrl.value) ?? alternates.value[0] : undefined);
+function swap(){
+  if(!current.value || !peer.value || pending.value) return;
+  const next=items.value.indexOf(peer.value);
+  peerUrl.value=current.value.src;
+  index.value=next;
+}
 function clear(){
+  compare.value=false;
+  peerUrl.value='';
   items.value.forEach(item=>URL.revokeObjectURL(item.src));
   items.value=[];
   index.value=0;
@@ -84,7 +119,10 @@ function loaded(event:Event){
   const image=event.currentTarget as HTMLImageElement;
   if(current.value?.src!==image.src) return;
   if(image.naturalWidth*image.naturalHeight>24000000) fail(event);
-  else current.value.ready=true;
+  else {
+    current.value.size=image.naturalWidth+' × '+image.naturalHeight;
+    current.value.ready=true;
+  }
 }
 function fail(event:Event){
   if(current.value?.src!==(event.currentTarget as HTMLImageElement).src) return;
@@ -101,7 +139,7 @@ async function submit(){
   try {
     const result=await uploadPresentationSprite(project,item.file,{characterId:target.id,expectedMissingName:target.name});
     if(!result.asset?.id || !result.manifest?.assets?.[result.asset.id]) throw new Error();
-    if(project!==props.project) return;
+    if(project!==props.project || !items.value.includes(item)) return;
     // 其余候选仍可查看，不自动把同一人物的另一张图改交给下一人。
     URL.revokeObjectURL(item.src);
     items.value=items.value.filter(entry=>entry!==item);
@@ -127,7 +165,21 @@ small,p {display:block; margin-block:6px; color:var(--spark-text-muted);}
 .strip span {display:block; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .strip [aria-pressed=true] {outline:1px solid currentColor; border-radius:4px;}
 .proof {display:grid; grid-template-columns:minmax(90px,38%) minmax(0,1fr);align-items:center;gap:10px;}
-.proof img {object-fit:contain;width:100%;max-height:36dvh;background:linear-gradient(130deg,var(--spark-revision-wash),var(--spark-revision-paper));}
+.tools {display:flex; flex-wrap:wrap; font-size:.9em;}
+.tools button[aria-pressed=true] {text-decoration:underline; text-underline-offset:.32em;}
+.paired {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
+.paired>div {grid-column:1/-1;}
+figure {min-width:0;margin:0;}
+figure img {object-fit:contain;width:100%;height:clamp(140px,32dvh,420px);border-radius:6px;}
+[data-tone=paper] img {background:#f7f7fa;}
+[data-tone=night] img {background:#182132;}
+[data-tone=grid] img {background:repeating-conic-gradient(var(--spark-revision-wash) 0 25%,transparent 0 50%) 0/18px 18px;}
+figcaption {font-size:.85em;text-align:center;padding-block:6px;}
+figcaption button {padding:0;margin:0;}
+.intake {container-type:inline-size;}
+@container (max-width:330px) {
+  .proof:not(.paired) {grid-template-columns:minmax(0,1fr);}
+}
 select {font:inherit;display:block;max-width:100%;border:1px solid var(--spark-revision-rule);border-radius:5px;padding:6px;background:var(--spark-revision-paper);color:inherit;}
 [role=alert] {color:var(--spark-text);}
 </style>

@@ -587,6 +587,13 @@ const koKR = {
     review: "다시 확인해야 할 문장 {n}곳은 제외했습니다",
   },
   castArt: {
+    paper: "밝은 배경",
+    night: "어두운 배경",
+    grid: "투명 격자",
+    compare: "같은 인물 비교",
+    selected: "선택됨",
+    swap: "이 그림 선택",
+    compareWith: "비교할 이미지",
     receive: "스탠딩 후보 받기",
     fileHint: "투명 PNG 1~16장을 선택하세요. 파일명에 따라 제안된 인물을 확인한 후 업로드합니다.",
     match: "인물 연결",

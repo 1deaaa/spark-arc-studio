@@ -587,6 +587,13 @@ const jaJP = {
     review: "再確認が必要な {n} か所を除外しました",
   },
   castArt: {
+    paper: "白地",
+    night: "暗い背景",
+    grid: "市松",
+    compare: "同じ人物で比較",
+    selected: "選択中",
+    swap: "こちらを選択",
+    compareWith: "比較する画像",
     receive: "立ち絵を受け取る",
     fileHint: "透明 PNG を1～16枚選択。ファイル名による候補を確認してからアップロードします。",
     match: "対応する人物",

@@ -1,5 +1,6 @@
 """终端专用样本读取，服务端不接收本地路径。"""
 import json
+import re
 from pathlib import Path
 
 from pydantic import TypeAdapter
@@ -7,7 +8,7 @@ from pydantic import TypeAdapter
 from story.route_check import Route, Scenario, check_route
 from .catalog import (
     GAME_BATCH, GAME_BOOKMARK, GAME_BUNDLE, GAME_HANDOFF, GAME_FEEDBACK, GAME_INIT, GAME_REPORT, GAME_SYNC, IDEA_BUILD, YARN_BUILD, INSTALL,
-    ADAPTATION, BENCH, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, RECEIVE_ART, GUIDE, GAME_BUILD, GAME_CHECK,
+    ADAPTATION, BENCH, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, CHECK_SPRITES, SpriteCheckInput, SpriteCheckReport, SpriteCheckRow, RECEIVE_ART, GUIDE, GAME_BUILD, GAME_CHECK,
     CheckRouteInput, ManuscriptInput, RECORDING_GUIDE, REVIEW_CARD, ReadingCardInput, ReadingQuestions,
 )
 from .guides import read_guide
@@ -62,7 +63,50 @@ def read_questions(args: ReadingCardInput) -> ReadingQuestions:
     )
 
 
+def check_sprites(args: SpriteCheckInput) -> SpriteCheckReport:
+    from story.presentation_manifest import MAX_IMAGE_BYTES, PresentationAssetError, verify_sprite_png
+
+    root = Path(args.directory)
+    if not root.is_dir() or root.is_symlink():
+        raise ValueError("需要本地候选目录")
+    paths = []
+    for path in root.iterdir():
+        if path.name.lower().startswith("sprite-"):
+            paths.append(path)
+            if len(paths) > 16:
+                raise ValueError("每批最多 16 张")
+    expected = list(dict.fromkeys(args.roles.split(","))) if args.roles else []
+    rows = []
+    for path in sorted(paths):
+        row = SpriteCheckRow(file=path.name)
+        rows.append(row)
+        match = re.fullmatch(r"sprite-([0-9]{1,20})-[0-9]+\.png", path.name, re.IGNORECASE | re.ASCII)
+        if not match:
+            row.error = "请按 sprite-角色编号-候选号.png 命名"
+            continue
+        row.character = match[1]
+        if expected and row.character not in expected:
+            row.error = "不在委托的角色中"
+            continue
+        try:
+            if path.is_symlink() or not path.is_file():
+                raise PresentationAssetError("需要普通文件")
+            with path.open("rb") as source:
+                row.width, row.height = verify_sprite_png(source.read(MAX_IMAGE_BYTES + 1))
+        except PresentationAssetError as exc:
+            row.error = str(exc)
+        except OSError:
+            row.error = "文件无法读取"
+    found = {row.character for row in rows if not row.error}
+    missing = [role for role in expected if role not in found]
+    return SpriteCheckReport(candidates=rows, missing=missing,
+                             ready=bool(rows) and not missing and all(not row.error for row in rows))
+
+
 def execute_local(command, args):
+    if command == CHECK_SPRITES:
+        result = check_sprites(args)
+        return result.model_dump(), 0 if result.ready else 5
     if command == RECEIVE_ART:
         from story.art_package import receive_art_package
 

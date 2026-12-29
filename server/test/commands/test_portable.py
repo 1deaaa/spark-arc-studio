@@ -77,6 +77,19 @@ def test_portable_distribution(tmp_path):
         archive.writestr("prompt.txt", "风雪")
     assert invoke("art", "receive", "--file", "drawing.zip", "--output", "art-input", "--json")["data"]["extracted"]
     assert (tmp_path / "art-input/prompt.txt").read_text(encoding="utf8") == "风雪"
+    from PIL import Image
+    candidates = tmp_path / "candidates"
+    candidates.mkdir()
+    image = Image.new("RGBA", (2, 3))
+    image.putpixel((0, 0), (0, 0, 255, 255))
+    image.save(candidates / "sprite-7-01.png")
+    check = ("art", "sprites", "--directory", str(candidates), "--roles", "7,9", "--json")
+    Image.new("RGB", (5, 3)).save(candidates / "sprite-9-02.png")
+    result = invoke(*check, code=5)["data"]
+    assert result["missing"] == ["9"] and result["candidates"][1]["error"]
+    assert result["candidates"][0]["height"] == 3
+    image.save(candidates / "sprite-9-02.png")
+    assert invoke(*check)["data"]["ready"]
     assert invoke("project", "list", "--json", code=3)["error"]["code"] == "auth_required"
     assert invoke("skill", "read", "--topic", "novel", "--json")["data"]
     idea = root / "presenter/Portable/examples/ferry/SparkArc.idea.json"

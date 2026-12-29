@@ -587,6 +587,13 @@ const zhCN = {
     review: "{n} 处原句需要重新确认，本次跳过",
   },
   castArt: {
+    paper: "浅底",
+    night: "深底",
+    grid: "透明格",
+    compare: "同角色对照",
+    selected: "当前选择",
+    swap: "换选这张",
+    compareWith: "对照另一张",
     receive: "接收候选立绘",
     fileHint: "一次选 1–16 张透明 PNG。按文件名建议角色，确认后才上传。",
     match: "匹配角色",

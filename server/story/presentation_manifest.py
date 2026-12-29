@@ -87,7 +87,7 @@ def missing_sprite_roles(characters: dict[str, str], assets: dict) -> list[dict[
             if cid not in covered and (name not in covered or name.isdecimal())]
 
 
-def _verify_sprite_png(data: bytes) -> None:
+def verify_sprite_png(data: bytes) -> tuple[int, int]:
     from io import BytesIO
     from PIL import Image
 
@@ -98,8 +98,11 @@ def _verify_sprite_png(data: bytes) -> None:
             if image.width * image.height > 24_000_000 or image.is_animated:
                 raise PresentationAssetError("立绘仅接受 2400 万像素以内的静态图")
             low, high = image.convert("RGBA").getchannel("A").getextrema()
-            if low == 255 or high == 0:
-                raise PresentationAssetError("立绘需要透明背景和可见主体")
+            if low == 255:
+                raise PresentationAssetError("立绘没有透明区域")
+            if high == 0:
+                raise PresentationAssetError("立绘完全透明，没有可见主体")
+            return image.size
     except PresentationAssetError:
         raise
     except (Image.DecompressionBombError, OSError, ValueError, SyntaxError) as exc:
@@ -359,7 +362,7 @@ def upload_presentation_asset(
     if expected_missing_name is not None:
         if kind != "character_sprite":
             raise PresentationAssetError("仅支持补交角色立绘")
-        _verify_sprite_png(data)
+        verify_sprite_png(data)
         content_type = "image/png"
     mime_type, ext = detect_image_type(data, content_type)
     root = _project_root(user_id, project_name)

@@ -587,6 +587,13 @@ const enUS = {
     review: "{n} skipped passages need review",
   },
   castArt: {
+    paper: "Light",
+    night: "Dark",
+    grid: "Checkerboard",
+    compare: "Compare this character",
+    selected: "Selected",
+    swap: "Select instead",
+    compareWith: "Compare with",
     receive: "Receive sprites",
     fileHint: "Choose 1–16 transparent PNGs. Verify the suggested match before upload.",
     match: "Match character",
