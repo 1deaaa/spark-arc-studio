@@ -11,7 +11,7 @@
           :item="item" :payload="payload" :lines="uncertainLines" :busy="busy"
           @visit="(index, language) => emit('visit',index,language)" @detached="emit('detached',$event)" />
         <ExcerptReviewBrief :item="item" :checks="sources" :busy="busy"
-          @draft="(index,quote,text)=>emit('draft',index,quote,text)" />
+          @draft="emit('draft',$event)" />
         <ExcerptEvidence :project="project" :source="source" :dialogue="dialogue" :busy="busy" @source="emit('source',$event)" />
         <div class="list">
           <article v-for="group in groups" :key="group.line ?? 'base'" :class="{ ok: group.confirmed }">
@@ -57,13 +57,13 @@ import ExcerptEvidence from './ExcerptEvidence.vue';
 import { useExcerptAudit } from '@/composables/useExcerptAudit';
 import SourceMatches from './SourceMatches.vue';
 import type { RelinkSource, SavedExcerpt } from '@/services/excerptDrafts';
-import { describeShot } from '@/services/excerptScene';
+import { describeShot, type LineSuggestion } from '@/services/excerptScene';
 import { indexPresentationAssets } from '@/utils/playerPresentation';
 import type { PresentationPayload } from '@/services/presentationService';
 import type { NovelHit } from '@/services/novelSearch';
 
 const props = defineProps<{ project: string; item: SavedExcerpt; current: number; busy: boolean; payload?: PresentationPayload }>();
-const emit = defineEmits<{ draft:[index:number,quote:string,text:string]; relink:[request:RelinkSource]; visit:[index:number,language?:string]; detached:[index:number]; seek: [index: number]; source: [hit: NovelHit]; compare: [hit: NovelHit, line: number | null] }>();
+const emit = defineEmits<{ draft:[suggestions:LineSuggestion[]]; relink:[request:RelinkSource]; visit:[index:number,language?:string]; detached:[index:number]; seek: [index: number]; source: [hit: NovelHit]; compare: [hit: NovelHit, line: number | null] }>();
 const { t } = useI18n();
 const { open,pending,error,sources,toggle } = useExcerptAudit(props);
 const attention = computed(() => groups.value.filter(c => !c.confirmed).length);

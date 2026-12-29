@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
+import { prepareLineDrafts, lineDraftText } from '@/services/excerptScene';
 import { downloadBlob } from '@/utils/downloadBlob';
 import type { SavedExcerpt, SourceCheck } from '@/services/excerptDrafts';
 import { readReviewReply, reviewRows, reviewUnit } from '@/services/excerptReviewBrief';
@@ -44,7 +45,7 @@ it('只送已绑定且作者勾选的一句，助手答复只在试用后送入�
     {target:binding.target,reason:'留一点余地',suggestion:'别等我了。'}]));
   expect(view.emitted('draft')).toBeUndefined();
   await view.get('.reply button').trigger('click');
-  expect(view.emitted('draft')).toEqual([[1,'等我。','别等我了。']]);
+  expect(view.emitted('draft')).toEqual([[[{index:1,quote:'等我。',suggestion:'别等我了。'}]]]);
   view.unmount();
 });
 
@@ -64,4 +65,39 @@ it('拒绝错版、重号、锁定改写、消失原文和额外指令',async()=
     expect(readReviewReply(JSON.stringify([{...answer,suggestion:''}]),item,map)[0].suggestion).toBeUndefined();
   }
   expect(reviewRows(item,checks.map(check=>({...check,status:'candidate',current:{...current,matched:'甲\n乙'}})))).toEqual([]);
+});
+
+it('可一次试用多条回信，不带入未选择的台词',async()=>{
+  const draft={...item,locked_lines:[]};
+  const updates=checks.map(row=>row.line===3 ? {...row,status:'candidate' as const,current} : row);
+  const view=mount(ExcerptReviewBrief,{props:{item:draft,checks:updates,busy:false}});
+  const panel=view.get('details');
+  panel.element.open=true;
+  await panel.trigger('toggle');
+  for(const box of view.findAll('.choices input')) await box.setValue(true);
+  await vi.waitFor(()=>expect(view.find('.actions').exists()).toBe(true));
+  const units=await Promise.all(reviewRows(draft,updates).map(row=>reviewUnit(draft,row)));
+  const raw=JSON.stringify(units.map((unit,i)=>({target:unit.targets[0].target,reason:'简练',suggestion:'改句'+i})));
+  await view.get('textarea:not([readonly])').setValue(raw);
+  const choices=view.findAll('.reply input');
+  expect(choices).toHaveLength(2);
+  await choices[1].setValue(true);
+  const apply=view.findAll('button').find(b=>b.text()==='lineBrief.stage')!;
+  await apply.trigger('click');
+  expect(view.emitted('draft')?.[0]).toEqual([[{index:2,quote:'回家。',suggestion:'改句1'}]]);
+  await choices[0].setValue(true);
+  await apply.trigger('click');
+  expect(view.emitted('draft')?.[1][0]).toHaveLength(2);
+  view.unmount();
+});
+
+it('试演保留换行，批中有锁定、错位、已有草稿或全文超长则不带入任何一句',()=>{
+  const source='灯\r\n\r\n船';
+  const changes=[{index:0,quote:'灯',suggestion:'灯灭了'},{index:1,quote:'船',suggestion:'船开了'}];
+  const drafts=prepareLineDrafts(source,changes,[],{})!;
+  expect(lineDraftText(source,drafts)).toBe('灯灭了\r\n\r\n船开了');
+  expect(prepareLineDrafts(source,changes,[2],{})).toBeUndefined();
+  expect(prepareLineDrafts(source,changes,[],{2:'手改'})).toBeUndefined();
+  expect(prepareLineDrafts(source+'票',changes,[],{})).toBeUndefined();
+  expect(prepareLineDrafts(source+'\n'+'字'.repeat(8186),changes,[],{})).toBeUndefined();
 });

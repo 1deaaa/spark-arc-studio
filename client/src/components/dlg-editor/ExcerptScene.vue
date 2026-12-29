@@ -24,14 +24,18 @@
       </button>
     </section>
     <div v-else class="spread">
-      <ExcerptStage ref="stage" :key="source" :captions="tab === 1 ? recording?.captions : undefined" :payload="payload" :scenes="draft?.scenes" @focus-line="currentLine = $event"
+      <ExcerptStage ref="stage" :key="source" :captions="tab === 1 && !trial ? recording?.captions : undefined" :payload="payload" :scenes="trial?.scenes ?? draft?.scenes" @focus-line="currentLine = $event"
         @rehearsed="recording?.stopPace()" @focus-dialogue="(line,branch)=>recording?.focus(line,branch)" />
       <section class="script">
         <StageTabs v-model="tab" excerpt :attention="shotWarning" />
         <button v-if="recordingDirty && tab!==1" class="pending-line" @click="tab=1">{{ t('recording.unsaved') }}</button>
-        <button v-if="hasLineEdits" class="pending-line" @click="visitPending()">
-          {{ t('frameLock.draft',{n:Object.keys(lineEdits).length}) }}
-        </button>
+        <div v-if="hasLineEdits" class="draft-tools">
+          <button class="pending-line" @click="visitPending(nextPending)">
+            {{ t(pendingRows.length>1?'lineBrief.next':'frameLock.draft',{n:pendingRows.length}) }}
+          </button>
+          <button v-if="tab===1" :disabled="busy" class="pending-line" :aria-pressed="!!trial"
+            @click="toggleTrial">{{ t(trial?'lineBrief.end':'lineBrief.rehearse') }}</button>
+        </div>
         <LineImpacts v-if="saved && checkedLines.length && !changed && tab<=1" saved :item="saved" :text="saved.text"
           :targets="checkedLines" :disabled="busy || recordingDirty || hasLineEdits" @visit="inspectLine"/>
         <div v-show="tab === 0" class="task">
@@ -75,7 +79,7 @@
             </button>
             <ExcerptSources v-if="saved && projects.currentProject && !changed && !hasLineEdits && !recordingDirty" :key="saved.id + ':' + saved.version"
               :project="projects.currentProject" :item="saved" :payload="payload" :busy="busy" :current="currentLine"
-              @seek="stage?.showLine($event)" @source="returnToSource" @compare="compareCandidate" @relink="applyReview" @draft="draftReply"
+              @seek="stage?.showLine($event)" @source="returnToSource" @compare="compareCandidate" @relink="applyReview" @draft="draftReplies"
               @visit="inspectLine" @detached="inspectDetached" />
             <details v-if="links.length">
               <summary>{{ t('excerpt.links') }} · {{ links.length }}</summary>
@@ -154,7 +158,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { computed, nextTick, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Clapperboard } from '@lucide/vue';
 import PlayOpening from './PlayOpening.vue';
@@ -165,7 +169,7 @@ import ExcerptSources from './ExcerptSources.vue';
 import ExcerptStoryboard from './ExcerptStoryboard.vue';
 import ExcerptShots from './ExcerptShots.vue';
 import { fetchPresentationManifest, uploadPresentationBackground, type FrameFocus, type PresentationPayload } from '@/services/presentationService';
-import { compileExcerpt, excerptRows, replyLineDraft, type ExcerptShot, type ExcerptBranch } from '@/services/excerptScene';
+import { compileExcerpt, excerptRows, lineDraftText, prepareLineDrafts, type LineSuggestion, type ExcerptShot, type ExcerptBranch } from '@/services/excerptScene';
 import StageTabs from './StageTabs.vue';
 import ReadingLetter from './ReadingLetter.vue';
 import ExcerptStage from './ExcerptStage.vue';
@@ -245,14 +249,17 @@ async function inspectLine(index:number,language?:string) {
   else trackEditor.value?.focusFrame();
 }
 function draftReply(line:number,quote:string,suggestion:string) {
+  draftReplies([{index:line,quote,suggestion}]);
+}
+function draftReplies(suggestions:LineSuggestion[]) {
   if (!saved.value || busy.value || changed.value || recordingDirty.value) return;
-  const draft = replyLineDraft(rows.value,line,quote,suggestion,saved.value.locked_lines ?? [],lineEdits.value);
-  if (!draft) {
+  const drafts=prepareLineDrafts(text.value,suggestions,saved.value.locked_lines ?? [],lineEdits.value);
+  if (!drafts) {
     bus.emit('toast',{ type:'warning', message:t('frameLock.singleOnly') });
     return;
   }
-  editLine(draft.row,draft.text);
-  void visitPending(line);
+  lineEdits.value=drafts;
+  void visitPending(suggestions[0].index);
 }
 
 async function visitPending(index = rows.value.findIndex(row=>lineEdits.value[row.id]!=null)) {
@@ -622,11 +629,29 @@ const links = computed(() => Object.entries(saved.value?.line_sources ?? {}));
 const reference = computed(() => saved.value && !links.value.length ? passageReference(saved.value.hit) : null);
 const attachSource = ref(false);
 watch(reference, () => { attachSource.value = false; });
-function compileStage(track:ExcerptShot[]) {
-  return compileExcerpt(t('excerpt.scene'), speaker.value, text.value, fork.value ? branches.value : [],
+function compileStage(track:ExcerptShot[],dialogue=text.value) {
+  return compileExcerpt(t('excerpt.scene'), speaker.value, dialogue, fork.value ? branches.value : [],
     attachSource.value ? reference.value ?? undefined : undefined, track);
 }
 const draft = computed(() => compileStage(shots.value));
+const pendingRows=computed(()=>rows.value.flatMap(({id},i)=>lineEdits.value[id]!=null?[i]:[]));
+const nextPending=computed(()=>pendingRows.value.find(i=>i>currentLine.value) ?? pendingRows.value[0]);
+const trial=shallowRef<ReturnType<typeof compileStage>>();
+watch([tab,draft],()=>{trial.value=undefined;});
+watch(lineEdits,()=>{trial.value=undefined;},{deep:true});
+function toggleTrial(){
+  if (trial.value) {
+    trial.value=undefined;
+    return;
+  }
+  const dialogue=lineDraftText(text.value,lineEdits.value);
+  if (dialogue && Array.from(dialogue).length<=8192) trial.value=compileStage(shots.value,dialogue);
+  if (!trial.value) {
+    bus.emit('toast',{type:'warning',message:t('lineBrief.invalidDraft')});
+    return;
+  }
+  stage.value?.showLine(pendingRows.value.includes(currentLine.value)?currentLine.value:pendingRows.value[0]);
+}
 const rehearsal = computed(() => ({
   current:draft.value?.scenes, payload:payload.value,
   // 译文变化只刷新字幕，避免试演副本重新编译并跳回开场。
@@ -674,6 +699,8 @@ h2 { font: 600 18px var(--spark-font); margin: 0; }
   @keyframes unfold { from { opacity:.45; transform:translateY(3px); } }
 }
 summary, .toggle { cursor: pointer; }
+.draft-tools { display:flex; gap:12px; flex-wrap:wrap; }
+.pending-line[aria-pressed=true] { background:var(--spark-revision-wash); }
 .pending-line { margin-block:6px; color:var(--spark-revision-mark); }
 .revise { margin:10px 0; }
 .revise input { width:100%; min-width:0; margin:8px 0; }

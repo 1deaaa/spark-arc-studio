@@ -409,3 +409,31 @@ export function excerptForks(scenes: ArcScene[]) {
     };
   });
 }
+
+export interface LineSuggestion {index:number;quote:string;suggestion:string}
+
+// 批量试用只准备草稿。全部核对后一次交给编辑区，避免中途失败只带入前几句。
+export function prepareLineDrafts(text:string, suggestions:LineSuggestion[], locked:readonly number[],
+  existing:Readonly<Record<number,string>>) {
+  if (!suggestions.length) return;
+  const rows=excerptRows(text);
+  const drafts={...existing};
+  for (const {index,quote,suggestion} of suggestions) {
+    const draft=replyLineDraft(rows,index,quote,suggestion,locked,drafts);
+    if (!draft) return;
+    drafts[draft.row.id]=draft.text;
+  }
+  const preview=lineDraftText(text,drafts);
+  if (!preview || Array.from(preview).length>8192) return;
+  return drafts;
+}
+
+export function lineDraftText(text:string,drafts:Readonly<Record<number,string>>) {
+  const lines=text.split('\n');
+  for (const [id,value] of Object.entries(drafts)) {
+    const at=Number(id);
+    if (!lines[at]?.trim() || !value.trim() || /[\r\n]/.test(value)) return;
+    lines[at]=value + (lines[at].endsWith('\r') ? '\r' : '');
+  }
+  return lines.join('\n');
+}

@@ -35,12 +35,17 @@
             <p>{{ answer.reason }}</p>
             <template v-if="answer.suggestion">
               <ins>{{ answer.suggestion }}</ins>
-              <button type="button" :disabled="busy"
-                @click="emit('draft',answer.row.index,answer.row.current.trim(),answer.suggestion)">
+              <label v-if="multiple">
+                <input type="checkbox" v-model="included" :value="answer.row.line" :disabled="busy" />
+                {{ t('lineBrief.include') }}
+              </label>
+              <button v-else type="button" :disabled="busy" @click="emit('draft',suggestions)">
                 {{ t('frameLock.tryDraft') }}
               </button>
             </template>
           </div>
+          <button v-if="multiple" type="button" :disabled="busy || !suggestions.length"
+            @click="emit('draft',suggestions)">{{ t('lineBrief.stage',{n:suggestions.length}) }}</button>
         </details>
       </template>
     </template>
@@ -53,10 +58,11 @@ import { useI18n } from 'vue-i18n';
 import { useBriefCopy } from '@/composables/useBriefCopy';
 import type { SavedExcerpt, SourceCheck } from '@/services/excerptDrafts';
 import { readReviewReply, reviewRows, reviewUnit, type ReviewUnit } from '@/services/excerptReviewBrief';
+import type { LineSuggestion } from '@/services/excerptScene';
 import { downloadBlob } from '@/utils/downloadBlob';
 
 const props=defineProps<{item:SavedExcerpt;checks:SourceCheck[];busy:boolean}>();
-const emit=defineEmits<{draft:[index:number,quote:string,text:string]}>();
+const emit=defineEmits<{draft:[suggestions:LineSuggestion[]]}>();
 const {t}=useI18n();
 const rows=computed(()=>reviewRows(props.item,props.checks));
 const open=ref(false);
@@ -98,6 +104,12 @@ const answers=computed(()=>{
   try {return readReviewReply(raw.value,props.item,selected);}
   catch {return null;}
 });
+const included=ref<number[]>([]);
+watch(answers,()=>{included.value=[];},{flush:'sync'});
+const multiple=computed(()=>(answers.value?.filter(row=>row.suggestion).length ?? 0)>1);
+const suggestions=computed<LineSuggestion[]>(()=>(answers.value ?? []).flatMap(({row,suggestion})=>
+  suggestion && (!multiple.value || included.value.includes(row.line))
+    ? [{index:row.index,quote:row.current.trim(),suggestion}] : []));
 </script>
 
 <style scoped>
