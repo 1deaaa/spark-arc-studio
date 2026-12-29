@@ -2425,6 +2425,7 @@ const koKR = {
     copyCandidate: "비교 원고 사본 다운로드",
     changedSince: "저장본이 변경되었습니다. 비교 후 사본을 저장하거나 최신 원고로 다시 제안하세요.",
     compareFailed: "원고를 비교할 수 없습니다. 위치와 버전을 확인하세요.",
+    imageLines: "이미지 지정 {count}곳이 이어지는 장면을 포함해 총 {total}개 화면에 영향을 줍니다. 아래는 원고 줄 번호입니다.",
     dialogueLines: "대사 {count}줄",
     proseLines: "원고 {count}줄",
     sceneLine: "{scene} · {line}행",

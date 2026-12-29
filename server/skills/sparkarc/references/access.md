@@ -43,7 +43,7 @@
 
 人物设定沿用改稿授权。用 story context 的 cast 核对角色编号，遇到同名需确认具体人物。用 character:数字编号（例如 character:7）作 inspect 和 propose 的 path，只提议设定正文的单行替换，不能改名或改关系。每批只处理一份角色提案。角色库变动后重新核对，不猜测旧编号指向谁。
 
-在提出换图建议前，按 path 与 revision 分组，读完所有页再用 origins 和 shown_origins 追溯沿用镜头。说明一定会换、仅部分路线换和被遮挡的区别。要保留某一句，就排除可能影响它的全部来源。来源不全、版本变化或有跳过项时说明缺口。先给作者列清单，不直接改 ARC 文件。
+在提出换图建议前，按 path 与 revision 分组，读完所有页再用 origins 和 shown_origins 追溯沿用镜头。说明一定会换、仅部分路线换和被遮挡的区别。要保留某一句，就排除可能影响它的全部来源。来源不全、版本变化或有跳过项时说明缺口。先给作者列清单，不直接改 ARC 文件。作者要求提案时，从 change.inspect 取得同版原稿，向 change.propose 或 propose_change 发送完整单行 @show（保留缩进与空白），offset 指向该行首个码点，从 0 算。只替换项目已有、同类型的规范素材编号，bg、illustration 或同角色 sprite，一份提案只换一对素材。仅选实际显示的显式来源。先预演核对 impact.image_swap，待审不等于已采用。
 
 核对立绘和镜头时，按清单 ID 调用 work images 或 list_image_references。核对 kind、visibility、choices 和 skipped。沿用背景或插图与按句选择的默认立绘含义不同。分支汇合后画面可能随路线变化，复测时保留各自选择。不能把绑定记录当成已下载图片或已发布的画面。
 

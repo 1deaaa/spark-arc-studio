@@ -3,7 +3,7 @@ import hashlib
 import json
 import re
 import time
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from graphlib import TopologicalSorter
 from pathlib import Path, PurePosixPath
@@ -38,7 +38,7 @@ def _selected_edits(proposal: Proposal, selected: list[int]) -> list[Edit]:
     return [proposal.edits[i] for i in sorted(selected)]
 
 
-def _candidate(target: ReviewSource, original: str, edits: list[Edit], *, replay: ReplayEdit | None = None) -> tuple[PatchPlan, ChangeImpact]:
+def _candidate(user: str, project: str, target: ReviewSource, original: str, edits: list[Edit], *, replay: ReplayEdit | None = None) -> tuple[PatchPlan, ChangeImpact]:
     for edit in edits:
         if edit.search == edit.replacement or any(c in edit.search + edit.replacement for c in "\r\n\0\v\f\x1c\x1d\x1e\x85\u2028\u2029"):
             raise ValueError("仅允许单行正文修改")
@@ -47,6 +47,9 @@ def _candidate(target: ReviewSource, original: str, edits: list[Edit], *, replay
         if len(plan.content.encode()) > MAX_PROFILE_REVIEW_BYTES:
             raise ValueError("大纲超出送审上限")
         return plan, outline_impact(original, plan.content)
+    if target.storage.lower().endswith(".arc") and not replay and edits[0].search.lstrip().lower().startswith("@show "):
+        from story.image_changes import image_impact
+        return plan, image_impact(user, project, original, plan.content, edits)
     impact = check_impact(target.storage, original, plan.content, replay=replay)
     if target.setting == "worldview":
         if not plan.content.strip() or len(plan.content.encode()) > MAX_PROFILE_REVIEW_BYTES:
@@ -338,7 +341,7 @@ class ChangeBook:
         current = target.snapshot
         if current.revision != proposal.base:
             raise ChangeConflict("基线已变更")
-        plan, impact = _candidate(target, current.content, proposal.edits, replay=replay)
+        plan, impact = _candidate(self.user, self.project, target, current.content, proposal.edits, replay=replay)
         locations = [{"line": current.content.count("\n", 0, pos) + 1,
                       "column": pos - current.content.rfind("\n", 0, pos)} for pos in plan.starts]
         item = {"request_id": key, "digest": fingerprint, "proposal": proposal.model_dump(exclude_none=True),
@@ -463,7 +466,9 @@ class ChangeBook:
         current, raw = target.snapshot, target.raw
         if current.revision != proposal.base:
             raise ChangeConflict("基线已变更")
-        plan, impact = _candidate(target, current.content, edits)
+        plan, impact = _candidate(self.user, self.project, target, current.content, edits)
+        if impact.image_swap and impact.image_swap.fingerprint != (item["impact"].get("image_swap") or {}).get("fingerprint"):
+            raise ChangeConflict("演出素材已变化，请重新提交换图方案")
         if "impact" in item and len(selected) != len(proposal.edits):
             item["proposal_impact"] = item["impact"]
         item.update(status="applying", impact=impact.model_dump(exclude_none=True), selected=selected, candidate_digest=_digest(plan.content),
@@ -502,8 +507,14 @@ class ChangeBook:
         save_json_file_atomic(record, item)
         return item
 
+    def _lock_images(self, stack: ExitStack, items):
+        if any((item.get("impact") or {}).get("image_swap") for item in items):
+            from core.utils import get_project_path
+            from story.presentation_manifest import runtime_lock
+            stack.enter_context(runtime_lock(get_project_path(self.user, self.project)))
+
     def decide(self, decision: Decision):
-        with self._locked_project():
+        with self._locked_project(), ExitStack() as stack:
             item, proposal = self._verified(decision.request_id, decision.digest)
             if decision.action == "reverse" and item["status"] == "committed":
                 offsets = item.get("result_starts", [None] * len(item["selected"]))
@@ -512,6 +523,7 @@ class ChangeBook:
                     for i, pos in zip(item["selected"], offsets, strict=True)])
                 return self._propose(reverse, "undo-" + _digest(decision.request_id)[:32], False, "reverse")
             if decision.action == "apply":
+                self._lock_images(stack, [item])
                 change = self._prepare(decision, item, proposal)
                 if not change:
                     return item
@@ -554,6 +566,8 @@ class ChangeBook:
 
     def _relocatable(self, key: str, digest: str, revision: str) -> Proposal:
         item, proposal = self._verified(key, digest)
+        if (item.get("impact") or {}).get("image_swap"):
+            raise ChangeConflict("请按最新剧本重新核对换图来源")
         if profile_id(proposal.path) is not None:
             raise ChangeConflict("请按最新角色档案重新提议")
         if item["status"] != "pending" or revision == proposal.base:
@@ -609,7 +623,7 @@ class ChangeBook:
                 if item["status"] != "pending":
                     raise ChangeConflict("提案状态已变化，请重新核对")
                 edits = _selected_edits(proposal, selected)
-            plan, impact = _candidate(target, original, edits)
+            plan, impact = _candidate(self.user, self.project, target, original, edits)
             directory = PurePosixPath(proposal.path.replace("\\", "/")).parent
             display_path = target.character_name or build_display_story_path(
                 "" if directory == PurePosixPath(".") else str(directory), Path(target.storage).name)
@@ -623,11 +637,12 @@ class ChangeBook:
 
     def apply_batch(self, batch: BatchDecision):
         """按依赖预检全部稿件，先存恢复点，再逐份提交；遇到中断保留各自回执。"""
-        with self._locked_project():
+        with self._locked_project(), ExitStack() as stack:
             requests = {d.request_id: d for d in batch.items}
             if len(requests) != len(batch.items) or any(d.action != "apply" for d in batch.items):
                 raise ValueError("批量审批只接受不同编号的采纳请求")
             records = {key: self._verified(key, d.digest) for key, d in requests.items()}
+            self._lock_images(stack, (item for item, _ in records.values()))
             graph = TopologicalSorter({key: [p for p in proposal.requires or [] if p in records]
                                        for key, (_, proposal) in records.items()})
             prepared = {}

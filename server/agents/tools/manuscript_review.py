@@ -37,7 +37,7 @@ def find_review_text(path: str, search: str, start: int = 0) -> str:
 @tool(args_schema=Proposal)
 def submit_manuscript_review(path: str, base: str, edits: list[Edit], group: str | None = None,
                              requires: list[str] | None = None) -> str:
-    """仅提交小说、对白、单场大纲描述、世界观或角色设定修改供作者审阅，不改原稿。使用 find_review_text 的 path、base 和各处 search、offset，填写单行 replacement。"""
+    """提交小说、对白、单场大纲描述、世界观、角色设定或显式换图供作者审阅，不改原稿。换图仅接受同类项目素材，整行 @show 只换编号。使用 find_review_text 的 path、base 和各处 search、offset，填写单行 replacement。"""
     try:
         user, project = _review_context()
         proposal = Proposal(path=path, base=base, edits=edits, group=group, requires=requires)
@@ -45,6 +45,6 @@ def submit_manuscript_review(path: str, base: str, edits: list[Edit], group: str
     except ChangeConflict:
         return "执行失败：版本或先行提案已变化，请重新核对，禁止直接改写。"
     except (ValueError, LookupError, OSError):
-        return "执行失败：请核对原文位置、文件和分支保护要求。不要改写构思、指令或演出。"
+        return "执行失败：请核对原文位置、文件和分支保护要求。不要改写构思或其他演出指令。"
     return json.dumps({"request_id": item["request_id"], "status": item["status"],
                        "lines": item["impact"]["lines"]}, ensure_ascii=False)

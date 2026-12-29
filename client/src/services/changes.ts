@@ -1,3 +1,4 @@
+import type { PresentationAsset } from './presentationService';
 import { fetchWithAuth } from './apiClient';
 
 type Channel = 'cli' | 'mcp';
@@ -11,6 +12,7 @@ export type ChangeItem = {
   relocated_from?: string;
   impact?: {
     kind: 'arc' | 'novel' | 'character' | 'worldview' | 'outline';
+    image_swap?: { before: PresentationAsset; after: PresentationAsset; fingerprint: string; affected_lines: number[]; affected_count: number };
     outline_scene?: string;
     character_name?: string;
     lines: number;

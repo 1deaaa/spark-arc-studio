@@ -2425,6 +2425,7 @@ const jaJP = {
     copyCandidate: "比較対象の原稿をダウンロード",
     changedSince: "保存稿の版が変わりました。比較してコピーを保存するか、最新版で再提案してください。",
     compareFailed: "原稿の場所と版を確認してください。比較できませんでした。",
+    imageLines: "画像指定 {count} 件、継続表示を含む {total} カットに影響します。原稿の行番号は以下の通りです。",
     dialogueLines: "台詞 {count} 行",
     proseLines: "原稿 {count} 行",
     sceneLine: "{scene} · {line} 行目",

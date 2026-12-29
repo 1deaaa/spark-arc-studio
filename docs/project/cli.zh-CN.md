@@ -139,6 +139,8 @@ CLI 和 MCP 的 list_arc_objects 只读。items 给出当前名称、类型和�
 
 剧本画面引用中的 `origins` 是同一稿件同一版本内可能影响此句的指定画面指令行，`shown_origins` 仅含至少在一条路线中露出的来源。两条路线分别指定相同图时，汇合处能同时列出两个行号。只换其中一处时，汇合处可能仅在部分路线改变。空数组表示没有相应指令，null 表示来源过多，不能当作零影响。默认立绘不是显式指令，不自动列为替换来源。
 
+建议替换项目已有画面时，取 `change.inspect` 同版本原文，向 `change.propose` 提交完整的单行 `@show bg:原编号` → `@show bg:新编号`，每处 offset 指向该行开头（含缩进，Unicode 码点从零算）。一份稿件每份提案只换一对素材，原样保留所有空白。支持 bg、illustration、同角色 sprite，要求项目网页清单中可用的规范编号和实际显示的显式来源。先预演，检查 impact.image_swap.affected_count 和前 64 个 affected_lines。此处按至少一条路线可见计数，逐路线差异请另查来源。审批前会按两张图的内容和清单复核。原稿或素材变化后重新提议。
+
 换图前可用 `work images` 或 MCP `list_image_references` 按素材清单键或唯一旧 ID 查已保存的 ARC。逐页传回 next_cursor，核对 skipped。结果含稿件版本、场景、原稿行号和至多 120 字的台词开头。kind 为 explicit 时定位指定画面的指令行，automatic 时定位网页默认立绘对应的对白行，inherited 为沿用背景或插图的对白行。立绘逐句解析，主动隐藏不会回退到默认图。choices 是当前分支路径，speaker 是说话人。visibility 按网页清单逐场推演。shown 为预计显示，covered 为插图遮挡，conditional 为随路线变化，off_path 表示当前场景前文已跳转，unavailable 为网页未绑定。跳场分支不参与本场汇合。未检查场景入口可达性、文件能否下载或已发布版本。工作台在「查看这张图用在哪里」内按需展开独立剧本。
 
 「稿内引用」可跳至第一处素材问题。work objects 和 list_arc_objects 同样核对显式的网页背景、立绘和插画。asset_issues 是当前筛选范围内的问题总数，first_asset_issue 为从零开始的首个问题偏移，可传给 --offset。items[].asset 给出原标识 reference、匹配到的标题 title 和状态 status。

@@ -116,12 +116,14 @@
             {{ t('reviewDesk.prerequisite') }} · {{ item.proposal.requires.join(' · ') }}
           </p>
           <div v-if="item.impact">
-            <strong v-if="item.impact.kind === 'character'">{{ t('reviewDesk.characterLines', { count: item.impact.lines }) }}</strong>
+            <ReviewImages v-if="item.impact.image_swap" :project="project"
+              :impact="comparison?.id === item.request_id ? comparison.data.impact ?? item.impact : item.impact" />
+            <strong v-else-if="item.impact.kind === 'character'">{{ t('reviewDesk.characterLines', { count: item.impact.lines }) }}</strong>
             <strong v-else-if="item.impact.kind === 'outline'">{{ t('reviewDesk.outlineLines',{count:item.impact.lines,scene:item.impact.outline_scene}) }}</strong>
             <strong v-else-if="item.impact.kind === 'worldview'">{{ t('reviewDesk.worldLines',{count:item.impact.lines}) }}</strong>
             <strong v-else>{{ t(item.impact.kind === 'arc' ? 'reviewDesk.dialogueLines' : 'reviewDesk.proseLines',
               { count: item.impact.lines }) }}</strong>
-            <template v-if="item.impact.kind === 'arc'">
+            <template v-if="item.impact.kind === 'arc' && !item.impact.image_swap">
               <div v-for="entry in item.impact.dialogues" :key="entry.line">
                 {{ t('reviewDesk.sceneLine', { scene: entry.scene, line: entry.line }) }}
                 <span v-if="entry.choices.length"> · {{ entry.choices.join(' → ') }}</span>
@@ -138,7 +140,7 @@
           <template v-if="comparison?.id === item.request_id">
             <ChangeReplay v-if="comparison.replay && item.impact" :project="project" :base="item.proposal.base" :revision="item.revision"
               :comparison="comparison.data" :impact="comparison.data.impact ?? item.impact" />
-            <template v-else-if="item.impact?.kind !== 'character' && comparison.data.stale && comparison.data.revision && comparison.data.status === 'pending'">
+            <template v-else-if="!item.impact?.image_swap && item.impact?.kind !== 'character' && comparison.data.stale && comparison.data.revision && comparison.data.status === 'pending'">
               <ChangeRelocation :key="comparison.data.revision + ':' + (comparison.data.selected?.[0] ?? 0)"
                 :initial-index="comparison.data.selected?.[0]" :item="item" :project="project"
                 :revision="comparison.data.revision" :busy="busy" @send="targets => moveToCurrent(item, targets)" />
@@ -208,6 +210,7 @@ import { batchLimit, dependencyStatus, restoreSelection, reviewBlockers, reviewI
 import WordingReview from './WordingReview.vue';
 import type {WordingOption} from '@/services/reviewSelection';
 import BlindReading from './BlindReading.vue';
+import ReviewImages from './ReviewImages.vue';
 import ChangeReplay from './ChangeReplay.vue';
 import ChangeRelocation from './ChangeRelocation.vue';
 import ProfilePassages from './ProfilePassages.vue';
@@ -301,9 +304,12 @@ function exceedsLimit(name: string) {
 }
 
 // 改变勾选范围后收起旧复测，避免把前一次的路线当成当前选择。
-watch(() => comparison.value?.replay ? selection.value[comparison.value.id]?.join(',') : undefined,
+function followsSelection() {
+  return comparison.value?.replay || comparison.value?.data.impact?.image_swap;
+}
+watch(() => followsSelection() && comparison.value ? selection.value[comparison.value.id]?.join(',') : undefined,
   (next, before) => {
-    if (before !== undefined && next !== before && comparison.value?.replay) comparison.value = undefined;
+    if (before !== undefined && next !== before && followsSelection()) comparison.value = undefined;
   });
 
 function needsBatch(item: ChangeItem) {
@@ -528,7 +534,7 @@ async function compare(item: ChangeItem, replay = false) {
 
 async function loadComparison(item: ChangeItem, id: number, replay = false) {
   try {
-    const selected = replay && item.status === 'pending' ? selection.value[item.request_id] : undefined;
+    const selected = (replay || item.impact?.image_swap) && item.status === 'pending' ? selection.value[item.request_id] : undefined;
     const data = await compareChange(props.project, item, selected?.length ? selected : undefined);
     if (selected?.length && (!data.impact || data.selected?.length !== selected.length ||
         !selected.every(index => data.selected?.includes(index)))) throw new Error('selection');
@@ -599,7 +605,7 @@ function inspectReceipt(key: string) {
   const item = inbox.value?.items.find(row => row.request_id === key);
   if (!item || busy.value) return;
   focusId.value = key;
-  void compare(item, item.status === 'committed' && item.impact?.kind === 'arc');
+  void compare(item, item.status === 'committed' && item.impact?.kind === 'arc' && !item.impact.image_swap);
 }
 
 function applyChosen() {

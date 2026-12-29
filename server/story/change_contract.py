@@ -128,7 +128,23 @@ class DialogueChange(BaseModel):
     choices: list[str]
 
 
+class ReviewImage(BaseModel):
+    id: str
+    type: str
+    path: str
+    title: str
+
+
+class ImageSwap(BaseModel):
+    before: ReviewImage
+    after: ReviewImage
+    fingerprint: str
+    affected_lines: list[int]
+    affected_count: int
+
+
 class ChangeImpact(BaseModel):
+    image_swap: ImageSwap | None = None
     kind: Literal["arc", "novel", "character", "worldview", "outline"]
     outline_scene: str | None = None
     character_name: str | None = None

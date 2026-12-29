@@ -2425,6 +2425,7 @@ const zhCN = {
     copyCandidate: "下载提案稿副本",
     changedSince: "保存稿版本已变化。请对照后另存副本或基于新稿重新提案。",
     compareFailed: "无法核对基线或读取现稿，请检查原稿位置与版本。",
+    imageLines: "换图来源 {count} 处，含沿用共影响 {total} 个画面。下方为原稿行号。",
     dialogueLines: "对白涉及 {count} 行",
     proseLines: "原稿涉及 {count} 行",
     sceneLine: "{scene} · 第 {line} 行",

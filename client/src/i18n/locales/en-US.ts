@@ -2425,6 +2425,7 @@ const enUS = {
     copyCandidate: "Download compared draft",
     changedSince: "The saved version changed. Save a copy or submit a new proposal against the latest version.",
     compareFailed: "Could not compare drafts. Check the file location and version.",
+    imageLines: "{count} image cues affect {total} shots including inherited uses. Source lines below.",
     dialogueLines: "Dialogue on {count} lines",
     proseLines: "Manuscript changes on {count} lines",
     sceneLine: "{scene} · Line {line}",

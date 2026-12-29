@@ -35,6 +35,47 @@ def test_preserve_arc_controls(draft, search, replacement):
     assert book.inbox()["total"] == 0
 
 
+def test_image_review_checks_assets_and_only_commits_selected_sources(draft):
+    from story.presentation_manifest import upload_presentation_asset, get_project_asset_path
+
+    book, proposal, path = draft
+
+    def add(title, kind="background"):
+        return upload_presentation_asset(user_id="1", project_name="故事", asset_type=kind,
+                                         data=title.encode(), content_type="image/png", title=title)
+
+    old, new = add("晨"), add("夜")
+    source, target = [f"@show bg:{asset['id']}" for asset in (old, new)]
+    original = f"# 开头\n[旁白]\n晨\n{source}\n[旁白]\n船\n[旁白]\n灯\n{source}\n@act light:main"
+    path.write_text(original, encoding="utf8")
+    proposal.update(base=book.external("inspect", path=path.name)["revision"],
+                    edits=[dict(search=source, replacement=target, offset=n)
+                           for n in (original.index(source), original.rindex(source))])
+    for invalid in ["@show bg:red", "@show bg:https://x", "@show sprite:hide", target + "<next>",
+                    "@show bg:" + add("插画", "scene_illustration")["id"]]:
+        edit = dict(proposal["edits"][0], replacement=invalid)
+        with pytest.raises(ValueError):
+            book.external("propose", input=dict(proposal, edits=[edit]), request_id="bad", dry_run=False)
+
+    item = book.external("propose", input=proposal, request_id="swap", dry_run=False)
+    assert item["impact"]["image_swap"]["affected_lines"] == [4, 6, 9]
+    assert item["impact"]["image_swap"]["before"]["id"] == old["id"]
+    assert book.compare("swap", item["digest"], [0])["impact"]["image_swap"]["affected_lines"] == [4, 6]
+    assert path.read_text(encoding="utf8") == original
+    decision = Decision(request_id="swap", digest=item["digest"], action="apply", selected=[1])
+    image = Path(get_project_asset_path("1", "故事", new["path"]))
+    image.write_bytes(b"changed")
+    with pytest.raises(changes.ChangeConflict):
+        book.decide(decision)
+    image.write_bytes("夜".encode())
+    saved = book.decide(decision)
+    assert saved["impact"]["image_swap"]["affected_lines"] == [9]
+    assert path.read_text(encoding="utf8") == original[:original.rindex(source)] + target + "\n@act light:main"
+    undo = book.decide(decision.model_copy(update={"action": "reverse"}))
+    book.decide(Decision(request_id=undo["request_id"], digest=undo["digest"], action="apply", selected=[0]))
+    assert path.read_text(encoding="utf8") == original
+
+
 def test_author_outline_trial_preserves_interleaved_metadata_and_indent(draft):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
