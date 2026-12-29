@@ -354,6 +354,47 @@ def test_draft_source_check_follows_move_and_distinguishes_same_name(author):
     assert client.get(url).status_code == 404
 
 
+def test_relink_exact_source_only_after_author_choice(author):
+    from core.text_revision import commit_text, read_text_snapshot
+
+    client, owner, note, chapter = author
+    uri = f"/api/manuscript/demo/excerpts/{uuid4()}"
+    anchor = note["anchor"]
+    current = client.put(uri, json=dict(
+        version=0, anchor=anchor, speaker="灯", text="手改台词\n\n保留", fork=False,
+        shots=[dict(line=0, caption="手改台词", bg="harbor")],
+        branches=[dict(label="走", outcome="日出"), dict(label="留", outcome="月落")])).json()
+    saved = client.put(uri, json=dict(version=current["version"], action="lines", anchor=anchor,
+                                      pairs=[dict(source=0, target=2)])).json()
+    text = anchor["matched"]
+    body = "\n".join(f"🌧第{i}处{text}。" for i in range(7))
+    commit_text(str(chapter), body, expected=read_text_snapshot(str(chapter)).revision)
+    url = uri + "/matches?version=2"
+    page = client.get(url).json()
+    assert page["more"] and len(page["items"]) == 5
+    last = page["items"][-1]
+    next_page = url + f"&start={last['offset']+1}&revision={last['revision']}"
+    more = client.get(next_page).json()
+    assert not more["more"] and [row["line"] for row in more["items"]] == [6, 7]
+    assert client.get(url + "&line=0").status_code == 404
+    assert client.get(url + "&line=2").json() == page
+    hit = more["items"][1]
+    request = dict(action="relink", version=2, line=None, anchor={
+        key: hit[key] for key in ("unit_id", "revision", "path", "matched", "offset")})
+    for invalid in ({"matched": "🌧", "offset": 0}, {"unit_id": "0" * 64}):
+        assert client.put(uri, json={**request, "anchor": {**request["anchor"], **invalid}}).status_code == 422
+    updated = client.put(uri, json=request).json()
+    assert updated == {**saved, "version": 3, "hit": hit}
+    assert client.put(uri, json=request).status_code == 409
+    linked = client.put(uri, json={**request, "version": 3, "line": 2}).json()
+    assert linked == {**updated, "version": 4, "line_sources": {"2": hit}}
+    commit_text(str(chapter), "序幕" + body, expected=read_text_snapshot(str(chapter)).revision)
+    assert client.get(next_page.replace("version=2", "version=4")).status_code == 409
+    assert client.put(uri, json={**request, "version": 4}).status_code == 409
+    owner["user_id"] = "8"
+    assert client.get(uri + "/matches?version=4").status_code == 404
+
+
 def test_check_passage_can_preview_then_sync_only_a_confirmed_line(author):
     from core.text_revision import commit_text, read_text_snapshot
 

@@ -1,11 +1,11 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
 import ExcerptSources from '../ExcerptSources.vue';
-import {checkExcerptSources, type SavedExcerpt} from '@/services/excerptDrafts';
+import {findSourceMatches,checkExcerptSources, type SavedExcerpt} from '@/services/excerptDrafts';
 import {takeFields} from '@/services/recordingSheet';
 
 vi.mock('vue-i18n',()=>({useI18n:()=>({t:(key:string)=>key})}));
-vi.mock('@/services/excerptDrafts',()=>({checkExcerptSources:vi.fn()}));
+vi.mock('@/services/excerptDrafts',()=>({checkExcerptSources:vi.fn(),findSourceMatches:vi.fn()}));
 vi.mock('../ExcerptEvidence.vue',()=>({default:{template:'<div />'}}));
 
 it('仅列待核对原句的实际画面、录制语言和独立待重连资料，原行号不当作播放序号',async()=>{
@@ -39,5 +39,34 @@ it('仅列待核对原句的实际画面、录制语言和独立待重连资料�
   expect(view.emitted('visit')).toEqual([[1,'ja']]);
   await panel.findAll('button').find(button=>button.text().includes('原来的人物'))!.trigger('click');
   expect(view.emitted('detached')).toEqual([[1]]);
+  view.unmount();
+});
+
+it('同文出处由作者指定，翻页清除旧选择，仅提交位置和版本',async()=>{
+  const hit={path:'夜.md',unit_id:'稿',body_digest:'原稿',display_path:'夜',line:1,revision:'旧',column:1,
+    offset:0,matched:'雨',before:'',after:''};
+  const item:SavedExcerpt={id:'x',version:2,text:'手改台词',speaker:'我',hit,fork:false,branches:[]};
+  vi.mocked(checkExcerptSources).mockResolvedValue([{line:null,status:'changed',display_path:'夜'}]);
+  const first={...hit,revision:'新',before:'甲',offset:1};
+  vi.mocked(findSourceMatches).mockResolvedValueOnce({items:[first],more:true})
+    .mockResolvedValueOnce({items:[{...first,before:'乙',offset:9}],more:false});
+  const view=mount(ExcerptSources,{props:{item,project:'书',current:0,busy:false}});
+  async function click(key:string){
+    await view.findAll('button').find(b=>b.text().includes(key))!.trigger('click');
+    await flushPromises();
+  }
+  await click('sourceAudit.title');
+  expect(findSourceMatches).not.toHaveBeenCalled();
+  await click('sourceAudit.find');
+  expect(view.text()).not.toContain('sourceAudit.bind');
+  await click('甲');
+  await click('sourceAudit.next');
+  expect(vi.mocked(findSourceMatches).mock.lastCall?.slice(2,5)).toEqual([null,2,'新']);
+  expect(view.text()).not.toContain('sourceAudit.bind');
+  await click('乙');
+  expect(view.emitted('relink')).toBeUndefined();
+  await click('sourceAudit.bind');
+  expect(view.emitted('relink')).toEqual([[{action:'relink',line:null,
+    anchor:{path:'夜.md',unit_id:'稿',revision:'新',offset:9,matched:'雨'}}]]);
   view.unmount();
 });

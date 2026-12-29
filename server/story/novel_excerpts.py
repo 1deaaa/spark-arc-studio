@@ -10,7 +10,7 @@ from story.recording_guide import GuideQuery, VoiceGuide, recording_guide
 from story.dialogue_cues import Cue, CueRequest, align_cues, dialogue, tracks, update_cues
 from core.text_patch import plan_patch
 from story.work_search import SearchHit
-from story.novel_sources import SourceCheck, check_selections
+from story.novel_sources import SourceCheck, SourceMatches, check_selections, exact_sources
 from story.novel_notes import Anchor, LinkedBook, LinkedItem, read_book, update_book, verify_anchor, verified_selection
 
 
@@ -100,6 +100,14 @@ class LineReview(BaseModel):
     action: Literal["lines"]
     anchor: Passage
     pairs: list[LinePair] = Field(min_length=1, max_length=64)
+
+
+class RelinkSource(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    version: int = Field(ge=1)
+    action: Literal["relink"]
+    line: int | None = Field(ge=0)
+    anchor: Passage
 
 
 class ExcerptReview(BaseModel):
@@ -198,7 +206,7 @@ def excerpt_voice_guide(user: str, project: str, query: GuideQuery) -> VoiceGuid
     return recording_guide(query, rows())
 
 
-def check_sources(user: str, project: str, key: UUID, version: int) -> list[SourceCheck]:
+def _checked_excerpt(user: str, project: str, key: UUID, version: int) -> Excerpt:
     from story.novel_notes import NoteConflict
 
     item = next((entry for entry in read_excerpts(user, project).items if entry.id == key), None)
@@ -206,6 +214,24 @@ def check_sources(user: str, project: str, key: UUID, version: int) -> list[Sour
         raise LookupError("找不到改编草稿")
     if item.version != version:
         raise NoteConflict()
+    return item
+
+
+def _origin(item: Excerpt, line: int | None) -> SearchHit:
+    hit = item.hit if line is None else item.line_sources.get(line)
+    if not hit or not hit.unit_id or not hit.body_digest:
+        raise LookupError("没有可定位的来源")
+    return hit
+
+
+def source_matches(user: str, project: str, key: UUID, version: int, line: int | None,
+                   start: int, revision: str | None) -> SourceMatches:
+    item = _checked_excerpt(user, project, key, version)
+    return exact_sources(user, project, _origin(item, line), start, revision)
+
+
+def check_sources(user: str, project: str, key: UUID, version: int) -> list[SourceCheck]:
+    item = _checked_excerpt(user, project, key, version)
     checks = check_selections(user, project, [(None, item.hit), *item.line_sources.items()])
     # 保留旧的演出协议，原句没有变化时不把同一句作为候选改写返回。
     for check in checks:
@@ -214,7 +240,7 @@ def check_sources(user: str, project: str, key: UUID, version: int) -> list[Sour
     return checks
 
 
-ExcerptRequest = ExcerptWrite | ExcerptReview | ExcerptUndo | LineReview | LineRewrite | CueRequest | PinReference
+ExcerptRequest = ExcerptWrite | RelinkSource | ExcerptReview | ExcerptUndo | LineReview | LineRewrite | CueRequest | PinReference
 
 
 def _rows(text: str):
@@ -263,6 +289,19 @@ def _rewrite_line(old: Excerpt, data: LineRewrite):
 
 def save_excerpt(user: str, project: str, key: UUID, data: ExcerptRequest) -> Excerpt:
     def change(old: Excerpt | None) -> Excerpt:
+        if isinstance(data, RelinkSource):
+            if old is None:
+                raise LookupError("未找到草稿")
+            prior = _origin(old, data.line)
+            if data.anchor.unit_id != prior.unit_id or data.anchor.matched != prior.matched:
+                raise ValueError("只能重连同稿同文")
+            hit = verify_anchor(user, project, data.anchor, excerpt=True)
+            if prior == hit:
+                return old
+            # 仅重定位已有出处，不重排镜头、重算录音或占用上一次台词改编的恢复点。
+            location = ({"hit": hit} if data.line is None else
+                        {"line_sources": {**old.line_sources, data.line: hit}})
+            return old.model_copy(update={**location, "version": old.version + 1})
         if isinstance(data, PinReference):
             if old is None:
                 raise LookupError("未找到草稿")

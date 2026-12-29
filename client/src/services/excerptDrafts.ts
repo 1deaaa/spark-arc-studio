@@ -56,7 +56,8 @@ export async function putExcerpt(project: string, id: string, version: number, s
 }
 
 export type LinePair = { source: number; target: number };
-export type Review = RecordingRequest | {action:'reference';operation:'pin'|'clear'} | { action: 'review'; anchor: Anchor; text: string; detach_lines?: boolean }
+export type RelinkSource = {action:'relink'; line:number|null; anchor:Anchor};
+export type Review = RelinkSource | RecordingRequest | {action:'reference';operation:'pin'|'clear'} | { action: 'review'; anchor: Anchor; text: string; detach_lines?: boolean }
   | { action:'rewrite'; target:number; text:string }
   | { action: 'lines'; anchor: Anchor; pairs: LinePair[] } | { action: 'undo' };
 
@@ -85,6 +86,17 @@ export function excerptOffset(editor: HTMLElement, body: string, range: Range, m
   const left = flat(prefix.toString()).length + raw.length - raw.trimStart().length;
   if (flat(body) !== flat(editor.textContent || '') || flat(matched) !== raw.trim()) return -1;
   return novelBodyOffset(body, left, matched);
+}
+
+export type SourcePage = {items: NovelHit[]; more:boolean};
+export async function findSourceMatches(project:string, item:SavedExcerpt, line:number|null,
+  start:number, revision:string|undefined, signal:AbortSignal):Promise<SourcePage> {
+  const query=new URLSearchParams({version:String(item.version),start:String(start)});
+  if(line!==null) query.set('line',String(line));
+  if(revision) query.set('revision',revision);
+  const response=await fetchWithAuth(`${endpoint(project)}/${item.id}/matches?${query}`,{signal});
+  if(!response.ok) throw new Error(String(response.status));
+  return response.json();
 }
 
 export interface SourceCheck {

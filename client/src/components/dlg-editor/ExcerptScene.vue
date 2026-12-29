@@ -75,7 +75,7 @@
             </button>
             <ExcerptSources v-if="saved && projects.currentProject && !changed && !hasLineEdits && !recordingDirty" :key="saved.id + ':' + saved.version"
               :project="projects.currentProject" :item="saved" :payload="payload" :busy="busy" :current="currentLine"
-              @seek="stage?.showLine($event)" @source="returnToSource" @compare="compareCandidate"
+              @seek="stage?.showLine($event)" @source="returnToSource" @compare="compareCandidate" @relink="applyReview"
               @visit="inspectLine" @detached="inspectDetached" />
             <details v-if="links.length">
               <summary>{{ t('excerpt.links') }} · {{ links.length }}</summary>
@@ -419,7 +419,8 @@ function cancelReview() {
 }
 
 async function applyReview(request: Review) {
-  const item = request.action === 'rewrite' || request.action==='recording' || request.action==='reference' ? saved.value : review.value;
+  const metadata = request.action==='recording' || request.action==='reference' || request.action==='relink';
+  const item = request.action === 'rewrite' || metadata ? saved.value : review.value;
   const project = projects.currentProject;
   if (!item || !project || busy.value || (request.action==='rewrite' && changed.value)) return;
   busy.value = true;
@@ -428,10 +429,11 @@ async function applyReview(request: Review) {
     const snapshot = JSON.stringify(script.value);
     const updated = await reviewExcerpt(project, item, request);
     if (project !== projects.currentProject) return;
-    if (request.action==='recording' || request.action==='reference') {
+    if (metadata) {
       if (saved.value?.id!==item.id) return;
       saved.value=updated;
-      status.value='excerpt.saved';
+      if(request.action==='relink' && request.line===null) syncSource(updated);
+      status.value=request.action==='relink'?'sourceAudit.relinked':'excerpt.saved';
       return;
     }
     if (request.action === 'rewrite') {
@@ -472,6 +474,18 @@ async function browse(anchor?: Anchor) {
 }
 defineExpose({ browse });
 
+function syncSource(item: SavedExcerpt) {
+  sourceRevision = item.hit.revision;
+  offset.value = item.hit.offset;
+  source.value = item.hit.matched;
+  range = undefined;
+  if (props.editor && item.hit.display_path === scene.currentFilePath &&
+      currentRevision.value === item.hit.revision && typeof scene.scriptData === 'string') {
+    range = locateNovelHit(props.editor, scene.scriptData, item.hit) ?? undefined;
+    if (range) top = undefined;
+  }
+}
+
 function load(item: SavedExcerpt) {
   checkedLines.value=[];
   lineEdits.value = {};
@@ -480,9 +494,7 @@ function load(item: SavedExcerpt) {
   library.value = null;
   saved.value = item;
   intent.value = item.intent ?? '';
-  sourceRevision = item.hit.revision;
-  offset.value = item.hit.offset;
-  source.value = item.hit.matched;
+  syncSource(item);
   text.value = item.text;
   speaker.value = item.speaker;
   shots.value = (item.shots ?? []).map(shot => ({ ...shot }));
@@ -493,12 +505,6 @@ function load(item: SavedExcerpt) {
   branches.value = JSON.parse(JSON.stringify(item.branches));
   baseline.value = JSON.stringify(script.value);
   status.value = '';
-  range = undefined;
-  if (props.editor && item.hit.display_path === scene.currentFilePath &&
-      currentRevision.value === item.hit.revision && typeof scene.scriptData === 'string') {
-    range = locateNovelHit(props.editor, scene.scriptData, item.hit) ?? undefined;
-    if (range) top = undefined;
-  }
   if (dialog.value) dialog.value.scrollTop = 0;
 }
 

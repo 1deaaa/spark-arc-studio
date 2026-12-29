@@ -48,12 +48,53 @@ def _check_selection(line: int | None, hit: SearchHit, manuscript: Manuscript, d
     return SourceCheck(**info, status="changed")
 
 
-def check_selections(user: str, project: str, selections: list[tuple[int | None, SearchHit]]) -> list[SourceCheck]:
+class SourceMatches(BaseModel):
+    items: list[SearchHit]
+    more: bool
+
+
+def _read_source(user: str, project: str, unit: str, path: str):
     import posixpath
-    from story.file_naming import build_display_story_path, parse_story_filename
+    from story.file_naming import parse_story_filename
     from story.novel_parser import parse_novel_document
     from story.passage import text_digest
-    from story.work_inventory import selected_manuscripts, read_inventory_source
+    from story.work_inventory import read_inventory_source
+
+    _, _, snapshot, _ = read_inventory_source(user, project, path, unit)
+    body = parse_novel_document(snapshot.content)["body"]
+    meta = parse_story_filename(posixpath.basename(path))
+    manuscript = Manuscript(path=path, unit_id=unit, title=meta["display_name"], format="novel",
+                            chapter_num=meta["chapter_num"], scene_num=meta["scene_num"])
+    return manuscript, snapshot.revision, body, text_digest(body)
+
+
+def exact_sources(user: str, project: str, hit: SearchHit, start: int, revision: str | None) -> SourceMatches:
+    from story.novel_notes import NoteConflict
+    from story.work_inventory import selected_manuscripts
+
+    unit = hit.unit_id
+    if not unit or not hit.body_digest or not hit.matched.strip():
+        raise ValueError("缺少原稿身份或原句")
+    entry = selected_manuscripts(user, project, {unit}, "novel").get(unit)
+    if not entry or entry[1] > 2 * 1024 * 1024:
+        raise LookupError("原稿不可用")
+    manuscript, current, body, digest = _read_source(user, project, unit, entry[0])
+    if (start or revision) and revision != current:
+        raise NoteConflict()
+    items = []
+    # 保留重叠命中，翻页从上次命中的下一个字符开始，不按原行号猜测。
+    while (left := body.find(hit.matched, start)) >= 0:
+        if len(items) == 5:
+            return SourceMatches(items=items, more=True)
+        items.append(build_hit(manuscript, current, body, left, left + len(hit.matched), digest))
+        start = left + 1
+    return SourceMatches(items=items, more=False)
+
+
+def check_selections(user: str, project: str, selections: list[tuple[int | None, SearchHit]]) -> list[SourceCheck]:
+    import posixpath
+    from story.file_naming import build_display_story_path
+    from story.work_inventory import selected_manuscripts
 
     groups: dict[str, list[tuple[int | None, SearchHit]]] = {}
     results = []
@@ -69,17 +110,12 @@ def check_selections(user: str, project: str, selections: list[tuple[int | None,
         if entry and entry[1] <= 2 * 1024 * 1024:
             path, _ = entry
             try:
-                _, _, snapshot, _ = read_inventory_source(user, project, path, unit)
-                body = parse_novel_document(snapshot.content)["body"]
-                digest = text_digest(body)
+                manuscript, revision, body, digest = _read_source(user, project, unit, path)
             except (OSError, LookupError, ValueError):
                 pass
             else:
                 display = build_display_story_path(*posixpath.split(path))
-                meta = parse_story_filename(posixpath.basename(path))
-                manuscript = Manuscript(path=path, unit_id=unit, title=meta["display_name"], format="novel",
-                                        chapter_num=meta["chapter_num"], scene_num=meta["scene_num"])
-                results.extend(_check_selection(line, hit, manuscript, display, snapshot.revision, body, digest)
+                results.extend(_check_selection(line, hit, manuscript, display, revision, body, digest)
                                for line, hit in links)
                 continue
         status = "unavailable" if unit in paths else "missing"

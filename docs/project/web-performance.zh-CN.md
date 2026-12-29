@@ -207,3 +207,7 @@
 普通单图保留 sparkarc.art.v1。按角色补画用 sparkarc.art.v2，助手使用新版 CLI 的 art receive 核对委托，交回前以 art sprites --directory candidates --package sprite-0-02-04.art.zip --json 核对实际文件。替换包名。missing 表示未收到合格候选的角色，missing_files 表示尚无合格图片的具体候选，清单外的立绘也会单独报错。核对通过后仍由作者决定是否采用。
 
 代号试画只需提供新描述和代号文件名。助手在本地用 art sprites --directory candidates --files sprite-s0123456789ab-01.png,sprite-s0123456789ab-03.png --json 精确核对。只传本批文件名，不传人物表。与 --roles、--package 三选一。面板内同一个人同一候选号存在多个版本时可对照挑选，跳过标记对该编号所有版本生效。
+
+## 修改小说后找回出处
+
+打开已保存的改编稿，在「核对出处与镜头」点「在本章找同文」。对照保存时和当前的上下文，选中一个位置，可先定位新版再决定是否更新。点「只更新出处」仅移动当前这条关联，整段来源和逐句来源分别操作，不改变演出台词、镜头与录音。选错可重新定位。文字已经改变时用预演改动或回小说重新选段。

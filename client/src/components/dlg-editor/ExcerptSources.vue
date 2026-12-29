@@ -30,6 +30,9 @@
             <button v-if="group.current || group.confirmed" :disabled="busy" @click="emit('source', group.current ?? group.hit)">
               {{ t(group.current ? 'sourceAudit.locate' : 'excerpt.returnToSource') }}
             </button>
+            <SourceMatches v-if="group.hit.unit_id && group.hit.body_digest && !['missing','unavailable','legacy'].includes(group.status)"
+              :project="project" :item="item" :line="group.line" :hit="group.hit" :busy="busy"
+              @source="emit('source',$event)" @relink="emit('relink',$event)" />
             <button v-for="row in group.rows" :key="row.id" class="cue" :aria-pressed="current === row.index"
               :disabled="busy" @click="emit('seek', row.index)">
               <span>▶ {{ row.id + 1 }} · {{ row.text }}</span>
@@ -49,14 +52,15 @@ import { useI18n } from 'vue-i18n';
 import SourceAssets from './SourceAssets.vue';
 import ExcerptEvidence from './ExcerptEvidence.vue';
 import { useExcerptAudit } from '@/composables/useExcerptAudit';
-import type { SavedExcerpt } from '@/services/excerptDrafts';
+import SourceMatches from './SourceMatches.vue';
+import type { RelinkSource, SavedExcerpt } from '@/services/excerptDrafts';
 import { describeShot } from '@/services/excerptScene';
 import { indexPresentationAssets } from '@/utils/playerPresentation';
 import type { PresentationPayload } from '@/services/presentationService';
 import type { NovelHit } from '@/services/novelSearch';
 
 const props = defineProps<{ project: string; item: SavedExcerpt; current: number; busy: boolean; payload?: PresentationPayload }>();
-const emit = defineEmits<{ visit:[index:number,language?:string]; detached:[index:number]; seek: [index: number]; source: [hit: NovelHit]; compare: [hit: NovelHit, line: number | null] }>();
+const emit = defineEmits<{ relink:[request:RelinkSource]; visit:[index:number,language?:string]; detached:[index:number]; seek: [index: number]; source: [hit: NovelHit]; compare: [hit: NovelHit, line: number | null] }>();
 const { t } = useI18n();
 const { open,pending,error,sources,toggle } = useExcerptAudit(props);
 const attention = computed(() => groups.value.filter(c => !c.confirmed).length);

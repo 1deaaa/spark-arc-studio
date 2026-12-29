@@ -20,7 +20,7 @@ from story.game_runtime import (
 from story.workspace_check import WorkspaceCheck, check_workspace
 from story.sample import SamplePreview, SampleRequest, copy_sample, preview_sample
 from story.recording_guide import GuideQuery, VoiceGuide
-from story.novel_excerpts import excerpt_voice_guide, Excerpt, Excerpts, ExcerptRequest, SourceCheck, check_sources, read_excerpts, save_excerpt
+from story.novel_excerpts import excerpt_voice_guide, Excerpt, Excerpts, ExcerptRequest, SourceCheck, SourceMatches, source_matches, check_sources, read_excerpts, save_excerpt
 from story.novel_notes import (
     Note, Notebook, NoteConflict, NoteLocation, NoteSelection, NoteWrite, locate_notes, read_notes, save_note,
 )
@@ -403,6 +403,21 @@ def excerpt_sources(project: str, key: UUID, version: int, response: Response, u
         raise HTTPException(409, "草稿已更新，请重新打开") from None
     except (LookupError, ValueError):
         raise HTTPException(404, "未找到草稿") from None
+    except OSError:
+        raise HTTPException(500, "核对出处失败") from None
+
+
+@router.get("/api/manuscript/{project}/excerpts/{key}/matches", response_model=SourceMatches)
+def excerpt_matches(project: str, key: UUID, version: int, response: Response,
+                    line: int | None = Query(None, ge=0), start: int = Query(0, ge=0, le=2_097_152),
+                    revision: str | None = Query(None, pattern="^[0-9a-f]{64}$"), user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return source_matches(str(user["user_id"]), project, key, version, line, start, revision)
+    except NoteConflict:
+        raise HTTPException(409, "原稿或改编有更新，请重新核对") from None
+    except (LookupError, ValueError):
+        raise HTTPException(404, "未找到来源") from None
     except OSError:
         raise HTTPException(500, "核对出处失败") from None
 
