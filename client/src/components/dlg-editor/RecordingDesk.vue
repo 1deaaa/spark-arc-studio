@@ -32,6 +32,39 @@
         </div>
       </template>
     </details>
+    <details v-if="!blocked && orphans.length && !dirty" class="review-list detached"
+      @toggle="finding=($event.currentTarget as HTMLDetailsElement).open">
+      <summary>{{ t('recording.orphan',{n:orphans.length}) }}</summary>
+      <template v-if="finding && orphan">
+        <select v-if="orphans.length>1" :aria-label="t('recording.selectOld')" v-model="oldKey">
+          <option v-for="(cue,i) in orphans" :key="cue.key" :value="cue.key">
+            {{ i+1 }} · {{ title(cue.track ?? 'main') }} · {{ Object.values(cue.takes)[0]?.source }}
+          </option>
+        </select>
+        <small>{{ title(orphan.track ?? 'main') }}</small>
+        <p v-for="(take,lang) in orphan.takes" :key="lang">{{ lang }} · {{ take.speaker }} {{ take.source }} → {{ describe(take) }}</p>
+        <p>{{ t(targets.length?'recording.findSame':'recording.noSame',{n:targets.length}) }}</p>
+        <div class="review-scroll">
+          <button v-for="target in targets" :key="target.track+'-'+target.line" type="button" :disabled="busy"
+            :aria-pressed="target.track===track.key && target.index===current"
+            @click="switchTrack(target.track,target.index)">
+            <span>
+              <b>{{ title(target.track) }} · {{ target.index+1 }}</b>
+              <small v-if="target.occupied">{{ t('recording.taken') }}</small>
+              <small v-else-if="target.review.length">{{ t('recording.reviewAfter',{languages:target.review.join(', ')}) }}</small>
+              <small>{{ target.before }}</small>
+              {{ target.speaker }} {{ target.source }}
+              <small>{{ target.after }}</small>
+            </span>
+          </button>
+        </div>
+        <template v-if="active && valid && rows.length<=256">
+          <p>{{ t('recording.destination') }} · {{ title(track.key) }} · {{ current+1 }}　{{ active.speaker }} {{ active.source }}</p>
+          <button type="button" :disabled="busy || !canBind" @click="submit([],orphan.key)">{{ t('recording.bind',{n:current+1}) }}</button>
+          <small v-if="!canBind">{{ t('recording.occupied') }}</small>
+        </template>
+      </template>
+    </details>
     <label v-if="!blocked && tracks.length>1">{{ t('recording.part') }}
       <select :value="track.key" :disabled="busy || dirty" @change="switchTrack(($event.target as HTMLSelectElement).value)">
         <option v-for="part in tracks" :key="part.key" :value="part.key">{{ title(part.key) }}</option>
@@ -110,15 +143,6 @@
             <button :disabled="busy" @click="reset">{{ t('excerpt.cancel') }}</button>
           </div>
         </section>
-        <details v-if="orphans.length && !dirty">
-          <summary>{{ t('recording.orphan',{n:orphans.length}) }}</summary>
-          <article v-for="cue in orphans" :key="cue.key">
-            <small>{{ title(cue.track ?? 'main') }}</small>
-            <p v-for="(take,lang) in cue.takes" :key="lang">{{ lang }} · {{ take.source }} → {{ describe(take) }}</p>
-            <button :disabled="busy || !canBind" @click="submit([],cue.key)">{{ t('recording.bind',{n:current+1}) }}</button>
-          </article>
-          <small v-if="!canBind">{{ t('recording.occupied') }}</small>
-        </details>
       </template>
       <details v-if="valid && !dirty" class="caption-plan" @toggle="planning=($event.currentTarget as HTMLDetailsElement).open">
         <summary>{{ t('captionDesk.title') }} · WebVTT</summary>
@@ -166,7 +190,7 @@ import LocalRecording from './LocalRecording.vue';
 import { downloadBlob } from '@/utils/downloadBlob';
 import type { SavedExcerpt } from '@/services/excerptDrafts';
 import { recordingRows,recordingSheet,validClipTime,captionPlan,type CaptionMode,returnedSheet,takeFields,languageTag,readingDuration,maxSheetBytes,
-  recordingTracks,recordingReviews,stageCaptions,type VoiceReference,type RecordingRequest,type CueEdit,type TakeFields } from '@/services/recordingSheet';
+  recordingTracks,recordingReviews,recordingTargets,stageCaptions,type VoiceReference,type RecordingRequest,type CueEdit,type TakeFields } from '@/services/recordingSheet';
 
 const props=defineProps<{shots?:ExcerptShot[];project:string;item:SavedExcerpt;current:number;busy:boolean;blocked:boolean;visible:boolean}>();
 const emit=defineEmits<{rehearse:[start:number,end:number,branch:number|null];stopPace:[];seek:[index:number,branch:number|null];save:[request:RecordingRequest]}>();
@@ -209,6 +233,11 @@ function focus(line:number,branch:number|null) {
 const complete=computed(()=>rows.value.every(row=>row.key));
 const active=computed(()=>rows.value[current.value]);
 const orphans=computed(()=>props.item.cues?.filter(c=>c.line===null) ?? []);
+const finding=ref(false);
+const oldKey=ref('');
+const orphan=computed(()=>orphans.value.find(c=>c.key===oldKey.value) ?? orphans.value[0]);
+watch(orphan,chosen=>{oldKey.value=chosen?.key??'';},{immediate:true});
+const targets=computed(()=>orphan.value ? recordingTargets(props.item,orphan.value) : []);
 const canBind=computed(()=>!Object.keys(props.item.cues?.find(c=>c.key===active.value?.key)?.takes ?? {}).length);
 const reviewed=ref(new Set<string>());
 const reviewList=ref<HTMLDetailsElement>();
@@ -374,6 +403,9 @@ async function read() {
 }
 </script>
 <style scoped>
+.detached .review-scroll button { text-align:start; overflow-wrap:anywhere; }
+.detached .review-scroll small { display:block; }
+.detached [aria-pressed=true] { background:var(--action-paper); box-shadow:inset 2px 0 var(--spark-revision-mark); }
 .review-list { margin-block:.6rem; padding:.5rem .7rem; background:linear-gradient(118deg,var(--spark-revision-wash),transparent); }
 .review-scroll { max-height:42dvh; overflow:auto; overscroll-behavior:contain; }
 .review-scroll button { width:100%; justify-content:space-between; margin-block:.2rem; overflow-wrap:anywhere; }

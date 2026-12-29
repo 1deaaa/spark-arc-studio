@@ -800,6 +800,12 @@ const koKR = {
     none: '이 구간에는 추가 정지가 필요 없습니다.',
   },
   recording: {
+    selectOld: "이전 녹음 선택",
+    findSame: "같은 대사 {n}개를 찾았습니다. 선택하면 위치만 이동하고 확인하면 모든 언어의 녹음을 옮깁니다.",
+    noSame: "같은 대사가 없습니다. 아래 트랙과 대사를 선택하고 모든 언어를 다시 연결하기 전에 확인하세요.",
+    taken: "녹음 자료 있음",
+    reviewAfter: "연결 후 확인 필요 · {languages}",
+    destination: "연결할 위치",
     versions: "분기별 검토 · {n}개 언어",
     savedOnly: "저장된 대사와 화자를 대조합니다. 선택하면 자동 승인 없이 편집 위치로 이동합니다.",
     allLanguages: "모든 언어",

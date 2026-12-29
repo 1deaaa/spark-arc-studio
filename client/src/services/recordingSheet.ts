@@ -87,6 +87,24 @@ export function recordingReviews(item:StageReference) {
   }));
 }
 
+// 旧录制的各语言可能来自不同版本。按原句找候选，不能据同文推断同一位置。
+export function recordingTargets(item:StageReference,orphan:DialogueCue) {
+  if (orphan.line!==null) return [];
+  const sources=new Set(Object.values(orphan.takes).map(take=>take.source.trim()).filter(Boolean));
+  return recordingTracks(item).flatMap(part=>{
+    const rows=trackLines(item,part);
+    if (rows.length>256) return [];
+    return rows.flatMap(({source,speaker,cue,line},index)=>{
+      if (!sources.has(source)) return [];
+      return [{track:part.key,index,line,source,speaker,
+        before:rows[index-1]?.source,after:rows[index+1]?.source,
+        occupied:!!cue && Object.keys(cue.takes).length>0,
+        review:Object.entries(orphan.takes).filter(([,take])=>needsReview(take,source,speaker)).map(([lang])=>lang),
+      }];
+    });
+  });
+}
+
 // 预览与试演使用相同顺序。后续台词接在本分支末尾，选择和等待本身不占字幕时长。
 export function stageCaptions(item:StageReference,language:string,changes:Record<string,TakeFields>):Captions {
   const result:Captions={main:[],branches:[]};

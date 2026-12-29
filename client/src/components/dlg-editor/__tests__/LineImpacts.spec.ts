@@ -164,3 +164,31 @@ it('保存只包含改动和明确核对过的句子，未核对的编辑可追�
     expect(desk.emitted('save')![1][0]).toMatchObject({edits:[{key:'cue0'},{key:'cue1',translation:'Snow'}]});
   } finally {desk.unmount();}
 });
+
+it('跨轨道找回旧录制时先定位再确认，已有语言不能覆盖，空行不计入播放步数',async()=>{
+  const take={source:'等等。',speaker:'青',translation:'Wait.',actor:'甲',pronunciation:'',duration_ms:2800};
+  const item={id:'trial',version:1,text:'等等。',speaker:'青',fork:true,
+    branches:[{label:'上车',outcome:'出门\n到站',consequence:{text:'天黑。\n\n等等。\n别走。'}}],
+    cues:[{key:'occupied',line:0,takes:{en:take}},{key:'old',line:null,takes:{en:take,ja:{...take,speaker:''}}}],
+  } as unknown as SavedExcerpt;
+  const desk=mount(RecordingDesk,{props:{item,current:0,project:'sample',busy:false,visible:true,blocked:false},
+    global:{stubs:{LocalRecording:true,VoiceLookup:true}}});
+  for (const selector of ['.recording','.detached']) {
+    const drawer=desk.get(selector);
+    (drawer.element as HTMLDetailsElement).open=true;
+    await drawer.trigger('toggle');
+  }
+  const panel=desk.get('.detached');
+  const matches=panel.findAll('[aria-pressed]');
+  expect(matches).toHaveLength(2);
+  const bind=()=>panel.findAll('button').find(btn=>btn.text().includes('recording.bind'))!;
+  expect(bind().attributes('disabled')).toBeDefined();
+  expect(matches[1].text()).toContain('天黑。');
+  expect(matches[1].text()).toContain('别走。');
+  await matches[1].trigger('click');
+  expect(desk.emitted('seek')).toEqual([[3,0]]);
+  expect(desk.emitted('save')).toBeUndefined();
+  await bind().trigger('click');
+  expect(desk.emitted('save')![0][0]).toMatchObject({track:'after:上车',rebind:'old',target:2,edits:[]});
+  desk.unmount();
+});

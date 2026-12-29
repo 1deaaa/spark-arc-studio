@@ -800,6 +800,12 @@ const jaJP = {
     none: 'この区間に追加の間はありません。',
   },
   recording: {
+    selectOld: "元の収録を選択",
+    findSame: "一致する台詞が {n} 件あります。選択で移動し、確定で全言語の収録を付け替えます。",
+    noSame: "同じ台詞がありません。下のトラックと台詞を選び、全言語を付け替える前に確認してください。",
+    taken: "収録あり",
+    reviewAfter: "付け替え後に要確認 · {languages}",
+    destination: "付け替え先",
     versions: "分岐をまたいで確認 · {n} 言語",
     savedOnly: "保存済みの原文と話者を照合します。選ぶと編集に移り、自動承認はしません。",
     allLanguages: "すべての言語",

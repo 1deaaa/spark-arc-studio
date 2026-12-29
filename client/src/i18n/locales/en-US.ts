@@ -800,6 +800,12 @@ const enUS = {
     none: 'No extra pauses suggested here.',
   },
   recording: {
+    selectOld: "Select earlier recording",
+    findSame: "Found {n} matching lines. Select to inspect. Confirming moves all languages.",
+    noSame: "No exact match. Choose a track and line below before reconnecting all languages.",
+    taken: "Already occupied",
+    reviewAfter: "Review after reconnecting · {languages}",
+    destination: "Reconnect to",
     versions: "Review across branches · {n} languages",
     savedOnly: "Checks saved lines and speakers. Select an entry to edit it without approving it.",
     allLanguages: "All languages",

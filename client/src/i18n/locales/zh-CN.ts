@@ -800,6 +800,12 @@ const zhCN = {
     none: '这一段没有需要额外停留的句子。',
   },
   recording: {
+    selectOld: "选择旧录制资料",
+    findSame: "找到 {n} 处同文。点选只定位，确认重连将移动所有语言的录制资料。",
+    noSame: "未找到同文。可手选下方轨道和台词，核对后再重连所有语言。",
+    taken: "已有录制资料",
+    reviewAfter: "重连后需核对 {languages}",
+    destination: "准备重连到",
     versions: "跨分支核对 · {n} 种语言",
     savedOnly: "按已保存的原句与说话人核对。选一条去修改，不会自动确认。",
     allLanguages: "全部语言",
