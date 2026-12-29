@@ -2485,6 +2485,10 @@ const enUS = {
     first: 'First mismatch',
   },
   outcome: {
+    tryCount: "Start with {count} × {name}",
+    tryEvent: "Insert “{name}” at position {index}",
+    temporary: "Trial only. Original inputs unchanged",
+    undo: "Undo last trial",
     delegate: "Prepare a developer review",
     disclosure: "Includes the project name, relative path, choices, starting state and relevant changes. Review before copying. Nothing is sent automatically.",
     task: "Check step {step}. Verify the revision, replay recording, and explain the first difference or pause. Verify game actions in an isolated project. Report only verified results. Do not edit the story or player saves.",

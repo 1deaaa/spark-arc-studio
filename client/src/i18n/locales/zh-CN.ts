@@ -2485,6 +2485,10 @@ const zhCN = {
     first: '首处偏差',
   },
   outcome: {
+    tryCount: "试着带 {count} 份「{name}」出发",
+    tryEvent: "试着在第 {index} 个位置插入「{name}」",
+    temporary: "临时试走，原开局未变",
+    undo: "撤回上次尝试",
     delegate: "交给开发助手复查",
     disclosure: "含项目名、相对路径、选择、开局和相关变化。核对后再复制，不会自动发送。",
     task: "请复查第 {step} 步。先核对稿件版本，用 recording 复现该路线，说明首次差异或暂停原因。游戏动作请在独立工程核对，只报告实际验证结果，不改稿或写玩家存档。",

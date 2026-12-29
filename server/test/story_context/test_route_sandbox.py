@@ -54,6 +54,32 @@ def test_outcomes_follow_visits_until_gate_and_keep_action_parameters_private():
     assert replay(source, "a", record.model_copy(update={"track_outcomes": False}), 0, 1).outcomes is None
 
 
+def test_trial_adjusts_starting_supply_only_if_replay_can_reach_the_same_gate():
+    source = """# 码头
+@meta effects:{"key":"票","op":"add","value":-1}
+[旁白]
+登船
+# 船舱
+@meta conditions:{"var":"票","op":">=","value":2}
+@meta trigger_event:开门
+[旁白]
+验票"""
+    record = Recording(format="sparkarc.route.v1", revision="a", steps=[None, None], track_outcomes=True,
+                       sandbox={"variables": {"票": 1}, "events": ["晚钟"]})
+    result = replay(source, "a", record, 0, 1)
+    assert result.trial.count == 3 and result.paused_at == 1
+    assert record.sandbox.variables == {"票": 1}
+    assert replay(source.replace('"add"', '"set"'), "a", record, 0, 1).trial is None
+    early = source.replace("# 码头", '# 码头\n@meta conditions:{"var":"票","op":"==","value":1}')
+    assert replay(early, "a", record, 0, 1).trial is None
+    record.sandbox.variables["票"] = result.trial.count
+    event = replay(source, "a", record, 0, 1)
+    assert event.trial.insert_at == 0 and event.trial.key == "开门"
+    assert record.sandbox.events == ["晚钟"]
+    record.sandbox.events.insert(event.trial.insert_at, event.trial.key)
+    assert replay(source, "a", record, 0, 1).state == "end"
+
+
 def test_outcomes_default_to_empty_inventory_and_bound_history():
     record = Recording(format="sparkarc.route.v1", revision="a", steps=[None]*140, track_outcomes=True)
     source = '# 夜\n@meta effects:{"key":"灯","op":"add","value":1}\n[旁白]\n亮了\n@next 夜'

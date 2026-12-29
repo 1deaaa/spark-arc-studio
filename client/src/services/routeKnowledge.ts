@@ -124,6 +124,7 @@ export type RouteOutcome = {
 };
 export type KnowledgePage = {
   outcomes?: {entries:RouteOutcome[];limited:boolean} | null;
+  trial?: {key:string;count:number|null;insert_at:number|null} | null;
   survey?: Survey | null;
   verdicts?: RouteVerdict[] | null;
   writing?: WritingFacts | null;

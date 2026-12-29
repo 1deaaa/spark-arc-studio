@@ -16,6 +16,13 @@
     <p v-if="error" role="alert">{{ t(error) }}</p>
     <section v-if="result" aria-live="polite">
       <strong>{{ t('outcome.'+result.state) }}</strong>
+      <div v-if="trials.length || result.trial" class="comparison">
+        <small v-if="trials.length">{{ t('outcome.temporary') }} · {{ trials.map(row=>label(row.base.trial!)).join(' → ') }}</small>
+        <button v-if="result.trial" type="button" :disabled="busy" @click="tryOpening">
+          {{ label(result.trial) }} ↗
+        </button>
+        <button v-if="trials.length" type="button" :disabled="busy" @click="undo">{{ t('outcome.undo') }}</button>
+      </div>
       <p v-if="result.limited">{{ t('outcome.limited') }}</p>
       <div v-if="compared && saved" class="comparison">
         <template v-if="change">
@@ -44,7 +51,7 @@
         <small v-if="manual" role="alert">{{ t('handoffDesk.manual') }}</small>
       </details>
       <small v-if="!saved && !result.limited">{{ t('outcome.local') }}</small>
-      <button v-if="!saved && !result.limited" type="button" @click="remember">{{ t('outcome.save') }}</button>
+      <button v-if="!saved && !result.limited" type="button" :disabled="busy" @click="remember">{{ t('outcome.save') }}</button>
     </section>
   </details>
 </template>
@@ -56,7 +63,7 @@ import {useBriefCopy} from '@/composables/useBriefCopy';
 import {useSceneStore} from '../stores/sceneStore';
 import {buildCreativeCacheKey,clearCreativeCache,loadCreativeCache,saveCreativeCache} from '@/utils/creativeLocalCache';
 import {inspectReplay,replayTrace,type ReplayStep} from '@/services/arcReplay';
-import {requestReplay,sandboxInputs,type RouteOutcome} from '@/services/routeKnowledge';
+import {requestReplay,sandboxInputs,adjustCount,type KnowledgePage,type RouteOutcome} from '@/services/routeKnowledge';
 
 type RecordPoint={
   revision:string; steps:ReplayStep[]; trace:string; sandbox:ReturnType<typeof sandboxInputs>;
@@ -73,7 +80,10 @@ const key=buildCreativeCacheKey('route-outcomes',encodeURIComponent(props.identi
 const stored=loadCreativeCache<RecordPoint>(key);
 const saved=shallowRef(stored && typeof stored.revision==='string' && Array.isArray(stored.entries) &&
   stored.entries.every(row=>row && Number.isSafeInteger(row.step)) && stored.sandbox ? stored : null);
-const result=shallowRef<RecordPoint|null>(null);
+type Trial=NonNullable<KnowledgePage['trial']>;
+type Run=RecordPoint & {trial?:Trial|null};
+const result=shallowRef<Run|null>(null);
+const trials=shallowRef<{base:Run;compared:boolean}[]>([]);
 const compared=ref(false);
 const busy=ref(false);
 const error=ref('');
@@ -123,10 +133,38 @@ function describe(row:RouteOutcome|null){
   if(row.kind==='pause') return t('sandbox.'+row.after)+' '+row.key;
   return t('outcome.'+row.kind)+' · '+row.key;
 }
+function label(trial:Trial){
+  return trial.count!=null ? t('outcome.tryCount',{name:trial.key,count:trial.count}) :
+    t('outcome.tryEvent',{name:trial.key,index:(trial.insert_at??0)+1});
+}
+function tryOpening(){
+  const base=result.value;
+  if(!base?.trial || busy.value) return;
+  const {count,key,insert_at}=base.trial;
+  const input={...base.sandbox};
+  if(count!=null){
+    const values=adjustCount(JSON.stringify(input.variables),key,count);
+    if(!values){error.value='stageBag.invalid';return;}
+    input.variables=JSON.parse(values);
+  }else if(insert_at!=null && Number.isInteger(insert_at) && insert_at>=0 && insert_at<=input.events.length){
+    input.events=[...input.events];
+    input.events.splice(insert_at,0,key);
+  }else return;
+  void run(false,input);
+}
+function undo(){
+  const last=trials.value.at(-1);
+  if(!last || busy.value) return;
+  result.value=last.base;
+  compared.value=last.compared;
+  trials.value=trials.value.slice(0,-1);
+  error.value='';
+}
 function reset(){
   request?.abort();
   busy.value=false;
   result.value=null;
+  trials.value=[];
   error.value='';
   compared.value=false;
 }
@@ -142,14 +180,15 @@ function remember(){
   if(saveCreativeCache(key,result.value)) saved.value=result.value;
   else error.value='fogHarbor.unavailable';
 }
-async function run(compare:boolean){
-  reset();
+async function run(compare:boolean,trial?:RecordPoint['sandbox']){
+  if(!trial) reset();
+  error.value='';
   const path=route.value;
   if(!path || (compare && !matches.value)) return;
   const current=request=new AbortController();
   busy.value=true;
   try {
-    const sandbox=compare?saved.value!.sandbox:sandboxInputs(props.values,props.events,props.played);
+    const sandbox=trial ?? (compare?saved.value!.sandbox:sandboxInputs(props.values,props.events,props.played));
     const steps=[...props.steps];
     const report=await requestReplay(props.identity.projectName,props.identity.filePath,{
       format:'sparkarc.route.v1',revision:props.revision,steps,sandbox,track_outcomes:true,
@@ -162,7 +201,8 @@ async function run(compare:boolean){
       error.value='routeKnowledge.mismatch';
       return;
     }
-    result.value={revision:props.revision,steps,trace:path.trace,sandbox,...log,state:report.pause?'pause':report.state};
+    if(trial && result.value) trials.value=[...trials.value,{base:result.value,compared:compared.value}];
+    result.value={revision:props.revision,steps,trace:path.trace,sandbox,...log,trial:report.trial,state:report.pause?'pause':report.state};
     compared.value=compare;
   } catch {
     if(!current.signal.aborted) error.value='sandbox.error';
@@ -179,6 +219,7 @@ button:disabled {opacity:.55;cursor:default}
 p,small {display:block;margin-block:.35rem;color:var(--spark-text-muted)}
 .task textarea {display:block;width:100%;resize:vertical;font:inherit;color:inherit;background:var(--spark-revision-paper);padding:.5em;}
 .actions {display:flex;flex-wrap:wrap;gap:.25rem 1em}
+.comparison button {margin-inline-end:.9em}
 .comparison {padding:.55em .8em;border-inline-start:2px solid var(--spark-revision-mark);
   background:linear-gradient(110deg,var(--spark-revision-wash),transparent)}
 ol {list-style:none;max-height:29dvh;overflow:auto;overscroll-behavior:contain;padding:0;margin:.5em 0}

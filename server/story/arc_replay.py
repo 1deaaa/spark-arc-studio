@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from story.arc_compatibility import inspect_arc
 from story.route_assertions import Expectation, RouteAssertions, Verdict
-from story.route_sandbox import Frame, OutcomeLog, Sandbox, SandboxInput
+from story.route_sandbox import Frame, OpeningTrial, OutcomeLog, Sandbox, SandboxInput, suggest_opening
 from story.route_knowledge import Index, Knowledge, Note, Observation, Impact, WritingFacts, compare_knowledge, writing_facts
 from story.route_walker import ReplayError, Walker
 from story.route_exploration import Exploration, Survey, explore
@@ -64,6 +64,7 @@ class ReplayReport(BaseModel):
     verdicts: list[Verdict] | None = None
     writing: WritingFacts | None = None
     outcomes: OutcomeLog | None = None
+    trial: OpeningTrial | None = None
 
 
 def replay(source: str, revision: str, recording: Recording, offset: int, limit: int) -> ReplayReport:
@@ -151,6 +152,20 @@ def _walk(scenes: list[dict], recording: RouteSample, knowledge: Knowledge, offs
         if frame and frame.status != "ready":
             report.paused_at = step
             report.pause = frame
+            if tracking and inputs:
+                trial = suggest_opening(frame, scene, inputs)
+                if trial and trial.count is not None:
+                    # 旧场景可能重设数量，或新初值会卡在更早的门槛。先复走到本次访问。
+                    sandbox_trial = inputs.model_copy(deep=True)
+                    sandbox_trial.variables[trial.key] = trial.count
+                    prefix = RouteSample(format=recording.format, revision=revision,
+                                         steps=recording.steps[:step], sandbox=sandbox_trial)
+                    probe = _walk(scenes, prefix, Knowledge([]), 0, 0)
+                    if probe.state != "line" or (probe.pause and (
+                            probe.paused_at != step or probe.pause.key == trial.key or
+                            probe.pause.status not in {"event", "missing", "blocked"})):
+                        trial = None
+                report.trial = trial
         if offset <= step < offset + limit:
             count = len(node.get("opt") or [])
             report.stops.append(Stop(

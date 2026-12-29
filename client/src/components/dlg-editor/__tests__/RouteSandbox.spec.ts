@@ -54,6 +54,39 @@ it('记下整条路线后沿用原开局比较，指回第一次不同的访问'
   view.unmount();
 });
 
+it('临时补给和插入事件可以逐步撤回，不改原开局和排队事件',async({onTestFinished})=>{
+  request.mockReset();
+  onTestFinished(()=>{request.mockReset();});
+  const view=mount(RouteSandbox,{props:{
+    revision:'t',steps:[null],index:1,cursors:[{scene:0,frames:[{index:0}]}],
+  }});
+  const [stock,events]=view.findAll('textarea');
+  await stock.setValue('{"票":1}');
+  await events.setValue('晚钟');
+  const click=async(key:string)=>{
+    await view.findAll('button').find(btn=>btn.text().startsWith('outcome.'+key))!.trigger('click');
+    await flushPromises();
+  };
+  const paused=(trial:unknown)=>Response.json({revision:'t',state:'line',stops:[],paused_at:0,
+    pause:{},outcomes:{entries:[],limited:false},trial});
+  request.mockResolvedValueOnce(paused({key:'票',count:3,insert_at:null}))
+    .mockResolvedValueOnce(paused({key:'开门',count:null,insert_at:0}))
+    .mockResolvedValueOnce(Response.json({revision:'t',state:'end',stops:[],outcomes:{entries:[],limited:false}}));
+  await click('run');
+  await click('tryCount');
+  await click('tryEvent');
+  expect(JSON.parse(request.mock.calls[2][1].body).sandbox).toEqual({variables:{票:3},events:['开门','晚钟']});
+  expect(view.text()).toContain('outcome.end');
+  expect(stock.element.value).toBe('{"票":1}');
+  expect(events.element.value).toBe('晚钟');
+  await click('undo');
+  expect(view.text()).toContain('outcome.tryEvent');
+  await click('undo');
+  expect(view.text()).not.toContain('outcome.temporary');
+  expect(request).toHaveBeenCalledTimes(3);
+  view.unmount();
+});
+
 it('按当前访问试算并定位缺失输入，重填后丢弃旧响应', async () => {
   const props = {
     revision: 'v1', steps: [null, null, null], index: 1,

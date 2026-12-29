@@ -148,6 +148,46 @@ def _condition(rule, values, path="conditions", depth=0):
     return None
 
 
+class OpeningTrial(BaseModel):
+    """只建议替换一个初始数量，或在指定位置插入一件事件。"""
+    key: Name
+    count: Number | None = None
+    insert_at: int | None = None
+
+
+def suggest_opening(frame: Frame, scene: dict, initial: SandboxInput):
+    key = frame.key
+    if frame.status == "event":
+        if (key != scene.get("trigger_event") or not key or key != key.strip() or "\n" in key
+                or "\r" in key or len(initial.events) >= 128):
+            return None
+        return OpeningTrial(key=key, insert_at=frame.consumed)
+    if frame.status not in {"blocked", "missing"} or not key:
+        return None
+    # 不替作者决定任选条件，也不把文本或布尔值转换为数量。
+    rule = scene.get("conditions")
+    if not isinstance(rule, dict):
+        return None
+    group = rule.get("all", [rule])
+    if not isinstance(group, list):
+        return None
+    requirements = [item for item in group if isinstance(item, dict) and item.get("var") == key]
+    if not requirements or any(item.get("op") != ">=" or type(item.get("value")) is not int
+                               for item in requirements):
+        return None
+    required = max(item["value"] for item in requirements)
+    before = frame.before.get(key, 0)
+    opening = initial.variables.get(key, 0)
+    if type(opening) is not int or type(before) is not int or required < 0:
+        return None
+    count = opening + required - before
+    if (key in initial.variables and count <= opening) or not 0 <= count <= 2147483647:
+        return None
+    if key not in initial.variables and len(initial.variables) >= 32:
+        return None
+    return OpeningTrial(key=key, count=count)
+
+
 class Sandbox:
     def __init__(self, inputs: SandboxInput):
         self.inputs = inputs
