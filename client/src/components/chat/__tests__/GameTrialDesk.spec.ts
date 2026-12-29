@@ -25,7 +25,7 @@ it('同句按角色选定实际落点，隐藏之后的选择，改稿时清除�
     lines:['甲','乙'].map(speaker=>({scene:'岸',speaker,text:'等我。',choices:[],actions:[]})),
     source_map:{locations:[{line:3},{line:8}]},
   }} satisfies Pick<GameTrial,'package'>;
-  const view=mount(TrialDialogue,{props:{trial,source:'旧稿',disabled:false,displayScene:name=>name,
+  const view=mount(TrialDialogue,{props:{trial,source:'旧稿',intent:'私密说明',disabled:false,displayScene:name=>name,
     routes:[{id:'boat',choices:['上船','未来选项']},{id:'lost',choices:[]}]}});
   try {
     const details=view.get('details');
@@ -39,7 +39,8 @@ it('同句按角色选定实际落点，隐藏之后的选择，改稿时清除�
     expect(view.text()).toContain('上船');
     expect(view.text()).not.toContain('未来选项');
     expect(view.text()).toContain('findLine.invalid');
-    await view.get('.paths button').trigger('click');
+    await vi.waitFor(()=>expect(view.text()).toContain('findLine.copy'));
+    await view.findAll('.paths button').find(button=>button.text().includes('上船'))!.trigger('click');
     expect(view.emitted('jump')?.[0][0]).toEqual({route:'boat',line:8,scene:'岸',step:2,choices:1,events:0});
     await view.setProps({source:'新稿'});
     expect(view.text()).not.toContain('上船');

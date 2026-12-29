@@ -7,7 +7,7 @@ from pydantic import TypeAdapter
 
 from story.route_check import Route, Scenario, check_route
 from .catalog import (
-    GAME_BATCH, GAME_BOOKMARK, GAME_REPRODUCE, GAME_BUNDLE, GAME_HANDOFF, GAME_FEEDBACK, GAME_INIT, GAME_REPORT, GAME_SYNC, IDEA_BUILD, YARN_BUILD, INSTALL,
+    GAME_BATCH, GAME_ARRIVALS, GAME_BOOKMARK, GAME_REPRODUCE, GAME_BUNDLE, GAME_HANDOFF, GAME_FEEDBACK, GAME_INIT, GAME_REPORT, GAME_SYNC, IDEA_BUILD, YARN_BUILD, INSTALL,
     ADAPTATION, BENCH, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, CHECK_SPRITES, SpriteCheckInput, SpriteCheckReport, SpriteCheckRow, RECEIVE_ART, GUIDE, GAME_BUILD, GAME_CHECK,
     CheckRouteInput, ManuscriptInput, RECORDING_GUIDE, REVIEW_CARD, ReadingCardInput, ReadingQuestions,
 )
@@ -111,6 +111,11 @@ def execute_local(command, args):
         from story.art_package import receive_art_package
 
         return receive_art_package(args.file, args.output).model_dump(), 0
+    if command == GAME_ARRIVALS:
+        from .game_delivery import locate_arrivals
+
+        result = locate_arrivals(args)
+        return result.model_dump(), 5 if result.invalid_routes else 0
     if command == GAME_BOOKMARK:
         from .game_delivery import verify_bookmark
 

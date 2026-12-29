@@ -146,7 +146,7 @@
             :disabled="busy || editing" @seek="seekVisit"/>
           <StoryReview v-if="draft.review" v-model:index="reviewIndex" :draft="draft" :review="draft.review" :busy="busy || editing"
             :stale="source !== draft.source || intent !== draft.intent" @jump="jump" />
-          <TrialDialogue v-if="routes.length" :trial="trial" :source="source" :routes="routes"
+          <TrialDialogue v-if="routes.length" :intent="intent" :trial="trial" :source="source" :routes="routes"
             :display-scene="displayScene" :disabled="busy || editing" @jump="jump"/>
           <details v-if="routes.length">
             <summary>{{ t('gameTrial.routes') }} · {{ routes.length }}</summary>

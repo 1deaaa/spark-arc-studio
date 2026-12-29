@@ -11,6 +11,40 @@ from story.game_runtime import TrialCases, TrialInput, trial_cases, trial_game
 from story.game_check import GameRoutes
 
 
+def test_offline_arrivals_return_only_replayable_positions(tmp_path, capsys):
+    from commands.__main__ import main
+    from story.game_package import compile_package
+    from story.game_review import verify_reader_focus
+
+    source = "# 港口\n[旁白]\n这句不应导出"
+    path = tmp_path / "brief.json"
+    route = {"id": "pier", "choices": [], "actions": [], "marks": [], "ending": "导出"}
+    rows = [route]
+    args = ["game", "arrivals", "--handoff", str(path), "--json", "--line"]
+    def write():
+        path.write_text(json.dumps({"format": "sparkarc.handoff.v1", "reader_review": {"reply": "回信私密"},
+                                    "files": {"story.arc": source, "routes.json": rows}}), encoding="utf8")
+
+    write()
+    assert main([*args, "3"]) == 0
+    result = json.loads(capsys.readouterr().out)["data"]
+    assert "导出" not in str(result) and "私密" not in str(result)
+    assert len(result["points"]) == 1 and result["routes_checked"] == 1
+    verify_reader_focus(*compile_package(source), GameRoutes.model_validate(rows), result["points"][0])
+    assert main([*args, "3", "--baseline", result["baseline"]]) == 0
+    rows.append({**route, "id": "old", "choices": ["过期"]})
+    write()
+    assert main([*args, "3", "--baseline", result["baseline"]]) == 2
+    capsys.readouterr()
+    write()
+    assert main([*args, "3"]) == 5
+    assert json.loads(capsys.readouterr().out)["data"]["invalid_routes"] == ["old"]
+    assert main([*args, "1"]) == 2
+    rows[1]["id"] = route["id"]
+    write()
+    assert main([*args, "3"]) == 2
+
+
 def test_private_trial_case_matches_two_file_bookmark(tmp_path, capsys):
     from commands.__main__ import main
 

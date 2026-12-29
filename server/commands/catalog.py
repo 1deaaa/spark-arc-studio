@@ -23,7 +23,7 @@ from story.game_check import CheckReport, Issue
 from story.game_bindings import EventCoverage, HostSample
 from story.game_package import CursorChange, PackageReceipt
 from story.trial_bookmark import BookmarkReport, TrialBookmark, TrialCase, TrialPair
-from story.game_review import FeedbackReport, ReplayPoint, ReviewPlan
+from story.game_review import FeedbackReport, ReaderFocus, ReplayPoint, ReviewPlan
 from story.idea_contract import IdeaFile, IdeaSequence
 from story.recording_guide import GuideQuery, RecordingSheet, VoiceGuide
 from story.context_pack import ContextQuery, ContextPack
@@ -393,6 +393,20 @@ class ReproduceInput(Arguments):
     output: str = Field(min_length=1, description="写入新交接单，保留复测时的停留状态")
 
 
+class ArrivalInput(Arguments):
+    baseline: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", description="作者定位单中的交接版本")
+    handoff: str = Field(min_length=1, description="作者提供的同版交接单文件")
+    line: int = Field(ge=1, description="试演台显示的 ARC 对白原稿行号，从 1 开始")
+
+
+class ArrivalReport(BaseModel):
+    baseline: str
+    source_revision: str
+    routes_checked: int
+    points: list[ReaderFocus]
+    invalid_routes: list[str]
+
+
 class BookmarkInput(Arguments):
     file: str | None = Field(default=None, min_length=1, description="普通书签须提供同版 ARC，含稿复测包省略")
     input: TrialBookmark | TrialCase = Field(discriminator="format", description="试玩书签或含稿复测包 JSON 文件或 -，最多 256 KiB")
@@ -621,6 +635,9 @@ GAME_SYNC = Command("game.sync", "预览并按版本更新交付目录中的剧�
 GAME_REPRODUCE = Command("game.reproduce", "把试玩结算、停留或事件前后两条记录转成引擎复测路线",
                          ReproduceInput, False, GameInitReceipt, local=True, effect="create_local_file",
                          input_limit=256 * 1024, example_args=("--input", "SparkArc.trial.json", "--output", "replay.handoff.json"))
+GAME_ARRIVALS = Command("game.arrivals", "从同版交接单查找实际到达指定对白行的路线与首次访问位置",
+                        ArrivalInput, False, ArrivalReport, local=True,
+                        example_args=("--handoff", "story.handoff.json", "--line", "8"))
 GAME_BOOKMARK = Command("game.bookmark", "离线核对作者试玩书签，定位到当次访问和门槛，不运行引擎动作",
                         BookmarkInput, False, BookmarkReport, local=True, input_limit=256 * 1024,
                         example_args=("--file", "story.arc", "--input", "SparkArc.bookmark.json"))
@@ -643,6 +660,6 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION,
-    INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_REPRODUCE, GAME_CHECK,
+    INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_ARRIVALS, GAME_REPRODUCE, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

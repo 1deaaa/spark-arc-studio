@@ -14,6 +14,8 @@
           <button type="button" v-else-if="failed" :disabled="disabled" @click="lookup(at,true)">{{ t('common.retry') }}</button>
           <template v-else-if="result">
             <small role="status">{{ t(result.points.length?'findLine.arrivals':'findLine.none',{n:result.points.length}) }}</small>
+            <button v-if="brief" type="button" @click="copy">{{ t(copied?'components.mcpConnectCard.copied':'findLine.copy') }}</button>
+            <textarea v-if="manual" readonly :aria-label="t('findLine.copy')" rows="5" :value="brief" @focus="selectText" />
             <small v-if="result.invalid">{{ t('findLine.invalid',{n:result.invalid}) }}</small>
             <button type="button" v-for="point in result.points" :key="point.route" :disabled="disabled" @click="emit('jump',point)">
               <span><Play :size="13"/> {{ label(point) }}</span>
@@ -31,10 +33,12 @@
 import {computed,onBeforeUnmount,ref,shallowRef,watch} from 'vue';
 import {Play} from '@lucide/vue';
 import {useI18n} from 'vue-i18n';
+import {useBriefCopy} from '@/composables/useBriefCopy';
+import {gameBaseline} from '@/services/gameReport';
 import {findArrivals,type GameTrial,type ReaderFocus,type ReviewRoute} from '@/services/gameTrial';
 
 const props=defineProps<{
-  trial:Pick<GameTrial,'package'>; source:string; routes:ReviewRoute[]; disabled:boolean;
+  trial:Pick<GameTrial,'package'>; source:string; intent:string; routes:ReviewRoute[]; disabled:boolean;
   displayScene:(name:string)=>string|undefined;
 }>();
 const emit=defineEmits<{jump:[point:ReaderFocus]}>();
@@ -44,12 +48,18 @@ const word=ref('');
 const query=computed(()=>word.value.trim().toLowerCase());
 const matches=computed(()=>query.value ? props.trial.package.lines.map((line,at)=>({line,at}))
   .filter(({line})=>[line.text,line.speaker,line.scene,props.displayScene(line.scene)]
-    .some(value=>value?.toLowerCase().includes(query.value))) : []);
+    .some(value=>value?.toLowerCase().includes(query.value)))
+  .sort((a,b)=>props.trial.package.source_map.locations[a.at].line-props.trial.package.source_map.locations[b.at].line) : []);
 const selected=ref<number>();
 const limit=ref(8);
 const loading=ref(false);
 const failed=ref(false);
 const result=shallowRef<Awaited<ReturnType<typeof findArrivals>>>();
+const baseline=ref('');
+const brief=computed(()=>selected.value===undefined || !baseline.value ? '' : t('findLine.request',{
+  line:props.trial.package.source_map.locations[selected.value].line, baseline:baseline.value,
+}));
+const {copy,copied,manual,selectText}=useBriefCopy(brief);
 let controller:AbortController|undefined;
 
 function label(point:ReaderFocus) {
@@ -59,6 +69,7 @@ function label(point:ReaderFocus) {
 
 function reset() {
   controller?.abort();
+  baseline.value='';
   selected.value=undefined;
   result.value=undefined;
   loading.value=failed.value=false;
@@ -68,7 +79,7 @@ function toggle(event:Event) {
   opened.value=(event.currentTarget as HTMLDetailsElement).open;
   if (!opened.value) reset();
 }
-watch([query,()=>props.source,()=>props.routes],()=>{ reset(); limit.value=8; });
+watch([query,()=>props.source,()=>props.routes,()=>props.intent],()=>{ reset(); limit.value=8; });
 onBeforeUnmount(reset);
 
 async function lookup(at:number,retry=false) {
@@ -80,7 +91,12 @@ async function lookup(at:number,retry=false) {
   const {signal}=controller=new AbortController();
   try {
     const found=await findArrivals(props.source,props.routes,at,props.trial.package.lines[at].scene,signal);
-    if (!signal.aborted) result.value=found;
+    if (signal.aborted) return;
+    result.value=found;
+    loading.value=false;
+    // 本地摘要不可用时仍可试走，不生成缺少版本约束的定位单。
+    const version=await gameBaseline(props.source,props.routes,props.intent).catch(()=>'');
+    if (!signal.aborted) baseline.value=version;
   } catch {
     if (!signal.aborted) failed.value=true;
   } finally {
@@ -92,6 +108,7 @@ async function lookup(at:number,retry=false) {
 <style scoped>
 .lookup { line-height:1.65; min-width:0; }
 summary,button { cursor:pointer; }
+textarea { width:100%; font:inherit; background:transparent; color:inherit; }
 input { width:100%; margin:.55em 0; border:0; border-bottom:1px solid var(--spark-revision-rule); background:transparent; padding:.4em; font:inherit; color:inherit; }
 button { display:grid; width:100%; gap:.15em; text-align:start; font:inherit; color:inherit; background:none; border:0; padding:.55em; overflow-wrap:anywhere; }
 button:hover,button[aria-expanded=true] { background:linear-gradient(105deg,var(--spark-revision-wash),transparent); }

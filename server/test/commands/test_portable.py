@@ -109,6 +109,12 @@ def test_portable_distribution(tmp_path):
     assert invoke(*create, code=2)["status"] == "error"
     built = invoke("game", "init", "--handoff", "ferry.json", "--output", "ferry", "--json")["data"]
     assert built["package"] == trial["package"]
+    from story.game_package import compile_package
+    package, _ = compile_package(handoff["files"]["story.arc"])
+    first = package.source_map.locations[package.entry].line
+    arrivals = invoke("game", "arrivals", "--handoff", "ferry.json", "--line", str(first), "--json")["data"]
+    assert {point["route"] for point in arrivals["points"]} == set(routes)
+    assert arrivals["source_revision"] == package.source_map.source_revision
     example = idea.parent
     review = ("game", "handoff", "--source", str(example), "--input", str(example / "review.json"),
               "--context", str(example / "context.json"), "--novel", str(example / "novel.md"), "--json")

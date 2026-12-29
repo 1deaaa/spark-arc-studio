@@ -1538,6 +1538,8 @@ const zhCN = {
   lineImpact: { title:"画面与录制 · {n} 句", hint:"这里只列出配对或改写后需要留意的台词。沿用画面仍会保留，录制资料请按语言核对。", inherit:"沿用前文的{names}", record:"录制待复核 · {names}" },
   trialFocus: { enter:"专注试演", exit:"退出专注", smaller:"缩小字号", larger:"放大字号" },
   findLine: {
+    copy: '复制给开发助手的定位单',
+    request: '请用我提供的同版交接单离线核对第 {line} 行对白。运行 python -m commands game arrivals --handoff story.handoff.json --line {line} --baseline {baseline} --json ，替换为实际交接单路径。只说明到达该句前的选择、条件和事件，标出失效路线。版本不符时停止并请我重新导出。',
     title: '凭对白找走法',
     hint: '输入台词、人物或场景',
     absent: '这份剧本里没有匹配的句子',

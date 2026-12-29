@@ -441,6 +441,8 @@ Windows PowerShell 7 可用 `$env:TEMP/sparkarc-baseline.json`。基线只从本
 
 开发助手可用 `python -m commands game reproduce --input SparkArc.pair.json --output paired.handoff.json --json`。如果作者分别交付两份含稿复测包，使用 `python -m commands game reproduce --input waiting.trial.json --after arrived.trial.json --output paired.handoff.json --json`。每个输入上限 256 KiB。两份记录必须同稿、同开局、同选择，且只多收到当前等待的一个信号。两条均需独立核对通过，确认第二条经过原等待点才输出。用 game init 在新目录试跑，game report 的 event_coverage 会列出双向覆盖数。不能用这些记录证明正式游戏已经接入信号。
 
+要核对试演台上某句对白的已有走法，使用 `python -m commands game arrivals --handoff story.handoff.json --line 8 --json`。若作者点了「复制给开发助手的定位单」，务必原样附带其中的 `--baseline`。它核对剧本、路线和意图，定位单本身不含原稿和私信，作者需另行提供对应的交接单。行号从 1 开始，取自同版「凭对白找走法」中的对白行。结果只含剧本版本、检查的路线数、首次抵达位置 points 和无法重放的 invalid_routes。每条位置包含路线编号、场景、原稿行、从零开始的访问序号 step、此前已消耗的选择和事件数。只查询交接单里已有路线，不搜索其他组合，不运行宿主动作，不核验结局预期。没有命中也可能有其他走法。退出码 5 表示有路线无法重放，保留有效结果。剧本或路线有变动须重新定位。
+
 作者在「试玩书签」下载的普通书签文件含初始物品、选项序号和事件名。经作者指定后才用 `python -m commands game bookmark --file story.arc --input SparkArc.bookmark.json --json` 离线核对，书签最多 256 KiB，也可从标准输入传入。原稿须与保存时完全相同，包括换行。此命令没有网络和模型调用，不开放服务端本地文件读取。
 
 核对成功返回 verified。line 为最后看到的原稿行，occurrence 为第几次经过，pending_line 为停在门槛时尚未进入的原稿行。行号从 1 开始，没发生的项为 null。last_action_line 仅表示经过了动作声明。退出码 5 表示原稿不一致（source_changed）或路线无法复现（path_changed）。校验值用于检查一致性，不能证明文件来源。实际引擎动作仍要在宿主中复测。

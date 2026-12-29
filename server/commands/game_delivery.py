@@ -12,7 +12,7 @@ from story.game_bindings import BindingTrace, EventCoverage
 from story.game_package import PackageError, cursor_change
 from .catalog import (
     BundleInput, BundleItem, BundleReport, BundleUnit, HandoffSource,
-    BookmarkInput, ReproduceInput, GameBatchInput, GameBatchItem, GameBatchRow, GameBatchReport, GameInitInput, GameInitReceipt, GameInput, GameCheckInput,
+    ArrivalInput, ArrivalReport, BookmarkInput, ReproduceInput, GameBatchInput, GameBatchItem, GameBatchRow, GameBatchReport, GameInitInput, GameInitReceipt, GameInput, GameCheckInput,
     HostObservation, GameReport, GameReportInput, ReplayChanges, IdeaBuildInput, YarnBuildInput, YarnReport, HandoffInput, FeedbackInput,
 )
 from .guides import GAME_GUIDE, read_guide
@@ -163,6 +163,37 @@ def _handoff_content(brief: dict):
     if len(arc.encode("utf8")) > 4_194_304:
         raise PackageError("单个剧情包的输入上限为 4 MiB")
     return arc, content.get("routes.json"), intent
+
+
+def locate_arrivals(args: ArrivalInput) -> ArrivalReport:
+    """仅返回复测位置，不导出原句、回信或角色资料。"""
+    from story.game_check import GameRoutes
+    from story.game_package import compile_package
+    from story.game_review import ReaderFocus
+    from story.game_runtime import first_arrivals
+
+    brief = read_handoff(args.handoff)
+    arc, rows, intent = _handoff_content(brief)
+    validate_handoff_baseline(brief, arc, rows, intent.strip())
+    baseline = _content_digest(arc, rows, intent.strip())
+    if args.baseline is not None and args.baseline != baseline:
+        raise PackageError("定位单与当前交接版本不符，请重新选择对白")
+    routes = _parse_delivery(route_text(rows), GameRoutes).root
+    if len({route.id for route in routes}) != len(routes):
+        raise PackageError("交接路线编号重复，无法可靠定位")
+    package, receipt = compile_package(arc)
+    matches = [i for i, location in enumerate(package.source_map.locations) if location.line == args.line]
+    if len(matches) != 1:
+        raise PackageError("请使用同一版试演台上唯一的对白行号")
+    at = matches[0]
+    result = first_arrivals(package, receipt, [route.trial_path() for route in routes], at)
+    return ArrivalReport(
+        baseline=baseline, source_revision=package.source_map.source_revision,
+        routes_checked=len(routes),
+        points=[ReaderFocus(route=routes[point.route].id, scene=package.lines[at].scene,
+                            **point.model_dump(exclude={"route"})) for point in result.arrivals],
+        invalid_routes=[routes[index].id for index in result.invalid],
+    )
 
 
 def _compile_sources(source: Path, actions_path: Path, handoff: str | dict | None = None, *,

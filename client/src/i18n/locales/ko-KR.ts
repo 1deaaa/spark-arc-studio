@@ -1538,6 +1538,8 @@ const koKR = {
   lineImpact: { title:"화면 및 녹음 · {n}줄", hint:"연결하거나 수정한 대사 중 확인할 항목만 표시합니다. 이전 화면은 유지됩니다. 언어별로 녹음 정보를 확인하세요.", inherit:"이전 장면에서 유지 · {names}", record:"녹음 확인 필요 · {names}" },
   trialFocus: { enter:"집중 모드", exit:"집중 종료", smaller:"글자 작게", larger:"글자 크게" },
   findLine: {
+    copy: '개발 도우미용 확인 요청 복사',
+    request: '제공한 같은 버전의 인계 파일로 {line}행 대사를 오프라인에서 확인하세요. python -m commands game arrivals --handoff story.handoff.json --line {line} --baseline {baseline} --json 에서 실제 파일 경로를 사용하세요. 도달 전 선택, 조건, 이벤트만 설명하고 잘못된 경로를 표시하세요. 버전이 다르면 중단하고 새 내보내기를 요청하세요.',
     title: '대사로 경로 찾기',
     hint: '대사, 화자 또는 장면',
     absent: '일치하는 대사가 없습니다',

@@ -169,17 +169,21 @@ class TrialOutcome(PackageRecord):
 def routes_to_line(request: LineQuery) -> LineRoutes:
     """只记各条样例路线首次进入的对白，条件未满足的等待位置不算到达。"""
     package, receipt = compile_package(request.source)
-    if request.at >= len(package.lines):
+    return first_arrivals(package, receipt, request.paths, request.at)
+
+
+def first_arrivals(package: GamePackage, receipt: PackageReceipt, paths: list[TrialPath], at: int) -> LineRoutes:
+    if not 0 <= at < len(package.lines):
         raise PackageError("试演位置不在本稿中")
     results = LineRoutes()
-    for index, path in enumerate(request.paths):
+    for index, path in enumerate(paths):
         try:
             run = replay_path(package, receipt, path)
         except PackageError:
             results.invalid.append(index)
             continue
         for step, visit in enumerate(run.visits):
-            if visit.at == request.at:
+            if visit.at == at:
                 results.arrivals.append(LineArrival(
                     route=index, step=step, line=package.source_map.locations[visit.at].line,
                     choices=visit.choices, events=visit.events,

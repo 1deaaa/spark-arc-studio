@@ -1538,6 +1538,8 @@ const enUS = {
   lineImpact: { title:"Visuals and recordings · {n} lines", hint:"Review paired or rewritten lines here. Inherited visuals stay in place. Check takes by language.", inherit:"Carried over · {names}", record:"Check takes · {names}" },
   trialFocus: { enter:"Focus", exit:"Exit focus", smaller:"Smaller text", larger:"Larger text" },
   findLine: {
+    copy: 'Copy replay request',
+    request: 'Check dialogue line {line} offline with my matching handoff. Run python -m commands game arrivals --handoff story.handoff.json --line {line} --baseline {baseline} --json using the actual handoff path. Explain only prior choices, requirements and events. Flag invalid routes. Stop and ask for a new export on a version mismatch.',
     title: 'Find paths to a line',
     hint: 'Dialogue, speaker or scene',
     absent: 'No matching lines in this script',
