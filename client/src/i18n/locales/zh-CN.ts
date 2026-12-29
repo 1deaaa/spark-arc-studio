@@ -2991,6 +2991,8 @@ const zhCN = {
     lost: "连接已结束或无法配对，请获取新码。",
   },
   rolePlay: {
+    scope: '带出 {n} 句前文 · 调整范围',
+    aliases: '用 A / B 代替姓名。台词中写出的人名仍会保留。',
     plain: '直接贴一句，不核对委托',
     duplicate: '这句已在对读中。',
     collect: '留作对读 · {n}/{max}',

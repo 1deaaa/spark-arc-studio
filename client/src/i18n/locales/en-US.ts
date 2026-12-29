@@ -2991,6 +2991,8 @@ const enUS = {
     lost: "Connection closed or pairing failed. Get a new code.",
   },
   rolePlay: {
+    scope: 'Include {n} earlier lines · Adjust',
+    aliases: 'Use A / B for speakers. Names inside dialogue stay unchanged.',
     plain: 'Paste one line without matching the request',
     duplicate: 'This line is already in the comparison.',
     collect: 'Add to comparison · {n}/{max}',

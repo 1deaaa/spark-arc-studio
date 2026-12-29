@@ -112,6 +112,16 @@ it('对戏只保留当前已知信念，切换时点清空，不自动复制或�
     await click('rolePlay.copyRequest');
     expect(writeText.mock.calls[1][0]).toContain('你真的想听吗？');
     expect(writeText.mock.calls[1][0]).not.toContain('还有一艘船');
+    const actions=view.findAll('button').filter(b=>b.text()==='rolePlay.agent');
+    await actions[1].trigger('click');
+    const first=view.get('.scope input');
+    expect(view.get('.excerpt').text()).toContain('你真的想听吗？');
+    await first.setValue(false);
+    await view.findAll('.scope input').at(-1)!.setValue(true);
+    await click('rolePlay.copyRequest');
+    const copied=writeText.mock.calls[2][0];
+    expect(JSON.parse(copied.slice(copied.indexOf('{')))).toMatchObject({heard:[],line:{speaker:'B'}});
+    expect(view.get('.excerpt').text()).not.toContain('你真的想听吗？');
     await click('rolePlay.swap');
     expect(view.text()).not.toContain('你真的想听吗？');
     await view.setProps({index:0});

@@ -2991,6 +2991,8 @@ const koKR = {
     lost: "연결 종료 또는 실패. 새 코드를 받으세요.",
   },
   rolePlay: {
+    scope: '앞 대사 {n}개 포함 · 범위 조정',
+    aliases: '화자를 A / B로 표시합니다. 대사 속 이름은 그대로 남습니다.',
     plain: '요청 확인 없이 한 줄 붙여넣기',
     duplicate: '이미 비교 중인 대사입니다.',
     collect: '비교에 추가 · {n}/{max}',

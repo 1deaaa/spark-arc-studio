@@ -52,9 +52,17 @@
         <small v-if="invalid" role="alert">{{ t('rolePlay.oneLine') }}</small>
         <template v-else-if="mode==='agent'">
           <p>{{ t('rolePlay.privacy') }}</p>
+          <details class="scope">
+            <summary>{{ t('rolePlay.scope',{n:outgoing.length-1}) }}{{ aliases?' · A/B':'' }}</summary>
+            <label v-for="(earlier,i) in turns.slice(0,active)" :key="i">
+              <input type="checkbox" :checked="!omitted.includes(i)" @change="toggleEarlier(i)" />
+              <span><b>{{ earlier.speaker }}</b>　{{ earlier.text }}</span>
+            </label>
+            <label><input type="checkbox" v-model="aliases" />{{ t('rolePlay.aliases') }}</label>
+          </details>
           <div class="excerpt">
-            <p v-for="(earlier,i) in turns.slice(0,active)" :key="i"><b>{{ earlier.speaker }}</b>　{{ earlier.text }}</p>
-            <strong>{{ turns[active]?.text }}</strong>
+            <p v-for="(earlier,i) in outgoing.slice(0,-1)" :key="i"><b>{{ earlier.speaker }}</b>　{{ earlier.text }}</p>
+            <strong>{{ outgoing.at(-1)?.speaker }}　{{ outgoing.at(-1)?.text }}</strong>
           </div>
           <div class="options">
             <button v-for="key in deliveries" :key="key" type="button" :aria-pressed="tone===key" @click="tone=key">
@@ -121,7 +129,21 @@ const invalid=computed(()=>edits.value.some(value=>value && /[\r\n]/.test(value.
 const turns=computed(()=>script.value.map((turn,i)=>({
   speaker:turn.speaker,text:edits.value[i]?.trim()||turn.text,
 })));
-const payload=computed(()=>invalid.value?'':lineBrief(turns.value,active.value,tone.value));
+const omitted=ref<number[]>([]);
+const aliases=ref(false);
+watch(script,()=>{ omitted.value=[]; });
+function toggleEarlier(index:number) {
+  omitted.value=omitted.value.includes(index)
+    ? omitted.value.filter(i=>i!==index) : [...omitted.value,index];
+}
+// 预览和所有交接入口都使用同一组对白。代号不改动作者写入的台词。
+const outgoing=computed(()=>turns.value.slice(0,active.value+1)
+  .filter((_,i)=>i===active.value || !omitted.value.includes(i))
+  .map(({speaker,text})=>({
+    speaker:aliases.value ? (speaker===seats.value[0].card.name?'A':'B') : speaker,
+    text,
+  })));
+const payload=computed(()=>invalid.value?'':lineBrief(outgoing.value,outgoing.value.length-1,tone.value));
 const request=computed(()=>payload.value ? t('rolePlay.task')+'\n'+payload.value : '');
 const undo=ref<{index:number;before:string;after:string}>();
 watch(script,()=>{undo.value=undefined;});
@@ -153,6 +175,8 @@ summary { cursor:pointer; }
 .options button { padding:.4em .6em; border-radius:.4em; }
 .options button:hover,.options button[aria-pressed=true],.options button[aria-expanded=true] { box-shadow:inset 0 -1px var(--spark-revision-mark); }
 .rewrite header { justify-content:space-between; }
+.scope { margin-block:.5em; color:var(--spark-revision-mark); }
+.scope label { color:var(--spark-text); }
 .excerpt { padding:.6em; margin-block:.5em; background:var(--spark-revision-paper); }
 .excerpt p { font-size:.9em; color:var(--spark-text-muted); }
 .draft { display:block; }
