@@ -144,10 +144,19 @@ class BindingImpact(BaseModel):
     event_inputs: list[EventInput] = Field(default_factory=list)
 
 
+class HostSample(BaseModel):
+    """交接单中首次走到这句的位置，不表示玩家实际选过该路线。"""
+    route: int = Field(ge=0, lt=128)
+    step: int = Field(ge=0, lt=4096)
+    choices: int = Field(ge=0, lt=4096)
+    events: int = Field(ge=0, le=128)
+
+
 class BindingTrace:
     """收集静态调用点与实际经过的路线。被条件挡住的路线只覆盖入口。"""
 
-    def __init__(self):
+    def __init__(self, *, collect_samples: bool = False):
+        self.samples: dict[int, list[HostSample]] | None = {} if collect_samples else None
         self.targets: dict[str, list[Binding]] = defaultdict(list)
         self.calls = defaultdict(list)
         self.lines = defaultdict(list)
@@ -172,6 +181,14 @@ class BindingTrace:
         if mapping:
             self.event_lines = {rule.entry: mapping.locations[rule.entry].line
                                 for rule in self.rules.values() if rule.event}
+
+    def record_samples(self, route: int, visits: list[tuple[int, int, int]]):
+        if self.samples is None:
+            return
+        for step, (at, choices, events) in enumerate(visits):
+            entries = self.samples.setdefault(at, [])
+            if len(entries) < 3 and (not entries or entries[-1].route != route):
+                entries.append(HostSample(route=route, step=step, choices=choices, events=events))
 
     def record_events(self, route: str, received: set[int], waiting: int | None):
         for entry in received:

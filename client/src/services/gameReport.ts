@@ -9,7 +9,15 @@ export interface ReplayPoint {
   kind: typeof pointKinds[number];
 }
 
+export interface HostSample {
+  route: number;
+  step: number;
+  choices: number;
+  events: number;
+}
+
 export interface HostObservation {
+  samples?: HostSample[];
   line: number;
   kind: 'action' | 'state' | 'rejected';
   count: number;
@@ -73,7 +81,7 @@ export function compareHostRecords(report: Pick<GameReport,'engines'|'host'>) {
   return {missing,paired,rows,alignment:alignHostRecords(Unity,Godot),first:rows.find(row=>row.difference)};
 }
 
-export function parseGameReport(text: string, arc?: string): GameReport {
+export function parseGameReport(text: string, arc?: string, routes?: readonly unknown[]): GameReport {
   const value = JSON.parse(text);
   if (value?.format !== 'sparkarc.replay.v1' || typeof value.baseline !== 'string' ||
     !/^[a-f0-9]{64}$/.test(value.baseline) || typeof value.note !== 'string' || value.note.length > 4096 ||
@@ -95,6 +103,22 @@ export function parseGameReport(text: string, arc?: string): GameReport {
             !['action', 'state', 'rejected'].includes(event.kind) || !Number.isInteger(event.count) ||
             event.count > 99999 || (event.kind === 'rejected' ? event.count !== 0 : event.count < 1))
           throw new Error('invalid_observation');
+        if (event.samples !== undefined) {
+          if (!Array.isArray(event.samples) || event.samples.length > 3) throw new Error('invalid_sample');
+          const used=new Set<number>();
+          for (const point of event.samples) {
+            if (!Number.isInteger(point?.route) || point.route<0 || point.route>=value.routes || used.has(point.route) ||
+                !Number.isInteger(point.step) || point.step<0 || point.step>=4096 ||
+                !Number.isInteger(point.choices) || point.choices<0 || point.choices>point.step ||
+                !Number.isInteger(point.events) || point.events<0 || point.events>128) throw new Error('invalid_sample');
+            const route=routes?.[point.route] as { choices?:unknown; events?:unknown } | undefined;
+            if (routes && (!Array.isArray(route?.choices) || route.choices.length<point.choices ||
+                (point.events && (!Array.isArray(route.events) || route.events.length<point.events)))) {
+              throw new Error('invalid_sample');
+            }
+            used.add(point.route);
+          }
+        }
       }
     }
   }

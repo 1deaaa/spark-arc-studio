@@ -111,6 +111,8 @@
         </div>
         <HostReceipt v-if="arc" :report="evidence" v-slot="{ line }">
           <ReportLine :line="line" :lines="sourceLines"><slot name="locate" :line="line" /></ReportLine>
+          <HostRoutes v-if="routes" :line="line" :host="evidence.host" :routes="routes"
+            :can-jump="canJump" :labels="labels" @jump="emit('jump',$event)" />
         </HostReceipt>
         <div v-if="reports.length>1" class="sources">
           <small>{{ t('gameHost.independent') }}</small>
@@ -164,6 +166,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {useBriefCopy} from '@/composables/useBriefCopy';
 import ReportLine from './ReportLine.vue';
+import HostRoutes from './HostRoutes.vue';
 import HostReceipt from './HostReceipt.vue';
 import EventCoverage from './EventCoverage.vue';
 import { Check, Copy, FileCheck2, Play, Send } from '@lucide/vue';
@@ -347,11 +350,13 @@ async function readReport(event:Event,append=false) {
     return;
   }
   try {
-    if (file.size > 32768) throw new Error('size');
+    // 双端宿主各至多 32 条，每条可附三个交接单路线位置。
+    if (file.size > 131072) throw new Error('size');
     const [raw, digest] = await Promise.all([file.text(), gameBaseline(props.arc, props.routes, intent.value)]);
     if (serial !== token) return;
     const data = JSON.parse(raw);
     if (!append && data?.format === 'sparkarc.proposal.v1' && props.branches) {
+      if (file.size > 32768) throw new Error('size');
       if (digest !== data.baseline) warning.value = 'gameExport.staleProposal';
       else {
         const changes = parseProposals(data, props.branches);
@@ -362,7 +367,7 @@ async function readReport(event:Event,append=false) {
       }
       return;
     }
-    const result = parseGameReport(raw, props.arc);
+    const result = parseGameReport(raw, props.arc, props.routes);
     if (digest !== result.baseline || result.routes !== props.routes.length) warning.value = 'gameExport.outdated';
     else if (append) {
       const first = reports.value[0];

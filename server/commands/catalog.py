@@ -21,7 +21,7 @@ from story.manuscript import Preview, RecutPlan, RecutReport
 from story.change_contract import REQUEST, ChangeReceipt, Proposal
 from core.text_revision import TextSnapshot
 from story.game_check import CheckReport, Issue
-from story.game_bindings import EventCoverage
+from story.game_bindings import EventCoverage, HostSample
 from story.game_package import CursorChange, PackageReceipt
 from story.trial_bookmark import BookmarkReport, TrialBookmark, TrialCase, TrialPair
 from story.game_review import FeedbackReport, ReplayPoint, ReviewPlan
@@ -217,6 +217,7 @@ class ReplayChanges(BaseModel):
 
 
 class HostObservation(BaseModel):
+    samples: list[HostSample] | None = Field(default=None, max_length=3, exclude_if=lambda value: value is None)
     line: int = Field(ge=1)
     kind: Literal["action", "state", "rejected"]
     count: int = Field(ge=0)

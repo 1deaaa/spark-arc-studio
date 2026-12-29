@@ -12,6 +12,31 @@ ROUTES = json.loads((ROOT / "routes.json").read_text(encoding="utf-8"))
 FERRY = ROOT.parents[3] / "presenter/Portable/examples/ferry"
 
 
+def test_host_samples_only_link_lines_reached_after_entry_and_successful_checks():
+    from story.game_bindings import BindingTrace
+    from story.game_runtime import replay_path
+
+    source = (FERRY / "story.arc").read_text(encoding="utf8")
+    package, receipt = compile_package(source)
+    manifest = Manifest.model_validate_json((FERRY / "actions.json").read_bytes())
+    sister, alone = GameRoutes.model_validate_json((FERRY / "routes.json").read_bytes()).root
+    waiting = alone.model_copy(update={"id": "wait", "stop": "event", "stop_scene": "江心",
+                                      "ending": "", "events": []})
+    failed = alone.model_copy(update={"id": "invalid", "ending": "没出现的台词"})
+    routes = GameRoutes(root=[waiting, sister, failed, alone])
+    trace = BindingTrace(collect_samples=True)
+    check = inspect_package(package, manifest, None, routes, source=source, trace=trace)
+    assert [issue.code for issue in check.issues] == ["route_ending_missing"]
+    assert [p.route for p in trace.samples[package.entry]] == [0, 1, 3]
+    arrival = next(rule.entry for rule in package.rules if rule.scene == "江心")
+    assert [p.route for p in trace.samples[arrival]] == [3]
+    for index, points in trace.samples.items():
+        for point in points:
+            run = replay_path(package, receipt, routes.root[point.route].trial_path())
+            visit = run.visits[point.step]
+            assert (visit.at, visit.choices, visit.events) == (index, point.choices, point.events)
+
+
 def test_event_coverage_is_per_entry_and_excludes_failed_routes():
     from story.game_bindings import BindingTrace, EventCoverage
 

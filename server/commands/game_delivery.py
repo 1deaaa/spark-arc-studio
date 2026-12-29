@@ -395,7 +395,7 @@ def _replay_evidence(path: str, engine: str, fingerprints: str, phase: str | Non
     return match[1], match[2]
 
 
-def _host_evidence(path: str, engine: str, story_digest: str, package) -> list[HostObservation]:
+def _host_evidence(path: str, engine: str, story_digest: str, package, trace: BindingTrace) -> list[HostObservation]:
     """只接收位置和计数。宿主的原始日志、玩家状态与回调参数留在开发端。"""
     prefix = "SparkArc.Host.v1 "
     records = [line.strip()[len(prefix):] for line in _delivery_text(path).splitlines()
@@ -418,7 +418,8 @@ def _host_evidence(path: str, engine: str, story_digest: str, package) -> list[H
                 or (kind == "action" and not 0 < count <= len(node.actions))
                 or (kind == "state" and not 0 < count <= changes.get(node.scene, 0))):
             raise PackageError(f"{engine} 原稿第 {line} 行与宿主报告的动作或状态数量不符")
-        result.append(HostObservation(line=line, kind=kind, count=count))
+        samples = trace.samples.get(index, []) if trace.samples is not None else None
+        result.append(HostObservation(line=line, kind=kind, count=count, samples=samples))
     return result
 
 
@@ -426,7 +427,7 @@ def report_game(args: GameReportInput):
     """只汇总两端验收脚本在全部路线通过后产生的摘要，不携带原稿和日志。"""
     kit = Path(__file__).resolve().parents[2] / "presenter/Portable"
     manifest = Path(args.manifest) if args.manifest else kit / "actions.json"
-    trace = BindingTrace()
+    trace = BindingTrace(collect_samples=bool(args.unity_host_log or args.godot_host_log))
     package, receipt, check, files, intent = _compile_sources(kit, manifest, args.handoff, trace=trace)
     if check.issues:
         raise PackageError("交接单未通过路线或动作检查")
@@ -455,7 +456,7 @@ def report_game(args: GameReportInput):
         elif _replay_evidence(path, engine, fingerprints, None):
             recovery[engine] = "memory"
         if observed:
-            host[engine] = _host_evidence(observed, engine, story_digest, package)
+            host[engine] = _host_evidence(observed, engine, story_digest, package, trace)
         engines.append(engine)
     if not engines:
         raise PackageError("请提供本次 Unity 或 Godot 的路线验证日志")

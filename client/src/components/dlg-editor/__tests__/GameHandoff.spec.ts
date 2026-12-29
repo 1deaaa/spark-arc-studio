@@ -11,6 +11,30 @@ vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string,params:unknown) =>
   ['gameRecovery.task','gameRecovery.eventTask','gameExport.checkId'].includes(key) ? JSON.stringify(params) : key }) }));
 
+it('按本地交接单显示宿主位置之前的选择与信号，不泄露后续走法',async()=>{
+  const arc='启航\n停泊';
+  const routes=[{id:'a',choices:['登船','秘密结局'],events:['arrive','later'],ending:'到港'}];
+  const sample={route:0,step:2,choices:1,events:1};
+  const make=(samples:unknown)=>({format:'sparkarc.replay.v1',engines:['Unity'],routes:1,baseline,note:'',
+    host:{Unity:[{line:2,kind:'state',count:1,samples}]}});
+  const baseline=await gameBaseline(arc,routes,'');
+  for (const invalid of [[sample,sample],[{...sample,step:0}],[{...sample,route:1}],[{...sample,events:3}],null]) {
+    expect(()=>parseGameReport(JSON.stringify(make(invalid)),arc,routes)).toThrow();
+  }
+  const view=mount(GameHandoff,{props:{arc,routes,canJump:true,labels:{events:{arrive:'抵达港口'}}}});
+  const picker=view.get('input[type=file]');
+  Object.defineProperty(picker.element,'files',{value:[{size:1024,text:async()=>JSON.stringify(make([sample]))}]});
+  await picker.trigger('change');
+  await vi.waitFor(()=>expect(view.text()).toContain('gameHost.sampleTitle'));
+  const panel=view.getComponent({name:'HostRoutes'});
+  expect(panel.text()).toContain('登船');
+  expect(panel.text()).not.toContain('秘密结局');
+  expect(panel.text()).not.toContain('later');
+  await panel.get('button').trigger('click');
+  expect(view.emitted('jump')).toEqual([[{...sample,line:2,kind:'line'}]]);
+  view.unmount();
+});
+
 it('同版独立回执只并读实测字段，错误文件保留首份，换稿同时失效', async()=>{
   const arc='开门';
   const routes=[{id:'A',choices:[],ending:'入场'}];
