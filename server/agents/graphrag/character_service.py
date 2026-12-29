@@ -91,7 +91,7 @@ class CharacterGraphService(GraphRAGService):
             for chunk in chunks
         ]
 
-    def _compute_file_hashes(self) -> dict[str, str]:
+    def _compute_file_hashes(self, limits: dict[str, list[str]] | None = None) -> dict[str, str]:
         """只让世界观和角色名目录影响角色图过期判断。"""
         worldview = self._worldview_text()
         roster = "\n".join(self._character_roster())

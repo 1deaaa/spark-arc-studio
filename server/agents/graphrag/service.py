@@ -314,7 +314,7 @@ class GraphRAGService:
         except Exception:
             return ""
 
-    def _compute_file_hashes(self) -> dict[str, str]:
+    def _compute_file_hashes(self, limits: dict[str, list[str]] | None = None) -> dict[str, str]:
         """计算当前构建源的内容哈希（仅含真正喂给图谱的文件）。
 
         与 :meth:`_collect_source_documents` 的过滤边界一致。角色姓名与正文
@@ -327,6 +327,7 @@ class GraphRAGService:
             self.project_name,
             max_source_chars=self._max_source_chars,
             strict_read=True,
+            limits=limits,
         )
 
         for pf in project_files:
@@ -887,9 +888,10 @@ class GraphRAGService:
                     if not self._matches_source_version(metadata) or not isinstance(metadata.get("file_hashes"), dict):
                         needs_rebuild = True
                     else:
-                        delta = index_delta(metadata, self._compute_file_hashes())
+                        limits: dict[str, list[str]] = {}
+                        delta = index_delta(metadata, self._compute_file_hashes(limits))
                         needs_rebuild = any(delta.values())
-                        source_changes = summarize_sources(delta)
+                        source_changes = summarize_sources({**delta, **limits})
                 except Exception:
                     build_state = {**build_state, "status": "error", "stage": "freshness",
                                    "error": "无法核对图谱来源，请检查文件可读性后重试"}

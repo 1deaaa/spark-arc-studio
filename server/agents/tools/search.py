@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from core.request_context import current_user_id, get_current_project_name
 from core.character_store import read_character_records, upsert_character
 from core.utils import get_project_path
+from story.index_changes import source_limit_notice, summarize_sources
 from agents.text_search import (
     RegexPatternError,
     RegexSearchTimeoutError,
@@ -314,12 +315,15 @@ def search_project(
     scope_values = set(scope or [])
     attachment_only = scope_values == {"attachment"}
     include_attachments = "attachment" in scope_values
+    limits: dict[str, list[str]] = {}
     project_files = collect_project_files(
         user_id,
         project_name,
         max_source_chars=SEARCH_MAX_SOURCE_CHARS,
         include_attachments=include_attachments,
+        limits=limits,
     )
+    notice = "" if attachment_only else source_limit_notice(summarize_sources(limits))
     outline_data = load_outline_data(user_id, project_name)
     project_path = get_project_path(user_id, project_name)
 
@@ -443,7 +447,7 @@ def search_project(
     _store_search_results(results)
 
     if not results:
-        return f"正则搜索 \"{pattern}\" 未找到匹配。"
+        return notice + f"正则搜索 \"{pattern}\" 未找到匹配。"
 
     if reached_limit:
         summary = f"正则搜索 \"{pattern}\" 返回前 {len(results)} 处匹配（已达到结果上限）：\n"
@@ -470,7 +474,7 @@ def search_project(
         lines.append(f"  {r['context']}")
         lines.append("")
 
-    return "\n".join(lines)
+    return notice + "\n".join(lines)
 
 
 @tool(args_schema=SemanticSearchInput)
@@ -510,7 +514,9 @@ def semantic_search(query: str, scope: list[str] | None = None, k: int = 8) -> s
             vector_filter = {"format_key": {"$in": scope}}
 
     try:
-        hits = service.query(query, k=k, filter=vector_filter)
+        sources = {}
+        hits = service.query(query, k=k, filter=vector_filter, source_summary=sources)
+        notice = "" if set(scope or []) == {"attachment"} else source_limit_notice(sources)
     except IndexBuildNotReadyError as e:
         build_state = (e.status_payload or {}).get("build_state", {})
         progress = build_state.get("progress", {})
@@ -580,7 +586,7 @@ def semantic_search(query: str, scope: list[str] | None = None, k: int = 8) -> s
 
     if not results:
         return (
-            f"语义搜索 \"{query}\" 未在当前项目或已上传附件中找到相关内容。"
+            notice + f"语义搜索 \"{query}\" 在本次检索范围内未找到相关内容。"
             "如果项目内容刚有新增或改写，请引导用户前往「设置 → 语义检索」手动刷新，"
             "或告知用户下次进入工作台时系统会自动检查差异并后台增量更新。"
         )
@@ -608,7 +614,7 @@ def semantic_search(query: str, scope: list[str] | None = None, k: int = 8) -> s
         lines.append(f"  {preview}")
         lines.append("")
 
-    return "\n".join(lines)
+    return notice + "\n".join(lines)
 
 
 @tool(args_schema=ReplaceFromSearchInput)

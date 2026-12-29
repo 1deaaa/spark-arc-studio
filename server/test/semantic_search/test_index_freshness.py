@@ -40,7 +40,7 @@ def test_changed_sources_only_describe_safe_names_without_second_scan(index, mon
     monkeypatch.setattr(index, "_load_meta", lambda: {"file_hashes": hashes, "file_doc_ids": {}})
     calls = []
 
-    def current():
+    def current(limits):
         calls.append(True)
         return {"stories/卷一/港口.md": "revised", "世界观.txt": "new"}
 
@@ -52,6 +52,17 @@ def test_changed_sources_only_describe_safe_names_without_second_scan(index, mon
     assert result["added_files"] == {"count": 1, "titles": ["世界观.txt"]}
     assert result["removed_files"]["count"] == 3
     assert "secret" not in str(result) and "private" not in str(result)
+
+
+def test_partial_coverage_is_not_a_reason_to_rebuild(index, monkeypatch):
+    def current(limits):
+        limits.update(partial_files=["stories/首章.md"], skipped_files=["", "stories/次章.md"])
+        return {}
+
+    monkeypatch.setattr(index, "_compute_file_hashes", current)
+    status = index.get_status()
+    assert not status["needs_rebuild"]
+    assert status["source_changes"]["skipped_files"] == {"count": 2, "titles": ["次章.md"]}
 
 
 def test_index_without_metadata_requires_rebuild(index, monkeypatch):

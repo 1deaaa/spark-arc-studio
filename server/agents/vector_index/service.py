@@ -806,6 +806,8 @@ class VectorIndexService:
         k: int = 8,
         filter: Optional[dict] = None,
         score_threshold: float = 0.0,
+        *,
+        source_summary: dict | None = None,
     ) -> list[SearchHit]:
         """
         语义相似度搜索。
@@ -855,6 +857,8 @@ class VectorIndexService:
                 attachment_chunk_index=int(row.get("attachment_chunk_index") or 0),
             ))
 
+        if source_summary is not None:
+            source_summary.update(status.get("source_changes", {}))
         return hits
 
     # ==================== 状态管理 ====================
@@ -884,9 +888,10 @@ class VectorIndexService:
                 }
         elif check_freshness and exists and metadata and build_state.get("status") not in (_ACTIVE_BUILD_STATUSES | {"error"}):
             try:
-                delta = index_delta(metadata, self._compute_file_hashes())
+                limits: dict[str, list[str]] = {}
+                delta = index_delta(metadata, self._compute_file_hashes(limits))
                 needs_rebuild = any(delta.values())
-                source_changes = summarize_sources(delta)
+                source_changes = summarize_sources({**delta, **limits})
             except Exception:
                 # 临时读取失败不能证明索引仍有效，也不应据此自动启动重建。
                 build_state = {
@@ -1093,7 +1098,7 @@ class VectorIndexService:
             and isinstance(metadata.get("file_doc_ids"), dict)
         )
 
-    def _compute_file_hashes(self) -> dict[str, str]:
+    def _compute_file_hashes(self, limits: dict[str, list[str]] | None = None) -> dict[str, str]:
         """计算当前索引输入源的内容哈希。
 
         除项目正文文件外，若项目开启了附件入索，也必须把附件哈希纳入，
@@ -1106,6 +1111,7 @@ class VectorIndexService:
             self.project_name,
             max_source_chars=_VECTOR_INDEX_MAX_SOURCE_CHARS,
             strict_read=True,
+            limits=limits,
         )
         for pf in files:
             hashes[pf.rel_path] = hashlib.md5(pf.content.encode("utf-8")).hexdigest()

@@ -29,6 +29,16 @@ def index_delta(metadata: dict, current_hashes: dict[str, str]) -> dict[str, lis
     }
 
 
+def source_limit_notice(summary: dict) -> str:
+    """仅提示范围，避免把文件名混作模型指令。"""
+    partial = summary.get("partial_files", {}).get("count", 0)
+    skipped = summary.get("skipped_files", {}).get("count", 0)
+    if not partial and not skipped:
+        return ""
+    return (f"项目取材达到上限，{partial} 项只读开头，{skipped} 项未读取。"
+            "未命中不能证明原文没有，请按章节核对。\n")
+
+
 def summarize_sources(delta: dict[str, list[str]]) -> dict:
     result = {}
     for kind, keys in delta.items():

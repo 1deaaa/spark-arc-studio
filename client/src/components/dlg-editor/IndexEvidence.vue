@@ -1,6 +1,9 @@
 <template>
   <details class="sources">
-    <summary>{{ t('sourceReview.title') }}</summary>
+    <summary>
+      {{ t('sourceReview.title') }}
+      <strong v-if="limited"> · {{ t('sourceReview.limited') }}</strong>
+    </summary>
     <small>{{ t('sourceReview.scope') }}</small>
     <div v-for="group in groups" :key="group.name">
       <b>{{ t('sourceReview.'+group.name) }}</b>
@@ -55,6 +58,9 @@ const groups=computed(()=>[
   {name:'graph',changes:graph.value?.source_changes},
 ].map(({name,changes})=>({name,rows:Object.entries(changes ?? {}).map(([kind,data])=>({kind,...data}))}))
   .filter(group=>group.rows.length || (group.name==='graph' && (failed.value || graph.value))));
+const limited=computed(()=>groups.value.some(group=>group.rows.some(
+  row=>row.kind==='partial_files' || row.kind==='skipped_files'
+)));
 const graphState=computed(()=>{
   const result=graph.value;
   const status=result?.buildState.status;

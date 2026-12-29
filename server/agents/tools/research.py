@@ -107,13 +107,14 @@ def graph_rag_tool(
 
     user_id, project_name = ToolExecutionContext.get_context()
     caller_agent_id = ToolExecutionContext.get_agent_id()
+    from story.index_changes import source_limit_notice
     service = GraphRAGService(user_id=user_id, project_name=project_name)
 
     try:
         manual_relations = _manual_relation_lines(user_id, project_name)
         if action == "status":
             status = service.get_status(check_freshness=True)
-            result = _format_status_lines(status)
+            result = source_limit_notice(status.get("source_changes", {})) + _format_status_lines(status)
             result += f"\n- 作者确认关系数: {len(manual_relations)}"
             return result
 
@@ -137,6 +138,7 @@ def graph_rag_tool(
             max_hops=max_hops,
             max_edges=max_edges,
         )
+        notice = source_limit_notice(status.get("source_changes", {}))
         matched = payload.get("matched_entities") or []
         entities_line = ", ".join(matched) if matched else "(无)"
 
@@ -170,13 +172,13 @@ def graph_rag_tool(
             else:
                 lines.append("- (暂无)")
 
-            return "\n".join(lines)
+            return notice + "\n".join(lines)
 
         manual_text = "\n\n作者确认关系（优先保持）\n" + "\n".join(f"- {line}" for line in manual_relations)
         if not manual_relations:
             manual_text += "- 暂无"
         return (
-            "GraphRAG 查询结果\n"
+            notice + "GraphRAG 查询结果\n"
             f"- mode: {payload.get('mode')}\n"
             f"- matched_entities: {entities_line}\n\n"
             f"{payload.get('answer') or '未生成回答。'}"

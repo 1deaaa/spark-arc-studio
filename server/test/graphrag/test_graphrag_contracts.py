@@ -216,6 +216,14 @@ def test_project_file_collector_reads_nested_story_files(monkeypatch, tmp_path: 
     )
 
     files = collect_project_files("11", "demo")
+    (project_path / "世界观.txt").write_text("12345", encoding="utf8")
+    limits = {}
+    collected = collect_project_files("11", "demo", max_source_chars=4, limits=limits)
+    assert [item.content for item in collected] == ["1234"]
+    assert limits == {"partial_files": ["世界观.txt"], "skipped_files": ["stories/一 · 开端/1-1 钟楼交易.arc"]}
+    exact = {}
+    collect_project_files("11", "demo", max_source_chars=5, limits=exact)
+    assert exact == {"skipped_files": limits["skipped_files"]}
 
     assert any(item.rel_path == "stories/一 · 开端/1-1 钟楼交易.arc" for item in files)
 
@@ -322,11 +330,11 @@ def test_graph_freshness_shows_affected_sources_and_rejects_unreadable_inputs(mo
     monkeypatch.setattr(service, "get_build_state", lambda: {"status":"ready"})
     monkeypatch.setattr(service, "_load_metadata", lambda: {
         "chunking_strategy": GRAPHRAG_CHUNKING_STRATEGY_VERSION, "file_hashes":{"世界观.txt":"a"}})
-    monkeypatch.setattr(service, "_compute_file_hashes", lambda: {"世界观.txt":"b"})
+    monkeypatch.setattr(service, "_compute_file_hashes", lambda limits: {"世界观.txt":"b"})
     status = service.get_status()
     assert status["needs_rebuild"] and status["source_changes"]["changed_files"]["titles"] == ["世界观.txt"]
 
-    def unreadable():
+    def unreadable(limits):
         raise OSError("内部路径")
 
     monkeypatch.setattr(service, "_compute_file_hashes", unreadable)

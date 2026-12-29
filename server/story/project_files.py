@@ -235,6 +235,7 @@ def collect_project_files(
     *,
     include_attachments: bool = False,
     strict_read: bool = False,
+    limits: dict[str, list[str]] | None = None,
 ) -> list[ProjectFile]:
     """
     收集项目下所有文本文件，按叙事顺序排列。
@@ -274,14 +275,21 @@ def collect_project_files(
     results: list[ProjectFile] = []
     total_chars = 0
 
+    def note_limit(kind: str, key: str) -> None:
+        if limits is not None:
+            limits.setdefault(kind, []).append(key)
+
     def append_physical_file(file_path: str) -> None:
         nonlocal total_chars
-        if not os.path.isfile(file_path) or total_chars >= max_source_chars:
+        if not os.path.isfile(file_path):
             return
         rel_path = os.path.relpath(file_path, project_path).replace("\\", "/")
         filename = os.path.basename(file_path)
         format_key = classify_file(rel_path, filename)
         if format_key is None:
+            return
+        if total_chars >= max_source_chars:
+            note_limit("skipped_files", rel_path)
             return
 
         try:
@@ -304,9 +312,8 @@ def collect_project_files(
             )
 
         remaining = max_source_chars - total_chars
-        if remaining <= 0:
-            return
         if len(text) > remaining:
+            note_limit("partial_files", rel_path)
             text = text[:remaining]
 
         total_chars += len(text)
@@ -324,7 +331,10 @@ def collect_project_files(
 
     store_path = get_character_store_path(user_id, project_name)
     for character_id, record in character_records.items():
-        if is_system_character_id(character_id) or total_chars >= max_source_chars:
+        if is_system_character_id(character_id):
+            continue
+        if total_chars >= max_source_chars:
+            note_limit("skipped_files", "")
             continue
         text = enrich_character_content(
             record["content"], character_id, record["name"]
@@ -332,6 +342,8 @@ def collect_project_files(
         if not text:
             continue
         remaining = max_source_chars - total_chars
+        if len(text) > remaining:
+            note_limit("partial_files", "")
         text = text[:remaining]
         total_chars += len(text)
         results.append(ProjectFile(
