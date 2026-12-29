@@ -126,3 +126,40 @@ def test_credits_are_explicit_private_and_bound_to_the_verified_image(owner):
     edit.update(revision=current["revision"], state="restricted")
     assert client.put(URL, json=edit).json()["images"][0]["credit"] == ""
     assert all(not row["credit"] for row in client.get(URL).json()["images"])
+
+def test_public_credit_requires_author_preview_review_and_current_image(owner, monkeypatch):
+    from types import SimpleNamespace
+    from story.image_permissions import public_credits
+
+    client, user, root, snapshot = owner
+    monkeypatch.setattr(versions, "get_disable_public_share", lambda: False)
+    monkeypatch.setattr(versions, "is_force_public_share_review_effective", lambda: True)
+    seen = []
+    def review(uid, text, target):
+        seen.append((uid, text))
+        return SimpleNamespace(decision="REJECT" if len(seen)==1 else "PASS")
+    monkeypatch.setattr(versions, "review_share_text", review)
+    day = next(row for row in client.get(URL).json()["images"] if row["key"]=="day")
+    edit = dict(images={"day":day["digest"]}, revision="initial", state="confirmed", note="内部来源", credit="港口 · 阿青")
+    record = client.put(URL, json=edit).json()
+    assert not record["published"] and public_credits(snapshot) == ""
+    path = URL + "/credits"
+    request = dict(revision=record["revision"], text=edit["credit"])
+    user["user_id"] = "8"
+    assert client.put(path, json=request).status_code == 404
+    user["user_id"] = "7"
+    assert client.put(path, json=dict(request, text=edit["note"])).status_code == 409
+    assert not seen
+    assert client.put(path, json=request).status_code == 403
+    assert public_credits(snapshot) == ""
+    approved = client.put(path, json=request).json()
+    assert approved["published"] and public_credits(snapshot) == edit["credit"]
+    assert seen == [("7", edit["credit"])] * 2
+    assert client.put(path, json=request).status_code == 409
+    (root/"assets/presentation/backgrounds/day.png").write_bytes(b"replacement")
+    assert public_credits(snapshot) == ""
+    monkeypatch.setattr(versions, "get_disable_public_share", lambda: True)
+    removed = client.put(path, json=dict(revision=approved["revision"], text="")).json()
+    assert not removed["published"] and len(seen)==2
+    (root/"assets/presentation/backgrounds/day.png").write_bytes(b"day")
+    assert public_credits(snapshot) == ""

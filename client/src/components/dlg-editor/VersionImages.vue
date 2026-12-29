@@ -17,6 +17,14 @@
               <Download :size="16" /> {{ t('imageCheck.download') }}
             </button>
           </template>
+          <template v-if="credits.text || report.published">
+            <small>{{ t(report.published?'imageCheck.visible':'imageCheck.publishHint') }}</small>
+            <button type="button" :disabled="saving || loading || !!picked.length || (!report.published && [...credits.text].length>16000)"
+              @click="setPublication(!report.published)">
+              {{ t(report.published?'imageCheck.withdraw':'imageCheck.publish') }}
+            </button>
+            <small v-if="!report.published && [...credits.text].length>16000">{{ t('imageCheck.tooLong') }}</small>
+          </template>
         </details>
         <label class="filter"><input type="checkbox" v-model="onlyPending" />{{ t('imageCheck.only') }}</label>
         <div class="images">
@@ -71,7 +79,7 @@ const {t}=useI18n();
 const options=['confirmed','restricted','unreviewed'] as const;
 type Decision=typeof options[number];
 type Item={key:string;title:string;kind:string;path:string;source:'upload'|'ai'|'unknown';status:Decision|'missing'|'changed';credit?:string;note:string;digest:string|null};
-type Report={revision:string;images:Item[]};
+type Report={revision:string;images:Item[];published?:boolean};
 const report=shallowRef<Report>();
 const loading=ref(false);
 const saving=ref(false);
@@ -86,6 +94,26 @@ function creditSheet(images:Item[]) {
   return {count:lines.length,text:[...new Set(lines)].join('\n\n')};
 }
 const credits=computed(()=>creditSheet(report.value?.images??[]));
+async function setPublication(show:boolean) {
+  if(saving.value || loading.value || picked.value.length || !report.value) return;
+  const text=show ? credits.value.text : '';
+  if(show && (!text || !window.confirm(t('imageCheck.confirm')+'\n\n'+text))) return;
+  saving.value=true;
+  message.value='';
+  try {
+    const res=await fetchWithAuth(url.value+'/credits',{
+      method:'PUT',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({revision:report.value.revision,text}),
+    });
+    if(res.status===409) {message.value='conflict';return;}
+    if(res.status===403) {message.value='denied';return;}
+    if(!res.ok) throw Error();
+    report.value=await res.json();
+    message.value=show?'visible':'withdrawn';
+  } catch {
+    message.value='failed';
+  } finally {saving.value=false;}
+}
 async function exportCredits() {
   if(saving.value || loading.value || picked.value.length || !credits.value.text) return;
   const preview=credits.value;
@@ -168,7 +196,7 @@ async function save() {
     if (!res.ok) throw Error();
     const result:Report=await res.json();
     const updated=new Map(result.images.map(row=>[row.key,row]));
-    report.value={revision:result.revision,images:images.map(row=>updated.get(row.key)??row)};
+    report.value={revision:result.revision,published:result.published,images:images.map(row=>updated.get(row.key)??row)};
     clear();
     message.value='saved';
   } catch {

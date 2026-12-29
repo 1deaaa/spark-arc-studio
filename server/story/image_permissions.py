@@ -34,8 +34,15 @@ class Decision(BaseModel):
         return self
 
 
-class Edit(Decision):
+class Revision(BaseModel, extra="forbid", strict=True):
     revision: str = Field(pattern=r"^(?:initial|[a-f0-9]{32})$")
+
+
+class CreditEdit(Revision):
+    text: str = Field(max_length=16000)
+
+
+class Edit(Decision, Revision):
     images: dict[str, str] = Field(min_length=1, max_length=128)
 
 
@@ -45,6 +52,7 @@ class Record(Decision):
 
 class Ledger(BaseModel, extra="forbid"):
     revision: str = "initial"
+    published: str = ""
     items: dict[str, Record] = Field(default_factory=dict)
 
 
@@ -70,6 +78,10 @@ class ReviewSummary(BaseModel):
 class Inventory(BaseModel):
     revision: str
     images: list[Image]
+    published: bool = False
+
+    def credit_text(self) -> str:
+        return _credits(self.images)
 
     def summary(self) -> ReviewSummary:
         return ReviewSummary(
@@ -111,7 +123,30 @@ def _image(root: str, key: str, asset: dict, original: dict, sealed: dict, ledge
     return image
 
 
-def review_images(snapshot: str, edit: Edit | None = None) -> Inventory:
+def _credits(images: list[Image]) -> str:
+    return "\n\n".join(dict.fromkeys(row.credit for row in images if row.status == "confirmed" and row.credit))
+
+
+def public_credits(snapshot: str) -> str:
+    """仅返回作者确认公开且仍与本版素材相符的完整文字。核对失败不影响作品阅读。"""
+    try:
+        root = pm.snapshot_sidecar_dir(snapshot)
+        if os.path.realpath(root) != os.path.abspath(root):
+            return ""
+        ledger = _read(Path(safe_join(root, ".image-permissions.json")))
+        if not ledger.published:
+            return ""
+        manifest = pm.load_manifest_from_root(root, strict=True)
+        sealed = pm.snapshot_image_digests(snapshot, strict=True)
+        images = [_image(root, key, asset, manifest["assets"][key], sealed, ledger)
+                  for key, asset in pm.web_manifest(manifest)["assets"].items()
+                  if key in ledger.items and ledger.items[key].credit]
+        return ledger.published if ledger.published == _credits(images) else ""
+    except (OSError, ValueError, RecursionError):
+        return ""
+
+
+def review_images(snapshot: str, edit: Edit | CreditEdit | None = None) -> Inventory:
     """整批验证后一次落盘。缺图、版本冲突、旧记录不可读时不部分保存。"""
     root = pm.snapshot_sidecar_dir(snapshot)
     if not os.path.isfile(snapshot) or os.path.realpath(root) != os.path.abspath(root):
@@ -127,12 +162,17 @@ def review_images(snapshot: str, edit: Edit | None = None) -> Inventory:
         assets = pm.web_manifest(manifest)["assets"]
         sealed = pm.snapshot_image_digests(snapshot, strict=True)
         # 保存只读回所选文件。未选文件沿用上次盘点，由下一次主动查询刷新。
-        keys = list(edit.images) if edit else list(assets)
+        keys = list(edit.images) if isinstance(edit, Edit) else list(assets)
         if edit and not set(keys).issubset(assets):
             raise ReviewConflict()
         images = [_image(root, key, assets[key], manifest["assets"][key], sealed, ledger) for key in keys]
-        if edit:
+        if isinstance(edit, CreditEdit):
+            if edit.text and edit.text != _credits(images):
+                raise ReviewConflict()
+            ledger.published = edit.text
+        if isinstance(edit, Edit):
             for image in images:
+                previous_credit = ledger.items[image.key].credit if image.key in ledger.items else ""
                 if not image.digest or edit.images[image.key] != image.digest:
                     raise ReviewConflict()
                 if edit.state == "unreviewed":
@@ -145,8 +185,11 @@ def review_images(snapshot: str, edit: Edit | None = None) -> Inventory:
                     ledger.items[image.key] = Record(state=edit.state, note=edit.note.strip(),
                                                      credit=image.credit, digest=image.digest)
                 image.status, image.note = edit.state, edit.note.strip()
+                if previous_credit != image.credit:
+                    ledger.published = ""
+        if edit:
             ledger.revision = uuid.uuid4().hex
             save_json_file_atomic(str(path), ledger.model_dump())
             if _read(path) != ledger:
                 raise ValueError("无法读回版本记录")
-        return Inventory(revision=ledger.revision, images=images)
+        return Inventory(revision=ledger.revision, images=images, published=bool(ledger.published))

@@ -180,6 +180,7 @@
           </div>
           <h1>{{ t('views.player.desktop.theEnd') }}</h1>
           <p>{{ t('views.player.desktop.thanksForPlaying') }}</p>
+          <ImageCredits :text="credits" />
           <button v-if="forks.length" class="reconsider" type="button" @click="historyPanel?.open()">
             <GitFork :size="17" />{{ t('forks.title') }}
           </button>
@@ -203,6 +204,7 @@ import { ChevronsRight, GitFork } from '@lucide/vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { fetchWithAuth } from '@/services/apiClient';
+import ImageCredits from './ImageCredits.vue';
 import type { PresentationAsset, PresentationManifest, PresentationPayload } from '@/services/presentationService';
 import PlaytestCard from './PlaytestCard.vue';
 import { createTrail, type PlaytestPoint, type PlaytestLayout, type PlaytestJump, type PlaytestSnapshot } from '@/services/playtestCard';
@@ -230,6 +232,7 @@ type PlayerDataResponse = {
   characters?: Record<string, string>;
   registry?: Record<string, unknown>;
   presentation?: PresentationPayload;
+  credits?: string;
   show_full_directory?: boolean;
 };
 
@@ -294,6 +297,7 @@ const scriptProgressStorageKey = computed(() => {
 
 const loading = ref(true);
 const error = ref<string | null>(null);
+const credits = ref('');
 const gameEnded = ref(false);
 const stageRef = ref<HTMLElement | null>(null);
 const storyData = ref<StoryScene[]>([]);
@@ -770,6 +774,7 @@ async function loadGame() {
     if (sequence !== loadSequence) return;
     scriptRevision = data.script_revision || '';
     novel.value = data.format === 'novel' ? data : undefined;
+    credits.value = data.credits ?? '';
     showFullDirectory.value = data.show_full_directory !== false;
     const presentation = data.presentation || {};
     presentationManifest.value = presentation.manifest || null;

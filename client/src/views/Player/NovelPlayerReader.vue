@@ -91,6 +91,7 @@
                 <input type="checkbox" :checked="reduced || options.still" :disabled="reduced" @change="options.still = !options.still" />
               </label>
             </div>
+            <ImageCredits :text="credits" />
             <p v-if="meta.description" class="drawer-description">{{ meta.description }}</p>
           </div>
         </aside>
@@ -141,6 +142,7 @@
 </template>
 
 <script setup lang="ts">
+import ImageCredits from './ImageCredits.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -172,6 +174,7 @@ function cleanTitle(raw: string | undefined | null, fallback: string): string {
 type NovelDataResponse = {
   format?: string;
   content?: string;
+  credits?: string;
   plates?: ReaderPlate[];
   show_full_directory?: boolean;
 };
@@ -298,6 +301,7 @@ const loading = ref(true);
 const error = ref('');
 const meta = ref({ title: '', description: '' });
 const rawContent = ref('');
+const credits = ref('');
 const plates = ref<ReaderPlate[]>([]);
 const readingMode = ref<'page' | 'scroll'>('page');
 const currentPage = ref(0);
@@ -926,6 +930,7 @@ async function loadNovel() {
       title: cleanTitle(info.title, info.project_name || t('views.player.novelReader.untitledNovel')),
       description: info.description || '',
     };
+    credits.value = data.credits ?? '';
     plates.value = data.plates ?? [];
     rawContent.value = String(data.content || '');
     // 先挂载阅读区再恢复滚动位置，加载占位阶段尚无可测量的正文。

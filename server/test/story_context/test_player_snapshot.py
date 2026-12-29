@@ -76,15 +76,26 @@ def test_feedback_metadata_follows_snapshot_access(tmp_path, monkeypatch):
     monkeypatch.setattr(routes_share, "_get_optional_current_user", lambda request: user)
     app = FastAPI()
     app.include_router(routes_share.share_router)
+    credit_reads = []
+    def read_credits(snapshot):
+        credit_reads.append(snapshot)
+        return "夜航 · 画师"
+    monkeypatch.setattr(routes_share, "public_credits", read_credits)
     with TestClient(app) as client:
         for url in ("/api/play/fixture/data", "/api/play/v/fixture/data"):
             user.clear()
             record.is_shared = True
             public = client.get(url)
             assert public.headers["cache-control"] == "private, no-store"
+            if "/v/" in url:
+                assert public.json()["credits"] == "夜航 · 画师"
+            else:
+                assert "credits" not in public.json()
             feedback = public.json()["playtest"]
             assert feedback["owner"] is False
             record.is_shared = False
+            reads = len(credit_reads)
             assert client.get(url).status_code == 404
+            assert len(credit_reads) == reads
             user["user_id"] = "7"
             assert client.get(url).json()["playtest"] == {**feedback, "owner": True}

@@ -15,11 +15,11 @@ from core.compliance_features import is_force_public_share_review_effective
 from core.models import UserInfoSession, ProjectVersion
 from core.utils import SHARES_DIR, get_project_path, safe_join
 from core.manuscript_lock import manuscript_lock
-from story.image_permissions import Edit, Inventory, ReviewConflict, review_images
+from story.image_permissions import CreditEdit, Edit, Inventory, ReviewConflict, review_images
 from core.system_settings import get_disable_public_share
 from story.public_share_review import (
     PublicShareReviewRejectedError,
-    ensure_public_share_allowed,
+    ensure_public_share_allowed, review_share_text,
 )
 from story.importer import import_project_stories_to_db
 from story.runtime_response import source_problem
@@ -278,7 +278,7 @@ async def create_preview_version(project_name: str, data: VersionPreviewCreate, 
         return JSONResponse(status_code=500, content={'error': f'创建试玩快照失败: {exc}'})
 
 
-def _version_images(version_id: str, user: dict, response: Response, edit: Edit | None = None):
+def _version_images(version_id: str, user: dict, response: Response, edit: Edit | CreditEdit | None = None):
     response.headers["Cache-Control"] = "private, no-store"
     with UserInfoSession() as session:
         version = session.query(ProjectVersion).filter_by(id=version_id, user_id=int(user["user_id"])).first()
@@ -290,6 +290,20 @@ def _version_images(version_id: str, user: dict, response: Response, edit: Edit 
             safe_join(SHARES_DIR, f"ver_{version_id}.{ext}") for ext in ("md", "db")
         }:
             raise ValueError("版本路径不匹配")
+        if isinstance(edit, CreditEdit) and edit.text:
+            if get_disable_public_share():
+                raise HTTPException(403, "管理员已禁用公开分享")
+            # 先核对作者预览，再在锁外送审。落盘时按同一版本再次检查，拒绝审核期间的变更。
+            inventory = review_images(snapshot)
+            if inventory.revision != edit.revision or inventory.credit_text() != edit.text:
+                raise ReviewConflict()
+            if is_force_public_share_review_effective():
+                try:
+                    result = review_share_text(str(user["user_id"]), edit.text, "版本图片署名")
+                except Exception as exc:
+                    raise HTTPException(503, "署名审核暂不可用") from exc
+                if result.decision != "PASS":
+                    raise HTTPException(403, "署名未通过公开审核")
         return review_images(snapshot, edit)
     except ReviewConflict:
         raise HTTPException(409, "图片或记录已变化，请重新核对") from None
@@ -305,6 +319,11 @@ def version_images(version_id: str, response: Response, user: dict = Depends(get
 @version_router.get("/api/versions/{version_id}/images/summary")
 def version_image_summary(version_id: str, response: Response, user: dict = Depends(get_current_user)):
     return _version_images(version_id, user, response).summary()
+
+
+@version_router.put("/api/versions/{version_id}/images/credits", response_model=Inventory)
+def set_version_credits(version_id: str, data: CreditEdit, response: Response, user: dict = Depends(get_current_user)):
+    return _version_images(version_id, user, response, data)
 
 
 @version_router.put("/api/versions/{version_id}/images", response_model=Inventory)

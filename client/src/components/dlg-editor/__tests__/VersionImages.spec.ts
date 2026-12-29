@@ -68,3 +68,27 @@ it('署名只含已核实的独立字段，下载前重查，变化时先让作�
   expect(name).toBe('SparkArc.credits.txt');
   expect(file.size).toBe(new TextEncoder().encode(changed.images[0].credit).length);
 });
+
+it('公开前明确确认整份文本，撤下时不再发送署名或内部依据',async()=>{
+  const report={revision:'one',images:[{key:'a',digest:'one',path:'internal.png',status:'confirmed',note:'合同',credit:'画师'}]};
+  const send=vi.mocked(fetchWithAuth).mockClear().mockResolvedValueOnce(Response.json(report))
+    .mockResolvedValueOnce(Response.json({...report,revision:'two',published:true}))
+    .mockResolvedValueOnce(Response.json({...report,revision:'three',published:false}));
+  const confirm=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const view=mount(VersionImages,{props:{version:'demo'}});
+  (view.get('details').element as HTMLDetailsElement).open=true;
+  await view.get('details').trigger('toggle');
+  await flushPromises();
+  const publish=()=>view.findAll('.credits button')[1].trigger('click');
+  await publish();
+  expect(send).toHaveBeenCalledTimes(1);
+  await publish();
+  await flushPromises();
+  expect(send.mock.calls[1][0]).toBe('/api/versions/demo/images/credits');
+  expect(JSON.parse(String(send.mock.calls[1][1]?.body))).toEqual({revision:'one',text:'画师'});
+  await publish();
+  await flushPromises();
+  expect(JSON.parse(String(send.mock.calls[2][1]?.body))).toEqual({revision:'two',text:''});
+  expect(confirm).toHaveBeenCalledTimes(2);
+  confirm.mockRestore();
+});

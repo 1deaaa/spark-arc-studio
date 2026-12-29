@@ -10,6 +10,8 @@ from core.auth import get_current_user, user_db
 from core.compliance_features import is_force_public_share_review_effective
 from core.request_context import normalize_project_name
 from core.models import UserInfoSession, Share, ProjectVersion
+from starlette.concurrency import run_in_threadpool
+from story.image_permissions import public_credits
 from story.novel_plates import reader_plates
 from story.player_snapshot import playtest_snapshot
 from core.utils import SHARES_DIR, get_project_path
@@ -404,6 +406,7 @@ async def get_version_share_data(share_id: str, request: Request, response: Resp
     finally:
         session.close()
 
+    credits = await run_in_threadpool(public_credits, snapshot_path)
     if content_format == 'novel':
         try:
             with open(snapshot_path, 'r', encoding='utf-8') as f:
@@ -411,6 +414,7 @@ async def get_version_share_data(share_id: str, request: Request, response: Resp
             return {
                 'format': 'novel',
                 'content': content,
+                'credits': credits,
                 'plates': reader_plates(snapshot_path, content),
                 'show_full_directory': show_full_directory,
             }
@@ -425,6 +429,7 @@ async def get_version_share_data(share_id: str, request: Request, response: Resp
             'format': 'script',
             **playtest_snapshot(snapshot_session, source=source, owner=owner),
             'show_full_directory': show_full_directory,
+            'credits': credits,
             'presentation': _presentation_payload(
                 snapshot_path,
                 f'/api/play/v/{share_id}/presentation/assets',
