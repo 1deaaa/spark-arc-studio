@@ -396,3 +396,66 @@ def save_excerpt(user: str, project: str, key: UUID, data: ExcerptRequest) -> Ex
                        **data.model_dump(exclude={"anchor", "version", "detach_lines", "locked_lines", "locked_frames", "shots", "intent"}))
 
     return update_book(user, project, "excerpts.json", Excerpts, key, data.version, change)
+
+
+def passage_impact(user_id: str, project: str, *, unit_id: str, body_digest: str, offset: int, length: int):
+    """只查同一稿件中与选段重叠的已保存改编，不把同名词当作跨作品依赖。"""
+    from story.passage import AdaptationUse, PassageImpact, RuleUse, locate_passage
+
+    location = locate_passage(user_id, project, unit_id=unit_id, body_digest=body_digest, offset=offset, length=length)
+    result = PassageImpact(status=location.status, revision=location.revision)
+    if location.status != "verified":
+        return result
+    links = []
+    for item in read_excerpts(user_id, project).items:
+        for line, hit in [(None, item.hit), *item.line_sources.items()]:
+            if hit.unit_id == unit_id:
+                links.append((item, line, hit))
+            elif not hit.unit_id and hit.path == location.path:
+                result.unchecked += 1
+    # 一次定位整章，选段和逐行来源都按已核实的当前位置判断。候选句不得参与自动推断。
+    checks = check_selections(user_id, project, [(i, hit) for i, (_, _, hit) in enumerate(links)])
+    grouped = {}
+    for check in checks:
+        hit = check.current
+        if (check.status not in ("verified", "intact") or not hit or hit.body_digest != body_digest
+                or check.line is None):
+            result.unchecked += 1
+            continue
+        left = max(offset - hit.offset, 0)
+        right = min(offset + length - hit.offset, len(hit.matched))
+        if left >= right:
+            continue
+        item, line, _ = links[check.line]
+        if item.id not in grouped:
+            grouped[item.id] = AdaptationUse(excerpt=str(item.id), version=item.version, source_line=hit.line,
+                                             whole=False, lines=[], locked=[], rules=[])
+        use = grouped[item.id]
+        if line is None:
+            use.whole = True
+            use.source_line = hit.line
+        else:
+            use.lines.append(line + 1)
+            if line in item.locked_lines:
+                use.locked.append(line + 1)
+        if not item.fork:
+            continue
+        for index, branch in enumerate(item.branches, 1):
+            change = branch.consequence
+            if not change:
+                continue
+            values = dict(cost=change.cost, reward=change.reward, event=change.event)
+            if change.quest:
+                values.update(quest=change.quest.name, requires=change.quest.requires, excludes=change.quest.excludes)
+            for field, raw in values.items():
+                name = raw.strip()
+                # 改「银」也应提示「银钥匙」。仅命中名称自身与选区相交的出现位置。
+                if name and hit.matched.find(name, max(0, left - len(name) + 1), right + len(name) - 1) >= 0:
+                    rule = RuleUse(branch=index, field=field, name=name)
+                    if rule not in use.rules:
+                        use.rules.append(rule)
+    for use in grouped.values():
+        use.lines.sort()
+        use.locked.sort()
+    result.uses = list(grouped.values())
+    return result

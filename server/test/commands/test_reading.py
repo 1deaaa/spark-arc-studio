@@ -1964,3 +1964,57 @@ def test_author_reveal_edits_use_visible_offsets_and_review(api):
     assert api.post("/api/changes/demo/decision", json=decision).json()["status"] == "committed"
     assert file.read_bytes() == (raw[:-3] + "守灯人。").encode()
     assert api.post(url, json=payload).status_code == 409
+
+
+def test_impact_matches_only_overlapping_saved_sources(api, capsys):
+    from pathlib import Path
+    from uuid import uuid4
+    from core.auth import get_current_user
+    from core.utils import get_project_path
+    from story.routes_manuscript import router as manuscript_router
+    from story.novel_excerpts import save_excerpt, ExcerptWrite
+    from mcp_server.spark_control.server import inspect_novel_impact, search_manuscripts
+
+    api.app.include_router(manuscript_router)
+    api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    path = Path(get_project_path("7", "demo")) / "stories" / "码头.md"
+    path.write_text("🌊她把银钥匙藏好。\n银钥匙不见了。", encoding="utf-8")
+
+    def search():
+        current_user_id.set("7")
+        return json.loads(search_manuscripts("demo", "她把银钥匙藏好"))["items"][0]
+
+    hit = contextvars.Context().run(search)
+    anchor = {key: hit[key] for key in ("path", "matched", "revision", "offset", "unit_id")}
+    record = save_excerpt("7", "demo", uuid4(), ExcerptWrite(
+        version=0, speaker="", text="藏到船底。", anchor=anchor, fork=True, branches=[
+            dict(label="开门", outcome="入内", consequence=dict(cost="银钥匙", reward="回信", event="开门", text="")),
+            dict(label="等待", outcome="天亮")]))
+    query = dict(unit_id=hit["unit_id"], body_digest=hit["body_digest"], offset=hit["offset"] + 2, length=1)
+    endpoint = "/api/manuscript/demo/passage/impact"
+    data = api.post(endpoint, json=query).json()
+    assert data["uses"] == [dict(excerpt=str(record.id), version=1, source_line=1, whole=True, lines=[], locked=[],
+                                 rules=[dict(branch=1, field="cost", name="银钥匙")])]
+    assert "藏到船底" not in str(data) and hit["matched"] not in str(data)
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def inspect(owner):
+        current_user_id.set(owner)
+        return json.loads(inspect_novel_impact("demo", **query))
+
+    assert main(["work", "impact", "--project", "demo", "--unit-id", hit["unit_id"],
+                 "--body-digest", hit["body_digest"], "--offset", str(query["offset"]), "--length", "1",
+                 "--json"], transport=httpx.MockTransport(dispatch)) == 0
+    assert json.loads(capsys.readouterr().out)["data"] == data == contextvars.Context().run(inspect, "7")
+    assert "error" in contextvars.Context().run(inspect, "8")
+    assert not api.post(endpoint, json={**query, "offset": hit["offset"] + 9}).json()["uses"]
+    assert not api.post(endpoint, json={**query, "offset": hit["offset"] + 1}).json()["uses"][0]["rules"]
+    from core.text_revision import commit_text
+    commit_text(str(path), "换成铜钥匙。", expected=hit["revision"])
+    stale = api.post(endpoint, json=query).json()
+    assert stale["status"] == "changed" and not stale["uses"]
+    path.write_text("另一份同名原稿。", encoding="utf-8")
+    assert api.post(endpoint, json=query).status_code == 404

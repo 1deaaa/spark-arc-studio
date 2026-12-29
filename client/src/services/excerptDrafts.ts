@@ -1,6 +1,6 @@
 import { fetchWithAuth } from './apiClient';
 import type { DialogueCue, RecordingRequest, VoiceGuide } from './recordingSheet';
-import { novelBodyOffset, type NovelHit } from './novelSearch';
+import { passageReference, novelBodyOffset, type NovelHit } from './novelSearch';
 import type { ExcerptBranch, ExcerptShot } from './excerptScene';
 
 export interface ExcerptScript {
@@ -33,6 +33,27 @@ export type Anchor = Pick<NovelHit, 'unit_id' | 'path' | 'revision' | 'offset' |
 
 function endpoint(project: string) {
   return '/api/manuscript/' + encodeURIComponent(project) + '/excerpts';
+}
+
+export interface PassageImpact {
+  status: 'verified' | 'changed';
+  revision: string;
+  unchecked: number;
+  uses: {
+    excerpt: string; version: number; source_line: number; whole: boolean;
+    lines: number[]; locked: number[];
+    rules: { branch: number; field: 'cost'|'reward'|'event'|'quest'|'requires'|'excludes'; name: string }[];
+  }[];
+}
+
+export async function inspectImpact(project: string, hit: NovelHit, signal: AbortSignal): Promise<PassageImpact> {
+  const reference = passageReference(hit);
+  if (!reference) throw new Error('Missing passage reference');
+  const response = await fetchWithAuth('/api/manuscript/' + encodeURIComponent(project) + '/passage/impact', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reference), signal,
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
 }
 
 export async function listExcerpts(project: string, signal: AbortSignal): Promise<SavedExcerpt[]> {

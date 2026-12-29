@@ -20,7 +20,7 @@ from story.game_runtime import (
 from story.workspace_check import WorkspaceCheck, check_workspace
 from story.sample import SamplePreview, SampleRequest, copy_sample, preview_sample
 from story.recording_guide import GuideQuery, VoiceGuide
-from story.novel_excerpts import excerpt_voice_guide, Excerpt, Excerpts, ExcerptRequest, SourceCheck, SourceMatches, source_matches, check_sources, read_excerpts, save_excerpt
+from story.novel_excerpts import passage_impact, excerpt_voice_guide, Excerpt, Excerpts, ExcerptRequest, SourceCheck, SourceMatches, source_matches, check_sources, read_excerpts, save_excerpt
 from story.novel_notes import (
     Note, Notebook, NoteConflict, NoteLocation, NoteSelection, NoteWrite, locate_notes, read_notes, save_note,
 )
@@ -29,7 +29,7 @@ from story.novel_restore import RestorePreview, restore_archive
 from story.manuscript import MAX_BYTES, Layout, Preview, RecutPlan, import_manuscript
 from story.novel_recut import recut
 from story.arc_recut import ArcCutPlan, CutReport, SceneSpan, assemble, download_arc_cut, scene_spans
-from story.passage import PassageQuery, PassageLocation, locate_passage
+from story.passage import PassageQuery, PassageLocation, PassageReference, PassageImpact, locate_passage
 
 router = APIRouter()
 
@@ -77,6 +77,17 @@ def preview_trial_cases(data: TrialCases, response: Response, user: dict = Depen
         return trial_cases(data)
     except (ValueError, RecursionError):
         raise HTTPException(422, "请核对剧本和试算条件") from None
+
+
+@router.post("/api/manuscript/{project}/passage/impact", response_model=PassageImpact)
+def inspect_impact(project: str, data: PassageReference, response: Response, user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return passage_impact(str(user["user_id"]), project, **data.model_dump())
+    except (LookupError, OSError) as exc:
+        raise HTTPException(404, "找不到原稿或无法读取改编") from exc
+    except ValueError as exc:
+        raise HTTPException(422, "请核对原稿身份、选段范围和改编记录") from exc
 
 
 @router.post("/api/manuscript/{project}/passage", response_model=PassageLocation)

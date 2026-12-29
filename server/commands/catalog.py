@@ -9,7 +9,7 @@ from story.arc_references import LinkPreview, ReferenceInput, ReferencePage
 from story.arc_objects import ObjectPage
 from story.presentation_audit import ImageReferenceInput, ImageReferencePage
 from story.arc_recut import ArcCutPlan, CutReport
-from story.passage import PassageQuery, PassageLocation
+from story.passage import PassageQuery, PassageLocation, PassageReference, PassageImpact
 from story.work_search import SearchInput, SearchPage
 from story.work_inventory import Inventory, ManuscriptSummary, PublicationCheck, OutlinePlan, WritingReceipts
 from story.workspace_check import WorkspaceCheck
@@ -624,6 +624,8 @@ PREFLIGHT = Command("work.preflight", "检查整部 ARC 剧本的发布条件和
 PASSAGE = Command("work.passage", "按稿件身份和可见正文摘要找回小说选段，不返回正文", PassageQuery, True,
                   PassageLocation, mcp_name="locate_novel_passage",
                   example_args=("--unit-id", "a" * 64, "--body-digest", "b" * 64, "--offset", "0", "--length", "4"))
+PASSAGE_IMPACT = Command("work.impact", "核对小说选段关联的已存改编和规则名称，不返回原文", PassageReference, True,
+                         PassageImpact, mcp_name="inspect_novel_impact", example_args=PASSAGE.example_args)
 OBJECTS = Command("work.objects", "定位剧本场景、选项、动作和演出，预览待补标识", ObjectInput, True,
                   ObjectPage, mcp_name="list_arc_objects", example_args=("--path", "正文.arc"))
 LINKS = Command("work.links", "只读预览单稿场景引用的候选行、同名歧义和丢失跳转", LinkInput, True,
@@ -756,5 +758,5 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, AGENT_PROBE, AGENT_LINE, AGENT_THREAD, AGENT_LINK, ADAPTATION,
     INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_PROPOSAL, GAME_ARRIVALS, GAME_REPRODUCE, GAME_CHECK,
-    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
+    INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, PASSAGE_IMPACT, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

@@ -123,6 +123,7 @@
           </p>
         </template>
         <div class="quote">{{ hit.before }}<ins>{{ choices[key].replacement }}</ins>{{ hit.after }}</div>
+        <AdaptationImpact v-if="choices[key].replacement !== hit.matched" :project="project" :hit="hit" />
         </template>
         </details>
       </article>
@@ -150,6 +151,7 @@ import { useI18n } from 'vue-i18n';
 import { BookOpen, ChevronLeft, Download, LockKeyhole, PenLine, Send } from '@lucide/vue';
 import { searchNovel, type NovelHit } from '@/services/novelSearch';
 import { aliasCandidates, termsForAlias, termsAtReveal, type newTerms } from '@/services/termSheet';
+import AdaptationImpact from './AdaptationImpact.vue';
 import ThreadLetter from './ThreadLetter.vue';
 import RevealWitnesses from './RevealWitnesses.vue';
 import { knowledgeAt, knowledgeShifts, readingMarks, revealEffect, revisionGroups, witnessPositions } from '@/services/revealStudy';

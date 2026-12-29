@@ -61,3 +61,26 @@ def locate_passage(user_id: str, project: str, *, unit_id: str, body_digest: str
     line, column = line_column(body, offset)
     return PassageLocation(status="verified", **identity, line=line, column=column,
                            end_line=line + body.count("\n", offset, end - 1))
+
+
+class RuleUse(BaseModel):
+    branch: int
+    field: Literal["cost", "reward", "event", "quest", "requires", "excludes"]
+    name: str
+
+
+class AdaptationUse(BaseModel):
+    excerpt: str
+    version: int
+    source_line: int
+    whole: bool
+    lines: list[int]
+    locked: list[int]
+    rules: list[RuleUse]
+
+
+class PassageImpact(BaseModel):
+    status: Literal["verified", "changed"]
+    revision: str
+    unchecked: int = 0
+    uses: list[AdaptationUse] = Field(default_factory=list)

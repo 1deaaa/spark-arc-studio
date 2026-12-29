@@ -24,7 +24,7 @@ from fastmcp import FastMCP
 from commands.catalog import (
     OUTLINE_PLAN,
     RECEIPTS,
-    DISCOVER, INSPECT, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, PROPOSE, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
+    DISCOVER, INSPECT, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, PROPOSE, LINKS, OBJECTS, PASSAGE, PASSAGE_IMPACT, REFERENCES, IMAGES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
 )
 from story.changes import ChangeConflict
 from story.manuscript import RecutPlan
@@ -164,6 +164,13 @@ def plan_outline_files(project_name: str, format: Literal["novel", "arc"], offse
 def check_publication(project_name: str) -> str:
     """检查全项目已保存的 ARC。先处理 problem 并复查，核对 ignored_visuals。不会发布或执行动作。"""
     return _work_query(PREFLIGHT, project_name)
+
+
+@mcp.tool(name=PASSAGE_IMPACT.mcp_name)
+def inspect_novel_impact(project_name: str, unit_id: str, body_digest: str, offset: int, length: int) -> str:
+    """只读核对小说选段关联的改编、锁定行和分支规则名称。"""
+    return _work_query(PASSAGE_IMPACT, project_name, unit_id=unit_id, body_digest=body_digest,
+                       offset=offset, length=length)
 
 
 @mcp.tool(name=PASSAGE.mcp_name)

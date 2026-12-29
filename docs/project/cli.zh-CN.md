@@ -756,3 +756,13 @@ preview 不创建记录。pending 待作者选择确认，committed 表示写入
 本机工作台从「人物与伏笔 → 全书 → 沿伏笔看全书」进入试改，打开邀请助手，选择希望核对的原句。请开发助手在本机交互终端执行 `python -m commands agent connect --purpose thread --origin http://127.0.0.1:12346`，来源以页面提供的为准。配对码仅填在该面板。单句排练默认使用 line，用途与地址不可混用。确认发送后才会使用本机 CodeBuddy 额度，回稿按句勾选，仍需另行送审。收起本机连接会断开。站点部署、移动端和其他助手可使用复制委托。
 
 只想离线预览时，将委托里含 request 和 passages 的对象单独存为 thread.json，在 server 下运行 `python -m commands agent thread --input thread.json --json`。加 `--run` 才会试写。每次最多 32 处，输入限 64 KiB。完成时 data.candidate 为候选 JSON 文本，受保护的伏笔不能作为回填目标。命令回执含选中的原句，请勿公开日志。
+
+## 小说试改前检查关联
+
+从 work search 的小说命中取 unit_id、body_digest、offset 和 matched 的 Unicode 码点数（不按 UTF-16 长度）。例如检查四个码点：
+
+```sh
+python -m commands work impact --project 示例 --unit-id 稿件标识 --body-digest 可见正文摘要 --offset 0 --length 4 --json
+```
+
+MCP 对应 inspect_novel_impact。offset 从零开始，返回的行号和选项号从一开始。changed 或找不到原稿时重新检索。unchecked 是无法核实的同稿来源数。uses 中 whole 表示整段取材，lines 和 locked 标示逐行关联，rules 只列出名称与选区相交的已保存分支规则。结果不包含对白正文，不扫描引擎工程，不授权批量替换。

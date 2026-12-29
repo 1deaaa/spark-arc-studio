@@ -263,3 +263,7 @@ if ($LASTEXITCODE -ne 0 -or $log -notcontains "SPARKARC_PACK_OK $hash" -or ($log
 ## 作者已有 Yarn 工程
 
 保留原稿，确认入口是首节点。用 Node.js 24 环境下的引火终端运行 yarn build --source story.yarn --output story.handoff.json --json。只支持单文件、单层末尾选择、对白和跳转。先告诉作者 notes 中的差异。pause 表示纯跳转选项会多出一拍停顿，limit 表示仅列出部分路线。遇到未支持的条件、命令或外部节点，回到原工程处理，禁止直接删掉条件。成功且 delivery.output 有值才继续 game init。作者可在首页「试演灵感 → 打开作品」打开原始 .yarn 改句，带回 Yarn 保留行标。不能用交接单反推原文件。
+
+## 小说试改与分支衔接
+
+改道具、任务或事件前，从 work search 的小说结果取稿件身份、正文摘要、起始码点和命中码点数，调用 work impact --project 示例 --unit-id 稿件标识 --body-digest 正文摘要 --offset 0 --length 4 --json 或 inspect_novel_impact。按改编版本、对白行与选项号告诉作者哪里需要复核。保留锁定行。changed 时重新定位，unchecked 大于零时说明还有未核实的来源。规则名按字面匹配，不能据此断言游戏工程已同步或直接改名。
