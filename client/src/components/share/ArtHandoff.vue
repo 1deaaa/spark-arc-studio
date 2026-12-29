@@ -7,7 +7,7 @@
     <p>{{ t('handoffDesk.artLead') }}</p>
     <textarea v-if="prompt === undefined" v-model="draft" maxlength="4000" rows="2"
       :placeholder="t('handoffDesk.ask')" :aria-label="t('handoffDesk.ask')" />
-    <details v-if="available.length" class="excerpts">
+    <details v-show="!standalone" v-if="available.length" class="excerpts">
       <summary>{{ t('handoffDesk.scene.select') }} · {{ selected.length + contextLines.length }}</summary>
       <small>{{ t('handoffDesk.scene.guide') }}</small>
       <div v-for="field in available" :key="field">
@@ -32,7 +32,7 @@
         <small v-if="(scene?.nearbyDialogue?.[index]?.length ?? 0) > 500">{{ t('handoffDesk.scene.shortened') }}</small>
       </div>
     </details>
-    <details ref="picker" v-if="!textOnly && (choices.length || branchUncertain)" class="excerpts">
+    <details ref="picker" v-show="!standalone" v-if="!textOnly && (choices.length || branchUncertain)" class="excerpts">
       <summary>{{ t('handoffDesk.scene.pictures') }} · {{ orderedPictures.length }}</summary>
       <small v-if="branchUncertain">{{ t('handoffDesk.scene.fork') }}</small>
       <small v-if="choices.length">{{ t('handoffDesk.scene.order') }}</small>
@@ -47,14 +47,19 @@
         </button>
       </div>
     </details>
+    <small v-if="description" class="scope">{{ t(standalone ? 'handoffDesk.standaloneScope' : 'handoffDesk.projectScope') }}</small>
     <div class="buttons">
       <button type="button" :disabled="!description" @click="copy"><Copy :size="14" />
         {{ t(copied ? 'components.mcpConnectCard.copied' : 'handoffDesk.copy') }}
       </button>
       <button type="button" :aria-expanded="expanded" @click="expanded = !expanded">{{ t('handoffDesk.preview') }}</button>
     </div>
+    <label v-if="expanded || standalone" class="independent">
+      <input type="checkbox" v-model="standalone" />
+      {{ t('handoffDesk.standalone') }}
+    </label>
     <textarea v-if="expanded" rows="7" readonly :value="brief" @focus="selectText" :aria-label="t('handoffDesk.preview')" />
-    <ArtProof v-if="description" v-model:text-only="textOnly" :project="project" :jobs="[job]">
+    <ArtProof v-if="description && !standalone" v-model:text-only="textOnly" :project="project" :jobs="[job]">
       <template #revise="{ id }">
         <button v-if="picked.includes(id)" type="button" @click="revisit(id)">{{ t('artProof.revisit') }}</button>
       </template>
@@ -141,7 +146,8 @@ const job = computed(() => {
   if (lines.length) request.nearbyDialogue = lines;
   return request;
 });
-const brief = computed(() => prepare(props.project || '', job.value));
+const standalone = ref(false);
+const brief = computed(() => prepare(standalone.value ? null : props.project || '', job.value));
 const { expanded, copied, manual, selectText, copy } = useBriefCopy(brief);
 watch(() => props.project, () => {
   draft.value = '';
@@ -152,6 +158,9 @@ watch(() => props.project, () => {
 </script>
 
 <style scoped>
+.scope { display:block; margin-top:.55em; overflow-wrap:anywhere; }
+.independent { display:flex; align-items:center; gap:.55em; cursor:pointer; padding-block:.35em; color:var(--spark-text); }
+.independent input { accent-color:var(--spark-revision-mark); }
 .pictures { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr)); gap:.5em; }
 .pictures button { display:grid; grid-template-rows:5.5em 1fr; gap:.25em; position:relative; padding:.35em;
   border:1px solid transparent; border-radius:.5em; text-align:start; min-width:0; overflow-wrap:anywhere; }

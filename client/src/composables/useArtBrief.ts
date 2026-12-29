@@ -18,15 +18,19 @@ export type ArtRequest = ReturnType<typeof artRequest>;
 
 export function useArtBrief() {
   const { t } = useI18n();
-  return (project: string, request: ArtworkInput) => {
+  return (project: string | null, request: ArtworkInput) => {
     const kind = request.assetType;
+    const format = t(kind === 'character_sprite' ? 'handoffDesk.spriteFile' : 'handoffDesk.landscapeFile');
+    const label = t('handoffDesk.kinds.' + kind);
+    // 独立试画只取描述，新增项目字段不会随委托泄露。
+    if (project === null) return [t('handoffDesk.standaloneTask', { label }), format, request.prompt].join('\n\n');
     const characterIds = request.characterIds ?? [];
     const valid = request.prompt && Array.from(request.prompt).length <= 4000 &&
       characterIds.length <= 8 && characterIds.every(id => /^[0-9]{1,20}$/.test(id)) &&
       (kind !== 'character_sprite' || characterIds.length === 1);
     return [
-      t('handoffDesk.artTask', { project: JSON.stringify(project), kind, label: t('handoffDesk.kinds.' + kind) }),
-      t(kind === 'character_sprite' ? 'handoffDesk.spriteFile' : 'handoffDesk.landscapeFile'),
+      t('handoffDesk.artTask', { project: JSON.stringify(project), kind, label }),
+      format,
       t('handoffDesk.request'),
       valid ? JSON.stringify(request, null, 2) : request.prompt,
     ].join('\n\n');

@@ -666,6 +666,10 @@ const koKR = {
     full: "전체 이미지 프롬프트 보기",
   },
   handoffDesk: {
+    standalone: '설명만으로 시안 만들기',
+    projectScope: '작품명과 설명, 선택한 발췌문 및 ID를 복사합니다. 이미지 파일은 제외됩니다.',
+    standaloneScope: '용도와 규격, 설명만 복사합니다. 설명에 이름 등이 있는지 확인하세요.',
+    standaloneTask: '아래 설명만으로 {label} 시안 한 장을 만들어 주세요. 프로젝트를 읽거나 수정하거나 게시하지 마세요. 생성할 수 없다면 알리고 유료 서비스 사용 전에 동의를 받으세요.',
     art: "그림 의뢰",
     scene: {
       prior: '{n}줄 전',

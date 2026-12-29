@@ -666,6 +666,10 @@ const zhCN = {
     full: "查看完整画面提示词",
   },
   handoffDesk: {
+    standalone: '只交画面描述，独立试画',
+    projectScope: '复制含作品名、描述及所选片段和编号，不含图片文件。',
+    standaloneScope: '仅复制用途、画幅要求和描述。请自行检查描述中的人名等信息。',
+    standaloneTask: '请独立试画一张{label}候选，仅使用下面的描述。不读取项目、改稿或发布。无法直接出图时请说明，未经同意不切换到付费服务。',
     art: "画面委托",
     scene: {
       prior: '往前第 {n} 句',

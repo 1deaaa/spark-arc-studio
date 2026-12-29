@@ -9,7 +9,7 @@ import { findImageReferences } from '@/services/sceneReferences';
 
 vi.mock('@/utils/downloadBlob', () => ({downloadBlob:vi.fn()}));
 vi.mock('@/services/presentationService', () => ({ previewArt: vi.fn(), fetchArtPackage:vi.fn() }));
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key:string) => key }) }));
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key:string, args?: {project?:string}) => args?.project ? `${key} ${args.project}` : key }) }));
 vi.mock('@/services/sceneReferences', () => ({ findImageReferences: vi.fn() }));
 
 it('按作者的点选顺序交接清单键和用途，路径、图名和旧选择留在本地', async () => {
@@ -37,6 +37,22 @@ it('按作者的点选顺序交接清单键和用途，路径、图名和旧选�
   await view.get('.pictures button').trigger('click');
   await view.setProps({scene:{nodeText:'天亮'}});
   expect(message()).not.toContain('referenceAssets');
+  view.unmount();
+});
+
+it('独立试画仅带画幅和原样描述，恢复项目模式才带回勾选内容', async () => {
+  const view = mount(ArtHandoff, {props:{project:'秘密作品', kinds:['background'] as const,
+    prompt:'手写名字小明', scene:{nodeText:'未公开原文'}, references:[{assetId:'secret-id',role:'scene'}]}});
+  await view.get('.excerpts input').setValue(true);
+  await view.get('button[aria-expanded]').trigger('click');
+  const preview = () => (view.get('textarea[readonly]').element as HTMLTextAreaElement).value;
+  const full = preview();
+  for (const item of ['秘密作品','未公开原文','secret-id']) expect(full).toContain(item);
+  await view.get('.independent input').setValue(true);
+  expect(preview()).toContain('手写名字小明');
+  expect(preview()).not.toMatch(/秘密作品|未公开原文|secret-id|work art/);
+  await view.get('.independent input').setValue(false);
+  expect(preview()).toBe(full);
   view.unmount();
 });
 

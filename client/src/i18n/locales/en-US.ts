@@ -666,6 +666,10 @@ const enUS = {
     full: "Read full image prompt",
   },
   handoffDesk: {
+    standalone: 'Use only the description for a standalone study',
+    projectScope: 'Copies the project name, description, selected excerpts and IDs. No image files.',
+    standaloneScope: 'Only the purpose, format and description are copied. Check the description for names or other sensitive details.',
+    standaloneTask: 'Create one standalone {label} candidate using only the description below. Do not read the project, edit it or publish. If generation is unavailable, say so. Ask before using paid services.',
     art: "Artwork",
     scene: {
       prior: '{n} lines earlier',
