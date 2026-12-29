@@ -117,7 +117,7 @@ def test_style_seed_prompt_does_not_implicitly_inject_project_characters(monkeyp
     )
     monkeypatch.setattr(
         generation,
-        "load_character_id_name_map",
+        "existing_character_records",
         lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("风格候选不应枚举项目角色")),
     )
     captured_ids: list[str] = []

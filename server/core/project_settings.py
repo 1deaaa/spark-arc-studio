@@ -300,6 +300,13 @@ def _save(project_path: str, data: Dict[str, Any]) -> None:
 # ==================== 公开 API ====================
 
 
+def check_project_settings_source(user_id: str, project_name: str) -> None:
+    """对外提供项目画风前，拒绝指向项目外部的设置文件或目录。"""
+    path = _settings_path(get_project_path(user_id, project_name))
+    if os.path.realpath(path) != os.path.abspath(path):
+        raise ValueError("项目配置路径不可用")
+
+
 def get_project_settings(user_id: str, project_name: str) -> Dict[str, Any]:
     """读取项目完整配置。"""
     with _lock:

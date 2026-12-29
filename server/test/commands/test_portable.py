@@ -67,6 +67,7 @@ def test_portable_distribution(tmp_path):
     result = invoke("review", "card", "--input", "reading.json", "--language", "ja-JP", "--json")["data"]
     assert list(result["questions"]) == ["voice", "cost"] and "原文" in result["evidence"]
     assert invoke("schema", "work.search") == COMMANDS["work.search"].describe()
+    assert invoke("schema", "work.art") == COMMANDS["work.art"].describe()
     assert invoke("project", "list", "--json", code=3)["error"]["code"] == "auth_required"
     assert invoke("skill", "read", "--topic", "novel", "--json")["data"]
     idea = root / "presenter/Portable/examples/ferry/SparkArc.idea.json"
@@ -75,7 +76,10 @@ def test_portable_distribution(tmp_path):
     assert len(result["check"]["routes"]) == 5 and not result["check"]["issues"]
     create = ("idea", "build", "--input", str(idea), "--output", "ferry.json", "--json")
     trial = invoke(*create)["data"]
-    assert len(trial["check"]["routes"]) == 2 and not trial["check"]["issues"]
+    # 渡船事件既要验证靠岸，也要验证未靠岸时不执行后续动作。
+    routes = {row["id"]: row for row in trial["check"]["routes"]}
+    assert set(routes) == {"1", "2", "1-waiting"} and not trial["check"]["issues"]
+    assert routes["1"]["actions"] == 1 and routes["1-waiting"]["actions"] == 0
     handoff = json.loads((tmp_path / "ferry.json").read_bytes())
     assert set(handoff["files"]) == {"story.arc", "routes.json"}
     assert json.loads(idea.read_bytes())["novel"] not in json.dumps(handoff, ensure_ascii=False)
@@ -137,6 +141,8 @@ def test_portable_distribution(tmp_path):
     assert len(report["check"]["routes"]) == 4
     assert (demo / "Godot/story.json").read_bytes() == (demo / "Unity/Assets/story.json").read_bytes()
     assert (demo / "skills/sparkarc-game/SKILL.md").is_file()
+    assert (demo / "skills/sparkarc-game/references/art.md").read_text(encoding="utf8") == (
+        target / "sparkarc/references/art.md").read_text(encoding="utf8")
     assert (demo / "Unity/Assets/SparkArcPortable/SparkSession.cs").is_file()
     assert (demo / "Godot/spark_session.gd").is_file()
     for name in ("GuildHost.cs", "guild_host.gd"):

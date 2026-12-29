@@ -133,6 +133,8 @@ python -m commands work objects --project 示例 --unit-id 稿件标识 --ref-id
 
 CLI 和 MCP 的 list_arc_objects 只读。items 给出当前名称、类型和行号。total 与 pending 始终统计整稿。blocked_line 非空时先检查该行。空结果不允许按同名猜测。跨页沿用 next_offset 并核对 revision。复制整份稿件后即使内部标识相同，稿件身份也不同。手动移动声明时一起移动标识，在同一稿件内复制片段时去掉副本的标识行，再从编辑器补齐。引用不改变 @next 的名称匹配规则。
 
+外部 Agent 可先读 `skill read --topic art`，再用 `work art --project 示例 --input 画面.json --json` 或 MCP `control_prepare_art_brief` 准备画面。最小输入为 `{"assetType":"background","prompt":"清晨空荡的渡口，留出人物站位"}`。返回与原生生图共用的画面提示、尺寸、格式与参考顺序。素材 ID 不含图片。详见[绘图指南](../../server/skills/sparkarc/references/art.md)。宿主能力不足时引导配置引火生图 API，命令本身不计费、不生成、不写入作品。候选由作者确认后通过已有上传入口采用。
+
 换图前可用 `work images` 或 MCP `list_image_references` 按素材清单键或唯一旧 ID 查已保存的 ARC。逐页传回 next_cursor，核对 skipped。结果含稿件版本、场景、原稿行号和至多 120 字的台词开头。kind 为 explicit 时定位指定画面的指令行，automatic 时定位网页默认立绘对应的对白行，inherited 为沿用背景或插图的对白行。立绘逐句解析，主动隐藏不会回退到默认图。choices 是当前分支路径，speaker 是说话人。visibility 按网页清单逐场推演。shown 为预计显示，covered 为插图遮挡，conditional 为随路线变化，off_path 表示当前场景前文已跳转，unavailable 为网页未绑定。跳场分支不参与本场汇合。未检查场景入口可达性、文件能否下载或已发布版本。工作台在「查看这张图用在哪里」内按需展开独立剧本。
 
 「稿内引用」可跳至第一处素材问题。work objects 和 list_arc_objects 同样核对显式的网页背景、立绘和插画。asset_issues 是当前筛选范围内的问题总数，first_asset_issue 为从零开始的首个问题偏移，可传给 --offset。items[].asset 给出原标识 reference、匹配到的标题 title 和状态 status。
@@ -621,7 +623,7 @@ python -m commands game sync --directory demo --handoff 新版.json --apply --pl
 
 ### 使用同一份官方创作指南
 
-在 server 目录运行 `python -m commands skill read`，按任务传入 `--topic workflow`、`novel`、`interactive`、`unity` 或 `access`。该命令离线可用，支持 --json。统一 MCP 使用 control_read_creation_guide。Studio 的技能管理页可将指南导入个人空间，经过现有质量适配器处理。同名包不会被替换，已导入的副本不会自动跟随发行包更新。
+在 server 目录运行 `python -m commands skill read`，按任务传入 `--topic workflow`、`novel`、`interactive`、`art`、`unity` 或 `access`。该命令离线可用，支持 --json。统一 MCP 使用 control_read_creation_guide。Studio 的技能管理页可将指南导入个人空间，经过现有质量适配器处理。同名包不会被替换，已导入的副本不会自动跟随发行包更新。
 
 六个专家主题 director、muse、lorebook、showrunner、scriptwriter、critic 与原生 Agent 共用默认质量偏好。原 agents/prompts/quality_profiles 下的 preference 已迁至 server/skills/sparkarc/references 同名 Markdown。维护时直接修改对应正文，保持原生三模态和工具协议在原 YAML 中。个人覆盖继续使用原设置，不对外提供。部署服务端须包含 server/skills/sparkarc。
 
@@ -632,7 +634,7 @@ python -m commands skill install --host codex --directory ../game --json
 python -m commands skill install --host codex --directory ../game --apply --json
 ```
 
-默认只列出预期变更。确认目标后加 --apply，在 .agents/skills 或 .claude/skills 添加 sparkarc、sparkarc-game 及公开参考文件。same 表示与现有文件一致，new 表示缺失，created 表示本次已添加。发现 conflict 时整批不写入，先比较同名内容并保留作者定制。中途写入错误标记 failed，核对已创建的文件，修复后重试。两类异常均返回 5。ready 只表示项目目录内的文件齐全且一致。宿主发现技能、访问远端作品和提交改稿各有独立条件。不会安装全局技能、写凭证或改变宿主审批设置。
+默认只列出预期变更。确认目标后加 --apply，在 .agents/skills、.codebuddy/skills 或 .claude/skills 添加 sparkarc、sparkarc-game 及公开参考文件。same 表示与现有文件一致，new 表示缺失，created 表示本次已添加。发现 conflict 时整批不写入，先比较同名内容并保留作者定制。中途写入错误标记 failed，核对已创建的文件，修复后重试。两类异常均返回 5。ready 只表示项目目录内的文件齐全且一致。宿主发现技能、访问远端作品和提交改稿各有独立条件。不会安装全局技能、写凭证或改变宿主审批设置。
 
 命令通过服务端的 /api/commands/v1/ 加命令标识发起 POST 请求。认证复用 MCP 身份，只允许显式列出的命令。请求体由 project 和 args 组成，主体身份不从参数读取。携带 --json 的服务调用输出 schema_version、command、status 和 data 或 error。帮助和能力描述来自客户端内置契约，不能代表远端一定可用。
 

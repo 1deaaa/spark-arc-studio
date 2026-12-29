@@ -587,6 +587,17 @@ const enUS = {
     review: "{n} skipped passages need review",
   },
   handoffDesk: {
+    art: "Artwork",
+    artLead: "Describe the shot and what must stay the same. Attach references for style or character consistency.",
+    artType: "Asset type",
+    kinds: {
+      background: "Background",
+      character_sprite: "Character sprite",
+      scene_illustration: "Scene illustration",
+      style_reference: "Style reference",
+      scene_reference: "Location reference",
+    },
+    artTask: "Prepare {label} ({kind}) candidates for SparkArc project {project}. Check generation, reference input and file delivery in this session. Read sparkarc references/art.md or skill read --topic art. If connected, use work art or control_prepare_art_brief to match the project style. IDs do not include images. Deliver only to the authorized workspace. Do not edit or publish the project. If capabilities are missing, guide me through image model and protocol setup in SparkArc Settings → AI platforms and models. Keys belong only in settings. Ask before switching to a paid API.",
     title: "Hand off to an external agent",
     boundary: "Configure native specialists in SparkArc. For Codex or another app, copy a single brief. The external app manages the model and session.",
     chore: "What do you need?",

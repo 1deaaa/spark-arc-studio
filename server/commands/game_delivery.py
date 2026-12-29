@@ -580,6 +580,7 @@ def project_templates(kit: Path) -> dict[str, str]:
     files = {}
     files["README.md"] = read_guide("unity")
     files["skills/sparkarc-game/SKILL.md"] = GAME_GUIDE.read_text(encoding="utf8")
+    files["skills/sparkarc-game/references/art.md"] = read_guide("art")
     for name, dest in json.loads((kit / "kit.json").read_text(encoding="utf8")).items():
         path = (kit / name).resolve()
         if not path.is_relative_to(kit) or Path(dest).anchor or ".." in Path(dest).parts:

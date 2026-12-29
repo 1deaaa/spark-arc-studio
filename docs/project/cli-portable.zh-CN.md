@@ -27,7 +27,7 @@ python -I . game init --handoff encore.handoff.json --output encore --json
 
 三个开场与 Web「试演灵感 → 从一个故事开场」共用原稿。umbrella 用收据核对证词，signal 分配电量，encore 选择如何完成委托。可换成 en-US、ja-JP、ko-KR。目录 catalog.json 列出来源、授权和按 UTF-8、LF 计算的 SHA-256。另存副本再改写。
 
-安装依赖后用 `python -I . game init --output demo --json` 生成可编辑原稿、Godot 工程和 Unity 资源目录。让开发 Agent 在解压目录运行 `python -I . skill install --host codex --directory demo --json`，确认预览后加 --apply。Claude Code 使用 --host claude。该命令同时安装创作与游戏技能，不覆盖已有修改。详见[安装与冲突处理](cli.zh-CN.md#使用同一份官方创作指南)。启用 Skill 不授予远端权限。改动 demo/source 后用 `python -I . game sync --directory demo --json` [预览增量交付](cli.zh-CN.md#更新已有交付)。
+安装依赖后用 `python -I . game init --output demo --json` 生成可编辑原稿、Godot 工程和 Unity 资源目录。让开发 Agent 在解压目录运行 `python -I . skill install --host codex --directory demo --json`，确认预览后加 --apply。Claude Code 使用 --host claude，WorkBuddy、CodeBuddy、Antigravity、OpenCode 分别使用 workbuddy、codebuddy、antigravity、opencode。绘图前可离线查阅 `python -I . skill read --topic art`。该命令同时安装创作与游戏技能，不覆盖已有修改。详见[安装与冲突处理](cli.zh-CN.md#使用同一份官方创作指南)。启用 Skill 不授予远端权限。改动 demo/source 后用 `python -I . game sync --directory demo --json` [预览增量交付](cli.zh-CN.md#更新已有交付)。
 
 作者想试玩已有工程时，让开发 Agent 运行 `python -I . game handoff --source demo/source --intent "请试试改走另一条路" --output demo.handoff.json --json`。把文件交给作者在首页「试演灵感 → 打开作品」打开。参见[多场试演与回执](cli.zh-CN.md#多场剧本交给作者试玩)，独立包把命令前缀换成 `python -I .`。
 

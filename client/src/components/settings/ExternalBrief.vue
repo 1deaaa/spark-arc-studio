@@ -11,6 +11,12 @@
       <div class="paper">
         <small>{{ offline ? t('handoffDesk.file') : project }}</small>
         <p>{{ t('handoffDesk.'+task+'Lead') }}</p>
+        <label v-if="task==='art'" class="art-kind">
+          {{ t('handoffDesk.artType') }}
+          <select v-model="artKind">
+            <option v-for="kind in artKinds" :key="kind" :value="kind">{{ t('handoffDesk.kinds.'+kind) }}</option>
+          </select>
+        </label>
         <label>
           <textarea v-model="requests[task]" rows="2" maxlength="1800" :placeholder="t('handoffDesk.ask')" :aria-label="t('handoffDesk.ask')" />
         </label>
@@ -24,7 +30,7 @@
       </div>
       <textarea v-if="expanded" readonly rows="6" :value="brief" :aria-label="t('handoffDesk.preview')" @focus="selectText" />
       <small v-if="manual" role="alert">{{ t('handoffDesk.manual') }}</small>
-      <p v-if="!offline && project" class="access">
+      <p v-if="!offline && project && task!=='art'" class="access">
         <span v-if="task==='edit'">{{ t('reviewActivity.access') }} · {{ grant }}</span>
         <button @click="review?.openAccess()">{{ t('handoffDesk.review') }} ↗</button>
       </p>
@@ -36,7 +42,7 @@
 <script setup lang="ts">
 import { computed,ref,reactive,watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { BookOpen,Copy,Gamepad2,GitFork,PenLine } from '@lucide/vue';
+import { BookOpen,Copy,Gamepad2,GitFork,Palette,PenLine } from '@lucide/vue';
 import { UiButton } from '@/components/controls';
 import { useProjectStore } from '@/components/stores/projectStore';
 import { getReviewActivity, type ReviewActivity } from '@/services/changes';
@@ -47,12 +53,14 @@ import ChangeReview from '@/components/dlg-editor/ChangeReview.vue';
 const {t}=useI18n();
 const projects=useProjectStore();
 const project=computed(()=>projects.currentProject);
-const topics=['novel','interactive','edit','game'] as const;
+const topics=['novel','interactive','edit','art','game'] as const;
 type Task = typeof topics[number];
-const icons = {novel:BookOpen,interactive:GitFork,edit:PenLine,game:Gamepad2};
+const icons = {novel:BookOpen,interactive:GitFork,edit:PenLine,art:Palette,game:Gamepad2};
 const task=ref<Task>(project.value ? 'novel' : 'game');
 const offline=computed(()=>task.value==='game');
-const requests=reactive<Record<Task,string>>({novel:'',interactive:'',edit:'',game:''});
+const requests=reactive<Record<Task,string>>({novel:'',interactive:'',edit:'',art:'',game:''});
+const artKinds=['background','character_sprite','scene_illustration','style_reference','scene_reference'] as const;
+const artKind=ref<typeof artKinds[number]>('background');
 const review=ref<InstanceType<typeof ChangeReview>>();
 const activity=ref<ReviewActivity>();
 const grant=computed(()=>{
@@ -63,6 +71,7 @@ const grant=computed(()=>{
 
 watch(project,()=>{
   for (const key of topics) requests[key]='';
+  artKind.value='background';
   expanded.value=false;
 });
 const refreshCount=ref(0);
@@ -83,6 +92,13 @@ watch([project,task,()=>review.value?.visible,refreshCount],async ([name,topic,o
   } catch { /* 权限未核实时仅显示未知，提交时由服务端再次校验。 */ }
 },{immediate:true});
 const brief=computed(()=>{
+  if (task.value==='art') {
+    const kind=artKind.value;
+    return [
+      t('handoffDesk.artTask',{project:JSON.stringify(project.value),kind,label:t('handoffDesk.kinds.'+kind)}),
+      t('handoffDesk.request'),requests.art.trim(),
+    ].join('\n\n');
+  }
   const topic=task.value==='edit'?'workflow':task.value;
   const access=offline.value ? t('handoffDesk.localOnly') :
     t('handoffDesk.setup',{project:JSON.stringify(project.value),topic});
@@ -108,7 +124,9 @@ button:not([type=submit]) { cursor:pointer; }
 }
 .paper { padding:12px; background:linear-gradient(118deg,var(--spark-revision-wash),transparent); margin-block:12px; }
 small,.access { color:var(--spark-text-muted); }
-textarea { display:block; width:100%; box-sizing:border-box; background:var(--spark-revision-paper); color:inherit;
+.art-kind { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+.art-kind select { max-width:100%; width:auto; cursor:pointer; }
+select,textarea { display:block; width:100%; box-sizing:border-box; background:var(--spark-revision-paper); color:inherit;
   font:inherit; resize:vertical; padding:8px 10px; border:1px solid var(--spark-revision-rule); border-radius:6px; }
 textarea[readonly] { margin-top:10px; font-size:14px; }
 @media(prefers-reduced-motion:no-preference) {

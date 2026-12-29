@@ -5,7 +5,7 @@ import { fetchWithAuth } from '@/services/apiClient';
 import MCPConnectCard from '../MCPConnectCard.vue';
 import { useProjectStore } from '@/components/stores/projectStore';
 
-vi.mock('vue-i18n',()=>({useI18n:()=>({t:(key:string,values?:Record<string,string>)=>key+(values?.project ?? '')})}));
+vi.mock('vue-i18n',()=>({useI18n:()=>({t:(key:string,values?:Record<string,string>)=>key+(values?.project ?? '')+(values?.kind ?? '')})}));
 vi.mock('@/services/apiClient',()=>({fetchWithAuth:vi.fn(),resolveApiUrl:(path:string)=>path}));
 vi.mock('@/components/dlg-editor/ChangeReview.vue',()=>({default:{template:'<span />'}}));
 vi.mock('@/components/stores/projectStore',async()=>{
@@ -59,6 +59,18 @@ it('交接不读取密钥，只有主动复制配置才取凭据，换项目清�
     await flushPromises();
     expect(clipboard.mock.calls[0][0]).toContain('查一下第一章');
     expect(fetchWithAuth).not.toHaveBeenCalled();
+    const art=view.findAll('button').find(button=>button.text()==='handoffDesk.art');
+    await art!.trigger('click');
+    await view.get('select').setValue('character_sprite');
+    await view.get('textarea').setValue('保留围巾');
+    await view.get('.actions button').trigger('click');
+    await flushPromises();
+    const brief=clipboard.mock.calls.at(-1)?.[0];
+    expect(brief).toContain('灯塔');
+    expect(brief).toContain('character_sprite');
+    expect(brief).toContain('保留围巾');
+    expect(brief).not.toContain('查一下第一章');
+    expect(fetchWithAuth).not.toHaveBeenCalled();
     const settings=view.get('details');
     (settings.element as HTMLDetailsElement).open=true;
     await settings.trigger('toggle');
@@ -71,7 +83,10 @@ it('交接不读取密钥，只有主动复制配置才取凭据，换项目清�
     expect(view.html()).not.toContain(secret);
     useProjectStore()._currentProject='长街';
     await flushPromises();
-    expect((input.element as HTMLTextAreaElement).value).toBe('');
+    expect((view.get('textarea').element as HTMLTextAreaElement).value).toBe('');
+    expect((view.get('select').element as HTMLSelectElement).value).toBe('background');
+    await view.findAll('button').find(button=>button.text()==='handoffDesk.novel')!.trigger('click');
+    expect((view.get('textarea').element as HTMLTextAreaElement).value).toBe('');
   } finally {
     view.unmount();
     if (original) Object.defineProperty(navigator,'clipboard',original);

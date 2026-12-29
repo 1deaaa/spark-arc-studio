@@ -6,8 +6,11 @@ from pydantic import BaseModel
 
 from .guides import ROOT, published_guides
 
-Host = Literal["codex", "claude"]
-HOST_DIRS: dict[Host, str] = {"codex": ".agents", "claude": ".claude"}
+Host = Literal["codex", "claude", "opencode", "antigravity", "workbuddy", "codebuddy"]
+HOST_DIRS: dict[Host, str] = {
+    "codex": ".agents", "opencode": ".agents", "antigravity": ".agents",
+    "claude": ".claude", "workbuddy": ".codebuddy", "codebuddy": ".codebuddy",
+}
 
 
 class SkillFile(BaseModel):

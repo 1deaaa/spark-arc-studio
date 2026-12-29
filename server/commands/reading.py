@@ -22,7 +22,8 @@ from story.novel_recut import preview_recut
 from story.passage import locate_passage
 from story.work_search import search_manuscripts
 from story.context_pack import read_context
-from .catalog import WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT
+from story.visual_brief import prepare_art_brief
+from .catalog import WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART
 from story.work_inventory import inspect_manuscript, inventory
 from .catalog import Command, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, SEARCH, REPLAY, SUMMARY, SAMPLE, DOCTOR, PROJECTS, CHAPTERS, SCENE, OUTLINE
 
@@ -43,6 +44,7 @@ _HANDLERS = {
     BEATS: reading_service.read_beat_sheet,
     CHARACTER: reading_service.read_character,
     CONTEXT: read_context,
+    ART: prepare_art_brief,
     DOCTOR: check_workspace,
     SAMPLE: preview_sample,
     MANUSCRIPTS: inventory,

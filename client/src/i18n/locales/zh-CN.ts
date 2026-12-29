@@ -587,6 +587,17 @@ const zhCN = {
     review: "{n} 处原句需要重新确认，本次跳过",
   },
   handoffDesk: {
+    art: "画面委托",
+    artLead: "描述你想看到的一幕和必须保留的细节。锁定画风或人物时，请一并提供参考图。",
+    artType: "画面用途",
+    kinds: {
+      background: "场景背景",
+      character_sprite: "人物立绘",
+      scene_illustration: "剧情插图",
+      style_reference: "画风参考",
+      scene_reference: "地点参考",
+    },
+    artTask: "为引火作品 {project} 制作{label}（{kind}）候选。检查本会话能否生图、带参考图、交付文件。读取 sparkarc 的 references/art.md 或 skill read --topic art。已连接时用 work art 或 control_prepare_art_brief 对齐项目画风。素材 ID 不含图片。只在授权工作区交付，不改作品或发布。能力不足时指导我在引火「设置 → AI 平台与模型管理」配置生图模型与协议，密钥只填设置页。未经同意不切换到付费 API。",
     title: "交给外部 Agent",
     boundary: "在引火里配置原生专家。用 Codex 等外部工具时，复制这一次的委托，模型和会话由外部应用管理。",
     chore: "这次想做什么",

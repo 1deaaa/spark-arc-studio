@@ -587,6 +587,17 @@ const jaJP = {
     review: "再確認が必要な {n} か所を除外しました",
   },
   handoffDesk: {
+    art: "作画依頼",
+    artLead: "描きたい場面と残したい特徴を書いてください。画風や人物を揃える場合は参考画像も添付してください。",
+    artType: "画像の用途",
+    kinds: {
+      background: "背景",
+      character_sprite: "立ち絵",
+      scene_illustration: "場面イラスト",
+      style_reference: "画風の参考",
+      scene_reference: "場所の参考",
+    },
+    artTask: "引火の作品 {project} の{label}（{kind}）候補を作成。画像生成・参考画像入力・ファイル納品が可能か確認。sparkarc の references/art.md または skill read --topic art を読み、接続済みなら work art または control_prepare_art_brief で画風を確認。ID に画像は含まれません。許可された作業場所にのみ納品し、作品の変更・公開はしないでください。機能不足なら引火の設定 → AI プラットフォームとモデル管理で画像生成モデルとプロトコルの設定を案内。キーは設定画面のみ。無断で有料 API に切り替えないでください。",
     title: "外部エージェントに依頼",
     boundary: "内蔵の専門家は引火で設定します。Codex などには今回の依頼をコピーします。モデルとセッションは外部アプリが管理します。",
     chore: "今回の依頼",

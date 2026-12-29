@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Literal, get_args
 
 QualityTopic = Literal["critic", "director", "lorebook", "muse", "scriptwriter", "showrunner"]
-Topic = Literal["start", "novel", "interactive", "unity", "access", "workflow", QualityTopic]
+Topic = Literal["start", "novel", "interactive", "unity", "art", "access", "workflow", QualityTopic]
 ROOT = Path(__file__).resolve().parents[1] / "skills" / "sparkarc"
 GAME_GUIDE = ROOT.parent / "sparkarc-game" / "SKILL.md"
 

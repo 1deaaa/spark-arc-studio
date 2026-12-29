@@ -28,6 +28,7 @@ from story.game_review import FeedbackReport, ReplayPoint, ReviewPlan
 from story.idea_contract import IdeaFile, IdeaSequence
 from story.recording_guide import GuideQuery, RecordingSheet, VoiceGuide
 from story.context_pack import ContextQuery, ContextPack
+from story.visual_brief import ArtRequest, ArtBrief
 from .bench import BenchReport
 from .guides import Topic
 from .skill_install import Host, InstallReport
@@ -77,12 +78,16 @@ class CharacterInput(Arguments):
     character_name: str = Field(min_length=1, max_length=256, description="完整角色名。同名时用 story context 按 ID 核对")
 
 
+class ArtInput(Arguments):
+    input: ArtRequest = Field(description="画面需求 JSON 文件或 -，包含 assetType、prompt 及可选参考图和场景上下文")
+
+
 class ContextInput(Arguments):
     input: ContextQuery = Field(description="资料请求 JSON 文件或 -，按需选择 documents、cast、characters、assets、question")
 
 
 class InstallInput(Arguments):
-    host: Host = Field(description="项目内的宿主目录，codex 或 claude")
+    host: Host = Field(description="项目技能宿主名称，按 schema 中的 host 选择")
     directory: str = Field(min_length=1, description="已有的本地工程根目录")
     apply: bool = Field(default=False, description="确认添加缺失文件，默认只预览")
 
@@ -487,6 +492,8 @@ SYNOPSIS = Command("synopsis.read", "读取故事梗概", Arguments, True, str, 
 BEATS = Command("beats.read", "读取故事节拍表", Arguments, True, str, mcp_name="read_beat_sheet")
 CHARACTER = Command("character.read", "按姓名读取角色档案和作者确认关系", CharacterInput, True, str,
                     mcp_name="read_character", example_args=("--character-name", "阿澄"))
+ART = Command("work.art", "按项目画风、角色和参考图职责准备画面要求，不生图、不写入", ArtInput, True,
+              ArtBrief, mcp_name="prepare_art_brief", example_args=("--input", "画面.json"))
 CONTEXT = Command("story.context", "批量核对设定、角色、作者关系、故事记忆与演出素材", ContextInput, True,
                   ContextPack, mcp_name="read_story_context", example_args=("--input", "资料.json"))
 CHAPTERS = Command("chapter.list", "读取逻辑大纲结构", Arguments, True, str, mcp_name="list_chapters")
@@ -569,7 +576,7 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
                  example_args=("--request-id", "draft-01"))
 
 COMMANDS = {cmd.name: cmd for cmd in (
-    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION,
+    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION,
     INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

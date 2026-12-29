@@ -587,6 +587,17 @@ const koKR = {
     review: "다시 확인해야 할 문장 {n}곳은 제외했습니다",
   },
   handoffDesk: {
+    art: "그림 의뢰",
+    artLead: "원하는 장면과 꼭 유지할 특징을 적어 주세요. 화풍이나 인물을 유지하려면 참고 이미지를 첨부해 주세요.",
+    artType: "이미지 용도",
+    kinds: {
+      background: "배경",
+      character_sprite: "캐릭터 스탠딩",
+      scene_illustration: "장면 삽화",
+      style_reference: "화풍 참고",
+      scene_reference: "장소 참고",
+    },
+    artTask: "SparkArc 작품 {project}의 {label}({kind}) 후보를 만들어 주세요. 현재 세션의 이미지 생성, 참고 이미지 입력, 파일 전달 기능을 확인하세요. sparkarc references/art.md 또는 skill read --topic art를 읽고 연결된 경우 work art 또는 control_prepare_art_brief로 화풍을 확인하세요. ID에는 이미지가 없습니다. 허용된 작업 공간에만 전달하고 작품을 수정하거나 게시하지 마세요. 기능이 부족하면 SparkArc 설정 → AI 플랫폼 및 모델 관리에서 이미지 모델과 프로토콜 설정을 안내하세요. 키는 설정에서만 입력하며 허락 없이 유료 API로 전환하지 마세요.",
     title: "외부 에이전트에 맡기기",
     boundary: "내장 전문가는 SparkArc에서 설정합니다. Codex 등에는 이번 의뢰만 복사하세요. 모델과 세션은 외부 앱이 관리합니다.",
     chore: "이번 작업",

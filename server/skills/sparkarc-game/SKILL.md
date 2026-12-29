@@ -7,6 +7,8 @@ description: 将游戏开发者的一句话、已有小说或关卡需求变成�
 
 先看现有工程的引擎版本、任务状态、动作注册表、存档归属和测试入口。确定玩家做什么、由谁判断结果、哪一个可观察变化能证明成功。单个 Agent 可依次执行全部步骤。不要读取服务端私有数据或把原生模型调用当作默认步骤。
 
+需要生成或替换立绘、背景、场景参考或剧情插图时，先读游戏交付包内的 references/art.md（项目技能安装时读同级 sparkarc/references/art.md），或用 skill read --topic art。画面交付按目标引擎确认资源绑定与导入，不能把网页的素材 ID 当作引擎路径。
+
 ## 从作者停下的那一步查起
 
 仅在作者明确提供同版 ARC 与私用试玩书签时，用本地 `python -m commands game bookmark --file story.arc --input SparkArc.bookmark.json --json`。不要搜集其他项目或个人目录的书签，不上传书签、背包或剧本文字。书签与试玩回信、引擎存档是三种不同文件。

@@ -37,11 +37,10 @@ from story.presentation_manifest import (
     upload_presentation_asset,
     upload_scene_illustration_asset,
 )
+from story.visual_brief import LANDSCAPE_SIZE, SPRITE_SIZE
 from story.presentation_generation import (
-    REFERENCE_ROLES,
     build_visual_generation_prompt,
-    infer_reference_role,
-    normalize_reference_descriptors,
+    resolve_visual_references,
 )
 from story.project_files import load_character_id_name_map
 
@@ -66,7 +65,7 @@ class VisualGenerationContextRequest(BaseModel):
 class GenerateImageRequest(BaseModel):
     prompt: str
     title: str = ""
-    size: str = "1536x1024"
+    size: str = LANDSCAPE_SIZE
     platformId: int | None = None
     modelId: int | None = None
     referenceAssetIds: list[str] | None = None
@@ -81,7 +80,7 @@ class GenerateBackgroundRequest(GenerateImageRequest):
 class GenerateSpriteRequest(GenerateImageRequest):
     characterId: str = ""
     expression: str = "default"
-    size: str = "1024x1536"
+    size: str = SPRITE_SIZE
 
 
 class GenerateReferenceRequest(GenerateImageRequest):
@@ -302,41 +301,11 @@ def _resolve_reference_descriptors(
     if not isinstance(assets, dict):
         assets = {}
 
-    requested: list[dict[str, str]] = []
-    style_settings = get_visual_style_settings(user_id, project_name)
-    style_asset_ids = style_settings.get("reference_asset_ids") or []
-    for style_asset_id in style_asset_ids[:5]:
-        requested.append({"assetId": str(style_asset_id), "role": "style"})
-    for item in references or []:
-        requested.append({"assetId": item.assetId, "role": item.role})
-    for asset_id in asset_ids or []:
-        requested.append({"assetId": str(asset_id or ""), "role": ""})
-
-    character_names = load_character_id_name_map(
-        user_id,
-        project_name,
-        include_narrator=False,
-        include_system=False,
+    return resolve_visual_references(
+        assets=assets, style_settings=get_visual_style_settings(user_id, project_name),
+        character_names=load_character_id_name_map(user_id, project_name, include_narrator=False, include_system=False),
+        references=[item.model_dump() for item in references or []], asset_ids=asset_ids or [],
     )
-    enriched: list[dict[str, str]] = []
-    for raw in requested:
-        asset_id = str(raw.get("assetId") or "").strip()
-        if not asset_id:
-            continue
-        asset = assets.get(asset_id)
-        if not isinstance(asset, dict):
-            raise PresentationAssetError(f"参考图不存在: {asset_id}")
-        role = str(raw.get("role") or "").strip().lower()
-        if role not in REFERENCE_ROLES:
-            role = infer_reference_role(asset)
-        enriched.append({
-            "assetId": asset_id,
-            "role": role,
-            "title": str(asset.get("title") or "").strip(),
-            "characterId": str(asset.get("characterId") or "").strip(),
-            "characterName": character_names.get(str(asset.get("characterId") or "").strip(), ""),
-        })
-    return normalize_reference_descriptors(enriched)
 
 
 def _load_reference_assets(

@@ -31,7 +31,8 @@ from story.manuscript import RecutPlan
 from story.arc_recut import ArcCutPlan
 from story.arc_replay import Recording
 from story.context_pack import ContextQuery
-from commands.catalog import CONTEXT
+from commands.catalog import ART, CONTEXT
+from story.visual_brief import ArtRequest
 from commands.service import execute as execute_command
 from commands.guides import Topic, read_guide
 from commands.reading import list_projects as _list_user_projects
@@ -126,6 +127,12 @@ def preview_arc_recut(project_name: str, plan: ArcCutPlan) -> str:
 def preview_chapter_recut(project_name: str, plan: RecutPlan) -> str:
     """预览已保存小说章节重编后的原文范围，不返回正文或写入新卷。"""
     return _work_query(RECUT, project_name, input=plan)
+
+
+@mcp.tool(name=ART.mcp_name)
+def prepare_art_brief(project_name: str, input: ArtRequest) -> str:
+    """按项目画风准备画面要求与有序参考图清单。只读，不传图片或调用模型。先读 art 指南核对当前宿主能力。"""
+    return _work_query(ART, project_name, input=input)
 
 
 @mcp.tool(name=CONTEXT.mcp_name)

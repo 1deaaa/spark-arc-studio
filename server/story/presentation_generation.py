@@ -10,7 +10,7 @@ from core.project_settings import (
     get_visual_illustration_settings,
     get_visual_style_settings,
 )
-from story.project_files import load_character_content, load_character_id_name_map
+from core.character_store import existing_character_records
 
 
 REFERENCE_ROLES = {"style", "scene", "character", "continuity"}
@@ -57,16 +57,15 @@ def _load_character_contexts(
     project_name: str,
     character_ids: Iterable[Any],
 ) -> list[dict[str, str]]:
-    name_map = load_character_id_name_map(
-        user_id,
-        project_name,
-        include_narrator=False,
-        include_system=False,
-    )
+    ids = _unique_strings(character_ids, limit=8)
+    if not ids:
+        return []
+    records = existing_character_records(user_id, project_name)
     result: list[dict[str, str]] = []
-    for character_id in _unique_strings(character_ids, limit=8):
-        name = name_map.get(character_id, "")
-        content = load_character_content(user_id, project_name, character_id)
+    for character_id in ids:
+        record = records.get(character_id, {})
+        name = record.get("name", "") if not character_id.startswith("-") else ""
+        content = record.get("content", "")
         result.append({
             "id": character_id,
             "name": name,
@@ -113,6 +112,41 @@ def normalize_reference_descriptors(
         if len(result) >= 10:
             break
     return result
+
+
+def resolve_visual_references(*, assets, style_settings, character_names, references=(), asset_ids=()):
+    """先放项目风格参考，再按用户选择合并，保留每张图的首个职责。"""
+    from story.presentation_manifest import PresentationAssetError
+
+    requested: list[dict[str, str]] = []
+    style_asset_ids = style_settings.get("reference_asset_ids") or []
+    for style_asset_id in style_asset_ids[:5]:
+        requested.append({"assetId": str(style_asset_id), "role": "style"})
+    for item in references:
+        requested.append(item)
+    for asset_id in asset_ids:
+        requested.append({"assetId": str(asset_id or ""), "role": ""})
+
+    enriched: list[dict[str, str]] = []
+    for raw in requested:
+        asset_id = str(raw.get("assetId") or "").strip()
+        if not asset_id:
+            continue
+        asset = assets.get(asset_id)
+        if not isinstance(asset, dict):
+            raise PresentationAssetError(f"参考图不存在: {asset_id}")
+        role = str(raw.get("role") or "").strip().lower()
+        if role not in REFERENCE_ROLES:
+            role = infer_reference_role(asset)
+        character_id = str(asset["characterId"] if asset.get("characterId") is not None else "").strip()
+        enriched.append({
+            "assetId": asset_id,
+            "role": role,
+            "title": str(asset.get("title") or "").strip(),
+            "characterId": character_id,
+            "characterName": character_names.get(character_id, ""),
+        })
+    return normalize_reference_descriptors(enriched)
 
 
 def build_illustration_conception_prompt(

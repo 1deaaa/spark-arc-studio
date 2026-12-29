@@ -41,6 +41,61 @@ def api(monkeypatch, tmp_path):
         yield client
 
 
+def test_art_brief_uses_native_project_style_without_images_or_writes(api, tmp_path, capsys):
+    from pathlib import Path
+    from core.project_settings import set_visual_style_settings
+    from core.utils import get_project_path
+    from mcp_server.spark_control.server import prepare_art_brief
+    from story.presentation_manifest import save_manifest_to_root
+    from story.routes_presentation import VisualReferenceRequest, _resolve_reference_descriptors
+    from story.presentation_generation import build_visual_generation_prompt
+
+    root = Path(get_project_path("7", "demo"))
+    (root / "世界观.txt").write_text("风雪渡口", encoding="utf8")
+    (root / "chr/characters.json").write_text(json.dumps({
+        "0": {"name": "灯", "content": "左手有痣"}, "1": {"name": "青", "content": "未授权的另一人"},
+    }), encoding="utf8")
+    save_manifest_to_root(str(root), {"assets": {
+        "ink": {"id": "ink", "type": "style_reference", "title": "纸本", "path": "private_path"},
+        "face": {"id": "face", "type": "character_sprite", "characterId": "0", "prompt": "private_note"},
+    }})
+    set_visual_style_settings("7", "demo", {"seed_prompt": "干笔飞白", "reference_asset_ids": ["ink"]})
+    data = {"assetType": "character_sprite", "prompt": "披肩", "characterIds": ["0"],
+            "referenceAssets": [{"assetId": "face", "role": "character"}]}
+    path = tmp_path / "画面.json"
+    path.write_text(json.dumps(data), encoding="utf8")
+
+    def dispatch(request):
+        return api.post(request.url.path, json=json.loads(request.content),
+                        headers={"Authorization": request.headers["authorization"]})
+
+    def mcp(user, payload):
+        current_user_id.set(user)
+        return json.loads(prepare_art_brief("demo", payload))
+
+    before = {f: f.stat().st_mtime_ns for f in root.rglob("*")}
+    assert main(["work", "art", "--project", "demo", "--input", str(path), "--json"],
+                transport=httpx.MockTransport(dispatch)) == 0
+    brief = json.loads(capsys.readouterr().out)["data"]
+    assert brief == contextvars.Context().run(mcp, "7", data)
+    assert "error" in contextvars.Context().run(mcp, "8", data)
+    assert brief["status"] == "brief_only" and not brief["imagesAttached"]
+    assert brief["size"] == "1024x1536" and brief["maxBytes"] == 25 * 1024 * 1024
+    assert brief["references"] == [{"assetId": "ink", "role": "style"}, *data["referenceAssets"]]
+    assert all(word in brief["prompt"] for word in ("干笔飞白", "左手有痣", "风雪渡口", "纯色"))
+    assert not any(word in str(brief) for word in ("private_path", "private_note", "未授权的另一人"))
+    for kind in ("style_reference", "background", "scene_reference", "scene_illustration"):
+        text = contextvars.Context().run(mcp, "7", {"assetType": kind, "prompt": "雨", "useReferences": False})
+        assert text["size"] == "1536x1024" and text["references"] == [] and text["omittedReferences"] == ["ink"]
+        assert "干笔飞白" in text["prompt"] and "左手有痣" not in text["prompt"]
+    assert {f: f.stat().st_mtime_ns for f in root.rglob("*")} == before
+    refs = _resolve_reference_descriptors("7", "demo", asset_ids=[],
+                                         references=[VisualReferenceRequest(**data["referenceAssets"][0])])
+    native, _ = build_visual_generation_prompt(user_id="7", project_name="demo", asset_type=data["assetType"],
+                                                creative_prompt=data["prompt"], context=data, references=refs)
+    assert native == brief["prompt"]
+
+
 def test_story_context_and_native_readers_share_project_evidence(api, tmp_path, capsys):
     from pathlib import Path
     from core.character_relations import RELATIONS_FILENAME

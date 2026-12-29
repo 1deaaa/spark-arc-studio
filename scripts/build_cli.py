@@ -15,7 +15,7 @@ MODULES = {
     "llm": "external_session",
     "story": ("__init__ adaptation arc_compatibility arc_objects arc_parser arc_recut arc_references arc_replay change_contract conception file_naming game_check "
               "context_pack game_bindings game_package game_review game_runtime trial_bookmark idea_contract dialogue_cues recording_guide manuscript novel_archive novel_parser novel_restore passage presentation_audit presentation_manifest reading_order route_assertions route_check route_exploration route_walker route_knowledge route_sandbox sample work_inventory "
-              "work_search workspace_check"),
+              "work_search text_metrics visual_brief workspace_check"),
 }
 DEPENDENCIES = ("charset-normalizer", "filelock", "httpx", "pydantic")
 START = """# 从任何工作目录运行，用户输入的本地文件路径仍相对于调用方。

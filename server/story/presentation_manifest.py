@@ -49,6 +49,7 @@ ASSET_KIND_CONFIG = {
     },
 }
 
+MAX_IMAGE_BYTES = 25 * 1024 * 1024
 SUPPORTED_IMAGE_TYPES = {
     "image/png": ".png",
     "image/jpeg": ".jpg",
@@ -311,7 +312,7 @@ def upload_presentation_asset(
     """写入 Web 播放器专用演出图片资产，并注册到 manifest。"""
     if not data:
         raise PresentationAssetError("图片内容为空")
-    if len(data) > 25 * 1024 * 1024:
+    if len(data) > MAX_IMAGE_BYTES:
         raise PresentationAssetError("图片不能超过 25MB")
     kind = str(asset_type or "").strip()
     config = ASSET_KIND_CONFIG.get(kind)

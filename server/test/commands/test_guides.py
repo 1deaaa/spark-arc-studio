@@ -43,9 +43,20 @@ def test_native_import_is_opt_in_and_isolated(tmp_path, monkeypatch):
     assert info["name"] == "sparkarc"
     assert enable_creation_guide({"user_id": "1"})["skills"][0]["duplicate_of"] == info["skill_id"]
     assert not skill_packs.list_effective_skills("2")
-    for topic in ("novel", "interactive", "unity"):
+    for topic in ("novel", "interactive", "unity", "art"):
         text = skill_packs.read_skill_reference("1", info["skill_id"], f"references/{topic}.md")
         assert read_guide(topic).splitlines()[2][:10] in text
+
+
+@pytest.mark.parametrize("host,folder", [
+    ("opencode", ".agents"), ("antigravity", ".agents"), ("workbuddy", ".codebuddy"), ("codebuddy", ".codebuddy"),
+])
+def test_host_receives_same_art_guide(tmp_path, host, folder):
+    from commands.skill_install import install_skills
+
+    assert install_skills(str(tmp_path), host, True).ready
+    path = tmp_path / folder / "skills/sparkarc/references/art.md"
+    assert path.read_text(encoding="utf8") == read_guide("art")
 
 
 def test_guide_path_is_not_an_input(capsys):
