@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { NovelNote } from '@/services/novelSearch';
 import { copyNote, itinerary } from '../storyJourney';
-import { readerQuotes, threadReviews, readerThreads, viewpointMap, novelContinuity, storyOrder, orderedNotes, rhythmWindows } from '../novelContinuity';
+import { threadGroups, threadTrail, readerQuotes, threadReviews, readerThreads, viewpointMap, novelContinuity, storyOrder, orderedNotes, rhythmWindows } from '../novelContinuity';
 
 it('只在读到明确关联的兑现原句后收束，改序和标记版本变化不沿用旧结论', () => {
   const seed = appearance('前',0,'灯');
@@ -151,4 +151,27 @@ it('只计算相邻具名视角之间的交接，不跨未标明视角的整章�
   const result = viewpointMap(orderedNotes(notes,['甲','乙','丙','丁','戊'],new Map()));
   expect([...result.switches]).toEqual([[notes[1].id,notes[0]]]);
   expect(result.gaps).toEqual([{start:2,end:3}]);
+});
+
+it('作者按手排章节追踪同一伏笔的多处兑现，无法核实的旧句单列，读者仍只读首次有效回应',()=>{
+  const seed=appearance('开场',0,'钥匙');
+  seed.kind='clue';
+  const payoffs=['终章','先读','旧章'].map(path=>{
+    const note=appearance(path,3,path);
+    note.moment={aspect:'payoff',subject:'',strand:'',order:null,payoff_for:{id:seed.id,version:1}};
+    return note;
+  });
+  const paths=['开场','先读','终章','旧章'];
+  const notes=[seed,...payoffs];
+  const book=orderedNotes(notes,paths,new Map());
+  const group=threadGroups(notes,book)[0];
+  const inspect=()=>threadTrail(group,notes.slice(0,3),paths,new Map());
+  expect(inspect().rows.map(r=>[r.note.hit.display_path,r.current,r.issue])).toEqual([
+    ['先读',true,undefined],['终章',true,undefined],['旧章',false,'missing']]);
+  expect(readerThreads(book)[0].payoff).toEqual(payoffs[1].hit);
+  seed.version++;
+  expect(inspect().rows[1].issue).toBe('changed');
+  paths.reverse();
+  expect(inspect().rows[0].issue).toBe('sequence');
+  expect(threadTrail(group,payoffs,paths,new Map()).rows.every(row=>row.issue==='missing')).toBe(true);
 });

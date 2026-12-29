@@ -13,7 +13,7 @@
     @after-leave="focusMatch">
     <ui-drawer-content :title="t('notes.overview')" closable>
       <p v-if="error" role="alert">{{ t(error) }}</p>
-      <NovelContinuity v-if="project && overview" :start-reader="startReader" :key="project" :project="project"
+      <NovelContinuity v-if="project && overview" v-model:active-thread="activeThread" :start-reader="startReader" :key="project" :project="project"
         :cut="readerCut"
         :chapter="scene.currentFilePath" :disabled="opening" :studying="!!study || !!terms" @open="openHit" @annotate="startNotes" @study="startIdentityStudy" />
     </ui-drawer-content>
@@ -145,6 +145,7 @@ async function openReview(key: string) {
     if (name === project.value) review.value?.openProposal(key,'author');
   } catch { error.value = 'reviewDesk.unavailable'; }
 }
+const activeThread=ref('');
 const overview = ref(false);
 watch(overview, () => { error.value = ''; });
 const notes = ref<InstanceType<typeof NovelNotes>>();
@@ -223,6 +224,7 @@ function openThreads(caret: NovelSelection) {
   showLookup(true, true);
 }
 function showLookup(isOverview: boolean, reader = false) {
+  if(reader) activeThread.value='';
   startReader.value = reader;
   if (!pendingBookmark || pendingBookmark.path !== scene.currentFilePath) capture();
   boundary.value = undefined;
@@ -288,6 +290,7 @@ function reset() {
 watch([query, limited], reset);
 watch(visible, show => { if (!show && !study.value && !terms.value) { reset(); mode.value = 'search'; } });
 watch(project, () => {
+  activeThread.value='';
   study.value = undefined;
   terms.value = undefined;
   reset();

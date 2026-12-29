@@ -48,6 +48,36 @@ function linkIssue(seed: NovelNote | undefined, target: NovelNote, book: ReturnT
   if (seed.version !== link.version) return 'changed';
 }
 
+// 作者沿一个标记核对所有兑现，包括已失效的关联。读者视角仍只显示已读范围内首次有效的兑现。
+export function threadGroups(notes:NovelNote[], book:ReturnType<typeof orderedNotes>) {
+  const targets=new Map<string,NovelNote[]>();
+  for(const note of notes) {
+    const link=note.moment?.payoff_for;
+    if(!link || note.moment?.aspect!=='payoff') continue;
+    const rows=targets.get(link.id)??[];
+    rows.push(note);
+    targets.set(link.id,rows);
+  }
+  return book.ordered.flatMap(({note})=>{
+    const linked=targets.get(note.id);
+    return isThread(note) && linked ? [{seed:note,linked}] : [];
+  });
+}
+
+export function threadTrail(group:ReturnType<typeof threadGroups>[number], verified:NovelNote[],
+                            paths:string[], pathsByUnit:ReadonlyMap<string,string|null>) {
+  const book=orderedNotes(verified,paths,pathsByUnit);
+  const located=new Map(book.ordered.map(({note})=>[note.id,note]));
+  const seed=located.get(group.seed.id);
+  const linked=new Map(group.linked.map(note=>[note.id,note]));
+  const ordered=book.ordered.flatMap(({note})=>linked.has(note.id) ? [note] : []);
+  const unresolved=group.linked.filter(note=>!located.has(note.id));
+  return {seed,rows:[...ordered,...unresolved].map(note=>({
+    note, current:located.has(note.id),
+    issue:located.has(note.id) ? linkIssue(seed,note,book) : 'missing',
+  }))};
+}
+
 export function threadReviews(notes: NovelNote[], book: ReturnType<typeof orderedNotes>) {
   const located = new Map(book.ordered.map(({ note }) => [note.id, note]));
   return notes.flatMap(note => {

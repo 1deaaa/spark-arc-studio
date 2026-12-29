@@ -1,6 +1,6 @@
 <template>
   <nav :aria-label="t('bookRhythm.view')">
-    <button v-for="key in views" :key="key" :aria-pressed="mode === key" @click="mode = key">
+    <button v-for="key in views" :key="key" :aria-pressed="mode === key" @click="mode = key; if(key!=='book') activeThread=''">
       {{ t('bookRhythm.'+key) }}
     </button>
   </nav>
@@ -10,6 +10,8 @@
   <NovelThreads v-else-if="mode === 'reader'" :project="project" :chapter="chapter" :notes="notes"
     :paths="paths" :cut="cut" :disabled="disabled" @open="emit('open',$event)" />
   <template v-else-if="mode === 'book'">
+    <ThreadTrail v-if="groups.length" v-model:active="activeThread" :project="project" :paths="paths"
+      :groups="groups" :disabled="disabled" :can-edit="!studying" @open="emit('open',$event)" @edit="emit('annotate',$event)" />
     <details v-if="reviews.length">
       <summary>{{ t('threads.review') }} · {{ reviews.length }}</summary>
       <article v-for="{ target, seed, issue } in reviews" :key="target.id">
@@ -87,11 +89,12 @@ import { UiCheckbox, UiSelect, UiSpace, UiSpin } from '@/components/controls';
 import { useStoryFileOptions } from '@/composables/useStoryFileOptions';
 import { readNotes, type NovelNote, type NovelHit } from '@/services/novelSearch';
 import { PenLine } from '@lucide/vue';
+import ThreadTrail from './ThreadTrail.vue';
 import NovelThreads from './NovelThreads.vue';
 import NovelIdentity from './NovelIdentity.vue';
 import type { newStudy } from '@/services/revealStudy';
 import NovelRhythm from './NovelRhythm.vue';
-import { novelContinuity, orderedNotes, threadReviews, storyOrder, type ReaderCut } from '@/utils/novelContinuity';
+import { novelContinuity, orderedNotes, threadGroups, threadReviews, storyOrder, type ReaderCut } from '@/utils/novelContinuity';
 import { useFileStore } from '../stores/fileStore';
 
 const props = defineProps<{ project: string; chapter: string | null; disabled: boolean; studying?:boolean; startReader?:boolean; cut?: ReaderCut }>();
@@ -103,9 +106,11 @@ const loading = ref(true);
 const failed = ref(false);
 const files = useFileStore();
 const views = ['here','book','reader'] as const;
-const mode = ref<typeof views[number]>(props.startReader ? 'reader' : 'here');
+const activeThread=defineModel<string>('activeThread',{default:''});
+const mode = ref<typeof views[number]>(props.startReader ? 'reader' : activeThread.value ? 'book' : 'here');
 const paths = computed(() => flatOptions.value.map(option => option.value));
 const book = computed(() => orderedNotes(notes.value, paths.value, files.pathsByUnit));
+const groups=computed(()=>threadGroups(notes.value,book.value));
 const reviews = computed(() => threadReviews(notes.value, book.value));
 const inOrder = computed(()=>book.value.ordered.map(row=>row.note));
 const summary = computed(() => novelContinuity(notes.value, paths.value, props.chapter, files.pathsByUnit,

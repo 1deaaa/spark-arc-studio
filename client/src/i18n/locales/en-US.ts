@@ -57,6 +57,12 @@ const enUS = {
     reveal: 'Identity reveal',
   },
   threads: {
+    trail: 'Trace a story thread',
+    trailScope: 'Only explicitly linked payoffs are checked. Open a passage, then reopen this panel to continue.',
+    pick: 'Choose a setup',
+    linked: 'Linked payoffs · {n}',
+    oldQuote: 'Old excerpt, current passage unverified',
+    editSeed: 'Edit setup note',
     invite: 'Invite a test reader',
     guide: 'Select passages below, preview and copy. Use a new chat without later chapters.',
     choose: 'Select passage {n}',

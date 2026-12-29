@@ -57,6 +57,12 @@ const zhCN = {
     reveal: '身份揭露',
   },
   threads: {
+    trail: '沿伏笔看全书',
+    trailScope: '只核对手动关联的兑现。点原句跳转，重新打开「人物与伏笔」可接着看。',
+    pick: '选择一条伏笔',
+    linked: '关联了 {n} 处兑现',
+    oldQuote: '旧摘录，无法核实当前原句',
+    editSeed: '编辑伏笔标记',
     invite: '邀请助手试读',
     guide: '勾选下方原句，预览后复制。建议在没有后文的新对话中试读。',
     choose: '选择第 {n} 处原句',
