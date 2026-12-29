@@ -1741,6 +1741,8 @@ const koKR = {
     after: "현재 버전",
     end: "현재 버전의 해당 위치로",
     replaced: "같은 ID의 이미지 교체",
+    autoSprite: "자동 스탠딩 이미지 변경",
+    autoSprites: "{count}단계에서 자동 스탠딩 이미지가 바뀌었습니다.",
     filesCompared: "두 버전에 기록된 같은 ID의 이미지 지정 {count}건을 비교했습니다. {steps}단계에서 파일이 바뀌었습니다.",
     noFiles: "비교할 이미지 기록이 없어 파일 변경을 확인할 수 없습니다.",
     noVisual: "파일이나 브라우저에서 지문을 사용할 수 없어 화면을 확인하지 못했습니다.",

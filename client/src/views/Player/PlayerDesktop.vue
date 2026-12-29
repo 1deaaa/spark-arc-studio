@@ -774,7 +774,7 @@ async function loadGame() {
     const presentation = data.presentation || {};
     presentationManifest.value = presentation.manifest || null;
     playtest.value = data.playtest?.owner
-      ? { ...data.playtest, assets: getManifestAssets(presentationManifest.value) }
+      ? { ...data.playtest, characters: data.characters ?? {}, assets: getManifestAssets(presentationManifest.value) }
       : data.playtest;
     presentationAssetBaseUrl.value = String(
       presentation.assetBaseUrl || (presentation as Record<string, unknown>).asset_base_url || ''

@@ -1741,6 +1741,8 @@ const jaJP = {
     after: "この版",
     end: "対応する行へ",
     replaced: "同じ ID の画像差し替え",
+    autoSprite: "自動立ち絵の変更",
+    autoSprites: "自動で表示する立ち絵が {count} 箇所変わりました。",
     filesCompared: "両版に記録がある同一 ID の画像指定 {count} 件を照合し、{steps} ステップでファイルが変わりました。",
     noFiles: "照合できる画像記録がなく、ファイルの変更は未確認です。",
     noVisual: "ファイルまたはブラウザで指紋を利用できないため、画像指定は未確認です。",

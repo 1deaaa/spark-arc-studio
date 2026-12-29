@@ -1741,6 +1741,8 @@ const enUS = {
     after: "This edition",
     end: "Go to the matching line",
     replaced: "Image file changed",
+    autoSprite: "Default sprite changed",
+    autoSprites: "Default sprites changed at {count} steps.",
     filesCompared: "Checked {count} matching image references with records in both versions. Files changed at {steps} steps.",
     noFiles: "No matching image records. File changes could not be verified.",
     noVisual: "Visuals not checked. The file or browser lacks cue fingerprints.",

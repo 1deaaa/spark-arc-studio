@@ -9,6 +9,30 @@ const stories = (line: string, choice = '留下') => [{ scene_name:'码头', dlg
   { txt:'风很大。', opt:[{ optn:'离开',dia:[{ txt:'未选中的结局' }] },{ optn:choice }] },
   { txt:line, speaker:'旅客', thought:'私有构思' },
 ] }];
+it('只比较实际选中的自动立绘，立绘切换与同编号文件变化分别定位',async()=>{
+  const draft=stories('雨停了。');
+  const cast=(id:string,file:string)=>({characters:{1:'旅客'},assets:{
+    [id]:{id,type:'character_sprite',characterId:'1',path:'hidden.png',fileDigest:file.repeat(64)},
+    art:{id:'art',type:'scene_illustration',path:'hidden.webp'},
+  }});
+  const save=async()=>readBlob(await exportRevisit({...previous,...cast('old-id','a')},draft,card));
+  const current={...next,...cast('new-id','b')};
+  const raw=await save();
+  expect(raw).not.toMatch(/old-id|hidden.png/);
+  expect(await checkRevisit(current,draft,raw)).toMatchObject({automatic:[1],replacements:[],visuals:[]});
+  expect(await checkRevisit({...next,...cast('old-id','b')},draft,raw)).toMatchObject({
+    automatic:[],replacements:[{index:1,tracks:['sprite']}],
+  });
+  const ambiguous={...current,characters:{1:'旅客',2:'旅客'}};
+  expect(await checkRevisit(ambiguous,draft,raw)).toMatchObject({automatic:[1],compared:0});
+  Object.assign(draft[0].dlg[0],{show:{illustration:'art'}});
+  expect(await checkRevisit(current,draft,await save())).toMatchObject({automatic:[],compared:0});
+  Object.assign(draft[0].dlg[1],{show:{illustration:'clear',sprite:'hide'}});
+  expect(await checkRevisit(current,draft,await save())).toMatchObject({automatic:[],compared:0});
+  Object.assign(draft[0].dlg[1],{show:{illustration:'clear'}});
+  expect(await checkRevisit(current,draft,await save())).toMatchObject({automatic:[1]});
+});
+
 it('同一编号的换图定位到原句，旧快照未取证时不判相同',async()=>{
   const draft=stories('雨停了。');
   Object.assign(draft[0].dlg[1],{show:{bg:'dock'}});

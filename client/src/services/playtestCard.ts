@@ -5,6 +5,7 @@ import { restoreBranch, type ScriptProgressState, type StoryScene } from '@/util
 export interface PlaytestSnapshot {
   snapshot: string;
   owner: boolean;
+  characters?: Record<string,string>;
   assets?: Record<string, import('./presentationService').PresentationAsset>;
 }
 export type PlaytestPoint = Pick<ScriptProgressState, 'sceneIndex' | 'dialogueIndex' | 'branch'>;

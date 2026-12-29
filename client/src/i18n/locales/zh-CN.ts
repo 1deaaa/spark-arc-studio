@@ -1741,6 +1741,8 @@ const zhCN = {
     after: "这一版",
     end: "到新版的对应位置",
     replaced: "同编号换图",
+    autoSprite: "自动立绘变化",
+    autoSprites: "有 {count} 步的自动立绘发生变化。",
     filesCompared: "仅核对了两版都有记录的 {count} 处同编号图片，其中 {steps} 步的文件有变化。",
     noFiles: "没有可比对的同编号图片记录，无法判断文件是否变化。",
     noVisual: "未核对画面。旧稿或当前浏览器没有可用的指令指纹。",
