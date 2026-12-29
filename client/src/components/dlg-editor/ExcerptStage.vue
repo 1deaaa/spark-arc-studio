@@ -17,7 +17,7 @@
       </button>
       <span v-if="!comparing">{{ route < 0 ? t('excerpt.opening') : letter(route) }}　{{ index + 1 }} / {{ track.length }}</span>
       <button v-if="!comparing && track.length > 1" class="play" :aria-pressed="playing"
-        :disabled="index + 1 >= track.length || !!waiting" @click="playing = !playing">
+        :disabled="!playing && (index + 1 >= track.length || !!waiting)" @click="playing ? pause() : playing=true">
         <Pause v-if="playing" :size="14" /><Play v-else :size="14" />
         {{ t(playing ? 'excerpt.pause' : 'excerpt.autoplay') }}
       </button>
@@ -113,7 +113,7 @@ import type { ArcScene } from '@/services/arcParser';
 
 // 仅展开选段编译器生成的一次后续跳转。每次换路线都从同一份开场物品重新预演。
 const props = defineProps<{ scenes?: ArcScene[]; payload?: PresentationPayload; captions?:Captions; still?:{route:number;index:number;format?:'read'|'wide'|'portrait';scale?:number;replacement?:{quote:string;text:string}} }>();
-const emit = defineEmits<{ focusLine: [index: number]; focusDialogue:[index:number,branch:number|null] }>();
+const emit = defineEmits<{ rehearsed:[]; focusLine: [index: number]; focusDialogue:[index:number,branch:number|null] }>();
 const { t } = useI18n();
 const trunk = computed(() => props.scenes?.[0]?.dia ?? []);
 const forks = computed(() => excerptForks(props.scenes ?? []));
@@ -188,7 +188,14 @@ function togglePreview() {
 // 仅为本地默读预演估算停留时间，不改写演出文件或配音时长。
 const caption = computed(()=>route.value<0 ? props.captions?.main[index.value] : props.captions?.branches[route.value]?.[index.value]);
 const delay = computed(()=>caption.value?.duration_ms ?? readingDuration(line.value?.txt ?? ''));
-function pause() { playing.value = false; }
+const rehearsal=ref<{end:number}>();
+function pause() {
+  playing.value=false;
+  if (rehearsal.value) {
+    rehearsal.value=undefined;
+    emit('rehearsed');
+  }
+}
 onMounted(() => {
   document.addEventListener('visibilitychange', pause);
   stage.value?.closest('dialog')?.addEventListener('close', pause);
@@ -198,10 +205,13 @@ onBeforeUnmount(() => {
   stage.value?.closest('dialog')?.removeEventListener('close', pause);
 });
 watch([comparing, () => props.scenes], pause);
-watch([playing, index, delay], ([active], _, cleanup) => {
+watch([playing, index, delay, rehearsal], ([active], _, cleanup) => {
   if (!active) return;
-  if (!line.value || waiting.value || index.value + 1 >= track.value.length) return pause();
-  const timer = window.setTimeout(() => { index.value++; }, delay.value);
+  if (!line.value || waiting.value || (!rehearsal.value && index.value + 1 >= track.value.length)) return pause();
+  const timer = window.setTimeout(() => {
+    if (index.value >= (rehearsal.value?.end ?? track.value.length-1)) pause();
+    else index.value++;
+  }, delay.value);
   cleanup(() => window.clearTimeout(timer));
 });
 
@@ -214,6 +224,18 @@ function go(branch: number, at: number) {
 }
 
 defineExpose({
+  rehearse(start:number,end:number,branch:number|null) {
+    const lines=branch===null?trunk.value:forks.value[branch]?.dia;
+    if (!lines?.[start] || !lines[end] || end<start) return;
+    expanded.value=true;
+    // 从同一句切换版本时，旧预演的停止事件不能清掉新节奏。
+    rehearsal.value=undefined;
+    go(branch??-1,start);
+    rehearsal.value={end};
+    playing.value=true;
+    stage.value?.scrollIntoView?.({block:'nearest'});
+  },
+  stopPace() { if (rehearsal.value) pause(); },
   followReply(line: number, branch: number | null) {
     if (branch == null ? !trunk.value[line] : !forks.value[branch]?.dia[line]) return;
     expanded.value = true;

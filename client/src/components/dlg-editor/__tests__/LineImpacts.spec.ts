@@ -3,9 +3,66 @@ import {expect,it,vi} from 'vitest';
 import {nextTick} from 'vue';
 import type {SavedExcerpt} from '@/services/excerptDrafts';
 import LineImpacts from '../LineImpacts.vue';
+import {pacePlan} from '@/services/rehearsalPace';
+import ExcerptStage from '../ExcerptStage.vue';
+import {compileExcerpt} from '@/services/excerptScene';
 import RecordingDesk from '../RecordingDesk.vue';
 
 vi.mock('vue-i18n',()=>({useI18n:()=>({t:(key:string)=>key,locale:{value:'zh-CN'}})}));
+
+it('画面切换与对白停顿可叠加，保护已录时长和待核对译文',()=>{
+  const rows=['天黑了。','谁？','别走……','等等？'].map((source,line)=>({
+    source,line,speaker:'青',key:'cue'+line,take:undefined,stale:line===3,
+  }));
+  const shots=[{line:0,caption:'天黑了。',bg:'night'},{line:1,caption:'谁？',bg:'day'}];
+  const changes={cue2:{actor:'青',translation:'',pronunciation:'',duration_ms:8140}};
+  const plan=pacePlan(rows,changes,shots,'main');
+  expect(plan.points).toMatchObject([{index:1,reasons:['cut','question'] }]);
+  expect(plan.fixed).toBe(2);
+  expect(pacePlan(rows,changes,shots,'choice').points.map(p=>p.reasons)).toEqual([['arrival'],['question']]);
+});
+
+it('预演在指定句结束，最后一句也完整停留，不替作者进入下段',async()=>{
+  vi.useFakeTimers();
+  const draft=compileExcerpt('车站','青','一。\n二。\n三。',[])!;
+  const stage=mount(ExcerptStage,{props:{scenes:draft.scenes,
+    captions:{main:[300,500,900].map(duration_ms=>({duration_ms,translation:''})),branches:[]}}});
+  try {
+    stage.vm.rehearse(0,1,null);
+    await nextTick();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(stage.text()).toContain('二。');
+    await vi.advanceTimersByTimeAsync(499);
+    expect(stage.emitted('rehearsed')).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(stage.emitted('rehearsed')).toHaveLength(1);
+    expect(stage.text()).not.toContain('三。');
+  } finally { stage.unmount(); vi.useRealTimers(); }
+});
+
+it('试播不产生改稿，采纳后经录制单独立保存',async()=>{
+  const item={id:'demo',version:1,text:'风。\n你听见了吗？',speaker:'青',branches:[],fork:false,
+    cues:[0,1].map(line=>({line,key:'id'+line,takes:{}}))} as unknown as SavedExcerpt;
+  const desk=mount(RecordingDesk,{props:{item,current:0,project:'demo',busy:false,visible:true,blocked:false},
+    global:{stubs:{LocalRecording:true,VoiceLookup:true}}});
+  try {
+    const drawer=desk.get('details');
+    (drawer.element as HTMLDetailsElement).open=true;
+    await drawer.trigger('toggle');
+    const click=(key:string)=>desk.findAll('button').find(b=>b.text()===key)!.trigger('click');
+    await click('paceStudy.after');
+    expect(desk.emitted('rehearse')).toEqual([[0,1,null]]);
+    expect(desk.vm.dirty).toBe(false);
+    const ms=desk.vm.captions?.main[1]?.duration_ms;
+    expect(ms).toBeGreaterThan(1800);
+    await click('paceStudy.before');
+    expect(desk.vm.captions?.main[1]).toBeUndefined();
+    await click('paceStudy.apply');
+    expect(desk.emitted('save')).toBeUndefined();
+    await click('recording.save');
+    expect(desk.emitted('save')?.[0][0]).toMatchObject({edits:[{key:'id1',duration_ms:ms}]});
+  } finally {desk.unmount();}
+});
 
 it('从第 3 行的批注进入第 2 句录制，定位旧译文且不自动确认',async()=>{
   const item={id:'test',version:2,text:'风。\n\n雪。',speaker:'青',branches:[],fork:false,

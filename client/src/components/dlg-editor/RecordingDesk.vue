@@ -62,6 +62,8 @@
         <button class="warning" v-if="warnings.length" @click="nextWarning">{{ t('recording.next',{n:warnings.length}) }}</button>
         <p v-if="active.stale" class="warning">{{ t('recording.old') }} {{ active.take?.speaker }} · {{ active.take?.source }}</p>
         <fieldset :disabled="busy || !!incoming">
+          <PaceStudy v-if="opened && !invalidTime" :plan="timingPlan" @preview="previewPace" @apply="fillTimes"
+            @seek="seek" @stop="stopPace"/>
           <label>{{ t('recording.translation') }}
             <textarea :value="fields.translation" @input="update({translation:($event.target as HTMLInputElement).value})" rows="2" maxlength="2048" :placeholder="t('recording.preview')" />
           </label>
@@ -156,6 +158,9 @@
 import { computed,ref,shallowRef,watch } from 'vue';
 import { ChevronLeft,ChevronRight,Download,Languages,Upload } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
+import PaceStudy from './PaceStudy.vue';
+import {pacePlan,type PacePoint} from '@/services/rehearsalPace';
+import type {ExcerptShot} from '@/services/excerptScene';
 import VoiceLookup from './VoiceLookup.vue';
 import LocalRecording from './LocalRecording.vue';
 import { downloadBlob } from '@/utils/downloadBlob';
@@ -163,8 +168,8 @@ import type { SavedExcerpt } from '@/services/excerptDrafts';
 import { recordingRows,recordingSheet,validClipTime,captionPlan,type CaptionMode,returnedSheet,takeFields,languageTag,readingDuration,maxSheetBytes,
   recordingTracks,recordingReviews,stageCaptions,type VoiceReference,type RecordingRequest,type CueEdit,type TakeFields } from '@/services/recordingSheet';
 
-const props=defineProps<{project:string;item:SavedExcerpt;current:number;busy:boolean;blocked:boolean;visible:boolean}>();
-const emit=defineEmits<{seek:[index:number,branch:number|null];save:[request:RecordingRequest]}>();
+const props=defineProps<{shots?:ExcerptShot[];project:string;item:SavedExcerpt;current:number;busy:boolean;blocked:boolean;visible:boolean}>();
+const emit=defineEmits<{rehearse:[start:number,end:number,branch:number|null];stopPace:[];seek:[index:number,branch:number|null];save:[request:RecordingRequest]}>();
 const { t,locale }=useI18n();
 const opened=ref(false);
 const tag=ref(locale.value.startsWith('en')?'zh-CN':'en-US');
@@ -268,8 +273,29 @@ const suggested=computed(()=>Math.ceil(readingDuration(fields.value.translation 
 const invalidTime=computed(()=>Object.values(changes.value).some(row=>row.duration_ms!==null &&
   !validClipTime(row.duration_ms)));
 const tooFast=computed(()=>seconds.value!=='' && Number(seconds.value)<suggested.value);
+const timingPlan=computed(()=>pacePlan(rows.value,changes.value,props.shots??props.item.shots??[],track.value.phase));
+const preview=shallowRef<Record<string,TakeFields>>();
+function stopPace() {
+  if (!preview.value) return;
+  preview.value=undefined;
+  emit('stopPace');
+}
+function previewPace(at:number,points:PacePoint[]) {
+  if (!opened.value || props.busy || props.blocked || incoming.value || invalidTime.value) return;
+  const overlay={...changes.value};
+  for (const {index,ms} of points) {
+    const row=rows.value[index];
+    if (row?.key) overlay[row.key]={...takeFields(overlay[row.key]??row.take),duration_ms:ms};
+  }
+  preview.value=overlay;
+  localLine.value=at;
+  const part=track.value;
+  emit('rehearse',part.start+at,part.start+rows.value.length-1,part.branch);
+}
+watch([opened,()=>props.visible,()=>props.blocked,track,language,incoming,invalidTime],stopPace);
+watch(changes,stopPace,{deep:true});
 const captions=computed(()=>!opened.value || !valid.value || props.blocked || invalidTime.value ? undefined :
-  stageCaptions(props.item,language.value,changes.value));
+  stageCaptions(props.item,language.value,preview.value??changes.value));
 const drawer=ref<HTMLDetailsElement>();
 function inspectLanguage(language:string) {
   if (!drawer.value || dirty.value || props.busy || props.blocked) return;
@@ -278,7 +304,7 @@ function inspectLanguage(language:string) {
   drawer.value.open=true;
   drawer.value.querySelector('summary')?.focus();
 }
-defineExpose({dirty,captions,focus,inspectLanguage});
+defineExpose({dirty,captions,focus,inspectLanguage,stopPace});
 function describe(fields:TakeFields) {
   return [fields.translation || '—',fields.actor,fields.pronunciation,fields.duration_ms ? fields.duration_ms/1000+' s':''].filter(Boolean).join(' · ');
 }

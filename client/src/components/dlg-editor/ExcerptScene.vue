@@ -25,7 +25,7 @@
     </section>
     <div v-else class="spread">
       <ExcerptStage ref="stage" :key="source" :captions="tab === 1 ? recording?.captions : undefined" :payload="payload" :scenes="draft?.scenes" @focus-line="currentLine = $event"
-        @focus-dialogue="(line,branch)=>recording?.focus(line,branch)" />
+        @rehearsed="recording?.stopPace()" @focus-dialogue="(line,branch)=>recording?.focus(line,branch)" />
       <section class="script">
         <StageTabs v-model="tab" excerpt :attention="shotWarning" />
         <button v-if="recordingDirty && tab!==1" class="pending-line" @click="tab=1">{{ t('recording.unsaved') }}</button>
@@ -96,7 +96,8 @@
             :busy="busy" @change="shots = $event" @seek="stage?.showLine($event)">
             <template #default="{row}">
               <RecordingDesk :project="projects.currentProject || ''" v-if="saved" ref="recording" :key="saved.id" :item="saved" :current="currentLine"
-                :busy="busy" :visible="tab===1" :blocked="hasLineEdits || unsavedDialogue"
+                :busy="busy" :visible="tab===1" :blocked="hasLineEdits || unsavedDialogue" :shots="shots"
+                @rehearse="(start,end,branch)=>stage?.rehearse(start,end,branch)" @stop-pace="stage?.stopPace()"
                 @seek="(line,branch)=>stage?.followReply(line,branch)" @save="applyReview" />
               <details v-if="saved && !recordingDirty" class="revise">
                 <summary>{{ t('frameLock.rewrite') }}</summary>
