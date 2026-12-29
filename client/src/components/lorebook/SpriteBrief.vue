@@ -20,13 +20,31 @@
       <select v-model.number="copies"><option v-for="n in 4" :key="n" :value="n">{{ n }}</option></select>
       <strong aria-live="polite">{{ t('castArt.total',{count:chosen.length, limit}) }}</strong>
     </label>
+    <details v-if="chosen.length" class="budget">
+      <summary>{{ t('castArt.budget') }}<span v-if="plan.error"> · !</span>
+        <span v-else-if="batchCost"> · {{ t('castArt.cost',{amount:batchCost}) }}</span>
+        <span v-else-if="cap"> · {{ t('castArt.ceiling',{n:cap}) }}</span>
+      </summary>
+      <div class="numbers">
+        <label>{{ t('castArt.ceilingLabel') }}<input v-model="cap" inputmode="numeric" maxlength="4" /></label>
+        <label>{{ t('castArt.price') }}<input v-model="unit" inputmode="decimal" maxlength="14" /></label>
+        <label>{{ t('castArt.spend') }}<input v-model="spend" inputmode="decimal" maxlength="14" /></label>
+      </div>
+      <p>{{ t('castArt.priceHint') }}</p>
+      <button v-if="cap || unit || spend" type="button" @click="clearBudget">{{ t('castArt.resetBudget') }}</button>
+    </details>
+    <p v-if="chosen.length && plan.error" role="alert">{{ t('castArt.'+plan.error,{n:copies}) }}</p>
+    <p v-else-if="active.length && (cap || unit || spend)" role="status">
+      {{ t('castArt.estimate',{n:active.length*copies}) }}
+      <span v-if="plan.price">{{ t('castArt.fullCost',{amount:estimateCost(plan.price,limit)}) }}</span>
+    </p>
     <label v-if="batches.length>1" class="line">
       {{ t('castArt.scope') }}
       <select v-model.number="batch">
         <option v-for="(group,i) in batches" :key="i" :value="i" :disabled="!group.length">
           {{ t('castArt.batch',{ index:i+1, count:batches.length, limit:group.length*copies }) }}
         </option>
-        <option :value="-1">{{ t('castArt.whole') }}</option>
+        <option v-if="chosen.length<=plan.roles" :value="-1">{{ t('castArt.whole') }}</option>
       </select>
     </label>
     <p v-if="(search || batches.length>1) && active.length">{{ active.map(row=>row.name).join(' · ') }}</p>
@@ -67,6 +85,7 @@
 <script setup lang="ts">
 import {computed,ref,watch} from 'vue';
 import {useI18n} from 'vue-i18n';
+import {estimateCost,spriteBudget} from '@/utils/spriteBudget';
 import {Copy} from '@lucide/vue';
 import {useBriefCopy} from '@/composables/useBriefCopy';
 import ArtProof from '../share/ArtProof.vue';
@@ -78,6 +97,13 @@ const prepare=useArtBrief();
 const search=ref('');
 const selection=ref<string[]>([]);
 const copies=ref(1);
+const cap=ref('');
+const unit=ref('');
+const spend=ref('');
+function clearBudget(){
+  cap.value=unit.value=spend.value='';
+}
+const plan=computed(()=>spriteBudget(cap.value,unit.value,spend.value,copies.value));
 const note=ref('');
 const shown=computed(()=>{
   const q=search.value.trim().toLowerCase();
@@ -89,19 +115,29 @@ const batch=ref(0);
 const groups=ref<string[][]>([]);
 // 只在作者主动增删委托或调整候选数量时重分。接收立绘导致缺口减少时保留批号。
 function regroup(){
-  const size=Math.floor(spriteIntakeLimit/copies.value);
+  const size=Math.min(plan.value.roles,Math.floor(spriteIntakeLimit/copies.value));
+  if (!size) {
+    groups.value=[];
+    batch.value=0;
+    return;
+  }
   const ids=chosen.value.map(row=>row.id);
   const next:string[][]=[];
   for(let i=0;i<ids.length;i+=size) next.push(ids.slice(i,i+size));
   groups.value=next;
   batch.value=0;
 }
-watch(copies,regroup);
+watch([copies,()=>plan.value.roles],regroup);
 const batches=computed(()=>{
   const roles=new Map(chosen.value.map(row=>[row.id,row]));
   return groups.value.map(ids=>ids.flatMap(id=>roles.get(id) ?? []));
 });
-const active=computed(()=>batch.value<0 ? chosen.value : batches.value[batch.value] ?? []);
+const active=computed(()=>{
+  const rows=batch.value<0 ? chosen.value : batches.value[batch.value] ?? [];
+  return rows.length<=plan.value.roles ? rows : [];
+});
+const batchCost=computed(()=>plan.value.price && active.value.length
+  ? estimateCost(plan.value.price,active.value.length*copies.value) : '');
 function toggleAll(){
   const next=new Set(selection.value);
   for(const {id} of shown.value) {
@@ -148,6 +184,7 @@ watch(() => props.missing, (current, previous) => {
   }
 });
 watch(() => props.project, () => {
+  clearBudget();
   studies.value.clear();
   notes.value = {};
   selection.value = [];
@@ -185,6 +222,11 @@ button svg {display:inline;vertical-align:middle;}
 .line,.cast {display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;margin-block:6px;}
 .cast {max-height:28dvh;overflow:auto;overscroll-behavior:contain;background:linear-gradient(115deg,var(--spark-revision-wash),transparent);padding:6px;}
 .studies { max-height:38dvh; overflow:auto; overscroll-behavior:contain; }
+.budget { border-block:1px dashed var(--spark-revision-rule); margin-block:.65em; }
+.numbers { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9em),1fr)); gap:.6em; }
+.numbers label { min-width:0; display:grid; gap:.3em; }
+.numbers input { font:inherit; min-width:0; width:100%; box-sizing:border-box; padding:.4em; border-radius:5px;
+  background:var(--spark-revision-paper); color:inherit; border:1px solid var(--spark-revision-rule); }
 .personal { display:grid; gap:.3rem; margin-top:.55rem; }
 .cast label {display:flex;align-items:center;gap:6px;cursor:pointer;min-height:34px;min-width:0;}
 input[type=checkbox] {accent-color:var(--spark-revision-mark);}

@@ -99,3 +99,38 @@ it('独立立绘用代号交接，只复制新描述，切换项目清除对应�
   expect(preview()).toBe('');
   view.unmount();
 });
+
+it('按完整角色折算单价与上限，代号试画共用分批，费用不出现在委托中',async()=>{
+  const missing=Array.from({length:5},(_,i)=>({id:String(i),name:'人'+i}));
+  const view=mount(SpriteBrief,{
+    props:{project:'渡口',missing},
+    global:{plugins:[createI18n({legacy:false,locale:'zh-CN',messages:{'zh-CN':zhCN}})]},
+  });
+  await view.get('button').trigger('click');
+  await view.get('select').setValue('3');
+  await view.get('[aria-expanded]').trigger('click');
+  const preview=()=>view.get<HTMLTextAreaElement>('textarea[readonly]').element.value;
+  const jobs=()=>JSON.parse(preview().split('\n\n').at(-1)!);
+  const [cap,unit,spend]=view.findAll('.budget input');
+  await spend.setValue('0.30');
+  expect(preview()).toBe('');
+  await unit.setValue('0.1');
+  expect(jobs()).toHaveLength(1);
+  expect(view.text()).toContain('本批约 0.3');
+  expect(view.text()).toContain('全部所选约 1.5');
+  expect(view.find('option[value="-1"]').exists()).toBe(false);
+  await spend.setValue('1,2');
+  expect(jobs()).toHaveLength(4);
+  await cap.setValue('5');
+  expect(jobs()).toHaveLength(1);
+  await view.get('.line input[type=checkbox]').setValue(true);
+  await view.get('.studies textarea').setValue('黑发');
+  expect(jobs()).toHaveLength(1);
+  expect(jobs()[0].files).toHaveLength(3);
+  expect(preview()).not.toMatch(/0\.1|1,2/);
+  await cap.setValue('2');
+  expect(preview()).toBe('');
+  await cap.setValue('3');
+  expect(jobs()[0].description).toBe('黑发');
+  view.unmount();
+});
