@@ -765,6 +765,9 @@ const enUS = {
     reload: "Created “{name}”. Refresh the list to open it.",
   },
   gameHost: {
+    choose: "Choose a visit in this playthrough",
+    context: "See in context",
+    revisit: "Go to step {n} in this playthrough",
     title: "What happened in the game?",
     scope: "Only moments reported by the developer during this run are shown. Other routes still need in-game checks.",
     action: "Actions triggered · {n}",

@@ -765,6 +765,9 @@ const zhCN = {
     reload: "已创建「{name}」，请刷新列表后打开。",
   },
   gameHost: {
+    choose: "选择本次试演经过这里的步骤",
+    context: "对照前后文",
+    revisit: "回到当前试演第 {n} 步",
     title: "游戏里发生了什么",
     scope: "仅列出开发端在本次试跑中记录的片段。没有记录的路线，仍需进游戏确认。",
     action: "触发了 {n} 个动作",

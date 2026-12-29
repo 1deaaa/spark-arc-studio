@@ -102,9 +102,13 @@
             <small v-if="manual" role="alert">{{ t('handoffDesk.manual') }}</small>
           </details>
         </div>
-        <HostReceipt v-if="report.host && arc" :host="report.host" :arc="arc" />
+        <HostReceipt v-if="report.host && arc" :host="report.host" v-slot="{ line }">
+          <ReportLine :line="line" :lines="sourceLines"><slot name="locate" :line="line" /></ReportLine>
+        </HostReceipt>
         <EventCoverage v-if="report.event_coverage && arc" :coverage="report.event_coverage"
-          :arc="arc" :baseline="report.baseline"/>
+          :lines="sourceLines" :baseline="report.baseline" v-slot="{ line }">
+          <ReportLine :line="line" :lines="sourceLines"><slot name="locate" :line="line" /></ReportLine>
+        </EventCoverage>
         <small v-if="report.changes" class="changes">
           <span v-if="report.changes.script">{{ t('gameExport.scriptChanged') }}</span>
           <span v-if="report.changes.intent">{{ t('gameExport.intentChanged') }}</span>
@@ -144,6 +148,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {useBriefCopy} from '@/composables/useBriefCopy';
+import ReportLine from './ReportLine.vue';
 import HostReceipt from './HostReceipt.vue';
 import EventCoverage from './EventCoverage.vue';
 import { Check, Copy, FileCheck2, Play, Send } from '@lucide/vue';
@@ -180,6 +185,7 @@ const prepared = ref<{baseline?:string}>();
 const unbased = ref(false);
 const picker = ref<HTMLInputElement>();
 const report = ref<GameReport>();
+const sourceLines = computed(() => props.arc?.split(/\r\n?|\n/) ?? []);
 const showAll = ref(false);
 const engines=['Unity','Godot'] as const;
 const engine=ref('');

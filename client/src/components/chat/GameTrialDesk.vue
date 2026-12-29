@@ -178,7 +178,23 @@
         <button @click="download"><Download :size="15" />{{ t('excerpt.download') }}</button>
         <GameHandoff v-if="routes.length" :arc="source" :routes="routes" :labels="draft.labels" v-model:intent="intent"
           :unit="draft.unit" :title="draft.title" :original="draft"
-          :can-jump="!!trial && !busy && !editing" @jump="jump" />
+          :can-jump="!!trial && !busy && !editing" @jump="jump">
+          <template #locate="{ line: sourceLine }">
+            <template v-if="stepsByLine.has(sourceLine)">
+              <button v-if="stepsByLine.get(sourceLine)?.length === 1" type="button"
+                :disabled="busy || editing" @click="revisit(stepsByLine.get(sourceLine)![0], sourceLine)">
+                <Footprints :size="15" />{{ t('gameHost.revisit', { n: stepsByLine.get(sourceLine)![0] + 1 }) }}
+              </button>
+              <select v-else :disabled="busy || editing" :aria-label="t('gameHost.choose')"
+                @change="selectVisit($event, sourceLine)">
+                <option value="" disabled selected>{{ t('gameHost.choose') }}</option>
+                <option v-for="step in stepsByLine.get(sourceLine)" :key="step" :value="step">
+                  {{ t('gameHost.revisit', { n: step + 1 }) }}
+                </option>
+              </select>
+            </template>
+          </template>
+        </GameHandoff>
       </section>
     </div>
   </section>
@@ -455,6 +471,31 @@ async function focusStage() {
     const dialog = stage.value.closest('dialog');
     if (dialog) dialog.scrollTop = 0;
   }
+}
+
+// 宿主记录只指向原稿。用当前试演的访问位置定位，不推测宿主当时选择的路线。
+const stepsByLine = computed(() => {
+  const steps = new Map<number, number[]>();
+  const current = trial.value;
+  current?.visits.forEach(({ at }, step) => {
+    const row = current.package.source_map.locations[at]?.line;
+    if (!row) return;
+    if (!steps.has(row)) steps.set(row, []);
+    steps.get(row)!.push(step);
+  });
+  return steps;
+});
+
+function selectVisit(event: Event, row: number) {
+  const select = event.target as HTMLSelectElement;
+  if (select.value) revisit(Number(select.value), row);
+  select.value = '';
+}
+
+function revisit(step: number, row: number) {
+  if (editing.value || busy.value || !stepsByLine.value.get(row)?.includes(step)) return;
+  pane.value = 'play';
+  seekVisit(step);
 }
 
 function seekVisit(at:number) {

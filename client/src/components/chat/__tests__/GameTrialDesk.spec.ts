@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
 import { fetchWithAuth } from '@/services/apiClient';
 import { reviewDraft, reviewName, trialMoments } from '@/services/gameTrial';
-import { replayOutcomes } from '@/services/gameReport';
+import { gameBaseline, replayOutcomes } from '@/services/gameReport';
 import crossing from '@/services/__tests__/trialBookmark.json';
 import {createBookmark, readBookmark, matchesBookmark} from '@/services/trialBookmark';
 import {playedPassage, decisionCopy, agentPrediction, decisionBrief} from '@/services/decisionReading';
@@ -41,6 +41,39 @@ it('复测定位按实际访问次数校验选择与事件，不把私信发给�
     expect(view.text()).toContain('又回来了');
     expect(view.text()).not.toContain('storyReview.mismatch');
   } finally {view.unmount();}
+});
+
+it('从回执按原稿行号选择重复经过的步骤，不重跑路线或误选同文台词', async () => {
+  const arc = '回来了\n回来了';
+  const routes = [{id:'a',choices:[]}];
+  const draft = reviewDraft({format:'sparkarc.handoff.v1',files:{'story.arc':arc,'routes.json':routes}});
+  const report = {format:'sparkarc.replay.v1',baseline:await gameBaseline(arc,routes,''),note:'',
+    engines:['Unity'],routes:1,host:{Unity:[{line:2,kind:'action',count:1}]}};
+  const run = vi.fn(async () => Response.json({
+    package:{lines:['车站','渡口'].map(scene=>({scene,text:'回来了',actions:[],choices:[]})),
+      source_map:{locations:[{line:1},{line:2}]}},
+    visits:[0,1,1].map(at=>({at,choices:0,events:0})), status:'end',counters:{},
+  }));
+  vi.mocked(fetchWithAuth).mockImplementation(run);
+  const view=mount(GameTrialDesk,{props:{draft}});
+  try {
+    for (const key of ['gameTrial.start','trialTrail.deliver']) {
+      await view.findAll('button').find(b=>b.text().includes(key))!.trigger('click');
+      await flushPromises();
+    }
+    const picker=view.get('.handoff input[type=file]');
+    Object.defineProperty(picker.element,'files',{value:[{size:400,text:async()=>JSON.stringify(report)}]});
+    await picker.trigger('change');
+    await vi.waitFor(()=>expect(view.text()).toContain('gameHost.context'));
+    const context=view.findAll('details').find(d=>d.find('summary').exists() && d.get('summary').text()==='gameHost.context')!;
+    context.element.open=true;
+    await context.trigger('toggle');
+    const select=context.get('select');
+    expect(select.findAll('option').map(item=>item.element.value)).toEqual(['','1','2']);
+    await select.setValue('2');
+    expect(view.get('.top strong').text()).toBe('渡口');
+    expect(run).toHaveBeenCalledTimes(1);
+  } finally { view.unmount(); }
 });
 
 it('主动开始才发送剧本，从旧分岔改选时只保留已发生的信号', async () => {

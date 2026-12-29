@@ -8,7 +8,7 @@
         <li v-for="(item, index) in group.events" :key="index">
           <b>{{ t('gameHost.' + item.kind, { n: item.count }) }}</b>
           <small>{{ t('gameExport.arcLine', { n: item.line }) }}</small>
-          <blockquote>{{ lines[item.line - 1]?.trim() }}</blockquote>
+          <slot :line="item.line" />
         </li>
       </ol>
     </section>
@@ -20,9 +20,8 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { GameReport } from '@/services/gameReport';
 
-const props = defineProps<{ host: NonNullable<GameReport['host']>; arc: string }>();
+const props = defineProps<{ host: NonNullable<GameReport['host']> }>();
 const { t } = useI18n();
-const lines = computed(() => props.arc.split(/\r\n?|\n/));
 const engines = computed(() => Object.keys(props.host));
 const groups = computed(() => {
   const { Unity, Godot } = props.host;
@@ -43,5 +42,4 @@ ol { margin: .55rem 0 .3rem .45rem; padding-left: 1.25rem; border-inline-start: 
 li { padding: .15rem 0 .6rem .35rem; }
 li::marker { color: var(--spark-revision-mark); }
 b { margin-inline-end: .65rem; }
-blockquote { margin: .15rem 0 0; padding: .25rem .55rem; background: linear-gradient(95deg,var(--spark-revision-wash),transparent); }
 </style>
