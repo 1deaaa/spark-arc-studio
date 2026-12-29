@@ -93,6 +93,31 @@ namespace SparkArc.Portable
             }
         }
 
+        // 只构建隔离工程中的演练场景，不把路线答案或其他场景加入构建列表。
+        public static void BuildWindows()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int flag = Array.IndexOf(args, "-buildOutput");
+            if (!Application.isBatchMode || flag < 0 || flag + 1 >= args.Length ||
+                !args[flag+1].EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("请通过 Unity CLI 指定新目录下的 .exe 路径。");
+            var path = Path.GetFullPath(args[flag+1]);
+            var folder = Path.GetDirectoryName(path);
+            if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any())
+                throw new IOException("输出目录非空，请换一个新目录。");
+            Verify();
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
+                scenes = new[] { ScenePath },
+                locationPathName = path,
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None
+            });
+            if (report == null || report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded ||
+                !File.Exists(path))
+                throw new InvalidOperationException("未成功生成 Windows 试玩包，请检查构建日志。");
+            Debug.Log("SparkArc.Player.v1 Unity StandaloneWindows64");
+        }
+
         private static void ClosePreview(Scene scene, Scene previous)
         {
             if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous);

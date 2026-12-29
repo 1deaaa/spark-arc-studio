@@ -13,6 +13,7 @@ namespace SparkArc.Portable
             public bool lit;
             public string notice;
         }
+        private SampleReader _reader;
         private SparkSession _runtime;
         private Campaign _game;
         private bool _loaded;
@@ -23,7 +24,7 @@ namespace SparkArc.Portable
         {
             yield return new WaitForSecondsRealtime(2);
             if (_scheduled == wait) _scheduled = null;
-            _runtime.ResumeWait(wait, signal);
+            if (_runtime.ResumeWait(wait, signal)) _reader?.Invalidate();
         }
 
         private void Start() => Restart();
@@ -46,6 +47,7 @@ namespace SparkArc.Portable
 
         private void Restart()
         {
+            _scheduled = null;
             _game = new Campaign();
             _runtime = new SparkSession(Commit);
             _loaded = story != null && _runtime.Start(story.text);
@@ -56,57 +58,67 @@ namespace SparkArc.Portable
             if (tower != null && tower.enabled != _game.lit) tower.enabled = _game.lit;
         }
 
+        private void OnDestroy() => _reader?.Dispose();
+
         private void OnGUI()
         {
-            float width = Mathf.Min(680, Screen.width - 32);
-            GUILayout.BeginArea(new Rect((Screen.width - width) / 2, Screen.height * 0.2f,
-                width, Screen.height * 0.78f), GUI.skin.box);
-            if (_game.lit) GUILayout.Label("灯已点亮");
-            if (!string.IsNullOrEmpty(_game.notice)) GUILayout.Label(_game.notice);
-            if (_loaded)
-                foreach (var item in _game.slot.story.counters) GUILayout.Label($"{item.key} × {item.value}");
-            var line = _runtime.Current;
-            if (!_loaded) GUILayout.Label("请指定有效的剧情包 story.json");
-            else if (_runtime.Pending)
+            if (_game == null) return;
+            if (_reader == null) _reader = new SampleReader();
+            _reader.Draw(Compose);
+        }
+
+        private void Compose(SampleReader page)
+        {
+            if (!_loaded)
             {
-                GUILayout.Label(_runtime.PendingScene);
+                page.Say("请指定有效的剧情包 story.json");
+                return;
+            }
+            if (_game.lit) page.Note("灯已点亮");
+            page.Note(_game.notice);
+            foreach (var item in _game.slot.story.counters) page.Note($"{item.key} × {item.value}");
+
+            var line = _runtime.Current;
+            if (_runtime.Pending)
+            {
+                page.Note(_runtime.PendingScene);
                 switch (_runtime.PendingReason)
                 {
-                    case "played": GUILayout.Label("这个任务已经完成，奖励不会重复发放。"); break;
-                    case "blocked": GUILayout.Label("当前资源不足或尚未满足进入条件。"); break;
+                    case "played": page.Say("这个任务已经完成，奖励不会重复发放。"); break;
+                    case "blocked": page.Say("当前资源不足或尚未满足进入条件。"); break;
                     case "missing":
                         var item = _runtime.MissingCounter;
-                        if (GUILayout.Button($"模拟提供  {item.key} × {item.value}"))
-                        {
-                            _runtime.Supply(item.key, item.value);
-                        }
+                        page.Button($"模拟提供  {item.key} × {item.value}", () => _runtime.Supply(item.key, item.value));
                         break;
                     case "event":
                         var wait = _runtime.CaptureWait();
                         var signal = _runtime.WaitingFor;
-                        if (GUILayout.Button("模拟事件  " + signal)) _runtime.ResumeWait(wait, signal);
-                        if (_scheduled == wait) GUILayout.Label("等待通知中，可以试试重新开始。");
-                        else if (GUILayout.Button("两秒后通知")) {
+                        page.Button("模拟事件  " + signal, () => _runtime.ResumeWait(wait, signal));
+                        if (_scheduled == wait) page.Note("等待通知中，可以试试重新开始。");
+                        else page.Button("两秒后通知", () => {
                             _scheduled = wait;
                             StartCoroutine(NotifyLater(wait, signal));
-                        }
+                        });
                         break;
                 }
-                if (GUILayout.Button("重新开始")) Restart();
+                page.Button("重新开始", Restart);
             }
             else if (line == null)
             {
-                if (GUILayout.Button("重新开始")) Restart();
+                page.Say("故事在这里落幕。");
+                page.Button("重新开始", Restart);
             }
             else
             {
-                GUILayout.Label(line.scene + "  ·  " + line.speaker);
-                GUILayout.Label(line.text);
-                if (line.choices.Length == 0 && GUILayout.Button("继续")) _runtime.Advance();
+                page.Note(line.scene + "  ·  " + line.speaker);
+                page.Say(line.text);
+                if (line.choices.Length == 0) page.Button("继续", () => _runtime.Advance());
                 for (var i = 0; i < line.choices.Length; i++)
-                    if (GUILayout.Button(line.choices[i].label)) _runtime.Advance(i);
+                {
+                    int choice = i;
+                    page.Button(line.choices[i].label, () => _runtime.Advance(choice));
+                }
             }
-            GUILayout.EndArea();
         }
     }
 }

@@ -192,6 +192,16 @@ v2 先检查 Pending 或 pending，等待时不要把空台词判成结束。用
 
 给作者准备 Unity 试玩时，在全新的独立 Unity 工程导入生成的 Unity/Assets，保留 Assets/story.json 与 Editor 子目录。用项目指定的编辑器运行 `unity run <工程路径> -- -nographics -executeMethod SparkArc.Portable.SampleScene.Create`，或在编辑器内先保存或关闭未命名场景，再用菜单 SparkArc → Create Playable Scene。检查退出码和日志中的 `SparkArc.Scene.v1 Unity Assets/SparkArcPreview.unity`。这是场景落盘后重新打开核对播放器、相机和剧情资源的记录，不代表路线回放、正式动作或独立玩家已验证。给作者场景位置和打开后按 Play 的说明。
 
+### Unity 独立试玩
+
+若作者需要 Windows 试玩且本机已安装相应构建模块，用同一个可信隔离工程，关闭编辑器后执行下列命令。把尖括号替换为实际路径，输出选工程外的新目录，日志放在输出目录外。
+
+```sh
+unity build "<工程路径>" --target StandaloneWindows64 --execute-method SparkArc.Portable.SampleScene.BuildWindows --output "<新目录>/SparkArc.exe" --log-file "<日志路径>" --no-provenance
+```
+
+核对退出码、日志中的 `SparkArc.Player.v1 Unity StandaloneWindows64` 和实际文件。构建成功后启动本地玩家，按路线核对选项、动作及结局。无法操作时明确说只验证到哪一步。交给作者整个运行目录，排除调试符号、备份、源码、测试答案和日志。不要只复制 exe，也不要代为公开发布。提醒作者上下键选路，回车确认，PgUp / PgDn 翻页。样例重启后不保留进度。
+
 遇到已有同名场景或 .meta 时停止创建，不删除、不覆盖。只在可信演练工程里使用。确认场景已关闭后可把 Create 换成 Verify 单独核对已有场景。工作室项目只按原有接入约定绑定宿主，勿自行加入构建列表。剧情包同步后要重新验证场景和路线。
 
 本机有 Unity CLI 时先看 `unity run --help`，用项目指定的编辑器，避免自动安装、升级或打开用户正在编辑的项目。在已导入资源的独立测试工程中执行 `unity run <工程路径> -- -nographics -executeMethod SparkArc.Portable.FogHarborVerification.Run`。Godot 使用 `godot --headless --path <Godot目录> --script verify.gd`。核对每条路线的动作次数，离线验证不能代替实际回调。
