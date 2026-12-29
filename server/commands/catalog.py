@@ -117,6 +117,7 @@ class LineReport(Arguments):
     status: Literal["preview", "completed", "cancelled", "timeout", "denied", "invalid", "failed", "missing", "auth_required"]
     request: LineBrief
     candidate: str | None = None
+    cancellation: Literal["none", "unconfirmed", "acknowledged"] = "none"
 
 
 class AgentProbeInput(Arguments):

@@ -82,6 +82,10 @@ def _brief():
                          line={"speaker": "甲", "text": "我想等一等。"})
 
 
+def _report():
+    return acp.LineReport(status="preview", request=_brief())
+
+
 def _frame(reader, **data):
     reader.feed_data(json.dumps({"jsonrpc": "2.0", **data}).encode() + b"\n")
 
@@ -105,7 +109,7 @@ def test_only_completed_public_text():
             _frame(reader, method="session/update", params={"sessionId": "test", "update": {
                 "sessionUpdate": kind, "content": {"type": "text", "text": part}}})
         _frame(reader, id=3, result={"stopReason": "end_turn"})
-        assert await acp._line_turn(reader, writer, "/tmp", _brief()) == "再等一刻。"
+        assert await acp._line_turn(reader, writer, "/tmp", _report()) == "再等一刻。"
         assert writer.requests[0]["params"]["mcpServers"] == []
 
     asyncio.run(run())
@@ -123,12 +127,17 @@ def test_never_accept_partial_or_tool(event):
             _frame(reader, id=77, method="session/request_permission", params={})
         elif event == "stop":
             _frame(reader, id=3, result={"stopReason": "max_tokens"})
-        task = asyncio.create_task(acp._line_turn(reader, writer, "/tmp", _brief()))
+        report = _report()
+        task = asyncio.create_task(acp._line_turn(reader, writer, "/tmp", report))
         if event == "interrupted":
             await asyncio.sleep(0)
             task.cancel()
+            _frame(reader, id=3, result={"stopReason": "cancelled"})
+        elif event == "permission":
+            _frame(reader, id=3, result={"stopReason": "end_turn"})
         with pytest.raises((acp.TurnError, asyncio.CancelledError)):
             await task
+        assert report.cancellation == {"permission": "unconfirmed", "interrupted": "acknowledged"}.get(event,"none")
         if event == "model":
             assert len(writer.requests) == 1
         if event == "permission":

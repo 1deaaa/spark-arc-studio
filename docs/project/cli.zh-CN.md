@@ -739,4 +739,4 @@ preview 不创建记录。pending 待作者选择确认，committed 表示写入
 
 在两人对戏里选择一轮对白和口吻，展开「让本机助手试写」下载 line.json，交给开发助手。只包含当前句、此前公开的对话与口吻，先核对台词本身是否适合转交。
 
-本机执行 `agent line --input line.json --json` 预览，不启动助手。作者同意后追加 `--run`，使用本机 CodeBuddy 账号，指定 deepseek-v4.1-flash 和 high。返回的完整 JSON 粘贴回原面板。只有完成的单句候选可以试用。退出码 5 时看 data.status，禁止把 preview 或中断当成成功。Ctrl+C 请求取消，不保证上游立即停止计费。
+本机执行 `agent line --input line.json --json` 预览，不启动助手。作者同意后追加 `--run`，使用本机 CodeBuddy 账号，指定 deepseek-v4.1-flash 和 high。返回的完整 JSON 粘贴回原面板。只有完成的单句候选可以试用。退出码 5 时看 data.status，禁止把 preview 或中断当成成功。Ctrl+C 请求取消。data.cancellation 为 acknowledged 表示已收到宿主取消终态，unconfirmed 表示曾尝试取消但没有确认，none 表示未记录取消。超时与拒绝工具请求仍保留各自的失败原因。回执不保证上游立即停止计费。
