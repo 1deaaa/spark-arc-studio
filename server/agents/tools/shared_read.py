@@ -2,7 +2,7 @@
 
 from langchain.tools import tool
 
-from commands.catalog import CHAPTERS, OUTLINE, SCENE, Command, ReadChapterOutlineRawInput, ReadChapterSceneInput
+from commands.catalog import CONTEXT, CHAPTERS, OUTLINE, SCENE, Command, ReadChapterOutlineRawInput, ReadChapterSceneInput
 from commands.reading import execute
 from .common import ToolExecutionContext
 
@@ -13,6 +13,16 @@ def _read(command: Command, **args) -> str:
         return str(execute(command, user_id, project_name, args))
     except (LookupError, ValueError) as exc:
         return str(exc)
+
+
+@tool
+def list_missing_sprites(offset: int = 0) -> str:
+    """查当前项目尚未绑定立绘的角色 ID 和姓名。首次从 0 开始，按 next_missing_sprites 续查，空值表示已查完。只读，不生成或上传图片。"""
+    user_id, project_name = ToolExecutionContext.get_context()
+    pack = execute(CONTEXT, user_id, project_name, {
+        "input": {"missing_sprites": True, "limit": 20, "offset": offset},
+    })
+    return pack.model_dump_json(include={"missing_sprites", "next_missing_sprites"})
 
 
 @tool

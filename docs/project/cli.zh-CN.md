@@ -625,6 +625,8 @@ python -m commands game sync --directory demo --handoff 新版.json --apply --pl
 {"documents":["worldview","synopsis","beats","outline"],"cast":true,"assets":true,"limit":50}
 ```
 
+在工作台也可以问导演「哪些人物还缺立绘？」。原生导演的 `list_missing_sprites` 每次最多取 20 人，复用 story context。换助手接手时重新核对当前名单，同名时按角色编号区分。查询不会出图、计费调用绘图模型或变更绑定。
+
 只查待补立绘可传 `{"missing_sprites":true,"limit":50}`，按 next_missing_sprites 单独翻页。与网页演出设置使用同一缺图判断，识别角色编号和旧姓名绑定。仅返回编号和姓名，不读取图片或确认质量。未请求时 missing_sprites 为 null。补图后名单会缩短，从第一页重查。与 route 互斥。
 
 只按需选取资料。outline 为逻辑章节概览。角色表与 Web 素材表分别按 next_cast、next_assets 继续，以对应值作为 offset，limit 最大 200。素材条目只提供绑定标识、类型、标题、关联角色和表情，不带文件路径与生图参数。随后用 `{"characters":["1","2"],"question":"阿澄见过船票吗？"}` 查询最多 20 份角色卡、确认关系和项目记忆。未找到的角色在 missing_characters 单列。记忆为衍生信息，须复核原稿。

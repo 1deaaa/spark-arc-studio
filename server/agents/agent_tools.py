@@ -139,6 +139,7 @@ from agents.tools.shared_read import (
     ReadChapterOutlineRawInput,
     ReadChapterSceneInput,
     list_chapters,
+    list_missing_sprites,
     read_chapter_outline_raw,
     read_chapter_scene,
 )
@@ -269,6 +270,7 @@ __all__ = [
     "get_tools_for_agent",
     "graph_rag_tool",
     "list_chapters",
+    "list_missing_sprites",
     "organize_scenes_to_chapter",
     "rename_chapter",
     "rename_scene",

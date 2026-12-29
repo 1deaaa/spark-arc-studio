@@ -35,6 +35,7 @@ export const TOOL_PRESENTATION_KEY_MAP: Record<string, string> = {
   find_review_text: 'findReviewText',
   submit_manuscript_review: 'submitReview',
   patch_script: 'patchScript',
+  list_missing_sprites: 'listMissingSprites',
   list_chapters: 'listChapters',
   read_chapter_scene: 'readChapterScene',
   read_chapter_outline_raw: 'readChapterOutlineRaw',
