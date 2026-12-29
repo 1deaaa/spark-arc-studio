@@ -1,7 +1,8 @@
 import { fetchWithAuth } from './apiClient';
 
 export type NovelHit = {
-  comparison?: 'added'|'shifted'|'repeated'|'same';
+  previous_chapter?: string;
+  comparison?: 'relocated'|'added'|'shifted'|'repeated'|'same';
   unit_id?: string | null;
   body_digest?: string | null;
   path: string;

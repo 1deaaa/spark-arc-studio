@@ -584,6 +584,39 @@ def test_novel_excerpt_can_save_library_background_without_enabling_script_setti
     assert client.get(asset["url"]).status_code == 404
     assert not client.get(drafts).json()["items"]
 
+def test_term_recheck_finds_original_chapter_without_inheriting_its_decision(author):
+    from core.text_revision import commit_text, read_text_snapshot
+
+    client, _, _, source = author
+    base = "/api/manuscript/demo"
+    headers = {"X-SparkArc-Work": client.get(base + "/scope").json()["scope"]}
+    url = f"{base}/terms/{uuid4()}"
+    sentence = "灯塔亮了。"
+    source.write_text(sentence, encoding="utf8")
+    hit = search_manuscripts("7", "demo", scope="novel", query="灯塔", cursor="0:0", limit=20).items[0]
+    mark = hit.model_dump(include={"unit_id", "path", "revision", "matched", "offset"})
+    plan = dict(word="灯塔", replacement="港口", marks=[dict(mark, role="plain", keep=True)])
+    assert client.put(url, json=plan, headers=headers).status_code == 200
+    target = source.with_name("晨.md")
+    target.write_text(sentence, encoding="utf8")
+
+    def check():
+        rows = client.get(url + "/recheck", headers=headers).json()["items"]
+        return [row for row in rows if row["path"] != hit.path]
+
+    assert check()[0]["comparison"] == "repeated"
+    commit_text(str(source), "天黑了。", expected=read_text_snapshot(str(source)).revision)
+    moved, = check()
+    assert moved["comparison"] == "relocated" and moved["previous_chapter"] == hit.path
+    assert "keep" not in moved and "signatures" not in moved
+    target.write_text(sentence * 2, encoding="utf8")
+    assert [row["comparison"] for row in check()] == ["repeated", "repeated"]
+    target.write_text(sentence, encoding="utf8")
+    source.rename(source.with_suffix(".bak"))
+    source.write_text("原路返回。", encoding="utf8")
+    assert "previous_chapter" not in check()[0]
+
+
 def test_term_recheck_tracks_unmarked_sentences_without_reapplying_decisions(author):
     from core.text_revision import commit_text, read_text_snapshot
 

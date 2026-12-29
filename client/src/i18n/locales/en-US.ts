@@ -1117,6 +1117,9 @@ const enUS = {
     hint: "Speakers with identical names appear together. All matches in a selected line will change. Submit up to 32 lines for review, then decide what to apply.",
   },
   termAudit: {
+    relocated: "Possible chapter move",
+    source: "Previously in {path}, now absent there. Check whether it moved.",
+    movement: "Move hints compare recorded sources with the chapters read. Other chapters may contain the same line.",
     follow: "Start a new sheet with the {n} shown",
     fresh: "Only these {n} occurrences are included. Address rules are copied. Choose again what to rename or keep. The original sheet stays unchanged.",
     range: "Limit the range",

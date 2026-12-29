@@ -34,7 +34,7 @@
           </div>
           <details>
             <summary>{{ t('termAudit.basis') }}</summary>
-            <p>{{ t('termAudit.evidence') }}</p>
+            <p>{{ t('termAudit.evidence') }} {{ t('termAudit.movement') }}</p>
           </details>
         </template>
         <button v-if="shown.length" type="button" class="follow" :disabled="disabled" @click="emit('follow',shown.map(row=>row.hit))">
@@ -42,6 +42,7 @@
         </button>
         <button v-for="{hit,key} in shown" :key="key" type="button" class="quote" :disabled="disabled" @click="emit('open',hit)">
           <small><b>{{ t('termAudit.'+(hit.comparison ?? 'unchecked')) }}</b>　{{ hit.display_path }} · {{ hit.line }}:{{ hit.column }}</small>
+          <small v-if="hit.previous_chapter">{{ t('termAudit.source',{path:hit.previous_chapter}) }}</small>
           {{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}
         </button>
         <button v-if="visible.length>limit" type="button" @click="limit+=30">{{ t('terms.show') }}</button>

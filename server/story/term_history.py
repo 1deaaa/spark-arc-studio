@@ -92,14 +92,73 @@ def _compare(old: dict[int, str], current: dict[int, str]) -> dict[int, str]:
     return changes
 
 
+def _other_chapters(user: str, project: str, word: str, history: dict[str, ChapterEvidence],
+                    fresh: dict[str, ChapterEvidence]) -> dict[tuple[str, int], tuple[str, str | None]]:
+    """按旧清单找来源，再核对原章。仅提示可能搬动，不认定未纳入清单的章节历史。"""
+    origins = defaultdict(list)
+    for path, chapter in history.items():
+        for digest in chapter.signatures.values():
+            origins[digest].append(path)
+    targets = Counter(digest for chapter in fresh.values() for digest in chapter.signatures.values())
+    candidates = defaultdict(list)
+    result = {}
+    for path, chapter in fresh.items():
+        old = history.get(path)
+        existing = set(old.signatures.values()) if old else set()
+        for offset, digest in chapter.signatures.items():
+            sources = origins.get(digest)
+            if not sources or digest in existing:
+                continue
+            if len(sources) != 1 or targets[digest] > 1:
+                result[path, offset] = ("repeated", None)
+                continue
+            source = sources[0]
+            if history[source].unit_id != chapter.unit_id:
+                candidates[source].append((path, offset, digest))
+
+    # 原章可能已没有旧称，不会出现在检索页中。只为可能的来源补读，逐章复用。
+    budget = 2_097_152
+    for source, rows in candidates.items():
+        if source in fresh:
+            present = set(fresh[source].signatures.values())
+        else:
+            if budget <= 0:
+                break
+            try:
+                _, _, snapshot, _ = read_inventory_source(user, project, source, history[source].unit_id)
+                budget -= len(snapshot.content)
+                if budget < 0:
+                    break
+                body = parse_novel_document(snapshot.content)["body"]
+                signatures = _signatures(body, word, 2000)
+                if signatures is None:
+                    continue
+                present = set(signatures.values())
+            except (ValueError, LookupError, OSError, RecursionError):
+                continue
+        for path, offset, digest in rows:
+            result[path, offset] = ("repeated", None) if digest in present else ("relocated", source)
+    return result
+
+
 def scan_history(user: str, project: str, word: str, history: dict[str, ChapterEvidence], cursor: str):
     page = search_manuscripts(user, project, query=word, scope="novel", cursor=cursor, limit=20)
     result = page.model_dump()
+    if not history:
+        return result
     anchors = [Anchor(**hit.model_dump(include=set(Anchor.model_fields))) for hit in page.items
-               if (old := history.get(hit.path)) and old.unit_id == hit.unit_id and old.revision != hit.revision]
+               if (old := history.get(hit.path)) is None or
+               (old.unit_id == hit.unit_id and old.revision != hit.revision)]
+    # 预算优先保留已有章节的本章比较，其次才探索未记录的新章节。
+    anchors.sort(key=lambda anchor: anchor.path not in history)
     fresh = collect_evidence(user, project, word, anchors)
-    changes = {path: _compare(history[path].signatures, chapter.signatures) for path, chapter in fresh.items()}
+    changes = {path: _compare(history[path].signatures, chapter.signatures) for path, chapter in fresh.items() if path in history}
+    others = _other_chapters(user, project, word, history, fresh)
     for row in result["items"]:
-        if kind := changes.get(row["path"], {}).get(row["offset"]):
+        if match := others.get((row["path"], row["offset"])):
+            row["comparison"], source = match
+            if source:
+                row["previous_chapter"] = source
+        elif kind := changes.get(row["path"], {}).get(row["offset"]):
             row["comparison"] = kind
     return result

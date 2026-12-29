@@ -283,6 +283,16 @@ it('查到光标前，跨行表情只计一个码点，交接请求不夹带后�
   }
 });
 
+it('跨章移位给出旧章线索，点选后只回到当前稿',async()=>{
+  const sheet={id:'sheet',version:1,word:'灯塔',replacement:'高塔',marks:[{...hit,keep:true,role:'plain' as const}]};
+  const moved={...hit,path:'晨.md',display_path:'晨.md',revision:'new',comparison:'relocated' as const,previous_chapter:hit.path};
+  const view=mount(TermRecheck,{props:{paths:[moved.display_path],pages:[{items:[moved],scanned:1,skipped:[],next_cursor:null}],sheet,disabled:false}});
+  const row=view.get('button.quote');
+  expect(row.text()).toContain('termAudit.source');
+  await row.trigger('click');
+  expect(view.emitted('open')![0]).toEqual([moved]);
+});
+
 it('复核时单看本章新增句，回原文使用新版位置，切换范围后清除不再可用的筛选',async()=>{
   const sheet={id:'sheet',version:1,word:'灯塔',replacement:'高塔',marks:[{...hit,keep:true,role:'plain' as const}]};
   const items=(['shifted','added','repeated'] as const).map((comparison,i)=>({
