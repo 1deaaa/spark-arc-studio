@@ -121,7 +121,7 @@ def test_art_brief_uses_native_project_style_without_images_or_writes(api, tmp_p
     assert native == brief["prompt"]
 
 
-def test_art_package_requires_matching_brief_and_complete_local_images(api):
+def test_art_package_requires_matching_brief_and_complete_local_images(api, tmp_path, capsys):
     from io import BytesIO
     from pathlib import Path
     from zipfile import ZipFile
@@ -158,15 +158,35 @@ def test_art_package_requires_matching_brief_and_complete_local_images(api):
         payload["digests"] = [item["digest"] for item in previews]
         response = client.post(url, json=payload)
         assert response.status_code == 200
+        bundle = tmp_path / "SparkArc.art.zip"
+        bundle.write_bytes(response.content)
+        target = tmp_path / "art"
+        command = ["art", "receive", "--file", str(bundle), "--json"]
+        capsys.readouterr()
+        assert main(command) == 0
+        check = json.loads(capsys.readouterr().out)["data"]
+        assert not check["extracted"] and "渡口" not in str(check)
+        assert main(command + ["--output", str(target)]) == 0
+        result = json.loads(capsys.readouterr().out)["data"]
+        assert result["extracted"] and result["brief"] == check["brief"]
+        assert main(command + ["--output", str(target)]) == 2
+        assert (target / "prompt.txt").read_text(encoding="utf8") == payload["expected"]["prompt"]
         with ZipFile(BytesIO(response.content)) as archive:
             refs = json.loads(archive.read("brief.json"))["references"]
             assert len(refs) == 2
             for i, (ref, item) in enumerate(zip(refs, payload["expected"]["references"]), 1):
                 assert ref == {"file": f"references/{i:02d}.png", "role": item["role"]}
                 assert archive.read(ref["file"]) == (folder / (item["assetId"] + ".png")).read_bytes()
+                assert (target / ref["file"]).read_bytes() == archive.read(ref["file"])
             assert archive.read("prompt.txt").decode() == payload["expected"]["prompt"]
+        with ZipFile(bundle, "a") as archive:
+            archive.writestr("../private.txt", "越界")
+        assert main(command + ["--output", str(tmp_path / "bad")]) == 2
+        assert not (tmp_path / "bad").exists() and not (tmp_path / "private.txt").exists()
+        original = (folder / "ink.png").read_bytes()
         Image.new("RGB", (3, 2), "blue").save(folder / "ink.png")
         assert client.post(url, json=payload).status_code == 409
+        (folder / "ink.png").write_bytes(original)
         (root / "世界观.txt").write_text("雪山", encoding="utf8")
         assert client.post(url, json=payload).status_code == 409
         (folder / "ink.png").unlink()

@@ -1,20 +1,41 @@
 """作者主动下载的单张绘图委托。只读取重新核对过的项目资料。"""
 import base64
 import hashlib
-import json
+import stat
 from io import BytesIO
 from pathlib import Path
-from tempfile import SpooledTemporaryFile
-from zipfile import ZipFile
+from tempfile import SpooledTemporaryFile, TemporaryDirectory
+from typing import Literal
+from zipfile import BadZipFile, ZipFile, ZIP_STORED
 
-from PIL import Image, ImageOps
 from pydantic import BaseModel, ConfigDict, Field
 
-from core.utils import get_project_path
 from story.presentation_manifest import (
-    MAX_IMAGE_BYTES, SUPPORTED_IMAGE_TYPES, get_project_asset_path, load_manifest_from_root,
+    MAX_IMAGE_BYTES, SUPPORTED_IMAGE_TYPES, detect_image_type, get_project_asset_path, load_manifest_from_root,
 )
-from story.visual_brief import ArtBrief, ArtRequest, prepare_art_brief
+from story.visual_brief import (
+    LANDSCAPE_SIZE, SPRITE_SIZE, ArtBrief, ArtRequest, AssetType, ReferenceRole, prepare_art_brief,
+)
+
+
+class PackedReference(BaseModel, extra="forbid", strict=True):
+    file: str = Field(max_length=40)
+    role: ReferenceRole
+
+
+class ArtManifest(BaseModel, extra="forbid", strict=True):
+    format: Literal["sparkarc.art.v1"]
+    assetType: AssetType
+    size: str
+    formats: list[str]
+    maxBytes: int
+    promptFile: Literal["prompt.txt"]
+    references: list[PackedReference] = Field(max_length=10)
+
+
+class ArtReceipt(BaseModel):
+    brief: ArtManifest
+    extracted: bool
 
 
 class ArtPackageRequest(BaseModel):
@@ -29,6 +50,8 @@ class BriefChanged(ValueError):
 
 
 def _reference_files(user_id, project, brief):
+    from core.utils import get_project_path
+
     if not brief.references:
         return
     assets = load_manifest_from_root(get_project_path(user_id, project), strict=True)["assets"]
@@ -48,6 +71,8 @@ def _reference_files(user_id, project, brief):
 
 def _inspect_image(data, *, preview):
     """预览和导出使用相同的文件类型与像素限制。"""
+    from PIL import Image, ImageOps
+
     try:
         with Image.open(BytesIO(data), formats=["PNG", "JPEG", "WEBP"]) as image:
             if image.width * image.height > 24_000_000 or getattr(image, "is_animated", False):
@@ -87,15 +112,75 @@ def build_art_package(user_id: str, project: str, request: ArtPackageRequest, *,
                 name = f"references/{index+1:02d}{ext}"
                 archive.writestr(name, data)
                 refs.append({"file": name, "role": ref.role})
-            metadata = {
+            metadata = ArtManifest.model_validate({
                 "format": "sparkarc.art.v1", "assetType": brief.assetType, "size": brief.size,
                 "formats": brief.formats, "maxBytes": brief.maxBytes,
                 "promptFile": "prompt.txt", "references": refs,
-            }
-            archive.writestr("brief.json", json.dumps(metadata, ensure_ascii=False, indent=2))
+            })
+            archive.writestr("brief.json", metadata.model_dump_json(indent=2))
             archive.writestr("prompt.txt", brief.prompt)
         output.seek(0)
         return output
     except BaseException:
         output.close()
         raise
+
+
+def _read_art_files(archive: ZipFile, folder: Path | None) -> ArtManifest:
+    entries = archive.infolist()
+    names = {entry.filename for entry in entries}
+    if len(entries) != len(names) or len(entries) > 12:
+        raise ValueError("绘图包条目异常")
+    for entry in entries:
+        limit = {"brief.json": 16_384, "prompt.txt": 2_097_152}.get(entry.filename, MAX_IMAGE_BYTES)
+        if (entry.orig_filename != entry.filename or entry.compress_type != ZIP_STORED
+                or entry.compress_size != entry.file_size or not 0 < entry.file_size <= limit
+                or entry.flag_bits & 1 or stat.S_ISLNK(entry.external_attr >> 16)):
+            raise ValueError("绘图包文件无效")
+
+    brief = ArtManifest.model_validate_json(archive.read("brief.json"))
+    size = SPRITE_SIZE if brief.assetType == "character_sprite" else LANDSCAPE_SIZE
+    if brief.size != size or brief.formats != list(SUPPORTED_IMAGE_TYPES) or brief.maxBytes != MAX_IMAGE_BYTES:
+        raise ValueError("绘图规格不匹配")
+    if names != {"brief.json", "prompt.txt", *(ref.file for ref in brief.references)}:
+        raise ValueError("请核对绘图包清单")
+    prompt = archive.read("prompt.txt").decode("utf8")
+    if not prompt.strip() or "\0" in prompt:
+        raise ValueError("提示词无效")
+    if folder:
+        (folder / "brief.json").write_text(brief.model_dump_json(indent=2), encoding="utf8", newline="")
+        (folder / "prompt.txt").write_text(prompt, encoding="utf8", newline="")
+        if brief.references:
+            (folder / "references").mkdir()
+    for number, ref in enumerate(brief.references, 1):
+        data = archive.read(ref.file)
+        _, ext = detect_image_type(data, None)
+        filename = f"{number:02d}{ext}"
+        if ref.file != "references/" + filename:
+            raise ValueError("参考图顺序或格式不匹配")
+        if folder:
+            # 所有落盘名由序号和文件头生成，不接受压缩包提供的路径。
+            (folder / "references" / filename).write_bytes(data)
+    return brief
+
+
+def receive_art_package(file: str, output: str | None) -> ArtReceipt:
+    """只检查结构、CRC 与文件头，图片能否解码由实际绘图工具确认。"""
+    path = Path(file)
+    if not path.is_file() or path.stat().st_size > 10 * MAX_IMAGE_BYTES + 3 * 1024 * 1024:
+        raise ValueError("绘图包不存在或过大")
+    try:
+        with ZipFile(path) as archive:
+            if not output:
+                return ArtReceipt(brief=_read_art_files(archive, None), extracted=False)
+            target = Path(output).absolute()
+            if target.is_symlink() or target.exists():
+                raise ValueError("请选择未使用的新目录")
+            with TemporaryDirectory(dir=target.parent) as staging:
+                folder = Path(staging) / "art"
+                folder.mkdir(mode=0o700)
+                brief = _read_art_files(archive, folder)
+                folder.rename(target)
+            return ArtReceipt(brief=brief, extracted=True)
+    except (BadZipFile, KeyError, NotImplementedError) as exc:
+        raise ValueError("绘图包缺失文件或格式无效") from exc

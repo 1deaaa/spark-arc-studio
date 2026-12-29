@@ -7,7 +7,7 @@ from pydantic import TypeAdapter
 from story.route_check import Route, Scenario, check_route
 from .catalog import (
     GAME_BATCH, GAME_BOOKMARK, GAME_BUNDLE, GAME_HANDOFF, GAME_FEEDBACK, GAME_INIT, GAME_REPORT, GAME_SYNC, IDEA_BUILD, YARN_BUILD, INSTALL,
-    ADAPTATION, BENCH, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, GUIDE, GAME_BUILD, GAME_CHECK,
+    ADAPTATION, BENCH, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, RECEIVE_ART, GUIDE, GAME_BUILD, GAME_CHECK,
     CheckRouteInput, ManuscriptInput, RECORDING_GUIDE, REVIEW_CARD, ReadingCardInput, ReadingQuestions,
 )
 from .guides import read_guide
@@ -63,6 +63,10 @@ def read_questions(args: ReadingCardInput) -> ReadingQuestions:
 
 
 def execute_local(command, args):
+    if command == RECEIVE_ART:
+        from story.art_package import receive_art_package
+
+        return receive_art_package(args.file, args.output).model_dump(), 0
     if command == GAME_BOOKMARK:
         from .game_delivery import verify_bookmark
 

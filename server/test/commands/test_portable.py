@@ -68,6 +68,15 @@ def test_portable_distribution(tmp_path):
     assert list(result["questions"]) == ["voice", "cost"] and "原文" in result["evidence"]
     assert invoke("schema", "work.search") == COMMANDS["work.search"].describe()
     assert invoke("schema", "work.art") == COMMANDS["work.art"].describe()
+    with zipfile.ZipFile(tmp_path / "drawing.zip", "w") as archive:
+        archive.writestr("brief.json", json.dumps({
+            "format": "sparkarc.art.v1", "assetType": "background", "size": "1536x1024",
+            "formats": ["image/png", "image/jpeg", "image/webp"], "maxBytes": 25 * 1024 * 1024,
+            "promptFile": "prompt.txt", "references": [],
+        }))
+        archive.writestr("prompt.txt", "风雪")
+    assert invoke("art", "receive", "--file", "drawing.zip", "--output", "art-input", "--json")["data"]["extracted"]
+    assert (tmp_path / "art-input/prompt.txt").read_text(encoding="utf8") == "风雪"
     assert invoke("project", "list", "--json", code=3)["error"]["code"] == "auth_required"
     assert invoke("skill", "read", "--topic", "novel", "--json")["data"]
     idea = root / "presenter/Portable/examples/ferry/SparkArc.idea.json"

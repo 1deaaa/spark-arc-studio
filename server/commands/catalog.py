@@ -28,6 +28,7 @@ from story.game_review import FeedbackReport, ReplayPoint, ReviewPlan
 from story.idea_contract import IdeaFile, IdeaSequence
 from story.recording_guide import GuideQuery, RecordingSheet, VoiceGuide
 from story.context_pack import ContextQuery, ContextPack
+from story.art_package import ArtReceipt
 from story.visual_brief import ArtRequest, ArtBrief
 from .bench import BenchReport
 from .guides import Topic
@@ -414,6 +415,11 @@ class RecutInput(Arguments):
     input: RecutPlan = Field(description="重编方案 JSON 文件或 -，包含有序稿件身份 units 和可选 starts、order")
 
 
+class ReceiveArtInput(Arguments):
+    file: str = Field(min_length=1, description="作者交付的 SparkArc.art.zip")
+    output: str | None = Field(default=None, min_length=1, description="可选的本机新目录，省略时仅核对，不落盘")
+
+
 class VerifyArchiveInput(Arguments):
     file: str = Field(min_length=1, description="本机的小说作者存档 ZIP 文件")
 
@@ -502,6 +508,9 @@ SYNOPSIS = Command("synopsis.read", "读取故事梗概", Arguments, True, str, 
 BEATS = Command("beats.read", "读取故事节拍表", Arguments, True, str, mcp_name="read_beat_sheet")
 CHARACTER = Command("character.read", "按姓名读取角色档案和作者确认关系", CharacterInput, True, str,
                     mcp_name="read_character", example_args=("--character-name", "阿澄"))
+RECEIVE_ART = Command("art.receive", "离线核对单张绘图包，按需取出原图与提示词，不生图、不上传",
+                      ReceiveArtInput, False, ArtReceipt, local=True, effect="create_local_file",
+                      example_args=("--file", "SparkArc.art.zip", "--output", "art-input"))
 ART = Command("work.art", "按项目画风、角色和参考图职责准备画面要求，不生图、不写入", ArtInput, True,
               ArtBrief, mcp_name="prepare_art_brief", example_args=("--input", "画面.json"))
 CONTEXT = Command("story.context", "批量核对设定、角色、作者关系、故事记忆与演出素材", ContextInput, True,
@@ -586,7 +595,7 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
                  example_args=("--request-id", "draft-01"))
 
 COMMANDS = {cmd.name: cmd for cmd in (
-    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION,
+    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION,
     INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

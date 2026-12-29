@@ -197,7 +197,7 @@ def _safe_presentation_asset_path(root: str, rel_path: str) -> str:
     return _safe_join(root, normalized)
 
 
-def _detect_image_type(data: bytes, content_type: Optional[str]) -> tuple[str, str]:
+def detect_image_type(data: bytes, content_type: Optional[str]) -> tuple[str, str]:
     declared = str(content_type or "").split(";")[0].strip().lower()
     if declared in SUPPORTED_IMAGE_TYPES:
         return declared, SUPPORTED_IMAGE_TYPES[declared]
@@ -361,7 +361,7 @@ def upload_presentation_asset(
             raise PresentationAssetError("仅支持补交角色立绘")
         _verify_sprite_png(data)
         content_type = "image/png"
-    mime_type, ext = _detect_image_type(data, content_type)
+    mime_type, ext = detect_image_type(data, content_type)
     root = _project_root(user_id, project_name)
     with runtime_lock(root):
         manifest = load_manifest_from_root(root, strict=expected_missing_name is not None)

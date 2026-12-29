@@ -11,10 +11,13 @@ SPRITE_SIZE = "1024x1536"
 AssetType = Literal["background", "character_sprite", "scene_illustration", "style_reference", "scene_reference"]
 
 
+ReferenceRole = Literal["style", "scene", "character", "continuity"]
+
+
 class ArtReference(BaseModel):
     model_config = ConfigDict(extra="forbid")
     assetId: str = Field(min_length=1, max_length=512)
-    role: Literal["style", "scene", "character", "continuity"]
+    role: ReferenceRole
 
 
 class ArtRequest(BaseModel):
