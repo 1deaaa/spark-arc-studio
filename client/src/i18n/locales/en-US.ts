@@ -1665,6 +1665,7 @@ const enUS = {
     uncertain: "Unconfirmed",
   },
   voiceMap: {
+    all: 'All routes',
     title: 'For the game developer',
     scope: 'Rehearse this excerpt, route and cue IDs on this server. Audio, filenames and actor notes stay local.',
     route: 'Route',

@@ -1665,6 +1665,7 @@ const zhCN = {
     uncertain: "待核对",
   },
   voiceMap: {
+    all: '全部路线',
     title: '交给游戏开发者',
     scope: '将当前选段剧本、路线和录制编号交给本站推演。不上传音频、文件名或配音备注。',
     route: '交付路线',

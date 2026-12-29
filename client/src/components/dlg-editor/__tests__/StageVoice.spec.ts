@@ -1,4 +1,7 @@
-import { mount } from '@vue/test-utils';
+import { fetchWithAuth } from '@/services/apiClient';
+import VoiceHandoff from '../VoiceHandoff.vue';
+import { downloadBlob } from '@/utils/downloadBlob';
+import { flushPromises, mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
 import { rehearsalClips, voiceRoutes } from '@/services/clipTimes';
@@ -9,6 +12,8 @@ import { recordingRows } from '@/services/recordingSheet';
 import ExcerptStage from '../ExcerptStage.vue';
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock('@/services/apiClient', () => ({ fetchWithAuth: vi.fn() }));
+vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -118,4 +123,31 @@ it('游戏配音委托仅关联选中路线，不发送音频、文件名和演�
     { key:null, track:'main', source:'到站', speaker:'', review:false, selected:false },
     { key:'b', track:'choice:留下', source:'好', speaker:'', review:false, selected:true },
   ]);
+});
+
+it('一次核对全部路线，单条失败时不下载不完整的位置表', async () => {
+  const item = { id:'demo', version:1, text:'到站', speaker:'', fork:true, branches:[
+    { label:'回家', outcome:'晚安' }, { label:'留下', outcome:'晚安' },
+  ] } as unknown as SavedExcerpt;
+  const routes = item.branches.map((row,i) => ({ id:String(i), choices:[row.label] }));
+  const view = mount(VoiceHandoff, { props:{ item, language:'zh', clips:new Map(), draft:{ arc:'剧本', routes } } });
+  (view.get('details').element as HTMLDetailsElement).open = true;
+  await view.get('details').trigger('toggle');
+  await view.get('select').setValue('-1');
+  const map = { revision:'abc', language:'zh', slots:[{ step:0,status:'missing' }] };
+  const fetch = vi.mocked(fetchWithAuth);
+  fetch.mockResolvedValueOnce(Response.json(map)).mockResolvedValueOnce(new Response('',{status:422}));
+  await view.get('button').trigger('click');
+  await flushPromises();
+  expect(view.findAll('button')).toHaveLength(1);
+  expect(view.text()).toContain('voiceMap.error');
+  fetch.mockResolvedValueOnce(Response.json(map)).mockResolvedValueOnce(Response.json(map));
+  await view.get('button').trigger('click');
+  await flushPromises();
+  expect(view.findAll('section')).toHaveLength(2);
+  await view.findAll('button')[1].trigger('click');
+  expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'SparkArc.zh.all.voice-map.json');
+  await view.get('select').setValue('0');
+  expect(view.findAll('section')).toHaveLength(0);
+  view.unmount();
 });

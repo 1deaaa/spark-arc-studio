@@ -767,22 +767,22 @@ def check_voices(args: VoiceCheckInput):
     """只读取目录项与文件属性，不打开音频，不解码，不追踪链接。"""
     import stat
     from story.game_package import GamePackage
-    from story.game_voice import VoiceCheck, VoiceFile, check_voice_route
+    from story.game_voice import VoiceCheck, VoiceFile, merged_voice_slots
 
     package = _parse_delivery(_delivery_text(args.package), GamePackage)
-    mapping = args.input
-    check_voice_route(package, mapping)
+    maps = args.input if isinstance(args.input, list) else [args.input]
+    slots = merged_voice_slots(package, maps)
     folder = Path(args.clips)
     if not folder.is_dir() or folder.is_symlink() or folder.is_junction():
         raise PackageError("请提供实际录音目录")
-    candidates = {str(slot.key): [] for slot in mapping.slots if slot.status == "candidate"}
+    candidates = {str(slot.key): [] for slot in slots if slot.status == "candidate"}
     for path in folder.iterdir():
         key = path.stem.lower()
         if key in candidates and path.suffix.lower() in {".wav", ".mp3", ".flac", ".m4a", ".ogg"}:
             candidates[key].append(path)
 
     files = []
-    for slot in mapping.slots:
+    for slot in slots:
         name = None
         state = slot.status
         if state == "candidate":
@@ -797,12 +797,12 @@ def check_voices(args: VoiceCheckInput):
                 else:
                     state, name = "matched", path.name
         files.append(VoiceFile(at=slot.at, key=slot.key, state=state, filename=name))
-    return VoiceCheck(revision=package.revision, language=mapping.language,
+    return VoiceCheck(revision=package.revision, language=maps[0].language,
                       complete=all(row.state == "matched" for row in files), files=files)
 
 
 def stage_voices(args: VoiceStageInput) -> StagedVoices:
-    """只打包已核对的一条路线。逐份解码 PCM 头并检查对齐，失败不发布半份目录。"""
+    """只打包已核对的路线。逐份解码 PCM 头并检查对齐，失败不发布半份目录。"""
     import os
     import stat
     import wave

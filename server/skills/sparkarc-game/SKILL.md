@@ -275,3 +275,5 @@ if ($LASTEXITCODE -ne 0 -or $log -notcontains "SPARKARC_PACK_OK $hash" -or ($log
 对作者明确提供的单语言目录执行 recording check --input route.voice-map.json --package story.json --clips voices --json。只考虑 data.files 中 matched 的候选；不要自行决定冲突文件。缺口保留静默和字幕。确认目标引擎能加载后再向作者报告播放情况，不能把通过文件属性检查当作解码成功。
 
 确认作者授权复制录音后，用 recording stage --input route.voice-map.json --package story.json --clips voices --output voice-kit --json 创建新目录，仅支持完整的 16 位 PCM WAV。保留现有资源，冲突时先核对，不覆盖。同一份 voices 目录对应 Unity/Assets/Resources/voices 和 Godot/voices。检查 Unity 场景 AudioListener、Godot 的音频导入和导出预设。实际切换选择、事件前后、书签与缺录位置，分别报告导入、运行定位和实际听感。不能因声音播放结束自动触发剧情事件。
+
+遇到 .all.voice-map.json 时将整个文件传给 recording check 或 recording stage。不要按路线分开写入同一个目录。共用开场自动去重。对同一游标的冲突应向作者指出位置，请作者确认同版录音。

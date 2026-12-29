@@ -563,6 +563,15 @@ def test_voice_map_distinguishes_same_dialogue_on_two_routes(tmp_path, capsys):
     opening.write_bytes(b"first")
     approved = bind_voices(VoiceRequest(**{**data, "rows": [data["rows"][0], stay, after]}))
     assert verify(approved.model_dump(mode="json"), 0) == ["matched"] * 3
+    back = bind_voices(VoiceRequest(**{**data, "path": {"choices": ["回家"]}, "rows": [data["rows"][0], home]}))
+    (clips / (home["key"] + ".wav")).write_bytes(b"home")
+    assert verify([approved.model_dump(mode="json"), back.model_dump(mode="json")], 0) == ["matched"] * 4
+    from story.game_voice import merged_voice_slots
+    with pytest.raises(ValueError):
+        merged_voice_slots(pack, [approved, back.model_copy(update={"language": "ja"})])
+    with pytest.raises(ValueError):
+        merged_voice_slots(pack, [approved, back.model_copy(update={"slots": [
+            back.slots[0].model_copy(update={"key": uuid4()}), back.slots[1]]})])
     with pytest.raises(ValueError):
         check_voice_route(pack, VoiceMap(**{**result, "revision": "0" * 64}))
     with pytest.raises(ValueError):

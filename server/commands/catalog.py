@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated, Literal
 
 from story.adaptation import AdaptationInput, AdaptationReport
 from story.arc_references import LinkPreview, ReferenceInput, ReferencePage
@@ -324,7 +324,8 @@ class ReadingQuestions(BaseModel):
 
 
 class VoiceCheckInput(Arguments):
-    input: VoiceMap = Field(description="配音位置表 JSON 文件或 -")
+    input: VoiceMap | Annotated[list[VoiceMap], Field(min_length=1, max_length=2)] = Field(
+        description="单个配音位置表或同一选段的两条路线位置表数组，JSON 文件或 -")
     package: str = Field(min_length=1, description="同版游戏包 story.json")
     clips: str = Field(min_length=1, description="授权检查的单一语言录音目录，只核对顶层文件")
 

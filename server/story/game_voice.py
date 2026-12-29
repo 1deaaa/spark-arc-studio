@@ -124,3 +124,22 @@ def check_voice_route(package: GamePackage, mapping: VoiceMap) -> None:
             branched = True
         elif not line.advance or line.advance.to != next_at:
             raise PackageError("配音路线断开或缺少结尾")
+
+
+def merged_voice_slots(package: GamePackage, maps: list[VoiceMap]) -> list[VoiceSlot]:
+    """同版同语种才可共用目录。开场只交付一次，不能用后交的路线覆盖已复核的位置。"""
+    first = maps[0]
+    by_cursor: dict[int, VoiceSlot] = {}
+    by_key: dict[UUID, int] = {}
+    for item in maps:
+        if (first.excerpt, first.version, first.language.lower()) != (item.excerpt, item.version, item.language.lower()):
+            raise PackageError("请选择同一份改编、版本和语言的位置表")
+        check_voice_route(package, item)
+        for slot in item.slots:
+            previous = by_cursor.get(slot.at)
+            if previous and previous != slot:
+                raise PackageError(f"游戏游标 {slot.at} 对应的录制编号、顺序或复核状态冲突")
+            if slot.key is not None and by_key.setdefault(slot.key, slot.at) != slot.at:
+                raise PackageError(f"游戏游标 {slot.at} 的录制编号已用于另一处")
+            by_cursor[slot.at] = slot
+    return list(by_cursor.values())

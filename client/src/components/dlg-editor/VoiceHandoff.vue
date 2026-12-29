@@ -5,6 +5,7 @@
       <small>{{ t('voiceMap.scope') }}</small>
       <label v-if="draft.routes.length > 1">{{ t('voiceMap.route') }}
         <select v-model="index">
+          <option :value="-1">{{ t('voiceMap.all') }}</option>
           <option v-for="(route, i) in draft.routes" :key="route.id" :value="i">{{ route.choices.join(' → ') }}</option>
         </select>
       </label>
@@ -12,15 +13,18 @@
         {{ t(loading ? 'excerpt.loading' : 'voiceMap.inspect') }}
       </button>
       <p v-if="failed" role="alert">{{ t('voiceMap.error') }}</p>
-      <template v-if="report && request">
-        <p role="status">{{ t('voiceMap.result', { count: candidates, total: report.slots.length }) }}
+      <template v-if="reports && request">
+        <section v-for="(report,i) in reports" :key="i">
+          <strong v-if="reports.length > 1">{{ request[i].path.choices.join(' → ') }}</strong>
+        <p role="status">{{ t('voiceMap.result', { count: report.slots.filter(row => row.status === 'candidate').length, total: report.slots.length }) }}
           · {{ report.revision.slice(0,10) }}</p>
         <ol>
           <li v-for="slot in report.slots" :key="slot.step">
             <strong>{{ t('voiceMap.' + slot.status) }}</strong>
-            {{ request.rows[slot.step].source }}
+            {{ request[i].rows[slot.step].source }}
           </li>
         </ol>
+        </section>
         <button type="button" @click="save">{{ t('voiceMap.save') }}</button>
         <small>{{ t('voiceMap.use') }}</small>
       </template>
@@ -42,16 +46,16 @@ const index = ref(0);
 const opened = ref(false);
 const loading = ref(false);
 const failed = ref(false);
-const report = shallowRef<VoiceMap>();
+const reports = shallowRef<VoiceMap[]>();
 const request = computed(() => {
-  const route = props.draft.routes[index.value];
-  return opened.value && route ? voiceRequest(props.draft.arc, route, props.item, props.language, props.clips) : null;
+  const routes = props.draft.routes.filter((_, i) => index.value === -1 || i === index.value);
+  if (!opened.value || !routes.length) return null;
+  return routes.map(route => voiceRequest(props.draft.arc, route, props.item, props.language, props.clips));
 });
-const candidates = computed(() => report.value?.slots.filter(row => row.status === 'candidate').length ?? 0);
 let active: AbortController | undefined;
 function reset() {
   active?.abort();
-  report.value = undefined;
+  reports.value = undefined;
   failed.value = loading.value = false;
 }
 watch(request, reset, { flush: 'sync' });
@@ -62,8 +66,8 @@ async function inspect() {
   const controller = active = new AbortController();
   loading.value = true;
   try {
-    const result = await bindVoices(request.value, controller.signal);
-    if (!controller.signal.aborted) report.value = result;
+    const result = await Promise.all(request.value.map(row => bindVoices(row, controller.signal)));
+    if (!controller.signal.aborted) reports.value = result;
   } catch {
     if (!controller.signal.aborted) failed.value = true;
   } finally {
@@ -71,9 +75,11 @@ async function inspect() {
   }
 }
 function save() {
-  const map = report.value;
-  if (!map) return;
-  const name = 'SparkArc.' + map.language + '.' + (index.value + 1) + '.voice-map.json';
+  const entries = reports.value;
+  if (!entries?.length) return;
+  const map = entries.length === 1 ? entries[0] : entries;
+  const suffix = entries.length === 1 ? String(index.value + 1) : 'all';
+  const name = 'SparkArc.' + props.language + '.' + suffix + '.voice-map.json';
   downloadBlob(new Blob([JSON.stringify(map, null, 2)], { type: 'application/json' }), name);
 }
 </script>
