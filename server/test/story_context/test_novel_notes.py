@@ -1001,3 +1001,34 @@ def test_joint_terms_do_not_override_kept_or_submitted_words(author):
     assert client.post(batch + "/submit/" + preview["key"], headers=headers, json={"keys": [a, c]}).status_code == 409
     assert compare(c)["issue"] == "separate"
     assert path.read_bytes() == before
+
+
+def test_translation_approval_preserves_recording(author):
+    client, owner, note, _ = author
+    key = str(uuid4())
+    uri = f"/api/manuscript/demo/excerpts/{key}"
+    script = dict(version=0, anchor=note["anchor"], speaker="青", text="下雨了。", fork=False,
+                  branches=[dict(label="走", outcome="日出"), dict(label="留", outcome="月落")])
+    assert client.put(uri, json=script).status_code == 200
+    request = dict(version=1, action="recording", language="en-US", edits=[])
+    cue = client.put(uri, json=request).json()["cues"][0]["key"]
+    edit = dict(key=cue, translation="Rain", actor="A", pronunciation="私", duration_ms=1700)
+    assert client.put(uri, json=dict(request, version=2, edits=[edit])).status_code == 200
+    saved = client.put(uri, json=dict(version=3, action="rewrite", target=0, text="下雪了。")).json()
+    row = dict(key=cue, language="en-us", track="main", source="下雪了。", speaker="青", translation="Snow")
+    approval = dict(action="translations", excerpt=key, version=4, edits=[row])
+    owner["user_id"] = "8"
+    assert client.put(uri, json=approval).status_code == 409
+    assert client.get("/api/manuscript/demo/excerpts").json()["items"] == []
+    owner["user_id"] = "7"
+    for bad in (dict(approval, excerpt=str(uuid4())), dict(approval, edits=[row, row]),
+                dict(approval, edits=[dict(row, actor="B")]), dict(approval, edits=[dict(row, track="choice:走")]),
+                dict(approval, edits=[row, dict(row, language="ja")])):
+        assert client.put(uri, json=bad).status_code == 422
+    assert client.get("/api/manuscript/demo/excerpts").json()["items"] == [saved]
+    result = client.put(uri, json=approval).json()
+    assert result["version"] == 5
+    take = saved["cues"][0]["takes"]["en-us"]
+    assert result["cues"][0]["takes"]["en-us"] == dict(take, translation="Snow", source="下雪了。")
+    assert client.put(uri, json=approval).status_code == 409
+    assert client.put(uri, json=dict(approval, version=5)).status_code == 422

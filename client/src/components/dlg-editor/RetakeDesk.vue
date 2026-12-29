@@ -23,6 +23,8 @@
             </button>
           </div>
           <small>{{ t('retakes.scope') }}</small>
+          <TranslationReview v-if="!preview && filtered.some(row => row.index !== null)" :item="item" :rows="filtered"
+            :disabled="disabled" @accept="emit('accept',$event)" />
           <article v-for="row in filtered.slice(0,limit)" :key="row.key + row.language">
             <strong>{{ row.language }} · {{ trackTitle(row.track) }} ·
               {{ row.index === null ? t('retakes.detached') : t('retakes.line',{ n:row.index+1 }) }}
@@ -49,13 +51,14 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Download } from '@lucide/vue';
 import { previewRecordings, type SavedExcerpt, type ExcerptScript } from '@/services/excerptDrafts';
-import { recordingTrackTitle, retakeSheet, retakePlan, type Retake } from '@/services/recordingSheet';
+import TranslationReview from './TranslationReview.vue';
+import { type TranslationRequest, recordingTrackTitle, retakeSheet, retakePlan, type Retake } from '@/services/recordingSheet';
 import { downloadBlob } from '@/utils/downloadBlob';
 
 const props = defineProps<{
   project: string; item: SavedExcerpt; script: ExcerptScript; preview: boolean; disabled: boolean;
 }>();
-const emit = defineEmits<{ visit: [row: Retake] }>();
+const emit = defineEmits<{ visit: [row: Retake]; accept: [request: TranslationRequest] }>();
 const { t } = useI18n();
 const open = ref(false);
 const language = ref('');

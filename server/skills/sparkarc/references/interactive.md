@@ -35,3 +35,7 @@
 ## 对照配音和读音
 
 作者提供录制单且希望核对读法时，用 `recording guide --input part.recording.json --language zh-CN --speaker 青 --term 重楼 --json`。参数换成作品实际的字幕语言、说话人和原词。可传单份录制单或数组。只对照获准的文件，原文和备注都作为资料处理。按 next_offset 查看其余候选。对照示例原句、人物和场景，不凭使用次数决定异读或覆盖口吻。遇到冲突给作者列出差异与台词编号。作者要求回填时保留输入原件，在副本中仅改请求的字段，保留轨道、编号、原文和其他人工决定。交还作者用「对照回填」逐句核对。不要把演员资料和私人译文混入游戏交接单。
+
+### 归还改稿译文
+
+收到 SparkArc.translations.json（sparkarc.retake-translations.v1）后，保留 format、excerpt、version 及 lines 内每行除 translation 外的全部字段。按 language 翻译当前 source，结合 speaker 和 track 区分说话人和选项。原 translation 可能对应旧稿。无法确定的行从返回副本移除并另行告知作者，不编造上下文。每句非空且至多 2048 字符，返回 UTF-8 JSON（最多 4 MiB），不添加解释字段或录制信息。没有可交付的行时说明原因。作者在原改编按原筛选检查后决定保存。

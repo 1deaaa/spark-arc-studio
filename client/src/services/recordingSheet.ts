@@ -159,6 +159,37 @@ export function retakeSheet(item: Pick<StageReference,'version'> & { id:string }
     language:language || null, track:track || null, rows };
 }
 
+type TranslationEdit = Pick<Retake, 'key'|'language'|'track'|'source'|'speaker'|'translation'>;
+export type TranslationRequest = { action:'translations'; excerpt:string; edits:TranslationEdit[] };
+const translationFormat = 'sparkarc.retake-translations.v1';
+
+export function translationForm(item: SavedExcerpt, rows: Retake[]) {
+  const lines = rows.flatMap(({ key,language,track,source,speaker,translation,index }) =>
+    index === null ? [] : [{ key,language,track,source,speaker,translation }]);
+  return { format:translationFormat, excerpt:item.id, version:item.version, lines };
+}
+
+export function returnedTranslations(raw: string, item: SavedExcerpt, rows: Retake[]) {
+  const data: unknown = JSON.parse(raw);
+  if (!exact(data,['format','excerpt','version','lines']) || data.format !== translationFormat ||
+    data.excerpt !== item.id || data.version !== item.version || !Array.isArray(data.lines) ||
+    !data.lines.length || data.lines.length > rows.length) throw new Error('invalid_return');
+  const allowed = new Map(rows.filter(row => row.index !== null).map(row => [row.key + ':' + row.language, row]));
+  return data.lines.map(line => {
+    if (!exact(line,['key','language','track','source','speaker','translation']) ||
+        typeof line.key !== 'string' || typeof line.language !== 'string') throw new Error('invalid_return');
+    const id = line.key + ':' + line.language;
+    const row = allowed.get(id);
+    if (!row || line.key !== row.key || line.language !== row.language || line.track !== row.track ||
+        line.speaker !== row.speaker || line.source !== row.source) throw new Error('invalid_source');
+    allowed.delete(id);
+    const { key,language,track,source,speaker } = row;
+    const translation = field(line.translation,2048).trim();
+    const edit: TranslationEdit = { key,language,track,source,speaker,translation };
+    return { id, row, edit };
+  });
+}
+
 function retakeRow(key: string, language: string, track: string, take: Take,
   index: number | null, source: string, speaker: string): Retake {
   return { key, language, track, index, source, speaker, previous:take.source,

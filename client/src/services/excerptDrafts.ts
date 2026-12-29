@@ -1,5 +1,5 @@
 import { fetchWithAuth } from './apiClient';
-import type { DialogueCue, RecordingRequest, VoiceGuide } from './recordingSheet';
+import type { TranslationRequest, DialogueCue, RecordingRequest, VoiceGuide } from './recordingSheet';
 import { passageReference, novelBodyOffset, type NovelHit, type PassageReference } from './novelSearch';
 import type { ExcerptBranch, ExcerptShot } from './excerptScene';
 
@@ -134,7 +134,7 @@ export async function putExcerpt(project: string, id: string, version: number, s
 
 export type LinePair = { source: number; target: number };
 export type RelinkSource = {action:'relink'; line:number|null; anchor:Anchor};
-export type Review = RelinkSource | RecordingRequest | {action:'reference';operation:'pin'|'clear'} | { action: 'review'; anchor: Anchor; text: string; detach_lines?: boolean }
+export type Review = RelinkSource | TranslationRequest | RecordingRequest | {action:'reference';operation:'pin'|'clear'} | { action: 'review'; anchor: Anchor; text: string; detach_lines?: boolean }
   | { action:'rewrite'; target:number; text:string }
   | { action: 'lines'; anchor: Anchor; pairs: LinePair[] } | { action: 'undo' };
 

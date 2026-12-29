@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from core.project_private import private_folder
 from story.idea_contract import Branch
 from story.recording_guide import GuideQuery, VoiceGuide, recording_guide
-from story.dialogue_cues import Cue, CueRequest, align_cues, dialogue, tracks, update_cues
+from story.dialogue_cues import Cue, CueRequest, TranslationRequest, review_translations, align_cues, dialogue, tracks, update_cues
 from core.text_patch import plan_patch
 from story.work_search import SearchHit
 from story.passage import AdaptationUse, ImpactBatch, ImpactPage, PassageImpact, PassageReference, RuleUse
@@ -255,7 +255,7 @@ def check_sources(user: str, project: str, key: UUID, version: int) -> list[Sour
     return checks
 
 
-ExcerptRequest = ExcerptWrite | RelinkSource | ExcerptReview | ExcerptUndo | LineReview | LineRewrite | CueRequest | PinReference
+ExcerptRequest = ExcerptWrite | RelinkSource | ExcerptReview | ExcerptUndo | LineReview | LineRewrite | CueRequest | TranslationRequest | PinReference
 
 
 def _rows(text: str):
@@ -324,10 +324,16 @@ def save_excerpt(user: str, project: str, key: UUID, data: ExcerptRequest) -> Ex
                 return old
             reference = StageReference.model_validate(old, from_attributes=True) if data.operation == "pin" else None
             return old.model_copy(update={"reference": reference, "version": old.version + 1})
-        if isinstance(data, CueRequest):
+        if isinstance(data, (CueRequest, TranslationRequest)):
             if old is None:
                 raise LookupError("未找到草稿")
-            cues = update_cues(old.cues, tracks(old.text, old.branches if old.fork else []), old.speaker, data)
+            content = tracks(old.text, old.branches if old.fork else [])
+            if isinstance(data, TranslationRequest):
+                if data.excerpt != key:
+                    raise ValueError("请打开原改编核对译文")
+                cues = review_translations(old.cues, content, old.speaker, data.edits)
+            else:
+                cues = update_cues(old.cues, content, old.speaker, data)
             if cues == old.cues:
                 return old
             return Excerpt.model_validate({**old.model_dump(), "cues": cues, "version": old.version + 1})

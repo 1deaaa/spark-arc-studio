@@ -1665,6 +1665,13 @@ const zhCN = {
     uncertain: "待核对",
   },
   retakes: {
+    exchange: '交给翻译助手',
+    rules: '把模板交给助手，只改 translation，删去未译的行。在同一份改编和筛选范围内导入。',
+    template: '下载译文模板',
+    import: '检查返回译文',
+    invalid: '请检查模板、改编版本、筛选范围和译文内容。',
+    confirm: '请按新台词和说话人核对译文及录制资料，再勾选。保留演员、时长和读音。一次最多 512 句，保存后旧模板失效。',
+    apply: '确认并保存 {n} 条',
     book: '全书翻译与补录',
     back: '返回补录清单',
     batch: '{drafts} 份改编 · 待复核 {n} 项',

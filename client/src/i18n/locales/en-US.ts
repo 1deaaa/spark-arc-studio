@@ -1665,6 +1665,13 @@ const enUS = {
     uncertain: "Unconfirmed",
   },
   retakes: {
+    exchange: 'Work with a translator',
+    rules: 'Ask for changes to translation only. Remove untranslated rows and import with the same adaptation and filters.',
+    template: 'Download template',
+    import: 'Review returned translations',
+    invalid: 'Check the template, version, filters and translations.',
+    confirm: 'Check translation and recording details against the new line and speaker before selecting. Cast, timing and pronunciation stay unchanged. Up to 512 lines per save. Download a fresh template after saving.',
+    apply: 'Approve and save ({n})',
     book: 'Book-wide translation and retakes',
     back: 'Back to retakes',
     batch: 'Adaptations: {drafts} · Items to review: {n}',

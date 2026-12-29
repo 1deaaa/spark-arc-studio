@@ -166,7 +166,7 @@
         <RetakeDesk v-if="tab !== 3 && saved && projects.currentProject && !hasLineEdits && !recordingDirty &&
             saved.cues?.some(cue => Object.keys(cue.takes).length)" :key="saved.id + ':' + saved.version"
           :item="saved" :project="projects.currentProject" :script="script" :preview="changed"
-          :disabled="busy" @visit="visitRetake" />
+          :disabled="busy" @visit="visitRetake" @accept="applyReview" />
         <div v-show="tab !== 3" class="save-row">
           <small v-if="tab === 0">{{ t('excerpt.hint') }}</small>
           <span v-if="status" role="status">{{ t(status) }}</span>
@@ -487,7 +487,8 @@ function cancelReview() {
 }
 
 async function applyReview(request: Review) {
-  const metadata = request.action==='recording' || request.action==='reference' || request.action==='relink';
+  if (request.action==='translations' && (changed.value || recordingDirty.value || hasLineEdits.value)) return;
+  const metadata = request.action==='translations' || request.action==='recording' || request.action==='reference' || request.action==='relink';
   const item = request.action === 'rewrite' || metadata ? saved.value : review.value;
   const project = projects.currentProject;
   if (!item || !project || busy.value || (request.action==='rewrite' && changed.value)) return;

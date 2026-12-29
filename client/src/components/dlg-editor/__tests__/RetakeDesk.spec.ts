@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
 import type { SavedExcerpt } from '@/services/excerptDrafts';
 import { fetchWithAuth } from '@/services/apiClient';
-import { retakePlan, takeFields } from '@/services/recordingSheet';
+import { returnedTranslations, translationForm, retakePlan, takeFields } from '@/services/recordingSheet';
 import { downloadBlob } from '@/utils/downloadBlob';
 import BookRetakes from '../BookRetakes.vue';
 import RetakeDesk from '../RetakeDesk.vue';
@@ -65,4 +65,19 @@ it('全书同名位置仍按改编身份定位，筛选后已清空不会扩大�
   await view.setProps({ filter:{ ...filter, excerpt:'' } });
   expect(view.findAll('section button')).toHaveLength(1);
   view.unmount();
+});
+
+it('译文模板只交换已定位的台词，拒绝越界、重复和旧版本', () => {
+  const { rows } = retakePlan(item);
+  const form = translationForm(item,rows);
+  expect(form.lines).toHaveLength(1);
+  expect(JSON.stringify(form)).not.toMatch(/私人姓名|私人读音/);
+  const row = { ...form.lines[0], translation:'行かないで' };
+  const raw = (lines:unknown[]) => JSON.stringify({ ...form, lines });
+  expect(returnedTranslations(raw([row]),item,rows)[0].edit).toEqual(row);
+  for (const lines of [[row,row],[{...row,actor:'A'}],[{...row,source:'别'}],[{...row,key:'c'}]]) {
+    expect(() => returnedTranslations(raw(lines),item,rows)).toThrow();
+  }
+  expect(() => returnedTranslations(raw([row]),{...item,version:3},rows)).toThrow();
+  expect(() => returnedTranslations(raw([row]),item,[])).toThrow();
 });

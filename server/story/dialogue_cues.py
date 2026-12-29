@@ -122,3 +122,44 @@ def update_cues(cues: list[Cue], content: dict[str, str], speaker: str, request:
                                                        **edit.model_dump(exclude={"key"}))
     bound = {cue.line for cue in saved.values() if cue.track == track}
     return [*saved.values(), *(Cue(key=uuid4(), track=track, line=line) for line in rows if line not in bound)]
+
+
+class TranslationEdit(BaseModel, extra="forbid"):
+    key: UUID
+    language: Language
+    track: Track
+    source: str = Field(min_length=1, max_length=8192)
+    speaker: str = Field(max_length=128)
+    translation: str = Field(min_length=1, max_length=2048)
+
+
+class TranslationRequest(BaseModel, extra="forbid"):
+    action: Literal["translations"]
+    excerpt: UUID
+    version: int = Field(ge=1, strict=True)
+    edits: list[TranslationEdit] = Field(min_length=1, max_length=512)
+
+
+def review_translations(cues: list[Cue], content: dict[str, str], speaker: str,
+                        edits: list[TranslationEdit]) -> list[Cue]:
+    """仅更新作者核对过的原句和译文，录制字段始终取自已保存版本。"""
+    saved = {cue.key: cue.model_copy(deep=True) for cue in cues}
+    rows = {track: dialogue(text) for track, text in content.items()}
+    seen = set()
+    for edit in edits:
+        cue = saved.get(edit.key)
+        pair = edit.key, edit.language
+        if pair in seen or not cue or cue.line is None or cue.track != edit.track:
+            raise ValueError("重复或未定位的录制条目")
+        seen.add(pair)
+        take = cue.takes.get(edit.language)
+        who = speaker.strip() if cue.track == "main" else ""
+        current = rows.get(cue.track, {}).get(cue.line)
+        if not take or current != edit.source or who != edit.speaker or not edit.translation.strip():
+            raise ValueError("当前版本与译文建议不匹配")
+        if (take.source, take.speaker) == (current, who):
+            raise ValueError("只接受待复核的录制条目")
+        cue.takes[edit.language] = take.model_copy(update={
+            "source": current, "speaker": who, "translation": edit.translation.strip(),
+        })
+    return list(saved.values())
