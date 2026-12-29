@@ -703,6 +703,9 @@ const koKR = {
     download: "다운로드 · {n}줄 · {s}초",
   },
   recording: {
+    versions: "분기별 검토 · {n}개 언어",
+    savedOnly: "저장된 대사와 화자를 대조합니다. 선택하면 자동 승인 없이 편집 위치로 이동합니다.",
+    allLanguages: "모든 언어",
         title: "자막과 녹음 대본",
     unsaved: "저장하지 않은 녹음 정보",
     check: "{n}줄 검토 필요",

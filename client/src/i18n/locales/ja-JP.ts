@@ -703,6 +703,9 @@ const jaJP = {
     download: "ダウンロード · {n}行 · {s}秒",
   },
   recording: {
+    versions: "分岐をまたいで確認 · {n} 言語",
+    savedOnly: "保存済みの原文と話者を照合します。選ぶと編集に移り、自動承認はしません。",
+    allLanguages: "すべての言語",
         title: "字幕と収録台本",
     unsaved: "未保存の収録情報",
     check: "{n} 行を要確認",

@@ -703,6 +703,9 @@ const enUS = {
     download: "Download · {n} lines · {s} s",
   },
   recording: {
+    versions: "Review across branches · {n} languages",
+    savedOnly: "Checks saved lines and speakers. Select an entry to edit it without approving it.",
+    allLanguages: "All languages",
         title: "Subtitles and recording sheet",
     unsaved: "Unsaved recording notes",
     check: "Review {n} lines",

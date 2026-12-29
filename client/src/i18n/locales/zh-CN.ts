@@ -703,6 +703,9 @@ const zhCN = {
     download: "下载字幕 · {n} 句 · {s} 秒",
   },
   recording: {
+    versions: "跨分支核对 · {n} 种语言",
+    savedOnly: "按已保存的原句与说话人核对。选一条去修改，不会自动确认。",
+    allLanguages: "全部语言",
         title: "字幕与录制单",
     unsaved: "有未保存的录制资料",
     check: "{n} 句待复核",

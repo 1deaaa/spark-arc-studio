@@ -3,8 +3,35 @@
     <summary>
       <Languages :size="16" /> {{ t('recording.title') }}
       <b v-if="dirty"> · {{ t('recording.unsaved') }}</b>
-      <b v-if="warnings.length"> · {{ t('recording.check',{n:warnings.length}) }}</b>
+      <b v-if="reviews.length && !blocked"> · {{ t('recording.check',{n:reviews.length}) }}</b>
     </summary>
+    <details v-if="reviews.length && !blocked" ref="reviewList" class="review-list"
+      @toggle="reviewing=($event.currentTarget as HTMLDetailsElement).open">
+      <summary>{{ t('recording.versions',{n:reviewLanguages.size}) }}</summary>
+      <template v-if="reviewing">
+        <small>{{ t(dirty ? 'recording.unsaved' : 'recording.savedOnly') }}</small>
+        <label v-if="reviewLanguages.size>1">{{ t('recording.language') }}
+          <select v-model="reviewLanguage">
+            <option value="">{{ t('recording.allLanguages') }}</option>
+            <option v-for="language in reviewLanguages" :key="language" :value="language">{{ language }}</option>
+          </select>
+        </label>
+        <div class="review-scroll">
+          <article v-for="row in filtered" :key="row.key">
+            <small>{{ title(row.track) }} · {{ row.index+1 }}</small>
+            <p>{{ row.speaker }} {{ row.source }}</p>
+            <button v-for="{language:lang,take} in row.takes" :key="lang" type="button"
+              :disabled="busy || dirty" @click="visitReview(row.track,row.index,lang)">
+              <span>{{ lang }} {{ take.actor }}
+                <small>{{ t('recording.old') }} · {{ take.speaker }} {{ take.source }}</small>
+                <span v-if="take.translation">{{ take.translation }}</span>
+              </span>
+              <ChevronRight :size="16" aria-hidden="true"/>
+            </button>
+          </article>
+        </div>
+      </template>
+    </details>
     <label v-if="!blocked && tracks.length>1">{{ t('recording.part') }}
       <select :value="track.key" :disabled="busy || dirty" @change="switchTrack(($event.target as HTMLSelectElement).value)">
         <option v-for="part in tracks" :key="part.key" :value="part.key">{{ title(part.key) }}</option>
@@ -134,7 +161,7 @@ import LocalRecording from './LocalRecording.vue';
 import { downloadBlob } from '@/utils/downloadBlob';
 import type { SavedExcerpt } from '@/services/excerptDrafts';
 import { recordingRows,recordingSheet,validClipTime,captionPlan,type CaptionMode,returnedSheet,takeFields,languageTag,readingDuration,maxSheetBytes,
-  recordingTracks,stageCaptions,type VoiceReference,type RecordingRequest,type CueEdit,type TakeFields } from '@/services/recordingSheet';
+  recordingTracks,recordingReviews,stageCaptions,type VoiceReference,type RecordingRequest,type CueEdit,type TakeFields } from '@/services/recordingSheet';
 
 const props=defineProps<{project:string;item:SavedExcerpt;current:number;busy:boolean;blocked:boolean;visible:boolean}>();
 const emit=defineEmits<{seek:[index:number,branch:number|null];save:[request:RecordingRequest]}>();
@@ -179,6 +206,27 @@ const active=computed(()=>rows.value[current.value]);
 const orphans=computed(()=>props.item.cues?.filter(c=>c.line===null) ?? []);
 const canBind=computed(()=>!Object.keys(props.item.cues?.find(c=>c.key===active.value?.key)?.takes ?? {}).length);
 const reviewed=ref(new Set<string>());
+const reviewList=ref<HTMLDetailsElement>();
+const reviewing=ref(false);
+const reviewLanguage=ref('');
+const reviews=computed(()=>recordingReviews(props.item));
+const reviewLanguages=computed(()=>new Set(reviews.value.flatMap(row=>row.takes.map(t=>t.language))));
+watch(reviewLanguages, available=>{
+  if (!available.has(reviewLanguage.value)) reviewLanguage.value='';
+});
+const filtered=computed(()=>!reviewLanguage.value ? reviews.value : reviews.value.flatMap(row=>{
+  const takes=row.takes.filter(t=>t.language===reviewLanguage.value);
+  return takes.length ? [{...row,takes}] : [];
+}));
+function visitReview(key:string,index:number,lang:string) {
+  if (props.busy || props.blocked || dirty.value) return;
+  tag.value=lang;
+  switchTrack(key,index);
+  if (reviewList.value) {
+    reviewList.value.open=false;
+    reviewList.value.querySelector('summary')?.focus();
+  }
+}
 const warnings=computed(()=>rows.value.flatMap((row,i)=>
   row.stale && row.key && !reviewed.value.has(row.key) ? [i] : []));
 function nextWarning() {
@@ -300,6 +348,11 @@ async function read() {
 }
 </script>
 <style scoped>
+.review-list { margin-block:.6rem; padding:.5rem .7rem; background:linear-gradient(118deg,var(--spark-revision-wash),transparent); }
+.review-scroll { max-height:42dvh; overflow:auto; overscroll-behavior:contain; }
+.review-scroll button { width:100%; justify-content:space-between; margin-block:.2rem; overflow-wrap:anywhere; }
+.review-scroll button span { min-width:0; }
+.review-scroll button svg { flex:none; }
 .caption-plan {margin-block:12px;border-top:1px dashed var(--spark-revision-rule);padding-top:8px}
 .caption-plan summary {cursor:pointer;color:var(--spark-revision-mark)}
 .caption-plan button {max-width:100%;overflow-wrap:anywhere}

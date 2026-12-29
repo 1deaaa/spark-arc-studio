@@ -26,6 +26,36 @@ it('从第 3 行的批注进入第 2 句录制，定位旧译文且不自动确�
   list.unmount();
 });
 
+it('跨语言核对只列已启用的旧录制依据，进入后续时定位分支内的实际播放序号',async()=>{
+  const take={speaker:'',source:'旧约定',actor:'甲',translation:'待改',pronunciation:'',duration_ms:3000};
+  const item={id:'trial',version:2,text:'等车',speaker:'青',fork:true,
+    branches:[{label:'上车',outcome:'坐下\n\n关门',consequence:{text:'拂晓\n\n出发'}},{label:'走路',outcome:'撑伞'}],
+    cues:[{key:'choice',line:0,track:'choice:上车',takes:{en:{...take,source:'坐下'}}},
+      {key:'first',line:0,track:'after:上车',takes:{}},
+      {key:'late',line:2,track:'after:上车',takes:{ja:take,ko:{...take,actor:'乙'}}},
+      {key:'orphan',line:null,takes:{fr:take}},{key:'other',line:2,track:'choice:旧路',takes:{fr:take}}],
+  } as unknown as SavedExcerpt;
+  const desk=mount(RecordingDesk,{props:{item,current:0,project:'sample',busy:false,visible:true,blocked:false},
+    global:{stubs:{LocalRecording:true,VoiceLookup:true}}});
+  try {
+    for (const selector of ['.recording','.review-list']) {
+      const drawer=desk.get(selector);
+      (drawer.element as HTMLDetailsElement).open=true;
+      await drawer.trigger('toggle');
+    }
+    const list=desk.get('.review-list');
+    expect(list.findAll('button')).toHaveLength(2);
+    await list.get('select').setValue('ko');
+    expect(list.get('button').text()).toContain('乙');
+    await list.get('button').trigger('click');
+    expect(desk.emitted('seek')).toEqual([[3,0]]);
+    expect(desk.get('textarea').element.value).toBe('待改');
+    await desk.get('textarea').setValue('出发了');
+    expect(list.get('button').attributes('disabled')).toBeDefined();
+    expect(desk.emitted('save')).toBeUndefined();
+  } finally {desk.unmount();}
+});
+
 it('连播字幕只追踪选中的路线，能跳过共用开场去补后续时长',async()=>{
   const item={id:'trial',version:1,text:'等车',speaker:'青',fork:true,
     branches:[{label:'上车',outcome:'坐下',consequence:{text:'出发'}},{label:'走路',outcome:'撑伞'}],

@@ -58,18 +58,33 @@ export function lineImpacts(item:SavedExcerpt,text:string,targets:ReadonlySet<nu
   });
 }
 
+function trackLines(item:StageReference,part:RecordingTrack) {
+  const cues=new Map(item.cues?.filter(cue=>(cue.track??'main')===part.key).map(cue=>[cue.line,cue]));
+  const speaker=part.branch===null ? item.speaker.trim() : '';
+  return excerptRows(part.text).map(row=>({
+    line:row.id, source:row.text.trim(), speaker, cue:cues.get(row.id),
+  }));
+}
+
 export function recordingRows(item:StageReference,language:string,track='main') {
   const part=recordingTracks(item).find(row=>row.key===track);
   if (!part) return [];
-  const cues=new Map(item.cues?.filter(cue=>(cue.track??'main')===track).map(cue=>[cue.line,cue]));
-  return excerptRows(part.text).map(row=>{
-    const cue=cues.get(row.id);
+  return trackLines(item,part).map(({cue,...row})=>{
     const take=cue?.takes[language];
-    const source=row.text.trim();
-    const speaker=track==='main' ? item.speaker.trim() : '';
-    const stale=!!take && needsReview(take,source,speaker);
-    return {line:row.id,key:cue?.key,take,stale,source,speaker};
+    const stale=!!take && needsReview(take,row.source,row.speaker);
+    return {...row,key:cue?.key,take,stale};
   });
+}
+
+// 只查已绑定且启用的轨道。按实际存有的录制语言遍历，不生成语言与台词的笛卡尔积。
+export function recordingReviews(item:StageReference) {
+  if (!item.cues?.length) return [];
+  return recordingTracks(item).flatMap(part=>trackLines(item,part).flatMap(({cue,source,speaker},index)=>{
+    if (!cue) return [];
+    const takes=Object.entries(cue.takes).flatMap(([language,take])=>
+      needsReview(take,source,speaker) ? [{language,take}] : []);
+    return takes.length ? [{track:part.key,index,key:cue.key,source,speaker,takes}] : [];
+  }));
 }
 
 // 预览与试演使用相同顺序。后续台词接在本分支末尾，选择和等待本身不占字幕时长。
