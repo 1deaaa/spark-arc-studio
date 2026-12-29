@@ -40,7 +40,7 @@ from story.presentation_manifest import (
     upload_presentation_asset,
     upload_scene_illustration_asset,
 )
-from story.visual_brief import LANDSCAPE_SIZE, SPRITE_SIZE
+from story.visual_brief import LANDSCAPE_SIZE, SPRITE_SIZE, ArtRequest, prepare_art_brief
 from story.presentation_generation import (
     build_visual_generation_prompt,
     resolve_visual_references,
@@ -463,6 +463,23 @@ async def _generate_visual_asset(
             except Exception:
                 pass
         raise
+
+
+@presentation_router.post("/api/presentation/{project_name}/art-brief")
+def preview_art_brief(project_name: str, request: ArtRequest, user: dict = Depends(get_current_user)):
+    """仅在作者主动核对时装配已保存的项目资料，不读图片或调用生图模型。"""
+    user_id = str(user["user_id"])
+    project = normalize_project_name(project_name)
+    if not project:
+        return JSONResponse(status_code=400, content={"error": "缺少项目名称"})
+    try:
+        if error := _asset_project_error(user_id, project):
+            return error
+        return prepare_art_brief(user_id, project, request.model_dump())
+    except (LookupError, ValueError):
+        return JSONResponse(status_code=400, content={"error": "请检查人物、项目画风和参考图"})
+    except OSError:
+        return JSONResponse(status_code=500, content={"error": "画面资料读取失败"})
 
 
 @presentation_router.get("/api/presentation/image-models")

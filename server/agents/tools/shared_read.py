@@ -2,7 +2,7 @@
 
 from langchain.tools import tool
 
-from commands.catalog import CONTEXT, CHAPTERS, OUTLINE, SCENE, Command, ReadChapterOutlineRawInput, ReadChapterSceneInput
+from commands.catalog import ART, CONTEXT, CHAPTERS, OUTLINE, SCENE, Command, ReadChapterOutlineRawInput, ReadChapterSceneInput
 from commands.reading import execute
 from .common import ToolExecutionContext
 
@@ -13,6 +13,17 @@ def _read(command: Command, **args) -> str:
         return str(execute(command, user_id, project_name, args))
     except (LookupError, ValueError) as exc:
         return str(exc)
+
+
+@tool
+def preview_sprite_brief(character_id: str, prompt: str, use_references: bool = True) -> str:
+    """按角色编号与画面要求核对单人立绘的已存档案、画风及提示词。仅返回资料，参考图未附带，不出图。纯文字绘制时关闭 use_references。"""
+    user_id, project_name = ToolExecutionContext.get_context()
+    brief = execute(ART, user_id, project_name, {"input": {
+        "assetType": "character_sprite", "characterIds": [character_id],
+        "prompt": prompt, "useReferences": use_references,
+    }})
+    return brief.model_dump_json()
 
 
 @tool

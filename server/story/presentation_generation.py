@@ -217,6 +217,11 @@ def build_illustration_conception_prompt(
     return "\n\n".join(line for line in lines if line), snapshot
 
 
+def visual_style_text(seed: str) -> str:
+    """画面核对与正式生图采用同一份经过长度限制的风格文本。"""
+    return _compact(seed, 2400)
+
+
 def build_visual_generation_prompt(
     *,
     user_id: str,
@@ -250,8 +255,9 @@ def build_visual_generation_prompt(
         "优先级：本次画面要求 > 角色身份与场景事实 > 项目风格种子 > 连续性参考 > 一般美学补全。",
     ]
 
-    if style["seed_prompt"]:
-        lines.append(f"项目风格种子文本：{_compact(style['seed_prompt'], 2400)}")
+    style_text = visual_style_text(style["seed_prompt"])
+    if style_text:
+        lines.append(f"项目风格种子文本：{style_text}")
     if worldview:
         lines.append(f"世界观、时代与地点规则：{worldview}")
 

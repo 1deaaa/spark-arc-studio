@@ -14,6 +14,7 @@
       <button type="button" :aria-expanded="expanded" @click="expanded = !expanded">{{ t('handoffDesk.preview') }}</button>
     </div>
     <textarea v-if="expanded" rows="7" readonly :value="brief" @focus="selectText" :aria-label="t('handoffDesk.preview')" />
+    <ArtProof v-if="description" v-model:text-only="textOnly" :project="project" :jobs="[job]" />
     <small v-if="manual" role="alert">{{ t('handoffDesk.manual') }}</small>
   </details>
 </template>
@@ -24,7 +25,8 @@ import { useI18n } from 'vue-i18n';
 import { Copy, Palette } from '@lucide/vue';
 import type { PresentationReferenceDescriptor } from '@/services/presentationService';
 import { useBriefCopy } from '@/composables/useBriefCopy';
-import { useArtBrief, type ArtKind } from '@/composables/useArtBrief';
+import ArtProof from './ArtProof.vue';
+import { artRequest, useArtBrief, type ArtKind } from '@/composables/useArtBrief';
 
 const props = defineProps<{
   project?: string | null;
@@ -39,11 +41,14 @@ const draft = ref('');
 const selection = ref(props.kinds[0]);
 const kind = computed(() => props.kinds.includes(selection.value) ? selection.value : props.kinds[0]);
 const description = computed(() => (props.prompt ?? draft.value).trim());
-const brief = computed(() => prepare(props.project || '', kind.value, description.value,
-  ['character_sprite', 'scene_illustration'].includes(kind.value) ? props.characterIds : [], props.references));
+const textOnly = ref(false);
+const ids = computed(() => ['character_sprite', 'scene_illustration'].includes(kind.value) ? props.characterIds : []);
+const job = computed(() => artRequest(kind.value, description.value, ids.value, props.references, textOnly.value));
+const brief = computed(() => prepare(props.project || '', kind.value, description.value, ids.value, props.references, textOnly.value));
 const { expanded, copied, manual, selectText, copy } = useBriefCopy(brief);
 watch(() => props.project, () => {
   draft.value = '';
+  textOnly.value = false;
   selection.value = props.kinds[0];
   expanded.value = false;
 });

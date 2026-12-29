@@ -42,7 +42,15 @@ class ArtRequest(BaseModel):
         return self
 
 
+class BriefCharacter(BaseModel):
+    id: str
+    name: str
+    hasProfile: bool
+
+
 class ArtBrief(BaseModel):
+    characters: list[BriefCharacter]
+    styleText: str
     assetType: AssetType
     size: str
     formats: list[str]
@@ -58,7 +66,7 @@ def prepare_art_brief(user_id: str, project_name: str, input: dict) -> ArtBrief:
     from core.character_store import existing_character_records
     from core.project_settings import check_project_settings_source, get_visual_style_settings
     from core.utils import get_project_path, get_project_worldview_path
-    from story.presentation_generation import build_visual_generation_prompt, resolve_visual_references
+    from story.presentation_generation import build_visual_generation_prompt, resolve_visual_references, visual_style_text
     from story.presentation_manifest import MAX_IMAGE_BYTES, SUPPORTED_IMAGE_TYPES, load_manifest_from_root
 
     request = ArtRequest.model_validate(input)
@@ -79,13 +87,16 @@ def prepare_art_brief(user_id: str, project_name: str, input: dict) -> ArtBrief:
             assets=manifest["assets"], style_settings=style, character_names=names,
             references=[ref.model_dump() for ref in request.referenceAssets],
         )
-    prompt, _ = build_visual_generation_prompt(
+    prompt, snapshot = build_visual_generation_prompt(
         user_id=user_id, project_name=project_name, asset_type=request.assetType,
         creative_prompt=request.prompt, context=request.model_dump(), references=references,
     )
     used = [ArtReference(assetId=row["assetId"], role=row["role"]) for row in references]
     used_ids = {ref.assetId for ref in used}
     return ArtBrief(
+        characters=[BriefCharacter(id=row["id"], name=row["name"], hasProfile=bool(row["profile"]))
+                    for row in snapshot["characters"]],
+        styleText=visual_style_text(snapshot["styleSeedPrompt"]),
         assetType=request.assetType, size=SPRITE_SIZE if request.assetType == "character_sprite" else LANDSCAPE_SIZE,
         formats=list(SUPPORTED_IMAGE_TYPES), maxBytes=MAX_IMAGE_BYTES, prompt=prompt, references=used,
         omittedReferences=[key for key in requested if key not in used_ids],

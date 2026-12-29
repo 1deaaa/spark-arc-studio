@@ -1579,6 +1579,7 @@ class SparkBaseAgent:
             "find_review_text": "正在定位送审原句...",
             "submit_manuscript_review": "正在提交改稿建议...",
             "patch_script": "正在局部更新剧本文本...",
+            "preview_sprite_brief": "正在核对立绘画面要求…",
             "list_missing_sprites": "正在核对哪些角色还缺立绘…",
             "list_chapters": "正在查阅章节结构...",
             "read_chapter_scene": "正在读取章节内容...",

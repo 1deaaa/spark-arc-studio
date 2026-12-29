@@ -23,9 +23,20 @@ it('按筛选挑角色，数量按全部选中项计算，已有立绘的人不�
     assetType:'character_sprite', characterIds:[id],prompt:expect.stringContaining('同款校服'),
   })));
   expect(preview()).toContain('6');
+  const extra = () => view.findAll<HTMLTextAreaElement>('textarea:not([readonly])')[1];
+  await extra().setValue('校徽在右侧');
+  await view.findAll('select')[1].setValue('7');
+  expect(extra().element.value).toBe('');
+  await extra().setValue('左手有痣');
+  expect(jobs().map((item:{prompt:string})=>item.prompt.split('\n').at(-1))).toEqual(['校徽在右侧','左手有痣']);
   await view.setProps({missing:missing.slice(1)});
   expect(jobs()).toHaveLength(1);
   expect(jobs()[0].characterIds).toEqual(['7']);
   expect(preview()).not.toContain('角色0');
+  expect(preview()).not.toContain('校徽在右侧');
+  await view.setProps({missing:[{id:'7',name:'新人物'}]});
+  expect(preview()).not.toContain('左手有痣');
+  await view.setProps({project:'别的项目'});
+  expect(view.find('textarea[readonly]').exists() && !!preview()).toBe(false);
   view.unmount();
 });

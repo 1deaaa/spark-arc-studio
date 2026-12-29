@@ -133,6 +133,8 @@ python -m commands work objects --project 示例 --unit-id 稿件标识 --ref-id
 
 CLI 和 MCP 的 list_arc_objects 只读。items 给出当前名称、类型和行号。total 与 pending 始终统计整稿。blocked_line 非空时先检查该行。空结果不允许按同名猜测。跨页沿用 next_offset 并核对 revision。复制整份稿件后即使内部标识相同，稿件身份也不同。手动移动声明时一起移动标识，在同一稿件内复制片段时去掉副本的标识行，再从编辑器补齐。引用不改变 @next 的名称匹配规则。
 
+在网页的绘图委托中展开「核对画面」。批量立绘可以按人物编号切换，为单人补充要求，再点「查看这张的要求」。核对按已保存的档案和项目画风计算，不会上传图片或发起生图。个人补充只保留在当前面板内。仅文字开关会影响整份委托。原生导演也可用 `preview_sprite_brief` 核对单人立绘。画面要求的 characters 给出编号、姓名与档案是否有内容，styleText 是进入提示词的文字画风，图片另行提供。完整提示词含作者资料，复制委托时不会自动附上这些项目原文。
+
 外部 Agent 可先读 `skill read --topic art`，再用 `work art --project 示例 --input 画面.json --json` 或 MCP `control_prepare_art_brief` 准备画面。最小输入为 `{"assetType":"background","prompt":"清晨空荡的渡口，留出人物站位"}`。返回与原生生图共用的画面提示、尺寸、格式与参考顺序。素材 ID 不含图片。详见[绘图指南](../../server/skills/sparkarc/references/art.md)。宿主能力不足时引导配置引火生图 API，命令本身不计费、不生成、不写入作品。候选由作者确认后通过已有上传入口采用。
 
 换图前可用 `work images` 或 MCP `list_image_references` 按素材清单键或唯一旧 ID 查已保存的 ARC。逐页传回 next_cursor，核对 skipped。结果含稿件版本、场景、原稿行号和至多 120 字的台词开头。kind 为 explicit 时定位指定画面的指令行，automatic 时定位网页默认立绘对应的对白行，inherited 为沿用背景或插图的对白行。立绘逐句解析，主动隐藏不会回退到默认图。choices 是当前分支路径，speaker 是说话人。visibility 按网页清单逐场推演。shown 为预计显示，covered 为插图遮挡，conditional 为随路线变化，off_path 表示当前场景前文已跳转，unavailable 为网页未绑定。跳场分支不参与本场汇合。未检查场景入口可达性、文件能否下载或已发布版本。工作台在「查看这张图用在哪里」内按需展开独立剧本。

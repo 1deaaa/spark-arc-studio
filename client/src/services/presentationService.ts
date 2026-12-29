@@ -96,6 +96,34 @@ export type PresentationReferenceDescriptor = {
   role: PresentationReferenceRole;
 };
 
+export interface ArtworkInput {
+  assetType: string;
+  prompt: string;
+  characterIds?: string[];
+  referenceAssets?: PresentationReferenceDescriptor[];
+  useReferences?: boolean;
+}
+
+export interface ArtProof {
+  size: string;
+  prompt: string;
+  styleText: string;
+  characters: { id: string; name: string; hasProfile: boolean }[];
+  references: PresentationReferenceDescriptor[];
+  omittedReferences: string[];
+  imagesAttached: false;
+  status: 'brief_only';
+}
+
+export async function previewArt(project: string, input: ArtworkInput,
+  signal: AbortSignal): Promise<ArtProof> {
+  const response = await fetchWithAuth(`/api/presentation/${encodeURIComponent(project)}/art-brief`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), signal,
+  });
+  if (!response.ok) throw new Error('art_preview_unavailable');
+  return response.json();
+}
+
 export type PresentationGenerationContext = {
   sceneName?: string;
   sceneIntro?: string;

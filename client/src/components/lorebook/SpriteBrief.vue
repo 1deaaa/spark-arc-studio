@@ -29,6 +29,13 @@
       <button type="button" :aria-expanded="expanded" @click="expanded=!expanded">{{ t('handoffDesk.preview') }}</button>
     </div>
     <textarea v-if="expanded" readonly rows="7" :value="brief" @focus="selectText" :aria-label="t('handoffDesk.preview')" />
+    <ArtProof v-if="jobs.length" v-model:text-only="textOnly" :project="project" :jobs="jobs" :roles="chosen"
+      v-slot="{ person }">
+      <label class="personal" :key="person.id">
+        {{ t('artProof.personal', { name:person.name, id:person.id }) }}
+        <textarea v-model="notes[person.id]" maxlength="1200" rows="2" :placeholder="t('artProof.example')" />
+      </label>
+    </ArtProof>
     <small v-if="manual" role="alert">{{ t('handoffDesk.manual') }}</small>
     <slot />
   </details>
@@ -38,7 +45,8 @@ import {computed,ref,watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {Copy} from '@lucide/vue';
 import {useBriefCopy} from '@/composables/useBriefCopy';
-import {useArtBrief} from '@/composables/useArtBrief';
+import ArtProof from '../share/ArtProof.vue';
+import {artRequest, useArtBrief} from '@/composables/useArtBrief';
 
 const props=defineProps<{project:string; missing:{id:string;name:string}[]}>();
 const {t}=useI18n();
@@ -61,16 +69,29 @@ function toggleAll(){
   }
   selection.value=[...next];
 }
-watch(()=>props.missing,()=>{ selection.value=chosen.value.map(row=>row.id); });
 const limit=computed(()=>chosen.value.length*copies.value);
+const textOnly = ref(false);
+const notes = ref<Record<string, string>>({});
+watch(() => props.missing, (current, previous) => {
+  selection.value = chosen.value.map(row => row.id);
+  const names = new Map(current.map(row => [row.id, row.name]));
+  for (const row of previous) {
+    if (names.get(row.id) !== row.name) delete notes.value[row.id];
+  }
+});
+watch(() => props.project, () => {
+  notes.value = {};
+  selection.value = [];
+  search.value = note.value = '';
+  textOnly.value = false;
+});
+const jobs = computed(() => chosen.value.map(({id,name}) => artRequest('character_sprite',
+  [t('castArt.role',{name}),note.value.trim(),notes.value[id]?.trim()].filter(Boolean).join('\n'),
+  [id], [], textOnly.value)));
 const brief=computed(()=>{
   if(!chosen.value.length) return '';
-  const jobs=chosen.value.map(({id,name})=>({
-    assetType:'character_sprite', characterIds:[id],
-    prompt:t('castArt.role',{name}) + (note.value.trim() ? '\n'+note.value.trim() : ''),
-  }));
   const requirements=t('castArt.rules',{count:copies.value,limit:limit.value});
-  return prepare(props.project,'character_sprite',requirements) + '\n\n' + JSON.stringify(jobs,null,2);
+  return prepare(props.project,'character_sprite',requirements) + '\n\n' + JSON.stringify(jobs.value,null,2);
 });
 const {expanded,copied,manual,copy,selectText}=useBriefCopy(brief);
 </script>
@@ -81,6 +102,7 @@ button:disabled {opacity:.5;cursor:default;}
 button svg {display:inline;vertical-align:middle;}
 .line,.cast {display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;margin-block:6px;}
 .cast {max-height:28dvh;overflow:auto;overscroll-behavior:contain;background:linear-gradient(115deg,var(--spark-revision-wash),transparent);padding:6px;}
+.personal { display:grid; gap:.3rem; margin-top:.55rem; }
 .cast label {display:flex;align-items:center;gap:6px;cursor:pointer;min-height:34px;min-width:0;}
 input[type=checkbox] {accent-color:var(--spark-revision-mark);}
 p,small {color:var(--spark-text-muted);}

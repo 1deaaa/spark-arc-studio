@@ -78,6 +78,31 @@ def test_art_brief_uses_native_project_style_without_images_or_writes(api, tmp_p
                 transport=httpx.MockTransport(dispatch)) == 0
     brief = json.loads(capsys.readouterr().out)["data"]
     assert brief == contextvars.Context().run(mcp, "7", data)
+    assert brief["styleText"] == "干笔飞白"
+    assert brief["characters"] == [{"name": "灯", "id": "0", "hasProfile": True}]
+
+    from agents.agent_tools import get_tools_for_agent
+    from core.request_context import set_agent_context
+    from story.routes_presentation import get_current_user, presentation_router
+
+    web = FastAPI()
+    web.include_router(presentation_router)
+    web.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    with TestClient(web) as browser:
+        url = "/api/presentation/demo/art-brief"
+        assert browser.post(url, json=data).json() == brief
+        assert browser.post(url, json={**data, "characterIds": ["7"]}).status_code == 400
+        web.dependency_overrides[get_current_user] = lambda: {"user_id": "8"}
+        assert browser.post(url, json=data).status_code == 400
+
+    def director_preview():
+        set_agent_context("7", "demo")
+        tool = next(t for t in get_tools_for_agent("agent_director", "7") if t.name == "preview_sprite_brief")
+        return json.loads(tool.invoke({"character_id": "0", "prompt": "披肩", "use_references": False}))
+
+    plain = {key: value for key, value in data.items() if key != "referenceAssets"}
+    plain["useReferences"] = False
+    assert contextvars.Context().run(director_preview) == contextvars.Context().run(mcp, "7", plain)
     assert "error" in contextvars.Context().run(mcp, "8", data)
     assert brief["status"] == "brief_only" and not brief["imagesAttached"]
     assert brief["size"] == "1024x1536" and brief["maxBytes"] == 25 * 1024 * 1024
