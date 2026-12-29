@@ -44,7 +44,11 @@
           <input v-model="include" type="checkbox" />
           {{ t('choiceTrail.attach', { n: trail.steps.length }) }}
         </label>
-        <p>{{ t(include ? 'choiceTrail.scope' : 'playtest.privacy') }}</p>
+        <button v-if="layout" class="layout" :aria-pressed="attachLayout" @click="attachLayout=!attachLayout">
+          {{ t(attachLayout ? 'playtest.layoutOn':'playtest.layoutOff', {format:t('imageTrial.'+layout.format),scale:layout.scale}) }}
+        </button>
+        <p v-if="attachLayout">{{ t('playtest.layoutScope') }}</p>
+        <p v-if="include || !attachLayout">{{ t(include ? 'choiceTrail.scope' : 'playtest.privacy') }}</p>
         <PlaytestTrail v-if="include && history" :stories="stories" :history="history" :can-jump="false" />
         <p v-else-if="include" role="alert">{{ t('choiceTrail.invalid') }}</p>
         <details :open="manual">
@@ -72,7 +76,10 @@
         </details>
         <p>{{ t('playtest.resume') }}</p>
         <PlaytestTrail v-if="card.history" :stories="stories" :history="card.history" can-jump @jump="jump" />
-        <button class="primary" @click="jump(card.history ? jumpFromHistory(card.history,card.history.length-1) : card.point)"><LocateFixed :size="16" />{{ t('playtest.jump') }}</button>
+        <button v-if="card.layout" class="primary" @click="goToCard(true)">
+          {{ t('playtest.layoutJump',{format:t('imageTrial.'+card.layout.format),scale:card.layout.scale}) }}
+        </button>
+        <button class="primary" @click="goToCard(false)"><LocateFixed :size="16" />{{ t('playtest.jump') }}</button>
       </template>
       <p v-else-if="!importing" role="alert">{{ t('playtest.invalid') }}</p>
       <RevisitCase v-if="importing && snapshot.owner && (!raw || card?.history)" :snapshot="snapshot"
@@ -90,10 +97,10 @@ import RevisitCase from './RevisitCase.vue';
 import { encodeLocator } from '@/services/playtestLocator';
 import CopyLocator from './CopyLocator.vue';
 import PlaytestTrail from './PlaytestTrail.vue';
-import { jumpFromHistory, replayTrail, type ChoiceTrail, describePoint, encodeCard, issueKinds, readCard, type IssueKind, type PlaytestPoint, type PlaytestJump, type PlaytestSnapshot } from '@/services/playtestCard';
+import { jumpFromHistory, replayTrail, type ChoiceTrail, describePoint, encodeCard, issueKinds, readCard, type IssueKind, type PlaytestPoint, type PlaytestJump, type PlaytestLayout, type PlaytestSnapshot } from '@/services/playtestCard';
 
-const props = defineProps<{ snapshot: PlaytestSnapshot; stories: StoryScene[]; point: PlaytestPoint; recording?: boolean; capture?: () => ChoiceTrail | undefined }>();
-const emit = defineEmits<{ jump: [point: PlaytestJump]; record: [active: boolean] }>();
+const props = defineProps<{ snapshot: PlaytestSnapshot; scale?:number; stories: StoryScene[]; point: PlaytestPoint; recording?: boolean; capture?: () => ChoiceTrail | undefined }>();
+const emit = defineEmits<{ jump: [point: PlaytestJump, layout?:PlaytestLayout]; record: [active: boolean] }>();
 const { t } = useI18n();
 const dialog = ref<HTMLDialogElement>();
 const importing = ref(false);
@@ -105,6 +112,8 @@ const copied = ref(false);
 const captured = ref<PlaytestPoint>();
 const trail = ref<ChoiceTrail>();
 const include = ref(false);
+const layout = ref<PlaytestLayout>();
+const attachLayout = ref(false);
 const history = computed(() => include.value && captured.value && trail.value
   ? replayTrail(props.stories, trail.value, captured.value) : null);
 const parsed = computed(() => importing.value && props.snapshot.owner && raw.value
@@ -113,7 +122,7 @@ const card = computed(() => parsed.value === 'mismatch' ? null : parsed.value);
 const view = computed(() => importing.value ? card.value : captured.value && describePoint(props.stories, captured.value));
 const encoded = computed(() => captured.value && view.value && !importing.value && (!include.value || history.value)
   ? encodeCard(props.snapshot.snapshot, captured.value, kind.value, note.value, view.value.quote,
-    include.value ? trail.value : undefined) : '');
+    include.value ? trail.value : undefined,attachLayout.value ? layout.value : undefined) : '');
 const turn = ref(-1);
 watch(card, () => { turn.value = -1; });
 const turns = computed(() => card.value?.history?.flatMap((step, index) =>
@@ -135,6 +144,7 @@ function discard() {
 
 function open() {
   captured.value = props.point;
+  layout.value = props.scale ? {format:window.innerWidth >= window.innerHeight ? 'wide':'portrait',scale:props.scale} : undefined;
   trail.value = props.capture?.();
   dialog.value?.showModal();
 }
@@ -142,14 +152,22 @@ function clear() {
   raw.value = note.value = '';
   importing.value = false;
   captured.value = undefined;
+  attachLayout.value = false;
+  layout.value = undefined;
   trail.value = undefined;
   include.value = false;
   kind.value = 'typo';
 }
-function jump(point: PlaytestJump) {
+function goToCard(withLayout:boolean) {
+  const entry=card.value;
+  if (!entry) return;
+  jump(entry.history ? jumpFromHistory(entry.history,entry.history.length-1) : entry.point, withLayout ? entry.layout : undefined);
+}
+function jump(point: PlaytestJump, preview?:PlaytestLayout) {
   if (!importing.value || !props.snapshot.owner || !describePoint(props.stories, point)) return;
   dialog.value?.close();
-  emit('jump', point);
+  if (preview) emit('jump',point,preview);
+  else emit('jump', point);
 }
 function selectAll(event: FocusEvent) {
   (event.target as HTMLTextAreaElement).select();
@@ -182,6 +200,8 @@ div.record { display: flex; justify-content: space-between; align-items: center;
   content: ''; width: 9px; height: 9px; border-radius: 50%;
   position: absolute; top: 1px; right: 1px; background: var(--accent-secondary); outline: 2px solid var(--paper);
 }
+.layout { display:flex; margin:5px 0; padding-inline:0; color:var(--muted); text-align:start; }
+.layout[aria-pressed=true] { color:var(--accent-secondary); box-shadow:inset 0 -1px currentColor; }
 .attach { display: flex; align-items: center; gap: 10px; padding: 8px 0; cursor: pointer; }
 .attach input { accent-color: var(--accent-color); }
 button:disabled { opacity: .45; cursor: default; }

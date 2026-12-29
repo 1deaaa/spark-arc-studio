@@ -1975,6 +1975,12 @@ const zhCN = {
     failed: '编译失败，请检查登录状态和连接。',
   },
   playtest: {
+    layoutOff: '附上排版 · {format} {scale}%',
+    layoutOn: '已附排版 · {format} {scale}% · 点此移除',
+    layoutScope: '反馈卡会附上打开面板时的画面方向和字号。不含设备信息或精确尺寸，路线单独勾选。',
+    layoutJump: '跳到这句并预览 · {format} {scale}%',
+    layoutHint: '按反馈中的方向和字号估算构图。设备尺寸、选项和未记录的来路可能影响实际画面。不会改变阅读设置。',
+    layoutMissing: '当前画面未能完整载入',
     compareDraft: "这句改过了？对照当前稿",
     compareScope: "只列出同场景、分支、说话人和选项的台词。它们未必是原句，请核对前后文。",
     filterDraft: "搜现稿台词或相邻句子",

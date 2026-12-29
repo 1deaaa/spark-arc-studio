@@ -9,6 +9,18 @@ const stories = [{ scene_name: '雾港', dlg: [{ opt: [
 const point = { sceneIndex: 0, dialogueIndex: 0, branch: [{ via: 1, index: 0 }, { via: 0, index: 0 }] };
 
 describe('试玩反馈卡', () => {
+  it('排版仅带方向和播放器字号，拒绝异常值且与路线开关独立',()=>{
+    const layout={format:'portrait' as const,scale:130,device:'不传'};
+    const raw=encodeCard('snapshot',point,'staging','','潮水来了',undefined,layout);
+    const data=JSON.parse(raw);
+    expect(data.layout).toEqual({format:'portrait',scale:130});
+    expect(data.trail).toBeUndefined();
+    expect(readCard(JSON.stringify({...data,layout}),'snapshot',stories)).toMatchObject({layout:data.layout});
+    expect(JSON.stringify(readCard(JSON.stringify({...data,layout}),'snapshot',stories))).not.toContain('不传');
+    for (const invalid of [null,{}, {...layout,scale:500},{...layout,format:'custom'}]) {
+      expect(readCard(JSON.stringify({...data,layout:invalid}),'snapshot',stories)).toBeNull();
+    }
+  });
   it('只携带当前分支的位置和节选，从原快照恢复选择，不携带分支树或玩家历史', () => {
     const view = describePoint(stories, point)!;
     const raw = encodeCard('snapshot', { ...point, branch: point.branch.map(b => ({ ...b, list: stories })) },

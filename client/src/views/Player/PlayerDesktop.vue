@@ -69,7 +69,7 @@
         </button>
 
         <PlaytestCard v-if="playtest && currentDialogue && !showTitle && !isTyping" :key="playtest.snapshot"
-          :snapshot="playtest" :stories="storyData" :point="feedbackPoint" :capture="trail.capture" :recording="recording"
+          :snapshot="playtest" :scale="options.scale" :stories="storyData" :point="feedbackPoint" :capture="trail.capture" :recording="recording"
           @record="setRecording" @jump="jumpToFeedback" />
 
         <!-- 角色层 (预留) -->
@@ -188,6 +188,10 @@
       </div>
     </transition>
 
+    <PlaytestLayoutDialog v-if="layoutTrial && playtest?.owner && currentDialogue && layoutTrial.snapshot===playtest.snapshot"
+      :layout="layoutTrial.layout" :text="currentDialogue.txt || ''" :speaker="currentSpeakerName"
+      :background="activeStageImageUrl || ''" :focus="activeIllustrationUrl ? undefined : backgroundAsset?.focus"
+      :actor="currentCharacter" @close="layoutTrial=undefined" />
     <ChoiceHistory v-if="forks.length" ref="historyPanel" :entries="forks" :recording="recording" @clear="setRecording(false)" @return="rewind" />
   </div>
 </template>
@@ -201,7 +205,7 @@ import { useI18n } from 'vue-i18n';
 import { fetchWithAuth } from '@/services/apiClient';
 import type { PresentationAsset, PresentationManifest, PresentationPayload } from '@/services/presentationService';
 import PlaytestCard from './PlaytestCard.vue';
-import { createTrail, type PlaytestPoint, type PlaytestJump, type PlaytestSnapshot } from '@/services/playtestCard';
+import { createTrail, type PlaytestPoint, type PlaytestLayout, type PlaytestJump, type PlaytestSnapshot } from '@/services/playtestCard';
 import PlayerAmbient from './PlayerAmbient.vue';
 import ZhOnlyTag from '@/components/player/shared/ZhOnlyTag.vue';
 import BookNavButton from '@/components/player/shared/BookNavButton.vue';
@@ -296,6 +300,9 @@ const storyData = ref<StoryScene[]>([]);
 let scriptRevision = '';
 let sceneChoices:number[] | undefined;
 const playtest = ref<PlaytestSnapshot>();
+const PlaytestLayoutDialog = defineAsyncComponent(() => import('./PlaytestLayout.vue'));
+const layoutTrial = ref<{ snapshot:string; layout:PlaytestLayout }>();
+watch(playtest, () => { layoutTrial.value=undefined; }, {flush:'sync'});
 let loadSequence = 0;
 const charMap = ref<Record<string, string>>({});
 const registry = ref<Record<string, unknown>>({});
@@ -714,9 +721,10 @@ const feedbackPoint = computed<PlaytestPoint>(() => ({
   branch: dialogueStack.value.map(({ via, index }) => ({ via, index })),
 }));
 
-function jumpToFeedback(point: PlaytestJump) {
+function jumpToFeedback(point: PlaytestJump,layout?:PlaytestLayout) {
   if (!playtest.value?.owner) return;
   startGame({ ...point, visitedSceneIndexes: visitedSceneIndexes.value, updatedAt: Date.now() });
+  layoutTrial.value = layout ? {snapshot:playtest.value.snapshot,layout} : undefined;
 }
 
 function persistScriptProgress() {

@@ -1975,6 +1975,12 @@ const koKR = {
     failed: '로그인 상태와 연결을 확인하세요.',
   },
   playtest: {
+    layoutOff: '화면 설정 첨부 · {format} {scale}%',
+    layoutOn: '첨부됨 · {format} {scale}% · 제거',
+    layoutScope: '열었을 때의 화면 방향과 글자 크기만 첨부합니다. 기기 정보나 정확한 크기는 포함하지 않습니다. 경로는 별도로 선택합니다.',
+    layoutJump: '이 대사로 이동해 미리 보기 · {format} {scale}%',
+    layoutHint: '보고한 방향과 글자 크기로 구도를 추정합니다. 화면 크기, 선택지, 기록되지 않은 경로에 따라 달라질 수 있습니다. 읽기 설정은 바뀌지 않습니다.',
+    layoutMissing: '일부 이미지 불러오기 실패',
     compareDraft: "대사가 바뀌었나요? 현재 원고와 비교",
     compareScope: "같은 장면, 분기, 화자, 선택지의 대사입니다. 원래 대사인지 앞뒤 내용을 확인하세요.",
     filterDraft: "현재 원고나 앞뒤 대사 검색",

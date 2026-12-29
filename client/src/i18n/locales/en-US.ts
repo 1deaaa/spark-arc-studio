@@ -1975,6 +1975,12 @@ const enUS = {
     failed: 'Build failed. Check sign-in and connection.',
   },
   playtest: {
+    layoutOff: 'Attach layout · {format} {scale}%',
+    layoutOn: 'Layout attached · {format} {scale}% · Remove',
+    layoutScope: 'Includes orientation and text scale at opening. No device details or exact dimensions. Route sharing is separate.',
+    layoutJump: 'Jump and preview · {format} {scale}%',
+    layoutHint: 'Approximation using the reported orientation and text scale. Screen size, choices and missing history may affect the scene. Your preferences are unchanged.',
+    layoutMissing: 'Some images could not load',
     compareDraft: "Has this line changed? Compare the draft",
     compareScope: "These lines share the scene, branch, speaker and options. Check the context before choosing.",
     filterDraft: "Search draft or adjacent lines",

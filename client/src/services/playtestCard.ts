@@ -1,3 +1,4 @@
+import { sizes } from '@/composables/useReadingOptions';
 import { followReplay, type ReplayCursor, type ReplayStep } from './arcReplay';
 import { restoreBranch, type ScriptProgressState, type StoryScene } from '@/utils/scriptProgress';
 
@@ -106,11 +107,22 @@ export function jumpFromHistory(history:NonNullable<ReturnType<typeof replayTrai
   return point;
 }
 
+export type PlaytestLayout = { format:'wide'|'portrait'; scale:number };
+
+// 双向白名单，设备信息和额外字段不进入本地复现。
+function checkedLayout(value:unknown): PlaytestLayout {
+  if (!value || typeof value !== 'object' || !('format' in value) || !('scale' in value) ||
+    (value.format !== 'wide' && value.format !== 'portrait') ||
+    typeof value.scale !== 'number' || !sizes.includes(value.scale)) throw new Error('invalid_layout');
+  return {format:value.format,scale:value.scale};
+}
+
 export function encodeCard(snapshot: string, point: PlaytestPoint, kind: IssueKind, note: string, quote: string,
-  trail?: ChoiceTrail) {
+  trail?: ChoiceTrail, layout?: PlaytestLayout) {
   return JSON.stringify({
     format: trail ? 'sparkarc.playtest.v2' : 'sparkarc.playtest.v1',
     snapshot, kind, note: note.trim(), quote, point: address(point),
+    ...(layout ? {layout:checkedLayout(layout)} : {}),
     ...(trail ? { trail: { start: address(trail.start), steps: trail.steps } } : {}),
   });
 }
@@ -129,6 +141,7 @@ export function readCard(raw: string, snapshot: string, stories: StoryScene[]) {
     const history = routed ? replayTrail(stories, card.trail, point) : null;
     if (routed && !history) return null;
     return {
+      ...(card.layout !== undefined ? {layout:checkedLayout(card.layout)} : {}),
       ...description, kind: card.kind as IssueKind, note: card.note as string,
       point: address(point), ...(history ? {
         history, trail: { start: address(card.trail.start), steps: [...card.trail.steps] as ReplayStep[] },

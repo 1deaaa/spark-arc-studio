@@ -104,6 +104,35 @@ describe('播放器角色立绘绑定', () => {
     localStorage.clear();
   });
 
+  it('作者按反馈卡试放对应画面，使用快照立绘且不保存读者字号',async()=>{
+    mocks.routerReplace.mockResolvedValue(undefined);
+    const view=await mountPlayer('2',{...playerData,playtest:{snapshot:'v1',owner:true}});
+    const proto=HTMLDialogElement.prototype;
+    const previous=Object.getOwnPropertyDescriptor(proto,'showModal');
+    Object.defineProperty(proto,'showModal',{configurable:true,value(this:HTMLDialogElement){this.open=true;}});
+    try {
+      await view.get('.game-stage').trigger('click');
+      await vi.waitFor(()=>expect(view.find('.playtest .pin').exists()).toBe(true));
+      await view.get('.playtest .pin').trigger('click');
+      const dialog=view.get('.playtest dialog');
+      (dialog.element as HTMLDialogElement).close=()=>{(dialog.element as HTMLDialogElement).open=false;};
+      await dialog.findAll('nav button')[1].trigger('click');
+      await dialog.get('textarea').setValue(JSON.stringify({format:'sparkarc.playtest.v1',snapshot:'v1',
+        point:{sceneIndex:0,dialogueIndex:2,branch:[]},kind:'staging',note:'遮挡',quote:'程遥的对白',
+        layout:{format:'portrait',scale:150}}));
+      const preference=localStorage.getItem('sparkarc.player.reading.v1');
+      await dialog.findAll('button').find(button=>button.text()==='playtest.layoutJump')!.trigger('click');
+      await vi.waitFor(()=>expect(view.find('.screen.portrait').exists()).toBe(true));
+      expect(view.get('.screen.portrait').text()).toContain('程遥的对白');
+      expect(view.get('.screen.portrait img').attributes('src')).toContain('/sprites/explicit.png');
+      expect(localStorage.getItem('sparkarc.player.reading.v1')).toBe(preference);
+    } finally {
+      view.unmount();
+      if (previous) Object.defineProperty(proto,'showModal',previous);
+      else Reflect.deleteProperty(proto,'showModal');
+    }
+  });
+
   it('对白没有 sprite cue 时按当前角色自动显示默认立绘', async () => {
     const wrapper = await mountPlayer('2');
 
@@ -297,12 +326,17 @@ it('从选择回到主线后玩家可选附路线，关闭再打开默认仅附�
   await view.get('.playtest .pin').trigger('click');
   const read = () => JSON.parse((view.get('textarea[readonly]').element as HTMLTextAreaElement).value);
   expect(read().trail).toBeUndefined();
+  expect(read().layout).toBeUndefined();
+  await view.get('.playtest .layout').trigger('click');
+  expect(read().layout.scale).toBe(100);
+  expect(read().trail).toBeUndefined();
   await view.get('.playtest input[type=checkbox]').setValue(true);
   expect(read().trail.steps).toEqual([0]);
   expect(view.get('.turns').text()).toContain('交出船票');
   await view.get('.playtest dialog').trigger('close');
   await view.get('.playtest .pin').trigger('click');
   expect(read().trail).toBeUndefined();
+  expect(read().layout).toBeUndefined();
   dialog.open=false;
   await view.get('.choice-btn').trigger('click');
   const forks=view.get('dialog[aria-labelledby="fork-title"]');

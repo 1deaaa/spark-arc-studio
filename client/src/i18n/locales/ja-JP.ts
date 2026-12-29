@@ -1975,6 +1975,12 @@ const jaJP = {
     failed: 'ログインと接続を確認してください。',
   },
   playtest: {
+    layoutOff: '表示設定を添付 · {format} {scale}%',
+    layoutOn: '添付済み · {format} {scale}% · 外す',
+    layoutScope: '開いた時の向きと文字サイズのみ添付します。機種や正確な寸法は含みません。経路は別に選べます。',
+    layoutJump: 'この台詞へ移動し確認 · {format} {scale}%',
+    layoutHint: '報告時の向きと文字サイズによる目安です。画面寸法、選択肢、未記録の経路で見え方は異なります。読書設定は変わりません。',
+    layoutMissing: '一部の画像を読み込めません',
     compareDraft: "台詞を変更しましたか？ 現在の原稿と比較",
     compareScope: "同じ場面、分岐、話者、選択肢の台詞です。元の台詞かどうか前後を確認してください。",
     filterDraft: "現在の台詞や前後の文を検索",
