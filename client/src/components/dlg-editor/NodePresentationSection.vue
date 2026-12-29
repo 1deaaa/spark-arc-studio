@@ -89,6 +89,21 @@
               @update:value="setDialoguePresentationValue('sprite', $event || null)"
             />
             <small v-if="needsSprite">{{ t('nodeEditor.presentation.ambiguousSpeaker') }}</small>
+            <details v-if="characterSpriteAssetOptions.length || openTrack==='sprite'" ref="portraitShelf" class="illustration-shelf" @toggle="toggleShelf('sprite')">
+              <summary>{{ t('nodeEditor.presentation.browsePortraits') }}</summary>
+              <template v-if="openTrack==='sprite'">
+                <small v-if="refreshing" role="status">{{ t('plates.loading') }}</small>
+                <button v-else-if="!presentationManifest" type="button" @click="refreshShelf">{{ t('common.retry') }}</button>
+                <IllustrationShelf v-else v-model="candidate" :assets="manifestAssets" :disabled="presentationGenerationBusy || applying"
+                  :portrait="{ label: castLabels.label, preferred: speakerId }" :base="assetBase">
+                  <template #default>
+                    <p>{{ currentDialogueNode?.txt }}</p>
+                    <ui-button size="small" :loading="applying" :disabled="presentationGenerationBusy || applying || alreadyBound"
+                      @click="applyPicture">{{ t(alreadyBound ? 'imageTrial.same' : 'nodeEditor.presentation.usePortrait') }}</ui-button>
+                  </template>
+                </IllustrationShelf>
+              </template>
+            </details>
           </div>
 
           <!-- 完整场景插图（整合区） -->
@@ -101,13 +116,13 @@
             <small v-else-if="!currentIllustrationId && hasPreviousPicture" class="picture-note">
               {{ incoming?.kind==='varies' ? t('plates.varies') : t('plates.carry',{name:previousPictureName}) }}
             </small>
-            <details v-if="visualIllustrationEnabled" ref="shelf" class="illustration-shelf" @toggle="toggleShelf">
+            <details v-if="visualIllustrationEnabled" ref="shelf" class="illustration-shelf" @toggle="toggleShelf('illustration')">
               <summary>{{ t('plates.reuse') }}</summary>
-              <template v-if="shelfOpen">
+              <template v-if="openTrack==='illustration'">
                 <small v-if="refreshing" role="status">{{ t('plates.loading') }}</small>
                 <button v-else-if="!presentationManifest" type="button" @click="refreshShelf">{{ t('common.retry') }}</button>
                 <IllustrationShelf v-else v-model="candidate" :assets="manifestAssets" :disabled="presentationGenerationBusy || applying"
-                  :base="'/api/presentation/' + encodeURIComponent(projectStore.currentProject) + '/assets'">
+                  :base="assetBase">
                   <template #default="{picture}">
                     <p>{{ currentDialogueNode?.txt }}</p>
                     <FrameCrop :key="picture.url" compact :src="picture.url" :name="picture.name"/>
@@ -269,7 +284,7 @@ import DialogueImages from './DialogueImages.vue';
 import IllustrationShelf from './IllustrationShelf.vue';
 import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { framePosition, indexPresentationAssets, presentationAssetUrl } from '@/utils/playerPresentation';
+import { framePosition, indexPresentationAssets, presentationAssetUrl, resolveDialogueCharacterId } from '@/utils/playerPresentation';
 import { UiCollapse, UiCollapseItem, UiSelect, UiInput, UiButton, UiIcon, UiText } from '@/components/controls';
 import { Eraser, Images, Sparkles, Upload } from '@lucide/vue';
 import bus from '@/eventBus';
@@ -390,29 +405,42 @@ const handoffPictures = computed(() => sceneArtReferences(manifestAssets.value, 
   cast: presentationCharacterIds.value,
 }, projectStore.currentProject || ''));
 const shelf = ref<HTMLDetailsElement>();
-const shelfOpen = ref(false);
+const portraitShelf = ref<HTMLDetailsElement>();
+type PictureTrack = 'sprite' | 'illustration';
+const openTrack = ref<PictureTrack>();
+const assetBase = computed(() => '/api/presentation/' + encodeURIComponent(projectStore.currentProject) + '/assets');
+const speakerId = computed(() => resolveDialogueCharacterId(currentDialogueNode.value, characterNames.value));
 const candidate = ref('');
 const applying = ref(false);
 const refreshing = ref(false);
-const alreadyBound = computed(() => !!candidate.value && resolveAsset.value(currentIllustrationId.value,'scene_illustration')
-  === resolveAsset.value(candidate.value,'scene_illustration'));
+const candidateType = computed(() => openTrack.value === 'sprite' ? 'character_sprite' : 'scene_illustration');
+const chosenAsset = computed(() => resolveAsset.value(candidate.value, candidateType.value));
+const alreadyBound = computed(() => !!chosenAsset.value && chosenAsset.value === resolveAsset.value(
+  openTrack.value === 'sprite' ? currentSpriteId.value : currentIllustrationId.value, candidateType.value));
 async function refreshShelf() {
   refreshing.value = true;
   try { await loadPresentationManifest(); }
   finally { refreshing.value = false; }
 }
-function toggleShelf() {
-  shelfOpen.value = !!shelf.value?.open;
-  if (shelfOpen.value && !refreshing.value) void refreshShelf();
+function toggleShelf(track: PictureTrack) {
+  const panel = track === 'sprite' ? portraitShelf.value : shelf.value;
+  const other = track === 'sprite' ? shelf.value : portraitShelf.value;
+  if (!panel?.open && openTrack.value !== track) return;
+  candidate.value = '';
+  openTrack.value = panel?.open ? track : undefined;
+  if (!panel?.open) return;
+  if (other?.open) other.open = false;
+  if (!refreshing.value) void refreshShelf();
 }
 async function applyPicture() {
-  if (applying.value || presentationGenerationBusy.value || !candidate.value || alreadyBound.value ||
-      !resolveAsset.value(candidate.value,'scene_illustration')) return;
+  const track = openTrack.value;
+  if (!track || applying.value || presentationGenerationBusy.value || !chosenAsset.value || alreadyBound.value) return;
   const version = selectionVersion;
   applying.value = true;
   try {
-    if (await setDialoguePresentationValue('illustration', candidate.value) && version === selectionVersion && shelf.value) {
-      shelf.value.open = false;
+    if (await setDialoguePresentationValue(track, candidate.value) && version === selectionVersion && openTrack.value === track) {
+      const panel = track === 'sprite' ? portraitShelf.value : shelf.value;
+      if (panel) panel.open = false;
       candidate.value = '';
     }
   } finally { applying.value = false; }
@@ -585,7 +613,8 @@ let selectionVersion = 0;
 function invalidateSelection() {
   selectionVersion++;
   candidate.value = '';
-  shelfOpen.value = false;
+  openTrack.value = undefined;
+  if (portraitShelf.value) portraitShelf.value.open = false;
   if (shelf.value) shelf.value.open = false;
 }
 watch([() => projectStore.currentProject, () => sceneStore.currentFilePath,

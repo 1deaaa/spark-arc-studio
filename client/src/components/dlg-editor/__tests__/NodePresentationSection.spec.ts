@@ -12,7 +12,7 @@ const scene = reactive({
 });
 vi.mock('@/components/stores/sceneStore',()=>({useSceneStore:()=>scene}));
 vi.mock('@/components/stores/projectStore',()=>({useProjectStore:()=>project}));
-vi.mock('@/components/stores/characterStore',()=>({useCharacterStore:()=>({list:[]})}));
+vi.mock('@/components/stores/characterStore',()=>({useCharacterStore:()=>({list:[{id:0,name:'青'},{id:1,name:'灯'},{id:2,name:'灯'}]})}));
 vi.mock('@/eventBus',()=>({default:{emit:mocks.emit,on:vi.fn(),off:vi.fn()}}));
 vi.mock('@/utils/streamingRuntime',()=>({createStreamingTask:vi.fn(),isAbortLikeError:vi.fn()}));
 vi.mock('@/services/presentationService',()=>({
@@ -50,6 +50,44 @@ it('手动配图不加载模型，展开构思再加载且收起后保留',async
   }
   expect(mocks.models).toHaveBeenCalledOnce();
   expect(mocks.save).not.toHaveBeenCalled();
+  view.unmount();
+});
+
+it('立绘先看说话人，重名按编号，预览和切句不写稿，确认后只绑定当前句',async()=>{
+  const assets={
+    other:{id:'other',type:'character_sprite',path:'sprite/other.png',characterId:'2',expression:'落泪',createdAt:'2027'},
+    face:{id:'face',type:'character_sprite',path:'sprite/face.png',characterId:'0',expression:'回眸',createdAt:'2026'},
+    scene:{id:'scene',type:'scene_illustration',path:'scene/lake.png'},
+  };
+  mocks.catalog.mockResolvedValue({manifest:{assets}});
+  mocks.save.mockResolvedValueOnce(true);
+  const view=mount(NodePresentationSection);
+  await flushPromises();
+  const panel=view.get('details');
+  async function preview(){
+    panel.element.open=true;
+    await panel.trigger('toggle');
+    await flushPromises();
+    const tiles=panel.findAll('button');
+    expect(tiles).toHaveLength(2);
+    expect(tiles[0].text()).toContain('回眸');
+    expect(tiles[1].text()).toContain('灯 · #2');
+    await tiles[1].trigger('click');
+    expect(panel.find('figure button').exists()).toBe(false);
+    await panel.get('figure img').trigger('load');
+  }
+  await preview();
+  scene.currentNode={id:2,chr:'青',txt:'关门'};
+  await flushPromises();
+  expect(panel.find('figure').exists()).toBe(false);
+  await preview();
+  expect(panel.text()).toContain('关门');
+  expect(mocks.update).not.toHaveBeenCalled();
+  await panel.get('figure button').trigger('click');
+  await flushPromises();
+  expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({presentation:{sprite:'other'}}));
+  expect(mocks.save).toHaveBeenCalledOnce();
+  expect(mocks.models).not.toHaveBeenCalled();
   view.unmount();
 });
 
