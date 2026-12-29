@@ -9,6 +9,21 @@ const stories = (line: string, choice = '留下') => [{ scene_name:'码头', dlg
   { txt:'风很大。', opt:[{ optn:'离开',dia:[{ txt:'未选中的结局' }] },{ optn:choice }] },
   { txt:line, speaker:'旅客', thought:'私有构思' },
 ] }];
+it('同一编号的换图定位到原句，旧快照未取证时不判相同',async()=>{
+  const draft=stories('雨停了。');
+  Object.assign(draft[0].dlg[1],{show:{bg:'dock'}});
+  const assets=(value:string)=>({dock:{id:'dock',type:'background',path:'private.png',fileDigest:value.repeat(64)}});
+  const raw=await readBlob(await exportRevisit({...previous,assets:assets('a')},draft,card));
+  expect(raw).not.toMatch(/private.png|dock/);
+  expect(await checkRevisit({...next,assets:assets('b')},draft,raw)).toMatchObject({
+    compared:1,visuals:[],replacements:[{index:1,tracks:['bg']}],
+  });
+  expect(await checkRevisit(next,draft,raw)).toMatchObject({compared:0,replacements:[]});
+  const invalid=JSON.parse(raw);
+  invalid.files[1][0]='url';
+  await expect(checkRevisit(next,draft,JSON.stringify(invalid))).rejects.toThrow('invalid');
+});
+
 const start = { sceneIndex:0, dialogueIndex:0, branch:[] };
 const card = encodeCard('earlier', { ...start, dialogueIndex:1 }, 'logic', '私人留言', '雨停了。',
   { start, steps:[1] });

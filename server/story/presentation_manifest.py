@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections import Counter
 from contextlib import contextmanager
+import hashlib
 import json
 import os
 import shutil
@@ -17,10 +18,12 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+from core.json_state import load_json_file, save_json_file_atomic
 from core.manuscript_lock import manuscript_lock
 from core.utils import get_project_path
 
 
+_WEB_DIGESTS = "web_image_digests.json"
 MANIFEST_FILENAME = "presentation_manifest.json"
 ASSET_ROOT = "assets/presentation"
 BACKGROUND_DIR = f"{ASSET_ROOT}/backgrounds"
@@ -625,6 +628,24 @@ def copy_presentation_snapshot(user_id: str, project_name: str, snapshot_path: s
             os.makedirs(os.path.dirname(target_assets), exist_ok=True)
             shutil.copytree(source_assets, target_assets, dirs_exist_ok=True)
 
+        # 只在封存时读取已复制的 Web 画面。独立存放，恢复原稿时不会带入过期摘要。
+        digests = {}
+        for asset in player_manifest(snapshot_path)["assets"].values():
+            rel = asset["path"]
+            if rel in digests:
+                continue
+            try:
+                path = get_snapshot_asset_path(snapshot_path, rel)
+                if os.path.isfile(path):
+                    with open(path, "rb") as stream:
+                        digest = hashlib.sha256()
+                        for chunk in iter(lambda: stream.read(262144), b""):
+                            digest.update(chunk)
+                        digests[rel] = digest.hexdigest()
+            except (OSError, PresentationAssetError):
+                continue
+        if digests:
+            save_json_file_atomic(os.path.join(sidecar, _WEB_DIGESTS), digests)
         return sidecar
 
 
@@ -714,9 +735,17 @@ def load_snapshot_manifest(snapshot_path: str) -> dict[str, Any]:
     return load_manifest_from_root(_snapshot_sidecar_dir(snapshot_path))
 
 
-def player_manifest(snapshot_path: str) -> dict[str, Any]:
+def player_manifest(snapshot_path: str, *, include_digests: bool = False) -> dict[str, Any]:
     """访客只需要播放器资源。生图参数、设计参考和作者在快照中的完整清单仍由原工程持有。"""
-    return web_manifest(load_snapshot_manifest(snapshot_path))
+    manifest = web_manifest(load_snapshot_manifest(snapshot_path))
+    if include_digests:
+        digests = load_json_file(os.path.join(_snapshot_sidecar_dir(snapshot_path), _WEB_DIGESTS), dict)
+        if isinstance(digests, dict):
+            for asset in manifest["assets"].values():
+                value = digests.get(asset["path"])
+                if isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value):
+                    asset["fileDigest"] = value
+    return manifest
 
 
 def web_manifest(source: dict[str, Any]) -> dict[str, Any]:

@@ -148,7 +148,11 @@ def test_background_asset_manifest_snapshot_and_path_guard(monkeypatch, tmp_path
     assert snapshot_manifest["assets"][asset["id"]]["path"] == asset["path"]
     assert snapshot_manifest["assets"][sprite["id"]]["path"] == sprite["path"]
     assert snapshot_manifest["assets"][illustration["id"]]["path"] == illustration["path"]
+    import hashlib
     public = pm.player_manifest(str(snapshot_path))
+    assert all("fileDigest" not in item for item in public["assets"].values())
+    owner = pm.player_manifest(str(snapshot_path), include_digests=True)
+    assert owner["assets"][asset["id"]]["fileDigest"] == hashlib.sha256(PNG_BYTES).hexdigest()
     assert public["assets"][asset["id"]]["focus"] == {"x": 0, "y": 1}
     public["assets"][asset["id"]]["focus"] = {"x": True, "y": "1"}
     assert "focus" not in pm.web_manifest(public)["assets"][asset["id"]]

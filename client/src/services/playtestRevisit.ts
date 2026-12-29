@@ -1,6 +1,7 @@
 import type { StoryScene } from '@/utils/scriptProgress';
 import { exact, field } from './ideaFile';
 import { cueText, isHiddenImage } from './dialogueCues';
+import { indexPresentationAssets, isCssColorValue } from '@/utils/playerPresentation';
 import { textDigest } from '@/utils/textDigest';
 import { checkedLayout, issueKinds, readCard, replayTrail, storyLocation, type PlaytestPoint, type PlaytestSnapshot } from './playtestCard';
 
@@ -13,21 +14,30 @@ type Track = typeof tracks[number];
 export type VisualChange = {index:number; tracks:Track[]};
 
 // 只比较当前句显式指令。构思、链接、资源名称和动作参数不进入复测稿。
-async function cueDigests(stories:StoryScene[], history:Visit[]) {
+async function cueDigests(stories:StoryScene[], history:Visit[], snapshot:PlaytestSnapshot) {
+  const resolve = indexPresentationAssets(snapshot.assets ?? {});
+  const kinds = {bg:'background', sprite:'character_sprite', illustration:'scene_illustration'} as const;
+  const files:(string|null)[][] = [];
   const known = new Map<string,Promise<string>>();
-  return Promise.all(history.map(visit=>{
+  const visual = await Promise.all(history.map(visit=>{
+    const row:(string|null)[] = tracks.map(()=>null);
+    files.push(row);
     const location = storyLocation(stories,visit.point);
     if (!location) throw new Error('location');
     const cue = location.node.show ?? location.node.presentation;
-    return Promise.all(tracks.map(track=>{
+    return Promise.all(tracks.map((track,i)=>{
       const raw = cue?.[track];
       const value = cueText(raw);
       if (raw === undefined || (track==='bg' && !value)) return null;
       if (track!=='bg' && (!value || isHiddenImage(value))) return 'clear';
+      if (track !== 'bg' || !isCssColorValue(value)) {
+        row[i] = resolve(value,kinds[track])?.fileDigest ?? null;
+      }
       if (!known.has(value)) known.set(value,textDigest(value));
       return known.get(value)!;
     }));
   }));
+  return {visual, files};
 }
 
 function describeVisit(stories: StoryScene[], visit: Visit) {
@@ -50,8 +60,10 @@ export async function exportRevisit(snapshot: PlaytestSnapshot, stories: StorySc
   if (!card || card === 'mismatch' || !card.history || !card.trail) throw new Error('card');
   if (includeLayout && !card.layout) throw new Error('layout');
   const rows = card.history.map(visit => describeVisit(stories, visit));
-  const visual = globalThis.crypto?.subtle ? await cueDigests(stories,card.history) : undefined;
-  const data = { format:visual ? format : legacy, snapshot: snapshot.snapshot, kind: card.kind, point: card.point, trail: card.trail, rows, visual,
+  const evidence = globalThis.crypto?.subtle ? await cueDigests(stories,card.history,snapshot) : undefined;
+  const visual = evidence?.visual;
+  const files = evidence?.files.some(row=>row.some(Boolean)) ? evidence.files : undefined;
+  const data = { format:visual ? format : legacy, snapshot: snapshot.snapshot, kind: card.kind, point: card.point, trail: card.trail, rows, visual, files,
     ...(includeLayout ? { layout: card.layout } : {}) };
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   if (blob.size > caseLimit) throw new Error('size');
@@ -61,8 +73,8 @@ export async function exportRevisit(snapshot: PlaytestSnapshot, stories: StorySc
 export async function checkRevisit(snapshot: PlaytestSnapshot, stories: StoryScene[], raw: string) {
   if (!snapshot.owner || raw.length > caseLimit) throw new Error('invalid');
   const record: unknown = JSON.parse(raw);
-  if (!exact(record, ['format','snapshot','kind','point','trail','rows'],['visual','layout']) ||
-      (record.format !== format && record.format !== legacy) || (record.format===legacy && 'visual' in record)
+  if (!exact(record, ['format','snapshot','kind','point','trail','rows'],['visual','layout','files']) ||
+      (record.format !== format && record.format !== legacy) || (record.format===legacy && ('visual' in record || 'files' in record))
       || !exact(record.trail, ['start','steps']) || !Array.isArray(record.trail.steps)
       || !Array.isArray(record.rows) || record.rows.length !== record.trail.steps.length + 1) throw new Error('invalid');
   if ('layout' in record && !exact(record.layout, ['format','scale'])) throw new Error('invalid');
@@ -84,6 +96,12 @@ export async function checkRevisit(snapshot: PlaytestSnapshot, stories: StorySce
     if (current.text !== row.text) changes.push({ index: i, before: row.text, after: current.text });
   }
   let visuals:VisualChange[]|undefined;
+  const replacements:VisualChange[] = [];
+  let compared = 0;
+  const files = record.files;
+  if (files !== undefined && (!Array.isArray(files) || files.length !== history.length ||
+      files.some(row=>!Array.isArray(row) || row.length !== tracks.length ||
+        row.some(v=>v!==null && (typeof v!=='string' || !/^[0-9a-f]{64}$/.test(v)))))) throw new Error('invalid');
   if (record.format === format) {
     const saved=record.visual;
     if (!Array.isArray(saved) || saved.length!==history.length || saved.some(row=>
@@ -92,12 +110,19 @@ export async function checkRevisit(snapshot: PlaytestSnapshot, stories: StorySce
       throw new Error('invalid');
     }
     if (globalThis.crypto?.subtle) {
-      const current=await cueDigests(stories,history);
+      const {visual:current,files:now}=await cueDigests(stories,history,snapshot);
       visuals=current.flatMap((row,index)=>{
+        const replaced = tracks.filter((_,i)=>{
+          const old = files?.[index][i];
+          if (!old || !now[index][i] || row[i]!==saved[index][i]) return false;
+          compared++;
+          return old!==now[index][i];
+        });
+        if (replaced.length) replacements.push({index,tracks:replaced});
         const changed=tracks.filter((_,i)=>row[i]!==saved[index][i]);
         return changed.length ? [{index,tracks:changed}] : [];
       });
     }
   }
-  return { history, kind, changes, previous, visuals, layout };
+  return { history, kind, changes, previous, visuals, layout, replacements, compared };
 }

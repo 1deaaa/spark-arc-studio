@@ -4,6 +4,7 @@ import { i18n } from '@/i18n';
 export type FrameFocus = { x:number; y:number };
 
 export type PresentationAsset = {
+  fileDigest?: string;
   focus?: FrameFocus;
   id: string;
   type: 'background' | 'character_sprite' | 'style_reference' | 'scene_reference' | 'scene_illustration' | string;

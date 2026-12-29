@@ -2,7 +2,11 @@ import { sizes } from '@/composables/useReadingOptions';
 import { followReplay, type ReplayCursor, type ReplayStep } from './arcReplay';
 import { restoreBranch, type ScriptProgressState, type StoryScene } from '@/utils/scriptProgress';
 
-export interface PlaytestSnapshot { snapshot: string; owner: boolean }
+export interface PlaytestSnapshot {
+  snapshot: string;
+  owner: boolean;
+  assets?: Record<string, import('./presentationService').PresentationAsset>;
+}
 export type PlaytestPoint = Pick<ScriptProgressState, 'sceneIndex' | 'dialogueIndex' | 'branch'>;
 export type PlaytestJump = PlaytestPoint & Pick<ScriptProgressState,'choices'>;
 export const issueKinds = ['typo', 'logic', 'staging', 'blocked', 'other'] as const;

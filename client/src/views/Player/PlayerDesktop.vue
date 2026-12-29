@@ -769,11 +769,13 @@ async function loadGame() {
     const data = await res.json() as PlayerDataResponse;
     if (sequence !== loadSequence) return;
     scriptRevision = data.script_revision || '';
-    playtest.value = data.playtest;
     novel.value = data.format === 'novel' ? data : undefined;
     showFullDirectory.value = data.show_full_directory !== false;
     const presentation = data.presentation || {};
     presentationManifest.value = presentation.manifest || null;
+    playtest.value = data.playtest?.owner
+      ? { ...data.playtest, assets: getManifestAssets(presentationManifest.value) }
+      : data.playtest;
     presentationAssetBaseUrl.value = String(
       presentation.assetBaseUrl || (presentation as Record<string, unknown>).asset_base_url || ''
     );

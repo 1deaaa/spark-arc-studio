@@ -24,7 +24,9 @@
       <p>{{ t(result.changes.length ? 'revisit.diff' : 'revisit.equal', { count: result.changes.length }) }}</p>
       <p>{{ t(result.visuals ? (result.visuals.length ? 'revisit.visualDiff' : 'revisit.visualSame') : 'revisit.noVisual',
         {count:result.visuals?.length ?? 0}) }}</p>
-      <PlaytestTrail :stories="stories" :history="result.history" :changes="result.changes" :visuals="result.visuals" can-jump @jump="emit('jump', $event)">
+      <p v-if="result.visuals">{{ t(result.compared ? 'revisit.filesCompared' : 'revisit.noFiles',
+        {count:result.compared, steps:result.replacements.length}) }}</p>
+      <PlaytestTrail :replacements="result.replacements" :stories="stories" :history="result.history" :changes="result.changes" :visuals="result.visuals" can-jump @jump="emit('jump', $event)">
         <template #line="{ point, index }">
           <details v-if="snapshot.owner">
             <summary>{{ t('playtest.revisedLine', { n: index + 1 }) }}</summary>

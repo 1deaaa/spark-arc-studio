@@ -7,6 +7,7 @@
     <div v-if="differences.length" class="turns edits">
       <button v-for="step in differences" :key="step" :aria-pressed="index === step" @click="index = step">
         {{ t('revisit.change', { n: step + 1 }) }}
+        <span v-if="replaced.has(step)">{{ t('revisit.replaced') }}</span>
         <span v-for="track in images.get(step)" :key="track">{{ t('shots.'+track) }}</span>
       </button>
     </div>
@@ -14,6 +15,9 @@
       <small>{{ line.scene }}</small>
       <strong v-if="images.has(index)">{{ t('revisit.changedCue') }} ·
         {{ images.get(index)?.map(track=>t('shots.'+track)).join(' / ') }}
+      </strong>
+      <strong v-if="replaced.has(index)">{{ t('revisit.replaced') }} ·
+        {{ replaced.get(index)?.map(track=>t('shots.'+track)).join(' / ') }}
       </strong>
       <template v-if="changed">
         <small>{{ t('revisit.before') }}</small><p class="old">{{ changed.before || '…' }}</p>
@@ -54,12 +58,14 @@ const props = defineProps<{
   canJump: boolean;
   changes?: { index: number; before: string; after: string }[];
   visuals?: VisualChange[];
+  replacements?: VisualChange[];
 }>();
 const emit = defineEmits<{ jump: [point: PlaytestJump] }>();
 const { t } = useI18n();
+const replaced = computed(()=>new Map(props.replacements?.map(change=>[change.index,change.tracks])));
 const images = computed(()=>new Map(props.visuals?.map(change=>[change.index,change.tracks])));
 const differences = computed(()=>[...new Set([...(props.changes ?? []).map(change=>change.index),
-  ...images.value.keys()])].sort((a,b)=>a-b));
+  ...images.value.keys(), ...replaced.value.keys()])].sort((a,b)=>a-b));
 const index = ref(differences.value[0] ?? 0);
 const destination = computed(()=>jumpFromHistory(props.history,index.value));
 watch(() => props.history, () => { index.value = differences.value[0] ?? 0; });

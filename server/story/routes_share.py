@@ -70,9 +70,9 @@ def _can_access_version(version: ProjectVersion, current_user: Optional[dict]) -
     return _is_owner(version.user_id, current_user)
 
 
-def _presentation_payload(snapshot_path: str, asset_base_url: str) -> dict:
+def _presentation_payload(snapshot_path: str, asset_base_url: str, *, owner: bool) -> dict:
     return {
-        'manifest': player_manifest(snapshot_path),
+        'manifest': player_manifest(snapshot_path, include_digests=owner),
         'assetBaseUrl': asset_base_url,
     }
 
@@ -328,11 +328,13 @@ async def get_share_data(share_id: str, request: Request, response: Response):
     SnapshotSession = sessionmaker(bind=engine)
     snapshot_session = SnapshotSession()
     try:
+        owner = _is_owner(share.user_id, current_user)
         return {
-            **playtest_snapshot(snapshot_session, source=f"share:{share.id}", owner=_is_owner(share.user_id, current_user)),
+            **playtest_snapshot(snapshot_session, source=f"share:{share.id}", owner=owner),
             'presentation': _presentation_payload(
                 share.snapshot_path,
                 f'/api/play/{share_id}/presentation/assets',
+                owner=owner,
             ),
         }
     except Exception as exc:
@@ -428,6 +430,7 @@ async def get_version_share_data(share_id: str, request: Request, response: Resp
             'presentation': _presentation_payload(
                 snapshot_path,
                 f'/api/play/v/{share_id}/presentation/assets',
+                owner=owner,
             ),
         }
     except Exception as exc:
