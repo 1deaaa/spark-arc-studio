@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useSceneStore } from '../../stores/sceneStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { buildCreativeCacheKey, saveCreativeCache } from '@/utils/creativeLocalCache';
-import {lineBrief,negotiate} from '@/services/roleRehearsal';
+import {lineBrief,lineCandidate,negotiate} from '@/services/roleRehearsal';
 import RouteKnowledge from '../RouteKnowledge.vue';
 
 const send = vi.hoisted(() => vi.fn());
@@ -129,6 +129,18 @@ it('委托只带当次公开对白与前文，不带底牌、后文和其他字�
     heard:[{speaker:'甲',text:'你先说。'}],line:{speaker:'乙',text:'无可奉告。'},
   });
   expect(lineBrief(lines,3,'wry')).toBe('');
+  const request=lineBrief(lines,1,'urgent');
+  const response={schema_version:'1',command:'agent.line',status:'completed',
+    data:{request:JSON.parse(request),status:'completed',candidate:'没什么好说的。'}};
+  const read=(brief:string)=>lineCandidate(JSON.stringify(response),brief);
+  expect(read(request)).toBe(response.data.candidate);
+  expect(read(lineBrief(lines,1,'wry'))).toBeNull();
+  expect(read(lineBrief([{speaker:'甲',text:'已改'},lines[1]],1,'urgent'))).toBeNull();
+  response.data.status='cancelled';
+  expect(read(request)).toBeNull();
+  response.data.status='completed';
+  response.data.candidate='多行\n对白';
+  expect(read(request)).toBeNull();
 });
 
 it('交换条件独立，守口与僵持不泄漏底牌',()=>{

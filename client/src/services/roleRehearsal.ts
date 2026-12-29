@@ -48,3 +48,21 @@ export function negotiate(first:Role, second:Role):Turn[] {
   else if (opening.move==='ask' && !reply.fact) turns.push({speaker:first.card.name,move:'withdraw'});
   return turns;
 }
+
+// 只接受与当前委托逐句对应的结果，不能借返回文件替换角色、前文或语气。
+export function lineCandidate(raw:string, request:string):string | null {
+  if (!request || raw.length>131072) return null;
+  try {
+    const data=JSON.parse(raw);
+    const report=data.command==='agent.line' && data.status==='completed' && data.schema_version==='1' ? data.data : data;
+    const reply=report.candidate;
+    if (report.status!=='completed' || typeof reply!=='string' || !reply.trim() || reply.length>512 ||
+        /[\u0000-\u001f\u0085\u2028\u2029]/.test(reply)) return null;
+    const brief=report.request;
+    if (brief.format!=='sparkarc.rehearsal.line.v1' || !Array.isArray(brief.heard)) return null;
+    const lines=[...brief.heard,brief.line];
+    return lineBrief(lines,lines.length-1,brief.tone)===request ? reply.trim() : null;
+  } catch {
+    return null;
+  }
+}

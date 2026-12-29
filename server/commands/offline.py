@@ -8,7 +8,7 @@ from pydantic import TypeAdapter
 from story.route_check import Route, Scenario, check_route
 from .catalog import (
     GAME_BATCH, GAME_ARRIVALS, GAME_BOOKMARK, GAME_REPRODUCE, GAME_BUNDLE, GAME_HANDOFF, GAME_FEEDBACK, GAME_INIT, GAME_REPORT, GAME_SYNC, IDEA_BUILD, YARN_BUILD, INSTALL,
-    ADAPTATION, BENCH, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, CHECK_SPRITES, SpriteCheckInput, SpriteCheckReport, SpriteCheckRow, RECEIVE_ART, GUIDE, AGENT_PROBE, GAME_BUILD, GAME_CHECK,
+    ADAPTATION, BENCH, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, CHECK_SPRITES, SpriteCheckInput, SpriteCheckReport, SpriteCheckRow, RECEIVE_ART, GUIDE, AGENT_PROBE, AGENT_LINE, GAME_BUILD, GAME_CHECK,
     CheckRouteInput, ManuscriptInput, RECORDING_GUIDE, REVIEW_CARD, ReadingCardInput, ReadingQuestions,
 )
 from .guides import read_guide
@@ -104,6 +104,11 @@ def check_sprites(args: SpriteCheckInput) -> SpriteCheckReport:
 
 
 def execute_local(command, args):
+    if command == AGENT_LINE:
+        from .acp import rewrite_line
+
+        report = rewrite_line(args)
+        return report.model_dump(), 0 if report.status in ("preview", "completed") else 5
     if command == AGENT_PROBE:
         from .acp import probe
 

@@ -75,3 +75,65 @@ def test_probe_local_only(monkeypatch, capsys):
     report = json.loads(capsys.readouterr().out)["data"]
     assert report["status"] == "missing" and report["image_input"] is None
     assert report["load_session"] is None
+
+
+def _brief():
+    return acp.LineBrief(format="sparkarc.rehearsal.line.v1", tone="restrained", heard=[],
+                         line={"speaker": "甲", "text": "我想等一等。"})
+
+
+def _frame(reader, **data):
+    reader.feed_data(json.dumps({"jsonrpc": "2.0", **data}).encode() + b"\n")
+
+
+def _session(reader, model="deepseek-v4.1-flash"):
+    _frame(reader, method="session/update", params={"update": {"sessionUpdate": "config_option_update"}})
+    _frame(reader, id=2, result={"sessionId": "test", "models": {"currentModelId": model}})
+
+
+def test_preview_without_host(monkeypatch):
+    monkeypatch.setattr(acp, "_executable", lambda _: pytest.fail("不应启动助手"))
+    assert acp.rewrite_line(acp.LineInput(input=_brief())).status == "preview"
+
+
+def test_only_completed_public_text():
+    async def run():
+        reader, writer = asyncio.StreamReader(), Outbox()
+        _session(reader)
+        for kind, part in [("agent_thought_chunk", "不转发"), ("agent_message_chunk", "再等"),
+                           ("agent_message_chunk", "一刻。")]:
+            _frame(reader, method="session/update", params={"sessionId": "test", "update": {
+                "sessionUpdate": kind, "content": {"type": "text", "text": part}}})
+        _frame(reader, id=3, result={"stopReason": "end_turn"})
+        assert await acp._line_turn(reader, writer, "/tmp", _brief()) == "再等一刻。"
+        assert writer.requests[0]["params"]["mcpServers"] == []
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("event", ["permission", "interrupted", "model", "stop"])
+def test_never_accept_partial_or_tool(event):
+    async def run():
+        reader, writer = asyncio.StreamReader(), Outbox()
+        if event == "model":
+            _session(reader, "other")
+        else:
+            _session(reader)
+        if event == "permission":
+            _frame(reader, id=77, method="session/request_permission", params={})
+        elif event == "stop":
+            _frame(reader, id=3, result={"stopReason": "max_tokens"})
+        task = asyncio.create_task(acp._line_turn(reader, writer, "/tmp", _brief()))
+        if event == "interrupted":
+            await asyncio.sleep(0)
+            task.cancel()
+        with pytest.raises((acp.TurnError, asyncio.CancelledError)):
+            await task
+        if event == "model":
+            assert len(writer.requests) == 1
+        if event == "permission":
+            assert writer.requests[-2]["result"]["outcome"] == {"outcome": "cancelled"}
+        if event in ("permission", "interrupted"):
+            assert writer.requests[-1]["method"] == "session/cancel"
+
+    asyncio.run(run())

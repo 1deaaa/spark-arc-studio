@@ -734,3 +734,9 @@ preview 不创建记录。pending 待作者选择确认，committed 表示写入
 由本机开发助手在作者明确允许启动可信宿主后执行 `agent probe --host codebuddy --json` 或 `agent probe --host opencode --json`。Windows 上的 OpenCode Desktop 可选 `--host opencode-desktop`，从安装目录选取最新稳定版 CLI。命令会启动程序，宿主自身可能联网。确认 PATH 和已安装软件可信。此操作不开放给远程 HTTP 或 MCP。
 
 在临时目录中仅做 ACP 初始化，不发送作品、提示词或 API 凭据。临时配置不保证反映日常登录状态，也不是权限沙箱。data.status 为 ready 表示握手成功。image_input 表示接受图片输入，load_session 表示声明能加载会话。两者均不能证明能生图、能使用指定模型或获准改稿。非零退出时检查 missing（找不到程序）、failed（启动或通信失败）、timeout（超时）、incompatible（协议不匹配）。不要自动换到计费接口。
+
+## 单句试写
+
+在两人对戏里选择一轮对白和口吻，展开「让本机助手试写」下载 line.json，交给开发助手。只包含当前句、此前公开的对话与口吻，先核对台词本身是否适合转交。
+
+本机执行 `agent line --input line.json --json` 预览，不启动助手。作者同意后追加 `--run`，使用本机 CodeBuddy 账号，指定 deepseek-v4.1-flash 和 high。返回的完整 JSON 粘贴回原面板。只有完成的单句候选可以试用。退出码 5 时看 data.status，禁止把 preview 或中断当成成功。Ctrl+C 请求取消，不保证上游立即停止计费。

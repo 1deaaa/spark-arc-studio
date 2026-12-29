@@ -56,3 +56,7 @@ MCP 是向外提供能力的一条途径。ACP 处理编辑器与 Agent 之间�
 ## 本机握手的验证边界
 
 按 [ACP 初始化协议](https://agentclientprotocol.com/protocol/v1/initialization) 用标准输入输出发送 initialize。通过沙盒外的本地程序启动时，临时目录只减少配置继承。绝不能把它当成隔离工具权限的保障。执行端仍需按[任务与取消协议](https://agentclientprotocol.com/protocol/v1/prompt-turn)核验真实任务的终态。参见[连接检查](cli.zh-CN.md#本机外部助手连接检查)。
+
+## 单句排练的执行边界
+
+agent.line 仅供本机 CLI 使用。与连接检查不同，主动执行会沿用本机登录目录，临时工作目录不等于系统沙箱。仅启动受信任的 CodeBuddy，关闭内置工具、禁用额外 MCP 配置及会话持久化。发送前核对会话选中的模型。权限请求一律拒绝，中断尝试发送取消通知。只读公开文本块，正常结束且符合长度和单行要求才返回候选。回传时核对当前委托，不能证明回复来源，仍需作者判断。

@@ -96,6 +96,29 @@ class InstallInput(Arguments):
 ProbeHost = Literal["codebuddy", "opencode", "opencode-desktop"]
 
 
+class PublicLine(Arguments):
+    speaker: str = Field(min_length=1, max_length=128)
+    text: str = Field(min_length=1, max_length=2048)
+
+
+class LineBrief(Arguments):
+    format: Literal["sparkarc.rehearsal.line.v1"]
+    tone: Literal["restrained", "urgent", "wry"]
+    heard: list[PublicLine] = Field(max_length=8)
+    line: PublicLine
+
+
+class LineInput(Arguments):
+    input: LineBrief = Field(description="排练导出的单句委托 JSON 或 -")
+    run: bool = Field(default=False, description="允许使用本机 CodeBuddy 登录状态和额度执行一次，否则只预览")
+
+
+class LineReport(Arguments):
+    status: Literal["preview", "completed", "cancelled", "timeout", "denied", "invalid", "failed", "missing", "auth_required"]
+    request: LineBrief
+    candidate: str | None = None
+
+
 class AgentProbeInput(Arguments):
     host: ProbeHost = Field(description="本机已安装的可信助手")
 
@@ -611,6 +634,9 @@ MANUSCRIPT = Command("novel.preview", "离线预览原稿的章节边界", Manus
 
 BENCH = Command("bench.run", "在临时目录与仓库虚构样例上运行确定性对照", BenchInput, False, BenchReport, local=True)
 
+AGENT_LINE = Command("agent.line", "预览单句委托，加 --run 交给本机 CodeBuddy 试写，不写入作品",
+                     LineInput, False, LineReport, local=True, effect="launch", input_limit=65536,
+                     example_args=("--input", "line.json"))
 AGENT_PROBE = Command("agent.probe", "在临时目录启动本机助手，仅核对 ACP 握手，不发送作品或任务",
                       AgentProbeInput, False, AgentProbeReport, local=True, effect="launch",
                       example_args=("--host", "codebuddy"))
@@ -676,7 +702,7 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
                  example_args=("--request-id", "draft-01"))
 
 COMMANDS = {cmd.name: cmd for cmd in (
-    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, AGENT_PROBE, ADAPTATION,
+    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, AGENT_PROBE, AGENT_LINE, ADAPTATION,
     INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_ARRIVALS, GAME_REPRODUCE, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

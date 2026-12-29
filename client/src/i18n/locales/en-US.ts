@@ -2969,6 +2969,12 @@ const enUS = {
     import: "Import replay",
   },
   rolePlay: {
+    exchange: 'Try a local assistant',
+    exchangeHint: 'Give the file to your coding assistant. CodeBuddy uses your local account after approval. The result stays in rehearsal.',
+    download: 'Download line request',
+    paste: 'Paste the full JSON response',
+    mismatch: 'Incomplete response or the line, context or tone has changed. Check the request.',
+    adopt: 'Try this line in rehearsal',
     rewrite: 'Try another reading',
     scratch: 'Edits last for this rehearsal. Copy lines before changing roles, tactics or position.',
     line: 'Choose line',

@@ -2969,6 +2969,12 @@ const zhCN = {
     import: "导入复现信息",
   },
   rolePlay: {
+    exchange: '让本机助手试写',
+    exchangeHint: '把委托文件交给开发助手，确认后由 CodeBuddy 使用本机额度。返回内容只用于排练。',
+    download: '下载单句委托',
+    paste: '粘贴助手返回的完整 JSON',
+    mismatch: '结果不完整，或原句、前文、语气已变。请核对委托。',
+    adopt: '在排练中试用这句',
     rewrite: '换句说法',
     scratch: '改写只在这次对戏里保留。调整角色、策略或进度会重新排演，请先复制想留下的句子。',
     line: '选择台词',

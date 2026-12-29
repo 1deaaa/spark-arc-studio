@@ -48,6 +48,19 @@
           <textarea readonly rows="6" :value="request" :aria-label="t('rolePlay.agent')" @focus="selectRequest"/>
           <button type="button" :disabled="!request" @click="copyRequest">{{ t(sent?'components.mcpConnectCard.copied':'rolePlay.copyRequest') }}</button>
           <small v-if="requestManual">{{ t('handoffDesk.manual') }}</small>
+          <details v-if="payload">
+            <summary>{{ t('rolePlay.exchange') }}</summary>
+            <p>{{ t('rolePlay.exchangeHint') }}</p>
+            <button type="button" @click="saveBrief">{{ t('rolePlay.download') }}</button>
+            <textarea v-model="response" rows="2" maxlength="131072" :placeholder="t('rolePlay.paste')"
+              :aria-label="t('rolePlay.paste')" />
+            <small v-if="response && !candidate" role="alert">{{ t('rolePlay.mismatch') }}</small>
+            <template v-if="candidate">
+              <p>{{ turns[active]?.text }}</p>
+              <blockquote>{{ candidate }}</blockquote>
+              <button type="button" @click="adopt">{{ t('rolePlay.adopt') }}</button>
+            </template>
+          </details>
         </details>
       </details>
       <button type="button" :disabled="!brief" @click="copy"><Copy :size="14"/>{{ t(copied?'components.mcpConnectCard.copied':'rolePlay.copy') }}</button>
@@ -60,7 +73,8 @@
 import {computed,ref,watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {Drama,Copy,ArrowLeftRight} from '@lucide/vue';
-import {deliveries,lineBrief,negotiate,tactics,type Role,type RoleCard} from '@/services/roleRehearsal';
+import {downloadBlob} from '@/utils/downloadBlob';
+import {deliveries,lineCandidate,lineBrief,negotiate,tactics,type Role,type RoleCard} from '@/services/roleRehearsal';
 import {useBriefCopy} from '@/composables/useBriefCopy';
 
 const props=defineProps<{cards:RoleCard[]}>();
@@ -90,7 +104,19 @@ const invalid=computed(()=>edits.value.some(value=>value && /[\r\n]/.test(value.
 const turns=computed(()=>script.value.map((turn,i)=>({
   speaker:turn.speaker,text:edits.value[i]?.trim()||turn.text,
 })));
-const request=computed(()=>invalid.value?'':t('rolePlay.task')+'\n'+lineBrief(turns.value,active.value,tone.value));
+const payload=computed(()=>invalid.value?'':lineBrief(turns.value,active.value,tone.value));
+const request=computed(()=>payload.value ? t('rolePlay.task')+'\n'+payload.value : '');
+const response=ref('');
+const candidate=computed(()=>lineCandidate(response.value,payload.value));
+watch(payload,()=>{response.value='';});
+function saveBrief(){
+  if (payload.value) downloadBlob(new Blob([payload.value],{type:'application/json'}),'line.json');
+}
+function adopt(){
+  if (!candidate.value) return;
+  edits.value[active.value]=candidate.value;
+  response.value='';
+}
 const {copy:copyRequest,copied:sent,manual:requestManual,selectText:selectRequest}=useBriefCopy(request);
 const brief=computed(()=>invalid.value?'':turns.value.filter((_,i)=>picked.value.includes(i))
   .map(turn=>'['+turn.speaker+']\n'+turn.text).join('\n'));
@@ -101,6 +127,7 @@ const {copy,copied,manual,selectText}=useBriefCopy(brief);
 .rehearsal { padding:.8em; background:linear-gradient(135deg,var(--spark-revision-wash),transparent); line-height:1.7; overflow-wrap:anywhere; }
 .rewrite { margin:.7em 0; padding-inline-start:.6em; border-inline-start:1px dashed var(--spark-revision-rule); }
 summary { cursor:pointer; }
+blockquote { margin:.6em 0; padding:.65em 1em; color:var(--spark-text); background:var(--action-paper); border-inline-start:2px solid var(--spark-revision-mark); }
 .draft { display:block; }
 .rewrite textarea { display:block; box-sizing:border-box; margin:.4em 0; resize:vertical; }
 header,button,b { color:var(--spark-revision-mark); }
