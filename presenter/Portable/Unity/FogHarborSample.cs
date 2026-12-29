@@ -14,6 +14,9 @@ namespace SparkArc.Portable
             public string notice;
         }
         private SampleReader _reader;
+        private SampleBookmarks _bookmarks;
+        private bool _showBookmarks;
+        private string _message;
         private SparkSession _runtime;
         private Campaign _game;
         private bool _loaded;
@@ -41,6 +44,7 @@ namespace SparkArc.Portable
                 else if (command.name == "notice" && args.Length == 1) updated.notice = args[0];
                 else Debug.LogWarning("未绑定事件 " + command.name);
             }
+            _message = null;
             _game = updated;
             return true;
         }
@@ -48,9 +52,27 @@ namespace SparkArc.Portable
         private void Restart()
         {
             _scheduled = null;
+            _showBookmarks = false;
             _game = new Campaign();
             _runtime = new SparkSession(Commit);
             _loaded = story != null && _runtime.Start(story.text);
+            if (_loaded) _bookmarks = new SampleBookmarks(story.text, Application.persistentDataPath);
+        }
+
+        private void Remember()
+        {
+            _message = _bookmarks.Save(_game) ? "已在本机留下书签。" : "书签写入失败，先前的进度仍保留。";
+            _showBookmarks = false;
+        }
+
+        private void ResumeBookmark()
+        {
+            _message = _bookmarks.Latest(Commit, out var game, out var session);
+            _showBookmarks = false;
+            if (session == null) return;
+            _scheduled = null;
+            _game = game;
+            _runtime = session;
         }
 
         private void LateUpdate()
@@ -74,6 +96,16 @@ namespace SparkArc.Portable
                 page.Say("请指定有效的剧情包 story.json");
                 return;
             }
+            if (_showBookmarks)
+            {
+                page.Note("本机书签  ·  " + (_runtime.Pending ? _runtime.PendingScene : _runtime.Current?.scene ?? "尾声"));
+                page.Say("回到书签会放弃当前进度。想保留这条路线，可以先留下书签。");
+                page.Button("留下书签", Remember);
+                page.Button("回到书签", ResumeBookmark);
+                page.Button("返回故事", () => _showBookmarks = false);
+                return;
+            }
+            page.Note(_message);
             if (_game.lit) page.Note("灯已点亮");
             page.Note(_game.notice);
             foreach (var item in _game.slot.story.counters) page.Note($"{item.key} × {item.value}");
@@ -119,6 +151,7 @@ namespace SparkArc.Portable
                     page.Button(line.choices[i].label, () => _runtime.Advance(choice));
                 }
             }
+            page.Button("本机书签", () => _showBookmarks = true);
         }
     }
 }

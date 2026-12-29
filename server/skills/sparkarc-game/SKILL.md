@@ -200,7 +200,7 @@ v2 先检查 Pending 或 pending，等待时不要把空台词判成结束。用
 unity build "<工程路径>" --target StandaloneWindows64 --execute-method SparkArc.Portable.SampleScene.BuildWindows --output "<新目录>/SparkArc.exe" --log-file "<日志路径>" --no-provenance
 ```
 
-核对退出码、日志中的 `SparkArc.Player.v1 Unity StandaloneWindows64` 和实际文件。构建成功后启动本地玩家，按路线核对选项、动作及结局。无法操作时明确说只验证到哪一步。交给作者整个运行目录，排除调试符号、备份、源码、测试答案和日志。不要只复制 exe，也不要代为公开发布。提醒作者上下键选路，回车确认，PgUp / PgDn 翻页。样例重启后不保留进度。
+核对退出码、日志中的 `SparkArc.Player.v1 Unity StandaloneWindows64` 和实际文件。构建成功后启动本地玩家，按路线核对选项、动作及结局。无法操作时明确说只验证到哪一步。交给作者整个运行目录，排除调试符号、备份、源码、测试答案和日志。不要只复制 exe，也不要代为公开发布。提醒作者上下键选路，回车确认，PgUp / PgDn 翻页。若要跨启动续玩，打开「本机书签」→「留下书签」，重开同版后选「回到书签」。新书签只追加，保存在 Application.persistentDataPath 下的 sparkarc-preview 里，按剧情内容隔离。不要收集或打包玩家书签。
 
 遇到已有同名场景或 .meta 时停止创建，不删除、不覆盖。只在可信演练工程里使用。确认场景已关闭后可把 Create 换成 Verify 单独核对已有场景。工作室项目只按原有接入约定绑定宿主，勿自行加入构建列表。剧情包同步后要重新验证场景和路线。
 
