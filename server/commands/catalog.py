@@ -93,6 +93,20 @@ class InstallInput(Arguments):
     apply: bool = Field(default=False, description="确认添加缺失文件，默认只预览")
 
 
+ProbeHost = Literal["codebuddy", "opencode", "opencode-desktop"]
+
+
+class AgentProbeInput(Arguments):
+    host: ProbeHost = Field(description="本机已安装的可信助手")
+
+
+class AgentProbeReport(Arguments):
+    host: ProbeHost
+    status: Literal["ready", "missing", "timeout", "incompatible", "failed"]
+    image_input: bool | None = None
+    load_session: bool | None = None
+
+
 class GuideInput(Arguments):
     topic: Topic = Field(default="start", description="入门 start、跨稿协作 workflow、小说 novel、互动 interactive、游戏 unity、接入 access 或单个专家主题")
 
@@ -597,6 +611,9 @@ MANUSCRIPT = Command("novel.preview", "离线预览原稿的章节边界", Manus
 
 BENCH = Command("bench.run", "在临时目录与仓库虚构样例上运行确定性对照", BenchInput, False, BenchReport, local=True)
 
+AGENT_PROBE = Command("agent.probe", "在临时目录启动本机助手，仅核对 ACP 握手，不发送作品或任务",
+                      AgentProbeInput, False, AgentProbeReport, local=True, effect="launch",
+                      example_args=("--host", "codebuddy"))
 GUIDE = Command("skill.read", "阅读内置创作指南，不访问账户或项目", GuideInput, False, str, local=True)
 INSTALL = Command("skill.install", "预览或添加项目级创作和游戏技能，保留已有修改", InstallInput, False,
                   InstallReport, local=True, effect="local_write", example_args=("--host", "codex", "--directory", "."))
@@ -659,7 +676,7 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
                  example_args=("--request-id", "draft-01"))
 
 COMMANDS = {cmd.name: cmd for cmd in (
-    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, ADAPTATION,
+    PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, AGENT_PROBE, ADAPTATION,
     INSTALL, REVIEW_CARD, RECORDING_GUIDE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_ARRIVALS, GAME_REPRODUCE, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}
