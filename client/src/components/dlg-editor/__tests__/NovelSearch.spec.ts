@@ -374,12 +374,42 @@ it('改口分界保护前文和同名异人，保留最初的人工决定，冲�
   view.unmount();
 });
 
+it('展开才读取人物，按编号选取直接关系，不从关系推测知情点',async()=>{
+  const page={items:[hit],skipped:[],scanned:1,next_cursor:null};
+  const session=reactive(newStudy(page,{subject:'阿晚',points:{},skipped:[]}));
+  session.comparing=true;
+  const {marks}=readingMarks([page],[hit.display_path]);
+  const view=mount(RevealWitnesses,{props:{project:'demo',session,marks,from:0,to:0,caption:String,disabled:false}});
+  expect(send).not.toHaveBeenCalled();
+  send.mockResolvedValueOnce(Response.json([{id:1,name:'阿晚'},{id:2,name:'阿晚'},{id:3,name:'阿澄'}]))
+    .mockResolvedValueOnce(Response.json([
+      {id:'a',source:'3',target:'2',relation:'旧友',note:'同船'},
+      {id:'b',source:'1',target:'3',relation:'邻居'},
+    ]));
+  const fold=view.get('details details');
+  (fold.element as HTMLDetailsElement).open=true;
+  await fold.trigger('toggle');
+  await flushPromises();
+  expect(fold.get('select').element.value).toBe('');
+  await fold.get('select').setValue('2');
+  expect(fold.text()).toContain('阿澄 → 阿晚 #2');
+  expect(fold.text()).not.toContain('邻居');
+  expect(fold.text()).toContain('同船');
+  const add=fold.findAll('button').find(button=>button.text().includes('阿澄'))!;
+  await add.trigger('click');
+  expect(session.witnesses).toMatchObject([{name:'阿澄',characterId:'3',evidence:''}]);
+  expect(add.element.disabled).toBe(true);
+  expect(view.text()).toContain('witness.uncertain');
+  expect(send).toHaveBeenCalledTimes(2);
+  view.unmount();
+});
+
 it('移动读者的揭晓点，人物证据仍能独立回到原句',async()=>{
   const page={items:[hit,{...hit,offset:24,line:6}],skipped:[],scanned:1,next_cursor:null};
   const session=reactive(newStudy(page));
   session.comparing=true;
   const {marks}=readingMarks([page],[hit.display_path]);
-  const view=mount(RevealWitnesses,{props:{session,marks,from:1,to:0,caption:String,disabled:false}});
+  const view=mount(RevealWitnesses,{props:{project:"demo",session,marks,from:1,to:0,caption:String,disabled:false}});
   await view.findAll('button').find(b=>b.text()==='witness.add')!.trigger('click');
   await view.get('input').setValue('阿晚 · 留下');
   await view.findAll('select')[1].setValue(marks[1].key);

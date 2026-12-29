@@ -22,9 +22,10 @@
         <span>{{ t('witness.'+knowledgeAt(index,to)) }}</span>
       </div>
     </template>
+    <WitnessCast :project="project" :witnesses="witnesses" :subject="session.identity?.subject" :disabled="disabled" @add="add" />
     <div v-for="{witness,at} in rows" :key="witness.id" class="row">
       <div class="name">
-        <input v-model="witness.name" :aria-label="t('witness.who')" :placeholder="t('witness.who')" maxlength="64" />
+        <input v-model="witness.name" @input="witness.characterId=undefined" :aria-label="t('witness.who')" :placeholder="t('witness.who')" maxlength="64" />
         <strong v-if="mark" :data-state="knowledgeAt(index,at)">{{ t('witness.'+knowledgeAt(index,at)) }}</strong>
         <button type="button" :aria-label="t('witness.remove',{name:witness.name || witness.id})" @click="remove(witness.id)">
           <X :size="15"/>
@@ -41,19 +42,21 @@
         @click="emit('open',marks[at].hit)"><BookOpen :size="14"/>{{ t('witness.source') }} · {{ marks[at].hit.display_path }}</button>
       <slot v-if="at!==undefined && marks[at]" name="after" :index="at" />
     </div>
-    <button type="button" class="add" @click="add"><Plus :size="16"/>{{ t('witness.add') }}</button>
+    <button type="button" class="add" @click="add()"><Plus :size="16"/>{{ t('witness.add') }}</button>
     </template>
   </details>
 </template>
 
 <script setup lang="ts">
 import { computed, toRefs } from 'vue';
+import WitnessCast from './WitnessCast.vue';
 import { useI18n } from 'vue-i18n';
 import { ArrowRight, BookOpen, Plus, X } from '@lucide/vue';
 import type { NovelHit } from '@/services/novelSearch';
 import { knowledgeAt, witnessPositions, type newStudy, type ReadingMark } from '@/services/revealStudy';
 
 const props=defineProps<{
+  project:string;
   session:ReturnType<typeof newStudy>;
   marks:ReadingMark[];
   from:number;
@@ -67,8 +70,9 @@ const {comparing,witnesses,checkpoint}=toRefs(props.session);
 const rows=computed(()=>witnessPositions(props.marks,witnesses.value));
 const index=computed(()=>checkpoint.value ? props.marks.findIndex(m=>m.key===checkpoint.value) : props.to);
 const mark=computed(()=>props.marks[index.value]);
-function add() {
-  witnesses.value.push({id:(witnesses.value.at(-1)?.id ?? 0)+1,name:'',evidence:''});
+function add(person?:{id:string;label:string}) {
+  if (person && (props.disabled || witnesses.value.some(item=>item.characterId===person.id))) return;
+  witnesses.value.push({id:(witnesses.value.at(-1)?.id ?? 0)+1,name:person?.label ?? '',characterId:person?.id,evidence:''});
 }
 function remove(id:number) {
   witnesses.value=witnesses.value.filter(item=>item.id!==id);

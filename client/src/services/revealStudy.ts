@@ -6,7 +6,7 @@ export type ReadingMark = { hit: NovelHit; key: string; chapter: number };
 export type RevisionChoice = { locked?: boolean; replacement?: string };
 export type RevisionPlan = Record<string, RevisionChoice>;
 
-export type Witness = {id:number; name:string; evidence:string};
+export type Witness = {id:number; characterId?:string; name:string; evidence:string};
 
 // 只按作者指定的证据推演。读完这一句才知情，不能让本句的内容提前影响本句。
 export function knowledgeAt(position:number, evidence:number|undefined) {

@@ -55,7 +55,7 @@
           </button>
         </div>
       </details>
-      <RevealWitnesses :marks="marks" :from="from" :to="to" :disabled="busy || disabled" :caption="caption"
+      <RevealWitnesses :project="project" :marks="marks" :from="from" :to="to" :disabled="busy || disabled" :caption="caption"
         :session="session" @open="emit('open',$event)">
         <template #after="{index}">
           <button v-if="!identity && index<lastExact" type="button" :disabled="busy || disabled"
