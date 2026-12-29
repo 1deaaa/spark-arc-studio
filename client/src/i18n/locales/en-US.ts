@@ -2205,7 +2205,7 @@ const enUS = {
     move: 'Move passage after the gate',
     reset: 'Restore proposed text',
     fill: 'Fill in both passages before trying or adopting.',
-    timingRequest: 'Players see outcome even when blocked or awaiting an event. Describe handovers, deductions, rewards and task completion only in an existing consequence.text.',
+    timingRequest: 'outcome must be true for every case in stops. Check missing items, blocked quests and pending events separately. Even the original may be wrong. A player without an item cannot hold it out or hand it over. Rewrite premature actions as attempts and move actual transfers to the existing consequence.text. Describe handovers, deductions, rewards and task completion only in an existing consequence.text.',
     letter: "Ask for one branch rewrite",
     scope: "Copies the goal above, selected branch text and rules. Excludes the main story, other branches, novel and project files.",
     pick: "Choose a branch",

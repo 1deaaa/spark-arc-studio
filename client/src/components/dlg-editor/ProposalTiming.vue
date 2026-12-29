@@ -19,7 +19,7 @@
     <button v-if="model" type="button" @click="model=undefined">{{ t('proposalTrial.reset') }}</button>
     <small v-if="!outcome.trim() || !after.trim()" role="alert">{{ t('proposalTrial.fill') }}</small>
     <ConsequenceTrial v-if="draft && gates.length" :draft="draft" :index="index" :change="c"
-      :event-only="gates.every(row=>row.stop==='event')" @revise="immediate?.focus()" />
+      :event-only="gates.every(row=>'waiting_for' in row)" @revise="immediate?.focus()" />
   </details>
 </template>
 
@@ -28,36 +28,23 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ConsequenceTrial from './ConsequenceTrial.vue';
 import type { CompiledExcerpt, StageBranch } from '@/services/excerptScene';
-import { questRule, questBlock } from '@/services/questRules';
+import { branchStops } from '@/services/gameProposal';
 
 export type TimingEdit = {outcome:string;text:string};
 const props=defineProps<{branch:StageBranch;draft?:CompiledExcerpt|null;index:number}>();
 const immediate=ref<HTMLTextAreaElement>();
-const gates=computed(()=>props.draft?.handoffRoutes.flatMap(row=>
-  'stop' in row && row.choices[0]===props.branch.label.trim() ? [row] : []) ?? []);
+const gates=computed(()=>branchStops(props.branch,props.draft?.handoffRoutes ?? []));
 const model=defineModel<TimingEdit>();
 const {t}=useI18n();
 const c=computed(()=>props.branch.consequence);
 const outcome=computed(()=>model.value?.outcome ?? props.branch.outcome);
 const after=computed(()=>model.value?.text ?? c.value?.text ?? '');
 const moved=computed(()=>[outcome.value,after.value].filter(Boolean).join('\n'));
-const stops=computed(()=>{
-  const value=c.value;
-  if(!value) return [];
-  const reasons:string[]=[];
-  const cost=value.cost.trim();
-  if (cost && (value.owned || gates.value.some(route=>route.initial.some(item=>item.key===cost && item.value===0)))) {
-    reasons.push(t('inventoryTrial.before',{item:cost}));
-  }
-  if(value.quest) {
-    for(const issue of questRule(value.quest).blocked) {
-      const problem=questBlock(value.quest,{[issue.key]:issue.value});
-      if(problem) reasons.push(t('quest.blocked',{name:problem.name,state:t('quest.'+problem.state)}));
-    }
-  }
-  if(value.event.trim()) reasons.push(t('quest.waiting',{event:value.event}));
-  return reasons;
-});
+const stops=computed(()=>gates.value.map(stop=>{
+  if('missing_item' in stop) return t('inventoryTrial.before',{item:stop.missing_item});
+  if('waiting_for' in stop) return t('quest.waiting',{event:stop.waiting_for});
+  return t('quest.blocked',{name:stop.quest,state:t('quest.'+stop.state)});
+}));
 const changes=computed(()=>{
   const value=c.value;
   if(!value) return [];

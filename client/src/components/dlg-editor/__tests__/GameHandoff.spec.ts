@@ -7,7 +7,7 @@ import { eventEntrances } from '@/services/gamePackage';
 import { compareHostRecords, gameBaseline, parseGameReport } from '@/services/gameReport';
 import { flushPromises } from '@vue/test-utils';
 import { compileExcerpt, type StageBranch } from '@/services/excerptScene';
-import { parseProposals, proposedBranches } from '@/services/gameProposal';
+import { branchStops, parseProposals, proposedBranches } from '@/services/gameProposal';
 
 vi.mock('@/services/apiClient',()=>({fetchWithAuth:vi.fn()}));
 vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
@@ -337,6 +337,11 @@ it('采纳前按原主线试走，助手漏传任务字段时默认保留规则�
   const compileCandidate=(next:StageBranch[])=>compileExcerpt('灯','青','原主线',next);
   const original=compileCandidate(branches)!;
   const routes=original.handoffRoutes;
+  expect(branchStops(branches[0],routes)).toEqual([
+    {missing_item:'票'},{quest:'寄信',state:'done'},{quest:'寄信',state:'available'},
+    {quest:'见面',state:'active'},{waiting_for:'靠岸'},
+  ]);
+  expect(branchStops(branches[1],routes)).toEqual([]);
   const data={format:'sparkarc.proposal.v1',baseline:await gameBaseline(original.arc,routes,''),
     changes:[{choice:'进门',label:'敲门',outcome:'有光',reason:'试试',
       consequence:{cost:'',event:'',reward:'',text:'新信'}}]};

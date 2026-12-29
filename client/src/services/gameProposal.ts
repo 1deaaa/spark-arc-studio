@@ -1,4 +1,6 @@
 import { compileExcerpt, type CompiledExcerpt, type StageBranch } from './excerptScene';
+import { questBlock } from './questRules';
+import type { ReviewRoute } from './gameTrial';
 import { exact, field, readConsequence } from './ideaFile';
 
 export type BranchCompiler = (branches:StageBranch[])=>CompiledExcerpt|null;
@@ -62,12 +64,30 @@ export function proposedBranches(branches: StageBranch[], changes: BranchProposa
   return compileExcerpt('预检', '', '预检', result) ? result : null;
 }
 
+// 从已编译路线还原各个独立停留条件。只取本选项涉及的键，不转交其他分支的背包。
+export function branchStops(branch:StageBranch, routes:readonly unknown[]) {
+  const c=branch.consequence;
+  const stops:({missing_item:string}|{waiting_for:string}|{quest:string;state:string})[]=[];
+  if(!c) return stops;
+  for(const raw of routes) {
+    const route=raw as ReviewRoute;
+    if(route?.choices?.[0]!==branch.label.trim()) continue;
+    if(route.stop==='event' && c.event.trim()) stops.push({waiting_for:c.event.trim()});
+    if(route.stop!=='blocked' || !Array.isArray(route.initial)) continue;
+    const stock=Object.fromEntries(route.initial.map(({key,value})=>[key,value]));
+    const block=c.quest && questBlock(c.quest,stock);
+    if(block) stops.push({quest:block.name,state:block.state});
+    else if(c.cost.trim() && stock[c.cost.trim()]===0) stops.push({missing_item:c.cost.trim()});
+  }
+  return stops;
+}
+
 // 只投影作者选中的单条分支。玩法作为只读背景，不把动作、主线或原稿传给助手。
-export function branchLetter(branch:StageBranch, baseline:string, intent:string, request:string) {
+export function branchLetter(branch:StageBranch, baseline:string, intent:string, request:string, routes:readonly unknown[]) {
   const c=branch.consequence;
   const quest=c?.quest;
   const context={
-    intent:intent.trim(),
+    intent:intent.trim(),stops:branchStops(branch,routes),
     rules:c ? {event:c.event,cost:c.cost,reward:c.reward,owned:!!c.owned,
       quest:quest && {name:quest.name,step:quest.step,requires:quest.requires,excludes:quest.excludes}} : null,
   };
