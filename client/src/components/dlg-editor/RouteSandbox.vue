@@ -37,6 +37,8 @@
     <summary>{{ t('sandbox.title') }}</summary>
     <ui-space vertical>
       <ui-text depth="3">{{ t('sandbox.tip') }}</ui-text>
+      <RouteOutcomes v-if="identity" :identity="identity" :revision="revision" :steps="steps"
+        :values="values" :events="events" :played="played" @seek="at=>emit('seek',at)" />
       <RouteBag v-model:values="values" v-model:events="events" :played="played"
         :scenes="Array.isArray(store.scriptData) ? store.scriptData : []" :current="cursors[index]?.scene"/>
       <details>
@@ -102,6 +104,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { UiButton, UiInput, UiSelect, UiSpace, UiText } from '@/components/controls';
 import RouteBag from './RouteBag.vue';
+import RouteOutcomes from './RouteOutcomes.vue';
 import RouteChecks from './RouteChecks.vue';
 import { useSceneStore } from '../stores/sceneStore';
 import { addressOf, requestReplay, sandboxInputs, type SandboxFrame } from '@/services/routeKnowledge';
@@ -283,5 +286,5 @@ summary { cursor: pointer; padding-block: 8px; }
 table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
 th, td { padding: 5px 6px; overflow-wrap: anywhere; border-bottom: 1px solid #8883; }
 td, code { font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-.changed { background: #42896914; }
+.changed { background: var(--spark-revision-wash); }
 </style>

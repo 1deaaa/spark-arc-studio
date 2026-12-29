@@ -1,4 +1,6 @@
 """确定性回放的可选沙盒。每次从作者提供的初值重算，不连接引擎和存档。"""
+import hashlib
+import json
 import operator
 from typing import Annotated, Literal
 
@@ -30,6 +32,51 @@ class Frame(BaseModel):
     key: str = ""
     consumed: int = 0
     numeric_limit: bool = False
+
+
+class Outcome(BaseModel):
+    step: int
+    kind: Literal["event", "action", "variable", "marked", "pause"]
+    key: str
+    # 变量使用 JSON 字面量，区分缺失、null、布尔值和数字。
+    before: str | None = None
+    after: str | None = None
+    arguments_digest: str | None = None
+
+
+class OutcomeLog(BaseModel):
+    entries: list[Outcome] = Field(default_factory=list)
+    limited: bool = False
+
+    def append(self, step: int, kind: str, key: str, **data):
+        if len(self.entries) >= 128 or len(key) > 128:
+            self.limited = True
+            return
+        self.entries.append(Outcome(step=step, kind=kind, key=key, **data))
+
+    def observe(self, step: int, frame: Frame, node: dict, events: list[str], consumed: int, entered: bool):
+        """只看已到达的一步。动作是稿件声明，绝不调宿主或记录参数原文。"""
+        if self.limited:
+            return
+        if consumed < frame.consumed:
+            self.append(step, "event", events[consumed])
+        if entered:
+            for name, raw in (node.get("act") or {}).items():
+                if self.limited:
+                    return
+                args = raw if isinstance(raw, list) else [raw]
+                digest = hashlib.sha256(json.dumps(args, ensure_ascii=False).encode("utf8")).hexdigest()
+                self.append(step, "action", name, arguments_digest=digest)
+        if frame.status != "ready":
+            self.append(step, "pause", frame.key, after=frame.status)
+            return
+        for key in sorted(frame.before.keys() | frame.after.keys()):
+            before, after = [json.dumps(values[key], ensure_ascii=False) if key in values else None
+                             for values in (frame.before, frame.after)]
+            if before != after:
+                self.append(step, "variable", key, before=before, after=after)
+        if frame.marked:
+            self.append(step, "marked", frame.marked)
 
 
 class Expression(BaseModel):

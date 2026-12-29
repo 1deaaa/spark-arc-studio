@@ -118,7 +118,12 @@ export type Survey = {
   limited: boolean;
   unvisited: string[];
 };
+export type RouteOutcome = {
+  step:number; kind:'event'|'action'|'variable'|'marked'|'pause'; key:string;
+  before:string|null; after:string|null; arguments_digest:string|null;
+};
 export type KnowledgePage = {
+  outcomes?: {entries:RouteOutcome[];limited:boolean} | null;
   survey?: Survey | null;
   verdicts?: RouteVerdict[] | null;
   writing?: WritingFacts | null;
@@ -144,7 +149,7 @@ export function noteKey(note: KnowledgeNote) {
 }
 
 export async function requestReplay(project: string, path: string,
-  recording: ReplayRecord & { explore?: Exploration; checks?: RouteCheck[]; notes?: KnowledgeNote[]; baseline?: RouteSample; writing_scope?: WritingScope;
+  recording: ReplayRecord & { track_outcomes?:boolean; explore?: Exploration; checks?: RouteCheck[]; notes?: KnowledgeNote[]; baseline?: RouteSample; writing_scope?: WritingScope;
     sandbox?: { variables: unknown; events: string[]; played?: string[] } },
   offset: number, limit: number, signal: AbortSignal): Promise<KnowledgePage> {
   const file = path.split('/').map(encodeURIComponent).join('/');

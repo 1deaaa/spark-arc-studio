@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from story.arc_compatibility import inspect_arc
 from story.route_assertions import Expectation, RouteAssertions, Verdict
-from story.route_sandbox import Frame, Sandbox, SandboxInput
+from story.route_sandbox import Frame, OutcomeLog, Sandbox, SandboxInput
 from story.route_knowledge import Index, Knowledge, Note, Observation, Impact, WritingFacts, compare_knowledge, writing_facts
 from story.route_walker import ReplayError, Walker
 from story.route_exploration import Exploration, Survey, explore
@@ -31,6 +31,7 @@ class RouteSample(BaseModel):
 
 
 class Recording(RouteSample):
+    track_outcomes: bool = Field(default=False, description="按实际访问记录沙盒变化和动作声明，最多 128 项，不执行动作")
     explore: Exploration | None = None
     checks: list[Expectation] = Field(default_factory=list, max_length=32)
     baseline: RouteSample | None = Field(default=None, description="同版对照路线，独立重放标注和沙盒输入")
@@ -62,6 +63,7 @@ class ReplayReport(BaseModel):
     survey: Survey | None = None
     verdicts: list[Verdict] | None = None
     writing: WritingFacts | None = None
+    outcomes: OutcomeLog | None = None
 
 
 def replay(source: str, revision: str, recording: Recording, offset: int, limit: int) -> ReplayReport:
@@ -102,14 +104,18 @@ def replay(source: str, revision: str, recording: Recording, offset: int, limit:
 def _walk(scenes: list[dict], recording: RouteSample, knowledge: Knowledge, offset: int, limit: int,
           checks: RouteAssertions | None = None):
     revision = recording.revision
+    tracking = isinstance(recording, Recording) and recording.track_outcomes
     try:
-        if (recording.sandbox or checks) and any(not scene["dia"] for scene in scenes):
+        if (recording.sandbox or checks or tracking) and any(not scene["dia"] for scene in scenes):
             return ReplayReport(revision=revision, state="invalid", error="empty_sandbox_scene")
         walker = Walker(scenes)
     except (ValueError, RecursionError):
         return ReplayReport(revision=revision, state="invalid", error="parse_failed")
     report = ReplayReport(revision=revision, state="line")
     inputs = checks.initial if checks else recording.sandbox
+    if tracking:
+        report.outcomes = OutcomeLog()
+        inputs = inputs or SandboxInput()
     sandbox = Sandbox(inputs) if inputs else None
     entering = True
     visits = defaultdict(int)
@@ -123,6 +129,7 @@ def _walk(scenes: list[dict], recording: RouteSample, knowledge: Knowledge, offs
         address = walker.address()
         visits[address] += 1
         scene = scenes[walker.scene]
+        consumed = sandbox.consumed if sandbox else 0
         frame = sandbox.enter(scene, entering) if sandbox else None
         ready = frame is None or frame.status == "ready"
         observations = knowledge.visit(address, step, recording.steps) if ready else []
@@ -137,6 +144,8 @@ def _walk(scenes: list[dict], recording: RouteSample, knowledge: Knowledge, offs
             except ReplayError as exc:
                 report.state = "invalid"
                 report.error = str(exc).split(":", 1)[0]
+        if report.outcomes is not None and frame and sandbox and report.state != "invalid":
+            report.outcomes.observe(step, frame, node, sandbox.inputs.events, consumed, ready)
         if checks and frame and frame.status == "ready":
             checks.observe(step, scene["scene"], node, frame)
         if frame and frame.status != "ready":

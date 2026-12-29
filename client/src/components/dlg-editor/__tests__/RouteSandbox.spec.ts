@@ -14,6 +14,46 @@ vi.mock('../../stores/sceneStore', () => ({
 }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }));
 
+it('记下整条路线后沿用原开局比较，指回第一次不同的访问',async({onTestFinished})=>{
+  onTestFinished(()=>{request.mockReset();localStorage.clear();});
+  request.mockReset();
+  const path={steps:[null],index:1,cursors:[{scene:0,frames:[{index:0}]}]};
+  const reply=(revision:string,after:string)=>({ok:true,json:async()=>({
+    revision,state:'end',stops:[],outcomes:{limited:false,entries:[
+      {step:0,kind:'variable',key:'钥匙',before:'0',after,arguments_digest:null},
+    ]},
+  })});
+  let view=mount(RouteSandbox,{props:{revision:'a',...path}});
+  const click=async(name:string)=>{
+    await view.findAll('button').find(b=>b.text().startsWith('outcome.'+name))!.trigger('click');
+    await flushPromises();
+  };
+  await view.findAll('textarea')[0].setValue('{"钥匙":0}');
+  request.mockResolvedValueOnce(reply('a','1'));
+  await click('run');
+  await click('save');
+  view.unmount();
+  view=mount(RouteSandbox,{props:{revision:'b',...path}});
+  await view.findAll('textarea')[0].setValue('{"钥匙":5}');
+  request.mockResolvedValueOnce(reply('b','2'));
+  await click('compare');
+  expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({
+    track_outcomes:true,revision:'b',sandbox:{variables:{钥匙:0}},
+  });
+  expect(view.text()).toContain('0 → 1');
+  expect(view.text()).toContain('0 → 2');
+  const task=JSON.parse(view.get<HTMLTextAreaElement>('textarea[readonly]').element.value.split('\n\n').at(-1)!);
+  expect(task).toMatchObject({step:0,previous:{revision:'a',entry:{after:'1'}},
+    recording:{revision:'b',steps:[null],sandbox:{variables:{钥匙:0}}}});
+  expect(JSON.stringify(task)).not.toContain('潮声');
+  await click('first');
+  expect(view.emitted('seek')).toEqual([[0]]);
+  await view.setProps({steps:[]});
+  expect(view.text()).toContain('outcome.mismatch');
+  expect(view.text()).not.toContain('outcome.first');
+  view.unmount();
+});
+
 it('按当前访问试算并定位缺失输入，重填后丢弃旧响应', async () => {
   const props = {
     revision: 'v1', steps: [null, null, null], index: 1,

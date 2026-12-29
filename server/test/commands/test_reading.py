@@ -1003,12 +1003,14 @@ def test_saved_route_cli_mcp_and_web_share_addresses(api, capsys, tmp_path):
 
     api.app.include_router(files_router)
     api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "7"}
+    record.track_outcomes = True
     record.sandbox = SandboxInput(variables={"score": 5}, events=["bell"])
     local.write_text(record.model_dump_json(), encoding="utf-8")
     assert main(args, transport=httpx.MockTransport(dispatch)) == 0
     simulated = json.loads(capsys.readouterr().out)["data"]
     desk = api.post("/api/story-replay/demo/example.arc", json=record.model_dump())
     assert simulated == call(via_mcp, "7") == desk.json()
+    assert simulated["outcomes"] is not None
     assert simulated["stops"][0]["sandbox"]["before"] == {"score": 5}
     from story.route_exploration import Exploration
     record.explore = Exploration(mode="search")

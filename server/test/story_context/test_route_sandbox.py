@@ -36,6 +36,31 @@ def run(inputs, steps=(None, None, None, None), offset=0, source=SOURCE):
     return replay(source, "a", record, offset, 10)
 
 
+def test_outcomes_follow_visits_until_gate_and_keep_action_parameters_private():
+    source = SOURCE.replace("门开了", "门开了\n@act light:private_value")
+    record = Recording(format="sparkarc.route.v1", revision="a", steps=[None]*4, track_outcomes=True,
+                       sandbox={"variables": {"score": 1}, "events": ["bell", "bell"]})
+    log = replay(source, "a", record, 3, 1).outcomes
+    assert not log.limited and "private_value" not in log.model_dump_json()
+    assert [(row.step, row.kind, row.key) for row in log.entries] == [
+        (0, "event", "bell"), (0, "action", "light"), (1, "variable", "score"),
+        (1, "variable", "seen"), (2, "event", "bell"), (2, "action", "light"),
+        (3, "variable", "score"), (4, "pause", "bell"),
+    ]
+    assert log.entries[2].before == "1" and log.entries[2].after == "2"
+    assert log.entries[3].before is None and log.entries[3].after == "true"
+    other = replay(source.replace("private_value", "other"), "a", record, 0, 1)
+    assert log.entries[1].arguments_digest != other.outcomes.entries[1].arguments_digest
+    assert replay(source, "a", record.model_copy(update={"track_outcomes": False}), 0, 1).outcomes is None
+
+
+def test_outcomes_default_to_empty_inventory_and_bound_history():
+    record = Recording(format="sparkarc.route.v1", revision="a", steps=[None]*140, track_outcomes=True)
+    source = '# 夜\n@meta effects:{"key":"灯","op":"add","value":1}\n[旁白]\n亮了\n@next 夜'
+    log = replay(source, "a", record, 0, 1).outcomes
+    assert log.limited and len(log.entries) == 128 and log.entries[-1].after == "128"
+
+
 def test_sandbox_revisit_is_deterministic_and_only_applies_on_exit():
     inputs = {"variables": {"score": 1}, "events": ["bell", "bell"]}
     result = run(inputs)
