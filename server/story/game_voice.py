@@ -1,11 +1,12 @@
 """把选段录制编号绑定到实际走过的游戏游标，不接收音频或本机路径。"""
+from collections import Counter
 from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, StrictBool
 
 from story.dialogue_cues import Language, Track
-from story.game_package import GamePackage, PackageError, compile_package
+from story.game_package import CursorChange, GamePackage, PackageError, compile_package, cursor_change
 from story.game_runtime import TrialPath, replay_path
 
 
@@ -176,3 +177,53 @@ def check_captions(package: GamePackage, captions: GameCaptions) -> CaptionCheck
         seen.add(row.at)
     return CaptionCheck(revision=package.revision, language=captions.language,
                         translated=len(seen), original=len(package.lines) - len(seen))
+
+
+class CaptionQuestion(BaseModel):
+    at: int
+    reason: Literal["rewritten", "ambiguous", "structure", "not_found"]
+    candidate: int | None = None
+
+
+class CaptionReview(BaseModel):
+    revision: str
+    language: Language
+    change: CursorChange
+    kept: list[int]
+    review: list[CaptionQuestion]
+    written: bool = False
+
+
+def plan_captions(previous: GamePackage, current: GamePackage,
+                  captions: GameCaptions) -> tuple[CaptionReview, GameCaptions | None]:
+    """只有原位置仍可靠且原句未变才沿用。结构变更后的唯一同文也仅供作者核对。"""
+    check_captions(previous, captions)
+    current.verify_identity()
+    change = cursor_change(previous, current)
+    matches: dict[tuple[str, str, str], list[int]] = {}
+    counts = Counter()
+    if change == "structure":
+        counts.update((line.scene, line.speaker, line.text) for line in previous.lines)
+        for at, line in enumerate(current.lines):
+            matches.setdefault((line.scene, line.speaker, line.text), []).append(at)
+    kept: list[CaptionLine] = []
+    review: list[CaptionQuestion] = []
+    for row in captions.lines:
+        old = previous.lines[row.at]
+        if change != "structure":
+            if old.text == current.lines[row.at].text:
+                kept.append(row)
+            else:
+                review.append(CaptionQuestion(at=row.at, reason="rewritten", candidate=row.at))
+            continue
+        identity = old.scene, old.speaker, old.text
+        possible = matches.get(identity, [])
+        if len(possible) == 1 and counts[identity] == 1:
+            review.append(CaptionQuestion(at=row.at, reason="structure", candidate=possible[0]))
+        else:
+            review.append(CaptionQuestion(at=row.at, reason="ambiguous" if possible else "not_found"))
+    report = CaptionReview(revision=current.revision, language=captions.language, change=change,
+                           kept=[row.at for row in kept], review=review)
+    if not kept:
+        return report, None
+    return report, captions.model_copy(update={"revision": current.revision, "lines": kept})

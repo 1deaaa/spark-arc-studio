@@ -798,3 +798,9 @@ recording check 与 recording stage 也支持工作台「全部路线」导出�
 ### 检查游戏字幕
 
 `python -m commands recording captions --input captions.json --package story.json --json`。输入为工作台单独导出的 sparkarc.captions.v1，支持标准输入，最大 16 MiB。校验游戏版本、游标唯一性与范围、非空译文。输出 translated 和 original 分别为显示译文与沿用原文的游戏位置数，按整个包统计，包含未选路线。不输出正文，不校对语义。参见[双引擎字幕](../../presenter/Portable/README.md#给样例加入译文字幕)。
+
+### 改稿后沿用字幕
+
+`python -m commands recording carry --previous-package old/story.json --package story.json --input old/captions.json --json` 默认只读。kept 列出同版或仅台词变化时可继续显示原译的游标。review 中的 at 来自旧版，candidate 指新版可能位置。rewritten 需要检查改写，structure 只提示两版同场同人同句且唯一的位置，ambiguous 表示存在重句，not_found 表示未找到。变更结构后一律不自动迁移。
+
+追加 --output new-captions.json 仅将 kept 中的译文另存为新版，拒绝覆盖。没有可沿用的字幕时不建文件。检查 written 判断是否写出。有待复核项退出码为 5，即便已写出部分译文。命令不比较语境和情感变化。

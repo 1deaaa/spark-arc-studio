@@ -9,7 +9,7 @@ from story.route_check import Route, Scenario, check_route
 from .catalog import (
     GAME_BATCH, GAME_PROPOSAL, GAME_ARRIVALS, GAME_BOOKMARK, GAME_REPRODUCE, GAME_BUNDLE, GAME_HANDOFF, GAME_FEEDBACK, GAME_INIT, GAME_REPORT, GAME_SYNC, IDEA_BUILD, YARN_BUILD, INSTALL,
     ADAPTATION, BENCH, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, CHECK_SPRITES, SpriteCheckInput, SpriteCheckReport, SpriteCheckRow, RECEIVE_ART, GUIDE, AGENT_PROBE, AGENT_LINE, AGENT_THREAD, AGENT_LINK, GAME_BUILD, GAME_CHECK,
-    CheckRouteInput, ManuscriptInput, TRANSLATIONS, CAPTIONS, RECORDING_GUIDE, VOICE_BIND, VOICE_CHECK, VOICE_STAGE, REVIEW_CARD, ReadingCardInput, ReadingQuestions,
+    CheckRouteInput, ManuscriptInput, TRANSLATIONS, CAPTIONS, CAPTION_CARRY, RECORDING_GUIDE, VOICE_BIND, VOICE_CHECK, VOICE_STAGE, REVIEW_CARD, ReadingCardInput, ReadingQuestions,
 )
 from .guides import read_guide
 from .bench import run_bench
@@ -174,6 +174,11 @@ def execute_local(command, args):
         from .game_delivery import stage_voices
 
         return stage_voices(args).model_dump(), 0
+    if command == CAPTION_CARRY:
+        from .game_delivery import carry_captions
+
+        report = carry_captions(args)
+        return report.model_dump(), 5 if report.review else 0
     if command == CAPTIONS:
         from story.game_voice import check_captions
         from .game_delivery import read_story_package

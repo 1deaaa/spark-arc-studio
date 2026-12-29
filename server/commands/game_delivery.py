@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from story.game_bindings import BindingTrace, EventCoverage
 from story.game_package import PackageError, cursor_change
 from .catalog import (
-    VoiceStageInput, StagedVoices, VoiceCheckInput, BundleInput, BundleItem, BundleReport, BundleUnit, HandoffSource,
+    CaptionCarryInput, VoiceStageInput, StagedVoices, VoiceCheckInput, BundleInput, BundleItem, BundleReport, BundleUnit, HandoffSource,
     ArrivalInput, ArrivalReport, ProposalInput, ProposalReport, BookmarkInput, ReproduceInput, GameBatchInput, GameBatchItem, GameBatchRow, GameBatchReport, GameInitInput, GameInitReceipt, GameInput, GameCheckInput,
     HostObservation, GameReport, GameReportInput, ReplayChanges, IdeaBuildInput, YarnBuildInput, YarnReport, HandoffInput, FeedbackInput,
 )
@@ -767,6 +767,18 @@ def read_story_package(name: str):
     from story.game_package import GamePackage
 
     return _parse_delivery(_delivery_text(name), GamePackage)
+
+
+def carry_captions(args: CaptionCarryInput):
+    from story.game_voice import plan_captions
+
+    previous = read_story_package(args.previous_package)
+    current = read_story_package(args.package)
+    result, new_file = plan_captions(previous, current, args.input)
+    if args.output and new_file:
+        _write_json(Path(args.output), new_file)
+        result.written = True
+    return result
 
 
 def check_voices(args: VoiceCheckInput):

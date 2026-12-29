@@ -631,3 +631,39 @@ def test_recording_stage_publishes_only_complete_wav_directory(tmp_path):
     assert sorted(p.name for p in (target / "voices" / mapping.revision).iterdir()) == ["0.wav", "1.wav"]
     with pytest.raises(PackageError):
         stage_voices(args)
+
+
+def test_caption_carry_only_keeps_unchanged_dialogue_at_stable_positions(tmp_path, capsys):
+    source = "# 海港\n[旁白]\n别走。\n等船。\n别走。\n"
+    original = compile_package(source)[0]
+    old, new, incoming, output = (tmp_path / name for name in ("old.json", "new.json", "en.json", "out.json"))
+    old.write_text(original.model_dump_json(), encoding="utf8")
+    rows = [{"at": i, "text": f"private-{i}"} for i in range(len(original.lines))]
+    assert len(rows) == 3
+    incoming.write_text(json.dumps(dict(format="sparkarc.captions.v1", revision=original.revision,
+                                        language="en", lines=rows)), encoding="utf8")
+    base = ["recording", "carry", "--input", str(incoming), "--previous-package", str(old),
+            "--package", str(new), "--json"]
+
+    def run(script, write=False, code=5):
+        current = compile_package(script)[0]
+        new.write_text(current.model_dump_json(), encoding="utf8")
+        assert main(base + (["--output", str(output)] if write else [])) == code
+        report = capsys.readouterr().out
+        assert "private-" not in report
+        return json.loads(report).get("data")
+
+    assert run(source, code=0)["kept"] == [0, 1, 2]
+    removed = run(source.replace("别走。", "", 1), write=True)
+    assert not removed["written"] and not output.exists()
+    assert sorted(row["reason"] for row in removed["review"]) == ["ambiguous", "ambiguous", "structure"]
+    changed = source.replace("等船。", "等我。")
+    preview = run(changed)
+    assert not preview["written"] and not output.exists()
+    assert preview["kept"] == [0, 2] and preview["review"] == [{"at": 1, "reason": "rewritten", "candidate": 1}]
+    assert run(changed, write=True)["written"]
+    saved = json.loads(output.read_bytes())
+    assert saved["revision"] == compile_package(changed)[0].revision
+    assert saved["lines"] == [rows[0], rows[2]]
+    run(source, write=True, code=2)
+    assert json.loads(output.read_bytes()) == saved

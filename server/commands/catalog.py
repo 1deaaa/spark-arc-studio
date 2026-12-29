@@ -26,7 +26,7 @@ from story.trial_bookmark import BookmarkReport, TrialBookmark, TrialCase, Trial
 from story.game_review import FeedbackReport, ReaderFocus, ReplayPoint, ReviewPlan
 from story.thread_revision import ThreadBrief
 from story.idea_contract import IdeaFile, IdeaSequence
-from story.game_voice import GameCaptions, CaptionCheck, VoiceMap, VoiceRequest, VoiceCheck
+from story.game_voice import GameCaptions, CaptionCheck, CaptionReview, VoiceMap, VoiceRequest, VoiceCheck
 from story.dialogue_cues import TranslationCheck, TranslationSheet
 from story.recording_guide import GuideQuery, RecordingSheet, VoiceGuide
 from story.context_pack import ContextQuery, ContextPack
@@ -327,6 +327,11 @@ class ReadingQuestions(BaseModel):
 class CaptionInput(Arguments):
     input: GameCaptions = Field(description="作者授权的 captions.json 或 -")
     package: str = Field(min_length=1, description="目标游戏包 story.json")
+
+
+class CaptionCarryInput(CaptionInput):
+    previous_package: str = Field(min_length=1, description="与字幕对应的旧版 story.json")
+    output: str | None = Field(default=None, min_length=1, description="另存可沿用的字幕。不指定时只核对")
 
 
 class VoiceCheckInput(Arguments):
@@ -756,6 +761,10 @@ VOICE_STAGE = Command("recording.stage", "只将完整匹配的 PCM WAV 复制�
                       VoiceStageInput, False, StagedVoices, local=True, effect="create_local_file",
                       example_args=("--input", "route.voice-map.json", "--package", "story.json", "--clips", "voices",
                                     "--output", "voice-kit"))
+CAPTION_CARRY = Command("recording.carry", "对照两版游戏包，按需另存可沿用的字幕",
+                        CaptionCarryInput, False, CaptionReview, local=True, effect="create_local_file",
+                        input_limit=16 * 1024 * 1024,
+                        example_args=("--input", "captions.json", "--previous-package", "old.json", "--package", "story.json"))
 CAPTIONS = Command("recording.captions", "检查游戏字幕版本和台词位置，统计仍显示原文的位置",
                    CaptionInput, False, CaptionCheck, local=True, input_limit=16 * 1024 * 1024,
                    example_args=("--input", "captions.json", "--package", "story.json"))
@@ -809,6 +818,6 @@ STATUS = Command("change.status", "查询当前项目改稿状态", StatusInput,
 
 COMMANDS = {cmd.name: cmd for cmd in (
     PROJECTS, WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART, RECEIVE_ART, CHECK_SPRITES, CHAPTERS, SCENE, OUTLINE, OUTLINE_PLAN, RECEIPTS, CHECK_ROUTE, MANUSCRIPT, VERIFY_ARCHIVE, BENCH, GUIDE, AGENT_PROBE, AGENT_LINE, AGENT_THREAD, AGENT_LINK, ADAPTATION,
-    INSTALL, REVIEW_CARD, TRANSLATIONS, CAPTIONS, RECORDING_GUIDE, VOICE_BIND, VOICE_CHECK, VOICE_STAGE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_PROPOSAL, GAME_ARRIVALS, GAME_REPRODUCE, GAME_CHECK,
+    INSTALL, REVIEW_CARD, TRANSLATIONS, CAPTIONS, CAPTION_CARRY, RECORDING_GUIDE, VOICE_BIND, VOICE_CHECK, VOICE_STAGE, IDEA_BUILD, YARN_BUILD, GAME_HANDOFF, GAME_FEEDBACK, GAME_REPORT, GAME_BATCH, GAME_BUNDLE, GAME_INIT, GAME_SYNC, GAME_BUILD, GAME_BOOKMARK, GAME_PROPOSAL, GAME_ARRIVALS, GAME_REPRODUCE, GAME_CHECK,
     INSPECT, PROPOSE, STATUS, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, PASSAGE_IMPACT, IMPACTS, REFERENCES, IMAGES, SEARCH, SUMMARY, REPLAY, SAMPLE, DOCTOR, DISCOVER,
 )}

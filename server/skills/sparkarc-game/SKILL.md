@@ -281,3 +281,5 @@ if ($LASTEXITCODE -ne 0 -or $log -notcontains "SPARKARC_PACK_OK $hash" -or ($log
 ### 作者只交付字幕时
 
 只读取获准的 captions.json 和目标 story.json。运行 `recording captions --input captions.json --package story.json --json`，核对语言、已译和保留原文的位置数。失败时让作者从对应版本重新导出，不改版本号。无需录音、模型或录制单。样例加载 Unity/Assets/Resources/captions.json 或 Godot/captions.json，已有本地化资源时先对照差异。正式宿主以 revision 和 at 查询显示文字，缺译回退原文，不改游戏包。核对书签回访、不同分支及原文切换。译文属于作品内容，未经授权不发布。
+
+更新游戏字幕时，先在授权范围内运行 `recording carry --previous-package old/story.json --package story.json --input old/captions.json --json`。向作者列出 kept 与 review 的数量及位置。结构变化时 candidate 只是核对线索，不代表能自动搬用。作者需要保留可沿用部分时追加 --output 新文件.json。退出码 5 表示需要人工复核，检查 written 确认是否已生成部分文件。对新文件再次运行 recording captions 后交还，不得用补写版本号代替核对。
