@@ -2124,6 +2124,8 @@ const zhCN = {
     scene: '选段',
   },
   novelSearch: {
+    lastWritten: "上次动笔",
+    lastOpened: "上次打开",
     penReturn: "回到停笔处",
     startProject: "给故事取个名字，再选写小说还是剧本。",
     checkDirectory: "核对作品目录后，就能打开或新建稿件。",

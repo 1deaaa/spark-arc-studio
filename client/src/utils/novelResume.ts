@@ -39,9 +39,17 @@ export async function readPen(id: string, body: string) {
   return quote ? { quote, caret: { start:mark.offset, end:mark.offset, affinity:mark.affinity } } : null;
 }
 
-function key(project: string) {
+export type ChapterVisit = 'opened' | 'written';
+
+function key(project: string, visit: ChapterVisit = 'opened') {
   const owner = getUserId();
-  return owner && project ? 'novel-resume:' + JSON.stringify([owner, project]) : null;
+  const prefix = visit === 'written' ? 'novel-written:' : 'novel-resume:';
+  return owner && project ? prefix + JSON.stringify([owner, project]) : null;
+}
+
+export function rememberWriting(project: string, unitId: string) {
+  const id = key(project, 'written');
+  if (id && unitId) cache.save(id, { unitId });
 }
 
 export function rememberChapter(project: string, path: string, unitId?: string | null) {
@@ -49,12 +57,12 @@ export function rememberChapter(project: string, path: string, unitId?: string |
   if (id && path.endsWith('.md')) cache.save(id, unitId ? { unitId } : path);
 }
 
-export function lastChapter(project: string): { unitId: string } | { path: string } | null {
-  const id = key(project);
+export function lastChapter(project: string, visit: ChapterVisit = 'opened'): { unitId: string } | { path: string } | null {
+  const id = key(project, visit);
   const value = id && cache.load<unknown>(id);
   if (value && typeof value === 'object' && 'unitId' in value && typeof value.unitId === 'string' && value.unitId) {
     return { unitId: value.unitId };
   }
   // 升级前仅记录路径，成功读取后再迁移到稿件身份。
-  return typeof value === 'string' && value.endsWith('.md') ? { path: value } : null;
+  return visit === 'opened' && typeof value === 'string' && value.endsWith('.md') ? { path: value } : null;
 }

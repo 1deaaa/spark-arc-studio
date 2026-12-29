@@ -11,9 +11,16 @@
       </UiButton>
       <template v-else>
         <button v-if="target" class="bookmark" :disabled="busy" @click="open(target.path)">
-          <BookOpen :size="18" />
-          <span>{{ recent ? t('novelSearch.resume') : t('novelSearch.openFirst') }}</span>
+          <component :is="written ? Feather : BookOpen" :size="18" />
+          <span>{{ written ? t('novelSearch.lastWritten') : recent ? t('novelSearch.resume') : t('novelSearch.openFirst') }}</span>
           <strong>{{ target.path }}</strong>
+          <ArrowRight :size="16" />
+        </button>
+        <button v-if="written && recent && written.path !== recent.path" type="button" class="bookmark lookup"
+          :disabled="busy" @click="open(recent.path)">
+          <BookOpen :size="16" />
+          <span>{{ t('novelSearch.lastOpened') }}</span>
+          <strong>{{ recent.path }}</strong>
           <ArrowRight :size="16" />
         </button>
         <UiButton :type="target ? 'default' : 'primary'" :disabled="busy" @click="open()">
@@ -27,7 +34,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { ArrowRight, BookOpen, Plus, RefreshCw } from '@lucide/vue';
+import { ArrowRight, BookOpen, Feather, Plus, RefreshCw } from '@lucide/vue';
 import { UiButton } from '@/components/controls';
 import { useProjectStore } from '@/components/stores/projectStore';
 import { useSceneStore } from '@/components/stores/sceneStore';
@@ -50,9 +57,11 @@ const ready = computed(() => {
   return !!tree && tree.owner === getUserId() && tree.project === project.value
     && tree.format === (novel.value ? 'novel' : 'arc') && !files.recovery;
 });
-const recent = computed(() => ready.value && novel.value ? files.resumeChapter(project.value) : null);
+const choosing = computed(() => ready.value && novel.value && !scene.currentFilePath);
+const recent = computed(() => choosing.value ? files.resumeChapter(project.value) : null);
+const written = computed(() => choosing.value ? files.resumeChapter(project.value, 'written') : null);
 const target = computed(() => ready.value
-  ? recent.value ?? flattenFileTree(files.fileTree).find(item => item.type === 'story' && item.path)
+  ? written.value ?? recent.value ?? flattenFileTree(files.fileTree).find(item => item.type === 'story' && item.path)
   : null);
 const hint = computed(() => {
   if (!project.value) return t('novelSearch.startProject');
@@ -99,6 +108,7 @@ async function open(path?: string) {
   border:0; border-block:1px dashed var(--spark-revision-rule); cursor:pointer;
   background:linear-gradient(112deg,transparent,var(--spark-revision-wash) 38%,transparent);
 }
+.lookup { background:none; color:var(--spark-text-muted); }
 .bookmark svg { grid-row:1 / 3; }
 .bookmark svg:last-child { grid-column:3; }
 .bookmark span { font-size:14px; }

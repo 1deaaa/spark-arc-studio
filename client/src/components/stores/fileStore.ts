@@ -1,5 +1,5 @@
 import type { ManuscriptTarget } from '@/services/storyService';
-import { lastChapter } from '@/utils/novelResume';
+import { lastChapter, type ChapterVisit } from '@/utils/novelResume';
 import { defineStore } from 'pinia';
 import { fetchStoryFile, fetchFileTree, createFileOrFolder, deleteFileOrFolder, renameFileOrFolder } from '@/services/api';
 import { useProjectStore } from './projectStore';
@@ -132,11 +132,11 @@ export const useFileStore = defineStore('file', {
       this.selectedFile = null;
       this.clearSelection();
     },
-    resumeChapter(project: string) {
+    resumeChapter(project: string, visit: ChapterVisit = 'opened') {
       const tree = this.confirmedTree;
       if (!tree || tree.project !== project || tree.owner !== getUserId() || tree.format !== 'novel'
           || this.recovery || useProjectStore().currentProject !== project) return null;
-      const last = lastChapter(project);
+      const last = lastChapter(project, visit);
       if (!last) return null;
       const stories = flattenFileTree(this.fileTree).filter(item => item.type === 'story');
       const matches = stories.filter(item => 'unitId' in last ? item.unit_id === last.unitId : item.path === last.path);

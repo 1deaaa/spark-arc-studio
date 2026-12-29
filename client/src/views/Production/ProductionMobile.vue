@@ -362,8 +362,12 @@ async function openConfirmedChapter() {
     return;
   }
   const recent = isNovelMode.value && fileStore.resumeChapter(project);
-  if (recent) {
-    await fileStore.setCurrentFile(project, recent.path, true);
+  const written = isNovelMode.value && fileStore.resumeChapter(project, 'written');
+  // 查资料和写正文停在不同章时，让作者选择，保留已有的打开状态。
+  if (written && recent && written.path !== recent.path) return;
+  const target = written || recent;
+  if (target) {
+    await fileStore.setCurrentFile(project, target.path, true);
   } else if ((!isNovelMode.value || !lastChapter(project)) && storyOptions.value[0]?.value) {
     await handleFileChange(storyOptions.value[0].value);
   }

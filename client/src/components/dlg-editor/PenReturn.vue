@@ -16,19 +16,20 @@ import { useI18n } from 'vue-i18n';
 import { useFileStore } from '@/components/stores/fileStore';
 import { getUserId } from '@/services/apiClient';
 import { focusNovelRange, novelRangeOffsets, restoreNovelSelection } from '@/services/novelSearch';
-import { penKey, readPen, savePen } from '@/utils/novelResume';
+import { penKey, readPen, rememberWriting, savePen } from '@/utils/novelResume';
 
 const props = defineProps<{
   project: string; path: string; body: string; editor: HTMLElement | null; frame: HTMLElement | null;
 }>();
 const files = useFileStore();
 const { t } = useI18n();
-const id = computed(() => {
+const chapter = computed(() => {
   const tree = files.confirmedTree;
   if (!tree || tree.project !== props.project || tree.owner !== getUserId() || tree.format !== 'novel' || files.recovery) return '';
-  for (const [unit, path] of files.pathsByUnit) if (path === props.path) return penKey(props.project, unit);
+  for (const [unit, path] of files.pathsByUnit) if (path === props.path) return unit;
   return '';
 });
+const id = computed(() => penKey(props.project, chapter.value));
 const mark = shallowRef<Awaited<ReturnType<typeof readPen>>>(null);
 let edited = false;
 let revision = 0;
@@ -50,6 +51,10 @@ watch([id, () => props.body], async ([key, body]) => {
 
 // 只记输入后的光标。翻页、搜索、选段不会挪动停笔处。等输入暂停后再遍历正文。
 function capture(body: string) {
+  // 输入发生时记录章节，避免上章延迟完成的摘要计算把人带回旧章。
+  if (!edited && chapter.value && id.value === penKey(props.project, chapter.value)) {
+    rememberWriting(props.project, chapter.value);
+  }
   edited = true;
   mark.value = null;
   clearTimeout(timer);

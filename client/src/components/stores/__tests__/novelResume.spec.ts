@@ -7,7 +7,7 @@ import { useProjectStore } from '../projectStore';
 import { useSceneStore } from '../sceneStore';
 import { mount } from '@vue/test-utils';
 import PenReturn from '@/components/dlg-editor/PenReturn.vue';
-import { penKey, readPen } from '@/utils/novelResume';
+import { penKey, readPen, rememberChapter } from '@/utils/novelResume';
 
 vi.mock('vue-i18n', async () => ({
   ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'), useI18n: () => ({ t: (key: string) => key }),
@@ -133,6 +133,9 @@ it('停笔记录随章节身份移动，正文变化、同名替换、切换账�
   expect(localStorage.getItem('spark_cache_'+key)).not.toContain('雨夜');
   api.fetchFileTree.mockResolvedValue([{...other,unit_id:'chapter'},{...target,unit_id:'new'}]);
   await files.loadFileTree(novel,'novel');
+  rememberChapter(novel,target.path,'new');
+  expect(files.resumeChapter(novel)?.path).toBe(target.path);
+  expect(files.resumeChapter(novel,'written')?.path).toBe(other.path);
   const view=mount(PenReturn,{props:{...props,path:other.path}});
   await vi.waitFor(()=>expect(view.text()).toContain('雨夜🌧灯'));
   await view.setProps({body:'晴天\n🌧灯还亮着'});
@@ -140,6 +143,7 @@ it('停笔记录随章节身份移动，正文变化、同名替换、切换账�
   expect(await readPen(key,'晴天\n🌧灯还亮着')).toBeNull();
   expect(await readPen(penKey(novel,'new'),body)).toBeNull();
   setUserId('10');
+  expect(files.resumeChapter(novel,'written')).toBeNull();
   expect(await readPen(penKey(novel,'chapter'),body)).toBeNull();
   view.unmount();
   editor.remove();

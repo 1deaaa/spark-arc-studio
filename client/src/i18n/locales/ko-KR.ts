@@ -2124,6 +2124,8 @@ const koKR = {
     scene: '발췌',
   },
   novelSearch: {
+    lastWritten: "마지막으로 쓴 장",
+    lastOpened: "마지막으로 연 장",
     penReturn: "마지막으로 쓰던 곳으로",
     startProject: "작품 이름을 짓고 소설이나 대본을 선택하세요.",
     checkDirectory: "작품 목록을 확인한 후 원고를 열거나 만들 수 있습니다.",
