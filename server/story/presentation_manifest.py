@@ -6,6 +6,7 @@ manifest 的 ``ignore.unity.nodeKeys`` 忽略整个节点字段。
 
 from __future__ import annotations
 
+from collections import Counter
 from contextlib import contextmanager
 import json
 import os
@@ -75,7 +76,8 @@ class SpriteConflict(PresentationAssetError):
 
 
 def missing_sprite_roles(characters: dict[str, str], assets: dict) -> list[dict[str, str]]:
-    """复用演出设置的缺图判断，旧姓名绑定也视为已有立绘。"""
+    """传入完整普通角色表。旧姓名绑定只在可唯一辨认时计入。"""
+    counts = Counter(characters.values())
     covered = set()
     for asset in assets.values():
         if isinstance(asset, dict) and asset.get("type") == "character_sprite":
@@ -84,7 +86,7 @@ def missing_sprite_roles(characters: dict[str, str], assets: dict) -> list[dict[
             if key:
                 covered.add(str(int(key)) if key.isascii() and key.isdigit() and len(key) <= 20 else key)
     return [{"id": cid, "name": name} for cid, name in characters.items()
-            if cid not in covered and (name not in covered or name.isdecimal())]
+            if cid not in covered and (name not in covered or name.isdecimal() or counts[name] > 1)]
 
 
 def verify_sprite_png(data: bytes) -> tuple[int, int]:
@@ -373,9 +375,10 @@ def upload_presentation_asset(
             from core.character_store import existing_character_records
             cid = (metadata or {}).get("characterId", "")
             records = existing_character_records(user_id, project_name)
+            names = {key: row["name"] for key, row in records.items() if int(key) >= 0}
             if (not cid.isascii() or not cid.isdecimal() or not expected_missing_name.strip()
                     or records.get(cid, {}).get("name") != expected_missing_name
-                    or not missing_sprite_roles({cid: expected_missing_name}, manifest["assets"])):
+                    or not any(row["id"] == cid for row in missing_sprite_roles(names, manifest["assets"]))):
                 raise SpriteConflict("角色已变更或已有立绘，请刷新后核对")
         asset_id = f"{config['prefix']}_{uuid.uuid4().hex[:12]}"
         rel_path = f"{config['dir']}/{asset_id}{ext}"

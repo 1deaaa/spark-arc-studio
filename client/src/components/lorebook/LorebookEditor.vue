@@ -37,7 +37,7 @@
       >
         <template #portraits="{ character }">
           <ProfileSpriteProof v-if="projectStore.currentProject" :key="JSON.stringify([projectStore.currentProject, character.id])"
-            :project="projectStore.currentProject" :character="character" :assets="manifestAssets" />
+            :project="projectStore.currentProject" :character="character" :allow-name="!identity.ambiguous(character.name)" :assets="manifestAssets" />
         </template>
       </CharacterAtlas>
 
@@ -61,7 +61,7 @@
                 class="character-card"
               >
                 <template #header>
-                  <span class="character-name">{{ ch.id === -1 ? t('components.lorebookEditor.narrator') : (ch.name || t('components.lorebookEditor.characterN', { n: ch.id })) }}</span>
+                  <span class="character-name">{{ ch.id === -1 ? t('components.lorebookEditor.narrator') : (identity.label(ch.id) || t('components.lorebookEditor.characterN', { n: ch.id })) }}</span>
                 </template>
                 <template #header-extra>
                   <ui-space :size="4">
@@ -71,7 +71,7 @@
                           size="tiny"
                           type="primary"
                           circle
-                          :aria-label="t('components.lorebookEditor.spriteModalTitle', { name: ch.name || t('components.lorebookEditor.characterN', { n: ch.id }) })"
+                          :aria-label="t('components.lorebookEditor.spriteModalTitle', { name: identity.label(ch.id) || t('components.lorebookEditor.characterN', { n: ch.id }) })"
                           @click="openCharacterSpriteModal(ch)"
                         >
                           <template #icon>
@@ -79,7 +79,7 @@
                           </template>
                         </ui-button>
                       </template>
-                      {{ t('components.lorebookEditor.spriteModalTitle', { name: ch.name || t('components.lorebookEditor.characterN', { n: ch.id }) }) }}
+                      {{ t('components.lorebookEditor.spriteModalTitle', { name: identity.label(ch.id) || t('components.lorebookEditor.characterN', { n: ch.id }) }) }}
                     </ui-tooltip>
                     <ui-button size="tiny" @click="renameCharacter(ch)" :disabled="ch.id === -1">
                       <template #icon>
@@ -100,7 +100,7 @@
                         </ui-button>
                       </template>
                       <template #default>
-                        {{ t('components.lorebookEditor.confirmDeleteCharacter', { name: ch.name || t('components.lorebookEditor.characterN', { n: ch.id }) }) }}
+                        {{ t('components.lorebookEditor.confirmDeleteCharacter', { name: identity.label(ch.id) || t('components.lorebookEditor.characterN', { n: ch.id }) }) }}
                       </template>
                     </ui-popconfirm>
                     <ui-button v-else size="tiny" type="error" disabled>
@@ -137,7 +137,7 @@
     <ui-modal
       v-model:show="characterSpriteModalVisible"
       preset="card"
-      :title="activeSpriteCharacter ? t('components.lorebookEditor.spriteModalTitle', { name: activeSpriteCharacter.name || t('components.lorebookEditor.characterN', { n: activeSpriteCharacter.id }) }) : t('components.lorebookEditor.spriteModalFallbackTitle')"
+      :title="activeSpriteCharacter ? t('components.lorebookEditor.spriteModalTitle', { name: identity.label(activeSpriteCharacter.id) || t('components.lorebookEditor.characterN', { n: activeSpriteCharacter.id }) }) : t('components.lorebookEditor.spriteModalFallbackTitle')"
       class="character-sprite-modal"
       :bordered="false"
       style="max-width: 680px;"
@@ -237,6 +237,7 @@
 </template>
 
 <script setup lang="ts">
+import { characterIdentity } from '@/services/characterIdentity';
 import ArtHandoff from '@/components/share/ArtHandoff.vue';
 import { ref, shallowReactive, onMounted, onBeforeUnmount, computed, nextTick, onActivated, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -315,6 +316,7 @@ const characterAtlasRef = ref<{ revealCharacter: (id: number | string, openProfi
 const characterGraphLoading = ref(false);
 let characterGraphPollTimer: ReturnType<typeof setTimeout> | null = null;
 const characterSpriteModalVisible = ref(false);
+const identity = computed(() => characterIdentity(characters.value));
 const activeSpriteCharacter = ref<any | null>(null);
 const characterSpritePrompt = ref('');
 const characterSpriteFileInputRef = ref<HTMLInputElement | null>(null);
@@ -338,7 +340,7 @@ const manifestAssets = computed<Record<string, PresentationAsset>>(() => {
 });
 
 const activeCharacterSpriteAssets = computed(() => activeSpriteCharacter.value
-  ? characterSpriteVersions(manifestAssets.value, activeSpriteCharacter.value).map(row => row.asset) : []);
+  ? characterSpriteVersions(manifestAssets.value, activeSpriteCharacter.value, !identity.value.ambiguous(activeSpriteCharacter.value.name)).map(row => row.asset) : []);
 
 const availableImageModels = computed(() => imageModels.value.filter(model => model.api_key_set !== false));
 
@@ -791,9 +793,11 @@ async function saveAtlasCharacter(payload: { character: any; name: string; conte
   const projectName = projectStore.currentProject;
   if (!projectName) return complete(false);
   const oldName = payload.character.name;
+  let skipped = false;
   try {
-    await saveCharacterApi(projectName, payload.character.id, payload.content,
+    const result = await saveCharacterApi(projectName, payload.character.id, payload.content,
       { name: oldName, content: payload.character.content || '' }, payload.name !== oldName ? payload.name : undefined);
+    skipped = !!result?.speakerSyncSkipped;
   } catch (error) {
     if (error instanceof ProfileChanged) return complete(false, error.current);
     complete(false);
@@ -802,13 +806,15 @@ async function saveAtlasCharacter(payload: { character: any; name: string; conte
   }
   complete(true);
   if (projectName !== projectStore.currentProject) return;
-  if (payload.name !== oldName) sceneStore.renameSpeaker(oldName, payload.name);
+  if (!skipped && payload.name !== oldName) sceneStore.renameSpeaker(oldName, payload.name);
   try {
     await loadCharacters();
     markCharacterGraphStale();
     await characterStore.reload(projectName);
     window.dispatchEvent(new CustomEvent('saved'));
-    bus.emit('toast', { type: 'success', message: t('views.characters.saved') });
+    bus.emit('toast', skipped
+      ? { type: 'warning', message: t('views.characters.skippedSpeakers') }
+      : { type: 'success', message: t('views.characters.saved') });
   } catch {
     bus.emit('toast', { type: 'warning', message: t('reviewDesk.reloadProfile') });
   }
@@ -885,8 +891,9 @@ async function renameCharacter(ch) {
     const draft = drafts.get(ch.id);
     if (draft) await draft.flush();
     if (draft?.dirty() || !characters.value.includes(ch)) return;
-    await saveCharacterApi(projectStore.currentProject, ch.id, ch.content, { name: oldName, content: ch.content }, normalizedNewName);
-    sceneStore.renameSpeaker(oldName, normalizedNewName);
+    const result = await saveCharacterApi(projectStore.currentProject, ch.id, ch.content, { name: oldName, content: ch.content }, normalizedNewName);
+    if (result?.speakerSyncSkipped) bus.emit('toast', { type: 'warning', message: t('views.characters.skippedSpeakers') });
+    else sceneStore.renameSpeaker(oldName, normalizedNewName);
     await loadCharacters();
     markCharacterGraphStale();
     await characterStore.reload(projectStore.currentProject);

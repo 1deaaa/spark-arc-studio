@@ -1,3 +1,4 @@
+import { namesToIds } from '@/services/characterIdentity';
 import type { FrameFocus, PresentationAsset } from '@/services/presentationService';
 
 export function frameFocus(point?: FrameFocus): FrameFocus {
@@ -88,16 +89,13 @@ export function resolveDialogueCharacterId(
   }
 
   const idToName = normalizedCharacterMap(charMap);
-  const nameToId = new Map<string, string>();
-  for (const [id, name] of idToName.entries()) {
-    nameToId.set(name, id);
-  }
-
+  const nameToId = namesToIds(idToName);
   const rawCandidates = [rawChr, speaker].filter(Boolean);
   for (const rawCandidate of rawCandidates) {
     const candidate = normalizeCharacterKey(rawCandidate);
     if (idToName.has(candidate)) return candidate;
     const mappedId = nameToId.get(rawCandidate);
+    if (mappedId === null) return '';
     if (mappedId) return mappedId;
   }
 
@@ -123,11 +121,11 @@ function compareNewest(
 }
 
 /** 人物页同时列出旧库按姓名绑定的素材。网页默认立绘仍只按解析出的角色编号选择。 */
-export function characterSpriteVersions(assets: Record<string, PresentationAsset>, character: {id: number|string; name: string}) {
+export function characterSpriteVersions(assets: Record<string, PresentationAsset>, character: {id: number|string; name: string}, allowName = true) {
   const keys = new Set([normalizeCharacterKey(character.id)].filter(Boolean));
   const name = normalizeText(character.name);
   // 数字姓名与另一位角色的编号冲突时，优先按编号归属。
-  if (name && !/^-?\d+$/.test(name)) keys.add(name);
+  if (allowName && name && !/^-?\d+$/.test(name)) keys.add(name);
   return Object.entries(assets)
     .filter(([, asset]) => asset?.type === 'character_sprite' && keys.has(normalizeCharacterKey(asset.characterId)))
     .map(([key, asset]) => ({ key, asset }))

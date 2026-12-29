@@ -5324,6 +5324,7 @@ const koKR = {
     },
     characters: {
       title: '캐릭터 설정', subtitle: '프로필과 설정 연결을 정리하고 필요할 때 진영별로 보기',
+      skippedSpeakers: "저장했습니다. 이전 이름을 쓰는 다른 인물이 있어 대사 이름을 유지했습니다. 각 대사를 확인하세요.",
       searchPlaceholder: '이름, 역할 또는 설정 검색', groupByFaction: '진영별 그룹화', allFactions: '모든 진영',
       zoomOut: '축소', zoomIn: '확대', fitView: '화면에 맞추기', addCharacter: '캐릭터 추가', memberCount: '{count}명',
       verifiedRelation: '프로필에서 확인된 연결', openProfileHint: '클릭하여 프로필 열기',
@@ -6054,6 +6055,8 @@ const koKR = {
       backgroundLibraryUploadFailed: '공용 배경 업로드에 실패했습니다',
       backgroundLibrarySelect: '프로젝트 배경에서 선택',
       explicitSprite: "이 대사의 인물 이미지",
+      chooseSprite: "이 대사의 스탠딩 이미지 선택",
+      ambiguousSpeaker: "같은 이름이 여러 명이라 자동 표시를 중단했습니다. 번호로 이미지를 선택하세요.",
       explicitSpritePlaceholder: "비워 두면 화자에 맞춰 표시합니다",
       conceptionLabel: '연출 구상',
       conceptionPlaceholder: '이 노드의 장소, 시간, 날씨, 인물 동작, 감정, 구도와 조명을 설명합니다. AI 작가도 이 구상을 작성할 수 있습니다.',

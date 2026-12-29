@@ -41,6 +41,7 @@ import ScriptImageReferences from '../dlg-editor/ScriptImageReferences.vue';
 
 const props = defineProps<{
   project: string;
+  allowName?: boolean;
   character: { id: number|string; name: string };
   assets: Record<string, PresentationAsset>;
 }>();
@@ -48,7 +49,7 @@ const { t } = useI18n();
 const expanded = ref(false);
 const picked = ref('');
 const failed = ref(new Set<string>());
-const portraits = computed(() => characterSpriteVersions(props.assets, props.character));
+const portraits = computed(() => characterSpriteVersions(props.assets, props.character, props.allowName !== false));
 const automatic = computed(() => selectDefaultCharacterSprite(props.assets, String(props.character.id)));
 const current = computed(() => portraits.value.find(row => row.key === picked.value)
   ?? portraits.value.find(row => row.asset === automatic.value?.asset) ?? portraits.value[0]);

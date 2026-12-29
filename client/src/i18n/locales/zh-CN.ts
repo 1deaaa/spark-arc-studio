@@ -5328,6 +5328,7 @@ const zhCN = {
     characters: {
       title: '角色设定',
       subtitle: '梳理角色档案与设定关联，按需查看阵营分组',
+      skippedSpeakers: "已保存。还有人使用原名，剧本台词未改名，请逐句核对。",
       searchPlaceholder: '搜索角色、身份或设定', groupByFaction: '按阵营分组',
       allFactions: '全部阵营',
       zoomOut: '缩小', zoomIn: '放大', fitView: '适配画布',
@@ -6062,6 +6063,8 @@ const zhCN = {
       backgroundLibraryUploadFailed: '上传常用背景失败',
       backgroundLibrarySelect: '从项目常用背景中选择',
       explicitSprite: "本句立绘",
+      chooseSprite: "选择这句的立绘",
+      ambiguousSpeaker: "多人同名，已暂停自动立绘。请按人物编号选图。",
       explicitSpritePlaceholder: "留空时跟随说话角色",
       conceptionLabel: '演出构思',
       conceptionPlaceholder: '描述这个节点应呈现的地点、时间、天气、角色动作、情绪、构图和光照。AI 编剧也可以写入此构思。',

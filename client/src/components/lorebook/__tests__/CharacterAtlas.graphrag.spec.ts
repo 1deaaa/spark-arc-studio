@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils';
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
 import { nextTick } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,11 +44,11 @@ const characters = [
   { id: 2, name: '林烬', desc: '', content: '阵营：调查组\n身份：调查员' },
 ];
 
-function mountAtlas(graph: GraphRAGCharacterGraph | null, manualRelations: CharacterRelation[] = [], projectName = 'test-project') {
+function mountAtlas(graph: GraphRAGCharacterGraph | null, manualRelations: CharacterRelation[] = [], projectName = 'test-project', portal = false) {
   const i18n = createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': messages } });
   return mount(CharacterAtlas, {
     props: { characters, graph, manualRelations, projectName },
-    global: { plugins: [i18n], stubs: { teleport: true } },
+    global: { plugins: [i18n], stubs: { teleport: !portal } },
   });
 }
 
@@ -91,11 +91,28 @@ describe('角色画布 GraphRAG 融合', () => {
     expect(selected.text()).toContain('周遥');
   });
 
+  it('同名人物按编号打开档案，正文和姓名输入框不带展示编号', async () => {
+    const wrapper = mountAtlas(null, [], 'test-project', true);
+    try {
+      await wrapper.setProps({characters: [characters[0], {...characters[1], name: characters[0].name}]});
+      const nodes = wrapper.findAll('.character-node');
+      expect(nodes.some(node => node.text().includes('沈棠 · #1'))).toBe(true);
+      await nodes.find(node => node.text().includes('沈棠 · #2'))!.trigger('click');
+      const page = new DOMWrapper(document.body);
+      expect(page.get('.profile-title').text()).toContain('#2');
+      expect(page.get('.profile-form input').element).toHaveProperty('value', '沈棠');
+      expect(page.get('.profile-form textarea').element).toHaveProperty('value', characters[1].content);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it('已有角色改稿可先送审，失败保留草稿并允许直接保存', async () => {
     submit.mockRejectedValueOnce(new Error('409'));
-    const wrapper = mountAtlas(null);
+    const wrapper = mountAtlas(null, [], 'test-project', true);
+    const page = new DOMWrapper(document.body);
     await wrapper.findAll('.character-node').find(row => row.text().includes('沈棠'))!.trigger('click');
-    const form = wrapper.get('.profile-form');
+    const form = page.get('.profile-form');
     expect(form.text()).not.toContain('先送审');
     const changed = characters[0].content.replace('管理员', '作家');
     await form.get('textarea').setValue(changed);
@@ -107,7 +124,7 @@ describe('角色画布 GraphRAG 融合', () => {
     expect(wrapper.emitted('save')).toBeUndefined();
     expect(form.text()).toContain('旧稿已变化');
     expect(form.get('textarea').element.value).toBe(changed);
-    await wrapper.findAll('.profile-footer button').find(b => b.text().includes('保存'))!.trigger('click');
+    await page.findAll('.profile-footer button').find(b => b.text().includes('保存'))!.trigger('click');
     expect(wrapper.emitted('save')?.[0]?.[0]).toMatchObject({ content: changed });
     wrapper.unmount();
   });

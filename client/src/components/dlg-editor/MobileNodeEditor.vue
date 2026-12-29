@@ -199,6 +199,7 @@
 </template>
 
 <script setup lang="ts">
+import { speakerOptions } from '@/services/characterIdentity';
 import { computed, reactive, watch } from 'vue';
 import { UiDrawer, UiDrawerContent, UiInput, UiSelect, UiButton, UiIcon, UiCollapse, UiCollapseItem, UiPopconfirm, UiEmpty, UiSpace, UiText } from '@/components/controls';
 import { ArrowDown, CircleDot, CirclePlus, Film, Gamepad2, MessageCircle, Plus, Redo2, Trash, Undo2 } from '@lucide/vue';
@@ -262,12 +263,7 @@ function isOptionNode(node: unknown): node is ArcOptionNode {
 }
 
 // ── 角色选项 ──
-const characterSelectOptions = computed(() =>
-  characterStore.list.map(c => ({
-    label: c.name || `角色 ${c.id}`,
-    value: c.name || String(c.id)
-  }))
-);
+const characterSelectOptions = computed(() => speakerOptions(characterStore.list));
 
 // ── 场景选项（用于 next 跳转） ──
 const sceneSelectOptions = computed(() =>
@@ -298,7 +294,7 @@ watch(
   ([n]) => {
   if (sceneStore.selectionType !== 'dialogue' || !isDialogueNode(n)) return;
   dialogueDraft.id = n.id ?? 0;
-  dialogueDraft.chr = n.speaker || n.chr || '旁白';
+  dialogueDraft.chr = n.speaker || (n.chr ?? '旁白');
   dialogueDraft.txt = n.txt ?? '';
   dialogueDraft.next = n.next ?? '';
 }, { immediate: true });

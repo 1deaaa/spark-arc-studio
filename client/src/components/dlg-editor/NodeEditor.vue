@@ -224,6 +224,7 @@
 </template>
 
 <script setup lang="ts">
+import { speakerOptions } from '@/services/characterIdentity';
 import SceneRename from './SceneRename.vue';
 import SpeakerRevisions from './SpeakerRevisions.vue';
 import ArcObjectReferences from './ArcObjectReferences.vue';
@@ -251,7 +252,6 @@ const projectStore = useProjectStore();
 const fileStore = useFileStore();
 const characterStore = useCharacterStore();
 const actionBindingStore = useActionBindingStore();
-const characterOptions = computed(() => characterStore.list);
 
 function isDialogueNode(node: unknown): node is ArcDialogueNode {
   return !!node && typeof node === 'object' && 'id' in node && 'txt' in node;
@@ -263,12 +263,7 @@ function isOptionNode(node: unknown): node is ArcOptionNode {
 
 
 // 角色选项（Naive UI format）
-const characterSelectOptions = computed(() => 
-  characterOptions.value.map(c => ({
-    label: c.name || t('nodeEditor.characterFallback', { id: c.id }),
-    value: c.name || String(c.id)
-  }))
-);
+const characterSelectOptions = computed(() => speakerOptions(characterStore.list));
 
 // 场景选项（Naive UI format）
 const sceneSelectOptions = computed(() => 
@@ -329,7 +324,7 @@ watch(
   ([n]) => {
   if (sceneStore.selectionType !== 'dialogue' || !isDialogueNode(n)) return;
   dialogueDraft.id = n.id ?? 0;
-  dialogueDraft.chr = n.speaker || n.chr || '旁白';
+  dialogueDraft.chr = n.speaker || (n.chr ?? '旁白');
   dialogueDraft.txt = n.txt ?? '';
   dialogueDraft.next = n.next ?? '';
 }, { immediate: true });

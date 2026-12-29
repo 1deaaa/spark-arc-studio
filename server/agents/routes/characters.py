@@ -63,12 +63,16 @@ def _validate_arc_speaker_name(name: str) -> Optional[str]:
     return None
 
 
-def _sync_story_speaker_marker_rename(user_id: str, project_name: str, old_name: str, new_name: str) -> int:
+def _sync_story_speaker_marker_rename(user_id: str, project_name: str, old_name: str, new_name: str) -> int | None:
     """同步重命名 ARC 正文中的说话人标记行，只替换 [旧名] 行。"""
     old_name = str(old_name or "").strip()
     new_name = str(new_name or "").strip()
     if not old_name or not new_name or old_name == new_name:
         return 0
+
+    # 改名落盘后旧名仍在使用，ARC 的姓名行无法区分两人。
+    if any(row["name"] == old_name for row in read_character_records(user_id, project_name).values()):
+        return None
 
     stories_dir = get_project_stories_path(user_id, project_name)
     if not os.path.isdir(stories_dir):
@@ -239,8 +243,8 @@ async def save_character(
             return JSONResponse(status_code=404, content={'error': '角色不存在'})
         except ValueError:
             return JSONResponse(status_code=422, content={'error': '角色档案无法安全保存'})
-        if rename:
-            _sync_story_speaker_marker_rename(user_id, project_name, name, rename)
+        if rename and _sync_story_speaker_marker_rename(user_id, project_name, name, rename) is None:
+            return {'success': True, 'speakerSyncSkipped': True}
         return {'success': True}
     if data.newName is not None:
         return JSONResponse(status_code=400, content={'error': '缺少原始角色设定'})
@@ -302,6 +306,8 @@ async def rename_character(
     )
     updated_files = _sync_story_speaker_marker_rename(user_id, project_name, old_name, new_name)
     
+    if updated_files is None:
+        return {'success': True, 'updatedFiles': 0, 'speakerSyncSkipped': True}
     return {'success': True, 'updatedFiles': updated_files}
 
 

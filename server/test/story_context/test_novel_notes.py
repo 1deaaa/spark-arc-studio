@@ -509,24 +509,34 @@ def test_sprite_intake_checks_owner_name_and_concurrent_fills(author):
     upsert_character("7", "demo", 0, name="小雪", content="戴围巾")
     url = "/api/presentation/demo/sprites/fill"
 
-    def submit(name="小雪", *, transparent=True):
+    def submit(name="小雪", *, transparent=True, cid="0"):
         buf = BytesIO()
         image = Image.new("RGBA", (16, 24), (81, 88, 130, 255))
         if transparent:
             image.putpixel((0, 0), (0, 0, 0, 0))
         image.save(buf, "PNG")
-        return client.post(url, data={"expectedMissingName": name, "characterId": "0"},
+        return client.post(url, data={"expectedMissingName": name, "characterId": cid},
                            files={"file": ("sprite-0-01.png", buf.getvalue(), "image/png")})
 
+    from core.utils import get_project_path
+    from story.presentation_manifest import save_manifest_to_root
+    save_manifest_to_root(get_project_path("7", "demo"), {"assets": {
+        "legacy": {"type": "character_sprite", "characterId": "小雪"},
+    }})
+    assert submit().status_code == 409
+    upsert_character("7", "demo", 1, name="小雪", content="戴帽子")
     assert submit("旧名").status_code == 409
     assert submit(transparent=False).status_code == 400
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(lambda _: submit(), range(2)))
     assert sorted(r.status_code for r in results) == [200, 409]
     payload = client.get("/api/presentation/demo").json()
+    assert payload["manifest"]["assets"].pop("legacy")["characterId"] == "小雪"
     sprite, = payload["manifest"]["assets"].values()
     assert sprite["expression"] == "default" and sprite["characterId"] == "0"
-    assert not payload["settings"]["readiness"]["missingCharacterSprites"]
+    assert payload["settings"]["readiness"]["missingCharacterSprites"] == [{"id": "1", "name": "小雪"}]
+    assert submit(cid="1").status_code == 200
+    assert not client.get("/api/presentation/demo").json()["settings"]["readiness"]["missingCharacterSprites"]
     # 两个账号都有名为 demo 的项目，只有第一个项目有该角色。
     saved = next(r.json()["asset"] for r in results if r.status_code == 200)
     owner["user_id"] = "8"

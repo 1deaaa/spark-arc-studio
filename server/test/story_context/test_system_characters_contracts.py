@@ -68,6 +68,36 @@ def test_character_api_hides_and_protects_system_characters(monkeypatch, tmp_pat
     asyncio.run(run_case())
 
 
+def test_duplicate_speaker_keeps_name_and_skips_bulk_rename(monkeypatch, tmp_path):
+    from agents.routes.characters import save_character, rename_character
+    from agents.routes.schemas import CharacterSettingsSave, CharacterSettingsRename
+    from core.character_store import write_character_records, read_character_records
+    from core.utils import get_project_stories_path
+    from story.arc_parser import parse_speaker_marker
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    names = dict.fromkeys(("0", "1", "2"), "阿澄")
+    assert parse_speaker_marker("[阿澄]", names) == ("阿澄", "阿澄")
+    assert parse_speaker_marker("[0]", names) == (0, "阿澄")
+    write_character_records("7", "demo", {key: {"name": name, "content": key} for key, name in names.items()})
+    path = Path(get_project_stories_path("7", "demo")) / "序.arc"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("# 序\n[阿澄]\n等我。", encoding="utf8")
+    before = path.read_bytes()
+    user = {"user_id": 7}
+    edit = CharacterSettingsSave(projectName="demo", id=0, expected={"name": "阿澄", "content": "0"},
+                                 newName="小澄", content="信使")
+    assert asyncio.run(save_character(edit, user=user))["speakerSyncSkipped"]
+    rename = CharacterSettingsRename(projectName="demo", id=1, newName="大澄")
+    assert asyncio.run(rename_character(rename, user=user))["speakerSyncSkipped"]
+    assert path.read_bytes() == before
+    records = read_character_records("7", "demo")
+    assert [records[key]["name"] for key in names] == ["小澄", "大澄", "阿澄"]
+    rename = CharacterSettingsRename(projectName="demo", id=2, newName="灯")
+    assert asyncio.run(rename_character(rename, user=user))["updatedFiles"] == 1
+    assert "[灯]" in path.read_text(encoding="utf8")
+
+
 def test_profile_save_checks_name_and_text_before_rename(monkeypatch, tmp_path):
     import json
     from agents.routes.characters import create_character, save_character

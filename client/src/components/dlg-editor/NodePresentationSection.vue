@@ -85,9 +85,10 @@
               clearable
               filterable
               :options="characterSpriteAssetOptions"
-              :placeholder="t('nodeEditor.presentation.explicitSpritePlaceholder')"
+              :placeholder="t(needsSprite ? 'nodeEditor.presentation.chooseSprite' : 'nodeEditor.presentation.explicitSpritePlaceholder')"
               @update:value="setDialoguePresentationValue('sprite', $event || null)"
             />
+            <small v-if="needsSprite">{{ t('nodeEditor.presentation.ambiguousSpeaker') }}</small>
           </div>
 
           <!-- 完整场景插图（整合区） -->
@@ -261,6 +262,7 @@
 </template>
 
 <script setup lang="ts">
+import { characterIdentity } from '@/services/characterIdentity';
 import ArtHandoff from '@/components/share/ArtHandoff.vue';
 import FrameCrop from './FrameCrop.vue';
 import DialogueImages from './DialogueImages.vue';
@@ -370,6 +372,12 @@ const manifestAssets = computed<Record<string, PresentationAsset>>(() => {
 });
 
 const resolveAsset = computed(() => indexPresentationAssets(manifestAssets.value));
+const castLabels = computed(() => characterIdentity(characterStore.list));
+const needsSprite = computed(() => {
+  const node = currentDialogueNode.value;
+  return !currentSpriteId.value && typeof node?.chr !== 'number' &&
+    castLabels.value.ambiguous(String(node?.speaker || node?.chr || ''));
+});
 const characterNames = computed(() => Object.fromEntries(characterStore.list.map(c => [c.id, c.name || ''])));
 const currentBackgroundAsset = computed(() => resolveAsset.value(currentBackgroundId.value, 'background'));
 const backdrop = computed(() => currentDialogueNode.value
@@ -416,10 +424,11 @@ const currentBackgroundPreviewUrl = computed(() => (
 const characterSpriteAssetOptions = computed(() => Object.values(manifestAssets.value)
   .filter(asset => asset && resolveAsset.value(asset.id, 'character_sprite') === asset)
   .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-  .map(asset => ({
-    label: asset.title || asset.id,
-    value: asset.id,
-  })));
+  .map(asset => {
+    const owner = castLabels.value.label(asset.characterId ?? '');
+    const title = asset.title || asset.id;
+    return { label: owner && owner !== title ? owner + ' · ' + title : title, value: asset.id };
+  }));
 
 const backgroundAssetOptions = computed(() => Object.values(manifestAssets.value)
   .filter(asset => asset?.library === true && resolveAsset.value(asset.id, 'background') === asset)
@@ -431,7 +440,7 @@ const backgroundAssetOptions = computed(() => Object.values(manifestAssets.value
 
 const characterSelectOptions = computed(() =>
   characterStore.list.map(c => ({
-    label: c.name || String(c.id),
+    label: castLabels.value.label(c.id) || String(c.id),
     value: String(c.id),
   }))
 );

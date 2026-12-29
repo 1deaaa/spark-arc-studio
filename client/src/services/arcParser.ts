@@ -1,3 +1,5 @@
+import { namesToIds } from './characterIdentity';
+
 /**
  * ARC Format Parser
  *
@@ -131,9 +133,8 @@ function parseSpeakerMarker(line: string, chrMap: Record<string | number, string
   if (Object.prototype.hasOwnProperty.call(SYSTEM_SPEAKER_NAME_TO_ID, marker)) {
     return { chr: SYSTEM_SPEAKER_NAME_TO_ID[marker], speaker: marker };
   }
-  for (const [rawId, rawName] of Object.entries(idToName)) {
-    if (rawName === marker) return { chr: Number(rawId), speaker: marker };
-  }
+  const id = namesToIds(Object.entries(idToName)).get(marker);
+  if (id != null) return { chr: Number(id), speaker: marker };
   return { chr: marker, speaker: marker };
 }
 

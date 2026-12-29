@@ -5330,6 +5330,7 @@ const enUS = {
     characters: {
       title: 'Character Settings',
       subtitle: 'Map profiles and story connections, with optional faction grouping',
+      skippedSpeakers: "Saved. Another character still uses the old name. Check the unchanged dialogue lines individually.",
       searchPlaceholder: 'Search characters, roles, or profiles', groupByFaction: 'Group by faction', allFactions: 'All factions',
       zoomOut: 'Zoom out', zoomIn: 'Zoom in', fitView: 'Fit canvas',
       addCharacter: 'Add character', memberCount: '{count} members',
@@ -6063,6 +6064,8 @@ const enUS = {
       backgroundLibraryUploadFailed: 'Failed to upload reusable background',
       backgroundLibrarySelect: 'Select from project backgrounds',
       explicitSprite: "Sprite for this line",
+      chooseSprite: "Choose a portrait for this line",
+      ambiguousSpeaker: "Several characters share this name. Choose a portrait by number for this line.",
       explicitSpritePlaceholder: "Leave blank to follow the speaker",
       conceptionLabel: 'Presentation concept',
       conceptionPlaceholder: 'Describe the location, time, weather, character action, emotion, framing, and lighting for this node. The AI writer may also author this concept.',

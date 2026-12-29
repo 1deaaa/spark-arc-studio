@@ -494,7 +494,7 @@ export class ProfileChanged extends Error {
 }
 
 export async function saveCharacter(projectName: string, id: number | string, content: string,
-  expected?: ProfileBase, newName?: string): Promise<ApiMutationResult> {
+  expected?: ProfileBase, newName?: string): Promise<ApiMutationResult & { speakerSyncSkipped?: boolean }> {
   const response = await fetchWithAuth('/api/characters', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },

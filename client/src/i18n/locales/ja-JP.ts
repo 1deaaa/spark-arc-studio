@@ -5329,6 +5329,7 @@ const jaJP = {
     },
     characters: {
       title: 'キャラクター設定', subtitle: 'プロフィールと設定上のつながりを整理し、必要に応じて陣営別に表示',
+      skippedSpeakers: "保存しました。旧名の人物がほかにもいるため、台詞の話者は変更していません。個別にご確認ください。",
       searchPlaceholder: '名前・役割・設定を検索', groupByFaction: '陣営別に表示', allFactions: 'すべての陣営',
       zoomOut: '縮小', zoomIn: '拡大', fitView: '全体を表示', addCharacter: 'キャラクターを追加', memberCount: '{count}人',
       verifiedRelation: 'プロフィールで確認できる関連', openProfileHint: 'クリックしてプロフィールを開く',
@@ -6059,6 +6060,8 @@ const jaJP = {
       backgroundLibraryUploadFailed: '共通背景のアップロードに失敗しました',
       backgroundLibrarySelect: 'プロジェクト背景から選択',
       explicitSprite: "この台詞の立ち絵",
+      chooseSprite: "この台詞の立ち絵を選択",
+      ambiguousSpeaker: "同名の人物がいるため自動表示を停止しました。番号で立ち絵を選んでください。",
       explicitSpritePlaceholder: "未選択なら話者に合わせます",
       conceptionLabel: '演出構想',
       conceptionPlaceholder: 'このノードの場所、時間、天候、人物の動作、感情、構図、照明を記述します。AI脚本家もこの構想を書き込めます。',

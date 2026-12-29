@@ -333,7 +333,8 @@ def test_story_context_and_native_readers_share_project_evidence(api, tmp_path, 
     other = Path(ensure_project_directory("8", "demo"))
     (other / "chr/characters.json").write_text(json.dumps({"0": {"name": "灯", "content": ""}}), encoding="utf8")
     assert contextvars.Context().run(gaps, "8")["missing_sprites"] == [{"id":"0","name":"灯"}]
-    save_manifest_to_root(str(root), {"assets": {}})
+    save_manifest_to_root(str(root), {"assets": {"legacy": {"type": "character_sprite", "characterId": "阿澄"}}})
+    assert [row["id"] for row in _missing_character_sprites("7", "demo")] == ["1", "2"]
     assert contextvars.Context().run(director_gaps, "8")["missing_sprites"] == [{"id":"0","name":"灯"}]
     assert contextvars.Context().run(gaps, "7")["next_missing_sprites"] == 1
     query.write_text('{"missing_sprites":true,"offset":1}', encoding="utf8")

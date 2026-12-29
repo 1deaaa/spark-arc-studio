@@ -44,9 +44,10 @@ def _normalize_chr_map(chr_map: Optional[Dict[Any, Any]]) -> Dict[int, str]:
 def _build_name_to_id(chr_map: Optional[Dict[Any, Any]]) -> Dict[str, int]:
     mapping = {name: cid for cid, name in SYSTEM_SPEAKER_ID_TO_NAME.items()}
     for cid, name in _normalize_chr_map(chr_map).items():
-        if name:
-            mapping[name] = cid
-    return mapping
+        if name and name not in SYSTEM_SPEAKER_ID_TO_NAME.values():
+            # 同名称呼只能确定台词显示名，不能推断具体立绘或档案。
+            mapping[name] = cid if name not in mapping else None
+    return {name: cid for name, cid in mapping.items() if cid is not None}
 
 
 def is_speaker_marker_line(line: str) -> bool:

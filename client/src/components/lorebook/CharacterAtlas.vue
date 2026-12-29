@@ -202,7 +202,7 @@
           <span class="profile-avatar">{{ draftName.trim().slice(0, 1) || '?' }}</span>
           <div>
             <strong>{{ draftName || t('views.characters.unnamedCharacter') }}</strong>
-            <span>{{ draftFaction }}</span>
+            <span>{{ draftFaction }}<template v-if="activeCharacter && identity.ambiguous(activeCharacter.name)"> · #{{ activeCharacter.id }}</template></span>
           </div>
         </div>
       </template>
@@ -313,6 +313,7 @@
 </template>
 
 <script setup lang="ts">
+import { characterIdentity } from '@/services/characterIdentity';
 import FolioHeading from '@/components/share/FolioHeading.vue';
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -620,6 +621,7 @@ function roleOf(character: AtlasCharacter) {
   return readField(character.content, ROLE_FIELDS) || t('views.characters.roleUnknown');
 }
 
+const identity = computed(() => characterIdentity(props.characters));
 const groupedCharacters = computed(() => {
   const groups = new Map<string, AtlasCharacter[]>();
   for (const character of props.characters || []) {
@@ -666,7 +668,7 @@ const layout = computed(() => {
         const nodeY = position.y;
         nodes.push({
           id: String(character.id),
-          name: character.name || t('views.characters.unnamedCharacter'),
+          name: identity.value.label(character.id) || t('views.characters.unnamedCharacter'),
           role: roleOf(character),
           summary: summarize(character.content),
           initial: (character.name || '?').trim().slice(0, 1),
@@ -698,7 +700,7 @@ const layout = computed(() => {
       const color = COLORS[index % COLORS.length];
       nodes.push({
         id: String(character.id),
-        name: character.name || t('views.characters.unnamedCharacter'),
+        name: identity.value.label(character.id) || t('views.characters.unnamedCharacter'),
         role: roleOf(character),
         summary: summarize(character.content),
         initial: (character.name || '?').trim().slice(0, 1),
@@ -782,7 +784,7 @@ const showGraphLegend = computed(() => Boolean(props.graph?.graphReady));
 const relationLegend = computed(() => t('views.characters.graphRelationLegend'));
 
 const characterOptions = computed(() => props.characters.map(character => ({
-  label: character.name || t('views.characters.unnamedCharacter'),
+  label: identity.value.label(character.id) || t('views.characters.unnamedCharacter'),
   value: String(character.id),
 })));
 
