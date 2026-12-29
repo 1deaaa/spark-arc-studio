@@ -2048,6 +2048,7 @@ const enUS = {
     failed: 'Check failed. Reopen to retry.',
   },
   imageTrial: {
+    local: 'Try on this line without uploading',
     title: "Rehearse with dialogue",
     incomplete: "Complete the dialogue and choices before rehearsing.",
     jump: "Jump to changes · {n} lines",

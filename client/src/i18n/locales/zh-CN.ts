@@ -2048,6 +2048,7 @@ const zhCN = {
     failed: '核对失败，请重新展开重试。',
   },
   imageTrial: {
+    local: '在这句试放 · 不上传',
     title: "带着台词试演换图",
     incomplete: "请先补全台词和分支，再试演。",
     jump: "跳看变化 · {n} 句",

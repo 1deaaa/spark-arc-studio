@@ -17,6 +17,7 @@
           <span>{{ i+1 }} · {{ item.file.name }}</span>
         </button>
       </div>
+      <slot v-if="!broken" :src="active.src" :focus="focuses.get(active.src)" />
       <div :key="active.src" class="paper">
         <img :src="active.src" :alt="active.file.name" @load="measure" @error="fail" />
         <p v-if="broken" role="alert">{{ t('frameBoard.localError') }}</p>

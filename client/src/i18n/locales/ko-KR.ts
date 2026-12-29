@@ -2048,6 +2048,7 @@ const koKR = {
     failed: '확인 실패. 다시 열어 주세요.',
   },
   imageTrial: {
+    local: '이 대사에 미리 보기 · 업로드 안 함',
     title: "대사와 함께 이미지 교체 미리보기",
     incomplete: "먼저 대사와 분기를 완성하세요.",
     jump: "변경된 줄로 이동 · {n}줄",

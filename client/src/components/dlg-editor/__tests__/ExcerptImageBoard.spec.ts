@@ -1,10 +1,35 @@
 import {mount} from '@vue/test-utils';
 import {expect,it,vi} from 'vitest';
 import {compileExcerpt,excerptFrames,excerptRows,type ExcerptShot} from '@/services/excerptScene';
+import ImageTrial from '../ImageTrial.vue';
 import FrameCrop from '../FrameCrop.vue';
 import ExcerptImageBoard from '../ExcerptImageBoard.vue';
 
 vi.mock('vue-i18n',()=>({useI18n:()=>({t:(key:string)=>key})}));
+
+it('本机候选沿用同一条路线和台词，切换图片不改已有清单',async()=>{
+  const rows=excerptRows('来信');
+  const shots=[{line:0,caption:'来信',bg:'day'}];
+  const assets={day:{id:'day',type:'background',url:'/day.png'}};
+  const preview=vi.fn((track:ExcerptShot[])=>compileExcerpt('夜','青','来信',
+    [{label:'读信',outcome:'信里有雪。'}],undefined,track)?.scenes);
+  const rehearsal={current:preview(shots),preview,payload:{manifest:{assets}}};
+  const view=mount(ImageTrial,{props:{rows,current:0,rehearsal,locks:[],original:excerptFrames(rows,shots),
+    proposed:[{...shots[0],bg:'local'}],track:'bg',local:{id:'local',url:'blob:first'}}});
+  expect(preview).toHaveBeenCalledTimes(1);
+  view.element.setAttribute('open','');
+  await view.trigger('toggle');
+  expect(view.get('img').attributes('src')).toBe('blob:first');
+  await view.findAll('button').find(b=>b.text()==='读信')!.trigger('click');
+  await view.setProps({local:{id:'local',url:'blob:second',focus:{x:0.2,y:0.6}}});
+  expect(view.text()).toContain('信里有雪。');
+  expect(view.get('img').attributes('src')).toBe('blob:second');
+  expect(preview).toHaveBeenCalledTimes(2);
+  await view.findAll('button').find(b=>b.text()==='frameBoard.before')!.trigger('click');
+  expect(view.get('img').attributes('src')).toBe('/day.png');
+  expect(Object.keys(assets)).toEqual(['day']);
+  view.unmount();
+});
 
 it('按需叠加当前未保存台词与候选背景，切换分支不改稿，受保护时仍能预演',async()=>{
   const text='来信。\n\n未保存的台词。';

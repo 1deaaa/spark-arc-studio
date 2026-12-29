@@ -1,6 +1,6 @@
 <template>
   <details class="trial" @toggle="opened=($event.target as HTMLDetailsElement).open">
-    <summary><ScanEye :size="16"/> {{ t('imageTrial.title') }}</summary>
+    <summary><ScanEye :size="16"/> {{ t(local ? 'imageTrial.local' : 'imageTrial.title') }}</summary>
     <template v-if="opened">
       <small v-if="!rehearsal.current || !candidate">{{ t('imageTrial.incomplete') }}</small>
       <template v-else>
@@ -11,7 +11,7 @@
             {{ t('imageTrial.jump',{n:changes.length}) }} <ArrowRight :size="14"/>
           </button>
         </div>
-        <ExcerptStage :scenes="after ? candidate : rehearsal.current" :payload="rehearsal.payload" :still="{route,index}"/>
+        <ExcerptStage :scenes="after ? candidate : rehearsal.current" :payload="stagePayload" :still="{route,index}"/>
         <nav v-if="forks.length" class="controls" :aria-label="t('excerpt.choice')">
           <button type="button" :aria-pressed="route<0" @click="route=-1">{{ t('excerpt.opening') }}</button>
           <button v-for="(fork,i) in forks" :key="i" type="button" :aria-pressed="route===i"
@@ -40,7 +40,7 @@
 
 <script lang="ts">
 import type {ArcScene} from '@/services/arcParser';
-import type {PresentationPayload} from '@/services/presentationService';
+import type {FrameFocus,PresentationPayload} from '@/services/presentationService';
 import type {ExcerptShot} from '@/services/excerptScene';
 
 export interface ImageRehearsal {
@@ -59,11 +59,21 @@ import ExcerptStage from './ExcerptStage.vue';
 
 const props=defineProps<{
   rehearsal:ImageRehearsal; rows:ReturnType<typeof excerptRows>; original:ReturnType<typeof excerptFrames>;
+  local?: {id:string; url:string; focus?:FrameFocus};
   proposed:ExcerptShot[]; locks:number[]; track:ShotKey; current:number;
 }>();
 const {t}=useI18n();
 const opened=ref(false);
 const after=ref(true);
+// 切换候选和焦点只替换试演图层，保持当前路线和台词。
+const stagePayload = computed<PresentationPayload | undefined>(() => {
+  const payload = props.rehearsal.payload;
+  if (!after.value || !props.local) return payload;
+  const { id, url, focus } = props.local;
+  return { ...payload, manifest:{ ...payload?.manifest, assets:{
+    ...payload?.manifest?.assets, [id]:{ id, type:'background', url, focus },
+  } } };
+});
 const route=ref(-1);
 const line=ref(0);
 const step=ref(0);

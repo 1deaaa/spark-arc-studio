@@ -29,7 +29,11 @@
     <ExcerptImageBoard v-if="row" :rehearsal="rehearsal" :project="project" ref="board" :rows="rows" :current="current" :shots="shots" :busy="busy"
       :locks="locks" :fork="fork" :assets="images" @seek="emit('seek',$event)" :base="payload?.assetBaseUrl" @change="applyBoard">
       <ArtHandoff :project="project" :kinds="['background']" :scene="sceneText" :pictures="pictures" />
-      <LocalFrameProof v-if="project" :key="project" :busy="busy" @upload="uploadCandidate" />
+      <LocalFrameProof v-if="project" :key="project" :busy="busy" @upload="uploadCandidate" v-slot="{ src, focus }">
+        <ImageTrial v-if="rehearsal && localPlan" :rehearsal="rehearsal" :rows="rows" :current="current"
+          :locks="locks" :original="frames" :proposed="localPlan.shots" track="bg"
+          :local="{ id:localId, url:src, focus }" />
+      </LocalFrameProof>
     </ExcerptImageBoard>
     <p v-if="dangling.length" class="warning">{{ t('shots.missing') }} · {{ dangling.join(' · ') }}</p>
     <details v-if="row">
@@ -68,8 +72,9 @@ import { LockKeyhole } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { sceneArtReferences } from '@/utils/sceneArtReferences';
-import { excerptArtSource, affectedLock, describeShot, shotTracks, type ExcerptShot, type ShotKey } from '@/services/excerptScene';
-import type {ImageRehearsal} from './ImageTrial.vue';
+import { excerptFrames, planExcerptImage, excerptArtSource, affectedLock, describeShot, shotTracks, type ExcerptShot, type ShotKey } from '@/services/excerptScene';
+import ImageTrial, {type ImageRehearsal} from './ImageTrial.vue';
+import { newRequestId } from '@/utils/requestId';
 import ExcerptImageBoard from './ExcerptImageBoard.vue';
 import { indexPresentationAssets, presentationAssetUrl } from '@/utils/playerPresentation';
 import type { FrameFocus, PresentationPayload } from '@/services/presentationService';
@@ -81,6 +86,10 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ seek: [index: number]; change: [shots: ExcerptShot[]]; upload: [file: File, row: number, candidate: boolean, focus?: FrameFocus] }>();
 const { t } = useI18n();
+// 本机候选只传给试演，不注册到素材清单，也不交给应用与保存入口。
+const localId = computed(() => 'preview-' + newRequestId());
+const frames = computed(() => excerptFrames(props.rows,props.shots));
+const localPlan = computed(() => planExcerptImage(props.rows,props.shots,props.current,'bg',localId.value));
 const protectedFrames = defineModel<number[]>('protectedFrames',{required:true});
 const locks = computed(()=>[...new Set([...props.storedLocks,...protectedFrames.value])]);
 const blocked = ref(-1);
