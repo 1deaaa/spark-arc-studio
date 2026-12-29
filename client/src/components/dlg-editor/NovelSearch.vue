@@ -54,8 +54,7 @@
                 <span>{{ row.display_path }} · {{ row.line }}　{{ row.before }}<mark>{{ row.matched }}</mark>{{ row.after }}</span>
               </label>
             </div>
-            <pre v-if="brief">{{ brief }}</pre>
-            <UiButton size="small" :disabled="busy || opening || !brief" @click="copyBrief">{{ t('readUntil.copy') }}</UiButton>
+            <ReadingBrief :text="brief" :disabled="busy || opening" />
           </details>
         </div>
         <div v-if="mode === 'search' && !limited" class="study-links">
@@ -102,6 +101,7 @@ import { BookOpenText, Eclipse, Search, Users } from '@lucide/vue';
 import { UiButton, UiCard, UiDrawer, UiDrawerContent, UiIcon, UiInput, UiModal, UiSpace } from '@/components/controls';
 import RevealStudy from './RevealStudy.vue';
 import { newStudy } from '@/services/revealStudy';
+import ReadingBrief from './ReadingBrief.vue';
 import NovelContinuity from './NovelContinuity.vue';
 import TermDesk from './TermDesk.vue';
 import { newTerms } from '@/services/termSheet';
@@ -183,16 +183,6 @@ const brief = computed(() => {
   return t('readUntil.prompt') + '\n' + JSON.stringify(args, null, 2);
 });
 
-async function copyBrief() {
-  const text = brief.value;
-  if (!text) return;
-  try {
-    await navigator.clipboard.writeText(text);
-    bus.emit('toast', { type:'success', message:t('readUntil.copied') });
-  } catch {
-    bus.emit('toast', { type:'warning', message:t('readUntil.manual') });
-  }
-}
 const origin = ref<Omit<Bookmark, 'body'> & { revision: string }>();
 
 function capture() {
@@ -425,7 +415,7 @@ form { display: flex; gap: 8px; }
 mark { background: var(--spark-revision-wash); color: var(--spark-revision-mark); }
 .scope { display:grid; gap:4px; margin:10px 0; }
 .scope summary { color:var(--spark-revision-mark); cursor:pointer; }
-.scope pre { max-height:26dvh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; line-height:1.6; }
+
 .pick-list { max-height:32dvh; overflow:auto; }
 .pick-list label { padding:8px 0; border-bottom:1px dashed var(--spark-revision-rule); overflow-wrap:anywhere; }
 .scope label { display:flex; align-items:center; gap:7px; cursor:pointer; }

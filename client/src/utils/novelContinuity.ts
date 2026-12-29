@@ -75,6 +75,13 @@ export function readerThreads(book:ReturnType<typeof orderedNotes>,cut?:ReaderCu
   return [...seeds.values()].map(note=>({hit:note.hit,payoff:pairs.get(note.id)}));
 }
 
+// 交给试读者的只有已选引文。不要透传命中记录里的文件名、章节标题和定位元数据。
+export function readerQuotes(pending: NovelHit[], selected: number[]) {
+  const chosen = new Set(selected);
+  return pending.flatMap((hit, i) => chosen.has(i)
+    ? [hit.before + hit.matched + hit.after] : []);
+}
+
 export function readThrough(book:ReturnType<typeof orderedNotes>,cut?:ReaderCut) {
   const read=book.ordered.filter(row=>row.index<book.here).map(row=>row.note);
   if(cut && Number.isSafeInteger(cut.at) && cut.at>0){

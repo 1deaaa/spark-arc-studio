@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { NovelNote } from '@/services/novelSearch';
 import { copyNote, itinerary } from '../storyJourney';
-import { threadReviews, readerThreads, viewpointMap, novelContinuity, storyOrder, orderedNotes, rhythmWindows } from '../novelContinuity';
+import { readerQuotes, threadReviews, readerThreads, viewpointMap, novelContinuity, storyOrder, orderedNotes, rhythmWindows } from '../novelContinuity';
 
 it('只在读到明确关联的兑现原句后收束，改序和标记版本变化不沿用旧结论', () => {
   const seed = appearance('前',0,'灯');
@@ -15,6 +15,9 @@ it('只在读到明确关联的兑现原句后收束，改序和标记版本变�
   const read = (at:number) => readerThreads(
     orderedNotes([payoff,seed],['前','中','后'],new Map([['u','中']]),'中'),
     { at, unit:'u', revision:'v', body:'🌧亮了下一句' });
+  const first = read(2)[0].hit;
+  const quotes = readerQuotes([{ ...first, path:'私有路径',display_path:'剧透', before:'那盏' },payoff.hit],[0,0,9]);
+  expect(quotes).toEqual(['那盏灯']);
   expect(read(2)).toEqual([{ hit:seed.hit }]);
   expect(read(3)[0].payoff).toMatchObject({ matched:'亮了', before:'🌧', after:'' });
   expect(JSON.stringify(read(3))).not.toMatch(/下一句|作者秘密|resolved/);
