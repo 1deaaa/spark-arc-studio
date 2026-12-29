@@ -28,7 +28,7 @@
     </p>
     <ExcerptImageBoard v-if="row" :rehearsal="rehearsal" :project="project" ref="board" :rows="rows" :current="current" :shots="shots" :busy="busy"
       :locks="locks" :fork="fork" :assets="images" @seek="emit('seek',$event)" :base="payload?.assetBaseUrl" @change="applyBoard">
-      <ArtHandoff :project="project" :kinds="['background']" />
+      <ArtHandoff :project="project" :kinds="['background']" :scene="sceneText" :pictures="pictures" />
       <LocalFrameProof v-if="project" :key="project" :busy="busy" @upload="uploadCandidate" />
     </ExcerptImageBoard>
     <p v-if="dangling.length" class="warning">{{ t('shots.missing') }} · {{ dangling.join(' · ') }}</p>
@@ -67,7 +67,8 @@ import ArtHandoff from '@/components/share/ArtHandoff.vue';
 import { LockKeyhole } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { affectedLock, describeShot, shotTracks, type ExcerptShot, type ShotKey } from '@/services/excerptScene';
+import { sceneArtReferences } from '@/utils/sceneArtReferences';
+import { excerptArtSource, affectedLock, describeShot, shotTracks, type ExcerptShot, type ShotKey } from '@/services/excerptScene';
 import type {ImageRehearsal} from './ImageTrial.vue';
 import ExcerptImageBoard from './ExcerptImageBoard.vue';
 import { indexPresentationAssets, presentationAssetUrl } from '@/utils/playerPresentation';
@@ -128,6 +129,15 @@ const needsReview = computed(() => props.rows.filter(item => {
   return cue && cue.caption !== item.text;
 }).length);
 const row = computed(() => props.rows[props.current]);
+const sceneText = computed(() => ({
+  nodeText: row.value?.text ?? '',
+  nearbyDialogue: props.rows.slice(Math.max(0,props.current - 2),props.current).map(line => line.text),
+}));
+const pictures = computed(() => {
+  if (!props.project || !props.payload || props.error) return [];
+  const source = excerptArtSource(props.rows, props.shots, props.current);
+  return sceneArtReferences(assets.value, { ...source, sprite:'', cast:[] }, props.project);
+});
 const shot = computed(() => row.value && bound.value.get(row.value.id));
 
 const dangling = computed(()=>!props.payload ? [] : [...new Set(props.shots.flatMap(s=>tracks.flatMap(key=>{

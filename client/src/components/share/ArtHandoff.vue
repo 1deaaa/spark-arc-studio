@@ -8,7 +8,7 @@
     <textarea v-if="prompt === undefined" v-model="draft" maxlength="4000" rows="2"
       :placeholder="t('handoffDesk.ask')" :aria-label="t('handoffDesk.ask')" />
     <details v-if="available.length" class="excerpts">
-      <summary>{{ t('handoffDesk.scene.select') }} · {{ selected.length }}</summary>
+      <summary>{{ t('handoffDesk.scene.select') }} · {{ selected.length + contextLines.length }}</summary>
       <small>{{ t('handoffDesk.scene.guide') }}</small>
       <div v-for="field in available" :key="field">
         <label>
@@ -20,6 +20,16 @@
             :maxlength="limits[field]" />
           <small v-if="(scene?.[field]?.length ?? 0) > limits[field]">{{ t('handoffDesk.scene.shortened') }}</small>
         </template>
+      </div>
+      <div v-for="(line,index) in nearby" :key="index">
+        <label>
+          <input type="checkbox" v-model="contextLines" :value="index" />
+          {{ t('handoffDesk.scene.prior', { n:nearby.length-index }) }}
+        </label>
+        <textarea v-if="contextLines.includes(index)" v-model="nearby[index]" maxlength="500" rows="2"
+          :aria-label="t('handoffDesk.scene.prior', { n:nearby.length-index })" />
+        <small v-else class="sample">{{ line }}</small>
+        <small v-if="(scene?.nearbyDialogue?.[index]?.length ?? 0) > 500">{{ t('handoffDesk.scene.shortened') }}</small>
       </div>
     </details>
     <details ref="picker" v-if="!textOnly && (choices.length || branchUncertain)" class="excerpts">
@@ -71,7 +81,7 @@ const props = defineProps<{
   prompt?: string;
   pictures?: ScenePicture[];
   branchUncertain?: boolean;
-  scene?: Partial<Record<SceneField,string>>;
+  scene?: Partial<Record<SceneField,string>> & { nearbyDialogue?:string[] };
   characterIds?: string[];
   references?: PresentationReferenceDescriptor[];
 }>();
@@ -106,14 +116,19 @@ function togglePicture(id:string) {
 watch([kind, textOnly, () => JSON.stringify(choices.value)], () => { picked.value = []; }, {flush:'sync'});
 const available = computed(() => (Object.keys(limits) as SceneField[]).filter(key => props.scene?.[key]?.trim()));
 const selected = ref<SceneField[]>([]);
+const nearby = ref<string[]>([]);
+const contextLines = ref<number[]>([]);
+const opening = (text:string,limit:number) => text.slice(0,limit).replace(/[\uD800-\uDBFF]$/, '');
 const drafts = ref<Partial<Record<SceneField,string>>>({});
 // 切换作品或叙事节点后，不沿用上一次的原文授权。
 watch([() => props.project, () => props.scene], () => {
   picked.value = [];
   selected.value = [];
+  contextLines.value = [];
+  nearby.value = props.scene?.nearbyDialogue?.slice(-8).map(line => opening(line,500)) ?? [];
   drafts.value = {};
   for (const key of available.value) {
-    drafts.value[key] = (props.scene?.[key] ?? '').slice(0, limits[key]).replace(/[\uD800-\uDBFF]$/, '');
+    drafts.value[key] = opening(props.scene?.[key] ?? '', limits[key]);
   }
 }, { immediate:true, deep:true, flush:'sync' });
 const job = computed(() => {
@@ -122,6 +137,8 @@ const job = computed(() => {
     const text = drafts.value[key]?.trim();
     if (text) request[key] = text;
   }
+  const lines = nearby.value.filter((line,index) => contextLines.value.includes(index) && line.trim());
+  if (lines.length) request.nearbyDialogue = lines;
   return request;
 });
 const brief = computed(() => prepare(props.project || '', job.value));
@@ -145,6 +162,7 @@ watch(() => props.project, () => {
 .pictures b { position:absolute; top:.25em; right:.25em; background:var(--spark-revision-paper);
   min-width:1.7em; text-align:center; border-radius:50%; }
 .excerpts { padding:.45em 0; border-block:1px solid var(--spark-revision-rule); }
+.excerpts .sample { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .excerpts small { display:block; margin:.3em 0; }
 .excerpts label { display:flex; align-items:center; gap:.55em; cursor:pointer; color:var(--spark-text); padding:.3em 0; }
 .excerpts input { accent-color:var(--spark-revision-mark); }

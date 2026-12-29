@@ -41,7 +41,7 @@ it('按作者的点选顺序交接清单键和用途，路径、图名和旧选�
 });
 
 it('场景交接只使用勾选且改写过的片段，切换节点后取消旧核对', async () => {
-  const scene = {sceneName:'渡口',sceneConception:'保密构思',nodeText:'原句'};
+  const scene = {sceneName:'渡口',sceneConception:'保密构思',nodeText:'原句',nearbyDialogue:['前一幕','原名']};
   const view = mount(ArtHandoff, {props:{ project:'夜渡',kinds:['background'] as const, prompt:'留白', scene }});
   await view.get('button[aria-expanded]').trigger('click');
   const request = () => {
@@ -53,6 +53,11 @@ it('场景交接只使用勾选且改写过的片段，切换节点后取消旧�
   await view.get('.excerpts textarea').setValue('删去人名');
   expect(scene.nodeText).toBe('原句');
   expect(request()).toEqual({assetType:'background',prompt:'留白',nodeText:'删去人名'});
+  await view.findAll('.excerpts input')[4].setValue(true);
+  await view.findAll('.excerpts textarea')[1].setValue('化名');
+  expect(request().nearbyDialogue).toEqual(['化名']);
+  await view.findAll('.excerpts input')[3].setValue(true);
+  expect(request().nearbyDialogue).toEqual(['前一幕','化名']);
   const preview = vi.mocked(previewArt);
   preview.mockImplementationOnce(() => new Promise(() => {}));
   await view.findAll('button').find(b => b.text() === 'artProof.check')!.trigger('click');

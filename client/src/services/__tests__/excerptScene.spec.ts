@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { affectedLock, advanceFrame, excerptFrames, replacePictures, pictureRuns, compileExcerpt, excerptRows, planExcerptImage } from '../excerptScene';
+import { excerptArtSource, affectedLock, advanceFrame, excerptFrames, replacePictures, pictureRuns, compileExcerpt, excerptRows, planExcerptImage } from '../excerptScene';
 import { advanceReplay, startReplay } from '../arcReplay';
 
 describe('选段改编', () => {
+  it('绘图仅继承已确认的前镜，失效替换不能穿透到旧图', () => {
+    const rows = excerptRows('天亮\n\n开门\n看海');
+    const start = {line:0,caption:'天亮',bg:'day',illustration:'sun'};
+    const second = {line:2,caption:'开门',illustration:'door'};
+    const end = {line:3,caption:'看海',bg:'sea'};
+    expect(excerptArtSource(rows,[start,second],2)).toEqual({background:'day',previous:'door'});
+    expect(excerptArtSource(rows,[start,{...second,caption:'敲门'}],2)).toEqual({background:'day',previous:''});
+    expect(excerptArtSource(rows,[start,{...second,caption:'敲门',bg:'night'}],2)).toEqual({background:'',previous:''});
+    expect(excerptArtSource(rows,[start,second,end],2)).toEqual({background:'sea',previous:''});
+    expect(excerptArtSource(rows,[start,{...end,line:null}],2)).toEqual({background:'day',previous:'sun'});
+  });
   it('分支等待后才触发灯光，携带的物品从同一份起点分别结算', () => {
     const consequence = { cost: '船票', reward: '回信', event: '渡船靠岸', text: '对岸亮起了灯。' };
     const draft = compileExcerpt('潮声', '', '船来了。', [

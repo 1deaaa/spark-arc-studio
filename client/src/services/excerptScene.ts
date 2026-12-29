@@ -27,6 +27,24 @@ export function excerptFrames(rows:ReturnType<typeof excerptRows>, shots:Excerpt
   });
 }
 
+// 待复核镜头仍截断它所替换的画面，不能跳过它再拿更早的素材冒充当前画面。
+export function excerptArtSource(rows:ReturnType<typeof excerptRows>, shots:ExcerptShot[], current:number) {
+  const bound = new Map(shots.map(shot => [shot.line, shot]));
+  let prior:Frame = {};
+  for (const row of rows.slice(0,current)) {
+    const cue = bound.get(row.id);
+    const next = advanceFrame(prior,cue);
+    if (cue && cue.caption !== row.text) {
+      if (cue.bg) prior = {};
+      else if (cue.illustration) prior = { bg:prior.bg };
+    } else prior = next;
+  }
+  const row = rows[current];
+  const cue = row && bound.get(row.id);
+  if (cue?.bg) return { background:cue.caption === row.text ? cue.bg : '', previous:'' };
+  return { background:prior.bg ?? '', previous:prior.illustration ?? '' };
+}
+
 type ImageFrame=ReturnType<typeof excerptFrames>[number];
 
 function frameChanged(before:ImageFrame,after:ImageFrame) {
