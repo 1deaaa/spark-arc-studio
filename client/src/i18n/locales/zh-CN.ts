@@ -1665,7 +1665,12 @@ const zhCN = {
     invalid: "无法复现这枚书签。请核对文件与连接，当前进度没变。",
     saveFailed: "书签未能导出，请在安全连接下重试。",
   },
-  lineImpact: { title:"画面与录制 · {n} 句", hint:"这里只列出配对或改写后需要留意的台词。沿用画面仍会保留，录制资料请按语言核对。", inherit:"沿用前文的{names}", record:"录制待复核 · {names}" },
+  lineImpact: {
+    planned: '试演影响 · {n} 句，尚未保存',
+    direct: '本句指定 · {names}',
+    covered: '插图会遮住背景和立绘。',
+    seek: '在舞台看这句',
+    title:"画面与录制 · {n} 句", hint:"这里只列出配对或改写后需要留意的台词。沿用画面仍会保留，录制资料请按语言核对。", inherit:"沿用前文的{names}", record:"录制待复核 · {names}" },
   trialFocus: { enter:"专注试演", exit:"退出专注", smaller:"缩小字号", larger:"放大字号" },
   findLine: {
     copy: '复制给开发助手的定位单',

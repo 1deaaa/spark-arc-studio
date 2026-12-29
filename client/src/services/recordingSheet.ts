@@ -49,12 +49,14 @@ export function lineImpacts(item:SavedExcerpt,text:string,targets:ReadonlySet<nu
     const frame=frames[index];
     const shot=direct.get(row.id);
     const inherited=(['bg','illustration'] as const).filter(k=>frame[k] && !shot?.[k]);
+    const assigned=(['bg','sprite','illustration'] as const).filter(k=>frame[k] && shot?.[k]);
+    const covered=!!frame.illustration && !!(frame.bg || frame.sprite);
     const languages=Object.entries(cues.get(row.id)?.takes ?? {})
       .filter(([,take])=>needsReview(take,row.text.trim(),item.speaker.trim())).map(([lang])=>lang);
     const locked=item.locked_frames?.includes(row.id) ?? false;
     const review=!!shot && shot.caption!==row.text;
     if (!languages.length && !review && !locked && !inherited.length) return [];
-    return [{id:row.id,index,quote:row.text,locked,review,inherited,languages}];
+    return [{id:row.id,index,quote:row.text,locked,review,assigned,covered,inherited,languages}];
   });
 }
 

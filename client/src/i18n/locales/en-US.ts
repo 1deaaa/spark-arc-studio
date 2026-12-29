@@ -1665,7 +1665,12 @@ const enUS = {
     invalid: "Could not replay this bookmark. Check the file and connection. Your place is unchanged.",
     saveFailed: "Could not export the bookmark. Retry over a secure connection.",
   },
-  lineImpact: { title:"Visuals and recordings · {n} lines", hint:"Review paired or rewritten lines here. Inherited visuals stay in place. Check takes by language.", inherit:"Carried over · {names}", record:"Check takes · {names}" },
+  lineImpact: {
+    planned: 'Rehearsal · {n} affected lines, unsaved',
+    direct: 'Set on this line · {names}',
+    covered: 'The illustration covers the backdrop and sprites.',
+    seek: 'Preview this line',
+    title:"Visuals and recordings · {n} lines", hint:"Review paired or rewritten lines here. Inherited visuals stay in place. Check takes by language.", inherit:"Carried over · {names}", record:"Check takes · {names}" },
   trialFocus: { enter:"Focus", exit:"Exit focus", smaller:"Smaller text", larger:"Larger text" },
   findLine: {
     copy: 'Copy replay request',

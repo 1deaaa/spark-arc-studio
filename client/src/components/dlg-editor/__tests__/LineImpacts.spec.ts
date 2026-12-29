@@ -192,3 +192,20 @@ it('跨轨道找回旧录制时先定位再确认，已有语言不能覆盖，�
   expect(desk.emitted('save')![0][0]).toMatchObject({track:'after:上车',rebind:'old',target:2,edits:[]});
   desk.unmount();
 });
+
+it('试演在保存前并排核对原句和新句，可定位空行后的舞台，不触发录音编辑',async()=>{
+  const item:SavedExcerpt={id:'draft',version:2,speaker:'青',text:'入夜\n\n等船。',fork:false,branches:[],
+    hit:{path:'a',revision:'1',offset:0,line:1,column:1,display_path:'夜',matched:'入夜',before:'',after:''},
+    shots:[{line:0,bg:'pier',illustration:'rain',caption:'入夜'},{line:2,sprite:'blue',caption:'等船。'}]};
+  const list=mount(LineImpacts,{props:{item,text:'入夜\n\n不等了。',targets:[2],trial:true}});
+  expect(list.text()).toContain('lineImpact.planned');
+  expect(list.text()).toContain('等船。');
+  expect(list.text()).toContain('不等了。');
+  expect(list.text()).toContain('lineImpact.direct');
+  expect(list.text()).toContain('lineImpact.inherit');
+  expect(list.text()).toContain('lineImpact.covered');
+  await list.get('button').trigger('click');
+  expect(list.emitted('seek')).toEqual([[1]]);
+  expect(list.emitted('visit')).toBeUndefined();
+  list.unmount();
+});

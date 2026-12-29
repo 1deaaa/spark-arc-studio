@@ -1665,7 +1665,12 @@ const koKR = {
     invalid: "책갈피를 재현하지 못했습니다. 파일과 연결을 확인하세요. 현재 진행 상황은 그대로입니다.",
     saveFailed: "내보내지 못했습니다. 보안 연결에서 다시 시도하세요.",
   },
-  lineImpact: { title:"화면 및 녹음 · {n}줄", hint:"연결하거나 수정한 대사 중 확인할 항목만 표시합니다. 이전 화면은 유지됩니다. 언어별로 녹음 정보를 확인하세요.", inherit:"이전 장면에서 유지 · {names}", record:"녹음 확인 필요 · {names}" },
+  lineImpact: {
+    planned: '미리 보기 영향 · {n}줄, 저장 전',
+    direct: '이 대사에 지정 · {names}',
+    covered: '삽화가 배경과 입상을 가립니다.',
+    seek: '무대에서 이 대사 보기',
+    title:"화면 및 녹음 · {n}줄", hint:"연결하거나 수정한 대사 중 확인할 항목만 표시합니다. 이전 화면은 유지됩니다. 언어별로 녹음 정보를 확인하세요.", inherit:"이전 장면에서 유지 · {names}", record:"녹음 확인 필요 · {names}" },
   trialFocus: { enter:"집중 모드", exit:"집중 종료", smaller:"글자 작게", larger:"글자 크게" },
   findLine: {
     copy: '개발 도우미용 확인 요청 복사',

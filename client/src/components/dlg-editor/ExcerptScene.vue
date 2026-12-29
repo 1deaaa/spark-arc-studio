@@ -36,6 +36,9 @@
           <button v-if="tab===1" :disabled="busy" class="pending-line" :aria-pressed="!!trial"
             @click="toggleTrial">{{ t(trial?'lineBrief.end':'lineBrief.rehearse') }}</button>
         </div>
+        <LineImpacts v-if="saved && trial" trial :item="{...saved, shots, speaker, locked_frames:protectedFrames}"
+          :text="trial.dialogue" :targets="pendingRows.map(i=>rows[i].id)" :disabled="busy"
+          @seek="stage?.showLine($event)" />
         <LineImpacts v-if="saved && checkedLines.length && !changed && tab<=1" saved :item="saved" :text="saved.text"
           :targets="checkedLines" :disabled="busy || recordingDirty || hasLineEdits" @visit="inspectLine"/>
         <div v-show="tab === 0" class="task">
@@ -636,7 +639,7 @@ function compileStage(track:ExcerptShot[],dialogue=text.value) {
 const draft = computed(() => compileStage(shots.value));
 const pendingRows=computed(()=>rows.value.flatMap(({id},i)=>lineEdits.value[id]!=null?[i]:[]));
 const nextPending=computed(()=>pendingRows.value.find(i=>i>currentLine.value) ?? pendingRows.value[0]);
-const trial=shallowRef<ReturnType<typeof compileStage>>();
+const trial=shallowRef<{dialogue:string;scenes:NonNullable<ReturnType<typeof compileStage>>['scenes']}>();
 watch([tab,draft],()=>{trial.value=undefined;});
 watch(lineEdits,()=>{trial.value=undefined;},{deep:true});
 function toggleTrial(){
@@ -645,11 +648,12 @@ function toggleTrial(){
     return;
   }
   const dialogue=lineDraftText(text.value,lineEdits.value);
-  if (dialogue && Array.from(dialogue).length<=8192) trial.value=compileStage(shots.value,dialogue);
-  if (!trial.value) {
+  const preview=dialogue && Array.from(dialogue).length<=8192 ? compileStage(shots.value,dialogue) : null;
+  if (!dialogue || !preview) {
     bus.emit('toast',{type:'warning',message:t('lineBrief.invalidDraft')});
     return;
   }
+  trial.value={dialogue,scenes:preview.scenes};
   stage.value?.showLine(pendingRows.value.includes(currentLine.value)?currentLine.value:pendingRows.value[0]);
 }
 const rehearsal = computed(() => ({

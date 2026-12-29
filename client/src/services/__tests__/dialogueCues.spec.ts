@@ -43,7 +43,7 @@ it('逐句改编核对画面继承、空行后的位置、保护与同一轨道�
           {key:'b',line:2,track:'choice:回家',takes:{ko:{...take,source:'回家。'}}}],
   } as unknown as SavedExcerpt;
   const rows=lineImpacts(item,'风。\n\n雪。\n夜。',new Set([2]));
-  expect(rows).toEqual([{id:2,index:1,quote:'雪。',review:true,locked:true,inherited:['bg','illustration'],languages:['en']}]);
+  expect(rows).toEqual([{id:2,index:1,quote:'雪。',review:true,locked:true,assigned:['sprite'],covered:true,inherited:['bg','illustration'],languages:['en']}]);
   expect(recordingRows({...item,text:'风。\n\n雪。'},'en')[1].stale).toBe(true);
 });
 
