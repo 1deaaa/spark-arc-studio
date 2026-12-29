@@ -39,6 +39,9 @@
           />
         </div>
 
+        <SpriteBrief v-if="projectStore.currentProject && missingCharacterSprites.length" :key="projectStore.currentProject"
+          :project="projectStore.currentProject" :missing="missingCharacterSprites" />
+
         <ui-text depth="3" class="project-style-tip">
           {{ t('components.lorebookEditor.projectStyleHint') }}
         </ui-text>
@@ -142,7 +145,8 @@
             :maxlength="900"
           />
 
-          <ArtHandoff :project="projectStore.currentProject" :kinds="['background']" :prompt="backgroundLibraryPrompt" />
+          <ArtHandoff :project="projectStore.currentProject" :kinds="['background']" :prompt="backgroundLibraryPrompt"
+            :references="selectedBackgroundReferenceId ? [{assetId:selectedBackgroundReferenceId, role:'scene'}] : []" />
           <ui-space justify="end" :size="8" wrap>
             <ui-button secondary :loading="backgroundLibraryUploading" @click="triggerBackgroundLibraryUpload">
               <template #icon><ui-icon :component="Upload" /></template>
@@ -181,6 +185,7 @@
 </template>
 
 <script setup lang="ts">
+import SpriteBrief from './SpriteBrief.vue';
 import ArtHandoff from '@/components/share/ArtHandoff.vue';
 import { defineAsyncComponent, computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -318,6 +323,9 @@ watch([() => projectStore.currentProject, () => sceneStore.workspaceMode], () =>
   projectStyleHydrating = true;
   suppressProjectStyleAutoSave = true;
   styleReferencePrompt.value = '';
+  backgroundLibraryPrompt.value = '';
+  selectedBackgroundReferenceId.value = null;
+  presentationManifest.value = null;
   selectedProjectStyleReferenceIds.value = [];
   visualIllustrationEnabled.value = false;
   missingCharacterSprites.value = [];
@@ -434,15 +442,19 @@ async function loadPresentationManifest() {
 }
 
 async function saveVisualIllustrationEnabled(enabled: boolean) {
-  if (!projectStore.currentProject || !isScriptMode.value) return;
+  const projectName=projectStore.currentProject;
+  if (!projectName || !isScriptMode.value) return;
   presentationSettingsSaving.value = true;
   try {
-    const result = await updatePresentationSettings(projectStore.currentProject, {
+    const result = await updatePresentationSettings(projectName, {
       visualIllustrationEnabled: enabled,
     });
+    if (projectName !== projectStore.currentProject) return;
     visualIllustrationEnabled.value = !!result.settings?.visualIllustration?.enabled;
+    missingCharacterSprites.value = result.settings?.readiness?.missingCharacterSprites || [];
     bus.emit('presentation-settings-updated', { projectName: projectStore.currentProject });
   } catch (error: unknown) {
+    if (projectName !== projectStore.currentProject) return;
     visualIllustrationEnabled.value = !enabled;
     bus.emit('toast', { type: 'error', message: presentationErrorMessage(error, t('components.lorebookEditor.visualIllustrationSaveFailed')) });
   } finally {
@@ -450,15 +462,13 @@ async function saveVisualIllustrationEnabled(enabled: boolean) {
   }
 }
 
-async function updatePresentationManifest(manifest: PresentationManifest | undefined | null) {
-  if (!manifest) return;
+async function updatePresentationManifest(projectName:string, manifest: PresentationManifest | undefined | null) {
+  if (!manifest || projectStore.currentProject !== projectName) return false;
   localManifestRevision += 1;
   presentationManifest.value = manifest;
-  if (!await projectStyleSaveScheduler.flush()) return;
-  bus.emit('presentation-manifest-updated', {
-    projectName: projectStore.currentProject,
-    manifest,
-  });
+  if (!await projectStyleSaveScheduler.flush() || projectName !== projectStore.currentProject) return false;
+  bus.emit('presentation-manifest-updated', { projectName, manifest });
+  return true;
 }
 
 async function flushProjectStyleSettings() {
@@ -512,15 +522,17 @@ async function onStyleReferenceFileChange(event: Event) {
   const input = event.target as HTMLInputElement | null;
   const file = input?.files?.[0];
   if (input) input.value = '';
-  if (!file || !projectStore.currentProject) return;
+  const projectName=projectStore.currentProject;
+  if (!file || !projectName) return;
   styleReferenceUploading.value = true;
   try {
-    const result = await uploadPresentationReference(projectStore.currentProject, file, {
+    const result = await uploadPresentationReference(projectName, file, {
       title: file.name,
       assetType: 'style_reference',
     });
+    if (projectName !== projectStore.currentProject) return;
     includeNewProjectStyleReference(result.asset.id);
-    await updatePresentationManifest(result.manifest);
+    if (!await updatePresentationManifest(projectName, result.manifest)) return;
     bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.styleReferenceUploadSuccess') });
   } catch (error: unknown) {
     bus.emit('toast', { type: 'error', message: presentationErrorMessage(error, t('nodeEditor.presentation.styleReferenceUploadFailed')) });
@@ -530,7 +542,8 @@ async function onStyleReferenceFileChange(event: Event) {
 }
 
 async function generateStyleReferenceByAI() {
-  if (!projectStore.currentProject || !isScriptMode.value) {
+  const projectName=projectStore.currentProject;
+  if (!projectName || !isScriptMode.value) {
     bus.emit('toast', { type: 'warning', message: t('nodeEditor.presentation.projectRequired') });
     return;
   }
@@ -553,9 +566,9 @@ async function generateStyleReferenceByAI() {
   });
   try {
     task.throwIfAborted();
-    if (!await flushProjectStyleSettings()) return;
+    if (!await flushProjectStyleSettings() || projectStore.currentProject !== projectName) return;
     task.throwIfAborted();
-    const result = await generatePresentationReference(projectStore.currentProject, {
+    const result = await generatePresentationReference(projectName, {
       prompt: styleReferencePrompt.value.trim(),
       title: t('nodeEditor.presentation.generatedStyleReferenceTitle'),
       assetType: 'style_reference',
@@ -564,8 +577,9 @@ async function generateStyleReferenceByAI() {
       modelId: Number(model.model_id),
       referenceAssetIds: projectStyleReferenceAssetIds(),
     }, task.signal);
+    if (projectName !== projectStore.currentProject) return;
     includeNewProjectStyleReference(result.asset.id);
-    await updatePresentationManifest(result.manifest);
+    if (!await updatePresentationManifest(projectName, result.manifest)) return;
     bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.styleReferenceGenerateSuccess') });
   } catch (error: unknown) {
     if (isAbortLikeError(error) || task.aborted) return;
@@ -591,7 +605,7 @@ async function generateProjectBackground() {
   });
   try {
     task.throwIfAborted();
-    if (!await flushProjectStyleSettings()) return;
+    if (!await flushProjectStyleSettings() || projectStore.currentProject !== projectName) return;
     task.throwIfAborted();
     const result = await generatePresentationBackground(projectName, {
       prompt,
@@ -603,9 +617,9 @@ async function generateProjectBackground() {
       context: { characterIds: [] },
       library: true,
     }, task.signal);
-    await updatePresentationManifest(result.manifest);
+    if (!await updatePresentationManifest(projectName, result.manifest)) return;
     selectedBackgroundReferenceId.value = result.asset?.id || null;
-    backgroundLibraryPrompt.value = '';
+    if (backgroundLibraryPrompt.value.trim() === prompt) backgroundLibraryPrompt.value = '';
     bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.backgroundLibraryGenerateSuccess') });
   } catch (error: unknown) {
     if (isAbortLikeError(error) || task.aborted) return;
@@ -625,11 +639,12 @@ async function onBackgroundLibraryFileChange(event: Event) {
   const input = event.target as HTMLInputElement | null;
   const file = input?.files?.[0];
   if (input) input.value = '';
-  if (!file || !projectStore.currentProject) return;
+  const projectName=projectStore.currentProject;
+  if (!file || !projectName) return;
   backgroundLibraryUploading.value = true;
   try {
-    const result = await uploadPresentationBackground(projectStore.currentProject, file, file.name, true);
-    await updatePresentationManifest(result.manifest);
+    const result = await uploadPresentationBackground(projectName, file, file.name, true);
+    if (!await updatePresentationManifest(projectName, result.manifest)) return;
     selectedBackgroundReferenceId.value = result.asset?.id || null;
     bus.emit('toast', { type: 'success', message: t('nodeEditor.presentation.backgroundLibraryUploadSuccess') });
   } catch (error: unknown) {

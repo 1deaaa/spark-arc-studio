@@ -107,6 +107,12 @@
         </div>
       </MobileEmptyState>
 
+      <details v-if="sceneStore.workspaceMode==='script' && projectStore.currentProject" class="style-tools"
+        @toggle="openStyleTools">
+        <summary>{{ t('components.lorebookEditor.projectStyleTitle') }}</summary>
+        <ProjectStyleToolbox v-if="styleVisited" embedded />
+      </details>
+
       <!-- 历史记录抽屉 -->
       <ui-drawer v-model:show="showHistory" placement="bottom" height="70%">
         <ui-drawer-content :title="t('views.world.common.history')" closable>
@@ -124,7 +130,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, defineAsyncComponent, ref } from 'vue';
+import { useSceneStore } from '@/components/stores/sceneStore';
+
 import { UiBadge, UiButton, UiIcon, UiDrawer, UiDrawerContent } from '@/components/controls';
 import { useI18n } from 'vue-i18n';
 import { ArrowRight, ChevronRight, Clock, Pin, Sparkles, Zap } from '@lucide/vue';
@@ -139,6 +147,12 @@ import { useProjectStore } from '../../components/stores/projectStore';
 
 const { t } = useI18n();
 const projectStore = useProjectStore();
+const sceneStore=useSceneStore();
+const ProjectStyleToolbox=defineAsyncComponent(()=>import('@/components/lorebook/ProjectStyleToolbox.vue'));
+const styleVisited=ref(false);
+function openStyleTools(event:Event) {
+  if ((event.currentTarget as HTMLDetailsElement).open) styleVisited.value=true;
+}
 const showHistory = ref(false);
 
 const {
@@ -189,6 +203,8 @@ function handleGenerateSettingsAndScroll() {
 </script>
 
 <style scoped>
+.style-tools {min-width:0; overflow-wrap:anywhere;}
+.style-tools summary {padding:12px 0;cursor:pointer;color:var(--spark-revision-mark);}
 .world-mobile-flow {
   display: flex;
   flex-direction: column;

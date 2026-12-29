@@ -586,6 +586,17 @@ const enUS = {
     overlap: "Overlapping passages. Review in the draft before editing.",
     review: "{n} skipped passages need review",
   },
+  castArt: {
+    title: "Request missing sprites · {count} characters",
+    help: "Select characters for an external agent. Copying the brief does not call a model.",
+    all: "Select visible",
+    none: "Clear visible",
+    perRole: "Per character",
+    total: "{count} characters · up to {limit} images",
+    note: "Shared direction, e.g. keep the winter uniform colors",
+    role: "Draw a base sprite of “{name}” from the saved profile.",
+    rules: "Verify each ID and name. Prepare each item separately. Up to {count} images per character and {limit} total. State the provider and estimated cost or say if unknown. Wait for my confirmation before generation. Only fill gaps. Name files by character ID and candidate number.",
+  },
   handoffDesk: {
     art: "Artwork",
     artLead: "Describe the shot and what must stay the same. Attach references for style or character consistency.",

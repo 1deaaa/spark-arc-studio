@@ -1,0 +1,31 @@
+import {mount} from '@vue/test-utils';
+import {createI18n} from 'vue-i18n';
+import {expect,it} from 'vitest';
+import zhCN from '@/i18n/locales/zh-CN';
+import SpriteBrief from '../SpriteBrief.vue';
+
+it('按筛选挑角色，数量按全部选中项计算，已有立绘的人不会重复交接',async()=>{
+  const missing=Array.from({length:8},(_,i)=>({id:String(i),name:'角色'+i}));
+  const view=mount(SpriteBrief,{
+    props:{project:'夜渡',missing},
+    global:{plugins:[createI18n({legacy:false,locale:'zh-CN',messages:{'zh-CN':zhCN}})]},
+  });
+  const check=view.findAll('input[type=checkbox]');
+  await check[0].setValue(true);
+  await view.get('input[type=search]').setValue('角色7');
+  await view.get('button').trigger('click');
+  await view.get('select').setValue('3');
+  await view.get('textarea').setValue('同款校服');
+  await view.get('[aria-expanded]').trigger('click');
+  const preview=()=> (view.get('textarea[readonly]').element as HTMLTextAreaElement).value;
+  const jobs=()=>JSON.parse(preview().split('\n\n').at(-1)!);
+  expect(jobs()).toEqual(['0','7'].map(id=>({
+    assetType:'character_sprite', characterIds:[id],prompt:expect.stringContaining('同款校服'),
+  })));
+  expect(preview()).toContain('6');
+  await view.setProps({missing:missing.slice(1)});
+  expect(jobs()).toHaveLength(1);
+  expect(jobs()[0].characterIds).toEqual(['7']);
+  expect(preview()).not.toContain('角色0');
+  view.unmount();
+});
