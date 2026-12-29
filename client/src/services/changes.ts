@@ -37,7 +37,7 @@ export interface ReviewActivity extends ReviewGrants {
 }
 export type Inbox = ReviewGrants & {
   cursor?: string;
-  details?: Record<string, { display_path:string; updated:number }>;
+  details?: Record<string, { display_path:string; updated:number; phrases?:Record<number,{search:string;replacement:string}> }>;
   items: ChangeItem[];
   total: number;
   pinned?: ChangeItem[];
@@ -106,14 +106,14 @@ export function proposeProfileDraft(project: string, draft: {
   return request<ChangeItem>(project, '/profile-draft', draft);
 }
 
-export type ProfileFollowup = {
+export type SettingFollowup = {
   path: string; base: string; group: string; requires: [string];
 } & (
   | { format: 'novel'; edits: { search: string; replacement: string; offset: number }[] }
   | { format: 'arc'; edits: (SpeakerLine & { speaker: string; offset: number })[] }
 );
 
-export function proposeProfileFollowup(project: string, data: ProfileFollowup) {
+export function proposeSettingFollowup(project: string, data: SettingFollowup) {
   const { format, ...proposal } = data;
   if (format === 'novel') return proposeNovelEdits(project, proposal);
   return request<ChangeItem>(project, '/profile-dialogues', proposal);

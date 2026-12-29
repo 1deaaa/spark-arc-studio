@@ -192,7 +192,8 @@
             </span>
           </label>
           </template>
-          <ProfilePassages v-if="visible && item.impact?.kind === 'character'" :key="project"
+          <RelatedPassages v-if="visible && item.impact && ['character','worldview','outline'].includes(item.impact.kind)"
+            :key="project+':'+item.digest+':'+item.status" :phrases="inbox?.details?.[item.request_id]?.phrases"
             :project="project" :item="item" :writer="writer" :disabled="busy"
             @opened="visible = false" @submit="submitPassages" />
           <ui-space v-if="item.status === 'pending'">
@@ -230,9 +231,9 @@ import ReviewShots from './ReviewShots.vue';
 import ReviewImages from './ReviewImages.vue';
 import ChangeReplay from './ChangeReplay.vue';
 import ChangeRelocation from './ChangeRelocation.vue';
-import ProfilePassages from './ProfilePassages.vue';
+import RelatedPassages from './RelatedPassages.vue';
 import ChangeComparison from './ChangeComparison.vue';
-import { proposeProfileFollowup, type ProfileFollowup, relocateChange, type TargetChoice, compareChange, type Comparison, applyBatch, getOriginal, getReviewActivity, type ReviewActivity, type BatchRow, decide, getInbox, setAccess, revokeAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
+import { proposeSettingFollowup, type SettingFollowup, relocateChange, type TargetChoice, compareChange, type Comparison, applyBatch, getOriginal, getReviewActivity, type ReviewActivity, type BatchRow, decide, getInbox, setAccess, revokeAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
 
 const WritingActivity = defineAsyncComponent(() => import('./WritingActivity.vue'));
 const ChatActivityList = defineAsyncComponent(() => import('./ChatActivityList.vue'));
@@ -502,20 +503,20 @@ function obsolete(item: ChangeItem) {
     && comparison.value.data.revision && comparison.value.data.status === 'pending' && !comparison.value.replay;
 }
 
-async function submitPassages(data: ProfileFollowup) {
+async function submitPassages(data: SettingFollowup) {
   if (busy.value || !visible.value) return;
   const id = ++generation;
   busy.value = true;
   error.value = '';
   try {
-    const receipt = await proposeProfileFollowup(props.project, data);
+    const receipt = await proposeSettingFollowup(props.project, data);
     if (generation !== id) return;
     focusId.value = receipt.request_id;
     busy.value = false;
     await run(undefined, 1, undefined, { key: receipt.request_id, source: 'author' });
   } catch (cause) {
     if (generation === id) {
-      error.value = t(cause instanceof Error && cause.message === '409' ? 'reviewDesk.profileStale' : 'reviewDesk.failed');
+      error.value = t(cause instanceof Error && cause.message === '409' ? 'reviewDesk.sourceStale' : 'reviewDesk.failed');
     }
   } finally {
     if (generation === id) busy.value = false;

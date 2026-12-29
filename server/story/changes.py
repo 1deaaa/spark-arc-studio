@@ -9,7 +9,7 @@ from graphlib import TopologicalSorter
 from pathlib import Path, PurePosixPath
 
 from core.character_store import commit_profile_text
-from story.review_source import MAX_PROFILE_REVIEW_BYTES, ReviewSource, OUTLINE_TARGET, WORLDVIEW_TARGET, outline_description, setting_changes, profile_id, read_review_source
+from story.review_source import MAX_PROFILE_REVIEW_BYTES, ReviewSource, OUTLINE_TARGET, WORLDVIEW_TARGET, outline_description, setting_changes, followup_phrase, profile_id, read_review_source
 from core.json_state import json_state_lock, save_json_file_atomic
 from core.manuscript_lock import manuscript_lock
 from core.text_patch import PatchPlan, plan_patch
@@ -244,7 +244,7 @@ class ChangeBook:
         if path.lower().endswith(".arc"):
             raise ValueError("只接受小说正文试改")
         if data.requires:
-            self._check_profile_edits(data)
+            self._check_setting_edits(data)
         snapshot = read_text_snapshot(path)
         if snapshot.revision != data.base:
             raise ChangeConflict("原稿已变化")
@@ -301,7 +301,7 @@ class ChangeBook:
 
     def propose_profile_dialogues(self, data: ProfileDialogueProposal):
         with self._locked_project():
-            self._check_profile_edits(data)
+            self._check_setting_edits(data)
             path = resolve_manuscript(self.user, self.project, data.path, exact=True)
             if not path.lower().endswith(".arc"):
                 raise ValueError("请选择剧本中的对白")
@@ -313,16 +313,19 @@ class ChangeBook:
             key = "dialogue-" + _digest(proposal.model_dump(exclude_none=True))[:32]
             return self._propose(proposal, key, False, "author")
 
-    def _check_profile_edits(self, data: Proposal):
-        """从人物设定带入的替换必须已完整采纳。正文仍走独立的提案和审批。"""
+    def _check_setting_edits(self, data: Proposal):
+        """从设定带入的替换必须已完整采纳。正文仍走独立的提案和审批。"""
         if len(data.requires or []) != 1:
-            raise ValueError("一次只对照一份角色提案")
+            raise ValueError("一次只对照一份设定提案")
         parent = self._load(data.requires[0])
         original = Proposal.model_validate(parent["proposal"])
-        if profile_id(original.path) is None:
-            raise ValueError("仅接受角色设定作为先行提案")
+        if profile_id(original.path) is None and original.path not in (WORLDVIEW_TARGET, OUTLINE_TARGET):
+            raise ValueError("仅接受角色、世界观或大纲设定作为先行提案")
         self._check_dependencies(data, {})
         approved = {(edit.search, edit.replacement) for edit in original.edits}
+        for edit in original.edits:
+            if phrase := followup_phrase(edit):
+                approved.add((phrase["search"], phrase["replacement"]))
         if any((edit.search, edit.replacement) not in approved for edit in data.edits):
             raise ValueError("改动与已采纳的设定不一致")
 
@@ -423,6 +426,11 @@ class ChangeBook:
                 details[item["request_id"]] = {"updated": stat.st_mtime,
                                                "display_path": (item.get("impact") or {}).get("character_name")
                                                or build_display_story_path(directory, file.name)}
+                if (item.get("impact") or {}).get("kind") in {"character", "worldview", "outline"}:
+                    edits = Proposal.model_validate(item["proposal"]).edits
+                    details[item["request_id"]]["phrases"] = {
+                        index: phrase for index, edit in enumerate(edits) if (phrase := followup_phrase(edit))
+                    }
             result = {"enabled": state["enabled"], "mcp_enabled": state["mcp_enabled"],
                       "items": items, "total": len(paths)}
             if include_activity:

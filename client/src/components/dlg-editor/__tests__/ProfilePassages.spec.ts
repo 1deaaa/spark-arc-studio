@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
-import ProfilePassages from '../ProfilePassages.vue';
+import ProfilePassages from '../RelatedPassages.vue';
 import type { ChangeItem } from '@/services/changes';
 
 const api = vi.hoisted(() => ({ send: vi.fn(), open: vi.fn() }));
@@ -51,6 +51,24 @@ it('按需查小说和剧本，合并同章上下文，按当前编辑格式和�
   await button('openCurrent').trigger('click');
   await flushPromises();
   expect(view.emitted('opened')).toHaveLength(1);
+  view.unmount();
+});
+
+it('大纲先查变化短语，改动只带入作者选中的位置',async()=>{
+  api.send.mockReset().mockResolvedValueOnce(page('白桦镇'));
+  const draft: ChangeItem={...item,status:'committed',selected:[0],
+    impact:{...item.impact!,kind:'outline',character_name:undefined,lines:1},
+    proposal:{path:'setting:outline',base:'v1',edits:[{search:'他住在白桦镇。',replacement:'他住在远帆港。'}]}};
+  const view=mount(ProfilePassages,{props:{project:'城',item:draft,phrases:{0:{search:'白桦镇',replacement:'远帆港'}}}});
+  const click=async(key:string)=>view.findAll('button').find(b=>b.text().includes(key))!.trigger('click');
+  await click('checkPassages');
+  await flushPromises();
+  expect(JSON.parse(api.send.mock.calls[0][1].body).query).toBe('白桦镇');
+  await click('tryChapter');
+  await view.findAll('input[type=checkbox]')[0].setValue(true);
+  expect(view.get('ins').text()).toBe('远帆港');
+  await click('submitPassages');
+  expect(view.emitted('submit')?.[0][0]).toMatchObject({requires:['id'],edits:[{search:'白桦镇',replacement:'远帆港',offset:2}]});
   view.unmount();
 });
 

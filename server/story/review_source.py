@@ -28,6 +28,24 @@ WORLDVIEW_TARGET = "setting:worldview"
 MAX_PROFILE_REVIEW_BYTES = 2 * 1024 * 1024
 
 
+def followup_phrase(edit: Edit) -> dict[str, str] | None:
+    """保留原提案，另给跨章核对一个只含变化部分的候选。单字和增删不用作短语。"""
+    old, new = edit.search, edit.replacement
+    start = 0
+    while start < min(len(old), len(new)) and old[start] == new[start]:
+        start += 1
+    tail = 0
+    while tail < min(len(old), len(new)) - start and old[-tail-1] == new[-tail-1]:
+        tail += 1
+    if not (start or tail):
+        return None
+    left, right = old[start:len(old)-tail], new[start:len(new)-tail]
+    if any(not 2 <= len(word) <= 128 or word.strip() != word or not any(c.isalnum() for c in word)
+           for word in (left, right)):
+        return None
+    return {"search": left, "replacement": right}
+
+
 def setting_changes(original: str, content: str, *, offset: int = 0, line_offsets: list[int] | None = None) -> list[Edit]:
     """保留变动处所在的短语。年龄从十六岁到十七岁时，不把单字「六」送去全文核对。"""
     before, after = original.split("\n"), content.split("\n")

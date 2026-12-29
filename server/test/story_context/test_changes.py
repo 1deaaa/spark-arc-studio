@@ -361,6 +361,39 @@ def test_novel_follows_only_approved_profile_edits(draft, state):
         assert chapter.read_text(encoding="utf8") == raw.replace("🌧十六岁", "🌧十七岁")
 
 
+@pytest.mark.parametrize("target", ["setting:outline", "setting:worldview"])
+def test_follow_setting_phrase_from_committed_source_only(draft, target):
+    from agents.structure_artifacts import save_project_outline
+    from agents.project_content import write_worldview
+    from story.change_contract import Proposal
+
+    book, _, path = draft
+    write = save_project_outline if target == "setting:outline" else write_worldview
+    content = "## 旅人\n### 港口\n他的故乡是白桦镇。"
+    write("1", "故事", content)
+    source = book.external("inspect", path=target)
+    edit = dict(search="他的故乡是白桦镇。", replacement="他的故乡是远帆港。")
+    parent = book.external("propose", input=dict(path=target, base=source["revision"], edits=[edit]),
+                           request_id="home", dry_run=False)
+    phrase = book.inbox(include_activity=True)["details"]["home"]["phrases"][0]
+    assert phrase == dict(search="白桦镇", replacement="远帆港")
+    book.decide(Decision(request_id="home", digest=parent["digest"], action="apply", selected=[0]))
+    chapter = path.with_name("信.md")
+    chapter.write_text("在白桦镇，没人认识我。", encoding="utf8")
+    data = Proposal(path=chapter.name, base=changes.read_text_snapshot(str(chapter)).revision,
+                    requires=["home"], edits=[dict(**phrase, offset=1)])
+    wrong = data.model_copy(deep=True)
+    wrong.edits[0].replacement = "远帆城"
+    with pytest.raises(ValueError):
+        book.propose_novel_edits(wrong)
+    child = book.propose_novel_edits(data)
+    assert child["status"] == "pending"
+    write("1", "故事", content.replace("白桦镇", "雪乡"))
+    with pytest.raises(changes.ChangeConflict):
+        book.decide(Decision(request_id=child["request_id"], digest=child["digest"], action="apply", selected=[0]))
+    assert chapter.read_text(encoding="utf8") == "在白桦镇，没人认识我。"
+
+
 def test_profile_review_stops_on_library_change(draft):
     from core.character_store import upsert_character
 

@@ -4,10 +4,10 @@
       <BookOpenText :size="16" /> {{ t('reviewDesk.checkPassages') }} <ChevronDown :size="15" />
     </button>
     <div v-if="expanded" class="reading">
-      <small>{{ t('reviewDesk.passageHint') }}</small>
+      <small>{{ t('reviewDesk.literalOnly') }} {{ t('reviewDesk.passageHint') }}</small>
       <div class="tools">
         <select v-if="edits.length > 1" v-model.number="index" :disabled="opening || !!trial"
-          :aria-label="t('reviewDesk.checkPassages')" @change="pick(edits[index].search)">
+          :aria-label="t('reviewDesk.checkPassages')" @change="pick(preferred)">
           <option v-for="(edit, i) in edits" :key="i" :value="i">{{ i + 1 }} · {{ short(edit.search) }}</option>
         </select>
         <button v-for="term in terms" :key="term.label" type="button" :disabled="opening || !!trial"
@@ -42,7 +42,7 @@
             </small>
             <label v-if="trial?.path === path && editable(hit)" class="option">
               <input type="checkbox" v-model="trial.offsets" :value="hit.offset" :disabled="disabled" />
-              <span>{{ hit.before }}<template v-if="trial.offsets.includes(hit.offset)"><del>{{ hit.matched }}</del><ins>{{ edits[index].replacement }}</ins></template><mark v-else>{{ hit.matched }}</mark>{{ hit.after }}</span>
+              <span>{{ hit.before }}<template v-if="trial.offsets.includes(hit.offset)"><del>{{ hit.matched }}</del><ins>{{ change.replacement }}</ins></template><mark v-else>{{ hit.matched }}</mark>{{ hit.after }}</span>
             </label>
             <p v-else>{{ hit.before }}<mark>{{ hit.matched }}</mark>{{ hit.after }}</p>
           </div>
@@ -69,15 +69,20 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { BookOpenText, ChevronDown } from '@lucide/vue';
 import { UiButton } from '@/components/controls';
-import type { ChangeItem, ProfileFollowup } from '@/services/changes';
+import type { ChangeItem, SettingFollowup } from '@/services/changes';
 import { searchManuscripts, type ManuscriptHit, type ManuscriptPage } from '@/services/novelSearch';
 
-const props = defineProps<{ item: ChangeItem; project: string; writer?: boolean; disabled?: boolean }>();
-const emit = defineEmits<{ opened: []; submit: [data: ProfileFollowup] }>();
+const props = defineProps<{ item: ChangeItem; project: string; writer?: boolean; disabled?: boolean;
+  phrases?: Record<number,{search:string;replacement:string}> }>();
+const emit = defineEmits<{ opened: []; submit: [data: SettingFollowup] }>();
 const { t } = useI18n();
 const edits = computed(() => props.item.proposal.edits);
 const index = ref(0);
+const phrase=computed(()=>props.phrases?.[index.value]);
+const preferred=computed(()=>phrase.value?.search ?? edits.value[index.value].search);
 const terms = computed(() => [
+  { label: 'reviewDesk.oldPhrase', value: phrase.value?.search || '' },
+  { label: 'reviewDesk.newPhrase', value: phrase.value?.replacement || '' },
   { label: 'reviewDesk.beforeEdit', value: edits.value[index.value].search },
   { label: 'reviewDesk.afterEdit', value: edits.value[index.value].replacement },
   { label: 'reviewDesk.byName', value: props.item.impact?.character_name || '' },
@@ -86,7 +91,7 @@ const short = (word: string) => Array.from(word).length > 14 ? Array.from(word).
 const trial = ref<{ path: string; offsets: number[] }>();
 
 function editable(hit: ManuscriptHit) {
-  if (hit.matched !== edits.value[index.value].search) return false;
+  if (hit.matched !== change.value.search) return false;
   if (hit.format === 'novel') return true;
   const arc = hit.arc;
   return !!arc && arc.kind === 'dialogue' && !!arc.speaker && arc.ordinal !== null &&
@@ -95,7 +100,7 @@ function editable(hit: ManuscriptHit) {
 
 function eligible(hits: ManuscriptHit[]) {
   return props.item.status === 'committed' && props.item.selected?.length === edits.value.length &&
-    query.value === edits.value[index.value].search && hits.some(editable);
+    query.value === change.value.search && hits.some(editable);
 }
 
 function submit(hits: ManuscriptHit[]) {
@@ -103,17 +108,19 @@ function submit(hits: ManuscriptHit[]) {
   if (props.disabled || !choice?.offsets.length || !eligible(hits) || hits[0].path !== choice.path) return;
   const selected = hits.filter(hit => editable(hit) && choice.offsets.includes(hit.offset));
   if (selected.length !== choice.offsets.length) return;
-  const { search, replacement } = edits.value[index.value];
+  const { search, replacement } = change.value;
   const common = {
     path: choice.path, base: hits[0].revision, requires: [props.item.request_id] as [string],
-    group: t('reviewDesk.profileGroup', { name: short(props.item.impact?.character_name || '') }),
+    group: props.item.impact?.kind==='character'
+      ? t('reviewDesk.profileGroup', { name: short(props.item.impact.character_name || '') })
+      : t(props.item.impact?.kind==='outline' ? 'reviewDesk.outlineLabel' : 'reviewDesk.worldLabel'),
   };
   if (hits[0].format === 'novel') {
     emit('submit', { ...common, format: 'novel',
       edits: selected.map(hit => ({ search, replacement, offset: hit.offset })) });
     return;
   }
-  const lines: Extract<ProfileFollowup, { format: 'arc' }>['edits'] = [];
+  const lines: Extract<SettingFollowup, { format: 'arc' }>['edits'] = [];
   for (const hit of selected) {
     const arc = hit.arc;
     if (!arc?.speaker || arc.ordinal === null) return;
@@ -127,6 +134,7 @@ const expanded = ref(false);
 const loading = ref(false);
 const opening = ref(false);
 const query = ref('');
+const change=computed(()=>phrase.value?.search===query.value ? phrase.value : edits.value[index.value]);
 const valid = computed(() => !!query.value.trim() && Array.from(query.value).length <= 128);
 const page = shallowRef<ManuscriptPage>();
 const history = ref<string[]>([]);
@@ -157,7 +165,7 @@ function reset() {
 function toggle() {
   expanded.value = !expanded.value;
   if (!expanded.value) return reset();
-  pick(query.value || edits.value[index.value].search);
+  pick(query.value || preferred.value);
 }
 
 function pick(word: string) {
