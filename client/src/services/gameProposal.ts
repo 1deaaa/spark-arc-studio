@@ -10,7 +10,7 @@ export interface BranchProposal {
 }
 
 // 仅接收作者能在页面直接审阅的字段。保留原分支的动作和其他宿主信息。
-export function parseProposals(value: unknown, branches: StageBranch[]): BranchProposal[] {
+export function parseProposals(value: unknown, branches: StageBranch[], textOnlyIndex?:number): BranchProposal[] {
   if (!exact(value, ['format', 'baseline', 'changes']) || value.format !== 'sparkarc.proposal.v1' ||
       !Array.isArray(value.changes) || !value.changes.length || value.changes.length > branches.length) {
     throw new Error('invalid_proposal');
@@ -21,6 +21,10 @@ export function parseProposals(value: unknown, branches: StageBranch[]): BranchP
     const index = branches.findIndex(branch => branch.label.trim() === change.choice);
     if (index < 0 || seen.has(index)) throw new Error('unknown_choice');
     seen.add(index);
+    if (textOnlyIndex !== undefined && (index!==textOnlyIndex ||
+        (Object.hasOwn(change,'consequence') && !exact(change.consequence,['text'])))) {
+      throw new Error('outside_text_request');
+    }
     const next = { ...branches[index], label: field(change.label, 128), outcome: field(change.outcome, 2048) };
     const c = change.consequence;
     // 文字委托省略后续时沿用整条规则，只改后续台词也不必重写任务与物品。
@@ -56,4 +60,20 @@ export function proposedBranches(branches: StageBranch[], changes: BranchProposa
   for (const change of changes) if (selected.includes(change.index)) result[change.index] = change.next;
   // 复用试演的往返检查，避免两个单独有效的改名组合后出现重名，或正文被解释为指令。
   return compileExcerpt('预检', '', '预检', result) ? result : null;
+}
+
+// 只投影作者选中的单条分支。玩法作为只读背景，不把动作、主线或原稿传给助手。
+export function branchLetter(branch:StageBranch, baseline:string, intent:string, request:string) {
+  const c=branch.consequence;
+  const quest=c?.quest;
+  const context={
+    intent:intent.trim(),
+    rules:c ? {event:c.event,cost:c.cost,reward:c.reward,owned:!!c.owned,
+      quest:quest && {name:quest.name,step:quest.step,requires:quest.requires,excludes:quest.excludes}} : null,
+  };
+  const template={format:'sparkarc.proposal.v1',baseline,changes:[{
+    choice:branch.label.trim(),reason:'',label:branch.label,outcome:branch.outcome,
+    ...(c && {consequence:{text:c.text}}),
+  }]};
+  return [request,JSON.stringify(context,null,2),JSON.stringify(template,null,2)].join('\n\n');
 }

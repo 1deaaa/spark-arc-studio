@@ -37,6 +37,8 @@
       </button>
       <input ref="picker" type="file" accept="application/json,.json" hidden @change="readReport" />
     </div>
+    <BranchLetter v-if="compileCandidate && branches?.length && routes?.length && arc && !retest"
+      :arc="arc" :branches="branches" :routes="routes" :intent="intent" @review="readLetter" />
     <div v-if="prepared" class="delivery">
       <small role="status">{{ t('gameExport.sentSteps') }}</small>
       <div class="actions">
@@ -173,6 +175,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {useBriefCopy} from '@/composables/useBriefCopy';
+import BranchLetter from './BranchLetter.vue';
 import ReportLine from './ReportLine.vue';
 import HostRoutes from './HostRoutes.vue';
 import HostReceipt from './HostReceipt.vue';
@@ -358,7 +361,21 @@ async function readReport(event:Event,append=false) {
   const file = input.files?.[0];
   if (!file || !props.arc || !props.routes) return;
   input.value = '';
+  await readDocument(file,append);
+}
+
+function readLetter(raw:string,index:number){
+  const size=new TextEncoder().encode(raw).length;
+  return readDocument({size,text:async()=>raw},false,index);
+}
+
+async function readDocument(file:Pick<File,'size'|'text'>,append:boolean,textOnlyIndex?:number){
+  if(!props.arc || !props.routes) return;
   const token = ++serial;
+  if (!append) {
+    proposals.value=[];
+    selected.value=[];
+  }
   previewOpen.value=false;
   warning.value = '';
   if (!append && prepared.value) {
@@ -382,7 +399,9 @@ async function readReport(event:Event,append=false) {
       if (file.size > 32768) throw new Error('size');
       if (digest !== data.baseline) warning.value = 'gameExport.staleProposal';
       else {
-        const changes = parseProposals(data, props.branches);
+        const changes = parseProposals(data, props.branches, textOnlyIndex);
+        if (retest.value && changes.some(change=>!props.routes?.some(route=>
+          (route as ReviewRoute)?.choices?.[0]===props.branches?.[change.index].label.trim()))) throw new Error('outside_route');
         if (changes.some(item => !differences(props.branches![item.index], item.next).length)) throw new Error('empty');
         replaceReports([]);
         selected.value = [];
@@ -390,6 +409,7 @@ async function readReport(event:Event,append=false) {
       }
       return;
     }
+    if(textOnlyIndex!==undefined) throw new Error('not_proposal');
     const result = parseGameReport(raw, props.arc, props.routes);
     if (digest !== result.baseline || result.routes !== props.routes.length) warning.value = 'gameExport.outdated';
     else if (append) {
@@ -406,7 +426,8 @@ async function readReport(event:Event,append=false) {
       replaceReports([result]);
     }
   } catch {
-    if (serial === token) warning.value = props.branches ? 'gameExport.invalidFile' : 'gameExport.badReport';
+    if (serial === token) warning.value = textOnlyIndex!==undefined ? 'proposalTrial.invalid'
+      : props.branches ? 'gameExport.invalidFile' : 'gameExport.badReport';
   }
 }
 let deliveryId=0;

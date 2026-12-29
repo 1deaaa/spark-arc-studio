@@ -364,3 +364,37 @@ it('采纳前按原主线试走，助手漏传任务字段时默认保留规则�
   expect(()=>short({...change,choice:'离开',consequence:{text:'插入'}})).toThrow();
   view.unmount();
 });
+
+it('单分支委托不带主线和另一结局，粘贴只允许本次文字，不沿用上一次待采纳的版本',async()=>{
+  const branches=[{label:'上船',outcome:'风很大',lightMain:true,consequence:{event:'靠岸',cost:'票',reward:'信',text:'到了'}},
+    {label:'等下一班',outcome:'秘密结局'}];
+  const routes=[{id:'1',choices:['上船']},{id:'2',choices:['等下一班']}];
+  const view=mount(GameHandoff,{props:{arc:'隐私主线',routes,branches,intent:'克制',novel:'秘密小说',
+    compileCandidate:next=>compileExcerpt('码头','青','隐私主线',next)}});
+  const panel=view.get('.letter');
+  (panel.element as HTMLDetailsElement).open=true;
+  await panel.trigger('toggle');
+  await panel.get('select').setValue('0');
+  await vi.waitFor(()=>expect(panel.find('button[aria-expanded]').exists()).toBe(true));
+  await panel.get('button[aria-expanded]').trigger('click');
+  const brief=panel.get<HTMLTextAreaElement>('textarea[readonly]').element.value;
+  expect(brief).toContain('靠岸');
+  expect(brief).not.toMatch(/隐私主线|秘密结局|秘密小说|等下一班|lightMain/);
+  const response=JSON.parse(brief.split('\n\n').at(-1)!);
+  const edit={...response.changes[0],reason:'保留停顿',outcome:'风很大。'};
+  async function paste(change:object){
+    await panel.get('textarea:not([readonly])').setValue(JSON.stringify({...response,changes:[change]}));
+    await panel.findAll('button').find(b=>b.text()==='proposalTrial.review')!.trigger('click');
+  }
+  await paste(edit);
+  await vi.waitFor(()=>expect(view.text()).toContain('保留停顿'));
+  expect(view.emitted('update:branches')).toBeUndefined();
+  for(const bad of [{...edit,choice:'等下一班'},{...edit,consequence:null},{...edit,consequence:branches[0].consequence}]){
+    await paste(bad);
+    await vi.waitFor(()=>expect(view.text()).toContain('proposalTrial.invalid'));
+    expect(view.find('.review').exists()).toBe(false);
+  }
+  await view.setProps({arc:'修订稿'});
+  expect(panel.find('textarea').exists()).toBe(false);
+  view.unmount();
+});

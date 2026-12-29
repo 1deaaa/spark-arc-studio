@@ -161,6 +161,8 @@ dialogue 设为 null 表示跟随小说。没有分支时 fork 设为 false，�
 
 ## 把分支改稿交还作者
 
+若作者复制的是「只请助手改一个选项」，仅按委托返回第二个 JSON 对象，不能加代码围栏或说明。保留 choice、baseline 和字段结构，reason 简述改动理由。不要把只读 rules 写回。outcome 是玩家选中后立即看见的内容，门槛不满足或仍在等信号时也会出现，不能提前交出物品、宣布完成或获得奖励。这些后果写在已存在的 consequence.text 里。只收到这一条时，不声称已经检查整个游戏。
+
 若交接单含 baseline 且作者需要改动现有选择，另交付 UTF-8 文件 SparkArc.proposal.json。复制原 baseline 和对应的 choices 首项，不改交接单。每个原选项最多一条，只提交确有变化的分支。只改文字时，choice、reason、label、outcome 必填。不改后续则省略 consequence；仅改已有后续台词时可只传 `consequence: {"text":"新的后续台词"}`。这两种简写需要新版网页，旧版请保留完整字段。只有作者要求改动玩法时才建议新增、删除后续或修改触发、物品、任务。不要附加动作、路径、脚本、原著或其他字段。
 
 ```json
