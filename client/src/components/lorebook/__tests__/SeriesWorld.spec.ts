@@ -182,3 +182,49 @@ it('系列升级只预选来稿独有改动，不带入冲突、遗漏、重名�
     expect(result).not.toMatch(/山边|遗址/);
   } finally {view.unmount();}
 });
+
+it('私人书架按需加载，仅发送选中设定，取阅和撤下不写入本书',async()=>{
+  const source='## 渡口\n木桥\n## 尾声\n隐藏结局';
+  const fetch=vi.mocked(fetchWithAuth).mockReset();
+  const entry={id:'winter',series:'江上',edition:'冬',count:2};
+  fetch.mockResolvedValueOnce(Response.json([entry]));
+  const view=mount(SeriesWorldDialog,{props:{source,sections:parseWorldviewMarkdown(source).sections,active:0,busy:false},
+    global:{plugins:[createI18n({legacy:false,locale:'zh-CN',messages:{'zh-CN':zhCN}})]}});
+  const dialog=view.get('dialog').element as HTMLDialogElement;
+  dialog.showModal=()=>{dialog.open=true;};
+  const press=async(text:string)=>{
+    await view.findAll('.shelf button').find(b=>b.text().includes(text))!.trigger('click');
+    await flushPromises();
+  };
+  try {
+    await view.get('button').trigger('click');
+    expect(fetch).not.toHaveBeenCalled();
+    const shelf=view.get<HTMLDetailsElement>('details.shelf');
+    shelf.element.open=true;
+    await shelf.trigger('toggle');
+    await flushPromises();
+    await view.get('[aria-label="系列名称"]').setValue('江上');
+    await view.get('[aria-label="版本名"]').setValue('秋');
+    const previous={...entry,id:'fall',edition:'秋',count:1};
+    fetch.mockResolvedValueOnce(Response.json([previous,entry]));
+    await press('存上书架');
+    const uploaded=String(fetch.mock.calls.at(-1)?.[1]?.body);
+    expect(parseSeriesWorld(uploaded).entries).toEqual([{title:'渡口',body:'木桥'}]);
+    expect(uploaded).not.toContain('隐藏结局');
+    fetch.mockResolvedValueOnce(new Response(raw));
+    await view.findAll('.versions article')[1].get('button').trigger('click');
+    await flushPromises();
+    expect(view.text()).toContain('桥已断。');
+    fetch.mockResolvedValueOnce(new Response(uploaded));
+    await press('用作旧版');
+    expect(view.text()).toContain('秋 → 冬');
+    expect(view.get('footer button').attributes('disabled')).toBeDefined();
+    const count=fetch.mock.calls.length;
+    await press('撤下');
+    expect(fetch).toHaveBeenCalledTimes(count);
+    fetch.mockResolvedValueOnce(Response.json([entry]));
+    await press('确认撤下');
+    expect(fetch).toHaveBeenLastCalledWith('/api/series-shelf/fall',expect.objectContaining({method:'DELETE'}));
+    expect(view.emitted('apply')).toBeUndefined();
+  } finally {view.unmount();}
+});

@@ -74,3 +74,11 @@ def private_folder(user: str, project: str,
     if domain in {"notes", "units"}:
         digest = _work_key(user, project, digest)
     return Path(get_user_projects_root(user)).parent / ".sparkarc" / domain / digest
+
+
+def series_shelf_path(user: str) -> Path:
+    """书架快照属于当前账号，不放入任一项目的文件树或对外导出范围。"""
+    path = Path(get_user_projects_root(user)).parent / ".sparkarc" / "series-shelf.json"
+    if path.resolve() != path.absolute() or path.is_symlink():
+        raise OSError("设定书架路径不可用")
+    return path

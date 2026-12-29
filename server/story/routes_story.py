@@ -16,6 +16,7 @@ from fastapi import APIRouter
 from .routes_project import project_router
 from .routes_files import files_router
 from .routes_changes import router as changes_router
+from .routes_series import router as series_router
 from .routes_manuscript import router as manuscript_router
 from .routes_version import version_router
 from .routes_share import share_router
@@ -31,6 +32,7 @@ story_router.include_router(project_router)
 story_router.include_router(files_router)
 story_router.include_router(manuscript_router)
 story_router.include_router(changes_router)
+story_router.include_router(series_router)
 story_router.include_router(version_router)
 story_router.include_router(share_router)
 story_router.include_router(reading_router)

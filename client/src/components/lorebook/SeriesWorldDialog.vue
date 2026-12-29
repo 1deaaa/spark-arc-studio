@@ -19,6 +19,7 @@
         <input v-model="edition" :placeholder="t('seriesWorld.edition')" :aria-label="t('seriesWorld.edition')" maxlength="160"/>
       </div>
       <p>{{ t(incoming?'seriesWorld.importHint':'seriesWorld.exportHint') }}</p>
+      <SeriesShelf :epoch="ticket" :snapshot="snapshot" :count="selection.length" :incoming="incoming" @read="fromShelf"/>
       <section v-if="incoming" class="baseline">
         <input ref="basePicker" hidden type="file" accept=".json" @change="readBase"/>
         <button type="button" :disabled="readingBase" @click="basePicker?.click()">
@@ -96,6 +97,7 @@ import {Check, Download, LibraryBig, X} from '@lucide/vue';
 import {compareEditions, selectWorldFields, applySeriesWorld, exportSeriesWorld, parseSeriesWorld, worldDependencies,
   worldLimit, type SeriesWorld} from '@/services/seriesWorld';
 import type {WorldviewSection} from '@/utils/worldviewMarkdown';
+import SeriesShelf from './SeriesShelf.vue';
 import {downloadBlob} from '@/utils/downloadBlob';
 
 const props = defineProps<{source:string;sections:WorldviewSection[];active:number;busy:boolean}>();
@@ -116,7 +118,7 @@ const indices = ref<number[]>([]);
 const partial = ref<string[][]>([]);
 const reply = ref('');
 const copyState = ref('copy');
-let ticket = 0;
+const ticket = ref(0);
 const local = computed(()=>props.sections.filter(section=>!section.legacy));
 const rows = computed(()=>visible.value ? compareEditions(local.value,incoming.value?.entries ?? local.value,base.value) : []);
 const safe = computed(()=>rows.value.map(row=>({
@@ -140,19 +142,19 @@ async function readBase() {
   const file=basePicker.value?.files?.[0];
   if (!file || !basePicker.value || !incoming.value) return;
   basePicker.value.value='';
-  const id=++ticket;
+  const id=++ticket.value;
   setBase();
   readingBase.value=true;
   try {
     if(file.size>worldLimit) throw new Error('world_size');
     const prior=parseSeriesWorld(await file.text());
-    if(id!==ticket || !dialog.value?.open) return;
+    if(id!==ticket.value || !dialog.value?.open) return;
     if(prior.series!==incoming.value.series) throw new Error('wrong_series');
     setBase(prior);
   } catch {
-    if(id===ticket) badBase.value=true;
+    if(id===ticket.value) badBase.value=true;
   } finally {
-    if(id===ticket) readingBase.value=false;
+    if(id===ticket.value) readingBase.value=false;
   }
 }
 const selection = computed(()=>rows.value.flatMap((row,i)=>{
@@ -160,6 +162,11 @@ const selection = computed(()=>rows.value.flatMap((row,i)=>{
   if (!row.local || !partial.value[i]?.length) return [];
   return [selectWorldFields(row.local,row.fields.filter(field=>partial.value[i].includes(field.label)))];
 }));
+const snapshot = computed(()=>{
+  if(incoming.value || !series.value.trim() || !edition.value.trim() || !selection.value.length) return '';
+  try { return exportSeriesWorld(series.value,edition.value,selection.value); }
+  catch { return ''; }
+});
 const brief = computed(()=>{
   if (!selection.value.length || incoming.value || !visible.value) return '';
   try {
@@ -174,19 +181,25 @@ async function copyBrief() {
     copyState.value='copied';
   } catch {copyState.value='manual';}
 }
-function review(raw:string) {
-  incoming.value=parseSeriesWorld(raw);
+function fromShelf(world:SeriesWorld,asBase:boolean) {
+  ticket.value++;
+  error.value=false;
+  if (!asBase) review(world);
+  else if (incoming.value?.series===world.series) setBase(world);
+}
+function review(world:SeriesWorld) {
+  incoming.value=world;
   partial.value=rows.value.map(()=>[]);
   indices.value=rows.value.flatMap((row,i)=>row.status==='new' ? [i] : []);
   reply.value='';
 }
 function readReply() {
-  ticket++;
+  ticket.value++;
   indices.value=[];
   partial.value=[];
   incoming.value=undefined;
   error.value=false;
-  try { review(reply.value.trim()); }
+  try { review(parseSeriesWorld(reply.value.trim())); }
   catch {error.value=true;}
 }
 const missing = computed(()=>worldDependencies(selection.value,[
@@ -195,7 +208,7 @@ const missing = computed(()=>worldDependencies(selection.value,[
 const ready = computed(()=>!badBase.value && !readingBase.value && !!selection.value.length && (incoming.value ? !props.busy : !!(series.value.trim() && edition.value.trim())));
 
 function chooseLocal() {
-  ticket++;
+  ticket.value++;
   error.value=false;
   incoming.value=undefined;
   partial.value=[];
@@ -207,7 +220,7 @@ function open() {
   dialog.value?.showModal();
 }
 function reset() {
-  ticket++;
+  ticket.value++;
   visible.value=false;
   reply.value='';
   incoming.value=undefined;
@@ -223,7 +236,7 @@ async function readFile() {
   const file = picker.value?.files?.[0];
   if (!file || !picker.value) return;
   picker.value.value='';
-  const id = ++ticket;
+  const id = ++ticket.value;
   reply.value='';
   incoming.value=undefined;
   partial.value=[];
@@ -232,10 +245,10 @@ async function readFile() {
   try {
     if (file.size>worldLimit) throw new Error('world_size');
     const raw = await file.text();
-    if (id!==ticket || !dialog.value?.open) return;
-    review(raw);
+    if (id!==ticket.value || !dialog.value?.open) return;
+    review(parseSeriesWorld(raw));
   } catch {
-    if (id===ticket) error.value=true;
+    if (id===ticket.value) error.value=true;
   }
 }
 function finish() {
