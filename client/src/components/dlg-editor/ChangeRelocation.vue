@@ -19,6 +19,7 @@
         <button v-for="hit in page.hits" :key="hit.offset" :aria-pressed="chosen[active]?.offset === hit.offset"
           :disabled="busy || loading" @click="toggle(hit)">
           <small>{{ t('relocation.line', { n: hit.line }) }} {{ chosen[active]?.offset === hit.offset ? '✓' : '' }}</small>
+          <strong v-if="hit.outline_scene">{{ hit.outline_scene }}</strong>
           <span v-if="hit.previous">{{ hit.previous }}</span>
           <span>{{ hit.before }}<mark>{{ edits[active].search }}</mark>{{ hit.after }}</span>
           <span v-if="hit.following">{{ hit.following }}</span>

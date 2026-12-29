@@ -35,6 +35,75 @@ def test_preserve_arc_controls(draft, search, replacement):
     assert book.inbox()["total"] == 0
 
 
+def test_outline_review_only_changes_one_description_and_keeps_origin(draft):
+    from agents.structure_artifacts import read_outline, save_project_outline, save_project_synopsis
+    from agents.structure_state import load_structure_state
+    from story.change_impact import find_change_targets
+    from story.passage import text_digest
+
+    book, _, _ = draft
+    path = "setting:outline"
+    markup = ("@title 灯塔\n## 夜航\n章内梗概\n### 港口\n> 登场：阿青 | 设置引用：船票\n"
+              "🌧他等在岸边。\n天亮了。\n@key_dialogue 别回头。\n@next 返航\n### 港口\n他等在岸边。")
+    save_project_outline("1", "故事", markup)
+    save_project_synopsis("1", "故事", "改过的梗概")
+    prior = load_structure_state("1", "故事")["artifacts"]["outline"]
+    assert prior["stale"]
+    page = find_change_targets("1", "故事", path, "岸边", 0)
+    assert [h["outline_scene"] for h in page["hits"]] == ["1.1 · 夜航 › 港口", "1.2 · 夜航 › 港口"]
+    assert page["base"] == text_digest(markup)
+    edits = [dict(search="岸边", replacement="船头", offset=h["offset"]) for h in page["hits"]]
+    def propose(rows):
+        return book.external("propose", input=dict(path=path, base=page["base"], edits=rows),
+                             request_id="night", dry_run=False)
+
+    with pytest.raises(ValueError):
+        propose(edits)
+    for protected in ("灯塔", "章内梗概", "阿青", "船票", "别回头", "返航", "### 港口"):
+        with pytest.raises(ValueError):
+            propose([dict(search=protected, offset=markup.index(protected), replacement="换船")])
+    for control in ("@next 返航", "> 登场：阿青", "### 换船", "<choice>", "[旁白]"):
+        with pytest.raises(ValueError):
+            propose([dict(search="天亮了。", replacement=control)])
+    item = propose([edits[0], dict(search="天亮了。", replacement="海面有雾。")])
+    assert item["impact"]["outline_scene"] == "1.1 · 夜航 › 港口"
+    assert read_outline("1", "故事") == markup
+    decision = Decision(request_id="night", digest=item["digest"], action="apply", selected=[0])
+    applied = book.decide(decision)
+    expected = markup.replace("岸边", "船头", 1)
+    assert read_outline("1", "故事") == expected
+    assert applied["revision"] == text_digest(expected)
+    state = load_structure_state("1", "故事")["artifacts"]["outline"]
+    assert state["stale"] and state["derived_from"] == prior["derived_from"]
+    assert state["revision"] == prior["revision"] + 1
+    reverse = book.decide(decision.model_copy(update={"action": "reverse"}))
+    book.decide(Decision(request_id=reverse["request_id"], digest=reverse["digest"], action="apply", selected=[0]))
+    assert read_outline("1", "故事") == markup
+
+
+@pytest.mark.parametrize("path", ["setting:outline", "setting:worldview"])
+def test_relocate_setting_after_author_edit(draft, path):
+    from agents.structure_artifacts import save_project_outline
+    from agents.project_content import write_worldview
+
+    book, _, _ = draft
+    write = save_project_outline if path == "setting:outline" else write_worldview
+    text = "## 夜航\n### 港口\n天亮了。"
+    write("1", "故事", text)
+    payload = dict(path=path, base=book.external("inspect", path=path)["revision"],
+                   edits=[dict(search="天亮", replacement="起风")])
+    item = book.external("propose", input=payload, request_id="late", dry_run=False)
+    write("1", "故事", text.replace("天亮", "潮退了。\n天亮"))
+    with pytest.raises(changes.ChangeConflict):
+        book.decide(Decision(request_id="late", digest=item["digest"], action="apply", selected=[0]))
+    version = book.external("inspect", path=path)["revision"]
+    hit, = book.relocation_targets("late", item["digest"], version, 0, 0)["hits"]
+    moved = book.relocate(Relocation(request_id="late", digest=item["digest"], revision=version,
+                                   targets=[{"index": 0, "offset": hit["offset"]}]))
+    assert moved["status"] == "pending" and moved["relocated_from"] == "late"
+    assert "天亮" in book.external("inspect", path=path)["content"]
+
+
 def test_world_module_trial_anchors_duplicate_text_and_never_autosaves(draft):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient

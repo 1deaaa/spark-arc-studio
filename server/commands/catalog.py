@@ -625,7 +625,7 @@ GAME_CHECK = Command("game.check", "核对剧情包、游戏动作清单、存�
                      example_args=("--package", "fog.json", "--manifest", "presenter/Portable/actions.json",
                                    "--routes", "client/src/examples/fog-harbor/routes.json"))
 
-INSPECT = Command("change.inspect", "读取授权的稿件、世界观 setting:worldview 或角色设定 character:数字编号 与基线版本", InspectInput, True, TextSnapshot, mcp_name="inspect_change_base",
+INSPECT = Command("change.inspect", "读取授权的稿件、大纲 setting:outline、世界观 setting:worldview 或角色设定 character:数字编号 与基线版本", InspectInput, True, TextSnapshot, mcp_name="inspect_change_base",
                   example_args=("--path", "正文.arc"))
 PROPOSE = Command("change.propose", "提交精确替换提案，等待作者审阅", ProposeInput, True,
                   ChangeReceipt, effect="proposal", mcp_name="propose_change",

@@ -12,6 +12,30 @@ from story.conception import strip_conception_blocks
 from story.text_metrics import iter_arc_nodes
 
 
+def _outline_lines(source: str) -> dict[int, str]:
+    from story.outline_parser import parse_outline_markup
+
+    scenes = {}
+    parse_outline_markup(source, scene_lines=scenes)
+    # 兼容旧稿中解析器会归入描述的控制行，避免把指令或分支当作普通叙述。
+    return {number: scenes[number] for number, line in enumerate(source.split("\n"), 1)
+            if number in scenes and not line.lstrip().startswith(("@", "#", ">", "[", "<", "```", "__CHOICE_", "->"))}
+
+
+def outline_impact(original: str, candidate: str) -> ChangeImpact:
+    before = _outline_lines(original)
+    after = _outline_lines(candidate)
+    changed = list(_visible_changes(original, candidate))
+    scenes = set()
+    for number, old, new in changed:
+        if number not in before or before[number] != after.get(number) or old == new:
+            raise ValueError("大纲提案仅支持场景描述，不能改变标题、标记、引用和跳转")
+        scenes.add(before[number])
+    if len(scenes) != 1:
+        raise ValueError("一次只送审一个场景的描述")
+    return ChangeImpact(kind="outline", lines=len(changed), outline_scene=scenes.pop())
+
+
 def find_change_targets(user: str, project: str, path: str, search: str, start: int, *,
                         with_context: bool = False) -> dict:
     """给正文提案提供原文件码点位置，避免混用检索视图中已去掉构思和演出后的坐标。"""
@@ -19,20 +43,24 @@ def find_change_targets(user: str, project: str, path: str, search: str, start: 
 
     if not search.strip() or "\n" in search or "\r" in search:
         raise ValueError("请输入一行原文")
-    snapshot = read_review_source(user, project, path).snapshot
+    target = read_review_source(user, project, path)
+    snapshot = target.snapshot
     source = snapshot.content
+    scenes = _outline_lines(source) if target.setting == "outline" else None
     visible = strip_conception_blocks(source, preserve_lines=True, strict=True)
     hits = []
     offset = 0
     lines = visible.split("\n")
     for number, (raw, line) in enumerate(zip(source.split("\n"), lines, strict=True), 1):
-        if raw == line:
+        if raw == line and (scenes is None or number in scenes):
             pos = line.find(search, max(0, start - offset))
             while pos >= 0:
                 if len(hits) == 10:
                     return {"base": snapshot.revision, "hits": hits, "next": offset + pos}
                 hits.append({"line": number, "offset": offset + pos,
                              "before": line[max(0, pos - 32):pos], "after": line[pos + len(search):pos + len(search) + 32]})
+                if scenes is not None:
+                    hits[-1]["outline_scene"] = scenes[number]
                 if with_context:
                     hits[-1]["previous"] = lines[number - 2][-64:] if number > 1 else ""
                     hits[-1]["following"] = lines[number][:64] if number < len(lines) else ""

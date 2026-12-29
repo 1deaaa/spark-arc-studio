@@ -687,6 +687,8 @@ python -m commands change status --project 示例 --request-id draft-01 --json
 
 作者也可以从人物图谱打开已有角色，修改设定后点「送审并查正文」。同一次最多修改 32 个原有行，改名、整行增删或大段重写请直接保存。送审不改原稿，不需要为外部 Agent 开通任何权限。
 
+大纲使用 `change inspect --project 示例 --path setting:outline --json` 读取基线，用同一个 path 和返回的 revision 作为 base 提案。每份提案只改一个场景下已有的普通描述行。章概述、标题、结构标记、元数据、引用与关键对白不可在此改动。相同原句按全文 Unicode 码点偏移定位，预览返回的 `impact.outline_scene` 含当前版本中的分组和场景序号。审批和反向提案都要核对版本，不重写关联稿件。原大纲已过期时，局部提案不会清除过期提醒。
+
 世界观在当前项目的改稿授权下使用固定标识 `setting:worldview`。先用 `change inspect --project 示例 --path setting:worldview --json` 取得内容和版本，再用同一标识、返回的版本和行内替换提交提案。重复文字须给出精确偏移。一次最多 32 处，只支持现有世界观，不能创建文件。作者在网页审批中选择采纳，恢复原文也须审批反向提案。原稿已变时重新核对。
 
 人物设定使用 `character:数字编号` 作为 path，例如 `change inspect --project 示例 --path character:7 --json`。先用 story context 的 cast 核对编号。只支持已存入角色库的普通人物，不改姓名、头像、关系或其他字段。采纳前核对整库版本，所以同一批只提交一份角色提案。角色库有任何变动时重新 inspect 和送审。标识仅用于改稿，不能当作文件路径。

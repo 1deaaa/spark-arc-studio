@@ -511,7 +511,8 @@ export function useStructureLogic() {
         editVersion++;
     }
 
-    async function handleOutlineRefresh() {
+    async function handleOutlineRefresh(payload?:unknown) {
+        if (payload && typeof payload==='object' && 'project' in payload && payload.project!==projectStore.currentProject) return;
         synchronizeProjectEpoch();
         const projectName = projectStore.currentProject;
         const projectEpoch = structureRequestEpoch;

@@ -1201,6 +1201,20 @@ def test_review_permissions_and_retries_across_transports(api, capsys):
             assert api.get(url + "/original/part2").json()["content"] == "风起"
             assert second.read_text(encoding="utf-8") == "潮起"
             assert (await call("get_change_status", request_id="part2"))["status"] == "committed"
+
+            from agents.structure_artifacts import save_project_outline
+            save_project_outline("7", "demo", "## 渡口\n### 夜雨\n渡船靠岸。")
+            outline = cli("change.inspect", path="setting:outline").json()["data"]
+            change = {"path": "setting:outline", "base": outline["revision"],
+                      "edits": [{"search": "靠岸", "replacement": "离岸"}]}
+            ticket = await call("propose_change", request={"request_id": "boat", "input": change})
+            assert ticket["impact"]["outline_scene"] == "1.1 · 渡口 › 夜雨"
+            assert (await call("inspect_change_base", path="setting:outline")) == outline
+            assert api.post(url + "/decision", json={"request_id": "boat", "digest": ticket["digest"],
+                                                       "action": "apply", "selected": [0]}).is_success
+            updated = cli("change.inspect", path="setting:outline").json()["data"]
+            assert "渡船离岸" in updated["content"]
+            assert updated == await call("inspect_change_base", path="setting:outline")
             api.app.dependency_overrides[get_current_user] = lambda: {"user_id": "8"}
             assert api.get(url + "/original/part2").status_code == 404
             assert api.post(url + "/batch", json=approvals).status_code == 404

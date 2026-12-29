@@ -87,6 +87,7 @@ def record_structure_save(
     artifact_name: str,
     *,
     artifact_existed_before: bool = False,
+    preserve_origin: bool = False,
 ) -> dict[str, Any]:
     """记录三级结构产物的来源修订，并标记受影响的下游产物。"""
     if artifact_name not in STRUCTURE_ARTIFACTS:
@@ -106,6 +107,10 @@ def record_structure_save(
         current = artifacts[artifact_name]
         current["revision"] = int(current.get("revision") or 0) + 1
         current["updated_at"] = datetime.now(timezone.utc).isoformat()
+        if preserve_origin:
+            # 局部修辞不代表已依据最新梗概和节拍重建大纲。
+            save_json_file_atomic(path, state)
+            return state
         current["stale"] = False
         current["stale_reason"] = ""
 

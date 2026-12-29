@@ -14,7 +14,7 @@ Markup 都是历史大纲协议名，不是用户界面的固定术语。项目�
 import re
 from typing import Dict, Any, List
 
-def parse_outline_markup(text: str) -> Dict[str, Any]:
+def parse_outline_markup(text: str, *, scene_lines: dict[int, str] | None = None) -> Dict[str, Any]:
     """
     解析大纲 Markup 文本。
 
@@ -225,6 +225,11 @@ def parse_outline_markup(text: str) -> Dict[str, Any]:
         if line:
             # 如果有当前场景，追加到场景的 description
             if current_scene:
+                # 只为需要原稿坐标的调用方标出描述行。运行时生成的节点 ID 不能用于跨次定位。
+                if scene_lines is not None:
+                    group = len(outline_data["nodes"])
+                    unit = len(current_chapter["children"])
+                    scene_lines[i + 1] = f"{group}.{unit} · {current_chapter['title']} › {current_scene['title']}"
                 if current_scene["description"]:
                     current_scene["description"] += "\n"
                 current_scene["description"] += line

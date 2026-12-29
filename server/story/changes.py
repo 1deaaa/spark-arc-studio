@@ -9,13 +9,13 @@ from graphlib import TopologicalSorter
 from pathlib import Path, PurePosixPath
 
 from core.character_store import commit_profile_text
-from story.review_source import MAX_PROFILE_REVIEW_BYTES, ReviewSource, WORLDVIEW_TARGET, setting_changes, profile_id, read_review_source
+from story.review_source import MAX_PROFILE_REVIEW_BYTES, ReviewSource, OUTLINE_TARGET, WORLDVIEW_TARGET, setting_changes, profile_id, read_review_source
 from core.json_state import json_state_lock, save_json_file_atomic
 from core.manuscript_lock import manuscript_lock
 from core.text_patch import PatchPlan, plan_patch
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from core.project_private import private_folder
-from story.change_impact import check_impact, find_change_targets, locate_dialogue_edits, replay_edit, speaker_edits
+from story.change_impact import check_impact, outline_impact, find_change_targets, locate_dialogue_edits, replay_edit, speaker_edits
 from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, ProfileDialogueProposal, ProfileDraft, WorldDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
 from story.file_naming import build_display_story_path, resolve_manuscript
 
@@ -43,8 +43,12 @@ def _candidate(target: ReviewSource, original: str, edits: list[Edit], *, replay
         if edit.search == edit.replacement or any(c in edit.search + edit.replacement for c in "\r\n\0\v\f\x1c\x1d\x1e\x85\u2028\u2029"):
             raise ValueError("仅允许单行正文修改")
     plan = plan_patch(original, [(e.search, e.replacement) for e in edits], offsets=[e.offset for e in edits])
+    if target.setting == "outline":
+        if len(plan.content.encode()) > MAX_PROFILE_REVIEW_BYTES:
+            raise ValueError("大纲超出送审上限")
+        return plan, outline_impact(original, plan.content)
     impact = check_impact(target.storage, original, plan.content, replay=replay)
-    if target.worldview:
+    if target.setting == "worldview":
         if not plan.content.strip() or len(plan.content.encode()) > MAX_PROFILE_REVIEW_BYTES:
             raise ValueError("世界观不能为空或超限")
         impact = ChangeImpact(kind="worldview", lines=impact.lines)
@@ -469,6 +473,9 @@ class ChangeBook:
             cid = profile_id(proposal.path)
             if cid is not None:
                 saved = commit_profile_text(self.user, self.project, cid, change.plan.content, proposal.base)
+            elif proposal.path == OUTLINE_TARGET:
+                from agents.structure_artifacts import commit_outline_description
+                saved = commit_outline_description(self.user, self.project, change.plan.content, proposal.base)
             else:
                 saved = commit_text(change.path, change.plan.content, expected=proposal.base)
         except RevisionConflict as exc:
@@ -558,12 +565,11 @@ class ChangeBook:
             selected = _selected_edits(old, [target.index for target in targets])
             edits = [e.model_copy(update={"offset": target.offset})
                      for e, target in zip(selected, targets, strict=True)]
-            path = resolve_manuscript(self.user, self.project, old.path)
-            if not path.lower().endswith(".arc"):
-                current = read_text_snapshot(path)
-                if current.revision != data.revision:
-                    raise ChangeConflict("对照期间作品又有更新")
-                edits = _novel_edits(current.content, edits, source_offsets=True)
+            source = read_review_source(self.user, self.project, old.path)
+            if source.snapshot.revision != data.revision:
+                raise ChangeConflict("对照期间作品又有更新")
+            if not source.setting and not source.storage.lower().endswith(".arc"):
+                edits = _novel_edits(source.snapshot.content, edits, source_offsets=True)
             proposal = old.model_copy(update={"base": data.revision, "edits": edits})
             key = "move-" + _digest([data.request_id, data.digest, proposal.model_dump()])[:32]
             return self._propose(proposal, key, False, "author", relocated_from=data.request_id)

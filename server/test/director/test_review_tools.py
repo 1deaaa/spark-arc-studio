@@ -30,6 +30,21 @@ def author(monkeypatch, tmp_path):
         current_agent_id.reset(agent)
 
 
+def test_director_outline_review_filters_metadata(author):
+    from agents.structure_artifacts import read_outline, save_project_outline
+
+    raw = "## 夜渡\n### 渡船\n> 地点：北岸\n他站在北岸。"
+    save_project_outline("7", "海", raw)
+    target = "setting:outline"
+    found = json.loads(find_review_text.invoke({"path": target, "search": "北岸"}))
+    hit, = found["hits"]
+    assert hit["line"] == 4 and "渡船" in hit["outline_scene"]
+    result = submit_manuscript_review.invoke({"path": target, "base": found["base"],
+        "edits": [{"search": "北岸", "replacement": "南岸", "offset": hit["offset"]}]})
+    assert json.loads(result)["status"] == "pending"
+    assert read_outline("7", "海") == raw
+
+
 def test_director_world_review_uses_author_approval(author):
     from agents.project_content import write_worldview, load_worldview
 

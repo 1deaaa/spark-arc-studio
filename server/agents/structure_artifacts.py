@@ -9,7 +9,8 @@ import json
 import os
 from typing import Any
 
-from core.utils import get_project_path
+from core.utils import get_project_path, get_project_outline_path
+from core.text_revision import RevisionConflict, TextSnapshot, commit_text, read_text_snapshot
 from core.json_state import atomic_text_writer, save_json_file_atomic
 from core.manuscript_lock import manuscript_lock
 from story.passage import text_digest
@@ -113,7 +114,7 @@ class OutlineConflict(Exception):
 
 
 def read_outline(user_id: str, project: str) -> str:
-    path = os.path.join(get_project_path(user_id, project), STRUCTURE_ARTIFACT_FILENAMES["outline"])
+    path = get_project_outline_path(user_id, project)
     if not os.path.exists(path):
         return ""
     with open(path, encoding="utf-8") as file:
@@ -167,11 +168,32 @@ def save_structure_artifact(
     )
 
 
+def outline_write_lock(user_id: str, project: str):
+    """与编辑器保存和恢复历史共用同一把项目锁。"""
+    return manuscript_lock(_history_path(user_id, project), "notes")
+
+
+def commit_outline_description(user_id: str, project: str, content: str, base: str) -> TextSnapshot:
+    """已核对结构的行内修改，沿用编辑器内容版本，不重建节拍和梗概的来源关系。"""
+    from agents.structure_state import record_structure_save
+
+    with outline_write_lock(user_id, project):
+        path = get_project_outline_path(user_id, project)
+        if os.path.islink(path) or not os.path.isfile(path):
+            raise RevisionConflict(None)
+        current = read_text_snapshot(path)
+        if text_digest(current.content) != base:
+            raise RevisionConflict(current)
+        saved = commit_text(path, content, expected=current.revision)
+        record_structure_save(user_id, project, "outline", artifact_existed_before=True, preserve_origin=True)
+        return TextSnapshot(saved.content, text_digest(saved.content))
+
+
 def save_project_outline(user_id: str, project_name: str, markup_text: str, *,
                          base: str | None = None, archive: bool = False) -> None:
     """在同一把锁内核对版本和写入。相同内容可在响应丢失后重试。"""
     path = _history_path(user_id, project_name)
-    with manuscript_lock(path, "notes"):
+    with outline_write_lock(user_id, project_name):
         current = read_outline(user_id, project_name)
         same = text_digest(current) == text_digest(markup_text)
         if base is not None and not same and text_digest(current) != base:

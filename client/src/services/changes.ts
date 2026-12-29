@@ -10,7 +10,8 @@ export type ChangeItem = {
   has_backup?: boolean;
   relocated_from?: string;
   impact?: {
-    kind: 'arc' | 'novel' | 'character' | 'worldview';
+    kind: 'arc' | 'novel' | 'character' | 'worldview' | 'outline';
+    outline_scene?: string;
     character_name?: string;
     lines: number;
     dialogues: { line: number; scene: string; choices: string[] }[];
@@ -124,6 +125,7 @@ export const getOriginal = (project: string, key: string) =>
   request<{ path: string; content: string }>(project, '/original/' + encodeURIComponent(key));
 
 export type TargetHit = {
+  outline_scene?: string;
   offset: number;
   line: number;
   before: string;

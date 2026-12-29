@@ -25,6 +25,19 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({
   t: (key: string, params?: object) => key + JSON.stringify(params || {}),
 }) }));
 
+it('大纲提案显示同名场景所属位置与改动范围',async()=>{
+  const item={request_id:'outline',digest:'one',status:'pending',source:'mcp',
+    proposal:{path:'setting:outline',base:'v1',edits:[{search:'靠岸',replacement:'离岸'}]},
+    impact:{kind:'outline',outline_scene:'1.2 · 夜航 › 港口',lines:1},locations:[{line:4,column:3}]};
+  api.getInbox.mockResolvedValueOnce({items:[item],total:1});
+  const view=mount(ChangeReview,{props:{project:'试读'}});
+  await view.findAll('button').find(b=>b.text().includes('reviewDesk.title'))!.trigger('click');
+  await flushPromises();
+  expect(view.get('article').text()).toContain('1.2 · 夜航 › 港口');
+  expect(view.get('article').text()).not.toContain('reviewDesk.proseLines');
+  view.unmount();
+});
+
 it('世界观改动在审批页独立标注，不混成小说正文',async()=>{
   const item={request_id:'world',digest:'world',status:'pending',source:'cli',
     proposal:{path:'setting:worldview',base:'v1',edits:[{search:'封港',replacement:'开放'}]},

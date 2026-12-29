@@ -5,7 +5,9 @@ import os
 from langchain.tools import tool
 from pydantic import BaseModel, Field
 
-from core.utils import get_project_path
+from core.utils import get_project_path, get_project_outline_path
+from agents.structure_artifacts import outline_write_lock, read_outline, save_project_outline
+from agents.structure_state import record_structure_save
 
 from .common import ToolExecutionContext, _apply_patch, _strip_markdown_fence
 
@@ -78,9 +80,7 @@ def rewrite_outline(overwrite_content: str) -> str:
     if not content:
         return "重写大纲失败：overwrite_content 为空。"
 
-    outline_path = os.path.join(get_project_path(user_id, project_name), "大纲.txt")
-    with open(outline_path, "w", encoding="utf-8") as f:
-        f.write(content)
+    save_project_outline(user_id, project_name, content)
 
     return "已成功重写并保存故事大纲。"
 
@@ -105,5 +105,11 @@ def patch_beat_sheet(search_text: str, replace_text: str) -> str:
 def patch_outline(search_text: str, replace_text: str) -> str:
     """局部修改大纲。search_text 传空字符串可将 replace_text 追加到文件末尾。"""
     user_id, project_name = ToolExecutionContext.get_context()
-    outline_path = os.path.join(get_project_path(user_id, project_name), "大纲.txt")
-    return _apply_patch(outline_path, search_text, replace_text, file_label="大纲.txt")
+    outline_path = get_project_outline_path(user_id, project_name)
+    with outline_write_lock(user_id, project_name):
+        before = read_outline(user_id, project_name)
+        result = _apply_patch(outline_path, search_text, replace_text, file_label="大纲.txt")
+        if read_outline(user_id, project_name) != before:
+            record_structure_save(user_id, project_name, "outline", artifact_existed_before=bool(before),
+                                  preserve_origin=True)
+        return result

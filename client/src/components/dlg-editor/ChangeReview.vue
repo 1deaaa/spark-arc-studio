@@ -117,6 +117,7 @@
           </p>
           <div v-if="item.impact">
             <strong v-if="item.impact.kind === 'character'">{{ t('reviewDesk.characterLines', { count: item.impact.lines }) }}</strong>
+            <strong v-else-if="item.impact.kind === 'outline'">{{ t('reviewDesk.outlineLines',{count:item.impact.lines,scene:item.impact.outline_scene}) }}</strong>
             <strong v-else-if="item.impact.kind === 'worldview'">{{ t('reviewDesk.worldLines',{count:item.impact.lines}) }}</strong>
             <strong v-else>{{ t(item.impact.kind === 'arc' ? 'reviewDesk.dialogueLines' : 'reviewDesk.proseLines',
               { count: item.impact.lines }) }}</strong>
@@ -331,6 +332,7 @@ const channels = computed(() => {
   return [state?.enabled && 'CLI', state?.mcp_enabled && 'MCP'].filter(Boolean).join(' · ');
 });
 function displayName(item:ChangeItem) {
+  if (item.impact?.kind === 'outline') return t('reviewDesk.outlineLabel');
   if (item.impact?.kind === 'worldview') return t('reviewDesk.worldLabel');
   if (item.impact?.kind === 'character') {
     return t('reviewDesk.characterLabel', { name: item.impact.character_name, id: item.proposal.path.split(':')[1] });
@@ -630,6 +632,8 @@ async function refreshTarget(item: ChangeItem, store: ReturnType<typeof useScene
     bus.emit('character-reviewed', { project: props.project, id: item.proposal.path.split(':')[1] });
   } else if (item.impact?.kind === 'worldview') {
     bus.emit('worldview-reviewed',{project:props.project});
+  } else if (item.impact?.kind === 'outline') {
+    bus.emit('outline-refresh',{project:props.project});
   } else {
     await store.refreshReviewedStory(item.proposal.base);
   }

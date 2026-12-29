@@ -133,7 +133,7 @@ def get_project_beats_path(user_id, project_name):
 
 def get_project_outline_path(user_id, project_name):
     """获取用户特定项目的大纲文件路径"""
-    return os.path.join(get_project_path(user_id, project_name), '大纲.txt')
+    return safe_join(get_project_path(user_id, project_name), '大纲.txt')
 
 def get_project_lorebook_path(user_id, project_name, file_name):
     """获取用户特定项目的世界观文件路径"""

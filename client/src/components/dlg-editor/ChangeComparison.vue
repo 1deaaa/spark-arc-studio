@@ -30,7 +30,7 @@ function label(column: typeof columns[number]) {
 }
 
 function saveCopy() {
-  const extension = (props.path === 'setting:worldview' || props.path.startsWith('character:')) ? 'txt' : props.path.toLowerCase().endsWith('.md') ? 'md' : 'arc';
+  const extension = (props.path.startsWith('setting:') || props.path.startsWith('character:')) ? 'txt' : props.path.toLowerCase().endsWith('.md') ? 'md' : 'arc';
   downloadBlob(new Blob([props.comparison.candidate], { type: 'text/plain;charset=utf-8' }), 'proposal.' + extension);
 }
 </script>
