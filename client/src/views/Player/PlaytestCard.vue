@@ -97,7 +97,7 @@ import RevisitCase from './RevisitCase.vue';
 import { encodeLocator } from '@/services/playtestLocator';
 import CopyLocator from './CopyLocator.vue';
 import PlaytestTrail from './PlaytestTrail.vue';
-import { jumpFromHistory, replayTrail, type ChoiceTrail, describePoint, encodeCard, issueKinds, readCard, type IssueKind, type PlaytestPoint, type PlaytestJump, type PlaytestLayout, type PlaytestSnapshot } from '@/services/playtestCard';
+import { readingLayout, jumpFromHistory, replayTrail, type ChoiceTrail, describePoint, encodeCard, issueKinds, readCard, type IssueKind, type PlaytestPoint, type PlaytestJump, type PlaytestLayout, type PlaytestSnapshot } from '@/services/playtestCard';
 
 const props = defineProps<{ snapshot: PlaytestSnapshot; scale?:number; stories: StoryScene[]; point: PlaytestPoint; recording?: boolean; capture?: () => ChoiceTrail | undefined }>();
 const emit = defineEmits<{ jump: [point: PlaytestJump, layout?:PlaytestLayout]; record: [active: boolean] }>();
@@ -144,7 +144,7 @@ function discard() {
 
 function open() {
   captured.value = props.point;
-  layout.value = props.scale ? {format:window.innerWidth >= window.innerHeight ? 'wide':'portrait',scale:props.scale} : undefined;
+  layout.value = props.scale ? readingLayout(props.scale) : undefined;
   trail.value = props.capture?.();
   dialog.value?.showModal();
 }

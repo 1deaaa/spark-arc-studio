@@ -2215,6 +2215,12 @@ const enUS = {
     failed: 'Build failed. Check sign-in and connection.',
   },
   playtest: {
+    localSample: 'Same scene, different layouts. This device opened the preview in {format} at {scale}%.',
+    readerSample: 'Reader layout',
+    local: 'Local layout',
+    formatOnly: 'Orientation only',
+    scaleOnly: 'Text size only',
+    opposite: 'Layouts match · Try rotating',
     layoutOff: 'Attach layout · {format} {scale}%',
     layoutOn: 'Layout attached · {format} {scale}% · Remove',
     layoutScope: 'Includes orientation and text scale at opening. No device details or exact dimensions. Route sharing is separate.',

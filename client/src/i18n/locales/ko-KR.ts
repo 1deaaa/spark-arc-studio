@@ -2215,6 +2215,12 @@ const koKR = {
     failed: '로그인 상태와 연결을 확인하세요.',
   },
   playtest: {
+    localSample: '같은 장면에서 배치를 비교합니다. 미리보기를 열었을 때 이 기기는 {format}, 글자 크기 {scale}%입니다.',
+    readerSample: '독자 설정',
+    local: '현재 기기',
+    formatOnly: '방향만 변경',
+    scaleOnly: '글자 크기만 변경',
+    opposite: '설정 일치 · 화면 회전',
     layoutOff: '화면 설정 첨부 · {format} {scale}%',
     layoutOn: '첨부됨 · {format} {scale}% · 제거',
     layoutScope: '열었을 때의 화면 방향과 글자 크기만 첨부합니다. 기기 정보나 정확한 크기는 포함하지 않습니다. 경로는 별도로 선택합니다.',

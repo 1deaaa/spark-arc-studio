@@ -2215,6 +2215,12 @@ const jaJP = {
     failed: 'ログインと接続を確認してください。',
   },
   playtest: {
+    localSample: '同じ場面で配置を比較します。プレビューを開いた時の端末設定は{format}、文字サイズ {scale}% です。',
+    readerSample: '読者の設定',
+    local: 'この端末',
+    formatOnly: '向きだけ変更',
+    scaleOnly: '文字サイズだけ変更',
+    opposite: '設定は同じ · 画面を回転',
     layoutOff: '表示設定を添付 · {format} {scale}%',
     layoutOn: '添付済み · {format} {scale}% · 外す',
     layoutScope: '開いた時の向きと文字サイズのみ添付します。機種や正確な寸法は含みません。経路は別に選べます。',

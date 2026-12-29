@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createTrail, describePoint, encodeCard, jumpFromHistory, readCard, replayTrail } from '../playtestCard';
+import { layoutAlternatives, createTrail, describePoint, encodeCard, jumpFromHistory, readCard, replayTrail } from '../playtestCard';
 import { restoreSceneCues } from '@/utils/scriptProgress';
 
 const stories = [{ scene_name: '雾港', dlg: [{ opt: [
@@ -9,6 +9,21 @@ const stories = [{ scene_name: '雾港', dlg: [{ opt: [
 const point = { sceneIndex: 0, dialogueIndex: 0, branch: [{ via: 1, index: 0 }, { via: 0, index: 0 }] };
 
 describe('试玩反馈卡', () => {
+  it('同一幕可分别隔离画幅与字号，不伪造两端差异',()=>{
+    const reader={format:'portrait' as const,scale:130};
+    const local={format:'wide' as const,scale:100};
+    expect(layoutAlternatives(reader,local)).toEqual([
+      {key:'local',layout:local},
+      {key:'formatOnly',layout:{format:'wide',scale:130}},
+      {key:'scaleOnly',layout:{format:'portrait',scale:100}},
+    ]);
+    expect(layoutAlternatives(reader,{...reader,scale:100})).toEqual([
+      {key:'local',layout:{format:'portrait',scale:100}},
+    ]);
+    expect(layoutAlternatives(reader,reader)).toEqual([
+      {key:'opposite',layout:{format:'wide',scale:130}},
+    ]);
+  });
   it('排版仅带方向和播放器字号，拒绝异常值且与路线开关独立',()=>{
     const layout={format:'portrait' as const,scale:130,device:'不传'};
     const raw=encodeCard('snapshot',point,'staging','','潮水来了',undefined,layout);

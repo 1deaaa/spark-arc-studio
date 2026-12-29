@@ -189,7 +189,7 @@
     </transition>
 
     <PlaytestLayoutDialog v-if="layoutTrial && playtest?.owner && currentDialogue && layoutTrial.snapshot===playtest.snapshot"
-      :layout="layoutTrial.layout" :text="currentDialogue.txt || ''" :speaker="currentSpeakerName"
+      :local-scale="options.scale" :layout="layoutTrial.layout" :text="currentDialogue.txt || ''" :speaker="currentSpeakerName"
       :background="activeStageImageUrl || ''" :focus="activeIllustrationUrl ? undefined : backgroundAsset?.focus"
       :actor="currentCharacter" @close="layoutTrial=undefined" />
     <ChoiceHistory v-if="forks.length" ref="historyPanel" :entries="forks" :recording="recording" @clear="setRecording(false)" @return="rewind" />

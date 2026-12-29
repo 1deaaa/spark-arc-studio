@@ -2215,6 +2215,12 @@ const zhCN = {
     failed: '编译失败，请检查登录状态和连接。',
   },
   playtest: {
+    localSample: '同一幕，换种排版。本机打开预览时为{format}、字号 {scale}%。',
+    readerSample: '玩家排版',
+    local: '本机排版',
+    formatOnly: '只换方向',
+    scaleOnly: '只换字号',
+    opposite: '两端相同 · 试转屏',
     layoutOff: '附上排版 · {format} {scale}%',
     layoutOn: '已附排版 · {format} {scale}% · 点此移除',
     layoutScope: '反馈卡会附上打开面板时的画面方向和字号。不含设备信息或精确尺寸，路线单独勾选。',

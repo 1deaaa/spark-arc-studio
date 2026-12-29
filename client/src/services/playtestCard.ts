@@ -114,6 +114,26 @@ export function jumpFromHistory(history:NonNullable<ReturnType<typeof replayTrai
 
 export type PlaytestLayout = { format:'wide'|'portrait'; scale:number };
 
+export function readingLayout(scale:number): PlaytestLayout {
+  return {format:window.innerWidth >= window.innerHeight ? 'wide':'portrait',scale};
+}
+
+// 只改变待对照的排版条件，两边仍用当前版本的同一帧。
+export function layoutAlternatives(reader:PlaytestLayout, local:PlaytestLayout) {
+  const formatChanged=reader.format!==local.format;
+  const sizeChanged=reader.scale!==local.scale;
+  if (!formatChanged && !sizeChanged) {
+    const other:PlaytestLayout={format:reader.format==='wide'?'portrait':'wide',scale:reader.scale};
+    return [{key:'opposite',layout:other}];
+  }
+  const options=[{key:'local',layout:local}];
+  if (formatChanged && sizeChanged) {
+    options.push({key:'formatOnly',layout:{format:local.format,scale:reader.scale}},
+      {key:'scaleOnly',layout:{format:reader.format,scale:local.scale}});
+  }
+  return options;
+}
+
 // 双向白名单，设备信息和额外字段不进入本地复现。
 export function checkedLayout(value:unknown): PlaytestLayout {
   if (!value || typeof value !== 'object' || !('format' in value) || !('scale' in value) ||
