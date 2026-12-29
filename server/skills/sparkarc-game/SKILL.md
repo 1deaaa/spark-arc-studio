@@ -17,6 +17,8 @@ description: 将游戏开发者的一句话、已有小说或关卡需求变成�
 
 先看状态。遇到 source_changed 或 path_changed 就说明不一致，请作者核对同一稿和书签，不自动迁移。verified 时按 line 和 occurrence 指出原稿第几行、第几次到这里。遇到 event、missing 或 blocked，结合 pending_line 查下一句所在场景的信号或条件。last_action_line 指最近经过的动作声明。向作者说清走到哪、还有什么没发生，再用现有路线和引擎验证动作。书签核对只重演规则，不能据此宣称实际游戏完成、奖励到账或存档可用。
 
+收到事件对照包（sparkarc.trial.pair.v1）直接使用 `game reproduce --input SparkArc.pair.json --output replay.handoff.json --json`。两份独立的含稿复测包可用 `game reproduce --input waiting.trial.json --after arrived.trial.json --output replay.handoff.json --json`，先等待后到场。不要给对照包加 --after。要求两次同稿、同一开局和选择，事件只增加当前等待的一个。失败时不要替作者调整选项、信号、物品或校验值。仅分别核对有效的单份记录并说明差异。按下文生成独立工程，检查两条路线和回执 event_coverage，分清收到信号和实际游戏触发信号。
+
 作者要在引擎中复现时，仅对核对通过、已经到达结算或停留处的含稿复测包使用 `game reproduce --input SparkArc.trial.json --output replay.handoff.json --json`。用全新的文件名和目录。命令会还原已经发生的选择、事件、物品和动作声明，生成一条带 reader_review 标记的实测基线。未到终态、选项重名或动作清单不符时停止，不自行续写剧情。普通书签仍只配合原稿定位。
 
 用 `game init --handoff replay.handoff.json --output replay-01 --json` 在独立目录验证，按下文执行 Unity、Godot 和 game report，交还复测单和回执。不能把这条路线当作作者确认的设计目标，不能用 game sync 替换正式路线。若停在等事件，说明没有验证到场后的内容，勿替作者补发事件。

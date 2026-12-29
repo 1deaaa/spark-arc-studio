@@ -1466,6 +1466,9 @@ const enUS = {
     separate: "This chapter has an individual review. Check the original list first.",
   },
   trialMark: {
+    pairTitle: "Before and after “{event}”",
+    pairHint: "Includes the full script and both checkpoints. Reopens at the waiting point.",
+    pairSave: "Download event comparison",
     engineReady: "A development assistant can use this ending or stop to prepare an engine replay.",
     pointOnly: "This records a reading position. For engine replay, download again at the result or a blocked step.",
     caseTitle: "Reproduce with a development assistant",

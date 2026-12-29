@@ -1466,6 +1466,9 @@ const zhCN = {
     separate: "这章已有单独送审的记录，请先回原清单核对。",
   },
   trialMark: {
+    pairTitle: "「{event}」发生前后",
+    pairHint: "含完整剧本和两个落点。重新读入时从等待处开始。",
+    pairSave: "下载事件对照包",
     engineReady: "开发助手可以尝试把这里的结算或停留转为引擎复测路线。",
     pointOnly: "这里只记录读到的位置。需要引擎复测时，请走到结算或条件停留处再下载。",
     caseTitle: "交给开发助手复测",

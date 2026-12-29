@@ -28,6 +28,14 @@ class TrialCase(PackageRecord):
     mark: TrialBookmark
 
 
+class TrialPair(PackageRecord):
+    """作者主动把同一次信号前后的两个独立落点合在一起，剧本只随包保存一份。"""
+    format: Literal["sparkarc.trial.pair.v1"]
+    source: str = Field(min_length=1, max_length=65536)
+    mark: TrialBookmark
+    after: TrialBookmark
+
+
 class BookmarkReport(PackageRecord):
     status: Literal["verified", "source_changed", "path_changed"]
     stage: str | None = None
@@ -83,18 +91,20 @@ def _replay_bookmark(source: str, mark: TrialBookmark) -> GameTrial | BookmarkRe
     return run
 
 
-def reproduce_case(case: TrialCase) -> dict:
-    """从可验证的结局或门槛提取回归基线，不为半途书签补走后面的剧情。"""
-    from story.game_check import GameRoute
-
-    mark = case.mark
-    run = _replay_bookmark(case.source, mark)
+def _terminal_run(source: str, mark: TrialBookmark) -> GameTrial:
+    run = _replay_bookmark(source, mark)
     if isinstance(run, BookmarkReport):
         raise PackageError("复测包与剧本或路线不一致，请重新导出")
     ended = run.status == "end"
     # 在最后一句存书签时可能还没走完最后的出口，只有确认走至终态才记录出口效果。
     if mark.position != len(run.visits) or not (ended or run.status in {"played", "blocked", "missing", "event"}):
         raise PackageError("请在试玩结算或条件停留处导出复测包，不自动补走后文")
+    return run
+
+
+def _observed_route(mark: TrialBookmark, run: GameTrial):
+    from story.game_check import GameRoute
+
     choices = []
     actions = []
     for visit in run.visits:
@@ -105,17 +115,39 @@ def reproduce_case(case: TrialCase) -> dict:
             if sum(other.label == edge.label for other in line.choices) != 1:
                 raise PackageError("同一处有重名选项，无法转换成按选项名验收的路线")
             choices.append(edge.label)
-    route = GameRoute(
+    return GameRoute(
         id="replay-" + mark.checkpoint[:12],
         choices=choices, events=mark.path.events,
         initial=[{"key": key, "value": value} for key, value in mark.path.initial.items()],
         counters=[{"key": key, "value": value} for key, value in run.counters.items()],
         marks=list(dict.fromkeys(v.mark for v in run.visits if v.mark)), actions=actions,
         ending=run.package.lines[run.visits[-1].at].text if run.visits else "",
-        stop=None if ended else run.status,
+        stop=None if run.status == "end" else run.status,
         stop_scene=run.package.lines[run.pending].scene if run.pending is not None else "",
     )
-    review = {"routes": [route.id], "evidence": []}
+
+
+def reproduce_case(case: TrialCase | TrialPair) -> dict:
+    """只使用真实到达的终态，第二条路线必须从第一条的等待点接收一次信号。"""
+    run = _terminal_run(case.source, case.mark)
+    route = _observed_route(case.mark, run)
+    routes = [route]
+    if isinstance(case, TrialPair):
+        before, after = case.mark.path, case.after.path
+        if run.status != "event" or run.pending is None:
+            raise PackageError("第一份记录须停在等待事件处")
+        if before.initial != after.initial or before.choices != after.choices:
+            raise PackageError("两次试玩的初始条件或选择不同，请分别复测")
+        if after.events != [*before.events, run.key]:
+            raise PackageError("第二次试玩必须只增加当前等待的那个事件")
+        received = _terminal_run(case.source, case.after)
+        step = len(run.visits)
+        # 同名事件可能出现在多处，必须实际进入原来等待的场景。
+        if (len(received.visits) <= step or received.visits[:step] != run.visits
+                or received.visits[step].at != run.pending or received.visits[step].events != len(after.events)):
+            raise PackageError("收到事件后未从原等待处继续，不能合并复测")
+        routes.append(_observed_route(case.after, received))
+    review = {"routes": [item.id for item in routes], "evidence": []}
     if run.visits:
         last = run.visits[-1]
         review["focus"] = {
@@ -126,8 +158,8 @@ def reproduce_case(case: TrialCase) -> dict:
     return {
         "format": "sparkarc.handoff.v1",
         "reader_review": review,
-        "intent": "仅复现一次试玩观察到的结果。请与作者另行确认设计预期，勿据此覆盖正式关卡。",
-        "files": {"story.arc": case.source, "routes.json": [route.model_dump(exclude_none=True)]},
+        "intent": "仅复现试玩观察到的结果。请与作者另行确认设计预期，勿据此覆盖正式关卡。",
+        "files": {"story.arc": case.source, "routes.json": [item.model_dump(exclude_none=True) for item in routes]},
     }
 
 

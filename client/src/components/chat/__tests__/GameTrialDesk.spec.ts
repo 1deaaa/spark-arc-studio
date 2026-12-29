@@ -279,6 +279,18 @@ it('连演从选中路线实跑到门铃前，保留此前的选择与到场信�
   });
   expect(view.get('.paper').text()).toContain('第二幕');
   expect(view.get('.moment').text()).toContain('consequence.simulate');
+  expect(view.text()).not.toContain('trialMark.pairSave');
+  vi.mocked(fetchWithAuth).mockResolvedValueOnce(Response.json({...snapshot,status:'end',key:'',pending:null,
+    visits:[...snapshot.visits,{at:1,choices:2,events:2}]}));
+  await view.get('.moment button').trigger('click');
+  await flushPromises();
+  expect(view.text()).not.toContain('trialMark.pairSave');
+  await view.findAll('nav button').find(button=>button.text()==='gameTrial.next')!.trigger('click');
+  expect(view.text()).toContain('trialMark.pairSave');
+  vi.mocked(fetchWithAuth).mockResolvedValueOnce(Response.json(snapshot));
+  await view.findAll('button').find(button=>button.text()==='gameTrial.free')!.trigger('click');
+  await flushPromises();
+  expect(view.text()).not.toContain('trialMark.pairSave');
   view.unmount();
 });
 
@@ -364,6 +376,13 @@ it('工作台与独立 CLI 共用同一枚停在点灯事件之前的书签',asy
   expect(JSON.parse(await read(bookmarkFile(mark)))).toEqual(mark);
   const raw=await read(bookmarkFile(mark,crossing.source));
   expect(JSON.parse(raw)).toEqual({format:'sparkarc.trial.case.v1',source:crossing.source,mark});
+  const arrived={...trial,status:'end' as const,key:'',pending:null,
+    visits:[...trial.visits,{at:2,choices:1,events:1}]};
+  const after=await createBookmark(crossing.source,arrived,{choices:['等灯亮'],initial:{},events:['点灯']},3);
+  expect(after).toEqual(crossing.after);
+  const pair=await read(bookmarkFile(mark,crossing.source,after));
+  expect(JSON.parse(pair)).toEqual({format:'sparkarc.trial.pair.v1',source:crossing.source,mark,after});
+  expect(await readBookmark(crossing.source,Object.assign(new File([],'both.json'),{text:async()=>pair}))).toEqual(mark);
   const file=Object.assign(new File([],'replay.trial.json'),{text:async()=>raw});
   expect(await readBookmark(crossing.source,file)).toEqual(mark);
   await expect(readBookmark('另一版',file)).rejects.toThrow('bookmark_source');

@@ -71,6 +71,43 @@ def test_reproduce_case_preserves_observed_stop_for_engine_init(tmp_path, capsys
     assert not bad.exists()
 
 
+def test_pair_only_compares_same_path_and_one_received_event(tmp_path, capsys):
+    from commands.__main__ import main
+
+    fixture = Path(__file__).resolve().parents[3] / "client/src/services/__tests__/trialBookmark.json"
+    sample = json.loads(fixture.read_bytes())
+    pair = dict(format="sparkarc.trial.pair.v1", source=sample["source"], mark=sample["mark"], after=sample["after"])
+    source = tmp_path / "night.json"
+    after = tmp_path / "after.json"
+    output = tmp_path / "check.json"
+    args = ["game", "reproduce", "--input", str(source), "--output", str(output), "--json"]
+    source.write_text(json.dumps(pair), encoding="utf8")
+    assert main(args) == 0
+    report = json.loads(capsys.readouterr().out)["data"]["check"]
+    assert not report["issues"] and len(report["routes"]) == 2
+    brief = json.loads(output.read_bytes())
+    waiting, received = brief["files"]["routes.json"]
+    assert waiting["stop"] == "event" and waiting["events"] == []
+    assert received["events"] == ["点灯"] and received["ending"] == "水面浮起一片火光。"
+    assert brief["reader_review"]["routes"] == [waiting["id"], received["id"]]
+    single = dict(format="sparkarc.trial.case.v1", source=sample["source"], mark=sample["mark"])
+    source.write_text(json.dumps(single), encoding="utf8")
+    second = dict(single, mark=sample["after"])
+    after.write_text(json.dumps(second), encoding="utf8")
+    target = tmp_path / "both.json"
+    separate = [*args[:-2], str(target), "--after", str(after), "--json"]
+    assert main(separate) == 0
+    assert json.loads(target.read_bytes()) == brief
+    for invalid in [single, dict(second, source=sample["source"] + "\n"),
+                    dict(second, mark=dict(sample["after"], checkpoint="0"*64)),
+                    *(dict(second, mark=dict(sample["after"], path=dict(sample["after"]["path"], **change)))
+                      for change in ({"initial": {"船票": 1}}, {"choices": []}, {"events": ["点灯", "点灯"]}))]:
+        after.write_text(json.dumps(invalid), encoding="utf8")
+        bad = tmp_path / "bad.json"
+        assert main([*args[:-2], str(bad), "--after", str(after), "--json"]) != 0
+        assert not bad.exists()
+
+
 def test_quest_handoff_includes_actual_stops_and_only_settles_once(tmp_path):
     sample = Path(__file__).resolve().parents[3] / "presenter/Portable/examples/ferry/SparkArc.idea.json"
     idea = json.loads(sample.read_bytes())

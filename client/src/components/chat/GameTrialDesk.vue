@@ -162,11 +162,18 @@
           <details v-if="trial">
             <summary>{{ t('trialMark.caseTitle') }}</summary>
             <small>{{ t('trialMark.caseScope') }}</small>
-            <small>{{ t(index===trial.visits.length && ['end','played','event','blocked','missing'].includes(trial.status)
+            <small>{{ t(atSettlement
               ? 'trialMark.engineReady' : 'trialMark.pointOnly') }}</small>
-            <button type="button" :disabled="busy || editing" @click="saveBookmark(true)">
+            <button type="button" :disabled="busy || editing" @click="saveBookmark('case')">
               <Download :size="15"/>{{ t('trialMark.caseSave') }}
             </button>
+            <section v-if="waiting && atSettlement" class="event-pair">
+              <strong>{{ t('trialMark.pairTitle',{event:nameOf('events',waiting.trial.key)}) }}</strong>
+              <small>{{ t('trialMark.pairHint') }}</small>
+              <button type="button" :disabled="busy || editing" @click="saveBookmark('pair')">
+                <Download :size="15"/>{{ t('trialMark.pairSave') }}
+              </button>
+            </section>
           </details>
           <small v-if="resumed" role="status">{{ t('trialMark.resumed') }}</small>
         </details>
@@ -374,16 +381,24 @@ function editText(at: number, option: number | undefined, original: string, text
 
 const picker=ref<HTMLInputElement>();
 const resumed=ref(false);
-async function saveBookmark(includeSource=false) {
+const waiting = shallowRef<{trial:GameTrial;path:TrialPath}>();
+const atSettlement = computed(() => trial.value && index.value===trial.value.visits.length &&
+  ['end','played','event','blocked','missing'].includes(trial.value.status));
+async function saveBookmark(kind:'mark'|'case'|'pair'='mark') {
   if (busy.value || editing.value || !trial.value) return;
   error.value='';
   busy.value=true;
   try {
     const manuscript=source.value;
+    const prior=waiting.value;
+    if (kind==='pair' && (!prior || !atSettlement.value)) return;
     const data=await createBookmark(manuscript,trial.value,path.value,index.value);
+    const before=kind==='pair' && prior
+      ? await createBookmark(manuscript,prior.trial,prior.path,prior.trial.visits.length) : undefined;
     if (controller.signal.aborted) return;
-    downloadBlob(bookmarkFile(data,includeSource ? manuscript : undefined),
-      'SparkArc-'+data.checkpoint.slice(0,8)+(includeSource ? '.trial.json' : '.bookmark.json'));
+    const file=before ? bookmarkFile(before,manuscript,data) : bookmarkFile(data,kind==='case' ? manuscript : undefined);
+    const suffix={mark:'.bookmark.json',case:'.trial.json',pair:'.pair.json'}[kind];
+    downloadBlob(file,'SparkArc-'+data.checkpoint.slice(0,8)+suffix);
   } catch (reason) {
     error.value=reason instanceof Error && reason.message==='bookmark_size' ? 'trialMark.tooLarge' : 'trialMark.saveFailed';
   } finally {busy.value=false;}
@@ -446,6 +461,7 @@ async function run(input: TrialPath|File, position=0, route = '', edit?: TrialEd
     originalLines.value ??= result.package.lines;
     if (bookmark || (pane.value==='read' && !result.visits.length)) pane.value='play';
     resumed.value=!!bookmark;
+    waiting.value = undefined;
     trial.value = result;
     index.value = Math.min(position, result.visits.length);
     path.value = next;
@@ -533,9 +549,13 @@ function choose(choice: number) {
   return run(next,index.value+1);
 }
 
-function signal() {
-  if (trial.value?.status === 'event') {
-    return run({ ...path.value, events: [...path.value.events, trial.value.key] }, index.value);
+async function signal() {
+  if (trial.value?.status !== 'event' || busy.value) return;
+  const before = {trial:trial.value, path:path.value};
+  const result = await run({ ...path.value, events: [...path.value.events, trial.value.key] }, index.value);
+  // 只保留手动触发前的真实停留点。重新开局、改选和读档都会清除对照。
+  if (result && result === trial.value && result.visits[before.trial.visits.length]?.at === before.trial.pending) {
+    waiting.value = before;
   }
 }
 
@@ -627,6 +647,7 @@ button:enabled:hover, button[aria-pressed=true] { background: var(--spark-revisi
 .leaf {animation:page .2s ease-out}
 .guide {font-size:15px;line-height:1.7;color:var(--spark-text-muted)}
 @media (prefers-reduced-motion: reduce) {.leaf {animation:none}.modes button,.modes button::after {transition:none}}
+.event-pair {margin-top:10px;padding:10px 12px;overflow-wrap:anywhere;border-inline-start:2px solid var(--spark-revision-rule);background:linear-gradient(110deg,var(--spark-revision-wash),transparent)}
 .bookmarks summary {color:var(--spark-revision-mark)}
 .bookmarks summary svg {display:inline;vertical-align:-2px}
 .bookmarks small {display:block;margin-block:6px}

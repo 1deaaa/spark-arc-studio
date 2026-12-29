@@ -235,9 +235,25 @@ def _deliver_studio(output: str, brief: dict) -> GameInitReceipt:
 
 
 def reproduce_trial(args: ReproduceInput) -> GameInitReceipt:
-    from story.trial_bookmark import reproduce_case
+    from story.trial_bookmark import TrialCase, TrialPair, reproduce_case
+    from .catalog import GAME_REPRODUCE
 
-    return _deliver_studio(args.output, reproduce_case(args.input))
+    case = args.input
+    if args.after:
+        if not isinstance(case, TrialCase):
+            raise PackageError("事件对照包已含两次记录，不能再指定 --after")
+        path = Path(args.after)
+        if not path.is_file():
+            raise PackageError("未找到收到事件后的复测包")
+        with path.open("rb") as handle:
+            raw = handle.read(GAME_REPRODUCE.input_limit + 1)
+        if len(raw) > GAME_REPRODUCE.input_limit:
+            raise PackageError("收到事件后的复测包超过大小上限")
+        after = _parse_delivery(raw.decode("utf-8-sig"), TrialCase)
+        if after.source != case.source:
+            raise PackageError("两次试玩的剧本不一致，请分别复测")
+        case = TrialPair(format="sparkarc.trial.pair.v1", source=case.source, mark=case.mark, after=after.mark)
+    return _deliver_studio(args.output, reproduce_case(case))
 
 
 def build_idea(args: IdeaBuildInput) -> GameInitReceipt:

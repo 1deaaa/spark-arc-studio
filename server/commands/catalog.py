@@ -23,7 +23,7 @@ from core.text_revision import TextSnapshot
 from story.game_check import CheckReport, Issue
 from story.game_bindings import EventCoverage
 from story.game_package import CursorChange, PackageReceipt
-from story.trial_bookmark import BookmarkReport, TrialBookmark, TrialCase
+from story.trial_bookmark import BookmarkReport, TrialBookmark, TrialCase, TrialPair
 from story.game_review import FeedbackReport, ReplayPoint, ReviewPlan
 from story.idea_contract import IdeaFile, IdeaSequence
 from story.recording_guide import GuideQuery, RecordingSheet, VoiceGuide
@@ -380,7 +380,8 @@ class GameSyncReceipt(BaseModel):
 
 
 class ReproduceInput(Arguments):
-    input: TrialCase = Field(description="作者提供的含稿复测包，最多 256 KiB")
+    input: TrialCase | TrialPair = Field(discriminator="format", description="作者提供的含稿复测包或事件对照包，最多 256 KiB")
+    after: str | None = Field(default=None, min_length=1, description="配合单份等待记录，指定同稿收到事件后的含稿复测包")
     output: str = Field(min_length=1, description="写入新交接单，保留复测时的停留状态")
 
 
@@ -609,7 +610,7 @@ GAME_INIT = Command("game.init", "校验并生成 Unity 与 Godot 接入样例",
                     local=True, effect="create_local_directory", example_args=("--output", "story-demo"))
 GAME_SYNC = Command("game.sync", "预览并按版本更新交付目录中的剧情和路线，保留宿主代码", GameSyncInput, False,
                     GameSyncReceipt, local=True, effect="update_local_files", example_args=("--directory", "story-demo"))
-GAME_REPRODUCE = Command("game.reproduce", "把已核对的试玩结算或停留点转成单条引擎回归路线",
+GAME_REPRODUCE = Command("game.reproduce", "把试玩结算、停留或事件前后两条记录转成引擎复测路线",
                          ReproduceInput, False, GameInitReceipt, local=True, effect="create_local_file",
                          input_limit=256 * 1024, example_args=("--input", "SparkArc.trial.json", "--output", "replay.handoff.json"))
 GAME_BOOKMARK = Command("game.bookmark", "离线核对作者试玩书签，定位到当次访问和门槛，不运行引擎动作",
