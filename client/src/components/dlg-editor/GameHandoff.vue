@@ -76,12 +76,19 @@
     <small v-if="retest && !report">{{ t('three.web') }}</small>
     <aside v-if="report || warning" role="status">
       <span v-if="warning">{{ t(warning) }}</span>
-      <template v-else-if="report">
+      <small v-if="warning && report">{{ t('gameHost.retained') }}</small>
+      <template v-if="report && evidence">
         <strong>{{ t('gameExport.replayed', { count: report.routes }) }}</strong>
+        <div v-if="reports.length===1 && report.engines.length===1" class="actions">
+          <button type="button" @click="additional?.click()">
+            <FileCheck2 :size="16" />{{ t('gameHost.add',{engine:report.engines[0]==='Unity'?'Godot':'Unity'}) }}
+          </button>
+          <input ref="additional" type="file" accept="application/json,.json" hidden @change="readReport($event,true)" />
+        </div>
         <div class="verification">
           <div v-for="engine in reviewEngines" :key="engine">
             <b>{{ engine }}</b>
-            <span>{{ t(report.engines.includes(engine) ? 'gameRecovery.'+(report.recovery?.[engine] ?? 'legacy') : 'three.pending') }}</span>
+            <span>{{ t(evidence.engines.includes(engine) ? 'gameRecovery.'+(evidence.recovery?.[engine] ?? 'legacy') : 'three.pending') }}</span>
           </div>
           <details>
             <summary>{{ t('gameRecovery.title') }}</summary>
@@ -102,9 +109,17 @@
             <small v-if="manual" role="alert">{{ t('handoffDesk.manual') }}</small>
           </details>
         </div>
-        <HostReceipt v-if="arc" :report="report" v-slot="{ line }">
+        <HostReceipt v-if="arc" :report="evidence" v-slot="{ line }">
           <ReportLine :line="line" :lines="sourceLines"><slot name="locate" :line="line" /></ReportLine>
         </HostReceipt>
+        <div v-if="reports.length>1" class="sources">
+          <small>{{ t('gameHost.independent') }}</small>
+          <div class="actions">
+            <button v-for="(entry,i) in reports" :key="entry.engines[0]" type="button"
+              :aria-pressed="i===source" @click="source=i">{{ entry.engines[0] }}</button>
+            <button type="button" @click="keepSelected">{{ t('gameHost.keep',{engine:report.engines[0]}) }}</button>
+          </div>
+        </div>
         <EventCoverage v-if="report.event_coverage && arc" :coverage="report.event_coverage"
           :lines="sourceLines" :baseline="report.baseline" v-slot="{ line }">
           <ReportLine :line="line" :lines="sourceLines"><slot name="locate" :line="line" /></ReportLine>
@@ -184,7 +199,30 @@ const attachments=computed(()=>({
 const prepared = ref<{baseline?:string}>();
 const unbased = ref(false);
 const picker = ref<HTMLInputElement>();
-const report = ref<GameReport>();
+const additional = ref<HTMLInputElement>();
+const reports = ref<GameReport[]>([]);
+const source = ref(0);
+const report = computed(() => reports.value[source.value]);
+// 仅并读引擎实测字段。变化、覆盖率和附言可能基于不同的上版，仍按来源切换。
+const evidence = computed(() => {
+  const [first, second] = reports.value;
+  if (!second) return first;
+  return {
+    baseline: first.baseline,
+    engines: [...first.engines, ...second.engines],
+    host: { ...first.host, ...second.host },
+    recovery: { ...first.recovery, ...second.recovery },
+  };
+});
+function replaceReports(entries:GameReport[]) {
+  source.value=0;
+  reports.value=entries;
+}
+function keepSelected() {
+  serial++;
+  warning.value='';
+  replaceReports([report.value]);
+}
 const sourceLines = computed(() => props.arc?.split(/\r\n?|\n/) ?? []);
 const showAll = ref(false);
 const engines=['Unity','Godot'] as const;
@@ -206,16 +244,16 @@ const targets=ref<GameReport['engines']>([]);
 // 只记住本次交接的目标。回执里的实际引擎始终单独保留。
 const requested=ref<{baseline:string; names:GameReport['engines']}>();
 const reviewEngines=computed(()=>{
-  const result=report.value;
+  const result=evidence.value;
   if (!result) return [];
   const scope=requested.value;
   if (!scope || scope.baseline!==result.baseline) return retest.value ? engines : result.engines;
   return engines.filter(name=>scope.names.includes(name)||result.engines.includes(name));
 });
 const missingChecks=computed(()=>reviewEngines.value
-  .filter(engine=>report.value?.recovery?.[engine]!=='restart'));
-watch(report, result => {
-  showAll.value=false;
+  .filter(engine=>evidence.value?.recovery?.[engine]!=='restart'));
+watch(report, () => { showAll.value=false; });
+watch(evidence, result => {
   targets.value=result ? [...missingChecks.value] : [];
 });
 const brief=computed(()=>{
@@ -286,26 +324,24 @@ watch([intent, () => props.arc, () => props.routes, () => props.branches], () =>
   previewOpen.value=false;
   if (report.value || proposals.value.length) warning.value = 'gameExport.outdated';
   proposals.value = [];
-  report.value = undefined;
+  replaceReports([]);
 }, { flush: 'sync', deep: true });
 
-async function readReport() {
-  const file = picker.value?.files?.[0];
+async function readReport(event:Event,append=false) {
+  const input=event.currentTarget as HTMLInputElement;
+  const file = input.files?.[0];
   if (!file || !props.arc || !props.routes) return;
-  picker.value!.value = '';
+  input.value = '';
   const token = ++serial;
   previewOpen.value=false;
   warning.value = '';
-  proposals.value = [];
-  selected.value = [];
-  report.value = undefined;
-  if (prepared.value) {
+  if (!append && prepared.value) {
     const {baseline}=prepared.value;
     requested.value=baseline && engine.value
       ? {baseline,names:engines.filter(name=>engine.value.includes(name))}
       : undefined;
   }
-  prepared.value = undefined;
+  if (!append) prepared.value = undefined;
   if (!globalThis.crypto?.subtle) {
     warning.value = 'gameExport.secure';
     return;
@@ -315,18 +351,32 @@ async function readReport() {
     const [raw, digest] = await Promise.all([file.text(), gameBaseline(props.arc, props.routes, intent.value)]);
     if (serial !== token) return;
     const data = JSON.parse(raw);
-    if (data?.format === 'sparkarc.proposal.v1' && props.branches) {
+    if (!append && data?.format === 'sparkarc.proposal.v1' && props.branches) {
       if (digest !== data.baseline) warning.value = 'gameExport.staleProposal';
       else {
         const changes = parseProposals(data, props.branches);
         if (changes.some(item => !differences(props.branches![item.index], item.next).length)) throw new Error('empty');
+        replaceReports([]);
+        selected.value = [];
         proposals.value = changes;
       }
       return;
     }
     const result = parseGameReport(raw, props.arc);
     if (digest !== result.baseline || result.routes !== props.routes.length) warning.value = 'gameExport.outdated';
-    else report.value = result;
+    else if (append) {
+      const first = reports.value[0];
+      if (reports.value.length !== 1 || first.engines.length !== 1 || result.engines.length !== 1 ||
+          first.engines[0] === result.engines[0] || first.baseline !== result.baseline) {
+        warning.value = 'gameHost.needOther';
+        return;
+      }
+      replaceReports([first,result]);
+    } else {
+      proposals.value = [];
+      selected.value = [];
+      replaceReports([result]);
+    }
   } catch {
     if (serial === token) warning.value = props.branches ? 'gameExport.invalidFile' : 'gameExport.badReport';
   }
@@ -395,6 +445,8 @@ aside p { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .verification { margin-block: 8px; font-size: .94em; }
 .verification > div { display:grid;grid-template-columns:4em minmax(0,1fr);gap:8px;align-items:baseline;
   padding-block:5px;border-bottom:1px dashed var(--spark-revision-rule);overflow-wrap:anywhere; }
+.sources {border-block-start:1px solid var(--spark-revision-rule);margin-block:1em;padding-top:.7em}
+.sources [aria-pressed=true] {background:var(--spark-revision-wash);box-shadow:inset 0 -2px var(--spark-revision-mark)}
 .targets,.targets label {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .targets {gap:18px;padding-block:8px}
 .targets input {accent-color:var(--spark-revision-mark)}

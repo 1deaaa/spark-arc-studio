@@ -839,6 +839,11 @@ const enUS = {
     reload: "Created “{name}”. Refresh the list to open it.",
   },
   gameHost: {
+    add: 'Add a {engine} report',
+    needOther: 'Choose a single report for the other engine.',
+    independent: 'These reports were generated separately. Compare saves and host logs above. Switch sources below for route changes, event coverage and notes.',
+    keep: 'Keep {engine} only',
+    retained: 'The new file was not loaded. The previous report is still shown.',
     ambiguous: 'Repeated entries allow several matches. The original order is shown.',
     offset: '{engine} has {n} unmatched entries. The rest match in order. Check report scope before drawing conclusions about execution.',
     raw: 'Compare original positions',

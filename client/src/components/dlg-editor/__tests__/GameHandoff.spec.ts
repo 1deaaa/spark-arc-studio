@@ -11,6 +11,43 @@ vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string,params:unknown) =>
   ['gameRecovery.task','gameRecovery.eventTask','gameExport.checkId'].includes(key) ? JSON.stringify(params) : key }) }));
 
+it('同版独立回执只并读实测字段，错误文件保留首份，换稿同时失效', async()=>{
+  const arc='开门';
+  const routes=[{id:'A',choices:[],ending:'入场'}];
+  const baseline=await gameBaseline(arc,routes,'');
+  const first={format:'sparkarc.replay.v1',engines:['Unity'],routes:1,baseline,note:'甲方附言',
+    recovery:{Unity:'memory'},host:{Unity:[{line:1,kind:'state',count:1}]}};
+  const second={...first,engines:['Godot'],note:'乙方附言',recovery:{Godot:'restart'},
+    host:{Godot:[{line:1,kind:'state',count:2}]}};
+  const view=mount(GameHandoff,{props:{arc,routes}});
+  async function load(data:unknown,i:number,expected:string) {
+    const picker=view.findAll('input[type=file]')[i];
+    Object.defineProperty(picker.element,'files',{configurable:true,value:[{size:512,text:async()=>JSON.stringify(data)}]});
+    await picker.trigger('change');
+    await vi.waitFor(()=>expect(view.text()).toContain(expected));
+  }
+  await load(first,0,'甲方附言');
+  await load(first,1,'gameHost.needOther');
+  await load({...second,baseline:'f'.repeat(64)},1,'gameExport.outdated');
+  expect(view.text()).toContain('甲方附言');
+  await load(second,1,'gameHost.quantity');
+  expect(view.text()).toContain('gameRecovery.memory');
+  expect(view.text()).toContain('gameRecovery.restart');
+  expect(view.text()).not.toContain('乙方附言');
+  await view.findAll('.sources button').find(b=>b.text()==='Godot')!.trigger('click');
+  expect(view.text()).toContain('乙方附言');
+  expect(view.text()).not.toContain('甲方附言');
+  await load({},0,'gameHost.retained');
+  expect(view.text()).toContain('gameHost.quantity');
+  await view.findAll('.sources button').at(-1)!.trigger('click');
+  expect(view.text()).not.toContain('gameHost.quantity');
+  expect(view.text()).toContain('乙方附言');
+  await load(first,1,'gameHost.quantity');
+  await view.setProps({arc:'关门'});
+  expect(view.text()).not.toMatch(/甲方附言|乙方附言|gameHost.quantity/);
+  view.unmount();
+});
+
 it('多处插入只突出未配对位置，重复访问不猜测，原始委托保留首差与真实编号',async()=>{
   const a={line:1,kind:'action' as const,count:1};
   const b={line:2,kind:'state' as const,count:2};

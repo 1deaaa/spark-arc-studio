@@ -52,7 +52,7 @@ import {useI18n} from 'vue-i18n';
 import {useBriefCopy} from '@/composables/useBriefCopy';
 import {compareHostRecords,type GameReport,type HostObservation} from '@/services/gameReport';
 
-const props=defineProps<{report:GameReport}>();
+const props=defineProps<{report:Pick<GameReport,'baseline'|'engines'|'host'>}>();
 const {t}=useI18n();
 const all=ref(false);
 watch(()=>props.report,()=>{all.value=false;});
