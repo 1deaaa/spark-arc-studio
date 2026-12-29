@@ -132,10 +132,10 @@
           </label>
           <small v-if="links.length">{{ t('excerpt.mixed') }}</small>
           <button :disabled="!draft" @click="download">{{ t('excerpt.download') }}</button>
-          <GamePackageExport :compile-candidate="next=>compileStage(shots,text,next)" v-model:intent="intent" :key="saved?.id ?? requestId" :arc="draft?.arc" :routes="draft?.handoffRoutes"
+          <GamePackageExport :compile-candidate="compileCandidate" v-model:intent="intent" :key="saved?.id ?? requestId" :arc="draft?.arc" :routes="draft?.handoffRoutes"
             :branches="fork ? branches : undefined" @update:branches="branches = $event" />
         </div>
-        <ReadingLetter :payload="payload" :inert="recordingDirty" :active="tab === 3" :key="saved?.id ?? requestId" :project="projects.currentProject || undefined" :chapter="saved?.hit.display_path ?? scene.currentFilePath ?? undefined" :scenes="draft?.scenes" :arc="draft?.arc" :routes="draft?.routes"
+        <ReadingLetter :compile-candidate="compileCandidate" :payload="payload" :inert="recordingDirty" :active="tab === 3" :key="saved?.id ?? requestId" :project="projects.currentProject || undefined" :chapter="saved?.hit.display_path ?? scene.currentFilePath ?? undefined" :scenes="draft?.scenes" :arc="draft?.arc" :routes="draft?.routes"
           :branches="fork ? branches : undefined" @update:branches="branches = $event" @locate="(line,branch)=>stage?.followReply(line,branch)" @line="stage?.followReply($event, null)" @branch="stage?.followReply(0, $event)">
           <template v-if="tab===3 && saved && projects.currentProject && !changed && !hasLineEdits && !recordingDirty"
             #origin="{ line, quote }">
@@ -165,6 +165,7 @@ import { computed, nextTick, ref, shallowRef, watch, onMounted, onBeforeUnmount 
 import { useI18n } from 'vue-i18n';
 import { Clapperboard } from '@lucide/vue';
 import PlayOpening from './PlayOpening.vue';
+import type { BranchCompiler } from '@/services/gameProposal';
 import GamePackageExport from './GamePackageExport.vue';
 import BranchConsequences from './BranchConsequences.vue';
 import ReplyOrigin from './ReplyOrigin.vue';
@@ -636,6 +637,7 @@ function compileStage(track:ExcerptShot[],dialogue=text.value,choices=branches.v
   return compileExcerpt(t('excerpt.scene'), speaker.value, dialogue, fork.value ? choices : [],
     attachSource.value ? reference.value ?? undefined : undefined, track);
 }
+const compileCandidate:BranchCompiler = next=>compileStage(shots.value,text.value,next);
 const draft = computed(() => compileStage(shots.value));
 const pendingRows=computed(()=>rows.value.flatMap(({id},i)=>lineEdits.value[id]!=null?[i]:[]));
 const nextPending=computed(()=>pendingRows.value.find(i=>i>currentLine.value) ?? pendingRows.value[0]);

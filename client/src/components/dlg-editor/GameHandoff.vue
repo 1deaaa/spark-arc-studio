@@ -80,7 +80,9 @@
       <small v-if="selected.length && !candidate" role="alert">{{ t(noChange?'proposalTrial.noChange':'gameExport.invalidSelection') }}</small>
       <template v-if="candidate && playable">
         <small>{{ t('proposalTrial.hint') }}</small>
-        <slot name="trial" :branches="candidate" :draft="playable" />
+        <slot name="trial" :branches="candidate" :draft="playable">
+          <PlayOpening preview-only :key="playable.arc" :draft="playable" :branches="candidate" />
+        </slot>
       </template>
       <button type="button" :disabled="!candidate" @click="adopt">{{ t('gameExport.adopt', { count: selected.length }) }}</button>
       <button type="button" @click="proposals = []">{{ t('gameExport.dismiss') }}</button>
@@ -174,7 +176,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {useBriefCopy} from '@/composables/useBriefCopy';
 import ProposalTiming, {type TimingEdit} from './ProposalTiming.vue';
@@ -193,6 +195,7 @@ import type { StageBranch } from '@/services/excerptScene';
 import { trialPath, type ReviewRoute, type ReviewDraft, type ReviewLabels } from '@/services/gameTrial';
 import { changesGameplay, dialogueOnly, parseProposals, proposedBranches, type BranchCompiler, type BranchProposal } from '@/services/gameProposal';
 
+const PlayOpening = defineAsyncComponent(() => import('./PlayOpening.vue'));
 const props = defineProps<{
   compileCandidate?:BranchCompiler;
   arc?: string; idea?: string; novel?: string; routes?: readonly unknown[]; branches?: StageBranch[];

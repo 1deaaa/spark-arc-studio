@@ -1,11 +1,7 @@
 <template>
   <section class="package">
     <GameHandoff v-model:intent="intent" :arc="arc" :idea="idea" :novel="novel" :routes="routes"
-      :branches="branches" :compile-candidate="compileCandidate" @update:branches="emit('update:branches', $event)">
-      <template #trial="{draft,branches:proposed}">
-        <PlayOpening preview-only :key="draft.arc" :draft="draft" :branches="proposed" />
-      </template>
-    </GameHandoff>
+      :branches="branches" :compile-candidate="compileCandidate" @update:branches="emit('update:branches', $event)" />
     <details>
       <summary>{{ t('gameExport.advanced') }}</summary>
       <div class="tools">
@@ -48,7 +44,6 @@ import { eventEntrances, previewGamePackage, type GamePreview } from '@/services
 import { downloadBlob } from '@/utils/downloadBlob';
 import GameHandoff from './GameHandoff.vue';
 
-import PlayOpening from './PlayOpening.vue';
 import type { BranchCompiler } from '@/services/gameProposal';
 import type { StageBranch } from '@/services/excerptScene';
 const props = defineProps<{ compileCandidate?:BranchCompiler; arc?: string; idea?: string; novel?: string; routes?: readonly unknown[]; branches?: StageBranch[] }>();

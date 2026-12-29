@@ -28,7 +28,7 @@
       </details>
     </template>
     <small v-else>{{ t('three.private') }}</small>
-    <GameHandoff v-model:intent="intent" :arc="arc" :routes="scope.active" :branches="branches"
+    <GameHandoff v-model:intent="intent" :arc="arc" :routes="scope.active" :branches="branches" :compile-candidate="compileCandidate"
       :decision="handoff" @update:branches="emit('update:branches',$event)" />
   </section>
 </template>
@@ -37,9 +37,10 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { decisionFor, type ReadingPositions,type LetterRoute } from '@/services/readingDecision';
 import {readingPath,type ReaderCopy,type ReaderReply} from '@/services/readingLetter';
+import type { BranchCompiler } from '@/services/gameProposal';
 import type { StageBranch } from '@/services/excerptScene';
 import GameHandoff from './GameHandoff.vue';
-const props = defineProps<{ routes: readonly LetterRoute[]; copy:ReaderCopy; positions?:ReadingPositions; arc:string; version:string; replies:ReaderReply[]; branches?:StageBranch[] }>();
+const props = defineProps<{ routes: readonly LetterRoute[]; copy:ReaderCopy; positions?:ReadingPositions; arc:string; version:string; replies:ReaderReply[]; compileCandidate?:BranchCompiler; branches?:StageBranch[] }>();
 const emit = defineEmits<{ 'update:branches':[items:StageBranch[]] }>();
 const { t } = useI18n();
 const shared = ref(false);

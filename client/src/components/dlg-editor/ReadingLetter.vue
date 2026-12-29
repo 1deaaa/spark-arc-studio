@@ -168,7 +168,7 @@
             </article>
             <div ref="decisionDesk" v-if="canRetest && selected.length">
               <LetterDecision :routes="retestRoutes" :arc="arc!" :positions="positions" :copy="copy"
-                :replies="selected" :version="version" :branches="branches" @update:branches="emit('update:branches',$event)" />
+                :replies="selected" :version="version" :branches="branches" :compile-candidate="compileCandidate" @update:branches="emit('update:branches',$event)" />
             </div>
           </template>
           <small v-if="version && older">{{ t('letter.older', { n:older }) }}</small>
@@ -197,6 +197,7 @@
 import { computed, ref, shallowRef, watch, defineAsyncComponent } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ArrowUpRight, Bookmark, BookOpen, Download, GitFork, Inbox, X, Eclipse } from '@lucide/vue';
+import type { BranchCompiler } from '@/services/gameProposal';
 import type { StageBranch } from '@/services/excerptScene';
 import type { LetterRoute } from '@/services/readingDecision';
 import LetterDecision from './LetterDecision.vue';
@@ -213,7 +214,7 @@ import ReadingProof from './ReadingProof.vue';
 import ReadingCompare from './ReadingCompare.vue';
 import { downloadBlob } from '@/utils/downloadBlob';
 
-const props = defineProps<{ active:boolean; payload?:PresentationPayload; positions?:ReadingPositions; passage?:ReaderCopy; scenes?: ArcScene[]; project?:string; chapter?:string; arc?:string; routes?: readonly LetterRoute[]; branches?:StageBranch[] }>();
+const props = defineProps<{ active:boolean; payload?:PresentationPayload; positions?:ReadingPositions; passage?:ReaderCopy; scenes?: ArcScene[]; project?:string; chapter?:string; arc?:string; routes?: readonly LetterRoute[]; compileCandidate?:BranchCompiler; branches?:StageBranch[] }>();
 const emit = defineEmits<{ locate:[line:number,branch:number|null]; line:[index:number]; branch:[index:number]; 'update:branches':[items:StageBranch[]] }>();
 const { t, locale } = useI18n();
 const panes = ['compose','answers','compare'] as const;

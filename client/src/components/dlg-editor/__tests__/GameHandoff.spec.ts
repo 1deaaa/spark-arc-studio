@@ -447,3 +447,31 @@ it('放行前移动交票台词，填好新的即时回应才能试走，不覆�
   expect(branches[0].consequence?.text).toBe('信到了。');
   view.unmount();
 });
+
+it('读者复测只接收被点名的路线，试读仍用完整原作并保留缺票情形',async()=>{
+  const branches=[{label:'上船',outcome:'她掏票。',consequence:{event:'靠岸',cost:'票',owned:true,reward:'信',text:'信到了。'}},
+    {label:'留下',outcome:'月亮升起来。'}];
+  const compileCandidate=(next:StageBranch[])=>compileExcerpt('岸','青','原主线',next);
+  const original=compileCandidate(branches)!;
+  const routes=original.routes.slice(0,1);
+  const decision={version:'本次',routes:[routes[0].id],evidence:[]};
+  const view=mount(GameHandoff,{props:{arc:original.arc,routes,branches,compileCandidate,decision},
+    global:{stubs:{PlayOpening:{props:{draft:Object,previewOnly:Boolean},template:'<pre v-if="previewOnly">{{draft.arc}}</pre>'}}}});
+  const baseline=await gameBaseline(original.arc,routes,'');
+  const picker=view.get('input[type=file]');
+  const submit=async(choice:string)=>{
+    const data={format:'sparkarc.proposal.v1',baseline,changes:[{choice,label:choice,outcome:'她迟疑了。',reason:'缓一缓'}]};
+    Object.defineProperty(picker.element,'files',{configurable:true,value:[{size:500,text:async()=>JSON.stringify(data)}]});
+    await picker.trigger('change');
+  };
+  await submit('留下');
+  await vi.waitFor(()=>expect(view.text()).toContain('gameExport.invalidFile'));
+  expect(view.find('.review').exists()).toBe(false);
+  await submit('上船');
+  await vi.waitFor(()=>expect(view.find('.review input').exists()).toBe(true));
+  await view.get('.review input').setValue(true);
+  expect(view.get('.timing').text()).toContain('inventoryTrial.before');
+  await vi.waitFor(()=>expect(view.get('pre').text()).toContain('月亮升起来。'));
+  expect(view.get('pre').text()).toContain('她迟疑了。');
+  expect(view.emitted('update:branches')).toBeUndefined();
+});

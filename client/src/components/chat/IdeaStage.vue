@@ -45,7 +45,7 @@
             </button>
             <small>{{ t('ideaStage.localOnly') }}</small>
           </div>
-          <ReadingLetter :active="tab === 3" :key="playback" :project="project" :scenes="compiled?.scenes" :arc="compiled?.arc" :routes="compiled?.routes"
+          <ReadingLetter :compile-candidate="compileCandidate" :active="tab === 3" :key="playback" :project="project" :scenes="compiled?.scenes" :arc="compiled?.arc" :routes="compiled?.routes"
           :branches="content.fork ? content.branches : undefined" @update:branches="content.branches = $event" @locate="(line,branch)=>stage?.followReply(line,branch)" @line="stage?.followReply($event, null)" @branch="stage?.followReply(0, $event)" />
           <div v-if="project" v-show="tab !== 3">
             <p class="notice" role="status" v-if="bindingFailed">
@@ -99,7 +99,7 @@
             <button v-if="current.sample && content.fork && content.branches.every(b => !b.consequence)"
               class="primary" @click="tryQuest">{{ t('questExample.demo') }}</button>
             <BranchConsequences ref="consequences" :draft="compiled" :novel="content.novel" :dialogue="dialogue" @preview="stage?.followReply(0, $event)" v-if="content.fork" v-model="content.branches" lighting :key="playback" />
-            <GamePackageExport :compile-candidate="next=>compileIdea({...content,branches:next},content.scene ?? '')" v-model:intent="content.intent" :key="playback" :arc="compiled?.arc" :routes="compiled?.handoffRoutes"
+            <GamePackageExport :compile-candidate="compileCandidate" v-model:intent="content.intent" :key="playback" :arc="compiled?.arc" :routes="compiled?.handoffRoutes"
               :branches="content.fork ? content.branches : undefined" @update:branches="content.branches = $event" :idea="content.seed" :novel="content.novel" />
           </div>
           <details v-show="tab !== 3">
@@ -177,6 +177,7 @@ import StageTabs from '@/components/dlg-editor/StageTabs.vue';
 import ReadingLetter from '@/components/dlg-editor/ReadingLetter.vue';
 import ExcerptStage from '@/components/dlg-editor/ExcerptStage.vue';
 import PlayOpening from '../dlg-editor/PlayOpening.vue';
+import type { BranchCompiler } from '@/services/gameProposal';
 import GamePackageExport from '@/components/dlg-editor/GamePackageExport.vue';
 import BranchConsequences from '@/components/dlg-editor/BranchConsequences.vue';
 import { openPocketCopy, type PocketFields } from '@/services/pocketReturn';
@@ -293,6 +294,7 @@ const dialogue = computed({
   set: (value: string) => { content.value.dialogue = value === content.value.novel ? null : value; },
 });
 const alternateOpening=computed(()=>({seed:content.value.seed,novel:current.value.alternative??''}));
+const compileCandidate:BranchCompiler = next=>compileIdea({...content.value,branches:next},content.value.scene ?? '');
 const compiled = computed(() => current.value && compileIdea(content.value, content.value.scene ?? ''));
 const recipient=ref('agent_director');
 const reviewNote=computed({
