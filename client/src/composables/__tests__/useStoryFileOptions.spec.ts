@@ -27,6 +27,12 @@ describe('useStoryFileOptions', () => {
     setActivePinia(createPinia());
   });
 
+  it('无目录顺序的离线稿按中文序号排列',()=>{
+    useFileStore().fileTree=['十.md','二.md','一.md'].map(path=>story(path,path));
+    const {flatOptions}=useStoryFileOptions(()=>'');
+    expect(flatOptions.value.map(row=>row.value)).toEqual(['一.md','二.md','十.md']);
+  });
+
   it('按章节自然序、后端 sortKey 与根文件兜底顺序生成移动端选项', () => {
     const fileStore = useFileStore();
     fileStore.fileTree = [

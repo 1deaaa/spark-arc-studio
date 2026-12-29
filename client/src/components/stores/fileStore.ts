@@ -15,7 +15,13 @@ type FileTreeNode = StoryFileTreeNode;
 
 let fileTreeRequestSeq = 0;
 
+function treeKey(owner: string | null, project: string, format: 'arc' | 'novel') {
+  return 'filetree-cache:' + JSON.stringify([owner, project, format]);
+}
+
 type FileStoreState = {
+  // 已有顺序可以来自缓存或正在刷新中的目录，不能代替 confirmedTree 的版本确认。
+  orderedTreeKey: string | null;
   confirmedTree: { owner: string | null; project: string; format: 'arc' | 'novel' } | null;
   recovery: { owner: string | null; project: string; receipt: RenameReceipt | null } | null;
   fileTree: FileTreeNode[];
@@ -33,6 +39,7 @@ function getErrorMessage(error: unknown): string {
 export const useFileStore = defineStore('file', {
   state: (): FileStoreState => ({
     confirmedTree: null,
+    orderedTreeKey: null,
     recovery: null,
     fileTree: [],
     selectedFile: null,
@@ -117,6 +124,7 @@ export const useFileStore = defineStore('file', {
       this.selectedFile = item;
     },
     resetProjectTree() {
+      this.orderedTreeKey = null;
       ++fileTreeRequestSeq;
       this.confirmedTree = null;
       this.recovery = null;
@@ -145,16 +153,25 @@ export const useFileStore = defineStore('file', {
           : format === 'arc' || format === 'script'
             ? 'arc'
             : this.activeFormatFilter;
+        const cacheKey = treeKey(owner, projectName, normalizedFormat);
+        if (this.orderedTreeKey && this.orderedTreeKey !== cacheKey) {
+          this.orderedTreeKey = null;
+          this.fileTree = [];
+          this.selectedFile = null;
+          this.clearSelection();
+        }
         const selectedPath = this.selectedFile?.path || null;
         this.activeFormatFilter = normalizedFormat;
 
         // 1. 同步加载本地 localStorage 缓存，实现瞬间“秒开”
-        const cacheKey = 'filetree-cache:' + JSON.stringify([owner, projectName, normalizedFormat]);
+        let cached: string | null = null;
         try {
-          const cached = owner && !this.recovery && localStorage.getItem(cacheKey);
-          if (cached) {
+          if (owner && !this.recovery) cached = localStorage.getItem(cacheKey);
+          // 同一目录刚刚拖动过时，不能先用旧缓存覆盖作者排好的顺序。
+          if (cached && this.orderedTreeKey !== cacheKey) {
             const cachedFiles = JSON.parse(cached);
             if (Array.isArray(cachedFiles)) {
+              this.orderedTreeKey = cacheKey;
               this.fileTree = cachedFiles;
               if (selectedPath) {
                 this.selectedFile = findByPath(cachedFiles, selectedPath);
@@ -172,7 +189,6 @@ export const useFileStore = defineStore('file', {
         }
 
         if (!Array.isArray(files)) throw new Error('目录响应格式错误');
-        this.confirmedTree = { owner, project: projectName, format: normalizedFormat };
         this.recovery = null;
 
         // 3. 对比差异 (SWR 策略)：仅在确实有变动时更新 State 并重新写入缓存，避免 DOM 震荡
@@ -183,8 +199,12 @@ export const useFileStore = defineStore('file', {
           if (selectedPath) {
             this.selectedFile = findByPath(files, selectedPath);
           }
+        }
+        this.orderedTreeKey = cacheKey;
+        this.confirmedTree = { owner, project: projectName, format: normalizedFormat };
+        if (owner && cached !== newFilesStr) {
           try {
-            if (owner) localStorage.setItem(cacheKey, newFilesStr);
+            localStorage.setItem(cacheKey, newFilesStr);
           } catch (storageError) {
             console.warn('[fileStore] 保存本地文件树缓存失败:', storageError);
           }
@@ -192,6 +212,7 @@ export const useFileStore = defineStore('file', {
       } catch (error: unknown) {
         if (requestId !== fileTreeRequestSeq || owner !== getUserId()) return;
         if (error instanceof RenamePending) {
+          this.orderedTreeKey = null;
           this.recovery = { owner, project: projectName, receipt: error.receipt };
           this.fileTree = [];
           this.selectedFile = null;
@@ -226,6 +247,7 @@ export const useFileStore = defineStore('file', {
       const match = matches[0];
       if (matches.length !== 1 || match.path !== target.path || match.unit_id !== target.unitId) return false;
       if (!await scene.loadStory(target.path, target.unitId, { revision: target.revision, active: current })) return false;
+      this.orderedTreeKey = treeKey(owner, project, format);
       this.fileTree = tree;
       this.confirmedTree = { owner, project, format };
       this.selectedFile = match;

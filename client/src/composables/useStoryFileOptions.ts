@@ -53,7 +53,7 @@ function extractLeadingOrder(label: string): number {
     const numericPrefix = text.match(/^(?:第\s*)?(\d+)(?:\s*[章节卷部篇回集]|\s*[-_.·、\s])/i);
     if (numericPrefix) return Number(numericPrefix[1]);
 
-    const chinesePrefix = text.match(/^(?:第\s*)?([零〇一二两三四五六七八九十]+)(?:\s*[章节卷部篇回集]|\s*[·•、\s])/);
+    const chinesePrefix = text.match(/^(?:第\s*)?([零〇一二两三四五六七八九十]+)(?:\s*[章节卷部篇回集]|\s*[-_.·•、\s]|$)/);
     if (chinesePrefix) {
         const parsed = parseChineseNumber(chinesePrefix[1]);
         if (parsed != null) return parsed;
@@ -111,9 +111,9 @@ function compareStoryNodes(left: StoryFileTreeNode, right: StoryFileTreeNode): n
 export function useStoryFileOptions(rootGroupLabel: Ref<string> | (() => string)) {
     const fileStore = useFileStore();
 
-    // 已确认的目录包含作者手工顺序。旧缓存和离线构造的目录才需要自然序兜底。
+    // 服务端返回与缓存的目录都保留作者顺序。只给未提供顺序的离线目录做自然序兜底。
     const sortedStoryNodes = (list: StoryFileTreeNode[] = []) =>
-        fileStore.confirmedTree ? list : [...list].sort(compareStoryNodes);
+        fileStore.orderedTreeKey || fileStore.confirmedTree ? list : [...list].sort(compareStoryNodes);
 
     const resolveRootLabel = () =>
         typeof rootGroupLabel === 'function' ? rootGroupLabel() : rootGroupLabel.value;

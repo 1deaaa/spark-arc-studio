@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { setUserId } from '@/services/apiClient';
+import { useStoryFileOptions } from '@/composables/useStoryFileOptions';
 import { useFileStore } from '../fileStore';
 import { useProjectStore } from '../projectStore';
 import { useSceneStore } from '../sceneStore';
@@ -36,6 +37,32 @@ beforeEach(() => {
   setUserId('9');
   api.fetchFileTree.mockResolvedValue([other, target]);
   api.fetchStoryFile.mockResolvedValue({ content: '骤雨', revision: 'r1' });
+});
+
+it('目录确认前保留缓存顺序，同卷拖动后不闪回旧序，切到另一部不沿用旧树',async()=>{
+  const rows=['第二章','第一章'].map((name,i)=>({name,path:name,type:'folder',children:[i?other:target]}));
+  api.fetchFileTree.mockResolvedValue(rows);
+  await enter().loadFileTree(novel,'novel');
+  const files=enter();
+  const {flatOptions,groupedOptions}=useStoryFileOptions(()=>'');
+  const loading=files.loadFileTree(novel,'novel');
+  expect(flatOptions.value.map(row=>row.value)).toEqual([target.path,other.path]);
+  expect(groupedOptions.value.map(row=>row.label)).toEqual(['第二章','第一章']);
+  expect(files.confirmedTree).toBeNull();
+  await loading;
+  files.fileTree=[...files.fileTree].reverse();
+  api.fetchFileTree.mockResolvedValue([...rows].reverse());
+  const refresh=files.loadFileTree(novel,'novel');
+  expect(flatOptions.value[0].value).toBe(other.path);
+  await refresh;
+  const fresh=enter();
+  const reopen=fresh.loadFileTree(novel,'novel');
+  expect(fresh.fileTree[0].name).toBe('第一章');
+  await reopen;
+  api.fetchFileTree.mockResolvedValue([]);
+  const changed=fresh.loadFileTree('其他作品','novel');
+  expect(fresh.fileTree).toEqual([]);
+  await changed;
 });
 
 it('重开后按完整章节路径续写，等待服务端目录确认，删除后不跳到同名章节', async () => {
