@@ -9,6 +9,7 @@ import crossing from '@/services/__tests__/trialBookmark.json';
 import {createBookmark, readBookmark, matchesBookmark} from '@/services/trialBookmark';
 import {playedPassage, decisionCopy, agentPrediction, decisionBrief} from '@/services/decisionReading';
 import type { GameTrial } from '@/services/gameTrial';
+import QuestComparison from '../../dlg-editor/QuestComparison.vue';
 import GameTrialDesk from '../GameTrialDesk.vue';
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
@@ -192,6 +193,47 @@ it('试玩接续只带入声明的物件，走到结局后才可保留结算', a
   expect(view.emitted('carry')).toBeUndefined();
   await view.findAll('button').find(btn=>btn.text()==='walkIn.keep')!.trigger('click');
   expect(view.emitted('carry')).toEqual([[result]]);
+  view.unmount();
+});
+
+it('同一存档分支试算只补当前门槛，不提前触发事件，能带入试玩或回改',async()=>{
+  const change={cost:'',reward:'',event:'',text:'登船。'};
+  const quest={name:'渡河',step:'accept' as const,requires:'见过船夫',excludes:''};
+  const branches=[
+    {label:'过河',outcome:'你招手。',consequence:{...change,quest,event:'靠岸'}},
+    {label:'等候',outcome:'风起。',consequence:{...change,quest:{...quest,requires:''}}},
+  ];
+  const draft=compileExcerpt('渡口','船夫','下一班呢？',branches)!;
+  const initial={'quest.渡河':0};
+  const view=mount(QuestComparison,{props:{draft,branches,initial,quests:openingProfiles(draft,branches).quests}});
+  const press=(name:string)=>view.findAll('button').find(b=>b.text()===name)!.trigger('click');
+  const ok={status:'end',text:'登船。',counters:{'quest.渡河':1},key:''};
+  vi.mocked(fetchWithAuth).mockResolvedValueOnce(Response.json([
+    {status:'missing',text:'你招手。',key:'quest.见过船夫',counters:initial},ok,
+  ])).mockResolvedValueOnce(Response.json([
+    {status:'event',text:'你招手。',key:'靠岸',counters:initial},ok,
+  ]));
+  await press('questTrial.check');
+  await flushPromises();
+  expect(view.text()).toContain('quest.blocked');
+  await press('questTrial.retry');
+  await flushPromises();
+  const edited={...initial,'quest.见过船夫':2};
+  expect(JSON.parse(String(vi.mocked(fetchWithAuth).mock.calls.at(-1)?.[1]?.body)).paths).toEqual(
+    branches.map(branch=>({initial:edited,choices:[branch.label],events:[]})));
+  expect(view.text()).toContain('quest.waiting');
+  expect(view.text()).toContain('quest.active');
+  await press('differentStart.try');
+  expect(view.emitted('play')).toEqual([[edited]]);
+  expect(initial).toEqual({'quest.渡河':0});
+  await press('questTrial.resume');
+  expect(view.emitted('play')?.[1]).toEqual([edited,0]);
+  await view.findAll('article')[1].findAll('button').find(btn=>btn.text()==='inventoryTrial.revise')!.trigger('click');
+  expect(view.emitted('revise')).toEqual([[1]]);
+  await view.get('select').setValue('');
+  expect(view.find('article').exists()).toBe(false);
+  await press('questTrial.reset');
+  expect(view.get('select').element.value).toBe('0');
   view.unmount();
 });
 

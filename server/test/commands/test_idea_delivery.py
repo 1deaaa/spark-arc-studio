@@ -7,7 +7,7 @@ import pytest
 from commands.catalog import GameInitInput, IdeaBuildInput, YarnBuildInput
 from commands.game_delivery import build_idea, build_yarn, init_game
 from story.game_package import PackageError
-from story.game_runtime import TrialCases, trial_cases
+from story.game_runtime import TrialCases, TrialInput, trial_cases, trial_game
 from story.game_check import GameRoutes
 
 
@@ -25,6 +25,18 @@ def test_quest_handoff_includes_actual_stops_and_only_settles_once(tmp_path):
     routes = GameRoutes.model_validate(files["routes.json"]).root
     results = trial_cases(TrialCases(source=files["story.arc"], paths=[r.trial_path() for r in routes]))
     outcomes = dict(zip((r.id for r in routes), results, strict=True))
+    # 作者改过任务状态后，整组选择都用相同开局，不预置成功用例的到场信号。
+    for required in (1, 2):
+        initial = {"船票": 1, "quest.渡河": 1, "quest.送信": required, "quest.巡夜": 0}
+        cases = TrialCases(source=files["story.arc"], paths=[
+            {"initial": initial, "choices": route.choices} for route in routes[:2]
+        ])
+        readings = trial_cases(cases)
+        assert readings[0].status == ("blocked" if required == 1 else "event")
+        for path, reading in zip(cases.paths, readings, strict=True):
+            run = trial_game(TrialInput(source=cases.source, **path.model_dump()))
+            assert (run.status, run.key, run.counters) == (reading.status, reading.key, reading.counters)
+            assert run.package.lines[run.visits[-1].at].text == reading.text
     success = outcomes["1"]
     assert success.counters == {"船票": 0, "回信": 1, "quest.渡河": 2, "quest.送信": 2, "quest.巡夜": 0}
     assert success.actions == 1 and outcomes["2"].counters["quest.渡河"] == 3

@@ -1,4 +1,4 @@
-import { namesToIds } from './characterIdentity';
+import { namesToIds } from './characterIdentity.ts';
 
 /**
  * ARC Format Parser

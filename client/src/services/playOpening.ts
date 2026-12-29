@@ -1,6 +1,6 @@
 import type {CompiledExcerpt,StageBranch} from './excerptScene';
 import {playCases} from './gameTrial';
-import {questKey} from './questRules';
+import {questKey, questRule} from './questRules';
 
 export type Stock=Record<string,number>;
 export interface OpeningVariant {
@@ -38,6 +38,28 @@ export function openingProfiles(draft:CompiledExcerpt, branches:StageBranch[], p
 function sameStock(left:Stock,right:Stock) {
   return Object.keys(left).length===Object.keys(right).length &&
     Object.entries(left).every(([key,value])=>Object.hasOwn(right,key) && right[key]===value);
+}
+
+// 只解释运行时报告的第一个停留原因。建议仅补这一个输入，后面可能仍有其他门槛。
+export async function compareQuestPaths(draft:CompiledExcerpt, branches:StageBranch[], initial:Stock, signal:AbortSignal) {
+  const paths = await compareOpenings(draft, [{label:'',initial}], signal);
+  return paths.map(({choice,outcomes}, index) => {
+    const outcome = outcomes[0];
+    const change = branches[index]?.consequence;
+    const rule = change?.quest && questRule(change.quest);
+    const blocked = outcome.status === 'blocked' || outcome.status === 'missing';
+    const input = blocked && rule?.inputs.find(item => item.key === outcome.key);
+    const route = draft.routes[index];
+    const cost = change?.cost.trim();
+    const supply = blocked && cost && outcome.key === cost && 'initial' in route
+      ? route.initial?.find(item => item.key === cost) : undefined;
+    const suggestion = input || supply;
+    const key = rule?.change.key;
+    return {
+      choice, outcome, suggestion,
+      task: key ? { key, before: initial[key], after: outcome.counters[key] } : undefined,
+    };
+  });
 }
 
 // 同一存量只走一次。不给路径注入成功用例预设的事件，作者才能看见等待的位置。

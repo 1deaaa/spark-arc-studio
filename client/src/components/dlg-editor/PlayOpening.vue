@@ -17,6 +17,9 @@
         {{ profiles.quests.includes(String(key)) ? questName(String(key))+' · '+(questStates[value] ? t('quest.'+questStates[value]) : value) : key+' × '+value }}
       </div>
       <small>{{ t('walkIn.scope') }}</small>
+      <QuestComparison v-if="draft && profiles.quests.length" :draft="draft" :branches="branches"
+        :initial="initial" :quests="profiles.quests" @play="(stock, index) => launch(stock, t('questTrial.custom'), index)"
+        @revise="emit('revise',$event)" />
       <OpeningComparison v-if="hasInputs && draft" :draft="draft" :options="options" :quests="profiles.quests"
         :mode="mode" @play="play" @revise="emit('revise',$event)" />
     </details>
@@ -24,10 +27,10 @@
     <Teleport to="body">
       <dialog ref="room" :aria-label="t('walkIn.play')" @close="session=undefined">
         <header>
-          <span>{{ t('walkIn.play') }} · {{ label }}</span>
+          <span>{{ t('walkIn.play') }} · {{ session?.label }}</span>
           <button type="button" @click="room?.close()">{{ t('walkIn.back') }}<X :size="15"/></button>
         </header>
-        <GameTrialDesk :project="project" v-if="session" :draft="session.draft" :opening="session.opening" @carry="remember"/>
+        <GameTrialDesk :project="project" v-if="session" :draft="session.draft" :opening="session.opening" :focus-route="session.focus" @carry="remember"/>
       </dialog>
     </Teleport>
   </section>
@@ -40,7 +43,8 @@ import {Backpack,Play,X} from '@lucide/vue';
 import type {CompiledExcerpt,StageBranch} from '@/services/excerptScene';
 import {openingProfiles,type Stock,type OpeningSession} from '@/services/playOpening';
 import {questStates,questName} from '@/services/questRules';
-import type {ReviewDraft} from '@/services/gameTrial';
+import type {ReviewDraft, ReviewRoute} from '@/services/gameTrial';
+import QuestComparison from './QuestComparison.vue';
 import OpeningComparison from './OpeningComparison.vue';
 import GameTrialDesk from '../chat/GameTrialDesk.vue';
 
@@ -51,7 +55,7 @@ const mode=ref(0);
 const room=ref<HTMLDialogElement>();
 const inputs=ref<HTMLDetailsElement>();
 const held=shallowRef<{scene:string;stock:Stock}>();
-const session=shallowRef<{draft:ReviewDraft;opening:OpeningSession}>();
+const session=shallowRef<{draft:ReviewDraft;opening:OpeningSession;label:string;focus?:ReviewRoute}>();
 const profiles=computed(()=>props.draft ? openingProfiles(props.draft,props.branches,held.value?.stock) : undefined);
 const hasInputs=computed(()=>profiles.value?.presets.some(item=>Object.keys(item.initial).length));
 const shares=computed(()=>Object.keys(profiles.value?.carried ?? {}).length>0);
@@ -77,11 +81,23 @@ watch(()=>props.draft?.arc,()=>{mode.value=0;});
 watch(shares,available=>{if (!available && mode.value>=options.value.length) mode.value=0;});
 function play(index=mode.value) {
   mode.value=index;
+  launch(initial.value, label.value);
+}
+function launch(stock:Stock, title:string, branch?:number) {
   if (!props.draft || !profiles.value) return;
   const {titles,quests}=profiles.value;
+  const route = branch === undefined ? undefined : props.draft.routes[branch];
+  if (branch !== undefined && !route) return;
+  // 只复现试算时选过的路，不把验收预设中的到场信号带进来。
+  const focus = route && {
+    id:'trial-'+route.id, choices:route.choices,
+    initial:Object.entries(stock).map(([key,value]) => ({key,value})),
+  };
   session.value={
+    focus,
     draft:{source:props.draft.arc,intent:'',routes:props.draft.handoffRoutes},
-    opening:{initial:{...initial.value},titles,quests},
+    label:title,
+    opening:{initial:{...stock},titles,quests},
   };
   room.value?.showModal();
 }

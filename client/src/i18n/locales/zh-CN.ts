@@ -1182,6 +1182,16 @@ const zhCN = {
     noChange: "没有待带回的段落，手头稿的改动已保留。",
     large: "合并后超过 8192 字，请减少选择。",
   },
+  questTrial: {
+    resume: "到这里接着玩",
+    title: "换个任务状态，哪条路能走？",
+    scope: "每条路都从这份虚拟存档出发。只改这里，不会改稿、发奖励或代替游戏触发事件。",
+    absent: "没有记录",
+    check: "试算所有选择",
+    reset: "还原开局",
+    retry: "改为「{value}」再试",
+    custom: "自选任务状态",
+  },
   walkIn: {
     play: "直接玩这一幕",
     held: "暂存了「{name}」的结果",

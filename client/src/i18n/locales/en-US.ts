@@ -1182,6 +1182,16 @@ const enUS = {
     noChange: "Nothing to bring back. Local edits are preserved.",
     large: "Merged text exceeds 8,192 characters. Select fewer changes.",
   },
+  questTrial: {
+    resume: "Continue from here",
+    title: "Which paths open with different quest states?",
+    scope: "Each choice starts with this test save. Changes stay here. No edits, rewards or game events are triggered.",
+    absent: "No record",
+    check: "Try all choices",
+    reset: "Reset start",
+    retry: "Try again with {value}",
+    custom: "Custom quest states",
+  },
   walkIn: {
     play: "Play this scene",
     held: "Holding the result of “{name}”",
