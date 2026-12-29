@@ -53,6 +53,36 @@ it('回看时沿原选择逐句继续不截断记录，跳读在动作前停下'
   } finally {view.unmount();}
 });
 
+it('抵达末尾后复测结句，能从结束页返回新句，路线缓存不保存正文',async()=>{
+  setActivePinia(createPinia());
+  useProjectStore()._currentProject='demo';
+  const store=useSceneStore();
+  const open=async(text:string,revision:string)=>{
+    api.fetchStoryFile.mockResolvedValue({content:'# 雨夜\n[甲]\n'+text,revision});
+    await store.loadStory('结句.arc');
+    const view=mount(RouteReplay,{global:{stubs:{teleport:true}}});
+    async function click(label:string) {
+      await view.findAll('button').find(b=>b.text()===label)!.trigger('click');
+      await flushPromises();
+    }
+    await click('routeReplay.title');
+    return {view,click};
+  };
+  const first=await open('明天见。','before');
+  await first.click('fogHarbor.next');
+  const {loadCreativeCache,storyReplayKey}=await import('@/utils/creativeLocalCache');
+  const key=storyReplayKey(store._currentStoryIdentity()!.key);
+  await vi.waitFor(()=>expect(loadCreativeCache<{endingDigest?:string}>(key)?.endingDigest).toBeTruthy());
+  expect(JSON.stringify(loadCreativeCache(key))).not.toContain('明天见。');
+  first.view.unmount();
+  const after=await open('不再见。','after');
+  await after.click('routeReplay.retest');
+  await vi.waitFor(()=>expect(after.view.text()).toContain('routeReplay.ending.changed'));
+  await after.click('routeReplay.ending.read');
+  expect(store.currentNode?.txt).toBe('不再见。');
+  after.view.unmount();
+});
+
 const review = vi.hoisted(() => ({ proposeReplayEdit: vi.fn(), decide: vi.fn() }));
 vi.mock('@/services/changes', () => review);
 const api = vi.hoisted(() => ({ fetchStoryFile: vi.fn(), saveStory: vi.fn() }));
@@ -182,6 +212,7 @@ it('回到选择改走分支，跨入口恢复且不会保存正文或执行动�
   expect(view.text()).toContain('fogHarbor.stale');
   await click('routeReplay.retest');
   expect(view.text()).toContain('routeReplay.retested');
+  expect(view.text()).toContain('routeReplay.ending.partial');
   expect(view.getComponent(RouteKnowledge).props('retestedFrom')).toBe('one');
   expect(store.currentNode?.txt).toBe('等到天亮');
   await click('fogHarbor.previousChoice');

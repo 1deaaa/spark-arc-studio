@@ -136,7 +136,17 @@ export function inspectReplay(scenes: ArcScene[], steps: ReplayStep[]) {
 }
 
 // 只在本机保留路线结构。剪贴板和服务端仍接收原有 ReplayRecord。
-export type LocalReplay = ReplayRecord & { index: number; trace: string; retestedFrom?: string };
+export type LocalReplay = ReplayRecord & { index: number; trace: string; retestedFrom?: string; endingDigest?: string };
+
+// 只有确实抵达末尾的走法才有结句。跳过单独承载动作、没有正文的尾行。
+export function endingLine(run:ReturnType<typeof inspectReplay>) {
+  if (run?.position.kind !== 'end') return null;
+  for (let at=run.history.length-1;at>=0;at--) {
+    const text=run.history[at].position.node.txt;
+    if (text?.trim()) return {at,text};
+  }
+  return null;
+}
 
 export type StoredWalk = LocalReplay & { previous?: LocalReplay };
 
@@ -146,7 +156,7 @@ export function selectReplayVersion(stored: StoredWalk | null, revision: string)
   const other = stored && stored.revision !== revision ? stored : stored?.previous;
   const backup = other?.trace && Array.isArray(other.steps)
     ? {format:other.format,revision:other.revision,trace:other.trace,steps:other.steps,index:other.index,
-       retestedFrom:other.retestedFrom} : undefined;
+       retestedFrom:other.retestedFrom,endingDigest:other.endingDigest} : undefined;
   return {saved, backup};
 }
 

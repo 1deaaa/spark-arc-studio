@@ -2517,6 +2517,13 @@ const zhCN = {
     error: "试算失败，请检查 JSON、变量类型和事件列表，或重试。",
   },
   routeReplay: {
+    ending: {
+      partial: "已走到上次停下的位置，尚未验证结局。",
+      same: "已到结尾，最后一句和上版相同。",
+      changed: "已到结尾，最后一句或所在位置变了。",
+      unknown: "已到结尾，没有足够记录对比最后一句。",
+      read: "读最后一句",
+    },
     drift: {
       title: "第 {step} 步 · {scene}",
       scene: "这里进入的场景名称变了。",

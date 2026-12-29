@@ -2517,6 +2517,13 @@ const enUS = {
     error: "Simulation failed. Check JSON, types and events, or retry.",
   },
   routeReplay: {
+    ending: {
+      partial: "Reached the previous stopping point. The ending is still unverified.",
+      same: "Reached the end. The last line is unchanged.",
+      changed: "Reached the end. The last line or its position changed.",
+      unknown: "Reached the end. Not enough evidence to compare the last line.",
+      read: "Read the last line",
+    },
     drift: {
       title: "Step {step} · {scene}",
       scene: "The scene name changed.",

@@ -24,6 +24,12 @@
         <ui-button v-if="original" secondary @click="returnToRecording">{{ t('survey.back') }}</ui-button>
         <ui-button v-if="original && prior && revision" size="small" @click="adopt">{{ t('routeReplay.drift.adopt') }}</ui-button>
         <small v-if="original && revision">{{ t('routeReplay.temporary') }}</small>
+        <div v-if="verdict" class="ending" role="status">
+          <span>{{ t('routeReplay.ending.'+verdict) }}</span>
+          <ui-button v-if="ending && index!==ending.at" text @click="seek(ending.at)">
+            {{ t('routeReplay.ending.read') }}
+          </ui-button>
+        </div>
         <RouteReadingHistory v-if="run.history.length" :history="run.history" :scenes="scenes" :index="index" @seek="seek"/>
         <ui-space v-if="branchStack.length" align="center">
           <ui-text depth="3">{{ t('sandbox.path') }}</ui-text>
@@ -116,7 +122,8 @@ import { UiButton, UiCard, UiInput, UiModal, UiSpace, UiText } from '@/component
 import { useI18n } from 'vue-i18n';
 import { useSceneStore } from '../stores/sceneStore';
 import { storyReplayKey, loadCreativeCache, saveCreativeCache } from '@/utils/creativeLocalCache';
-import { selectReplayVersion, type StoredWalk, replayDifference, recordedDialogueEnd, advanceReplay, inspectReplay, maxReplaySteps, replayIndex, replayTrace, restoreReplay, retestReplay, type LocalReplay, type ReplayStep, type ReplayRecord } from '@/services/arcReplay';
+import { textDigest } from '@/utils/textDigest';
+import { endingLine, selectReplayVersion, type StoredWalk, replayDifference, recordedDialogueEnd, advanceReplay, inspectReplay, maxReplaySteps, replayIndex, replayTrace, restoreReplay, retestReplay, type LocalReplay, type ReplayStep, type ReplayRecord } from '@/services/arcReplay';
 
 const emit = defineEmits<{ focus: [sceneIndex: number] }>();
 const { t } = useI18n();
@@ -144,6 +151,31 @@ const key = computed(() => storyReplayKey(identity.value?.key ?? ''));
 const run = computed(() => visible.value ? inspectReplay(scenes.value, steps.value) : null);
 const trace = computed(() => run.value && revision.value ? replayTrace(scenes.value, run.value) : '');
 const current = computed(() => run.value?.history[index.value]?.position);
+const ending = computed(()=>endingLine(run.value));
+const endingDigest = ref<string>();
+const verdict = computed(()=>{
+  if (original.value || !retestedFrom.value || !run.value) return '';
+  if (run.value.position.kind!=='end') return 'partial';
+  const old = backup.value;
+  if (!old?.endingDigest || old.revision!==retestedFrom.value || !endingDigest.value) return 'unknown';
+  return old.endingDigest===endingDigest.value ? 'same' : 'changed';
+});
+
+// 首次抵达末尾仍同步保存走法。指纹迟到时只补到同一记录，不回退光标或覆盖其他窗口的新走法。
+function fingerprintEnding(local: StoredWalk) {
+  const line=ending.value;
+  if (!line || local.endingDigest || !globalThis.crypto?.subtle) return;
+  const id=key.value;
+  const path=JSON.stringify(local.steps);
+  void textDigest(JSON.stringify([line.at,line.text])).then(digest=>{
+    const latest=loadCreativeCache<StoredWalk>(id);
+    if (!latest || latest.revision!==local.revision || latest.trace!==local.trace ||
+        JSON.stringify(latest.steps)!==path) return;
+    if (!saveCreativeCache(id,{...latest,endingDigest:digest})) return;
+    if (id===key.value && revision.value===local.revision && trace.value===local.trace &&
+        JSON.stringify(steps.value)===path) endingDigest.value=digest;
+  }).catch(()=>{ /* 指纹不可用时只报告抵达末尾，不推断文字相同。 */ });
+}
 const skipTo=computed(()=>recordedDialogueEnd(run.value?.history??[],index.value));
 const branchStack = computed(() => {
   const stack: { step: number; label: string }[] = [];
@@ -223,8 +255,11 @@ function returnToRecording() {
 function persist() {
   if (original.value || !revision.value || !run.value) return false;
   const local: StoredWalk = { ...record(), index: index.value, trace: trace.value,
-    retestedFrom: retestedFrom.value || undefined, previous:backup.value };
-  if (saveCreativeCache(key.value,local)) return true;
+    retestedFrom: retestedFrom.value || undefined, previous:backup.value, endingDigest:endingDigest.value };
+  if (saveCreativeCache(key.value,local)) {
+    fingerprintEnding(local);
+    return true;
+  }
   notice.value = 'fogHarbor.unavailable';
   return false;
 }
@@ -234,6 +269,7 @@ function adopt() {
   if (!original.value || !prior.value) return;
   const start = original.value;
   original.value = null;
+  endingDigest.value = undefined;
   if (!persist()) {
     original.value = start;
     return;
@@ -247,6 +283,7 @@ function replace(next: ReplayStep[], at = next.length, message = '', from = '') 
   if (prior.value && !from && !original.value) original.value={steps:steps.value,index:index.value};
   if (!original.value) {
     prior.value = null;
+    endingDigest.value = undefined;
     retestedFrom.value = from;
   }
   steps.value = next;
@@ -269,7 +306,7 @@ function reset() { replace([]); }
 
 async function replayCommit(item: ChangeItem) {
   const originalKey = key.value;
-  const saved: LocalReplay = { ...record(), index: index.value, trace: trace.value };
+  const saved: LocalReplay = { ...record(), index: index.value, trace: trace.value, endingDigest: endingDigest.value };
   refreshing.value = true;
   editing.value = false;
   try {
@@ -307,6 +344,7 @@ function open() {
   prior.value = !loaded && saved?.trace && saved.revision !== revision.value ? saved : null;
   previousVersion.value = prior.value?.revision ?? '';
   steps.value = loaded ?? [];
+  endingDigest.value = loaded && saved?.trace === trace.value ? saved.endingDigest : undefined;
   retestedFrom.value = loaded && saved?.trace === trace.value && typeof saved.retestedFrom === 'string'
     ? saved.retestedFrom : '';
   focusStep(loaded && saved ? replayIndex(saved, loaded.length) : 0);
@@ -366,6 +404,7 @@ function restore(text: string) {
 
 <style scoped>
 .replay { width: min(94vw, 680px); max-height: 88dvh; overflow: auto; overflow-wrap: anywhere; }
+.ending {display:flex; flex-wrap:wrap; gap:.3em 1em; align-items:baseline; color:var(--spark-revision-mark); line-height:1.65;}
 .difference {margin:.6rem 0 1rem; padding:.8rem 1rem; line-height:1.7; border-inline-start:2px solid var(--spark-revision-mark);
   background:linear-gradient(105deg,var(--spark-revision-wash),transparent); }
 .difference strong {color:var(--spark-revision-mark)}
