@@ -19,14 +19,14 @@ from story.workspace_check import check_workspace
 from story.scene_loader import check_publication
 from story.sample import preview_sample
 from story.novel_recut import preview_recut
-from story.novel_excerpts import passage_impact
+from story.novel_excerpts import inspect_passages, passage_impact
 from story.passage import locate_passage
 from story.work_search import search_manuscripts
 from story.context_pack import read_context
 from story.visual_brief import prepare_art_brief
 from .catalog import WORLDVIEW, SYNOPSIS, BEATS, CHARACTER, CONTEXT, ART
 from story.work_inventory import inspect_manuscript, inventory
-from .catalog import Command, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, PASSAGE_IMPACT, REFERENCES, IMAGES, SEARCH, REPLAY, SUMMARY, SAMPLE, DOCTOR, PROJECTS, CHAPTERS, SCENE, OUTLINE
+from .catalog import Command, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, LINKS, OBJECTS, PASSAGE, PASSAGE_IMPACT, IMPACTS, REFERENCES, IMAGES, SEARCH, REPLAY, SUMMARY, SAMPLE, DOCTOR, PROJECTS, CHAPTERS, SCENE, OUTLINE
 
 
 def list_projects(user_id: str) -> list[str]:
@@ -56,6 +56,7 @@ _HANDLERS = {
     OBJECTS: preview_objects,
     PASSAGE: locate_passage,
     PASSAGE_IMPACT: passage_impact,
+    IMPACTS: inspect_passages,
     REFERENCES: scene_references,
     IMAGES: image_references,
     SEARCH: search_manuscripts,

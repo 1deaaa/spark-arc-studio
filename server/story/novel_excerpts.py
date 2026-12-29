@@ -10,7 +10,8 @@ from story.recording_guide import GuideQuery, VoiceGuide, recording_guide
 from story.dialogue_cues import Cue, CueRequest, align_cues, dialogue, tracks, update_cues
 from core.text_patch import plan_patch
 from story.work_search import SearchHit
-from story.novel_sources import SourceCheck, SourceMatches, check_selections, exact_sources
+from story.passage import AdaptationUse, ImpactBatch, ImpactPage, PassageImpact, PassageReference, RuleUse
+from story.novel_sources import CheckedChapter, checked_chapters, SourceCheck, SourceMatches, check_selections, exact_sources
 from story.novel_notes import Anchor, LinkedBook, LinkedItem, read_book, update_book, verify_anchor, verified_selection
 
 
@@ -398,35 +399,62 @@ def save_excerpt(user: str, project: str, key: UUID, data: ExcerptRequest) -> Ex
     return update_book(user, project, "excerpts.json", Excerpts, key, data.version, change)
 
 
-def passage_impact(user_id: str, project: str, *, unit_id: str, body_digest: str, offset: int, length: int):
-    """只查同一稿件中与选段重叠的已保存改编，不把同名词当作跨作品依赖。"""
-    from story.passage import AdaptationUse, PassageImpact, RuleUse, locate_passage
+def passage_impact(user_id: str, project: str, *, unit_id: str, body_digest: str, offset: int, length: int) -> PassageImpact:
+    reference = PassageReference(unit_id=unit_id, body_digest=body_digest, offset=offset, length=length)
+    result = inspect_passages(user_id, project, input=[reference]).items[0]
+    if result == "unavailable":
+        raise LookupError("原稿不可用")
+    if result == "invalid":
+        raise ValueError("选段超出正文范围")
+    return result
 
-    location = locate_passage(user_id, project, unit_id=unit_id, body_digest=body_digest, offset=offset, length=length)
-    result = PassageImpact(status=location.status, revision=location.revision)
-    if location.status != "verified":
-        return result
+
+def inspect_passages(user_id: str, project: str, *, input: list[dict | PassageReference]) -> ImpactPage:
+    references = ImpactBatch(input=input).input
+    positions: dict[str, list[int]] = {}
+    for index, ref in enumerate(references):
+        positions.setdefault(ref.unit_id, []).append(index)
+    groups = {unit: [] for unit in positions}
     links = []
+    legacy = {}
     for item in read_excerpts(user_id, project).items:
         for line, hit in [(None, item.hit), *item.line_sources.items()]:
-            if hit.unit_id == unit_id:
-                links.append((item, line, hit))
-            elif not hit.unit_id and hit.path == location.path:
-                result.unchecked += 1
-    # 一次定位整章，选段和逐行来源都按已核实的当前位置判断。候选句不得参与自动推断。
-    checks = check_selections(user_id, project, [(i, hit) for i, (_, _, hit) in enumerate(links)])
+            if hit.unit_id in groups:
+                groups[hit.unit_id].append((len(links), hit))
+                links.append((item, line))
+            elif not hit.unit_id:
+                legacy[hit.path] = legacy.get(hit.path, 0) + 1
+
+    page = ImpactPage(items=["unavailable"] * len(references))
+    for chapter in checked_chapters(user_id, project, groups):
+        if not chapter.revision:
+            continue
+        for index in positions[chapter.unit]:
+            ref = references[index]
+            if chapter.digest != ref.body_digest:
+                page.items[index] = PassageImpact(status="changed", revision=chapter.revision)
+            elif ref.offset + ref.length > chapter.length:
+                page.items[index] = "invalid"
+            else:
+                page.items[index] = _impact_at(ref, chapter, links, legacy.get(chapter.path, 0))
+    return page
+
+
+def _impact_at(ref: PassageReference, chapter: CheckedChapter,
+               links: list[tuple[Excerpt, int | None]], unchecked: int) -> PassageImpact:
+    result = PassageImpact(status="verified", revision=chapter.revision, unchecked=unchecked)
     grouped = {}
-    for check in checks:
+    for check in chapter.checks:
         hit = check.current
-        if (check.status not in ("verified", "intact") or not hit or hit.body_digest != body_digest
+        if (check.status not in ("verified", "intact") or not hit or hit.body_digest != ref.body_digest
                 or check.line is None):
             result.unchecked += 1
             continue
-        left = max(offset - hit.offset, 0)
-        right = min(offset + length - hit.offset, len(hit.matched))
+        left = max(ref.offset - hit.offset, 0)
+        right = min(ref.offset + ref.length - hit.offset, len(hit.matched))
         if left >= right:
             continue
-        item, line, _ = links[check.line]
+        item, line = links[check.line]
         if item.id not in grouped:
             grouped[item.id] = AdaptationUse(excerpt=str(item.id), version=item.version, source_line=hit.line,
                                              whole=False, lines=[], locked=[], rules=[])

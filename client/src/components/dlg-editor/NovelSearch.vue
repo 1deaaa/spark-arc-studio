@@ -74,6 +74,9 @@
             <summary>{{ t('novelSearch.skippedThrough') }} · {{ skipped.length }}</summary>
             <p>{{ skipped.join(' · ') }}</p>
           </details>
+          <SearchImpacts v-if="project && mode === 'search' && !limited && page.items.length"
+            :project="project" :page="page" :partial="!!history.length || !!page.next_cursor || !!skipped.length"
+            :disabled="opening || busy" @open="openHit" />
           <section v-for="(hit, index) in page.items" :key="index" class="result">
             <button type="button" class="hit"
               :disabled="opening || busy" @click="mode === 'pick' ? notes?.select(hit) : openHit(hit)">
@@ -103,6 +106,7 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue
 import { useI18n } from 'vue-i18n';
 import { BookOpenText, Eclipse, Search, Users } from '@lucide/vue';
 import { UiButton, UiCard, UiDrawer, UiDrawerContent, UiIcon, UiInput, UiModal, UiSpace } from '@/components/controls';
+import SearchImpacts from './SearchImpacts.vue';
 import RevealStudy from './RevealStudy.vue';
 import { newStudy } from '@/services/revealStudy';
 import ReadingBrief from './ReadingBrief.vue';

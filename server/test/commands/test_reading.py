@@ -1966,7 +1966,7 @@ def test_author_reveal_edits_use_visible_offsets_and_review(api):
     assert api.post(url, json=payload).status_code == 409
 
 
-def test_impact_matches_only_overlapping_saved_sources(api, capsys):
+def test_impact_matches_only_overlapping_saved_sources(api, capsys, tmp_path, monkeypatch):
     from pathlib import Path
     from uuid import uuid4
     from core.auth import get_current_user
@@ -2029,6 +2029,41 @@ def test_impact_matches_only_overlapping_saved_sources(api, capsys):
 
     assert contextvars.Context().run(director) == data
     assert "error" in contextvars.Context().run(inspect, "8")
+
+    from story import novel_sources
+    from mcp_server.spark_control.server import inspect_novel_impacts
+    from unittest.mock import Mock
+
+    other = path.with_name("山顶.md")
+    other.write_text("她把银钥匙藏好。", encoding="utf-8")
+    def second_unit():
+        current_user_id.set("7")
+        items = json.loads(search_manuscripts("demo", "银", scope="novel"))["items"]
+        return next(row for row in items if row["path"] == other.name)
+
+    second = contextvars.Context().run(second_unit)
+    batch = [query, {**query, "offset": hit["offset"] + 9}, {**query, "body_digest": "0" * 64},
+             {**query, "unit_id": "0" * 64}, {**query, "offset": 999},
+             dict(unit_id=second["unit_id"], body_digest=second["body_digest"], offset=second["offset"], length=1)]
+    read = Mock(wraps=novel_sources._read_source)
+    monkeypatch.setattr(novel_sources, "_read_source", read)
+    result = api.post(endpoint + "s", json={"input": batch}).json()
+    assert read.call_count == 2
+    rows = result["items"]
+    assert rows[0] == data and rows[1]["uses"] == [] and rows[2]["status"] == "changed"
+    assert rows[3:5] == ["unavailable", "invalid"] and rows[5]["uses"] == []
+    assert api.post(endpoint + "s", json={"input": [query] * 51}).status_code == 422
+    references = tmp_path / "引用.json"
+    references.write_text(json.dumps(batch), encoding="utf-8")
+    assert main(["work", "impacts", "--project", "demo", "--input", str(references), "--json"],
+                transport=httpx.MockTransport(dispatch)) == 0
+
+    def inspect_batch(owner):
+        current_user_id.set(owner)
+        return json.loads(inspect_novel_impacts("demo", batch))
+
+    assert json.loads(capsys.readouterr().out)["data"] == result == contextvars.Context().run(inspect_batch, "7")
+    assert contextvars.Context().run(inspect_batch, "8")["items"] == ["unavailable"] * len(batch)
     assert not api.post(endpoint, json={**query, "offset": hit["offset"] + 9}).json()["uses"]
     assert not api.post(endpoint, json={**query, "offset": hit["offset"] + 1}).json()["uses"][0]["rules"]
     from core.text_revision import commit_text

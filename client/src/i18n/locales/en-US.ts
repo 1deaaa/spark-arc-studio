@@ -57,6 +57,10 @@ const enUS = {
     reveal: 'Identity reveal',
   },
   adaptationImpact: {
+    page: 'Review adaptations on this page',
+    partial: 'This page only. Other pages and skipped manuscripts are excluded.',
+    counts: 'Checked {checked} of {total} · Linked drafts: {drafts}',
+    unverified: 'Could not verify this passage. Search again.',
     edit: 'Open adaptation editor',
     inspect: 'Check adaptations',
     failed: 'Check failed. Close and reopen to retry.',

@@ -57,6 +57,10 @@ const jaJP = {
     reveal: '正体の判明',
   },
   adaptationImpact: {
+    page: 'このページの脚色を確認',
+    partial: '他のページと読み飛ばした原稿は対象外です。',
+    counts: '{total} 件中 {checked} 件を照合 · 関連する脚色 {drafts} 件',
+    unverified: '原文を確認できません。再検索してください。',
     edit: '脚色を編集',
     inspect: '脚色への影響を確認',
     failed: '確認できません。閉じてから再度お試しください。',

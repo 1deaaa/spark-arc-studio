@@ -21,10 +21,11 @@ from typing import Literal
 
 from fastmcp import FastMCP
 
+from story.passage import PassageReference
 from commands.catalog import (
     OUTLINE_PLAN,
     RECEIPTS,
-    DISCOVER, INSPECT, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, PROPOSE, LINKS, OBJECTS, PASSAGE, PASSAGE_IMPACT, REFERENCES, IMAGES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
+    DISCOVER, INSPECT, MANUSCRIPTS, RECUT, ARC_CUT, PREFLIGHT, PROPOSE, LINKS, OBJECTS, PASSAGE, PASSAGE_IMPACT, IMPACTS, REFERENCES, IMAGES, REPLAY, SEARCH, STATUS, SUMMARY, ProposeInput,
 )
 from story.changes import ChangeConflict
 from story.manuscript import RecutPlan
@@ -164,6 +165,12 @@ def plan_outline_files(project_name: str, format: Literal["novel", "arc"], offse
 def check_publication(project_name: str) -> str:
     """检查全项目已保存的 ARC。先处理 problem 并复查，核对 ignored_visuals。不会发布或执行动作。"""
     return _work_query(PREFLIGHT, project_name)
+
+
+@mcp.tool(name=IMPACTS.mcp_name)
+def inspect_novel_impacts(project_name: str, passages: list[PassageReference]) -> str:
+    """按输入顺序核对最多 50 条小说选段，单独标出不可用和超界项。"""
+    return _work_query(IMPACTS, project_name, input=passages)
 
 
 @mcp.tool(name=PASSAGE_IMPACT.mcp_name)

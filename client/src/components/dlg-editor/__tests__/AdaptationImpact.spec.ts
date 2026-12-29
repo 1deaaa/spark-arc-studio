@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
 import { fetchWithAuth } from '@/services/apiClient';
 import { linkedExcerpt } from '../linkedExcerpt';
+import SearchImpacts from '../SearchImpacts.vue';
 import AdaptationImpact from '../AdaptationImpact.vue';
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
@@ -47,5 +48,28 @@ it('从对照返回时重新核实已存版本，失效的对照不留在原处'
   expect(edit).toHaveBeenCalledWith('demo', use, expect.any(HTMLElement), expect.any(AbortSignal));
   expect(view.text()).toContain('adaptationImpact.empty');
   expect(view.text()).not.toContain('旧对白');
+  view.unmount();
+});
+
+it('批量检查按页发送位置，排除无身份项并保留无法核实的缺口', async () => {
+  const hit = { unit_id: 'id', body_digest: 'digest', offset: 2, matched: '银', path: '码头.md',
+    display_path: '码头', revision: 'rev', line: 1, column: 3, before: '', after: '' };
+  const items = [hit, { ...hit, unit_id: null }, { ...hit, offset: 5 }];
+  const row = { status: 'verified', unchecked: 1, uses: [{ excerpt: 'a', lines: [], locked: [],
+    rules: [{ branch: 1, field: 'cost', name: '银钥匙' }] }] };
+  const fetch = vi.mocked(fetchWithAuth).mockClear();
+  fetch.mockResolvedValueOnce(Response.json({ items: [row, row] }));
+  const view = mount(SearchImpacts, { props: { project: 'demo', disabled: false, partial: true,
+    page: { items, scanned: 1, skipped: [], next_cursor: '1:0' } } });
+  expect(fetch).not.toHaveBeenCalled();
+  await view.get('button').trigger('click');
+  await flushPromises();
+  expect(JSON.parse(String(fetch.mock.calls[0][1]?.body)).input.map((ref: { offset: number }) => ref.offset)).toEqual([2, 5]);
+  expect(view.text().match(/adaptationImpact.unchecked/g)).toHaveLength(1);
+  expect(view.text()).toContain('adaptationImpact.unverified');
+  expect(view.text()).toContain('adaptationImpact.partial');
+  await view.get('.impact button').trigger('click');
+  expect(view.text()).toContain('银钥匙');
+  expect(fetch).toHaveBeenCalledTimes(1);
   view.unmount();
 });

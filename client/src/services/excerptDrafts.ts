@@ -46,6 +46,22 @@ export interface PassageImpact {
   }[];
 }
 
+export type ImpactResult = PassageImpact | 'unavailable' | 'invalid';
+
+export async function inspectSearchPage(project: string, hits: NovelHit[], signal: AbortSignal): Promise<ImpactResult[]> {
+  const references = hits.map(passageReference);
+  const input = references.filter(ref => ref !== null);
+  if (!input.length) return hits.map(() => 'unavailable');
+  const response = await fetchWithAuth('/api/manuscript/' + encodeURIComponent(project) + '/passage/impacts', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ input }), signal,
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  const { items } = await response.json();
+  if (!Array.isArray(items) || items.length !== input.length) throw new Error('Incomplete impact response');
+  let index = 0;
+  return references.map(ref => ref ? items[index++] : 'unavailable');
+}
+
 export async function inspectImpact(project: string, hit: NovelHit, signal: AbortSignal): Promise<PassageImpact> {
   const reference = passageReference(hit);
   if (!reference) throw new Error('Missing passage reference');

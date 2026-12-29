@@ -9,3 +9,5 @@
 同名人物先核关系与地点。缺乏明确依据时保留疑问，避免把后文揭示的真相写进当前视角。检查一章结束后人物的选择、损失或可用信息改变了什么。保留作者刻意使用的方言、断句和不可靠叙述。
 
 交付改稿时分别给出本章建议、可能受影响的后文与未查范围。作者没有要求改编时不增加选项或游戏标记。
+
+多处命中可用 work impacts --project 示例 --input 选段引用.json --json 或 control_inspect_novel_impacts(project_name, passages) 一次核对 1 至 50 个选段引用。结果按数组位置对应。遇到 unavailable、invalid 或 changed 不猜测关联。按稿件统计 unchecked，避免同章重复计数；按 excerpt 统计改编数。检索还有下一页或存在跳过稿件时，不能声称覆盖全书。

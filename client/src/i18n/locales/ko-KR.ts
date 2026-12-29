@@ -57,6 +57,10 @@ const koKR = {
     reveal: '정체 공개',
   },
   adaptationImpact: {
+    page: '이 페이지의 각색 확인',
+    partial: '다른 페이지와 건너뛴 원고는 포함하지 않습니다.',
+    counts: '{total}곳 중 {checked}곳 확인 · 연결된 각색 {drafts}개',
+    unverified: '이 구절을 확인할 수 없습니다. 다시 검색하세요.',
     edit: '각색 편집기 열기',
     inspect: '각색 영향 확인',
     failed: '확인할 수 없습니다. 닫았다가 다시 시도하세요.',

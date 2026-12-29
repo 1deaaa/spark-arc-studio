@@ -766,3 +766,7 @@ python -m commands work impact --project 示例 --unit-id 稿件标识 --body-di
 ```
 
 原生导演和控制 MCP 使用 inspect_novel_impact，统一 MCP 使用 control_inspect_novel_impact。原生导演的项目由会话提供。offset 从零开始，返回的行号和选项号从一开始。changed 或找不到原稿时重新检索。unchecked 是无法核实的同稿来源数。uses 中 whole 表示整段取材，lines 和 locked 标示逐行关联，rules 只列出名称与选区相交的已保存分支规则。结果不包含对白正文，不扫描引擎工程，不授权批量替换。
+
+### 整页核对改编
+
+`python -m commands work impacts --project 示例 --input 选段引用.json --json` 读取 1 至 50 个选段引用组成的 JSON 数组，每项仅含 unit_id、body_digest、offset、length。统一 MCP 为 control_inspect_novel_impacts(project_name, passages)，传入同一数组。items 与输入逐项对应，除单段报告外还可能返回字符串 unavailable（身份不可用）或 invalid（范围超界）。按稿件去重 unchecked，按 excerpt 去重改编。覆盖范围仅限传入的选段。

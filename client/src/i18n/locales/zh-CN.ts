@@ -57,6 +57,10 @@ const zhCN = {
     reveal: '身份揭露',
   },
   adaptationImpact: {
+    page: '核对本页改编',
+    partial: '仅核对本页，其他页或跳过的稿件未计入。',
+    counts: '已核对 {checked} / {total} 处 · 关联 {drafts} 份改编',
+    unverified: '这处原文无法核实，请重新检索。',
     edit: '打开改编编辑器',
     inspect: '检查改编影响',
     failed: '未能核对，请收起后重试。',

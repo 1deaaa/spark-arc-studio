@@ -84,3 +84,12 @@ class PassageImpact(BaseModel):
     revision: str
     unchecked: int = 0
     uses: list[AdaptationUse] = Field(default_factory=list)
+
+
+class ImpactBatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    input: list[PassageReference] = Field(min_length=1, max_length=50, description="按检索顺序提供选段引用数组，最多 50 条")
+
+
+class ImpactPage(BaseModel):
+    items: list[PassageImpact | Literal["unavailable", "invalid"]]

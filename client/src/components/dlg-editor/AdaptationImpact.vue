@@ -59,7 +59,8 @@ import { PenLine, GitBranch, ChevronDown } from '@lucide/vue';
 import type { NovelHit } from '@/services/novelSearch';
 import { inspectImpact, listExcerpts, type PassageImpact, type SavedExcerpt } from '@/services/excerptDrafts';
 
-const props = defineProps<{ project: string; hit: NovelHit }>();
+const props = defineProps<{ project: string; hit: NovelHit; checked?: PassageImpact }>();
+const emit = defineEmits<{ refresh: [] }>();
 const { t } = useI18n();
 const label = (key: string) => t('adaptationImpact.' + key);
 const open = ref(false);
@@ -88,7 +89,8 @@ async function openEditor(use: LinkedUse) {
     const result = await edit(props.project, use, host.value, lifetime.signal);
     if (previous !== report.value || result === 'cancelled') return;
     if (result === 'returned') {
-      reload.value++;
+      if (props.checked) emit('refresh');
+      else reload.value++;
       toggle.value?.focus({ preventScroll: true });
     } else editError.value = 'stale';
   } catch {
@@ -98,13 +100,17 @@ async function openEditor(use: LinkedUse) {
   }
 }
 
-watch([open, () => props.project, () => props.hit, reload], async ([visible, project, hit], _, cleanup) => {
+watch([open, () => props.project, () => props.hit, reload, () => props.checked], async ([visible, project, hit], _, cleanup) => {
   editError.value = '';
   selected.value = '';
   scripts.value = undefined;
   report.value = undefined;
   failed.value = false;
   if (!visible) return;
+  if (props.checked) {
+    report.value = props.checked;
+    return;
+  }
   const controller = new AbortController();
   cleanup(() => controller.abort());
   try {

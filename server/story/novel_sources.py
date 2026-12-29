@@ -92,10 +92,6 @@ def exact_sources(user: str, project: str, hit: SearchHit, start: int, revision:
 
 
 def check_selections(user: str, project: str, selections: list[tuple[int | None, SearchHit]]) -> list[SourceCheck]:
-    import posixpath
-    from story.file_naming import build_display_story_path
-    from story.work_inventory import selected_manuscripts
-
     groups: dict[str, list[tuple[int | None, SearchHit]]] = {}
     results = []
     for line, hit in selections:
@@ -103,6 +99,26 @@ def check_selections(user: str, project: str, selections: list[tuple[int | None,
             results.append(SourceCheck(line=line, status="legacy"))
         else:
             groups.setdefault(hit.unit_id, []).append((line, hit))
+
+    for chapter in checked_chapters(user, project, groups):
+        results.extend(chapter.checks)
+    return results
+
+
+class CheckedChapter(BaseModel):
+    unit: str
+    path: str | None = None
+    revision: str | None = None
+    digest: str | None = None
+    length: int = 0
+    checks: list[SourceCheck]
+
+
+def checked_chapters(user: str, project: str, groups: dict[str, list[tuple[int | None, SearchHit]]]):
+    """每稿只读一次。请求选段和已存改编按同一份正文校验，处理完一章即可释放正文。"""
+    import posixpath
+    from story.file_naming import build_display_story_path
+    from story.work_inventory import selected_manuscripts
 
     paths = selected_manuscripts(user, project, set(groups), "novel") if groups else {}
     for unit, links in groups.items():
@@ -115,9 +131,10 @@ def check_selections(user: str, project: str, selections: list[tuple[int | None,
                 pass
             else:
                 display = build_display_story_path(*posixpath.split(path))
-                results.extend(_check_selection(line, hit, manuscript, display, revision, body, digest)
-                               for line, hit in links)
+                checks = [_check_selection(line, hit, manuscript, display, revision, body, digest)
+                          if hit.body_digest else SourceCheck(line=line, status="legacy") for line, hit in links]
+                yield CheckedChapter(unit=unit, path=path, revision=revision, digest=digest,
+                                     length=len(body), checks=checks)
                 continue
         status = "unavailable" if unit in paths else "missing"
-        results.extend(SourceCheck(line=line, status=status) for line, _ in links)
-    return results
+        yield CheckedChapter(unit=unit, checks=[SourceCheck(line=line, status=status) for line, _ in links])
