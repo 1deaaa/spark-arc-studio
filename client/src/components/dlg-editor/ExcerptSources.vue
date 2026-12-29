@@ -7,6 +7,7 @@
       <p v-if="error">{{ t(error) }}</p>
       <template v-else-if="groups.length">
         <p>{{ t('sourceAudit.summary', { count: attention, total: groups.length }) }}</p>
+        <ExcerptEvidence :project="project" :source="source" :dialogue="dialogue" :busy="busy" @source="emit('source',$event)" />
         <div class="list">
           <article v-for="group in groups" :key="group.line ?? 'base'" :class="{ ok: group.confirmed }">
             <strong>{{ t(`sourceAudit.${group.status}`) }}</strong>
@@ -42,6 +43,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import ExcerptEvidence from './ExcerptEvidence.vue';
 import { checkExcerptSources, type SourceCheck, type SavedExcerpt } from '@/services/excerptDrafts';
 import { describeShot, excerptRows } from '@/services/excerptScene';
 import { indexPresentationAssets } from '@/utils/playerPresentation';
@@ -86,6 +88,10 @@ const groups = computed(() => {
     rows: rows.filter(row => check.line === null ? !links[row.id] : row.id === check.line),
   })).sort((a, b) => Number(a.confirmed) - Number(b.confirmed));
 });
+const currentGroup = computed(() => groups.value.find(entry => entry.rows.some(row => row.index === props.current)));
+const dialogue = computed(() => currentGroup.value?.rows.find(row => row.index === props.current)?.text ?? '');
+const source = computed(() => currentGroup.value?.confirmed
+  ? currentGroup.value.current ?? currentGroup.value.hit : undefined);
 </script>
 
 <style scoped>
@@ -102,7 +108,8 @@ article button:not(.cue) + button:not(.cue) { margin-inline-start: 4px; }
 article button:not(.cue):first-of-type { background: var(--action-paper); color: var(--action-ink); border: 1px solid var(--action-edge); }
 .audit .cue { display: block; text-align: left; width: 100%; padding: 9px 12px; margin-top: 6px; color: var(--spark-revision-ink);
   border: none; border-radius: 8px; background: var(--spark-revision-paper); cursor: pointer; transition: background .18s, color .18s; }
-.audit .cue[aria-pressed=true] { color: var(--spark-revision-paper); background: var(--spark-revision-mark); }
+.audit .cue[aria-pressed=true] { color:var(--spark-revision-mark); background:var(--action-paper);
+  box-shadow:inset 2px 0 var(--spark-revision-mark); }
 button { padding: 7px; border: 1px solid var(--spark-revision-rule); color: inherit; background: transparent; border-radius: 10px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .audit .cue { transition: none; } }
 </style>
