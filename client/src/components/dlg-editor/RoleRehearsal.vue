@@ -27,6 +27,29 @@
           <span><b>{{ turn.speaker }}</b>　{{ turn.text }}</span>
         </label>
       </div>
+      <details class="rewrite">
+        <summary>{{ t('rolePlay.rewrite') }}</summary>
+        <p>{{ t('rolePlay.scratch') }}</p>
+        <select v-model="active" :aria-label="t('rolePlay.line')">
+          <option v-for="(turn,i) in turns" :key="i" :value="i">{{ i+1 }} · {{ turn.speaker }}</option>
+        </select>
+        <label class="draft">
+          {{ t('rolePlay.alternative') }}
+          <textarea rows="3" maxlength="512" v-model="edits[active]" :placeholder="script[active]?.text"/>
+        </label>
+        <small v-if="invalid" role="alert">{{ t('rolePlay.oneLine') }}</small>
+        <button v-if="edits[active]" type="button" @click="edits[active]=''">{{ t('rolePlay.restore') }}</button>
+        <details>
+          <summary>{{ t('rolePlay.agent') }}</summary>
+          <p>{{ t('rolePlay.privacy') }}</p>
+          <select v-model="tone" :aria-label="t('rolePlay.tone')">
+            <option v-for="key in deliveries" :key="key" :value="key">{{ t('rolePlay.'+key) }}</option>
+          </select>
+          <textarea readonly rows="6" :value="request" :aria-label="t('rolePlay.agent')" @focus="selectRequest"/>
+          <button type="button" :disabled="!request" @click="copyRequest">{{ t(sent?'components.mcpConnectCard.copied':'rolePlay.copyRequest') }}</button>
+          <small v-if="requestManual">{{ t('handoffDesk.manual') }}</small>
+        </details>
+      </details>
       <button type="button" :disabled="!brief" @click="copy"><Copy :size="14"/>{{ t(copied?'components.mcpConnectCard.copied':'rolePlay.copy') }}</button>
       <textarea v-if="manual" readonly :value="brief" @focus="selectText" :aria-label="t('rolePlay.copy')" rows="4"/>
     </template>
@@ -37,7 +60,7 @@
 import {computed,ref,watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {Drama,Copy,ArrowLeftRight} from '@lucide/vue';
-import {negotiate,tactics,type Role,type RoleCard} from '@/services/roleRehearsal';
+import {deliveries,lineBrief,negotiate,tactics,type Role,type RoleCard} from '@/services/roleRehearsal';
 import {useBriefCopy} from '@/composables/useBriefCopy';
 
 const props=defineProps<{cards:RoleCard[]}>();
@@ -56,17 +79,30 @@ function choose(i:number,event:Event) {
   const card=props.cards.find(item=>item.name===name);
   if (card && name!==seats.value[1-i].card.name) seats.value[i].card=card;
 }
-const turns=computed(()=>seats.value.length<2?[]:negotiate(seats.value[0],seats.value[1]).map(turn=>({
+const script=computed(()=>seats.value.length<2?[]:negotiate(seats.value[0],seats.value[1]).map(turn=>({
   speaker:turn.speaker,text:t('rolePlay.'+turn.move,{fact:turn.fact??''}),
 })));
-watch(turns,()=>{ picked.value=[]; });
-const brief=computed(()=>turns.value.filter((_,i)=>picked.value.includes(i))
+const active=ref(0);
+const edits=ref<string[]>([]);
+const tone=ref<typeof deliveries[number]>('restrained');
+watch(script,()=>{ active.value=0; edits.value=[]; picked.value=[]; });
+const invalid=computed(()=>edits.value.some(value=>value && /[\r\n]/.test(value.trim())));
+const turns=computed(()=>script.value.map((turn,i)=>({
+  speaker:turn.speaker,text:edits.value[i]?.trim()||turn.text,
+})));
+const request=computed(()=>invalid.value?'':t('rolePlay.task')+'\n'+lineBrief(turns.value,active.value,tone.value));
+const {copy:copyRequest,copied:sent,manual:requestManual,selectText:selectRequest}=useBriefCopy(request);
+const brief=computed(()=>invalid.value?'':turns.value.filter((_,i)=>picked.value.includes(i))
   .map(turn=>'['+turn.speaker+']\n'+turn.text).join('\n'));
 const {copy,copied,manual,selectText}=useBriefCopy(brief);
 </script>
 
 <style scoped>
 .rehearsal { padding:.8em; background:linear-gradient(135deg,var(--spark-revision-wash),transparent); line-height:1.7; overflow-wrap:anywhere; }
+.rewrite { margin:.7em 0; padding-inline-start:.6em; border-inline-start:1px dashed var(--spark-revision-rule); }
+summary { cursor:pointer; }
+.draft { display:block; }
+.rewrite textarea { display:block; box-sizing:border-box; margin:.4em 0; resize:vertical; }
 header,button,b { color:var(--spark-revision-mark); }
 header,button { display:flex; align-items:center; gap:.45em; }
 button { padding:.35em 0; cursor:pointer; background:none; font:inherit; border:0; }

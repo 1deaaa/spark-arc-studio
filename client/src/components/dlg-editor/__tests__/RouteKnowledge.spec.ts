@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useSceneStore } from '../../stores/sceneStore';
 import { useProjectStore } from '../../stores/projectStore';
 import { buildCreativeCacheKey, saveCreativeCache } from '@/utils/creativeLocalCache';
-import {negotiate} from '@/services/roleRehearsal';
+import {lineBrief,negotiate} from '@/services/roleRehearsal';
 import RouteKnowledge from '../RouteKnowledge.vue';
 
 const send = vi.hoisted(() => vi.fn());
@@ -101,8 +101,14 @@ it('对戏只保留当前已知信念，切换时点清空，不自动复制或�
     for (const word of ['未来','否认','作者知道','传闻','另一条线','待核实',note.basis]) expect(content).not.toContain(word);
     expect(writeText).not.toHaveBeenCalled();
     await view.findAll('label input[type="checkbox"]').at(-1)!.setValue(true);
-    await click('rolePlay.copy');
+    await view.findAll('button').find(b=>b.text()==='rolePlay.copy')!.trigger('click');
     expect(writeText.mock.calls[0][0]).toBe('[乙]\nrolePlay.return');
+    await view.get('.draft textarea').setValue('你真的想听吗？');
+    await click('rolePlay.copyRequest');
+    expect(writeText.mock.calls[1][0]).toContain('你真的想听吗？');
+    expect(writeText.mock.calls[1][0]).not.toContain('还有一艘船');
+    await click('rolePlay.swap');
+    expect(view.text()).not.toContain('你真的想听吗？');
     await view.setProps({index:0});
     expect(view.text()).not.toContain('港口关闭');
     expect(send).toHaveBeenCalledTimes(1);
@@ -110,6 +116,19 @@ it('对戏只保留当前已知信念，切换时点清空，不自动复制或�
     vi.unstubAllGlobals();
     view.unmount();
   }
+});
+
+it('委托只带当次公开对白与前文，不带底牌、后文和其他字段',()=>{
+  const lines=[
+    {speaker:'甲',text:'你先说。',fact:'甲的秘密'},
+    {speaker:'乙',text:'无可奉告。',basis:'乙的批注'},
+    {speaker:'甲',text:'明天见。'},
+  ];
+  expect(JSON.parse(lineBrief(lines,1,'urgent'))).toEqual({
+    format:'sparkarc.rehearsal.line.v1',tone:'urgent',
+    heard:[{speaker:'甲',text:'你先说。'}],line:{speaker:'乙',text:'无可奉告。'},
+  });
+  expect(lineBrief(lines,3,'wry')).toBe('');
 });
 
 it('交换条件独立，守口与僵持不泄漏底牌',()=>{

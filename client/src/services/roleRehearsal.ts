@@ -26,6 +26,19 @@ function speak(role:Role, heard?:Turn):Turn {
   return {speaker,move:heard?'insist':'ask'};
 }
 
+export type SpokenLine={speaker:string;text:string};
+export const deliveries=['restrained','urgent','wry'] as const;
+
+// 只选公开字段，角色底牌和后续轮次不随界面对象传播。
+export function lineBrief(lines:SpokenLine[],index:number,tone:typeof deliveries[number]) {
+  if (!Number.isSafeInteger(index) || index<0 || index>=lines.length) return '';
+  const publicLine=({speaker,text}:SpokenLine)=>({speaker,text});
+  return JSON.stringify({
+    format:'sparkarc.rehearsal.line.v1',tone,
+    heard:lines.slice(0,index).map(publicLine),line:publicLine(lines[index]),
+  },null,2);
+}
+
 export function negotiate(first:Role, second:Role):Turn[] {
   if (first.card.name===second.card.name) return [];
   const opening=speak(first);

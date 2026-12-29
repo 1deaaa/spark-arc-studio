@@ -11,7 +11,7 @@ description: 在 SparkArc 引火中从灵感建立世界、人物和大纲，续
 
 - 从一句话起稿、整理设定与大纲、跨稿改动，读 [workflow](references/workflow.md)，按需读取其中链接的专家方法。
 - 续写、校稿、查前文，读 [novel](references/novel.md)。
-- 剧本、网页试玩、分支和知情冲突，读 [interactive](references/interactive.md)。
+- 剧本、网页试玩、分支、知情冲突和两人对戏的单句委托，读 [interactive](references/interactive.md)。
 - 画风锁定、角色立绘、场景背景、插图、图生图和多候选选图，先读 [art](references/art.md)。按当前会话的实际能力选择宿主生图或引火 API。
 - 游戏任务与动作绑定，读 [unity](references/unity.md)。
 - 查询接口、检查离线样例或交接导演，读 [access](references/access.md)。
