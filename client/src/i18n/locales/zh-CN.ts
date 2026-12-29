@@ -962,6 +962,7 @@ const zhCN = {
     reload: "已创建「{name}」，请刷新列表后打开。",
   },
   gameHost: {
+    lostAck: "{engines} 演练通过 · 奖励已到账但没有收到确认时，重新读档没有重复发奖。",
     add: '再打开一份 {engine} 回执',
     needOther: '请选择另一引擎的单端回执。',
     independent: '两份回执独立生成。上方并读存档与宿主记录，下方按来源查看路线变化、事件覆盖和附言。',

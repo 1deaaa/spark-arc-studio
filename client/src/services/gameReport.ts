@@ -30,6 +30,7 @@ export interface GameReport {
   format: 'sparkarc.replay.v1';
   baseline: string;
   engines: ('Unity' | 'Godot')[];
+  lost_ack?: ('Unity' | 'Godot')[];
   host?: Partial<Record<'Unity' | 'Godot', HostObservation[]>>;
   recovery?: Partial<Record<'Unity'|'Godot','memory'|'restart'>>;
   routes: number;
@@ -92,6 +93,11 @@ export function parseGameReport(text: string, arc?: string, routes?: readonly un
     value.engines.some((name: unknown) => name !== 'Unity' && name !== 'Godot')) {
     throw new Error('invalid_report');
   }
+  const checks = value.lost_ack;
+  if (checks !== undefined && (!Array.isArray(checks) || !checks.length ||
+      new Set(checks).size !== checks.length ||
+      checks.some(engine => !value.engines.includes(engine) || !value.host?.[engine]?.length)))
+    throw new Error('invalid_lost_ack');
   if (value.host !== undefined) {
     const host = value.host;
     if (!host || typeof host !== 'object' || Array.isArray(host) || !Object.keys(host).length)

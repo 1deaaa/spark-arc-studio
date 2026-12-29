@@ -962,6 +962,7 @@ const enUS = {
     reload: "Created “{name}”. Refresh the list to open it.",
   },
   gameHost: {
+    lostAck: "{engines} · Reloading after a lost confirmation did not grant the reward twice.",
     add: 'Add a {engine} report',
     needOther: 'Choose a single report for the other engine.',
     independent: 'These reports were generated separately. Compare saves and host logs above. Switch sources below for route changes, event coverage and notes.',

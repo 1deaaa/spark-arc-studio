@@ -426,11 +426,14 @@ def _replay_evidence(path: str, engine: str, fingerprints: str, phase: str | Non
     return match[1], match[2]
 
 
-def _host_evidence(path: str, engine: str, story_digest: str, package, trace: BindingTrace) -> list[HostObservation]:
+def _host_evidence(path: str, engine: str, story_digest: str, package, trace: BindingTrace) -> tuple[list[HostObservation], bool]:
     """只接收位置和计数。宿主的原始日志、玩家状态与回调参数留在开发端。"""
     prefix = "SparkArc.Host.v1 "
-    records = [line.strip()[len(prefix):] for line in _delivery_text(path).splitlines()
-               if line.strip().startswith(prefix)]
+    lines = [line.strip() for line in _delivery_text(path).splitlines()]
+    checks = [line for line in lines if line.startswith("SparkArc.LostAck.")]
+    if checks and checks != [f"SparkArc.LostAck.v1 {engine} {story_digest}"]:
+        raise PackageError(f"{engine} 丢失回执演练重复或与当前剧情不符")
+    records = [line[len(prefix):] for line in lines if line.startswith(prefix)]
     if len(records) != 1 or not package.source_map:
         raise PackageError(f"{engine} 缺少单次宿主记录或原稿位置")
     fields = records[0].split()
@@ -451,7 +454,7 @@ def _host_evidence(path: str, engine: str, story_digest: str, package, trace: Bi
             raise PackageError(f"{engine} 原稿第 {line} 行与宿主报告的动作或状态数量不符")
         samples = trace.samples.get(index, []) if trace.samples is not None else None
         result.append(HostObservation(line=line, kind=kind, count=count, samples=samples))
-    return result
+    return result, bool(checks)
 
 
 def report_game(args: GameReportInput):
@@ -468,6 +471,7 @@ def report_game(args: GameReportInput):
     fingerprints = f"{story_digest} {digest(answers)}"
     engines = []
     recovery = {}
+    lost_ack = []
     host = {}
     for engine, path, saved, observed in (
         ("Unity", args.unity_log, args.unity_save_log, args.unity_host_log),
@@ -487,13 +491,15 @@ def report_game(args: GameReportInput):
         elif _replay_evidence(path, engine, fingerprints, None):
             recovery[engine] = "memory"
         if observed:
-            host[engine] = _host_evidence(observed, engine, story_digest, package, trace)
+            host[engine], recovered = _host_evidence(observed, engine, story_digest, package, trace)
+            if recovered:
+                lost_ack.append(engine)
         engines.append(engine)
     if not engines:
         raise PackageError("请提供本次 Unity 或 Godot 的路线验证日志")
     result = GameReport(baseline=_baseline(files, intent), engines=engines, routes=len(check.routes),
                         event_coverage=EventCoverage.from_inputs(trace.event_inputs()),
-                        recovery=recovery, host=host, note=args.note)
+                        recovery=recovery, lost_ack=lost_ack, host=host, note=args.note)
     if args.previous:
         from story.game_check import GameRoutes
         from story.game_review import first_changes

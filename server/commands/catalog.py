@@ -279,6 +279,7 @@ class HostObservation(BaseModel):
 
 
 class GameReport(BaseModel):
+    lost_ack: list[Literal["Unity", "Godot"]] = Field(default_factory=list, exclude_if=lambda value: not value)
     host: dict[Literal["Unity", "Godot"], list[HostObservation]] = Field(
         default_factory=dict, exclude_if=lambda value: not value)
     format: Literal["sparkarc.replay.v1"] = "sparkarc.replay.v1"

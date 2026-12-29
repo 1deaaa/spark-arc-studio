@@ -2,6 +2,7 @@
   <details class="host">
     <summary>{{ t('gameHost.title') }} · {{ status }}</summary>
     <small>{{ t('gameHost.scope') }}</small>
+    <p v-if="report.lost_ack?.length">{{ t('gameHost.lostAck', { engines: report.lost_ack.join(' / ') }) }}</p>
     <p v-if="review.missing.length">{{ t('gameHost.notReported',{engines:review.missing.join(' / ')}) }}</p>
     <template v-if="review.first">
       <p>{{ t('gameHost.orderHint') }}</p>
@@ -52,7 +53,7 @@ import {useI18n} from 'vue-i18n';
 import {useBriefCopy} from '@/composables/useBriefCopy';
 import {compareHostRecords,type GameReport,type HostObservation} from '@/services/gameReport';
 
-const props=defineProps<{report:Pick<GameReport,'baseline'|'engines'|'host'>}>();
+const props=defineProps<{report:Pick<GameReport,'baseline'|'engines'|'host'|'lost_ack'>}>();
 const {t}=useI18n();
 const all=ref(false);
 watch(()=>props.report,()=>{all.value=false;});

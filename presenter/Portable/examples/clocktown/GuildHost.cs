@@ -164,7 +164,6 @@ public sealed class GuildHost
             stale.Advance() || Head() != before + 1)
             throw new InvalidDataException("回执丢失后重复结算或错误推进游标");
         new GuildHost(_root).CheckReward();
-        Debug.Log("SparkArc GuildHost lost-ack OK");
     }
 
     private void CheckReward()
@@ -221,6 +220,7 @@ public sealed class GuildHost
         using (var sha = SHA256.Create())
         {
             string digest = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(host._json))).Replace("-", "").ToLowerInvariant();
+            Debug.Log("SparkArc.LostAck.v1 Unity " + digest);
             Debug.Log("SparkArc.Host.v1 Unity " + digest + " " + string.Join(" ", host._evidence));
         }
         Debug.Log("SparkArc GuildHost OK letters=1 silver=45 paid=true notices=1");

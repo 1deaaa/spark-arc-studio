@@ -148,7 +148,10 @@ it('同版回执在本地定位缺测台词，补测委托只提供版本',async
   for(const host of [{Unity:[refused]}, {Godot:[]}, {Godot:[{...refused,count:1}]}, {Godot:[{...refused,line:3}]}]){
     expect(()=>parseGameReport(JSON.stringify({...result,host}),arc)).toThrow();
   }
-  const observed={...result,host:{Godot:[refused,{line:1,kind:'state',count:2}]}};
+  for(const lost_ack of [['Unity'], ['Godot','Godot'], 'Godot', []]){
+    expect(()=>parseGameReport(JSON.stringify({...result,host:{Godot:[refused]},lost_ack}),arc)).toThrow();
+  }
+  const observed={...result,lost_ack:['Godot'],host:{Godot:[refused,{line:1,kind:'state',count:2}]}};
   const gap=result.event_coverage.examples[0];
   for(const invalid of [{paired:3},{paired:2},{paired:0,examples:[gap,gap]},
     {examples:[{...gap,line:0}]},{examples:[{...gap,missing:'unknown'}]}]){
@@ -160,6 +163,7 @@ it('同版回执在本地定位缺测台词，补测委托只提供版本',async
   await picker.trigger('change');
   await vi.waitFor(()=>expect(view.text()).toContain('gameRecovery.waiting'));
   expect(view.text()).toContain('船已靠岸');
+  expect(view.text()).toContain('gameHost.lostAck');
   expect(view.text()).toMatch(/gameHost.rejected.*岸边.*gameHost.state/);
   expect(JSON.parse((view.get('textarea[readonly]').element as HTMLTextAreaElement).value)).toEqual({baseline:result.baseline});
   await view.setProps({arc:'另一个版本'});

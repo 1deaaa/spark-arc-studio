@@ -213,6 +213,7 @@ const evidence = computed(() => {
   return {
     baseline: first.baseline,
     engines: [...first.engines, ...second.engines],
+    lost_ack: [...(first.lost_ack ?? []), ...(second.lost_ack ?? [])],
     host: { ...first.host, ...second.host },
     recovery: { ...first.recovery, ...second.recovery },
   };

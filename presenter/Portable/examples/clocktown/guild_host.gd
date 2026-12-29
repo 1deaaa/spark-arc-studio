@@ -155,7 +155,6 @@ func _check_lost_ack() -> bool:
 		return false
 	if stale.advance() or _head() != before + 1 or not _verify():
 		return false
-	print("SparkArc GuildHost lost-ack OK")
 	return true
 
 
@@ -201,6 +200,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	if phase == "run":
+		print("SparkArc.LostAck.v1 Godot ", source.sha256_text())
 		print("SparkArc.Host.v1 Godot ", source.sha256_text(), " ", " ".join(evidence))
 	if phase == "run" or phase == "verify":
 		print("SparkArc GuildHost OK letters=1 silver=45 paid=true notices=1")
