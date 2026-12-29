@@ -34,13 +34,21 @@ class ProfileDraft(BaseModel):
     request_id: str = Field(pattern=r"^[a-f0-9]{32}$")
 
 
-class WorldDraft(BaseModel):
+class SettingDraft(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     base: str = Field(pattern=r"^[a-f0-9]{64}$")
-    offset: int = Field(ge=0)
     original: str = Field(min_length=1, max_length=2097152)
     content: str = Field(min_length=1, max_length=2097152)
     request_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
+class WorldDraft(SettingDraft):
+    offset: int = Field(ge=0)
+
+
+class OutlineDraft(SettingDraft):
+    group: int = Field(ge=1)
+    unit: int = Field(ge=1)
 
 
 class DialogueSelection(BaseModel):

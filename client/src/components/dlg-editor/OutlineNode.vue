@@ -109,6 +109,7 @@
           :workspace-mode="workspaceMode"
           @update="$emit('update', $event)"
           @follow="emit('follow',$event)"
+          @trial="emit('trial',$event)"
           @move="(id,delta)=>emit('move',id,delta)"
           @delete="forwardDelete"
           @add-child="$emit('add-child', $event)"
@@ -187,6 +188,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   (e:'follow',name:string):void;
+  (e:'trial',id:string):void;
   (e:'move',id:string,delta:number):void;
   (e: 'update', payload: OutlineTreeNode): void;
   (e: 'delete', id: string, parentArray: OutlineTreeNode[]): void;
@@ -268,6 +270,8 @@ const tensionLabel = computed(() => {
 });
 
 const actionOptions = computed<DropdownOption[]>(() => [
+  ...(props.node.type==='scene' && props.node.description?.trim()
+    ? [{label:t('worldTrial.outline'),key:'trial'}] : []),
   {
     label: t(workspaceMode.value === 'novel' ? 'components.outlineNode.addUnitNovel' : 'components.outlineNode.addUnitScript'),
     key: 'add-child',
@@ -319,6 +323,9 @@ function forwardSibling(node:OutlineTreeNode,parent:OutlineTreeNode[],index:numb
 
 function handleAction(key: string | number) {
   switch (key) {
+    case 'trial':
+      emit('trial',props.node.id);
+      break;
     case 'earlier':
     case 'later':
       emit('move',props.node.id,key==='earlier'?-1:1);

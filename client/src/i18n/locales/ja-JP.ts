@@ -1391,6 +1391,9 @@ const jaJP = {
     newLabel: "第{n}幕",
   },
   worldTrial: {
+    outline: "シーン説明を試し書き",
+    compare: "変更した {n} 行を比較",
+    restore: "{n} 行目を戻す",
     open: "試し書き",
     guide: "試案は自動保存されません。変更した行ごとに採用するか確認できます。",
     send: "{n} 行を確認",

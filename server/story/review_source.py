@@ -28,14 +28,14 @@ WORLDVIEW_TARGET = "setting:worldview"
 MAX_PROFILE_REVIEW_BYTES = 2 * 1024 * 1024
 
 
-def setting_changes(original: str, content: str, *, offset: int = 0) -> list[Edit]:
+def setting_changes(original: str, content: str, *, offset: int = 0, line_offsets: list[int] | None = None) -> list[Edit]:
     """保留变动处所在的短语。年龄从十六岁到十七岁时，不把单字「六」送去全文核对。"""
     before, after = original.split("\n"), content.split("\n")
     if len(before) != len(after):
         raise ValueError("整行增删请直接保存")
     edits = []
     separators = "：:，,；;。！？!?\t"
-    for old, new in zip(before, after, strict=True):
+    for index, (old, new) in enumerate(zip(before, after, strict=True)):
         if old != new:
             start = 0
             for i, (a, b) in enumerate(zip(old, new)):
@@ -53,13 +53,32 @@ def setting_changes(original: str, content: str, *, offset: int = 0) -> list[Edi
             replacement = new[start:len(new) - tail]
             if not search.strip() or not replacement.strip():
                 raise ValueError("整段增删请直接保存")
-            edits.append(Edit(offset=offset + start, search=search, replacement=replacement))
+            line_start = offset if line_offsets is None else line_offsets[index]
+            edits.append(Edit(offset=line_start + start, search=search, replacement=replacement))
             if len(edits) > 32:
                 raise ValueError("一次最多送审 32 行")
         offset += len(old) + 1
     if not edits:
         raise ValueError("设定未改动")
     return edits
+
+
+def outline_description(source: str, group: int, unit: int) -> tuple[str, list[int]]:
+    """保留每行对应的原稿位置，不能用拼接后的段落坐标跨过空行、缩进或元数据。"""
+    from story.outline_parser import parse_outline_markup
+
+    positions = {}
+    parse_outline_markup(source, scene_lines=positions)
+    lines = []
+    offsets = []
+    cursor = 0
+    for number, line in enumerate(source.split("\n"), 1):
+        entry = positions.get(number)
+        if entry and (entry.group, entry.unit) == (group, unit):
+            lines.append(line.strip())
+            offsets.append(cursor + len(line) - len(line.lstrip()))
+        cursor += len(line) + 1
+    return "\n".join(lines), offsets
 
 
 def profile_id(target: str) -> str | None:

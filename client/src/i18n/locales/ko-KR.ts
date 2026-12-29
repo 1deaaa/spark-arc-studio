@@ -1391,6 +1391,9 @@ const koKR = {
     newLabel: "{n}번째 장면",
   },
   worldTrial: {
+    outline: "장면 설명 시험 수정",
+    compare: "변경한 {n}줄 비교",
+    restore: "{n}번째 줄 복원",
     open: "시험 수정",
     guide: "여기서는 자동 저장되지 않습니다. 변경한 줄마다 반영 여부를 결정하세요.",
     send: "{n}줄 검토",

@@ -46,6 +46,8 @@
       </template>
       <small v-if="hit" class="context">{{ hit.context }}</small>
     </div>
+    <SettingTrial v-if="projectStore.currentProject" ref="trial" :key="projectStore.currentProject"
+      :project="projectStore.currentProject" :base="localOutline.sourceRevision ?? ''"/>
     <OutlineExport v-if="exporting && projectStore.currentProject" :project="projectStore.currentProject"
       :mode="workspaceMode" :prepare="prepareExport" @close="exporting=false"/>
     <dialog ref="reading" class="cast-reading" :aria-label="t('components.outlineNode.follow',{name:reader})"
@@ -76,6 +78,7 @@
           :compact="compact"
           :focus-path="selectedPath ?? hit?.path"
           @follow="follow"
+          @trial="tryScene"
           :depth="0"
           :index="Number(index)"
           :parent-array="localOutline.nodes"
@@ -112,6 +115,7 @@ import { useI18n } from 'vue-i18n';
 import { ChevronUp,ChevronDown,Clock, FileText, Plus } from '@lucide/vue';
 import OutlineNode, {storyFields} from './OutlineNode.vue';
 // Auto Write 统一由 DirectorAutoWriteOverlay 承载
+import SettingTrial from './SettingTrial.vue';
 import OutlineExport from './OutlineExport.vue';
 import {downloadBlob} from '@/utils/downloadBlob';
 import {serializeOutlineToMarkup} from '@/utils/markupSerializer';
@@ -278,6 +282,20 @@ function handleExportToFiles() {
   if (!projectStore.currentProject) return message.warning(t('components.outlineEditor.selectProject'));
   if (!roots.value.length) return message.warning(t('components.outlineEditor.emptyOutlineExport'));
   if (confirmed()) exporting.value=true;
+}
+
+const trial=ref<InstanceType<typeof SettingTrial>>();
+async function tryScene(id:string) {
+  const project=projectStore.currentProject;
+  if (!project || !await prepareExport() || project!==projectStore.currentProject) return;
+  for (const [i,group] of roots.value.entries()) {
+    const j=group.children?.findIndex(child=>child.id===id) ?? -1;
+    const scene=group.children?.[j];
+    if (!scene || scene.type!=='scene') continue;
+    const description=scene.description.split('\n').map(line=>line.trim()).filter(Boolean).join('\n');
+    trial.value?.open([group.title,scene.title].join(' › '),description,{group:i+1,unit:j+1});
+    return;
+  }
 }
 
 async function prepareExport() {

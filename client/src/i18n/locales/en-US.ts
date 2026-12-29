@@ -1391,6 +1391,9 @@ const enUS = {
     newLabel: "Scene {n}",
   },
   worldTrial: {
+    outline: "Try a scene description",
+    compare: "Compare {n} changed lines",
+    restore: "Restore line {n}",
     open: "Try edits",
     guide: "Draft without autosaving. Review and accept each changed line separately.",
     send: "Review {n} lines",

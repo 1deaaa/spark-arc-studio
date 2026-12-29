@@ -10,11 +10,10 @@ from story.arc_replay import Walker
 from story.change_contract import ChangeImpact, DialogueChange, Edit, ProfileDialogueEdit, ReplayEdit, SpeakerEdits
 from story.conception import strip_conception_blocks
 from story.text_metrics import iter_arc_nodes
+from story.outline_parser import OutlineLine, parse_outline_markup
 
 
-def _outline_lines(source: str) -> dict[int, str]:
-    from story.outline_parser import parse_outline_markup
-
+def _outline_lines(source: str) -> dict[int, OutlineLine]:
     scenes = {}
     parse_outline_markup(source, scene_lines=scenes)
     # 兼容旧稿中解析器会归入描述的控制行，避免把指令或分支当作普通叙述。
@@ -33,7 +32,7 @@ def outline_impact(original: str, candidate: str) -> ChangeImpact:
         scenes.add(before[number])
     if len(scenes) != 1:
         raise ValueError("一次只送审一个场景的描述")
-    return ChangeImpact(kind="outline", lines=len(changed), outline_scene=scenes.pop())
+    return ChangeImpact(kind="outline", lines=len(changed), outline_scene=scenes.pop().label)
 
 
 def find_change_targets(user: str, project: str, path: str, search: str, start: int, *,
@@ -60,7 +59,7 @@ def find_change_targets(user: str, project: str, path: str, search: str, start: 
                 hits.append({"line": number, "offset": offset + pos,
                              "before": line[max(0, pos - 32):pos], "after": line[pos + len(search):pos + len(search) + 32]})
                 if scenes is not None:
-                    hits[-1]["outline_scene"] = scenes[number]
+                    hits[-1]["outline_scene"] = scenes[number].label
                 if with_context:
                     hits[-1]["previous"] = lines[number - 2][-64:] if number > 1 else ""
                     hits[-1]["following"] = lines[number][:64] if number < len(lines) else ""

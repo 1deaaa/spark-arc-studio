@@ -1,6 +1,7 @@
 import {mount,flushPromises} from '@vue/test-utils';
 import {createPinia} from 'pinia';
 import {expect,it,vi} from 'vitest';
+import {useProjectStore} from '../../stores/projectStore';
 import OutlineEditor from '../OutlineEditor.vue';
 import OutlineNode from '../OutlineNode.vue';
 
@@ -15,6 +16,39 @@ function open(groups:number) {
   }));
   return mount(OutlineEditor,{props:{outline:{nodes},flushOutline:async()=>true},global:{plugins:[createPinia()]}});
 }
+
+const sendTrial=vi.hoisted(()=>vi.fn());
+vi.mock('@/services/changes',()=>({proposeSettingDraft:sendTrial}));
+
+it('场景试改可逐行还原，保留未送审稿并使用当前分组和场景位置',async()=>{
+  const pinia=createPinia();
+  useProjectStore(pinia)._currentProject='海';
+  const children=['甲','乙'].map(id=>({id,title:'渡口',type:'scene',description:'船靠岸。\n阿青等了很久。'}));
+  const outline={nodes:[{id:'g',title:'夜渡',type:'chapter',children}],sourceRevision:'a'.repeat(64)};
+  const view=mount(OutlineEditor,{props:{outline,flushOutline:async()=>true},global:{plugins:[pinia]}});
+  try {
+    const dialog=view.get('dialog[aria-label="worldTrial.open"]').element as HTMLDialogElement;
+    dialog.showModal=()=>{dialog.open=true;};
+    const scene=view.findAllComponents(OutlineNode).find(node=>node.props('node').id==='乙')!;
+    scene.vm.$emit('trial','乙');
+    await flushPromises();
+    const field=view.get('dialog textarea');
+    await field.setValue('船离岸。\n阿青等了一夜。');
+    const compare=view.get('dialog .edits');
+    (compare.element as HTMLDetailsElement).open=true;
+    await compare.trigger('toggle');
+    expect(compare.findAll('article')).toHaveLength(2);
+    await compare.get('button').trigger('click');
+    expect(view.emitted('update:outline')).toBeUndefined();
+    sendTrial.mockRejectedValueOnce(new Error('409'));
+    await view.findAll('dialog footer button').at(-1)!.trigger('click');
+    await flushPromises();
+    expect(sendTrial).toHaveBeenCalledWith('海',expect.objectContaining({
+      group:1,unit:2,base:outline.sourceRevision,original:children[1].description,content:'船靠岸。\n阿青等了一夜。',
+    }));
+    expect(view.get('dialog [role=alert]').text()).toBe('worldTrial.stale');
+  } finally {view.unmount();}
+});
 
 it('长篇只打开命中的分组，按人物和描述定位，搜索不提交改动',async()=>{
   const view=open(80);

@@ -9,14 +9,14 @@ from graphlib import TopologicalSorter
 from pathlib import Path, PurePosixPath
 
 from core.character_store import commit_profile_text
-from story.review_source import MAX_PROFILE_REVIEW_BYTES, ReviewSource, OUTLINE_TARGET, WORLDVIEW_TARGET, setting_changes, profile_id, read_review_source
+from story.review_source import MAX_PROFILE_REVIEW_BYTES, ReviewSource, OUTLINE_TARGET, WORLDVIEW_TARGET, outline_description, setting_changes, profile_id, read_review_source
 from core.json_state import json_state_lock, save_json_file_atomic
 from core.manuscript_lock import manuscript_lock
 from core.text_patch import PatchPlan, plan_patch
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from core.project_private import private_folder
 from story.change_impact import check_impact, outline_impact, find_change_targets, locate_dialogue_edits, replay_edit, speaker_edits
-from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, ProfileDialogueProposal, ProfileDraft, WorldDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
+from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, ProfileDialogueProposal, ProfileDraft, OutlineDraft, WorldDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
 from story.file_naming import build_display_story_path, resolve_manuscript
 
 
@@ -234,6 +234,18 @@ class ChangeBook:
         proposal = data.model_copy(update={"edits": edits})
         key = key or "novel-" + _digest(proposal.model_dump(exclude_none=True))[:32]
         return self._propose(proposal, key, False, "author")
+
+    def propose_outline_draft(self, data: OutlineDraft):
+        with self._locked_project():
+            snapshot = read_review_source(self.user, self.project, OUTLINE_TARGET).snapshot
+            if data.base != snapshot.revision:
+                raise ChangeConflict("大纲已变化")
+            original, offsets = outline_description(snapshot.content, data.group, data.unit)
+            if data.original != original:
+                raise ChangeConflict("场景描述与原稿不符")
+            edits = setting_changes(original, data.content, line_offsets=offsets)
+            proposal = Proposal(path=OUTLINE_TARGET, base=data.base, edits=edits)
+            return self._propose(proposal, "outline-" + data.request_id, False, "author")
 
     def propose_world_draft(self, data: WorldDraft):
         """试改只发送所在模块，按整篇版本和原文位置核对后进入审批。"""

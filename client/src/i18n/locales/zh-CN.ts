@@ -1391,6 +1391,9 @@ const zhCN = {
     newLabel: "第 {n} 幕",
   },
   worldTrial: {
+    outline: "试改场景描述",
+    compare: "逐行对读 · {n} 处",
+    restore: "还原第 {n} 行",
     open: "试改",
     guide: "在这里试写不会触发自动保存。每行算一处，送审后再决定采纳哪些行。",
     send: "核对 {n} 行",

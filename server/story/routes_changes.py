@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 
 from core.auth import get_current_user
-from story.change_contract import BatchDecision, Channel, Decision, ProfileDialogueProposal, ProfileDraft, WorldDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
+from story.change_contract import BatchDecision, Channel, Decision, ProfileDialogueProposal, ProfileDraft, OutlineDraft, WorldDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
 from story.changes import ChangeBook, ChangeConflict
 
 router = APIRouter(prefix="/api/changes/{project}")
@@ -56,6 +56,12 @@ def access(project: str, grant: Access, user: dict = Depends(get_current_user)):
 def propose_novel_edits(project: str, data: Proposal, user: dict = Depends(get_current_user)):
     with review(user, project) as book:
         return book.propose_novel_edits(data)
+
+
+@router.post("/outline-draft")
+def propose_outline_draft(project: str, data: OutlineDraft, user: dict = Depends(get_current_user)):
+    with review(user, project) as book:
+        return book.propose_outline_draft(data)
 
 
 @router.post("/world-draft")

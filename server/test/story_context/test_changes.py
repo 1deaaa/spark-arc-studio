@@ -35,6 +35,36 @@ def test_preserve_arc_controls(draft, search, replacement):
     assert book.inbox()["total"] == 0
 
 
+def test_author_outline_trial_preserves_interleaved_metadata_and_indent(draft):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from agents.structure_artifacts import read_outline, save_project_outline
+    from core.auth import get_current_user
+    from story.passage import text_digest
+    from story.routes_changes import router
+
+    book, _, _ = draft
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_current_user] = lambda: {"user_id": "1"}
+    client = TestClient(app)
+    url = "/api/changes/故事/outline-draft"
+    prefix = "## 夜渡\n### 🌧港口\n船靠岸。\n### 🌧港口\n"
+    original = prefix + "  船靠岸。  \n\n> 登场：阿青\n@key_dialogue 好。\n  阿青等了很久。"
+    save_project_outline("1", "故事", original)
+    data = dict(base=text_digest(original), group=1, unit=2, original="船靠岸。\n阿青等了很久。",
+                content="船离岸。\n阿青等了一夜。", request_id="a"*32)
+    assert client.post(url, json=dict(data, unit=1)).status_code == 409
+    assert client.post(url, json=dict(data, content="船离岸。\n@next 北岸")).status_code == 400
+    item = client.post(url, json=data).json()
+    assert item["source"] == "author" and item["impact"]["outline_scene"].startswith("1.2")
+    assert read_outline("1", "故事") == original
+    assert client.post(url, json=data).json() == item
+    book.decide(Decision(request_id=item["request_id"], digest=item["digest"], action="apply", selected=[1]))
+    assert read_outline("1", "故事") == original.replace("很久", "一夜")
+    assert client.post(url, json=dict(data, request_id="b"*32)).status_code == 409
+
+
 def test_outline_review_only_changes_one_description_and_keeps_origin(draft):
     from agents.structure_artifacts import read_outline, save_project_outline, save_project_synopsis
     from agents.structure_state import load_structure_state
