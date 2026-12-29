@@ -71,6 +71,20 @@ export function proposeNovelEdits(project: string, data: {
   return request<ChangeItem>(project, '/novel-edits', data);
 }
 
+export type ImageDraftGroup = {
+  path:string; base:string; title:string; lines:number[]; unseen:boolean; uncertain:boolean;
+};
+
+export function getImageOptions(project:string, asset:string, signal:AbortSignal) {
+  return request<PresentationAsset[]>(project, '/image-options?asset=' + encodeURIComponent(asset), undefined, signal);
+}
+
+export function proposeImageDraft(project:string, data:Pick<ImageDraftGroup,'path'|'base'|'lines'> & {
+  before:string; after:string; request_id:string;
+}) {
+  return request<ChangeItem>(project, '/image-draft', data);
+}
+
 export type SpeakerLine = {
   scene_index:number; scene:string; ordinal:number; choices:string[]; search:string; replacement:string;
 };

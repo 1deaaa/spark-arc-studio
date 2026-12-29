@@ -76,6 +76,44 @@ def test_image_review_checks_assets_and_only_commits_selected_sources(draft):
     assert path.read_text(encoding="utf8") == original
 
 
+def test_author_image_draft_uses_visible_descendants_and_exact_source_lines(draft):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from core.auth import get_current_user
+    from story.presentation_manifest import upload_presentation_asset
+    from story.routes_changes import router
+
+    book, _, path = draft
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_current_user] = lambda: {"user_id": "1"}
+    client = TestClient(app)
+    url = "/api/changes/故事/image-"
+
+    def add(title, kind="background"):
+        return upload_presentation_asset(user_id="1", project_name="故事", asset_type=kind, title=title,
+                                         data=title.encode(), content_type="image/png")["id"]
+
+    old, new, art = add("雨"), add("晴"), add("窗", "scene_illustration")
+    choices = client.get(url + "options", params={"asset": old}).json()
+    assert [(row["id"], row["title"]) for row in choices] == [(new, "晴")]
+    source = f"  @show bg: {old}  "
+    original = f"# 开头\n[旁白]\n🌧\n{source}\n@show illustration:{art}\n[旁白]\n天亮了\n@show illustration:hide"
+    path.write_text(original, encoding="utf8")
+    base = book.external("inspect", path=path.name)["revision"]
+    data = dict(path=path.name, base=base, before=old, after=new, lines=[4], request_id="c"*32)
+    for invalid in [dict(lines=[3]), dict(lines=[4, 4]), dict(lines=[99]), dict(after=art), dict(before=new)]:
+        assert client.post(url + "draft", json={**data, **invalid}).status_code == 400
+    item = client.post(url + "draft", json=data).json()
+    assert item["source"] == "author" and item["status"] == "pending"
+    assert item["impact"]["image_swap"]["affected_lines"] == [7]
+    assert client.post(url + "draft", json=data).json() == item
+    assert path.read_text(encoding="utf8") == original
+    book.decide(Decision(request_id=item["request_id"], digest=item["digest"], action="apply", selected=[0]))
+    assert path.read_text(encoding="utf8") == original.replace(old, new)
+    assert client.post(url + "draft", json=data).status_code == 409
+
+
 def test_author_outline_trial_preserves_interleaved_metadata_and_indent(draft):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient

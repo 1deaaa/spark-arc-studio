@@ -18,6 +18,8 @@
           {{ t('imageUse.showAffected') }}
         </button>
         <button v-if="selected.size" type="button" @click="clear">{{ t('imageUse.resetPlan') }}</button>
+        <small v-if="selected.size && cursor">{{ t('imageUse.finishScan') }}</small>
+        <ImageDraft v-if="!cursor" :key="JSON.stringify([project,asset])" :project="project" :asset="asset" :groups="groups" />
       </template>
     </div>
     <article v-for="{row,effect} in displayed" :key="JSON.stringify([row.path,row.revision,row.line])" :data-effect="effect">
@@ -59,6 +61,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { findImageReferences, type ImageReferencePage } from '@/services/sceneReferences';
+import type { ImageDraftGroup } from '@/services/changes';
+import ImageDraft from './ImageDraft.vue';
+
 const props = defineProps<{ project:string; asset:string; expanded?:boolean }>();
 const { t } = useI18n();
 const rows = shallowRef<ImageReferencePage['items']>([]);
@@ -99,6 +104,25 @@ function impact(row:Shot){
   return row.visibility==='shown' && row.origins.every(chosen) ? 'always' : 'sometimes';
 }
 const preview=computed(()=>rows.value.map(row=>({row,effect:impact(row)})));
+const groups=computed(()=>{
+  const files=new Map<string,ImageDraftGroup>();
+  if (!selected.value.size) return [];
+  const seen=new Set<string>();
+  const incomplete=new Set<string>();
+  for (const row of rows.value) {
+    if (row.shown_origins===null) incomplete.add(row.path);
+    for (const source of row.shown_origins ?? []) seen.add(key(row,source));
+  }
+  for (const row of rows.value) {
+    if (!selectable(row) || !selected.value.has(key(row,row.line))) continue;
+    const group=files.get(row.path) ?? {path:row.path,base:row.revision,title:row.display_path,
+      lines:[] as number[],unseen:false,uncertain:incomplete.has(row.path)};
+    group.lines.push(row.line);
+    group.unseen ||= !seen.has(key(row,row.line));
+    files.set(row.path,group);
+  }
+  return [...files.values()];
+});
 const counts=computed(()=>{
   const total={selected:selected.value.size,always:0,sometimes:0,behind:0};
   for (const {effect} of preview.value) if (effect && effect!=='unknown') total[effect]++;

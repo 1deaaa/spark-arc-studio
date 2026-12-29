@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 
 from core.auth import get_current_user
-from story.change_contract import BatchDecision, Channel, Decision, ProfileDialogueProposal, ProfileDraft, OutlineDraft, WorldDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
+from story.change_contract import BatchDecision, Channel, Decision, ProfileDialogueProposal, ProfileDraft, ImageDraft, OutlineDraft, WorldDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
 from story.changes import ChangeBook, ChangeConflict
 
 router = APIRouter(prefix="/api/changes/{project}")
@@ -56,6 +56,20 @@ def access(project: str, grant: Access, user: dict = Depends(get_current_user)):
 def propose_novel_edits(project: str, data: Proposal, user: dict = Depends(get_current_user)):
     with review(user, project) as book:
         return book.propose_novel_edits(data)
+
+
+@router.get("/image-options")
+def image_options(project: str, asset: str = Query(min_length=1, max_length=512), user: dict = Depends(get_current_user)):
+    from story.image_changes import image_options as options
+
+    with review(user, project) as book:
+        return options(book.user, book.project, asset)
+
+
+@router.post("/image-draft")
+def propose_image_draft(project: str, data: ImageDraft, user: dict = Depends(get_current_user)):
+    with review(user, project) as book:
+        return book.propose_image_draft(data)
 
 
 @router.post("/outline-draft")

@@ -48,6 +48,35 @@ it('相同画面在两路汇合时，试换一条和两条有不同影响，保�
   view.unmount();
 });
 
+it('只在点开时读备选图，按指定来源送审，连接中断后复用同一次请求',async()=>{
+  const items=[4,7].map(line=>({path:'潮.arc',display_path:'潮',revision:'rev',scene:'港',line,
+    kind:line===4?'explicit':'inherited',visibility:line===4?'covered':'shown',
+    origins:[4],shown_origins:line===4?[]:[4]}));
+  const send=vi.mocked(fetchWithAuth);
+  send.mockResolvedValueOnce(Response.json({items,skipped:[],next_cursor:null}))
+    .mockResolvedValueOnce(Response.json([{id:'dawn',title:'晨光',path:'bg/dawn.png',type:'background'}]))
+    .mockRejectedValueOnce(Error('offline')).mockResolvedValueOnce(new Response(null,{status:409}));
+  const view=mount(ScriptImageReferences,{props:{project:'书',asset:'rain',expanded:true}});
+  const click=async(key:string)=>{
+    await view.findAll('button').find(b=>b.text()===key)!.trigger('click');
+    await flushPromises();
+  };
+  await flushPromises();
+  await click('imageUse.plan');
+  await view.get('input').setValue(true);
+  expect(send).toHaveBeenCalledTimes(1);
+  await click('imageUse.pickDraft');
+  await click('晨光');
+  await click('imageUse.sendDraft');
+  expect(view.get('[role=alert]').text()).toBe('imageUse.draftError');
+  await click('imageUse.sendDraft');
+  expect(view.get('[role=alert]').text()).toBe('imageUse.staleDraft');
+  const payload=send.mock.calls[2][1]?.body;
+  expect(JSON.parse(String(payload))).toMatchObject({path:'潮.arc',base:'rev',lines:[4],before:'rain',after:'dawn'});
+  expect(send.mock.calls[3][1]?.body).toBe(payload);
+  view.unmount();
+});
+
 it('显示分支来源和遮挡，按需只看需要核对的镜头', async () => {
   vi.mocked(fetchWithAuth).mockResolvedValueOnce(Response.json({items:[
     {path:'夜.arc',line:3,scene:'渡口',quote:'信背面',kind:'inherited',choices:['留'],speaker:'青',visibility:'covered'},

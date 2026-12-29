@@ -34,6 +34,16 @@ class ProfileDraft(BaseModel):
     request_id: str = Field(pattern=r"^[a-f0-9]{32}$")
 
 
+class ImageDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    path: str = Field(min_length=1, max_length=512)
+    base: str = Field(pattern=r"^[a-f0-9]{64}$")
+    before: str = Field(max_length=512, pattern=r"^[\w-]+$")
+    after: str = Field(max_length=512, pattern=r"^[\w-]+$")
+    lines: list[Annotated[int, Field(ge=1)]] = Field(min_length=1, max_length=32)
+    request_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+
+
 class SettingDraft(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     base: str = Field(pattern=r"^[a-f0-9]{64}$")

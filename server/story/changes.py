@@ -16,7 +16,7 @@ from core.text_patch import PatchPlan, plan_patch
 from core.text_revision import RevisionConflict, commit_text, read_text_snapshot
 from core.project_private import private_folder
 from story.change_impact import check_impact, outline_impact, find_change_targets, locate_dialogue_edits, replay_edit, speaker_edits
-from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, ProfileDialogueProposal, ProfileDraft, OutlineDraft, WorldDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
+from story.change_contract import ChangeImpact, REQUEST, BatchDecision, Channel, Decision, Edit, ProfileDialogueProposal, ProfileDraft, ImageDraft, OutlineDraft, WorldDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
 from story.file_naming import build_display_story_path, resolve_manuscript
 
 
@@ -237,6 +237,18 @@ class ChangeBook:
         proposal = data.model_copy(update={"edits": edits})
         key = key or "novel-" + _digest(proposal.model_dump(exclude_none=True))[:32]
         return self._propose(proposal, key, False, "author")
+
+    def propose_image_draft(self, data: ImageDraft):
+        from story.image_changes import image_edits
+
+        with self._locked_project():
+            if not data.path.lower().endswith(".arc"):
+                raise ValueError("请选择独立剧本")
+            target = read_review_source(self.user, self.project, data.path)
+            if not target.storage.lower().endswith(".arc") or target.snapshot.revision != data.base:
+                raise ChangeConflict("剧本已变化")
+            proposal = Proposal(path=data.path, base=data.base, edits=image_edits(target.snapshot.content, data))
+            return self._propose(proposal, "image-" + data.request_id, False, "author")
 
     def propose_outline_draft(self, data: OutlineDraft):
         with self._locked_project():
