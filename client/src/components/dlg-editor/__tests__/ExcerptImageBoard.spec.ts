@@ -1,11 +1,43 @@
 import {mount} from '@vue/test-utils';
 import {expect,it,vi} from 'vitest';
 import {compileExcerpt,excerptFrames,excerptRows,type ExcerptShot} from '@/services/excerptScene';
+import ExcerptStoryboard from '../ExcerptStoryboard.vue';
 import ImageTrial from '../ImageTrial.vue';
 import FrameCrop from '../FrameCrop.vue';
 import ExcerptImageBoard from '../ExcerptImageBoard.vue';
 
 vi.mock('vue-i18n',()=>({useI18n:()=>({t:(key:string)=>key})}));
+
+it('分镜按实际可见画面合并，被插图遮住的立绘不切镜，缺图和待复核可单独定位',async()=>{
+  const text='岸边\n\n信封\n秘密\n离港\n风停了';
+  const shots=[
+    {line:0,caption:'岸边',bg:'day'},
+    {line:2,caption:'信封',illustration:'letter'},
+    {line:3,caption:'秘密',sprite:'person'},
+    {line:4,caption:'出港',illustration:'clear'},
+    {line:5,caption:'风停了',bg:'lost'},
+  ];
+  const assets={day:{id:'day',type:'background',url:'/day.png'},
+    letter:{id:'letter',type:'scene_illustration',url:'/letter.png'},
+    person:{id:'person',type:'character_sprite',position:'left',url:'/person.png'}};
+  const lines=compileExcerpt('来信','青',text,[],undefined,shots)!.scenes[0].dia;
+  const view=mount(ExcerptStoryboard,{props:{lines,rows:excerptRows(text),shots,current:0,active:true,
+    payload:{manifest:{assets}}}});
+  try {
+    expect(view.find('img').exists()).toBe(false);
+    const drawer=view.get('details');
+    (drawer.element as HTMLDetailsElement).open=true;
+    await drawer.trigger('toggle');
+    expect(view.findAll('.strip button')).toHaveLength(4);
+    expect(view.find('img[src="/person.png"]').exists()).toBe(false);
+    await view.get('.next').trigger('click');
+    await view.setProps({current:3});
+    await view.get('.next').trigger('click');
+    expect(view.emitted('seek')).toEqual([[3],[4]]);
+    await view.get('img[src="/letter.png"]').trigger('error');
+    expect(view.find('img[src="/person.png"]').exists()).toBe(true);
+  } finally {view.unmount();}
+});
 
 it('本机候选沿用同一条路线和台词，切换图片不改已有清单',async()=>{
   const rows=excerptRows('来信');

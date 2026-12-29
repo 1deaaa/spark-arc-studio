@@ -27,7 +27,7 @@
     </div>
     <div v-if="art.background || art.sprite" class="art" aria-hidden="true">
       <img v-if="art.background" :key="art.background" :src="art.background" :style="{objectPosition:art.position}" alt="" @error="broken.add(art.background)" />
-      <img v-if="art.sprite" class="actor" :key="art.sprite" :src="art.sprite" alt="" @error="broken.add(art.sprite)" />
+      <img v-if="art.sprite" class="actor" :class="art.actorPosition" :key="art.sprite" :src="art.sprite" alt="" @error="broken.add(art.sprite)" />
     </div>
     <HarborLight v-else-if="lighting && !comparing" class="wide" :on="illuminated" />
     <svg v-else-if="!lighting" class="horizon" viewBox="0 0 500 142" aria-hidden="true">
@@ -101,13 +101,13 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { advanceFrame, excerptForks } from '@/services/excerptScene';
+import { excerptForks } from '@/services/excerptScene';
 import { readingDuration, type Captions } from '@/services/recordingSheet';
 import TrialViewport from './TrialViewport.vue';
 import HarborLight from './HarborLight.vue';
 import ItemExchange from './ItemExchange.vue';
 import { ChevronDown, ChevronLeft, ChevronRight, Columns2, GitFork, RotateCcw, Play, Pause } from '@lucide/vue';
-import { normalizeSpritePosition, framePosition, indexPresentationAssets, presentationAssetUrl, resolveDefaultCharacterSprite } from '@/utils/playerPresentation';
+import {artResolver,mainFrames} from '@/services/excerptArt';
 import type { PresentationPayload } from '@/services/presentationService';
 import type { ArcScene } from '@/services/arcParser';
 
@@ -139,43 +139,14 @@ const illuminated = computed(() => {
   const at = cues.value[route.value] ?? -1;
   return !comparing.value && at >= 0 && index.value >= at;
 });
-const assets = computed(() => props.payload?.manifest?.assets ?? {});
-const resolve = computed(() => indexPresentationAssets(assets.value));
+const frames=computed(()=>mainFrames(trunk.value));
+const renderArt=computed(()=>artResolver(props.payload));
 const broken = ref(new Set<string>());
 watch(() => props.payload, () => broken.value.clear());
 const mainIndex = computed(() => route.value < 0 ? index.value : trunk.value.length - 1);
 watch([route,index],([branch,line])=>emit('focusDialogue',line,branch<0?null:branch));
 watch(mainIndex, at => { if (at >= 0) emit('focusLine', at); }, { immediate: true });
-const art = computed(() => {
-  const missing: string[] = [];
-  function lookup(value: unknown, type: Parameters<typeof resolve.value>[1]) {
-    if (typeof value !== 'string' || !value || value === 'clear') return '';
-    const url = presentationAssetUrl(resolve.value(value, type), props.payload?.assetBaseUrl);
-    if (url && !broken.value.has(url)) return url;
-    if (props.payload) missing.push(value);
-    return '';
-  }
-  // 从开场重建背景，回跳时不沿用后一句的插图。选段分支仅有旁白。
-  let frame: ReturnType<typeof advanceFrame> = {};
-  for (let i = 0; i <= mainIndex.value; i++) {
-    const node = trunk.value[i];
-    frame = advanceFrame(frame, node?.show ?? node?.presentation);
-  }
-  const { bg, illustration } = frame;
-  const current = line.value;
-  const sprite = (current?.show ?? current?.presentation)?.sprite ??
-    resolveDefaultCharacterSprite(current, {}, assets.value)?.id;
-  const image = lookup(illustration, 'scene_illustration');
-  const focus = !image && typeof bg === 'string' ? resolve.value(bg,'background')?.focus : undefined;
-  return {
-    focus,
-    actorPosition: normalizeSpritePosition(typeof sprite === 'string' ? resolve.value(sprite,'character_sprite') : undefined),
-    background: image || lookup(bg, 'background'),
-    position: framePosition(focus),
-    sprite: image ? '' : lookup(sprite, 'character_sprite'),
-    missing: missing.join(' · '),
-  };
-});
+const art=computed(()=>renderArt.value(frames.value[mainIndex.value]??{},line.value,broken.value));
 const letter = (i: number) => String.fromCharCode(65 + i);
 
 const stage = ref<HTMLElement>();
@@ -299,6 +270,8 @@ button:focus-visible { outline: 2px solid var(--light); outline-offset: 2px; }
 .art { position: relative; flex: none; height: clamp(140px, 26dvh, 270px); overflow: hidden; margin-block: 10px; border-radius: 8px; }
 .art img { width: 100%; height: 100%; object-fit: cover; animation: reveal .26s ease-out; }
 .art .actor { position: absolute; inset: 0; object-fit: contain; object-position: 50% bottom; }
+.art .actor.left { object-position:left bottom; }
+.art .actor.right { object-position:right bottom; }
 .trail { opacity: .32; stroke-dasharray: 3 6; }
 .lit { opacity: 1; stroke-dasharray: 200; animation: trace .45s ease-out; }
 nav, .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

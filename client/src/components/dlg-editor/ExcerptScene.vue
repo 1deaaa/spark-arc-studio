@@ -91,6 +91,8 @@
           </details>
         </div>
         <div v-show="tab === 1" class="task">
+          <ExcerptStoryboard v-if="draft?.scenes[0] && payload && shots.length" :active="tab===1" :rows="rows" :lines="draft.scenes[0].dia"
+            :shots="shots" :payload="payload" :current="currentLine" @seek="stage?.showLine($event)" />
           <ExcerptShots :project="projects.currentProject || undefined" v-model:protected-frames="protectedFrames" :stored-locks="saved?.locked_frames ?? []"
             :fork="fork" :rehearsal="rehearsal" ref="trackEditor" @upload="upload" :current="currentLine" :rows="rows" :shots="shots" :payload="payload" :error="assetError"
             :busy="busy" @change="shots = $event" @seek="stage?.showLine($event)">
@@ -160,6 +162,7 @@ import GamePackageExport from './GamePackageExport.vue';
 import BranchConsequences from './BranchConsequences.vue';
 import ReplyOrigin from './ReplyOrigin.vue';
 import ExcerptSources from './ExcerptSources.vue';
+import ExcerptStoryboard from './ExcerptStoryboard.vue';
 import ExcerptShots from './ExcerptShots.vue';
 import { fetchPresentationManifest, uploadPresentationBackground, type FrameFocus, type PresentationPayload } from '@/services/presentationService';
 import { compileExcerpt, excerptRows, replyLineDraft, type ExcerptShot, type ExcerptBranch } from '@/services/excerptScene';

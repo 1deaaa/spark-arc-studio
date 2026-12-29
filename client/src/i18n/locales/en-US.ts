@@ -752,6 +752,12 @@ const enUS = {
     missingTime: "Add duration",
     download: "Download · {n} lines · {s} s",
   },
+  shotStrip: {
+    title: 'Opening storyboard',
+    count: '{lines} lines · {n} shots',
+    next: 'Next issue · {n}',
+    scope: 'Consecutive identical views are grouped. Select a shot to open the first line. Images load on demand. Branches are excluded.',
+  },
   paceStudy: {
     title: 'Rehearse pauses',
     hint: 'This section only. {n} timed or pending lines stay untouched. Play both versions from the same line.',

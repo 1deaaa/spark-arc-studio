@@ -752,6 +752,12 @@ const zhCN = {
     missingTime: "补时长",
     download: "下载字幕 · {n} 句 · {s} 秒",
   },
+  shotStrip: {
+    title: '看开场分镜',
+    count: '{lines} 句 · {n} 组画面',
+    next: '下一处待核对 · {n}',
+    scope: '相同画面连续展示时合并。点分镜跳到首句。图片按需加载，未展开的分支不计入。',
+  },
   paceStudy: {
     title: '试排停顿',
     hint: '只试当前段。保留已定时长，跳过待核对的台词，共 {n} 句。勾选后可从同一句对照播放。',
