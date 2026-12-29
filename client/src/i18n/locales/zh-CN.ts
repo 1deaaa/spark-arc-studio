@@ -1963,6 +1963,7 @@ const zhCN = {
     added_files: "新增 {n} 项",
     changed_files: "变动 {n} 项",
     limited: "取材达到上限，未覆盖全稿",
+    unprocessed_sources: "上次构图达到片段上限，{n} 项资料有片段未参与关系抽取",
     partial_files: "只读取开头 {n} 项",
     skipped_files: "未读取 {n} 项",
     removed_files: "移出 {n} 项",

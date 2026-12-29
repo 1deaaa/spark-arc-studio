@@ -59,7 +59,7 @@ const groups=computed(()=>[
 ].map(({name,changes})=>({name,rows:Object.entries(changes ?? {}).map(([kind,data])=>({kind,...data}))}))
   .filter(group=>group.rows.length || (group.name==='graph' && (failed.value || graph.value))));
 const limited=computed(()=>groups.value.some(group=>group.rows.some(
-  row=>row.kind==='partial_files' || row.kind==='skipped_files'
+  row=>row.kind==='partial_files' || row.kind==='skipped_files' || row.kind==='unprocessed_sources'
 )));
 const graphState=computed(()=>{
   const result=graph.value;

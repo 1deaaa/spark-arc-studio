@@ -1963,6 +1963,7 @@ const enUS = {
     added_files: "{n} added",
     changed_files: "{n} changed",
     limited: "Source limit reached · partial coverage",
+    unprocessed_sources: "Last graph build hit its limit. Some passages from {n} sources were left out.",
     partial_files: "Opening only for {n} sources",
     skipped_files: "{n} sources skipped",
     removed_files: "{n} removed",

@@ -891,6 +891,10 @@ class GraphRAGService:
                         limits: dict[str, list[str]] = {}
                         delta = index_delta(metadata, self._compute_file_hashes(limits))
                         needs_rebuild = any(delta.values())
+                        # 取材预算反映当前文件，抽取上限则必须取自实际产出图谱的那次构建。
+                        omitted = metadata.get("unprocessed_sources", [])
+                        if omitted:
+                            limits["unprocessed_sources"] = omitted
                         source_changes = summarize_sources({**delta, **limits})
                 except Exception:
                     build_state = {**build_state, "status": "error", "stage": "freshness",
@@ -1094,6 +1098,9 @@ class GraphRAGService:
                 "alias_count": len(alias_map),
                 "source_docs": source_doc_count,
                 "chunks": len(chunks),
+                "unprocessed_sources": list(dict.fromkeys(
+                    str(doc.metadata.get("source") or "") for doc in docs[len(chunks):]
+                )),
                 "triplets": triplet_count,
                 "nodes": int(graph.number_of_nodes()),
                 "edges": int(graph.number_of_edges()),

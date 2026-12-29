@@ -395,3 +395,30 @@ def test_arc_chunks_expose_character_names_without_changing_arc_runtime_contract
     assert chunks[0].text.startswith("【可用说话人】")
     assert "[沈棠]" in chunks[0].text
     assert "[沈棠]\n把钥匙收好。" in chunks[0].text
+
+
+def test_graph_reports_extraction_limit_even_when_hashes_match(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from story.index_changes import source_limit_notice
+
+    monkeypatch.setattr("core.utils.USERDATA_ROOT", str(tmp_path))
+    (tmp_path / "uid_33" / "projects" / "demo").mkdir(parents=True)
+    service = GraphRAGService("33", "demo")
+    names = ["世界观.txt", "世界观.txt", "角色.txt", "角色.txt"]
+    docs = [SimpleNamespace(metadata={"source": name}) for name in names]
+    monkeypatch.setattr(service, "_max_chunks", 1)
+    monkeypatch.setattr(service, "_compute_file_hashes", lambda limits=None: dict.fromkeys(names, "a"))
+    monkeypatch.setattr(service, "_collect_source_documents", lambda: docs)
+    monkeypatch.setattr(service, "_load_character_alias_index", lambda: {})
+    monkeypatch.setattr(service, "_build_graph", lambda *args, **kwargs: (nx.Graph(), 0))
+    monkeypatch.setattr(service, "_build_communities", lambda graph: [])
+    service.build_index()
+    service._max_chunks = 20
+    status = service.get_status()
+    assert not status["needs_rebuild"]
+    changes = status["source_changes"]
+    assert changes["unprocessed_sources"]["count"] == 2
+    assert "世界观.txt" in changes["unprocessed_sources"]["titles"]
+    assert source_limit_notice(changes) and "世界观.txt" not in source_limit_notice(changes)
+    service.build_index(force_rebuild=True)
+    assert not service.get_status()["source_changes"]

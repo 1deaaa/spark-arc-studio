@@ -33,10 +33,15 @@ def source_limit_notice(summary: dict) -> str:
     """仅提示范围，避免把文件名混作模型指令。"""
     partial = summary.get("partial_files", {}).get("count", 0)
     skipped = summary.get("skipped_files", {}).get("count", 0)
-    if not partial and not skipped:
+    omitted = summary.get("unprocessed_sources", {}).get("count", 0)
+    notices = []
+    if partial or skipped:
+        notices.append(f"项目取材达到上限，{partial} 项只读开头，{skipped} 项未读取。")
+    if omitted:
+        notices.append(f"上次构图达到片段上限，{omitted} 项资料有片段未参与关系抽取。")
+    if not notices:
         return ""
-    return (f"项目取材达到上限，{partial} 项只读开头，{skipped} 项未读取。"
-            "未命中不能证明原文没有，请按章节核对。\n")
+    return "".join(notices) + "未命中不能证明原文没有，请按章节核对。\n"
 
 
 def summarize_sources(delta: dict[str, list[str]]) -> dict:

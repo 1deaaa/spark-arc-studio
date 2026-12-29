@@ -1963,6 +1963,7 @@ const jaJP = {
     added_files: "追加 {n} 件",
     changed_files: "変更 {n} 件",
     limited: "収集上限のため全文は対象外です",
+    unprocessed_sources: "前回のグラフ構築で上限に達し、{n} 件の資料に関係抽出の対象外となった箇所があります",
     partial_files: "冒頭のみ {n} 件",
     skipped_files: "未読 {n} 件",
     removed_files: "対象外 {n} 件",

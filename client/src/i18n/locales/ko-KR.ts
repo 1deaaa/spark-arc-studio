@@ -1963,6 +1963,7 @@ const koKR = {
     added_files: "추가 {n}개",
     changed_files: "변경 {n}개",
     limited: "수집 한도에 도달해 원고 일부가 제외됨",
+    unprocessed_sources: "지난 그래프 생성 시 한도에 도달하여 자료 {n}개의 일부 구간이 관계 추출에서 제외되었습니다",
     partial_files: "첫 부분만 읽음 {n}건",
     skipped_files: "읽지 않음 {n}건",
     removed_files: "제외 {n}개",
