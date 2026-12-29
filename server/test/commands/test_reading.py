@@ -1146,6 +1146,16 @@ def test_review_permissions_and_retries_across_transports(api, capsys):
             upsert_character("7", "demo", 7, name="林", content="旧居在海边")
             role = await call("inspect_change_base", path="character:7")
             assert role == cli("change.inspect", path="character:7").json()["data"]
+            from agents.project_content import write_worldview
+            write_worldview("7", "demo", "# 海港\n今晚封港")
+            world = await call("inspect_change_base", path="setting:worldview")
+            assert world == cli("change.inspect", path="setting:worldview").json()["data"]
+            world_preview = {"request_id": "tide", "dry_run": True, "input": {
+                "path": "setting:worldview", "base": world["revision"],
+                "edits": [{"search": "封港", "replacement": "开放"}]}}
+            preview = await call("propose_change", request=world_preview)
+            assert preview["impact"]["kind"] == "worldview" and preview["status"] == "preview"
+            assert cli("change.propose", **world_preview).json()["data"]["impact"] == preview["impact"]
             preview_role = {"request_id": "profile", "dry_run": True, "input": {
                 "path": "character:7", "base": role["revision"],
                 "edits": [{"search": "海边", "replacement": "山里"}]}}

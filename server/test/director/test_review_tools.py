@@ -30,6 +30,18 @@ def author(monkeypatch, tmp_path):
         current_agent_id.reset(agent)
 
 
+def test_director_world_review_uses_author_approval(author):
+    from agents.project_content import write_worldview, load_worldview
+
+    write_worldview("7", "海", "# 城市\n山里有港口。")
+    target = "setting:worldview"
+    found = json.loads(find_review_text.invoke({"path": target, "search": "山里"}))
+    result = submit_manuscript_review.invoke({"path": target, "base": found["base"],
+        "edits": [{"search": "山里", "replacement": "海边", "offset": found["hits"][0]["offset"]}]})
+    assert json.loads(result)["status"] == "pending"
+    assert load_worldview("7", "海") == "# 城市\n山里有港口。"
+
+
 def test_director_profile_review_does_not_save_without_author(author):
     from core.character_store import upsert_character, read_profile_snapshot
 

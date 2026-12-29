@@ -10,6 +10,7 @@ import os
 import json
 import threading
 
+from core.text_revision import RevisionConflict, read_text_snapshot
 from core.auth import get_current_user, get_optional_user
 from core.character_store import (
     read_character_records,
@@ -296,6 +297,11 @@ async def get_lorebook_file(
         lorebook_path = get_project_lorebook_path(user_id, project_name, file_name)
     except ValueError as exc:
         return JSONResponse(status_code=400, content={"error": str(exc)})
+    if lorebook_path == get_project_worldview_path(user_id, project_name):
+        try:
+            return vars(read_text_snapshot(lorebook_path))
+        except FileNotFoundError:
+            return {"content": "", "revision": ""}
     if not os.path.exists(lorebook_path):
         return {"content": ""}
     with open(lorebook_path, "r", encoding="utf-8") as f:
@@ -308,12 +314,22 @@ async def save_lorebook_file(
     data: LorebookRequest, user: dict = Depends(get_current_user)
 ):
     project_name = resolve_project_name(get_current_project_name(), data.projectName)
+    if data.revision is not None and data.projectName and project_name != data.projectName:
+        return JSONResponse(status_code=409, content={"error": "当前项目已切换，请重新核对"})
     file_name = data.fileName
     if not project_name or not file_name:
         return JSONResponse(status_code=400, content={"error": "缺少项目或文件名"})
     user_id = str(user["user_id"])
     try:
         lorebook_path = get_project_lorebook_path(user_id, project_name, file_name)
+        if lorebook_path == get_project_worldview_path(user_id, project_name):
+            try:
+                saved = write_worldview(user_id, project_name, data.content, expected=data.revision)
+            except RevisionConflict as exc:
+                return JSONResponse(status_code=409, content={
+                    "error": str(exc), "current": vars(exc.current) if exc.current else {"content": "", "revision": ""}
+                })
+            return {"success": True, "revision": saved.revision}
         with open(lorebook_path, "w", encoding="utf-8") as f:
             f.write(data.content)
         return {"success": True}

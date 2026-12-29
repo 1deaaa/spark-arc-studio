@@ -27,7 +27,7 @@
         <summary>{{ t('reviewActivity.access') }}
           <strong v-if="channels"> · {{ t('reviewActivity.active',{channels}) }}</strong>
         </summary>
-        <p>{{ t('reviewDesk.scope') }} {{ t('reviewDesk.characterScope') }}</p>
+        <p>{{ t('reviewDesk.scope') }} {{ t('reviewDesk.characterScope') }} {{ t('reviewDesk.worldScope') }}</p>
         <ui-space>
           <ui-button :disabled="busy || !inbox || newer || unavailable" :type="inbox?.enabled ? 'warning' : 'default'"
             @click="run(project => setAccess(project, !inbox?.enabled, 'cli'))">
@@ -117,6 +117,7 @@
           </p>
           <div v-if="item.impact">
             <strong v-if="item.impact.kind === 'character'">{{ t('reviewDesk.characterLines', { count: item.impact.lines }) }}</strong>
+            <strong v-else-if="item.impact.kind === 'worldview'">{{ t('reviewDesk.worldLines',{count:item.impact.lines}) }}</strong>
             <strong v-else>{{ t(item.impact.kind === 'arc' ? 'reviewDesk.dialogueLines' : 'reviewDesk.proseLines',
               { count: item.impact.lines }) }}</strong>
             <template v-if="item.impact.kind === 'arc'">
@@ -330,6 +331,7 @@ const channels = computed(() => {
   return [state?.enabled && 'CLI', state?.mcp_enabled && 'MCP'].filter(Boolean).join(' · ');
 });
 function displayName(item:ChangeItem) {
+  if (item.impact?.kind === 'worldview') return t('reviewDesk.worldLabel');
   if (item.impact?.kind === 'character') {
     return t('reviewDesk.characterLabel', { name: item.impact.character_name, id: item.proposal.path.split(':')[1] });
   }
@@ -626,6 +628,8 @@ function selectGroup(item: ChangeItem, event: Event) {
 async function refreshTarget(item: ChangeItem, store: ReturnType<typeof useSceneStore>) {
   if (item.impact?.kind === 'character') {
     bus.emit('character-reviewed', { project: props.project, id: item.proposal.path.split(':')[1] });
+  } else if (item.impact?.kind === 'worldview') {
+    bus.emit('worldview-reviewed',{project:props.project});
   } else {
     await store.refreshReviewedStory(item.proposal.base);
   }

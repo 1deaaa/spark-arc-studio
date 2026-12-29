@@ -19,7 +19,7 @@ def _review_context() -> tuple[str, str]:
 
 class FindTargets(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    path: str = Field(min_length=1, max_length=512, description="当前项目正文相对路径（.arc 或 .md），或普通角色设定 character:数字编号")
+    path: str = Field(min_length=1, max_length=512, description="当前项目正文相对路径（.arc 或 .md）、世界观 setting:worldview 或普通角色设定 character:数字编号")
     search: str = Field(min_length=1, max_length=4096, description="不跨行的原文字面片段")
     start: int = Field(default=0, ge=0, description="下一页使用上次返回的 next")
 
@@ -37,7 +37,7 @@ def find_review_text(path: str, search: str, start: int = 0) -> str:
 @tool(args_schema=Proposal)
 def submit_manuscript_review(path: str, base: str, edits: list[Edit], group: str | None = None,
                              requires: list[str] | None = None) -> str:
-    """仅提交小说、对白或角色设定修改供作者审阅，不改原稿。使用 find_review_text 的 path、base 和各处 search、offset，填写单行 replacement。"""
+    """仅提交小说、对白、世界观或角色设定修改供作者审阅，不改原稿。使用 find_review_text 的 path、base 和各处 search、offset，填写单行 replacement。"""
     try:
         user, project = _review_context()
         proposal = Proposal(path=path, base=base, edits=edits, group=group, requires=requires)

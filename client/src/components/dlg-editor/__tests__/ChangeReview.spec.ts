@@ -25,6 +25,19 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({
   t: (key: string, params?: object) => key + JSON.stringify(params || {}),
 }) }));
 
+it('世界观改动在审批页独立标注，不混成小说正文',async()=>{
+  const item={request_id:'world',digest:'world',status:'pending',source:'cli',
+    proposal:{path:'setting:worldview',base:'v1',edits:[{search:'封港',replacement:'开放'}]},
+    impact:{kind:'worldview',lines:1},locations:[{line:2,column:3}]};
+  api.getInbox.mockResolvedValueOnce({items:[item],total:1});
+  const view=mount(ChangeReview,{props:{project:'试读'}});
+  await view.findAll('button').find(b=>b.text().includes('reviewDesk.title'))!.trigger('click');
+  await flushPromises();
+  expect(view.get('article').text()).toContain('reviewDesk.worldLabel');
+  expect(view.get('article').text()).toContain('reviewDesk.worldLines');
+  view.unmount();
+});
+
 it('同名角色的提案显示姓名和编号，明确只改设定', async () => {
   const item = {
     request_id: 'profile', digest: 'one', status: 'pending', source: 'native',

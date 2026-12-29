@@ -83,6 +83,30 @@ it('离开项目时提交编辑时的快照，迟到的读取和旧流不写入�
   expect(doc.worldviewSaveStatus.value).toBe('saved');
 });
 
+it('另一个入口采纳提案后不覆盖新世界观，核对后的草稿按新版本保存',async()=>{
+  const doc=useWorldDocument(()=> '书',vi.fn());
+  const fetch=vi.mocked(fetchWithAuth);
+  fetch.mockClear();
+  fetch.mockResolvedValueOnce(Response.json({content:'原版',revision:'a'}))
+    .mockResolvedValueOnce(Response.json({current:{content:'采纳版',revision:'b'}},{status:409}));
+  await doc.loadWorldview();
+  doc.worldview.value='本地草稿';
+  doc.onWorldviewInput();
+  await doc.loadWorldview();
+  expect(doc.conflict.value?.content).toBe('采纳版');
+  expect(doc.worldview.value).toBe('本地草稿');
+  expect(JSON.parse(String(fetch.mock.calls[1][1]?.body)).revision).toBe('a');
+  doc.worldview.value='合并稿';
+  doc.onWorldviewInput();
+  await doc.loadWorldview();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  fetch.mockResolvedValueOnce(Response.json({revision:'c'}));
+  doc.resolveConflict(true);
+  await flushPromises();
+  expect(JSON.parse(String(fetch.mock.calls[2][1]?.body))).toMatchObject({revision:'b',content:'合并稿'});
+  expect(doc.worldviewSaveStatus.value).toBe('saved');
+});
+
 it('保存失败后保留草稿，重新编辑后才再次提交',async()=>{
   const doc=useWorldDocument(()=> '书',vi.fn());
   const fetch=vi.mocked(fetchWithAuth);

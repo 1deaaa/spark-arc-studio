@@ -35,6 +35,49 @@ def test_preserve_arc_controls(draft, search, replacement):
     assert book.inbox()["total"] == 0
 
 
+def test_world_review_versions_partial_undo_and_late_autosave(draft):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from core.auth import get_current_user
+    from agents.routes.lorebook import lorebook_router
+
+    book, _, _ = draft
+    app = FastAPI()
+    app.include_router(lorebook_router)
+    app.dependency_overrides[get_current_user] = lambda: {"user_id": "1"}
+    client = TestClient(app)
+    api = "/api/lorebooks"
+    raw = "# 浮城\n## 潮汐\n- 夜间：封港\n- 白天：开放"
+    post = dict(projectName="故事", fileName="世界观.txt", content=raw, revision="")
+    saved = client.post(api, json=post).json()
+    source = client.get(api + "/故事/世界观.txt").json()
+    assert source["revision"] == saved["revision"] and source["content"] == raw
+    path = "setting:worldview"
+    assert book.external("inspect", path=path) == source
+    for bad in ("setting:世界观.txt", "setting:worldview/../角色", "世界观.txt"):
+        with pytest.raises((LookupError, ValueError, FileNotFoundError)):
+            book.external("inspect", path=bad)
+    proposal = dict(path=path, base=saved["revision"], edits=[
+        dict(search="封港", replacement="开港"), dict(search="开放", replacement="限行")])
+    item = book.external("propose", input=proposal, request_id="tide", dry_run=False)
+    assert item["impact"]["kind"] == "worldview"
+    assert book.external("inspect", path=path)["content"] == raw
+    candidate = raw.replace("封港", "开港")
+    assert book.compare("tide", item["digest"], [0])["candidate"] == candidate
+    decision = Decision(request_id="tide", digest=item["digest"], action="apply", selected=[0])
+    committed = book.decide(decision)
+    assert book.decide(decision)["revision"] == committed["revision"]
+    response = client.post(api, json=dict(post, revision=saved["revision"], content="迟到的草稿"))
+    assert response.status_code == 409 and response.json()["current"]["content"] == candidate
+    assert book.external("inspect", path=path)["content"] == candidate
+    with pytest.raises(changes.ChangeConflict):
+        book.external("propose", input=proposal, request_id="stale", dry_run=False)
+    undo = book.decide(decision.model_copy(update={"action": "reverse"}))
+    assert book.external("inspect", path=path)["content"] == candidate
+    book.decide(Decision(request_id=undo["request_id"], digest=undo["digest"], action="apply", selected=[0]))
+    assert book.external("inspect", path=path)["content"] == raw
+
+
 def test_profile_review_preserves_same_name_and_extra_fields(draft):
     import json
     from core.character_store import get_character_store_path, write_character_records

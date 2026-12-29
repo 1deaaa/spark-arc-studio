@@ -121,7 +121,7 @@ def bind_project_instance(user: str, project: str, expected: str):
 
 def get_project_worldview_path(user_id, project_name):
     """获取用户特定项目的世界观文件路径"""
-    return os.path.join(get_project_path(user_id, project_name), '世界观.txt')
+    return get_project_lorebook_path(user_id, project_name, '世界观.txt')
 
 def get_project_synopsis_path(user_id, project_name):
     """获取用户特定项目的梗概文件路径"""

@@ -9,7 +9,7 @@ from graphlib import TopologicalSorter
 from pathlib import Path, PurePosixPath
 
 from core.character_store import commit_profile_text
-from story.review_source import MAX_PROFILE_REVIEW_BYTES, profile_changes, profile_id, read_review_source
+from story.review_source import MAX_PROFILE_REVIEW_BYTES, ReviewSource, profile_changes, profile_id, read_review_source
 from core.json_state import json_state_lock, save_json_file_atomic
 from core.manuscript_lock import manuscript_lock
 from core.text_patch import PatchPlan, plan_patch
@@ -38,17 +38,20 @@ def _selected_edits(proposal: Proposal, selected: list[int]) -> list[Edit]:
     return [proposal.edits[i] for i in sorted(selected)]
 
 
-def _candidate(path: str, original: str, edits: list[Edit], *, replay: ReplayEdit | None = None,
-               character_name: str | None = None) -> tuple[PatchPlan, ChangeImpact]:
+def _candidate(target: ReviewSource, original: str, edits: list[Edit], *, replay: ReplayEdit | None = None) -> tuple[PatchPlan, ChangeImpact]:
     for edit in edits:
         if edit.search == edit.replacement or any(c in edit.search + edit.replacement for c in "\r\n\0\v\f\x1c\x1d\x1e\x85\u2028\u2029"):
             raise ValueError("仅允许单行正文修改")
     plan = plan_patch(original, [(e.search, e.replacement) for e in edits], offsets=[e.offset for e in edits])
-    impact = check_impact(path, original, plan.content, replay=replay)
-    if character_name is not None:
+    impact = check_impact(target.storage, original, plan.content, replay=replay)
+    if target.worldview:
+        if not plan.content.strip() or len(plan.content.encode()) > MAX_PROFILE_REVIEW_BYTES:
+            raise ValueError("世界观不能为空或超限")
+        impact = ChangeImpact(kind="worldview", lines=impact.lines)
+    elif target.character_name is not None:
         if not plan.content.strip() or len(plan.content.encode()) > MAX_PROFILE_REVIEW_BYTES:
             raise ValueError("角色设定不能为空或超限")
-        impact = ChangeImpact(kind="character", lines=impact.lines, character_name=character_name)
+        impact = ChangeImpact(kind="character", lines=impact.lines, character_name=target.character_name)
     return plan, impact
 
 
@@ -309,8 +312,7 @@ class ChangeBook:
         current = target.snapshot
         if current.revision != proposal.base:
             raise ChangeConflict("基线已变更")
-        plan, impact = _candidate(target.storage, current.content, proposal.edits, replay=replay,
-                                  character_name=target.character_name)
+        plan, impact = _candidate(target, current.content, proposal.edits, replay=replay)
         locations = [{"line": current.content.count("\n", 0, pos) + 1,
                       "column": pos - current.content.rfind("\n", 0, pos)} for pos in plan.starts]
         item = {"request_id": key, "digest": fingerprint, "proposal": proposal.model_dump(exclude_none=True),
@@ -435,7 +437,7 @@ class ChangeBook:
         current, raw = target.snapshot, target.raw
         if current.revision != proposal.base:
             raise ChangeConflict("基线已变更")
-        plan, impact = _candidate(target.storage, current.content, edits, character_name=target.character_name)
+        plan, impact = _candidate(target, current.content, edits)
         if "impact" in item and len(selected) != len(proposal.edits):
             item["proposal_impact"] = item["impact"]
         item.update(status="applying", impact=impact.model_dump(exclude_none=True), selected=selected, candidate_digest=_digest(plan.content),
@@ -579,7 +581,7 @@ class ChangeBook:
                 if item["status"] != "pending":
                     raise ChangeConflict("提案状态已变化，请重新核对")
                 edits = _selected_edits(proposal, selected)
-            plan, impact = _candidate(target.storage, original, edits, character_name=target.character_name)
+            plan, impact = _candidate(target, original, edits)
             directory = PurePosixPath(proposal.path.replace("\\", "/")).parent
             display_path = target.character_name or build_display_story_path(
                 "" if directory == PurePosixPath(".") else str(directory), Path(target.storage).name)

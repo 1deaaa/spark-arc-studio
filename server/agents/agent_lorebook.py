@@ -12,10 +12,7 @@ from agents.prompt_layout import build_prompt_messages
 
 from core.request_context import current_user_id, get_current_project_name, resolve_project_name
 from core.character_store import CharacterSelectionError, replace_regular_characters, upsert_regular_characters
-from core.utils import (
-    get_project_worldview_path,
-    ensure_project_worldview_and_character_settings,
-)
+from agents.project_content import write_worldview
 from .communication import SparkBaseAgent
 
 
@@ -103,7 +100,7 @@ class WorldviewAgent(SparkBaseAgent, SparkAgentExecutor):
         if operation in {"worldview", "overwrite_worldview"}:
             content = result if isinstance(result, str) else ""
             if content:
-                self._write_worldview(user_id, project_name, content)
+                write_worldview(user_id, project_name, content)
             return None
 
         if operation == "overwrite_characters":
@@ -240,12 +237,6 @@ class WorldviewAgent(SparkBaseAgent, SparkAgentExecutor):
         _, trailing_visible = parser.flush()
         if trailing_visible:
             yield trailing_visible
-
-    def _write_worldview(self, user_id: str, project_name: str, content: str) -> None:
-        ensure_project_worldview_and_character_settings(user_id, project_name)
-        path = get_project_worldview_path(user_id, project_name)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(content or "")
 
     def _parse_characters_overwrite_text(self, full_text: str) -> list[tuple[str, str]]:
         text = (full_text or "").strip()

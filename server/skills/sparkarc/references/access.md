@@ -37,6 +37,8 @@
 
 仅 MCP 的客户端可直接读取资料并起草修订。用户明确要求原生代办时才调用 control_submit_director_task，保留 task_id，查询 control_get_task_status 和 control_read_task_result 后读回作品。超时先查原任务。没有写入授权时向作者提交文字建议。
 
+修改世界观时，按作者要求，使用已有改稿授权。inspect 与 propose 的 path 都填 setting:worldview。按最新版本定位模块和原句，保留标题、字段和上下文，只提交行内替换。先预览，再送审。遇到版本冲突重新核对，不能绕过审批直接覆盖文件。只有采纳后读回内容与目标一致，才可据此继续改写剧情。
+
 人物设定沿用改稿授权。用 story context 的 cast 核对角色编号，遇到同名需确认具体人物。用 character:数字编号（例如 character:7）作 inspect 和 propose 的 path，只提议设定正文的单行替换，不能改名或改关系。每批只处理一份角色提案。角色库变动后重新核对，不猜测旧编号指向谁。
 
 核对立绘和镜头时，按清单 ID 调用 work images 或 list_image_references。核对 kind、visibility、choices 和 skipped。沿用背景或插图与按句选择的默认立绘含义不同。分支汇合后画面可能随路线变化，复测时保留各自选择。不能把绑定记录当成已下载图片或已发布的画面。

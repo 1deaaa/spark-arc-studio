@@ -1,6 +1,9 @@
-"""将改稿对象限定为作品正文或单个普通角色的设定文本。"""
+"""将改稿对象限定为作品正文、世界观或单个普通角色的设定文本。"""
 from dataclasses import dataclass
 import re
+from pathlib import Path
+
+from core.utils import get_project_worldview_path
 
 from core.character_store import read_profile_snapshot
 from core.text_revision import TextSnapshot, read_text_source
@@ -14,8 +17,10 @@ class ReviewSource:
     snapshot: TextSnapshot
     raw: str
     character_name: str | None = None
+    worldview: bool = False
 
 
+WORLDVIEW_TARGET = "setting:worldview"
 MAX_PROFILE_REVIEW_BYTES = 2 * 1024 * 1024
 
 
@@ -61,6 +66,12 @@ def profile_id(target: str) -> str | None:
 
 
 def read_review_source(user: str, project: str, target: str) -> ReviewSource:
+    if target == WORLDVIEW_TARGET:
+        path = get_project_worldview_path(user, project)
+        if Path(path).is_symlink() or not Path(path).is_file() or Path(path).stat().st_size > MAX_PROFILE_REVIEW_BYTES:
+            raise ValueError("世界观不是普通文件或超出送审上限")
+        snapshot, raw = read_text_source(path)
+        return ReviewSource(path, snapshot, raw, worldview=True)
     cid = profile_id(target)
     if cid is not None:
         path, snapshot, name = read_profile_snapshot(user, project, cid)

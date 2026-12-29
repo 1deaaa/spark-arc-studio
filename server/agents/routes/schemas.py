@@ -148,6 +148,7 @@ class OutlineRequest(BaseModel):
 
 
 class LorebookRequest(BaseModel):
+    revision: Optional[str] = None
     projectName: Optional[str] = None
     fileName: str
     content: str

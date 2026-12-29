@@ -8,6 +8,15 @@
       <!-- 世界观设定 -->
       <div v-if="showWorldview" class="lorebook-card-wrap worldview-wrap" :class="{ 'is-full-height': mode === 'worldview' }">
         <GlobalLoading scope="world" target="worldview" variant="card" />
+        <details v-if="conflict" class="world-conflict" open>
+          <summary>{{ t('reviewDesk.worldConflict') }}</summary>
+          <p>{{ t('reviewDesk.worldResolve') }}</p>
+          <label>{{ t('reviewDesk.current') }}
+            <textarea readonly :value="conflict.content" rows="5" />
+          </label>
+          <button type="button" @click="recoverWorld">{{ t('reviewDesk.worldReload') }}</button>
+          <button type="button" @click="resolveConflict(true)">{{ t('reviewDesk.worldMerge') }}</button>
+        </details>
         <WorldviewMarkdownEditor
           :key="projectStore.currentProject || undefined"
           v-model="worldview"
@@ -252,6 +261,7 @@ import { ProfileChanged, type ProfileBase } from '@/services/storyService';
 import ProfileConflict from './ProfileConflict.vue';
 import { createProfileDraft } from './profileDraft';
 import CharacterAtlas from './CharacterAtlas.vue';
+import { downloadBlob } from '@/utils/downloadBlob';
 import { useWorldDocument } from './useWorldDocument';
 import WorldviewMarkdownEditor from './WorldviewMarkdownEditor.vue';
 import bus from '../../eventBus';
@@ -301,7 +311,7 @@ const props = defineProps({
   }
 });
 
-const { worldview, worldviewSaveStatus, loadWorldview, onWorldviewInput, leave, startStream, appendStream } =
+const { worldview, conflict, resolveConflict, worldviewSaveStatus, loadWorldview, onWorldviewInput, leave, startStream, appendStream } =
   useWorldDocument(() => projectStore.currentProject, saveLorebookSnapshot);
 const { t } = useI18n();
 
@@ -964,6 +974,7 @@ onMounted(() => {
   bus.on('worldview-stream-chunk', onWorldviewStreamChunk);
   bus.on('worldview-stream-end', onWorldviewStreamEnd);
   bus.on('lorebook-refresh-worldview', onLorebookRefreshWorldview);
+  bus.on('worldview-reviewed', refreshReviewedWorld);
   bus.on('character-reviewed', refreshReviewedCharacter);
   bus.on('lorebook-refresh-characters', onLorebookRefreshCharacters);
   bus.on('presentation-manifest-updated', onPresentationManifestUpdated);
@@ -999,6 +1010,7 @@ onBeforeUnmount(() => {
   bus.off('worldview-stream-chunk', onWorldviewStreamChunk);
   bus.off('worldview-stream-end', onWorldviewStreamEnd);
   bus.off('lorebook-refresh-worldview', onLorebookRefreshWorldview);
+  bus.off('worldview-reviewed', refreshReviewedWorld);
   bus.off('character-reviewed', refreshReviewedCharacter);
   bus.off('lorebook-refresh-characters', onLorebookRefreshCharacters);
   bus.off('presentation-manifest-updated', onPresentationManifestUpdated);
@@ -1020,6 +1032,13 @@ function onLorebookRefresh() {
   loadPresentationManifest();
 }
 
+function recoverWorld() {
+  downloadBlob(new Blob([worldview.value],{type:'text/plain;charset=utf-8'}),'worldview-draft.md');
+  resolveConflict(false);
+}
+function refreshReviewedWorld({project}:{project:string}) {
+  if (project===projectStore.currentProject) onLorebookRefreshWorldview();
+}
 function onLorebookRefreshWorldview() {
   loadWorldview();
   markCharacterGraphStale();
@@ -1319,6 +1338,13 @@ function onStreamedCharacter(payload) {
   padding: 10px 0 0 !important;
 }
 
+.world-conflict {max-height:48%;overflow:auto;flex:none;padding:10px;line-height:1.6;background:linear-gradient(105deg,var(--spark-revision-wash),transparent)}
+.world-conflict textarea {display:block;box-sizing:border-box;width:100%;color:inherit;background:var(--spark-revision-paper);font:inherit;border:1px solid var(--spark-revision-rule)}
+.world-conflict button,.world-conflict summary {cursor:pointer;color:var(--spark-revision-mark);font:inherit}
+.world-conflict button {border:0;background:transparent;padding:8px}
+.world-conflict button:hover {background:var(--spark-revision-wash)}
+.worldview-wrap:has(.world-conflict) {display:flex;flex-direction:column}
+.worldview-wrap:has(.world-conflict) :deep(.worldview-workbench) {min-height:0;flex:1}
 .worldview-wrap {
   height: 45%;
   flex-shrink: 0;

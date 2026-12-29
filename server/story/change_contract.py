@@ -112,7 +112,7 @@ class DialogueChange(BaseModel):
 
 
 class ChangeImpact(BaseModel):
-    kind: Literal["arc", "novel", "character"]
+    kind: Literal["arc", "novel", "character", "worldview"]
     character_name: str | None = None
     lines: int
     dialogues: list[DialogueChange] = Field(default_factory=list)
