@@ -154,3 +154,30 @@ export async function checkRevisit(snapshot: PlaytestSnapshot, stories: StorySce
   }
   return { history, kind, changes, previous, visuals, layout, replacements, compared, automatic };
 }
+
+export const revisitLimit = 12;
+export type RevisitRow = { name:string } & (
+  { result:Awaited<ReturnType<typeof checkRevisit>>; changedSteps:number } |
+  { error:'route'|'invalid'|'same' }
+);
+
+// 每次只读取一个本地文件。调用者关闭面板退出循环后，不再读取剩余稿件。
+export async function* revisitBatch(snapshot:PlaytestSnapshot, stories:StoryScene[],
+  files:readonly Pick<File,'name'|'size'|'text'>[]):AsyncGenerator<RevisitRow> {
+  if (!snapshot.owner || files.length>revisitLimit) throw new Error('invalid');
+  for (const file of files) {
+    const name=file.name;
+    try {
+      if (!file.size || file.size>caseLimit) throw new Error('invalid');
+      const result=await checkRevisit(snapshot,stories,await file.text());
+      const changed=new Set(result.automatic);
+      for (const rows of [result.changes,result.visuals??[],result.replacements]) {
+        for (const {index} of rows) changed.add(index);
+      }
+      yield {name,result,changedSteps:changed.size};
+    } catch (e) {
+      const reason=e instanceof Error ? e.message : '';
+      yield {name,error:reason==='route'||reason==='same' ? reason : 'invalid'};
+    }
+  }
+}

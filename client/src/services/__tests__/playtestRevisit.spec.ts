@@ -1,7 +1,11 @@
+import { mount, flushPromises } from '@vue/test-utils';
+import { createI18n } from 'vue-i18n';
+import zhCN from '@/i18n/locales/zh-CN';
+import RevisitCase from '@/views/Player/RevisitCase.vue';
 import { expect, it } from 'vitest';
 import { encodeLineLocator, parseLocator } from '../playtestLocator';
 import { encodeCard } from '../playtestCard';
-import { checkRevisit, exportRevisit } from '../playtestRevisit';
+import { checkRevisit, exportRevisit, revisitBatch, revisitLimit, caseLimit, type RevisitRow } from '../playtestRevisit';
 
 const previous = { owner:true, snapshot:'earlier' };
 const next = { owner:true, snapshot:'current' };
@@ -111,4 +115,55 @@ it('在旧版核对反馈后只导出沿途信息，新版逐句比较，路径�
   await expect(checkRevisit(previous, old, raw)).rejects.toThrow('same');
   await expect(checkRevisit({ ...next, owner:false }, old, raw)).rejects.toThrow();
   await expect(checkRevisit(next, stories('雪停了。', '出发'), raw)).rejects.toThrow('route');
+});
+
+it('批量复测隔离坏稿、同版与断路，跨画面和文字按步去重',async()=>{
+  const old=stories('雨停了。');
+  const revised=stories('天亮了。');
+  Object.assign(revised[0].dlg[1],{show:{bg:'bridge'}});
+  const raw=await readBlob(await exportRevisit(previous,old,card));
+  const file=(text:string)=>({name:'同名.json',size:text.length,text:async()=>text});
+  const rows:RevisitRow[]=[];
+  for await (const row of revisitBatch(next,revised,[
+    file('{'),file(JSON.stringify({...JSON.parse(raw),snapshot:next.snapshot})),
+    file(JSON.stringify({...JSON.parse(raw),rows:[{anchor:'changed',text:''},JSON.parse(raw).rows[1]]})),file(raw),
+  ])) rows.push(row);
+  expect(rows).toMatchObject([{error:'invalid'},{error:'same'},{error:'route'},
+    {changedSteps:1,result:{changes:[{index:1}],visuals:[{index:1}]}}]);
+});
+
+it('未授权、超量、过大或停止后不读文件',async()=>{
+  let reads=0;
+  const file={name:'a.json',size:1,text:async()=>{reads++;return '{}';}};
+  const draft=stories('');
+  await expect(revisitBatch({...next,owner:false},draft,[file]).next()).rejects.toThrow();
+  await expect(revisitBatch(next,draft,Array(revisitLimit+1).fill(file)).next()).rejects.toThrow();
+  for await (const row of revisitBatch(next,draft,[{...file,size:caseLimit+1},file])) {
+    expect(row).toMatchObject({error:'invalid'});
+    break;
+  }
+  expect(reads).toBe(0);
+});
+
+it('选择复测结果只切换核对内容，收起后清空批次',async()=>{
+  const raw=await readBlob(await exportRevisit(previous,stories('雨停了。'),card));
+  const view=mount(RevisitCase,{
+    props:{snapshot:next,stories:stories('新台词')},
+    global:{plugins:[createI18n({legacy:false,locale:'zh-CN',messages:{'zh-CN':zhCN}})]},
+  });
+  const input=view.get('input[type=file]');
+  const files=['{',raw].map(text=>({name:'旧稿.json',size:text.length,text:async()=>text}));
+  Object.defineProperty(input.element,'files',{value:files});
+  await input.trigger('change');
+  await flushPromises();
+  const buttons=view.findAll('button[aria-pressed]');
+  expect(buttons).toHaveLength(2);
+  expect(view.find('[role=alert]').exists()).toBe(true);
+  await buttons[1].trigger('click');
+  expect(view.find('[role=alert]').exists()).toBe(false);
+  expect(view.text()).toContain('新台词');
+  expect(view.emitted('jump')).toBeUndefined();
+  await view.get('details').trigger('toggle');
+  expect(view.text()).not.toContain('旧稿.json');
+  view.unmount();
 });
