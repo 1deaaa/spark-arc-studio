@@ -40,7 +40,9 @@
         </div>
 
         <SpriteBrief v-if="projectStore.currentProject && missingCharacterSprites.length" :key="projectStore.currentProject"
-          :project="projectStore.currentProject" :missing="missingCharacterSprites" />
+          :project="projectStore.currentProject" :missing="missingCharacterSprites">
+          <SpriteIntake :project="projectStore.currentProject" :missing="missingCharacterSprites" @accepted="acceptSprite" />
+        </SpriteBrief>
 
         <ui-text depth="3" class="project-style-tip">
           {{ t('components.lorebookEditor.projectStyleHint') }}
@@ -185,6 +187,7 @@
 </template>
 
 <script setup lang="ts">
+import SpriteIntake from './SpriteIntake.vue';
 import SpriteBrief from './SpriteBrief.vue';
 import ArtHandoff from '@/components/share/ArtHandoff.vue';
 import { defineAsyncComponent, computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -652,6 +655,14 @@ async function onBackgroundLibraryFileChange(event: Event) {
   } finally {
     backgroundLibraryUploading.value = false;
   }
+}
+
+function acceptSprite(projectName:string, id:string, manifest:PresentationManifest) {
+  if (projectName !== projectStore.currentProject) return;
+  missingCharacterSprites.value = missingCharacterSprites.value.filter(row=>row.id !== id);
+  localManifestRevision++;
+  bus.emit('presentation-manifest-updated', {projectName, manifest});
+  bus.emit('toast', {type:'success',message:t('nodeEditor.presentation.spriteUploadSuccess')});
 }
 
 function onPresentationManifestUpdated(payload?: unknown) {

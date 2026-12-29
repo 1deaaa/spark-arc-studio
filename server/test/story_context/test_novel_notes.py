@@ -472,6 +472,49 @@ def test_idea_is_private_versioned_and_keeps_manual_dialogue_and_game_events(aut
     assert client.get(url).json()["items"] == []
     assert client.put(uri, json=edited).status_code == 409
 
+def test_sprite_intake_checks_owner_name_and_concurrent_fills(author):
+    from concurrent.futures import ThreadPoolExecutor
+    from io import BytesIO
+
+    from PIL import Image
+
+    from core.character_store import upsert_character
+    from core.project_settings import initialize_project_workspace_mode
+    from story.routes_presentation import presentation_router
+
+    client, owner, _, _ = author
+    client.app.include_router(presentation_router)
+    initialize_project_workspace_mode("7", "demo", "script")
+    upsert_character("7", "demo", 0, name="小雪", content="戴围巾")
+    url = "/api/presentation/demo/sprites/fill"
+
+    def submit(name="小雪", *, transparent=True):
+        buf = BytesIO()
+        image = Image.new("RGBA", (16, 24), (81, 88, 130, 255))
+        if transparent:
+            image.putpixel((0, 0), (0, 0, 0, 0))
+        image.save(buf, "PNG")
+        return client.post(url, data={"expectedMissingName": name, "characterId": "0"},
+                           files={"file": ("sprite-0-01.png", buf.getvalue(), "image/png")})
+
+    assert submit("旧名").status_code == 409
+    assert submit(transparent=False).status_code == 400
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: submit(), range(2)))
+    assert sorted(r.status_code for r in results) == [200, 409]
+    payload = client.get("/api/presentation/demo").json()
+    sprite, = payload["manifest"]["assets"].values()
+    assert sprite["expression"] == "default" and sprite["characterId"] == "0"
+    assert not payload["settings"]["readiness"]["missingCharacterSprites"]
+    # 两个账号都有名为 demo 的项目，只有第一个项目有该角色。
+    saved = next(r.json()["asset"] for r in results if r.status_code == 200)
+    owner["user_id"] = "8"
+    initialize_project_workspace_mode("8", "demo", "script")
+    assert client.get(saved["url"]).status_code == 404
+    assert submit().status_code == 409
+    assert not client.get("/api/presentation/demo").json()["manifest"]["assets"]
+
+
 def test_novel_excerpt_can_save_library_background_without_enabling_script_settings(author):
     from io import BytesIO
 

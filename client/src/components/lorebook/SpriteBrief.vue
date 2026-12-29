@@ -30,6 +30,7 @@
     </div>
     <textarea v-if="expanded" readonly rows="7" :value="brief" @focus="selectText" :aria-label="t('handoffDesk.preview')" />
     <small v-if="manual" role="alert">{{ t('handoffDesk.manual') }}</small>
+    <slot />
   </details>
 </template>
 <script setup lang="ts">

@@ -70,6 +70,42 @@ class PresentationAssetError(ValueError):
     """演出资源写入或读取失败。"""
 
 
+class SpriteConflict(PresentationAssetError):
+    """接收候选时，人物或立绘已发生变化。"""
+
+
+def missing_sprite_roles(characters: dict[str, str], assets: dict) -> list[dict[str, str]]:
+    """复用演出设置的缺图判断，旧姓名绑定也视为已有立绘。"""
+    covered = set()
+    for asset in assets.values():
+        if isinstance(asset, dict) and asset.get("type") == "character_sprite":
+            raw = asset.get("characterId")
+            key = str(raw if raw is not None else "").strip()
+            if key:
+                covered.add(str(int(key)) if key.isascii() and key.isdigit() and len(key) <= 20 else key)
+    return [{"id": cid, "name": name} for cid, name in characters.items()
+            if cid not in covered and (name not in covered or name.isdecimal())]
+
+
+def _verify_sprite_png(data: bytes) -> None:
+    from io import BytesIO
+    from PIL import Image
+
+    if len(data) > MAX_IMAGE_BYTES:
+        raise PresentationAssetError("立绘超过大小限制")
+    try:
+        with Image.open(BytesIO(data), formats=["PNG"]) as image:
+            if image.width * image.height > 24_000_000 or image.is_animated:
+                raise PresentationAssetError("立绘仅接受 2400 万像素以内的静态图")
+            low, high = image.convert("RGBA").getchannel("A").getextrema()
+            if low == 255 or high == 0:
+                raise PresentationAssetError("立绘需要透明背景和可见主体")
+    except PresentationAssetError:
+        raise
+    except (Image.DecompressionBombError, OSError, ValueError, SyntaxError) as exc:
+        raise PresentationAssetError("请检查立绘 PNG 文件") from exc
+
+
 def empty_manifest() -> dict[str, Any]:
     """返回 Web 专用 manifest 默认结构，并声明 Unity 的统一忽略边界。"""
     return {
@@ -308,6 +344,7 @@ def upload_presentation_asset(
     source: str = "upload",
     prompt: str = "",
     metadata: Optional[dict[str, Any]] = None,
+    expected_missing_name: str | None = None,
 ) -> dict[str, Any]:
     """写入 Web 播放器专用演出图片资产，并注册到 manifest。"""
     if not data:
@@ -319,10 +356,24 @@ def upload_presentation_asset(
     if not config:
         raise PresentationAssetError(f"不支持的演出资源类型: {asset_type}")
 
+    if expected_missing_name is not None:
+        if kind != "character_sprite":
+            raise PresentationAssetError("仅支持补交角色立绘")
+        _verify_sprite_png(data)
+        content_type = "image/png"
     mime_type, ext = _detect_image_type(data, content_type)
     root = _project_root(user_id, project_name)
     with runtime_lock(root):
-        manifest = load_manifest_from_root(root)
+        manifest = load_manifest_from_root(root, strict=expected_missing_name is not None)
+        if expected_missing_name is not None:
+            # 选图和提交可能相隔很久。与立绘写入共用项目锁，防止并发补交抢占默认图。
+            from core.character_store import existing_character_records
+            cid = (metadata or {}).get("characterId", "")
+            records = existing_character_records(user_id, project_name)
+            if (not cid.isascii() or not cid.isdecimal() or not expected_missing_name.strip()
+                    or records.get(cid, {}).get("name") != expected_missing_name
+                    or not missing_sprite_roles({cid: expected_missing_name}, manifest["assets"])):
+                raise SpriteConflict("角色已变更或已有立绘，请刷新后核对")
         asset_id = f"{config['prefix']}_{uuid.uuid4().hex[:12]}"
         rel_path = f"{config['dir']}/{asset_id}{ext}"
         abs_path = _safe_join(root, rel_path)
@@ -476,6 +527,7 @@ def upload_character_sprite_asset(
     character_id: str = "",
     expression: str = "default",
     matting: Optional[dict[str, Any]] = None,
+    expected_missing_name: str | None = None,
 ) -> dict[str, Any]:
     """写入角色立绘资产，并注册到 manifest。"""
     clean_character_id = str(character_id or "").strip()
@@ -490,6 +542,7 @@ def upload_character_sprite_asset(
         user_id=user_id,
         project_name=project_name,
         asset_type="character_sprite",
+        expected_missing_name=expected_missing_name,
         data=data,
         filename=filename,
         content_type=content_type,

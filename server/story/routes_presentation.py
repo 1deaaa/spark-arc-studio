@@ -28,6 +28,9 @@ from llm.agen_matchbox.image_generation import (
 from llm.agen_matchbox.models import MODALITY_IMAGE, normalize_input_modalities
 from story.presentation_manifest import (
     PresentationAssetError,
+    SpriteConflict,
+    MAX_IMAGE_BYTES,
+    missing_sprite_roles,
     get_project_asset_path,
     load_project_manifest,
     remove_presentation_asset,
@@ -235,19 +238,7 @@ def _missing_character_sprites(user_id: str, project_name: str) -> list[dict[str
     if not characters:
         return []
     assets = load_project_manifest(user_id, project_name).get("assets", {})
-    covered: set[str] = set()
-    if isinstance(assets, dict):
-        for asset in assets.values():
-            if not isinstance(asset, dict) or asset.get("type") != "character_sprite":
-                continue
-            character_key = str(asset.get("characterId") or "").strip()
-            if character_key:
-                covered.add(character_key)
-    return [
-        {"id": character_id, "name": character_name}
-        for character_id, character_name in characters.items()
-        if character_id not in covered and character_name not in covered
-    ]
+    return missing_sprite_roles(characters, assets)
 
 
 def _persist_generated_asset_metadata(
@@ -732,6 +723,26 @@ async def upload_presentation_sprite(
     user: dict = Depends(get_current_user),
 ):
     """上传角色立绘并注册为 Web 播放器专用演出资产。"""
+    return await _save_sprite_upload(project_name, file, user, title, characterId, expression,
+                                     mattingMode, mattingSourceAssetId)
+
+
+@presentation_router.post("/api/presentation/{project_name}/sprites/fill")
+async def fill_missing_sprite(
+    project_name: str,
+    file: UploadFile = File(...),
+    characterId: str = Form(...),
+    expectedMissingName: str = Form(...),
+    user: dict = Depends(get_current_user),
+):
+    """单独入口使旧服务端拒绝补交，避免静默退化为普通上传。"""
+    return await _save_sprite_upload(project_name, file, user, expectedMissingName, characterId,
+                                     expectedMissingName=expectedMissingName)
+
+
+async def _save_sprite_upload(project_name: str, file: UploadFile, user: dict, title: str,
+                              characterId: str, expression: str = "default", mattingMode: str = "",
+                              mattingSourceAssetId: str = "", *, expectedMissingName: str | None = None):
     user_id = str(user["user_id"])
     normalized_project = normalize_project_name(project_name)
     if not normalized_project:
@@ -740,8 +751,12 @@ async def upload_presentation_sprite(
         return error
 
     try:
-        data = await file.read()
-        asset = upload_character_sprite_asset(
+        if expectedMissingName is not None and (not expectedMissingName.strip() or expression != "default"):
+            raise PresentationAssetError("请核对基础立绘的角色信息")
+        data = await file.read(MAX_IMAGE_BYTES + 1)
+        asset = await run_in_threadpool(
+            upload_character_sprite_asset,
+            expected_missing_name=expectedMissingName,
             user_id=user_id,
             project_name=normalized_project,
             data=data,
@@ -766,6 +781,8 @@ async def upload_presentation_sprite(
             "asset": _asset_with_url(normalized_project, asset),
             "manifest": load_project_manifest(user_id, normalized_project),
         }
+    except SpriteConflict as exc:
+        return JSONResponse(status_code=409, content={"success": False, "error": str(exc)})
     except PresentationAssetError as exc:
         return JSONResponse(status_code=400, content={"success": False, "error": str(exc)})
     except Exception as exc:

@@ -269,17 +269,23 @@ export async function uploadPresentationSprite(
     characterId?: string | number | null;
     expression?: string;
     matting?: { mode?: string; sourceAssetId?: string };
-  } = {},
+  } | { characterId: string; expectedMissingName: string } = {},
 ): Promise<PresentationUploadResult> {
   const form = new FormData();
   form.append('file', file);
-  if (options.title) form.append('title', options.title);
-  if (options.characterId !== undefined && options.characterId !== null) form.append('characterId', String(options.characterId));
-  if (options.expression) form.append('expression', options.expression);
-  if (options.matting?.mode) form.append('mattingMode', String(options.matting.mode));
-  if (options.matting?.sourceAssetId) form.append('mattingSourceAssetId', String(options.matting.sourceAssetId));
+  const fill = 'expectedMissingName' in options;
+  if (fill) {
+    form.append('expectedMissingName', options.expectedMissingName);
+    form.append('characterId', options.characterId);
+  } else {
+    if (options.title) form.append('title', options.title);
+    if (options.characterId !== undefined && options.characterId !== null) form.append('characterId', String(options.characterId));
+    if (options.expression) form.append('expression', options.expression);
+    if (options.matting?.mode) form.append('mattingMode', String(options.matting.mode));
+    if (options.matting?.sourceAssetId) form.append('mattingSourceAssetId', String(options.matting.sourceAssetId));
+  }
 
-  const response = await fetchWithAuth(`/api/presentation/${encodeURIComponent(projectName)}/sprites/upload`, {
+  const response = await fetchWithAuth(`/api/presentation/${encodeURIComponent(projectName)}/sprites/${fill ? 'fill' : 'upload'}`, {
     method: 'POST',
     body: form,
   });
