@@ -188,8 +188,20 @@ export function previewSeriesWorld(source:string, entries:WorldEntry[]) {
   const changes=original.map(({entry,local},i)=>{
     const current=merged[i].local;
     if(!current || current.body!==entry.body.trimEnd()) throw new Error('world_merge');
-    return {title:entry.title,body:current.body,added:!local,
-      replaced:local ? replacedLines(local.body,current.body) : []};
+    const replaced=local ? replacedLines(local.body,current.body) : [];
+    // 只有唯一字段才对应新值。自由段落和被移除的字段仅按原句查找。
+    const changes=local ? fieldSuggestions(local,current) : [];
+    const lookups=changes.flatMap(({label,previous,value})=>previous?.value
+      ? [{label,search:previous.value,replacement:value}] : []);
+    const phrases=new Set(lookups.map(row=>row.search));
+    for (const line of replaced) {
+      const search=(parseWorldviewFields(line)[0]?.value ?? line).trim();
+      if(search && !phrases.has(search)){
+        phrases.add(search);
+        lookups.push({label:'',search,replacement:''});
+      }
+    }
+    return {title:entry.title,body:current.body,added:!local,replaced,lookups};
   });
   return {result,changes};
 }

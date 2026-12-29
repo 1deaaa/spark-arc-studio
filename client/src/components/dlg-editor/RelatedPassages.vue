@@ -1,5 +1,5 @@
 <template>
-  <section class="passages">
+  <section v-if="edits.length" class="passages">
     <button type="button" class="toggle" :aria-expanded="expanded" :disabled="disabled && !!trial" @click="toggle">
       <BookOpenText :size="16" /> {{ t('reviewDesk.checkPassages') }} <ChevronDown :size="15" />
     </button>
@@ -8,7 +8,7 @@
       <div class="tools">
         <select v-if="edits.length > 1" v-model.number="index" :disabled="opening || !!trial"
           :aria-label="t('reviewDesk.checkPassages')" @change="pick(preferred)">
-          <option v-for="(edit, i) in edits" :key="i" :value="i">{{ i + 1 }} · {{ short(edit.search) }}</option>
+          <option v-for="(edit, i) in edits" :key="i" :value="i">{{ i + 1 }} · {{ props.lookup?.edits[i]?.label || short(edit.search) }}</option>
         </select>
         <button v-for="term in terms" :key="term.label" type="button" :disabled="opening || !!trial"
           :title="term.value" :aria-pressed="query === term.value" @click="pick(term.value)">
@@ -74,12 +74,15 @@ import type { ChangeItem, SettingFollowup } from '@/services/changes';
 import { useSearchPages } from './useSearchPages';
 import { searchManuscripts, type ManuscriptHit, type ManuscriptPage } from '@/services/novelSearch';
 
-const props = defineProps<{ item: ChangeItem; project: string; writer?: boolean; disabled?: boolean;
-  phrases?: Record<number,{search:string;replacement:string}> }>();
+type Phrase = {search:string;replacement:string;label?:string};
+const props = defineProps<{
+  project:string; disabled?:boolean; item?:ChangeItem; writer?:boolean;
+  phrases?:Record<number,Phrase>; lookup?:{name:string;edits:Phrase[]};
+}>();
 const emit = defineEmits<{ opened: []; submit: [data: SettingFollowup] }>();
 const { t } = useI18n();
-const setting=computed(()=>['character','worldview','outline'].includes(props.item.impact?.kind ?? ''));
-const edits = computed(() => props.item.proposal.edits);
+const setting=computed(()=>['character','worldview','outline'].includes(props.item?.impact?.kind ?? ''));
+const edits = computed(() => props.item?.proposal.edits ?? props.lookup?.edits ?? []);
 const index = ref(0);
 const phrase=computed(()=>props.phrases?.[index.value]);
 const preferred=computed(()=>phrase.value?.search ?? edits.value[index.value].search);
@@ -88,7 +91,7 @@ const terms = computed(() => [
   { label: 'reviewDesk.newPhrase', value: phrase.value?.replacement || '' },
   { label: setting.value ? 'reviewDesk.beforeEdit' : 'reviewDesk.oldPhrase', value: edits.value[index.value].search },
   { label: setting.value ? 'reviewDesk.afterEdit' : 'reviewDesk.newPhrase', value: edits.value[index.value].replacement },
-  { label: 'reviewDesk.byName', value: props.item.impact?.character_name || '' },
+  { label: 'reviewDesk.byName', value: props.item?.impact?.character_name || props.lookup?.name || '' },
 ].filter(term => term.value.trim()));
 const short = (word: string) => Array.from(word).length > 14 ? Array.from(word).slice(0, 14).join('') + '…' : word;
 const trial = ref<{ path: string; offsets: number[] }>();
@@ -102,13 +105,13 @@ function editable(hit: ManuscriptHit) {
 }
 
 function eligible(hits: ManuscriptHit[]) {
-  return setting.value && props.item.status === 'committed' && props.item.selected?.length === edits.value.length &&
+  return !props.lookup && setting.value && props.item?.status === 'committed' && props.item.selected?.length === edits.value.length &&
     query.value === change.value.search && hits.some(editable);
 }
 
 function submit(hits: ManuscriptHit[]) {
   const choice = trial.value;
-  if (props.disabled || !choice?.offsets.length || !eligible(hits) || hits[0].path !== choice.path) return;
+  if (!props.item || props.disabled || !choice?.offsets.length || !eligible(hits) || hits[0].path !== choice.path) return;
   const selected = hits.filter(hit => editable(hit) && choice.offsets.includes(hit.offset));
   if (selected.length !== choice.offsets.length) return;
   const { search, replacement } = change.value;

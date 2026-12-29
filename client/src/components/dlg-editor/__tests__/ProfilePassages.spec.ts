@@ -149,3 +149,18 @@ it('切换设定会取消旧检索，迟到的结果不会混进新稿', async (
   expect(view.text()).not.toContain('openCurrent');
   view.unmount();
 });
+
+it('系列设定预览只查证，不触发提案，也不会默认发送来稿',async()=>{
+  api.send.mockReset().mockResolvedValueOnce(page('河岸')).mockResolvedValueOnce(page('岛上'));
+  const view=mount(ProfilePassages,{props:{project:'城',lookup:{name:'西门',edits:[{search:'河岸',replacement:'岛上'}]}}});
+  expect(api.send).not.toHaveBeenCalled();
+  await view.get('button').trigger('click');
+  await flushPromises();
+  expect(JSON.parse(api.send.mock.calls[0][1].body)).toMatchObject({query:'河岸',scope:'all'});
+  expect(view.text()).not.toContain('reviewDesk.tryChapter');
+  await view.findAll('button').find(b=>b.text().includes('岛上'))!.trigger('click');
+  await flushPromises();
+  expect(JSON.parse(api.send.mock.calls[1][1].body).query).toBe('岛上');
+  expect(view.emitted('submit')).toBeUndefined();
+  view.unmount();
+});

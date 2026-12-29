@@ -19,6 +19,8 @@
           </template>
           <small>{{ t(change.added?'seriesWorld.new':'seriesWorld.result') }}</small>
           <pre>{{ change.body }}</pre>
+          <RelatedPassages v-if="project && change.lookups.length" :project="project"
+            :lookup="{name:change.title, edits:change.lookups}"/>
         </article>
       </section>
       <div v-show="!plan">
@@ -110,7 +112,7 @@
 </template>
 
 <script setup lang="ts">
-import {computed, nextTick, ref, shallowRef, watch} from 'vue';
+import {computed, defineAsyncComponent, nextTick, ref, shallowRef, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {Check, Undo2, Download, LibraryBig, X} from '@lucide/vue';
 import {compareEditions, incomingChanges, selectWorldFields, previewSeriesWorld, exportSeriesWorld, parseSeriesWorld, worldDependencies,
@@ -119,6 +121,7 @@ import type {WorldviewSection} from '@/utils/worldviewMarkdown';
 import SeriesShelf from './SeriesShelf.vue';
 import {downloadBlob} from '@/utils/downloadBlob';
 
+const RelatedPassages=defineAsyncComponent(()=>import('../dlg-editor/RelatedPassages.vue'));
 const props = defineProps<{project?:string;source:string;sections:WorldviewSection[];active:number;busy:boolean}>();
 const emit = defineEmits<{apply:[value:string]}>();
 const {t} = useI18n();

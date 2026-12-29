@@ -3,7 +3,7 @@ import {flushPromises, mount} from '@vue/test-utils';
 import {createI18n} from 'vue-i18n';
 import zhCN from '@/i18n/locales/zh-CN';
 import {parseWorldviewMarkdown} from '@/utils/worldviewMarkdown';
-import {fieldSuggestions,selectWorldFields,applySeriesWorld, exportSeriesWorld, parseSeriesWorld, worldDependencies} from '@/services/seriesWorld';
+import {fieldSuggestions,selectWorldFields,previewSeriesWorld,applySeriesWorld, exportSeriesWorld, parseSeriesWorld, worldDependencies} from '@/services/seriesWorld';
 import WorldDraft from '../WorldDraft.vue';
 import SeriesWorldDialog from '../SeriesWorldDialog.vue';
 import {useWorldDocument} from '../useWorldDocument';
@@ -294,4 +294,14 @@ it('整条覆盖展示失去的旧备注，能返回调整并在没有后续改�
     await view.findAll('button').find(b=>b.text().includes('撤销上一次'))!.trigger('click');
     expect(view.emitted('apply')![1]).toEqual([source]);
   } finally {view.unmount();}
+});
+
+it('校样按实际被替换的内容提取查证词，同一旧值在不同字段可独立核对',()=>{
+  const source='## 城门\n夜间封闭。\n- 西门：河岸\n- 东门：河岸\n- 名字：照旧';
+  const plan=previewSeriesWorld(source,[{title:'城门',body:'白天封闭。\n- 西门：岛上\n- 东门：城中\n- 名字：照旧'}]);
+  expect(plan.changes[0].lookups).toEqual([
+    {label:'西门',search:'河岸',replacement:'岛上'},
+    {label:'东门',search:'河岸',replacement:'城中'},
+    {label:'',search:'夜间封闭。',replacement:''},
+  ]);
 });
