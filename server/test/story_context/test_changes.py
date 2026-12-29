@@ -653,6 +653,41 @@ def test_invalid_grants_default_to_closed(draft, broken):
     assert not book.enabled("cli") and book.enabled("mcp")
 
 
+def test_author_can_shorten_and_revoke_project_access_without_losing_suggestions(draft, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from core.auth import get_current_user
+    from story.routes_changes import router
+
+    book, proposal, path = draft
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_current_user] = lambda: {"user_id": "1"}
+    client = TestClient(app)
+    url = "/api/changes/故事"
+    now = changes.time.time()
+    monkeypatch.setattr(changes.time, "time", lambda: now)
+    for minutes in (0, 61, True, "10"):
+        assert client.post(url + "/access", json={"enabled": True, "minutes": minutes}).status_code == 422
+    for channel, minutes in (("cli", 10), ("mcp", 30)):
+        assert client.post(url + "/access", json=dict(enabled=True, channel=channel, minutes=minutes)).is_success
+    state = client.get(url + "/activity?include_grants=true").json()
+    assert state["grant_ends"] == {"cli": now+600, "mcp": now+1800}
+    assert state["cursor"] == book.inbox(include_activity=True)["cursor"]
+    pending = book.external("propose", input=proposal, channel="mcp", dry_run=False, request_id="old")
+    now += 601
+    with pytest.raises(PermissionError):
+        book.external("inspect", path=path.name)
+    assert book.external("status", channel="mcp", request_id="old") == pending
+    book.authorize(True, "cli")
+    assert client.post(url + "/revoke-access").is_success
+    for channel in ("cli", "mcp"):
+        with pytest.raises(PermissionError):
+            book.external("status", channel=channel, request_id="old")
+    assert book.inbox()["items"][0]["status"] == "pending"
+    assert book.activity(include_grants=True)["grant_ends"] == {}
+
+
 def test_each_grant_expires_independently(draft, monkeypatch):
     book, _, _ = draft
     now = changes.time.time()

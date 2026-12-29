@@ -82,14 +82,20 @@ watch([project,task,()=>review.value?.visible,refreshCount],async ([name,topic,o
   const controller=new AbortController();
   // 离开较久后权限可能已到期，重新聚焦时按服务端状态再读一次。
   const refresh=()=>{ if (!controller.signal.aborted) refreshCount.value++; };
+  let timer:number|undefined;
   window.addEventListener('focus',refresh);
   cleanup(()=>{
     controller.abort();
+    window.clearTimeout(timer);
     window.removeEventListener('focus',refresh);
   });
   try {
     const state=await getReviewActivity(name,controller.signal);
-    if (!controller.signal.aborted) activity.value=state;
+    if (!controller.signal.aborted) {
+      activity.value=state;
+      const expiry=Math.min(...Object.values(state.grant_ends ?? {}));
+      if (Number.isFinite(expiry)) timer=window.setTimeout(refresh,Math.max(20000,expiry*1000-Date.now()+500));
+    }
   } catch { /* 权限未核实时仅显示未知，提交时由服务端再次校验。 */ }
 },{immediate:true});
 const brief=computed(()=>{

@@ -2,11 +2,11 @@
 from contextlib import contextmanager
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from core.auth import get_current_user
 from story.change_contract import BatchDecision, Channel, Decision, ProfileDialogueProposal, ProfileDraft, ImageDraft, OutlineDraft, WorldDraft, Proposal, Relocation, ReplayEdit, SpeakerEdits
-from story.changes import ChangeBook, ChangeConflict
+from story.changes import ChangeBook, ChangeConflict, GRANT_MINUTES
 
 router = APIRouter(prefix="/api/changes/{project}")
 
@@ -15,6 +15,7 @@ class Access(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     enabled: bool
     channel: Channel = "cli"
+    minutes: int = Field(default=GRANT_MINUTES, ge=1, le=GRANT_MINUTES)
 
 
 @contextmanager
@@ -32,9 +33,9 @@ def review(user: dict, project: str):
 
 
 @router.get("/activity")
-def activity(project: str, user: dict = Depends(get_current_user)):
+def activity(project: str, include_grants: bool = False, user: dict = Depends(get_current_user)):
     with review(user, project) as book:
-        return book.activity()
+        return book.activity(include_grants=include_grants)
 
 
 @router.get("")
@@ -48,8 +49,15 @@ def inbox(project: str, offset: int = Query(0, ge=0), include_activity: bool = F
 @router.post("/access")
 def access(project: str, grant: Access, user: dict = Depends(get_current_user)):
     with review(user, project) as book:
-        book.authorize(grant.enabled, grant.channel)
+        book.authorize(grant.enabled, grant.channel, minutes=grant.minutes)
         return {"enabled": grant.enabled}
+
+
+@router.post("/revoke-access")
+def revoke_access(project: str, user: dict = Depends(get_current_user)):
+    with review(user, project) as book:
+        book.revoke_access()
+        return {"enabled": False, "mcp_enabled": False}
 
 
 @router.post("/novel-edits")

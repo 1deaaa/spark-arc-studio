@@ -24,7 +24,8 @@ class ChangeConflict(Exception):
     pass
 
 
-GRANT_SECONDS = 3600
+GRANT_MINUTES = 60
+GRANT_SECONDS = GRANT_MINUTES * 60
 
 
 def _digest(data) -> str:
@@ -164,10 +165,17 @@ class ChangeBook:
         with self._locked_project():
             return self._enabled(channel)
 
-    def authorize(self, enabled: bool, channel: Channel = "cli"):
+    def revoke_access(self):
+        """只撤销当前项目的两个改稿授权，不碰账号密钥与待审内容。"""
+        with self._locked_project():
+            save_json_file_atomic(str(self.grant), {})
+
+    def authorize(self, enabled: bool, channel: Channel = "cli", *, minutes: int = GRANT_MINUTES):
+        if type(minutes) is not int or not 1 <= minutes <= GRANT_MINUTES:
+            raise ValueError("授权时长超出范围")
         with self._locked_project():
             access = self._access()
-            access[self._field(channel)] = time.time() + GRANT_SECONDS if enabled else 0
+            access[self._field(channel)] = time.time() + minutes * 60 if enabled else 0
             save_json_file_atomic(str(self.grant), access)
 
     def external(self, operation: str, *, channel: Channel = "cli", **args):
@@ -377,12 +385,17 @@ class ChangeBook:
         now = time.time()
         permissions = {"enabled": access.get(self._field("cli"), 0) > now,
                        "mcp_enabled": access.get(self._field("mcp"), 0) > now}
+        permissions["grant_ends"] = {channel: access[self._field(channel)] for channel in ("cli", "mcp")
+                                     if access.get(self._field(channel), 0) > now}
         cursor = _digest([permissions, [(p.name, st.st_mtime_ns, st.st_size, st.st_ino) for p, st in records]])
         return records, {**permissions, "cursor": cursor}
 
-    def activity(self):
+    def activity(self, *, include_grants: bool = False):
         with self._locked_project():
-            return self._activity()[1]
+            state = self._activity()[1]
+            if not include_grants:
+                state.pop("grant_ends")
+            return state
 
     def inbox(self, offset: int = 0, pinned: list[str] | None = None, *, include_activity: bool = False,
               reference: str | None = None):
@@ -406,7 +419,7 @@ class ChangeBook:
             result = {"enabled": state["enabled"], "mcp_enabled": state["mcp_enabled"],
                       "items": items, "total": len(paths)}
             if include_activity:
-                result.update(cursor=state["cursor"], details=details)
+                result.update(cursor=state["cursor"], details=details, grant_ends=state["grant_ends"])
             # 另允许跟踪一份对读参照，不增加审批批次的容量。两类记录共用本次快照和依赖检查。
             if pinned and len(pinned) > 10:
                 raise ValueError("单批最多十份提案")

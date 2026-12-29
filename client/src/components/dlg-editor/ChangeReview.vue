@@ -27,17 +27,26 @@
         <summary>{{ t('reviewActivity.access') }}
           <strong v-if="channels"> · {{ t('reviewActivity.active',{channels}) }}</strong>
         </summary>
-        <p>{{ t('reviewDesk.scope') }} {{ t('reviewDesk.characterScope') }} {{ t('reviewDesk.worldScope') }}</p>
-        <ui-space>
-          <ui-button :disabled="busy || !inbox || newer || unavailable" :type="inbox?.enabled ? 'warning' : 'default'"
-            @click="run(project => setAccess(project, !inbox?.enabled, 'cli'))">
-            CLI · {{ t(inbox?.enabled ? 'reviewDesk.disable' : 'reviewDesk.enable') }}
+        <p>{{ t('reviewActivity.permissionScope',{project}) }}</p>
+        <label v-if="accessState?.grant_ends && (!accessState.enabled || !accessState.mcp_enabled)" class="duration">
+          {{ t('reviewActivity.duration') }}
+          <select v-model.number="minutes" :disabled="busy">
+            <option v-for="n in [10,30,60]" :key="n" :value="n">{{ t('reviewActivity.minutes',{n}) }}</option>
+          </select>
+        </label>
+        <div v-for="row in grants" :key="row.channel" class="grant">
+          <small v-if="!accessState || unavailable">{{ t('handoffDesk.unknown') }}</small>
+          <small v-else-if="row.expires">{{ t('reviewActivity.until',{time:row.expires}) }}</small>
+          <small v-else>{{ t(row.enabled ? 'reviewActivity.opened' : 'handoffDesk.closed') }}</small>
+          <ui-button size="small" :disabled="busy || !inbox || (!row.enabled && (newer || unavailable))"
+            @click="run(project => setAccess(project, !row.enabled, row.channel, row.enabled ? undefined : minutes))">
+            {{ row.channel.toUpperCase() }} · {{ t(row.enabled ? 'reviewDesk.disable' : accessState?.grant_ends ? 'reviewActivity.grant' : 'reviewDesk.enable') }}
           </ui-button>
-          <ui-button :disabled="busy || !inbox || newer || unavailable" :type="inbox?.mcp_enabled ? 'warning' : 'default'"
-            @click="run(project => setAccess(project, !inbox?.mcp_enabled, 'mcp'))">
-            MCP · {{ t(inbox?.mcp_enabled ? 'reviewDesk.disable' : 'reviewDesk.enable') }}
-          </ui-button>
-        </ui-space>
+        </div>
+        <ui-button v-if="channels || unavailable" :disabled="busy" size="small" @click="run(project=>revokeAccess(project))">
+          {{ t('reviewActivity.stopBoth') }}
+        </ui-button>
+        <small class="boundary">{{ t('reviewActivity.boundary') }}</small>
       </details>
       <p v-if="inbox?.items.some(item => item.status === 'committed')" role="status">
         <ui-button size="small" :disabled="busy || checkingIndex" @click="checkIndex">{{ t('reviewDesk.checkIndex') }}</ui-button>
@@ -223,7 +232,7 @@ import ChangeReplay from './ChangeReplay.vue';
 import ChangeRelocation from './ChangeRelocation.vue';
 import ProfilePassages from './ProfilePassages.vue';
 import ChangeComparison from './ChangeComparison.vue';
-import { proposeProfileFollowup, type ProfileFollowup, relocateChange, type TargetChoice, compareChange, type Comparison, applyBatch, getOriginal, getReviewActivity, type ReviewActivity, type BatchRow, decide, getInbox, setAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
+import { proposeProfileFollowup, type ProfileFollowup, relocateChange, type TargetChoice, compareChange, type Comparison, applyBatch, getOriginal, getReviewActivity, type ReviewActivity, type BatchRow, decide, getInbox, setAccess, revokeAccess, type ChangeItem, type ReviewAction } from '@/services/changes';
 
 const WritingActivity = defineAsyncComponent(() => import('./WritingActivity.vue'));
 const ChatActivityList = defineAsyncComponent(() => import('./ChatActivityList.vue'));
@@ -341,10 +350,15 @@ const focusId = ref('');
 const latest = ref<ReviewActivity>();
 const unavailable = ref(false);
 const newer = computed(() => !!latest.value && latest.value.cursor !== inbox.value?.cursor);
-const channels = computed(() => {
-  const state = latest.value ?? inbox.value;
-  return [state?.enabled && 'CLI', state?.mcp_enabled && 'MCP'].filter(Boolean).join(' · ');
-});
+const minutes=ref(60);
+const accessState=computed(()=>latest.value ?? inbox.value);
+const grants=computed(()=> (['cli','mcp'] as const).map(channel=>{
+  const state=accessState.value;
+  const expiry=state?.grant_ends?.[channel];
+  return {channel,enabled:channel==='cli' ? state?.enabled : state?.mcp_enabled,
+    expires:expiry ? new Date(expiry*1000).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'}) : ''};
+}));
+const channels=computed(()=>grants.value.filter(row=>row.enabled).map(row=>row.channel.toUpperCase()).join(' · '));
 function displayName(item:ChangeItem) {
   if (item.impact?.kind === 'outline') return t('reviewDesk.outlineLabel');
   if (item.impact?.kind === 'worldview') return t('reviewDesk.worldLabel');
@@ -379,11 +393,13 @@ watch([visible,() => props.project, inbox], ([shown, project, snapshot],_,cleanu
     } finally { checking = false; }
   }
   const timer = window.setInterval(check,20000);
+  window.addEventListener('focus',check);
   window.addEventListener('online',check);
   document.addEventListener('visibilitychange',check);
   cleanup(() => {
     controller.abort();
     window.clearInterval(timer);
+    window.removeEventListener('focus',check);
     window.removeEventListener('online',check);
     document.removeEventListener('visibilitychange',check);
   });
@@ -681,6 +697,11 @@ summary { cursor:pointer; font-size:.92em; padding-block:8px; }
 .reference {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;
   margin-block:8px;padding:6px 10px;border-inline-start:2px solid var(--spark-revision-mark);
   background:linear-gradient(100deg,var(--spark-revision-wash),transparent)}
+.grant,.duration { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem; padding:.45rem 0; }
+.duration select { padding:.25em .5em; color:inherit; background:var(--background); border:1px solid var(--spark-revision-rule); border-radius:.45em; }
+.grant { border-top:1px dashed var(--spark-revision-rule); }
+.grant small { flex:1 1 8rem; }
+.boundary { display:block; margin-block:.45em; color:var(--spark-text-muted); }
 .access strong,.notice { color:var(--spark-revision-mark); }
 .access[open],.notice { padding:8px 12px; background:linear-gradient(110deg,var(--spark-revision-wash),transparent); }
 .proposal > summary { display:grid; align-items:baseline; grid-template-columns:auto minmax(0,1fr) auto; gap:3px 10px; padding:13px 0; }

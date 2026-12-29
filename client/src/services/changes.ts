@@ -27,16 +27,17 @@ export type ChangeItem = {
   selected?: number[];
 };
 export type DependencyStatus = ChangeItem['status'] | 'partial' | 'stale' | 'unavailable';
-export interface ReviewActivity {
-  cursor: string;
+export interface ReviewGrants {
+  grant_ends?: Partial<Record<Channel,number>>;
   enabled: boolean;
   mcp_enabled: boolean;
 }
-export type Inbox = {
+export interface ReviewActivity extends ReviewGrants {
+  cursor: string;
+}
+export type Inbox = ReviewGrants & {
   cursor?: string;
   details?: Record<string, { display_path:string; updated:number }>;
-  enabled: boolean;
-  mcp_enabled: boolean;
   items: ChangeItem[];
   total: number;
   pinned?: ChangeItem[];
@@ -54,7 +55,7 @@ async function request<T>(project: string, route: string, body?: object, signal?
 }
 
 export function getReviewActivity(project:string, signal:AbortSignal):Promise<ReviewActivity> {
-  return request(project, '/activity', undefined, signal);
+  return request(project, '/activity?include_grants=true', undefined, signal);
 }
 
 export function getInbox(project: string, page: number, pinned: string[] = [], reference?:string) {
@@ -63,7 +64,9 @@ export function getInbox(project: string, page: number, pinned: string[] = [], r
   if (reference) query.set('reference',reference);
   return request<Inbox>(project, '?' + query);
 }
-export const setAccess = (project: string, enabled: boolean, channel: Channel) => request(project, '/access', { enabled, channel });
+export const setAccess = (project: string, enabled: boolean, channel: Channel, minutes?: number) =>
+  request(project, '/access', { enabled, channel, minutes });
+export const revokeAccess = (project:string) => request(project, '/revoke-access', {});
 // 查前文的位置按可见正文码点提供，回执中的位置已由服务端映射到源文件。
 export function proposeNovelEdits(project: string, data: {
   path: string; base: string; group: string; requires?: string[]; edits: { search: string; replacement: string; offset: number }[];

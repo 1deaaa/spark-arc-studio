@@ -11,7 +11,7 @@ vi.mock('@/components/controls', () => ({
 }));
 
 const api = vi.hoisted(() => ({
-  getReviewActivity: vi.fn(), compareChange: vi.fn(), index: vi.fn(), applyBatch: vi.fn(), getOriginal: vi.fn(), decide: vi.fn(), getInbox: vi.fn(), setAccess: vi.fn(), refresh: vi.fn(),
+  getReviewActivity: vi.fn(), compareChange: vi.fn(), index: vi.fn(), applyBatch: vi.fn(), getOriginal: vi.fn(), decide: vi.fn(), getInbox: vi.fn(), setAccess: vi.fn(), revokeAccess: vi.fn(), refresh: vi.fn(),
 }));
 vi.mock('@/services/semanticSearchService', async importOriginal => ({
   ...await importOriginal<typeof import('@/services/semanticSearchService')>(),
@@ -330,7 +330,7 @@ it('过期后自动读取三份稿件，重新比较与切换项目不写入', a
 it('按入口独立开关授权并显示提案来源', async () => {
   const item = { source: 'mcp', request_id: 'draft', status: 'pending',
     proposal: { path: '正文.md', edits: [{ search: '甲', replacement: '乙' }] } };
-  api.getInbox.mockResolvedValueOnce({ enabled: true, mcp_enabled: false, items: [item], total: 1 })
+  api.getInbox.mockResolvedValueOnce({ enabled: true, mcp_enabled: false, grant_ends:{cli:1700000000}, items: [item], total: 1 })
     .mockResolvedValue({ enabled: true, mcp_enabled: true, items: [item], total: 1 });
   const view = mount(ChangeReview, { props: { project: '港口' } });
   await view.get('button').trigger('click');
@@ -338,14 +338,19 @@ it('按入口独立开关授权并显示提案来源', async () => {
   const button = (name: string) => view.findAll('button').find(b => b.text().startsWith(name))!;
   expect(view.get('article').text()).toContain('MCP · draft');
   expect(button('CLI').text()).toContain('reviewDesk.disable');
-  expect(button('MCP').text()).toContain('reviewDesk.enable');
+  expect(button('MCP').text()).toContain('reviewActivity.grant');
+  expect(view.text()).toContain('reviewActivity.until');
+  await view.get('.duration select').setValue('10');
   await button('MCP').trigger('click');
   await flushPromises();
-  expect(api.setAccess).toHaveBeenLastCalledWith('港口', true, 'mcp');
+  expect(api.setAccess).toHaveBeenLastCalledWith('港口', true, 'mcp', 10);
   expect(button('MCP').text()).toContain('reviewDesk.disable');
   await button('CLI').trigger('click');
   await flushPromises();
-  expect(api.setAccess).toHaveBeenLastCalledWith('港口', false, 'cli');
+  expect(api.setAccess).toHaveBeenLastCalledWith('港口', false, 'cli', undefined);
+  await button('reviewActivity.stopBoth').trigger('click');
+  await flushPromises();
+  expect(api.revokeAccess).toHaveBeenCalledWith('港口');
   view.unmount();
 });
 
