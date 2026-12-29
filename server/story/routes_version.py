@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from core.auth import get_current_user
 from core.compliance_features import is_force_public_share_review_effective
 from core.models import UserInfoSession, ProjectVersion
-from core.utils import get_project_path
+from core.utils import SHARES_DIR, get_project_path
 from core.system_settings import get_disable_public_share
 from story.public_share_review import (
     PublicShareReviewRejectedError,
@@ -33,8 +33,6 @@ from story.version_restore import RuntimeRestore, RestoreConflict
 
 version_router = APIRouter()
 
-SERVER_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SHARES_DIR = os.path.join(SERVER_ROOT, 'shares_data')
 
 def _get_shares_dir() -> str:
     os.makedirs(SHARES_DIR, exist_ok=True)

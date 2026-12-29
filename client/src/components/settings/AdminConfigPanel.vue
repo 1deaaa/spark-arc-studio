@@ -152,6 +152,7 @@
                     <span>{{ t('components.adminConfigPanel.registrationVerification.statusUnconfigured') }}</span>
                 </div>
             </ui-card>
+            <BackupInventory />
         </div>
 
         <ui-modal
@@ -279,6 +280,7 @@ import {
     UiInputGroup, UiInput, UiButton, UiText, useMessage,
     UiDivider, useDialog, UiModal, UiSelect
 } from '@/components/controls';
+import BackupInventory from './BackupInventory.vue';
 import SparkAlert from '../share/SparkAlert.vue';
 import SparkLoaderAnimation from '../share/SparkLoaderAnimation.vue';
 import { CircleAlert, CircleCheckBig, CircleHelp, Pencil } from '@lucide/vue';

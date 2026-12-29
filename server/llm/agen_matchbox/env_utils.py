@@ -91,6 +91,19 @@ def get_env_file_var(key: str, default: Optional[str] = None) -> Optional[str]:
     return value
 
 
+def probe_saved_var(key: str) -> bool:
+    """迁移核对只看持久化文件，不初始化配置或从进程环境补值。"""
+    path = get_env_file_path()
+    if path.is_symlink():
+        raise OSError("配置文件是外部链接，请单独核对")
+    try:
+        with path.open(encoding="utf-8") as stream:
+            value = dotenv_values(stream=stream, interpolate=False).get(key)
+    except FileNotFoundError:
+        return False
+    return isinstance(value, str) and bool(value.strip())
+
+
 def has_env_file_var(key: str) -> bool:
     """判断 agen_matchbox/.env 文件中是否显式配置了非空变量。"""
     value = get_env_file_var(key)

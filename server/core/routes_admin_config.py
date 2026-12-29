@@ -1,6 +1,7 @@
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
+from .backup_inventory import BackupInventory, site_inventory
 from .auth import require_admin
 from .compliance_features import (
     is_force_public_share_review_effective,
@@ -61,6 +62,13 @@ def _serialize_search_provider_view(view) -> Dict[str, Any]:
         "url": view.url,
         "api_key_set": view.api_key_set,
     }
+
+@admin_config_router.get("/backup-inventory", response_model=BackupInventory)
+def get_backup_inventory(response: Response, admin_user: dict = Depends(require_admin)):
+    """仅管理员主动请求时盘点。不返回用户、作品路径、连接信息或密钥。"""
+    response.headers["Cache-Control"] = "private, no-store"
+    return site_inventory()
+
 
 @admin_config_router.get("/global")
 async def get_global_config(admin_user: dict = Depends(require_admin)):

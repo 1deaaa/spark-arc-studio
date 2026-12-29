@@ -35,6 +35,7 @@ def safe_join(root, relative_path, *, allow_root=False):
 
 # 一致的用户数据根目录，统一为 server/_userdata
 USERDATA_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../_userdata'))
+SHARES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../shares_data"))
 SYSTEM_CHARACTER_NARRATOR_ID = -1
 SYSTEM_CHARACTER_UNKNOWN_ID = -2
 SYSTEM_CHARACTER_IDS = {SYSTEM_CHARACTER_NARRATOR_ID, SYSTEM_CHARACTER_UNKNOWN_ID}

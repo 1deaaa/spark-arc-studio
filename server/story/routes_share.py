@@ -12,7 +12,7 @@ from core.request_context import normalize_project_name
 from core.models import UserInfoSession, Share, ProjectVersion
 from story.novel_plates import reader_plates
 from story.player_snapshot import playtest_snapshot
-from core.utils import get_project_path
+from core.utils import SHARES_DIR, get_project_path
 from core.system_settings import get_disable_public_share
 from story.public_share_review import (
     PublicShareReviewRejectedError,
@@ -37,8 +37,6 @@ from sqlalchemy.orm import sessionmaker
 
 share_router = APIRouter()
 
-SERVER_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SHARES_DIR = os.path.join(SERVER_ROOT, 'shares_data')
 
 def _get_shares_dir() -> str:
     os.makedirs(SHARES_DIR, exist_ok=True)
